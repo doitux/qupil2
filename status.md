@@ -1,6 +1,11 @@
-# TestFlight-Sammellauf 2026-12-01 13:05
+# TestFlight-Sammellauf 2026-12-01 22:05
 
-**Mittags Mo–Do kein Build**
+**Verspätet gestartet, kein Build**
 
-Montag bis Donnerstag kein Mittags-Build; die Änderungen kommen um 22:05.
+GitHub hat den Lauf erst um 17:43 gestartet (geplant 22:05); die Änderungen kommen in den nächsten Sammel-Lauf.
 
+
+Nächtliche Tests:
+- Android: nichts Neues, nicht gestartet (seit ea506c5, letzter Lauf: success)
+- Desktop: nichts Neues, nicht gestartet (seit ea506c5, letzter Lauf: success)
+- iOS: nichts Neues, nicht gestartet (seit ea506c5, letzter Lauf: success)
