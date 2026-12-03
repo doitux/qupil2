@@ -112,10 +112,15 @@ private:
     // Text by finger (TextTouch): the field m_textField, words in it, touches
     QQuickItem *textItem() const;
     QString textPlain() const;
+    //! positionToRectangle with the field's padding (a TextInput leaves it out in Qt 6.8)
+    QRectF textRectangle(int position) const;
     QPointF textPoint(const QString &word, int part = 0) const;
     QString textSelection() const;
     QString textMarkup() const;
+    QRectF handleLine(bool end) const;
     QPointF handlePoint(bool end) const;
+    //! Both handles exactly on the start and the end of \a word (not beside it)
+    bool handlesOnWord(const QString &word) const;
     void finger(int state, const QPointF &scenePoint);
     void mouseClicks(const QPointF &point, int count);
     Step fingerTaps(const QString &word, int count, int part = 0);

@@ -861,6 +861,20 @@ QString UiTest::textPlain() const
     return plain;
 }
 
+QRectF UiTest::textRectangle(int position) const
+{
+    // The same rule as TextTouch.rectangleAt: Qt 6.8's TextInput.positionToRectangle
+    // leaves out the field's padding, a TextEdit's positionToRectangle has it in.
+    QQuickItem *t = textItem();
+    QRectF r;
+    if (!t)
+        return r;
+    QMetaObject::invokeMethod(t, "positionToRectangle", Q_RETURN_ARG(QRectF, r), Q_ARG(int, position));
+    if (!t->property("lineCount").isValid())
+        r.translate(t->property("leftPadding").toReal(), t->property("topPadding").toReal());
+    return r;
+}
+
 QPointF UiTest::textPoint(const QString &word, int part) const
 {
     // In window coordinates: 0 the middle of the word, 1 its start, 2 its end, 3 an empty
@@ -874,9 +888,8 @@ QPointF UiTest::textPoint(const QString &word, int part) const
     if (at < 0)
         return {};
     const int end = part == 3 ? at : at + int(word.size());
-    QRectF a, b;
-    QMetaObject::invokeMethod(t, "positionToRectangle", Q_RETURN_ARG(QRectF, a), Q_ARG(int, at));
-    QMetaObject::invokeMethod(t, "positionToRectangle", Q_RETURN_ARG(QRectF, b), Q_ARG(int, end));
+    const QRectF a = textRectangle(at);
+    const QRectF b = textRectangle(end);
     const qreal y = (a.top() + a.bottom()) / 2;
     QPointF p;
     switch (part) {
@@ -915,6 +928,18 @@ QString UiTest::textMarkup() const
     return {};
 }
 
+QRectF UiTest::handleLine(bool end) const
+{
+    // The line a handle is placed on (TextTouch), in the field's coordinates
+    QQuickItem *t = textItem();
+    if (!t)
+        return {};
+    const auto handles = t->findChildren<QQuickItem *>(end ? u"textTouchEnd"_s : u"textTouchStart"_s);
+    if (handles.isEmpty() || !handles.first()->isVisible())
+        return {};
+    return handles.first()->property("line").toRectF();
+}
+
 QPointF UiTest::handlePoint(bool end) const
 {
     // The knob of a selection handle (TextTouch), in window coordinates
@@ -928,6 +953,26 @@ QPointF UiTest::handlePoint(bool end) const
     const QRectF line = h->property("line").toRectF();
     const qreal knob = 14;
     return h->mapToScene(QPointF(h->width() / 2, end ? line.height() + knob / 2 : 22 + knob / 2));
+}
+
+bool UiTest::handlesOnWord(const QString &word) const
+{
+    // A handle that is off by the field's padding (Qt 6.8, TextInput.positionToRectangle)
+    // sits beside the text instead of on it. Compare the handle's line with the rectangle
+    // the text has there, both in the field's coordinates.
+    const QString plain = textPlain();
+    const int at = int(plain.indexOf(word));
+    if (at < 0)
+        return false;
+    const QRectF start = handleLine(false);
+    const QRectF end = handleLine(true);
+    if (start.isNull() || end.isNull())
+        return false;
+    const QRectF a = textRectangle(at);
+    const QRectF b = textRectangle(at + int(word.size()));
+    constexpr qreal tolerance = 0.6;
+    return qAbs(start.x() - a.x()) <= tolerance && qAbs(start.y() - a.y()) <= tolerance
+           && qAbs(end.x() - b.x()) <= tolerance && qAbs(end.y() - b.y()) <= tolerance;
 }
 
 void UiTest::finger(int state, const QPointF &scenePoint)
@@ -1581,6 +1626,8 @@ void UiTest::addTextTouchCases()
                        return textSelection() == u"G-Dur"_s && !handlePoint(true).isNull() && !handlePoint(false).isNull()
                               && menuItems().startsWith(u"Ausschneiden, Kopieren"_s);
                    })
+                << check(u"both handles sit exactly on the word's start and end"_s,
+                         [this] { return handlesOnWord(u"G-Dur"_s); })
                 << snap(u"text-double-tap"_s)
                 << tap(u"^Fett$"_s)
                 << check(u"bold, and B shows it"_s, [this, fettChecked] { return textMarkup().contains(u"**G-Dur**"_s) && fettChecked(); })
@@ -2504,6 +2551,8 @@ void UiTest::addCases()
                               && !handlePoint(true).isNull() && !handlePoint(false).isNull()
                               && menuItems().startsWith(u"Ausschneiden, Kopieren"_s);
                    })
+                << check(u"the title's handles sit exactly on \"G-Dur\" (the field's padding included)"_s,
+                         [this] { return handlesOnWord(u"G-Dur"_s); })
                 << snap(u"tasks-text-touch-title"_s)
                 << tap(u"^Kopieren$"_s)
                 << check(u"copied \"G-Dur\""_s, [this] {
@@ -2532,6 +2581,8 @@ void UiTest::addCases()
                               && !handlePoint(true).isNull()
                               && menuItems().startsWith(u"Ausschneiden, Kopieren"_s);
                    })
+                << check(u"the hint's handles sit exactly on \"Metronom\" (its own padding included)"_s,
+                         [this] { return handlesOnWord(u"Metronom"_s); })
                 << tap(u"^Ausschneiden$"_s)
                 << check(u"cut \"Metronom\": gone from the hint, in the clipboard"_s, [this, hintAfterCut] {
                        return QGuiApplication::clipboard()->text() == u"Metronom"_s

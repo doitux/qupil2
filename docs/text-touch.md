@@ -32,6 +32,11 @@ TextArea {
 - Word boundaries are the same everywhere (`TextTouch.wordRange`,
   `TextFormatting::wordAt` in C++): letters, digits, hyphens and apostrophes belong to the
   word ("G-Dur", "Bach’s"); punctuation around it does not.
+- Qt 6.8's `TextInput.positionToRectangle` leaves out the field's `leftPadding` and
+  `topPadding` (a `TextEdit`'s has them in). `TextTouch.rectangleAt()` adds them for
+  one-line fields, so handles, the menu and the word under the finger sit on the text.
+  `text-double-tap` and `tasks-text-touch` check that both handles lie exactly on the
+  word's start and end; a handle beside the text by the padding fails the run.
 - The menu is Qupil's own (German labels in a German Qupil), above the selection, below
   it when there is no room; never over the format bar (that is at the bottom of the
   sheet). It is a plain item in the window or the sheet, not a Popup: a popup above a
