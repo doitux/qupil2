@@ -1,9 +1,9 @@
 # Editing text with a finger (TextTouch)
 
 One set of rules on iPhone, iPad and Android phones and tablets, in every text Qupil
-lets the user edit or select: the note and plan editor, `InputField` (one line and
-several), the archive entry and the licence text. `qml/components/TextTouch.qml`
-implements them; a field uses it like this:
+lets the user edit or select: the note and plan editor, the tasks editor (a task's
+title and its hints), `InputField` (one line and several), the archive entry and the
+licence text. `qml/components/TextTouch.qml` implements them; a field uses it like this:
 
 ```qml
 TextArea {
@@ -66,7 +66,8 @@ at a paragraph start used to do that) is read correctly.
   events through `QTest::touchEvent`, timed like a finger – tap, double and triple tap,
   long press (selection while the finger is down and after), handles, tap into and beside
   the selection, the menu with the clipboard, wiping, a one-line field, the mouse
-  (`text-mouse`: double click at a paragraph start, B twice, triple click).
+  (`text-mouse`: double click at a paragraph start, B twice, triple click). `tasks-text-touch`
+  does the same in a task's title and hint (double and triple tap, cut, copy, paste).
 - **From outside** (`.github/scripts/select-scenarios.sh`, Android with adb, iOS with idb):
   touches through the system; Qupil's menu and no item of the system's menu, B with the
   first tap, the end handle, wiping, Kopieren/Einsetzen. A failed check fails the run.

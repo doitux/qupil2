@@ -2470,6 +2470,93 @@ void UiTest::addCases()
                        m_data->remove(u"coupling"_s, m_text);
                    });
     }
+#ifndef Q_OS_IOS
+    // Practice book: selecting text in a task's title and hint with a finger. Both fields use
+    // TextTouch like every other text field; Android's own selection is off (main.cpp)
+    {
+        const QString title = u"UI Tonleiter in G-Dur"_s;
+        const QString hint = u"Metronom 60 langsam"_s;
+        const QString hintAfterCut = u" 60 langsam"_s;   // the space before the cut word stays
+        const auto cursorIn = [this](const QString &word) {
+            QQuickItem *t = textItem();
+            const int at = int(textPlain().indexOf(word));
+            const int c = t ? t->property("cursorPosition").toInt() : -1;
+            return t && at >= 0 && c >= at && c <= at + int(word.size()) && textSelection().isEmpty();
+        };
+        Case &c = add(u"tasks-text-touch"_s, u"tasks: a double tap selects a word in the title and the hint, a triple tap the whole field; cut, copy and paste"_s);
+        c.steps << act(u"couple the student of the running lesson"_s, [this] {
+                       m_membership = runningMembership();
+                       const QString student = m_data->get(u"membership"_s, m_membership).value(u"student_id"_s).toString();
+                       m_text = m_data->create(u"coupling"_s, { { u"student_id"_s, student },
+                                                               { u"created"_s, m_data->today() } });
+                   })
+                << tab(u"Stundenplan"_s)
+                << tap(u"^Aufgaben$"_s, u"the running lesson offers tasks instead of a note"_s)
+                << see(u"^Weitere Aufgabe$"_s)
+                << type(title) << wait(600)
+                << act(u"the title field"_s, [this] { m_textField = u"edit:^Aufgabe$"_s; })
+                << fingerTaps(u"G-Dur"_s, 1) << fingerDone()
+                << check(u"a tap puts the cursor into \"G-Dur\", nothing selected"_s,
+                         [cursorIn, this] { return cursorIn(u"G-Dur"_s) && !menuShown(); })
+                << wait(600) << fingerTaps(u"G-Dur"_s, 2) << fingerDone()
+                << check(u"double tap: \"G-Dur\" selected at the second touch, handles and menu"_s, [this] {
+                       return m_atPress == u"G-Dur"_s && textSelection() == u"G-Dur"_s
+                              && !handlePoint(true).isNull() && !handlePoint(false).isNull()
+                              && menuItems().startsWith(u"Ausschneiden, Kopieren"_s);
+                   })
+                << snap(u"tasks-text-touch-title"_s)
+                << tap(u"^Kopieren$"_s)
+                << check(u"copied \"G-Dur\""_s, [this] {
+                       return QGuiApplication::clipboard()->text() == u"G-Dur"_s && !menuShown();
+                   })
+                << wait(600) << fingerTaps(u"Tonleiter"_s, 1) << fingerDone()
+                << check(u"a tap outside ends the selection"_s, [this] { return textSelection().isEmpty(); })
+                << wait(600) << fingerTaps(u"Tonleiter"_s, 3) << fingerDone()
+                << check(u"triple tap: the whole one-line title selected at the third touch"_s, [this, title] {
+                       return m_atPress == title && textSelection() == title && menuShown();
+                   })
+                << tap(u"^Kopieren$"_s)
+                << check(u"copied the whole title"_s, [this, title] {
+                       return QGuiApplication::clipboard()->text() == title && !menuShown();
+                   })
+                << wait(600) << fingerTaps(QString(), 1, 3) << fingerDone()
+                << key(Qt::Key_Return, u"Enter: to the first hint"_s)
+                << type(hint) << wait(600)
+                << act(u"the hint field"_s, [this] { m_textField = u"edit:^Hinweis$"_s; })
+                << fingerTaps(u"Metronom"_s, 1) << fingerDone()
+                << check(u"a tap puts the cursor into \"Metronom\", nothing selected"_s,
+                         [cursorIn, this] { return cursorIn(u"Metronom"_s) && !menuShown(); })
+                << wait(600) << fingerTaps(u"Metronom"_s, 2) << fingerDone()
+                << check(u"double tap: \"Metronom\" selected, handles and menu"_s, [this] {
+                       return m_atPress == u"Metronom"_s && textSelection() == u"Metronom"_s
+                              && !handlePoint(true).isNull()
+                              && menuItems().startsWith(u"Ausschneiden, Kopieren"_s);
+                   })
+                << tap(u"^Ausschneiden$"_s)
+                << check(u"cut \"Metronom\": gone from the hint, in the clipboard"_s, [this, hintAfterCut] {
+                       return QGuiApplication::clipboard()->text() == u"Metronom"_s
+                              && textPlain() == hintAfterCut && !menuShown();
+                   })
+                << wait(600) << fingerTaps(u"langsam"_s, 3) << fingerDone()
+                << check(u"triple tap in the wrapped one-line hint: the whole hint selected"_s, [this, hintAfterCut] {
+                       return m_atPress == hintAfterCut && textSelection() == hintAfterCut && menuShown();
+                   })
+                << wait(600) << fingerTaps(QString(), 1, 3) << fingerDone()
+                << wait(600) << fingerTaps(QString(), 1, 3) << fingerDone()
+                << check(u"a tap on the cursor at the end: Einsetzen"_s, [this] {
+                       return menuItems().contains(u"Einsetzen"_s);
+                   })
+                << tap(u"^Einsetzen$"_s)
+                << check(u"pasted at the end of the hint"_s, [this, hintAfterCut] {
+                       return textPlain() == hintAfterCut + u"Metronom"_s && !menuShown();
+                   })
+                << tap(u"^Abbrechen$"_s) << gone(u"^Weitere Aufgabe$"_s)
+                << act(u"remove the coupling again"_s, [this] {
+                       m_data->remove(u"coupling"_s, m_text);
+                       m_textField = u"edit:^Notiz$"_s;
+                   });
+    }
+#endif
     // Practice book: long texts on a phone. A hint longer than its line wraps and the field
     // grows (it stays one hint, Enter goes on); a title stays one line: without the focus it
     // shows its start, and a finger wiping sideways moves the text and leaves the cursor
