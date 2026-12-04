@@ -1,0 +1,1998 @@
+stale focus object 0x0 , doing manual update
+ui test: start
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: start passed
+ui test: pages
+ui test: pages passed
+ui test: today
+stale focus object 0x6000011285a0 , doing manual update
+stale focus object 0x6000028e9ea0 , doing manual update
+ui test: today passed
+ui test: note-save
+stale focus object 0x6000028e97a0 , doing manual update
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x60000115b320 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: note-save passed
+ui test: note-cancel
+QTextCursor::setPosition: Position '36' out of range
+QTextCursor::setPosition: Position '36' out of range
+QTextCursor::setPosition: Position '36' out of range
+QTextCursor::setPosition: Position '36' out of range
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: note-cancel passed
+ui test: keyboard-smooth
+QTextCursor::setPosition: Position '14' out of range
+QTextCursor::setPosition: Position '14' out of range
+QTextCursor::setPosition: Position '14' out of range
+QTextCursor::setPosition: Position '14' out of range
+stale focus object 0x60000288b2c0 , doing manual update
+keyboard-smooth: keyboard visible 0 rect 0 0 0 0 measured 0
+keyboard-smooth: keyboard visible 0 rect 0 0 0 0 measured 0
+keyboard-smooth: keyboard visible 0 rect 0 0 0 0 measured 0
+keyboard-smooth: keyboard visible 0 rect 0 0 0 0 measured 0
+keyboard-smooth: keyboard visible 0 rect 0 0 0 0 measured 0
+keyboard-smooth: keyboard visible 0 rect 0 0 0 0 measured 0
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+keyboard-smooth: 96 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 148 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 177 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 196 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 220 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 230 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 240 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 278 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 293 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 322 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 339 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 356 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 371 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 514 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 539 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 552 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 573 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 589 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 607 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 626 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 639 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 658 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 674 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 688 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 701 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 719 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 740 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 762 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 781 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 790 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 809 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 833 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 840 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 856 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 870 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 930 ms top 347.0 bottom 777.0 view 0.0
+keyboard-smooth: 941 ms top 337.0 bottom 786.3 view 0.0
+keyboard-smooth: 983 ms top 330.0 bottom 793.5 view 0.0
+keyboard-smooth: 996 ms top 325.0 bottom 798.8 view 0.0
+keyboard-smooth: 1057 ms top 321.0 bottom 802.8 view 0.0
+keyboard-smooth: 1069 ms top 318.0 bottom 805.4 view 0.0
+keyboard-smooth: 1102 ms top 316.0 bottom 806.8 view 0.0
+keyboard-smooth: 1121 ms top 315.0 bottom 807.8 view 0.0
+keyboard-smooth: 1137 ms top 315.0 bottom 808.8 view 0.0
+keyboard-smooth: 1151 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1171 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1192 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1203 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1220 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1236 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1261 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1278 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1290 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1306 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1319 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1337 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1357 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1420 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1483 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1555 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1589 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1605 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1608 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1627 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1658 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1668 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1686 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1705 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1724 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1736 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1760 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1771 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1788 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1803 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1819 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1839 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1852 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1872 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1888 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1903 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1921 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1935 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1952 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1969 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 1987 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2002 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2018 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2036 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2054 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2072 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2090 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2104 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2120 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2137 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2159 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2171 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2185 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2201 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2220 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2235 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2252 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2272 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2287 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2303 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2320 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2337 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2354 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2371 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2393 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2412 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2422 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2437 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2454 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2469 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2490 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2509 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2528 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2538 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2562 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2574 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2599 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2605 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2632 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2637 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2665 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2676 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2699 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2715 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2724 ms top 315.0 bottom 809.0 view 0.0
+keyboard-smooth: 2740 ms top 315.0 bottom 809.0 view 0.0
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: keyboard-smooth passed
+ui test: dialogs-all
+dialogs-all: sheets ActivityEditor, BookletSheet, CsvImportSheet, DayOverviewSheet, EventEditor, ExternalEditor, LessonEditor, LibraryItemEditor, NewStudent, NoteEditor, PairingSheet, PieceEditor, PlanFinish, ReadyPiecesPicker, ReminderEditor, TaskEditor; missing 
+ui test: dialogs-all passed
+ui test: dialogs-prepare
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: dialogs-prepare passed
+ui test: dialogs-note
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001018780 , doing manual update
+stale focus object 0x6000028f9180 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-note passed
+ui test: dialogs-plan
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000010cd260 , doing manual update
+stale focus object 0x60000285ea00 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-plan passed
+ui test: dialogs-tasks
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000010d07c0 , doing manual update
+stale focus object 0x600002fb09a0 , doing manual update
+stale focus object 0x600002854700 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-tasks passed
+ui test: dialogs-plan-finish
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x60000100e540 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-plan-finish passed
+ui test: dialogs-plan-from-note
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001004a20 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-plan-from-note passed
+ui test: dialogs-booklet
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001006880 , doing manual update
+stale focus object 0x600002fa0fc0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-booklet passed
+ui test: dialogs-piece
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000010705c0 , doing manual update
+stale focus object 0x600002f95260 , doing manual update
+stale focus object 0x600002ff1b20 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-piece passed
+ui test: dialogs-student
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x60000102f080 , doing manual update
+stale focus object 0x600002ff38e0 , doing manual update
+stale focus object 0x600002fbfaa0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-student passed
+ui test: dialogs-lesson
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000010616a0 , doing manual update
+stale focus object 0x600002fdc2a0 , doing manual update
+stale focus object 0x600002fdf560 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-lesson passed
+ui test: dialogs-activity
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001044840 , doing manual update
+stale focus object 0x600002fcf800 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-activity passed
+ui test: dialogs-reminder
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017ae0a0 , doing manual update
+stale focus object 0x600002f3e840 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-reminder passed
+ui test: dialogs-event
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001799c60 , doing manual update
+stale focus object 0x600002f3b1e0 , doing manual update
+stale focus object 0x600002f1bd40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-event passed
+ui test: dialogs-external
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017f8560 , doing manual update
+stale focus object 0x600002f01c00 , doing manual update
+stale focus object 0x600002f7df80 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-external passed
+ui test: dialogs-ready-pieces
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017ff7a0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-ready-pieces passed
+ui test: dialogs-library
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017f0fc0 , doing manual update
+stale focus object 0x600002f72140 , doing manual update
+stale focus object 0x600002f54fc0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-library passed
+ui test: dialogs-pairing
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017d8c20 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-pairing passed
+ui test: dialogs-day-overview
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017dccc0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-day-overview passed
+ui test: dialogs-csv-import
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x6000017dde00 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: dialogs-csv-import passed
+ui test: dialogs-cleanup
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: dialogs-cleanup passed
+ui test: note-menu
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000288b2c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x6000068990a0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068990a0 , doing manual update
+stale focus object 0x6000068ba760 , doing manual update
+stale focus object 0x600006888540 , doing manual update
+stale focus object 0x6000068916c0 , doing manual update
+stale focus object 0x60000173f260 , doing manual update
+stale focus object 0x600006888540 , doing manual update
+stale focus object 0x60000173f260 , doing manual update
+stale focus object 0x600006888540 , doing manual update
+stale focus object 0x600006888b60 , doing manual update
+stale focus object 0x60000173f260 , doing manual update
+stale focus object 0x60000689e220 , doing manual update
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x600006888b60 , doing manual update
+stale focus object 0x60000689e4c0 , doing manual update
+stale focus object 0x60000689ddc0 , doing manual update
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x600006888b60 , doing manual update
+stale focus object 0x60000689e4c0 , doing manual update
+stale focus object 0x60000689dc00 , doing manual update
+stale focus object 0x60000173fe00 , doing manual update
+stale focus object 0x60000689df80 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x600006888b60 , doing manual update
+ui test: note-menu passed
+ui test: tasks-menu
+stale focus object 0x6000068b2d80 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x6000068932c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068932c0 , doing manual update
+stale focus object 0x6000068941c0 , doing manual update
+stale focus object 0x6000068bb480 , doing manual update
+stale focus object 0x600001081500 , doing manual update
+stale focus object 0x600006890540 , doing manual update
+stale focus object 0x60000170b7c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x6000068f16c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068bb480 , doing manual update
+stale focus object 0x6000068902a0 , doing manual update
+stale focus object 0x6000068907e0 , doing manual update
+stale focus object 0x600001757040 , doing manual update
+stale focus object 0x6000068dd960 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068bb480 , doing manual update
+stale focus object 0x6000068902a0 , doing manual update
+stale focus object 0x600006890460 , doing manual update
+stale focus object 0x600001082400 , doing manual update
+stale focus object 0x6000068a17a0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x6000068bb480 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x6000068b2ca0 , doing manual update
+stale focus object 0x600006894620 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: tasks-menu passed
+ui test: idea-demo
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x6000068c00e0 , doing manual update
+stale focus object 0x6000068c2ca0 , doing manual update
+stale focus object 0x6000068feca0 , doing manual update
+stale focus object 0x6000068fc9a0 , doing manual update
+stale focus object 0x6000068d5420 , doing manual update
+stale focus object 0x6000068e5a40 , doing manual update
+stale focus object 0x6000017e9400 , doing manual update
+stale focus object 0x600006822840 , doing manual update
+stale focus object 0x6000068f82a0 , doing manual update
+stale focus object 0x600006fe2760 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068e5a40 , doing manual update
+stale focus object 0x6000017a2940 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068e5a40 , doing manual update
+stale focus object 0x600006f60d20 , doing manual update
+stale focus object 0x60000177f9a0 , doing manual update
+stale focus object 0x6000068c7560 , doing manual update
+stale focus object 0x6000068da3e0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000028eb3a0 , doing manual update
+stale focus object 0x6000068d6ae0 , doing manual update
+stale focus object 0x6000068a9180 , doing manual update
+stale focus object 0x600006f68ee0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068d6ae0 , doing manual update
+stale focus object 0x6000068e5a40 , doing manual update
+stale focus object 0x6000017e9400 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068e5a40 , doing manual update
+stale focus object 0x6000068d49a0 , doing manual update
+stale focus object 0x600001706340 , doing manual update
+stale focus object 0x60000a82b020 , doing manual update
+stale focus object 0x600001706340 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x6000068d49a0 , doing manual update
+stale focus object 0x6000068d4fc0 , doing manual update
+stale focus object 0x6000068feca0 , doing manual update
+stale focus object 0x6000068fef40 , doing manual update
+stale focus object 0x6000068a4700 , doing manual update
+stale focus object 0x60000a88fe20 , doing manual update
+stale focus object 0x60000a88d880 , doing manual update
+stale focus object 0x600001081500 , doing manual update
+stale focus object 0x60000a8a88c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a88d880 , doing manual update
+stale focus object 0x60000a88d7a0 , doing manual update
+stale focus object 0x60000a899880 , doing manual update
+stale focus object 0x60000a889ce0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a88d7a0 , doing manual update
+stale focus object 0x60000a88d880 , doing manual update
+stale focus object 0x60000a899880 , doing manual update
+stale focus object 0x60000a885c00 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a88d880 , doing manual update
+stale focus object 0x60000a88f480 , doing manual update
+stale focus object 0x6000068feca0 , doing manual update
+stale focus object 0x6000068fe3e0 , doing manual update
+stale focus object 0x6000068c00e0 , doing manual update
+stale focus object 0x6000068c01c0 , doing manual update
+ui test: idea-demo passed
+ui test: idea-point-wrap
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a8b82a0 , doing manual update
+stale focus object 0x60000a8baca0 , doing manual update
+stale focus object 0x60000a8e01c0 , doing manual update
+stale focus object 0x60000a8e2220 , doing manual update
+stale focus object 0x60000a8a87e0 , doing manual update
+stale focus object 0x60000a8febc0 , doing manual update
+stale focus object 0x6000017357e0 , doing manual update
+stale focus object 0x60000a8aeca0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8febc0 , doing manual update
+stale focus object 0x60000a8a8460 , doing manual update
+stale focus object 0x60000a8e01c0 , doing manual update
+stale focus object 0x60000a8e0380 , doing manual update
+stale focus object 0x60000a8b82a0 , doing manual update
+stale focus object 0x60000a8b8460 , doing manual update
+ui test: idea-point-wrap passed
+ui test: idea-fold-arrow
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a8dc2a0 , doing manual update
+stale focus object 0x60000a8deca0 , doing manual update
+stale focus object 0x60000a8f8460 , doing manual update
+stale focus object 0x60000a8fe300 , doing manual update
+stale focus object 0x60000a84e060 , doing manual update
+stale focus object 0x60000a84c700 , doing manual update
+stale focus object 0x60000163b380 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a84c700 , doing manual update
+stale focus object 0x60000a84f2c0 , doing manual update
+stale focus object 0x60000a8f8460 , doing manual update
+stale focus object 0x60000a8f8620 , doing manual update
+stale focus object 0x60000a8dc2a0 , doing manual update
+stale focus object 0x60000a8dc460 , doing manual update
+ui test: idea-fold-arrow passed
+ui test: student-search
+stale focus object 0x6000028eb560 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000afba060 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000afba060 , doing manual update
+stale focus object 0x60000afbc1c0 , doing manual update
+stale focus object 0x60000afbc620 , doing manual update
+ui test: student-search passed
+ui test: student-new
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000283e300 , doing manual update
+stale focus object 0x6000016a3a60 , doing manual update
+stale focus object 0x60000a802ca0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a805340 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: student-new passed
+ui test: event-open
+stale focus object 0x60000a8a9b20 , doing manual update
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x600002831ea0 , doing manual update
+stale focus object 0x60000a8ad260 , doing manual update
+stale focus object 0x60000a8acfc0 , doing manual update
+ui test: event-open passed
+ui test: metronome
+stale focus object 0x600002837aa0 , doing manual update
+ui test: metronome passed
+ui test: appearance
+stale focus object 0x6000028d49a0 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a83c620 , doing manual update
+stale focus object 0x60000a83eca0 , doing manual update
+stale focus object 0x60000a8a5a40 , doing manual update
+stale focus object 0x60000a8fc380 , doing manual update
+ui test: appearance passed
+ui test: language
+stale focus object 0x60000a8fc000 , doing manual update
+stale focus object 0x60000a83c620 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a8fc000 , doing manual update
+stale focus object 0x60000a8fea00 , doing manual update
+stale focus object 0x60000a8be920 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: language passed
+ui test: reminders
+stale focus object 0x60000a8bd180 , doing manual update
+stale focus object 0x60000a8fc000 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028e0b60 , doing manual update
+stale focus object 0x60000a89f640 , doing manual update
+stale focus object 0x60000a89f100 , doing manual update
+ui test: reminders passed
+ui test: test-mode
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a8a4460 , doing manual update
+stale focus object 0x60000a8a73a0 , doing manual update
+stale focus object 0x60000a899c00 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: test-mode passed
+ui test: plan-save
+stale focus object 0x60000a8ecee0 , doing manual update
+stale focus object 0x60000a8a4460 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8b1260 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8b1260 , doing manual update
+stale focus object 0x60000a8b6840 , doing manual update
+stale focus object 0x60000a8ba5a0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: plan-save passed
+ui test: plan-finish-lines
+stale focus object 0x60000a8ba5a0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a88ae60 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a88ae60 , doing manual update
+stale focus object 0x60000a889180 , doing manual update
+stale focus object 0x60000170b7c0 , doing manual update
+stale focus object 0x60000a8fbf00 , doing manual update
+stale focus object 0x60000a897800 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8fbf00 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a889180 , doing manual update
+stale focus object 0x60000a889dc0 , doing manual update
+ui test: plan-finish-lines passed
+ui test: plan-from-note-lines
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8fa920 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8fa920 , doing manual update
+stale focus object 0x60000a8fd5e0 , doing manual update
+stale focus object 0x60000170b7c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8ae840 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8fd5e0 , doing manual update
+stale focus object 0x60000a8ff2c0 , doing manual update
+ui test: plan-from-note-lines passed
+ui test: note-share
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8b87e0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8b87e0 , doing manual update
+stale focus object 0x60000a8ec9a0 , doing manual update
+stale focus object 0x60000175b3a0 , doing manual update
+stale focus object 0x60000a88db20 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8ec9a0 , doing manual update
+stale focus object 0x60000a8edb20 , doing manual update
+ui test: note-share passed
+ui test: tasks-enter
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001757040 , doing manual update
+stale focus object 0x60000a8e4e00 , doing manual update
+stale focus object 0x60000a88c7e0 , doing manual update
+stale focus object 0x60000a897640 , doing manual update
+stale focus object 0x60000a895500 , doing manual update
+stale focus object 0x600001757040 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a89bf00 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000288b2c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8edb20 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8edb20 , doing manual update
+stale focus object 0x60000a8f0c40 , doing manual update
+stale focus object 0x60000a8f2bc0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: tasks-enter passed
+ui test: tasks-long-texts
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000288b2c0 , doing manual update
+stale focus object 0x600001757040 , doing manual update
+stale focus object 0x60000a8ea4c0 , doing manual update
+stale focus object 0x60000afb16c0 , doing manual update
+stale focus object 0x60000afd81c0 , doing manual update
+stale focus object 0x60000a8ea4c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000afd81c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: tasks-long-texts passed
+ui test: card-long-texts
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000288b2c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8b41c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8b41c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a896920 , doing manual update
+stale focus object 0x60000a894a80 , doing manual update
+ui test: card-long-texts passed
+ui test: booklet-sheet
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000105db00 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000105db00 , doing manual update
+stale focus object 0x60000a82d0a0 , doing manual update
+stale focus object 0x60000a82d420 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a82d0a0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: booklet-sheet passed
+ui test: booklet-questions
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8a7640 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8a7640 , doing manual update
+stale focus object 0x60000a8aeae0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8fddc0 , doing manual update
+stale focus object 0x60000a8bb1e0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8b31e0 , doing manual update
+stale focus object 0x60000a8bb1e0 , doing manual update
+stale focus object 0x60000a82d0a0 , doing manual update
+stale focus object 0x60000a82cfc0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8bb1e0 , doing manual update
+stale focus object 0x60000a8af020 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: booklet-questions passed
+ui test: booklet-devices
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a82cfc0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: booklet-devices passed
+ui test: plan-tasks
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x600001757040 , doing manual update
+stale focus object 0x60000a8ee680 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8987e0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000170b7c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8b32c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: plan-tasks passed
+ui test: plan-tasks-edit
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x60000170b7c0 , doing manual update
+stale focus object 0x6000068f23e0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x600001757040 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8e07e0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: plan-tasks-edit passed
+ui test: plan-icon-coming
+plan-icon-coming: 01a240c5-85c5-7197-ac7f-ab9449c02464, birthday 0
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: plan-icon-coming passed
+ui test: piece-new
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8e2ca0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8e2ca0 , doing manual update
+stale focus object 0x60000a8b3c60 , doing manual update
+stale focus object 0x60000a8e97a0 , doing manual update
+stale focus object 0x60000a8ba140 , doing manual update
+stale focus object 0x60000101f0e0 , doing manual update
+stale focus object 0x60000a8eaf40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a838700 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: piece-new passed
+ui test: lesson-new
+stale focus object 0x60000a8ba140 , doing manual update
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x600002882d80 , doing manual update
+stale focus object 0x600001172e80 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x600002889260 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000101d2e0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: lesson-new passed
+ui test: lesson-times
+stale focus object 0x600002882d80 , doing manual update
+stale focus object 0x6000028831e0 , doing manual update
+stale focus object 0x600002889260 , doing manual update
+stale focus object 0x60000101d2e0 , doing manual update
+stale focus object 0x60000a84e840 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a84eae0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: lesson-times passed
+ui test: together
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x600002882d80 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8d9b20 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8d9b20 , doing manual update
+stale focus object 0x60000a8ff800 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a886840 , doing manual update
+stale focus object 0x60000a8ffd40 , doing manual update
+stale focus object 0x6000017602e0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8fe220 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: together passed
+ui test: together-new
+stale focus object 0x60000a8ffd40 , doing manual update
+stale focus object 0x60000283e060 , doing manual update
+stale focus object 0x600002882d80 , doing manual update
+stale focus object 0x6000028831e0 , doing manual update
+stale focus object 0x600002889260 , doing manual update
+stale focus object 0x60000a84eae0 , doing manual update
+stale focus object 0x60000a84e5a0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a84e5a0 , doing manual update
+stale focus object 0x60000a872d80 , doing manual update
+stale focus object 0x6000016c3560 , doing manual update
+stale focus object 0x60000a87ff00 , doing manual update
+stale focus object 0x60000a8e9ce0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8e9ce0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a872d80 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: together-new passed
+ui test: reminder-new
+stale focus object 0x600002882d80 , doing manual update
+stale focus object 0x6000028e0b60 , doing manual update
+stale focus object 0x60000a8d8700 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8db800 , doing manual update
+stale focus object 0x6000016af420 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a89b9c0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+ui test: reminder-new passed
+ui test: lesson-plan-for-all
+stale focus object 0x60000a8db800 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x60000a897560 , doing manual update
+stale focus object 0x60000a8bb020 , doing manual update
+QTextCursor::setPosition: Position '37' out of range
+QTextCursor::setPosition: Position '37' out of range
+QTextCursor::setPosition: Position '37' out of range
+QTextCursor::setPosition: Position '37' out of range
+stale focus object 0x60000a8bad80 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x600002827d40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: lesson-plan-for-all passed
+ui test: lesson-reminder
+stale focus object 0x60000a8bad80 , doing manual update
+stale focus object 0x600002882920 , doing manual update
+stale focus object 0x60000a897560 , doing manual update
+stale focus object 0x60000a8fe060 , doing manual update
+QTextCursor::setPosition: Position '18' out of range
+QTextCursor::setPosition: Position '18' out of range
+QTextCursor::setPosition: Position '18' out of range
+QTextCursor::setPosition: Position '18' out of range
+stale focus object 0x60000a8fdf80 , doing manual update
+stale focus object 0x60000a89b9c0 , doing manual update
+stale focus object 0x60000a8a4c40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8a4c40 , doing manual update
+stale focus object 0x60000171f980 , doing manual update
+stale focus object 0x60000a8832c0 , doing manual update
+stale focus object 0x60000a8a16c0 , doing manual update
+stale focus object 0x60000a85ad80 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a85ad80 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8a4c40 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8fdf80 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8c9dc0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8c9dc0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: lesson-reminder passed
+ui test: loan-return
+stale focus object 0x60000a8dad80 , doing manual update
+stale focus object 0x60000283e060 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000283e760 , doing manual update
+stale focus object 0x60000a8b3aa0 , doing manual update
+stale focus object 0x6000011a2a40 , doing manual update
+stale focus object 0x60000a8b3aa0 , doing manual update
+stale focus object 0x60000a8e95e0 , doing manual update
+stale focus object 0x60000a839960 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x60000a8cf020 , doing manual update
+stale focus object 0x60000a8801c0 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: loan-return passed
+ui test: more-pages
+stale focus object 0x6000028b8c40 , doing manual update
+stale focus object 0x6000028e00e0 , doing manual update
+stale focus object 0x60000a8d9a40 , doing manual update
+stale focus object 0x60000a8da920 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a8dca80 , doing manual update
+stale focus object 0x60000a8ee140 , doing manual update
+ui test: more-pages passed
+ui test: alert-volume
+stale focus object 0x60000a8ec540 , doing manual update
+stale focus object 0x60000a8dca80 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+stale focus object 0x6000028ebb80 , doing manual update
+stale focus object 0x60000a8e8620 , doing manual update
+stale focus object 0x60000a8efe20 , doing manual update
+ui test: alert-volume passed
+ui test: restart-prepare
+stale focus object 0x60000a8ee300 , doing manual update
+stale focus object 0x60000a8e8620 , doing manual update
+stale focus object 0x6000028eb560 , doing manual update
+QTextCursor::setPosition: Position '32' out of range
+QTextCursor::setPosition: Position '32' out of range
+QTextCursor::setPosition: Position '32' out of range
+QTextCursor::setPosition: Position '32' out of range
+stale focus object 0x60000288b2c0 , doing manual update
+ui test: restart-prepare passed
+ui test: 65 of 65 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/3873042A-814A-454A-A5B0-1065BDE2D21A/data/Containers/Data/Application/79AA5493-24D9-4CFC-BA7A-CF0BA1FE0186/Documents/ui-test/first)
+Draft note: kept, 230 characters
+de.qupil.app: 92201

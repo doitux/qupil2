@@ -1,0 +1,12 @@
+stale focus object 0x0 , doing manual update
+stale focus object 0x600002c21960 , doing manual update
+ui test: restart-draft
+qml: Draft: note editor opened again
+stale focus object 0x600002c26840 , doing manual update
+stale focus object 0x600002c409e0 , doing manual update
+stale focus object 0x6000015fa220 , doing manual update
+stale focus object 0x600002c21700 , doing manual update
+Draft note: removed
+ui test: restart-draft passed
+ui test: 1 of 1 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/49F4FCA9-8C49-41B3-89C9-D566E0FAEB82/data/Containers/Data/Application/48916F3B-BF72-47F0-9806-675F18A618BF/Documents/ui-test/restart)
+de.qupil.app: 48949

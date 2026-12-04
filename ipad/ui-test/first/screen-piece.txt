@@ -1,0 +1,35 @@
+button      228    12    95    44  Schüler
+button      756    12    44    44  Weitere Aktionen
+combobox    236   142   564    54  Unterricht wählen
+tab         236   210    82    38  Notizen
+tab         326   210    73    38  Werke
+tab         407   210   102    38  Aktivitäten
+tab         518   210    70    38  Daten
+tab         596   210    95    38  Leihnoten
+checkbox    236   262    63    34  Alle · 3
+checkbox    305   262    92    34  In Arbeit · 2
+checkbox    403   262   107    34  Vorspielreif · 1
+button      236   306   564    99  J. S. Bach Bourrée (Suite Nr. 3)
+button      236   415   564    99  A. Vivaldi Konzert a-Moll, 1. Satz
+button      236   524   564    99  O. Rieding Concertino op. 35
+button      691  1047   109    56  Werk
+button       92    31   103    23  Qupil 2.0.0 (6cdb034)
+tab          14    79   188    46  Stundenplan
+tab          14   129   188    46  Schüler
+tab          14   179   188    46  Veranstaltungen
+tab          14   229   188    46  Metronom
+tab          14   279   188    46  Mehr
+button      108   332   109    44  Abbrechen
+button      610   332   102    44  Speichern
+edit        120   409   580    48  Komponist
+edit        120   494   580    48  Titel
+combobox    120   579   273    48  Stil
+button      411   583    48    40  −
+button      648   583    48    40  +
+checkbox    120   664    70    34  Geplant
+checkbox    196   664    75    34  In Arbeit
+checkbox    278   664    58    34  Pause
+checkbox    343   664    92    34  Vorspielreif
+checkbox    442   664    73    34  Beendet
+button      120   735   398    48  Start Di, 01.12.2026
+button      532   735   168    48  Ende –
