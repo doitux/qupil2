@@ -83,6 +83,17 @@ Item {
     function positionAt(point) {
         return target.positionAt(point.x, point.y)
     }
+    //! The rectangle of a character position in the field's coordinates. Qt 6.8's
+    //! TextInput.positionToRectangle leaves out the field's leftPadding/topPadding (a
+    //! TextEdit's has them in); handles, the menu and the word under the finger need them,
+    //! else they sit beside the text by the padding (seen: a task title's end handle
+    //! inside the word on Android, 3.12.2026).
+    function rectangleAt(position) {
+        const r = target.positionToRectangle(position)
+        if (target.lineCount !== undefined)   // TextEdit / TextArea
+            return r
+        return Qt.rect(r.x + target.leftPadding, r.y + target.topPadding, r.width, r.height)
+    }
     function focusField() {
         if (!target.activeFocus)
             target.forceActiveFocus()
@@ -120,8 +131,8 @@ Item {
         const r = wordRange(p)
         if (r[0] === r[1])
             return [p, p]
-        const a = target.positionToRectangle(r[0])
-        const b = target.positionToRectangle(r[1])
+        const a = rectangleAt(r[0])
+        const b = rectangleAt(r[1])
         const sameLine = Math.abs(a.y - b.y) < 2
         const inLine = point.y >= a.y - 4 && point.y <= b.y + b.height + 4
         const inWord = sameLine ? point.x >= a.x - 6 && point.x <= b.x + 6 : true
@@ -200,8 +211,8 @@ Item {
             return true
         if (p !== from && p !== to)
             return false
-        const a = target.positionToRectangle(from)
-        const b = target.positionToRectangle(to)
+        const a = rectangleAt(from)
+        const b = rectangleAt(to)
         if (point.y < a.y || point.y > b.y + b.height)
             return false
         if (p === from && point.y <= a.y + a.height && point.x < a.x)
@@ -271,7 +282,8 @@ Item {
         readonly property rect line: {
             // re-evaluated when the text or the selection changes
             touch.target.length; touch.target.width; touch.target.contentHeight; touch.shifted
-            return touch.target.positionToRectangle(position)
+            touch.target.leftPadding; touch.target.topPadding
+            return touch.rectangleAt(position)
         }
         // (a one-line text can be wiped until the end of the selection is outside the field)
         visible: touch.handlesShown && line.x >= -1 && line.x <= touch.target.width + 1
@@ -394,8 +406,8 @@ Item {
                 return
             const from = Math.min(touch.target.selectionStart, touch.target.selectionEnd)
             const to = Math.max(touch.target.selectionStart, touch.target.selectionEnd)
-            const a = touch.target.positionToRectangle(from)
-            const b = touch.target.positionToRectangle(to)
+            const a = touch.rectangleAt(from)
+            const b = touch.rectangleAt(to)
             const top = touch.target.mapToItem(parent, a.x, a.y)
             const bottom = touch.target.mapToItem(parent, b.x, b.y + b.height)
             // Above the selection (clear of the start handle), else below it

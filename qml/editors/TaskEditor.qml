@@ -394,9 +394,11 @@ Sheet {
                         font.weight: Font.Bold
                         leftPadding: 4
                         background: null
+                        // Finger gestures: Qupil's own (TextTouch), not the system's
+                        inputMethodHints: (Qt.platform.os === "ios" ? Qt.ImhNone : Qt.ImhNoTextHandles)
                         Accessible.name: qsTrId("task.title")
-                        // A long title: shows its start, a finger wipes it sideways
-                        LineScroll { target: titleField }
+                        // A finger: select, the menu; a long title is wiped sideways
+                        TextTouch { target: titleField }
                         onTextEdited: tasks.setProperty(taskCard.index, "title", text)
                         onActiveFocusChanged: if (activeFocus) editor.currentTask = taskCard.index
                         // Enter: to the first hint (a new one if there is none)
@@ -477,7 +479,10 @@ Sheet {
                             // A long hint wraps and the field grows; it stays one hint, and
                             // Enter still goes on to the next one
                             wrapMode: TextInput.Wrap
+                            // Finger gestures: Qupil's own (TextTouch), not the system's
+                            inputMethodHints: (Qt.platform.os === "ios" ? Qt.ImhNone : Qt.ImhNoTextHandles)
                             Accessible.name: qsTrId("task.hint")
+                            TextTouch { target: hintField }
                             onTextEdited: taskCard.hints.setProperty(hintRow.index, "text", text)
                             onActiveFocusChanged: if (activeFocus) editor.currentTask = taskCard.index
                             // Enter: the next hint; in an empty hint: a new task

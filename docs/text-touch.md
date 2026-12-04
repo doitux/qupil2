@@ -1,9 +1,9 @@
 # Editing text with a finger (TextTouch)
 
 One set of rules on iPhone, iPad and Android phones and tablets, in every text Qupil
-lets the user edit or select: the note and plan editor, `InputField` (one line and
-several), the archive entry and the licence text. `qml/components/TextTouch.qml`
-implements them; a field uses it like this:
+lets the user edit or select: the note and plan editor, the tasks editor (a task's
+title and its hints), `InputField` (one line and several), the archive entry and the
+licence text. `qml/components/TextTouch.qml` implements them; a field uses it like this:
 
 ```qml
 TextArea {
@@ -32,6 +32,11 @@ TextArea {
 - Word boundaries are the same everywhere (`TextTouch.wordRange`,
   `TextFormatting::wordAt` in C++): letters, digits, hyphens and apostrophes belong to the
   word ("G-Dur", "Bach’s"); punctuation around it does not.
+- Qt 6.8's `TextInput.positionToRectangle` leaves out the field's `leftPadding` and
+  `topPadding` (a `TextEdit`'s has them in). `TextTouch.rectangleAt()` adds them for
+  one-line fields, so handles, the menu and the word under the finger sit on the text.
+  `text-double-tap` and `tasks-text-touch` check that both handles lie exactly on the
+  word's start and end; a handle beside the text by the padding fails the run.
 - The menu is Qupil's own (German labels in a German Qupil), above the selection, below
   it when there is no room; never over the format bar (that is at the bottom of the
   sheet). It is a plain item in the window or the sheet, not a Popup: a popup above a
@@ -66,7 +71,8 @@ at a paragraph start used to do that) is read correctly.
   events through `QTest::touchEvent`, timed like a finger – tap, double and triple tap,
   long press (selection while the finger is down and after), handles, tap into and beside
   the selection, the menu with the clipboard, wiping, a one-line field, the mouse
-  (`text-mouse`: double click at a paragraph start, B twice, triple click).
+  (`text-mouse`: double click at a paragraph start, B twice, triple click). `tasks-text-touch`
+  does the same in a task's title and hint (double and triple tap, cut, copy, paste).
 - **From outside** (`.github/scripts/select-scenarios.sh`, Android with adb, iOS with idb):
   touches through the system; Qupil's menu and no item of the system's menu, B with the
   first tap, the end handle, wiping, Kopieren/Einsetzen. A failed check fails the run.
