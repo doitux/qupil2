@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2026-12-04 22:05
 
-**Build 63 gestartet**
+**Build 63 hochgeladen**
 
-- Build 63 (Commit 6cdb034): in_progress, Upload: -, Testtext: -
+- Build 63 (Commit 6cdb034): success, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/47469976669
 - Seit Build 62 (Commit ea506c5)
 

@@ -46,19 +46,22 @@
     "src/app/UiTest.cpp",
     "src/app/UiTest.h"
   ],
-  "result": "started",
+  "result": "uploaded",
   "build": {
     "number": 63,
     "run_id": 47469976669,
     "sha": "6cdb034ed8b5cd91457e6a92b68765ce41c5fe3c",
     "url": "https://github.com/doitux/qupil2/actions/runs/47469976669",
     "created": "2026-12-05T02:51:34Z",
-    "status": "in_progress",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "rerun": false,
+    "upload": "success",
+    "whats_new": "success"
   },
-  "written": "2026-12-05T03:51:46+01:00",
-  "headline": "Build 63 gestartet",
+  "written": "2026-12-05T04:00:54+01:00",
+  "headline": "Build 63 hochgeladen",
   "student": {
     "since": "8ea0845df218f43cd26712c70d9a1fd1c8f8553a",
     "since_build": 50,
