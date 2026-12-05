@@ -1,72 +1,9 @@
 {
   "mode": "schedule",
-  "started_at": "2026-12-05T03:51:24+01:00",
-  "slot": "2026-12-04 22:05",
-  "tests": {
-    "android-test.yml": {
-      "name": "Android",
-      "since": "6cdb034",
-      "last": "success",
-      "result": "no_change"
-    },
-    "ui-test.yml": {
-      "name": "Desktop",
-      "since": "6cdb034",
-      "last": "success",
-      "result": "no_change"
-    },
-    "ios-test.yml": {
-      "name": "iOS",
-      "since": "6cdb034",
-      "last": "success",
-      "result": "no_change"
-    }
-  },
-  "since": "ea506c5378850c0ed3270154ca0732c90a93fa0c",
-  "since_build": 62,
-  "main": "6cdb034ed8b5cd91457e6a92b68765ce41c5fe3c",
-  "commits": [
-    {
-      "sha": "35e0f1f",
-      "subject": "Tasks editor: select text in a task's title and hints with a finger"
-    },
-    {
-      "sha": "c4ab42a",
-      "subject": "TextTouch: place handles and menu on the text in one-line fields"
-    },
-    {
-      "sha": "6cdb034",
-      "subject": "Merge test/opencode: text selection in a task's title and hints, handles on the text"
-    }
-  ],
-  "relevant_files": [
-    ".github/scripts/android-test.sh",
-    "qml/components/TextTouch.qml",
-    "qml/editors/TaskEditor.qml",
-    "src/app/UiTest.cpp",
-    "src/app/UiTest.h"
-  ],
-  "result": "uploaded",
-  "build": {
-    "number": 63,
-    "run_id": 47469976669,
-    "sha": "6cdb034ed8b5cd91457e6a92b68765ce41c5fe3c",
-    "url": "https://github.com/doitux/qupil2/actions/runs/47469976669",
-    "created": "2026-12-05T02:51:34Z",
-    "status": "completed",
-    "conclusion": "success",
-    "attempt": 1,
-    "rerun": false,
-    "upload": "success",
-    "whats_new": "success"
-  },
-  "written": "2026-12-05T04:00:54+01:00",
-  "headline": "Build 63 hochgeladen",
-  "student": {
-    "since": "8ea0845df218f43cd26712c70d9a1fd1c8f8553a",
-    "since_build": 50,
-    "relevant_files": [],
-    "result": "no_change",
-    "headline": "Kein Build nötig"
-  }
+  "started_at": "2026-12-05T20:57:55+01:00",
+  "slot": "2026-12-05 13:05",
+  "result": "late",
+  "note": "GitHub hat den Lauf erst um 20:57 gestartet (geplant 13:05); die Änderungen kommen in den nächsten Sammel-Lauf.",
+  "written": "2026-12-05T20:57:55+01:00",
+  "headline": "Verspätet gestartet, kein Build"
 }
