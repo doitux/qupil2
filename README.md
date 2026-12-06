@@ -65,6 +65,10 @@ tests/          unit tests
 docs/           developer documentation
 ```
 
+## Project knowledge
+
+The German project knowledge – working notes, decisions, technical inventory and an architecture draft – is in [`.qupil-wissen/`](.qupil-wissen/README.md). The architecture draft is non-normative and does not authorise implementation.
+
 ## Translations
 
 English is the source language. German keeps the wording of Qupil 1.4.1; French and Spanish are new. All texts live in `tools/i18n/catalog.py`; the TS files are generated from it. Details and how to add a language: [docs/i18n.md](docs/i18n.md).

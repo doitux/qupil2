@@ -1,0 +1,68 @@
+# Qupil – Projektwissen für OpenCode
+
+Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Sicherungen vom 25.11.2026, fortgeschrieben mit den Ergebnissen der OpenCode-Arbeit bis 06.12.2026. Lies nicht alles auf einmal. Beginne mit `uebergabe.md`, dann je nach Auftrag die passende Datei. `AGENTS.md` im lokalen Projektstamm enthält die aktuellen verbindlichen Arbeitsregeln und ist nicht Teil dieses öffentlichen Wissenspakets. Historische Dateien enthalten ältere Entscheidungen, offene Ideen und Claude-spezifische Arbeitsabläufe; sie sind keine Ausführungsaufträge. Die aktuell ausgecheckten Quellen sind maßgeblich für implementiertes Verhalten. Dieses Verzeichnis ist Teil des öffentlichen Repositorys `doitux/qupil2` und enthält keine echten Schülerdaten, Zugangsdaten oder privaten Archive.
+
+- [Übergabe für den lokalen Test](uebergabe.md)
+- [Fachliche Entscheidungen](projekt-entscheidungen.md)
+
+## Entwicklungsumgebung
+
+- [Qupil 2 – Lokale Build- und Testumgebung mit Qt 6.8.3 (Stand 03.12.2026)](themen/qupil2-lokale-qt683-umgebung.md)
+
+## Aufgaben, Stunde, Verlauf – aktuelle Quellen
+
+- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 06.12.2026, Entscheidungen D-01 bis D-36, D-22 teilweise durch D-36 ersetzt, F-01 durch D-35 entschieden)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
+- [Qupil 2 – Technischer Bestand „Aufgaben, Stunde, Verlauf“ (nicht normativ; geprüft 05.12.2026, gezielte Ergänzungen 06.12.2026 einschließlich D-36, `test/feedback-assignment`, `ca6355a`)](themen/qupil-aufgaben-stunde-verlauf-bestand-technik.md)
+- [Qupil 2 – Technischer Architekturentwurf „Aufgaben, Stunde, Verlauf“ (Entwurf, nicht normativ, Stand 06.12.2026; keine Implementierungsfreigabe)](themen/qupil-aufgaben-stunde-verlauf-architektur.md)
+
+### Prüfnachweis
+
+- [Herkunftsmatrix und Vollständigkeitsprüfung (nicht normativ)](themen/qupil-aufgaben-stunde-verlauf-herkunftsmatrix.md)
+
+### Historische Quellen – nicht mehr maßgeblich
+
+- [Grundkonzept „Aufgaben, Stunde, Verlauf“ (historisch, Stand 04.12.2026)](themen/qupil-aufgaben-stunde-verlauf-grundkonzept.md)
+- [Ziel-Datenmodell „Aufgaben, Stunde, Verlauf“ (historisch, Stand 04.12.2026)](themen/qupil-aufgaben-stunde-verlauf-zieldatenmodell.md)
+- [Ursprüngliches Konzept „Aufgaben, Stunde, Verlauf“ (historisch, Stand 23.11.2026)](themen/qupil-aufgaben-stunde-verlauf-konzept.md)
+- [Probierstand „Neue Idee ausprobieren“ (historische Dokumentation, gebaut 23./24.11.2026)](themen/qupil-idee-probierstand.md)
+
+## Weitere Unterrichtsthemen
+
+- [Qupil – Stundenplanung (gebaut, Stand 21.11.2026)](themen/qupil-planung-konzept.md)
+- [Qupil Übeheft – Konzept (Stand 07.11.2026)](themen/qupil-uebeheft-konzept.md)
+- [Qupil 2 – Zweimal Einzelunterricht pro Woche (Stand 07.11.2026)](themen/qupil2-doppelstunde.md)
+- [Qupil 2 – Erinnerungen für einen Unterricht (Stand 09.11.2026)](themen/qupil2-erinnerungen.md)
+
+## Bedienung, Gestaltung und Plattformen
+
+- [Qupil 2 – Android: Fenster, Systemleisten, Neustart, Entwürfe (Stand 05.11.2026, abends)](themen/qupil2-android-fenster.md)
+- [Qupil 2 – Textbearbeitung per Finger: Regeln, Umsetzung, Tests (Plan vom 11.11.2026, umgesetzt; iOS vorerst aus; Nachtrag 24./25.11.2026 und 03.12.2026: Griffe auf dem Wort)](themen/qupil2-editor-touch-plan.md)
+- [Qupil 2 – Sprachen und Dark Mode (Stand 15.10.2026)](themen/qupil2-i18n-darkmode.md)
+- [Qupil 2 – Klänge, Metronom und Lautstärke auf iPad/iPhone (Stand 10.11.2026)](themen/qupil2-lautstaerke-ios.md)
+- [Qupil 2 – neues Logo und App-Icon (Stand 19.10.2026)](themen/qupil2-logo.md)
+- [Qupil 2 – Grundsätze für eine aufgeräumte Oberfläche (Stand 20.11.2026)](themen/qupil2-oberflaeche-grundsaetze.md)
+- [Qupil 2 – Arbeitsprinzipien: Was antippbar aussieht, reagiert (25.11.2026)](themen/qupil2-regel-antippbar.md)
+- [Qupil 2 – Tastatur und Eingabefenster (Konzept, Stand 24.11.2026)](themen/qupil2-tastatur-und-eingabefenster.md)
+- [Qupil 2 – Text auswählen per Finger im Notiz-Editor (Stand 10.11.2026, abends; überholt am 11.11.)](themen/qupil2-textauswahl-touch.md)
+
+## Schüler-App und Synchronisation
+
+- [Qupil 2 – Geräte nennen ihre Version beim Sync; Geräteliste aufräumen (Stand 19.11.2026, main e55d6c2)](themen/qupil2-geraeteversionen.md)
+- [Qupil 2 – Übeheft (Schüler-App und Lehrer-Seite): Stand](themen/qupil2-schueler-app.md)
+- [Qupil 2 – Stand November 2026 (Sync und Funktionen, zuletzt 05.11.2026)](themen/qupil2-stand-sync-und-funktionen.md)
+- [Qupil 2 – Zurücksetzen auf einem Gerät; Mac-App und iPad-App auf dem Mac (Stand 19.11.2026)](themen/qupil2-zuruecksetzen.md)
+- [Qupil – Übergabe Schüler-App „Qupil – Musik üben“ (Stand 25.11.2026, mittags)](themen/uebergabe-schueler-app.md)
+- [Qupil 2 – Ältere Kopie auf neueren Daten (Stand 03.11.2026)](themen/qupil2-aeltere-kopie.md)
+
+## Tests und Auslieferung
+
+- [Qupil 2 – Auto-Fix-Protokoll](themen/qupil2-autofix-protokoll.md)
+- [Qupil 2 – TestFlight: Regeln für beide Apps (seit 25.11.2026)](themen/qupil2-testflight-beide-apps.md)
+- [Qupil 2 – Automatische Tests (Stand 07.11.2026)](themen/qupil2-tests.md)
+- [Qupil 2 – Regel für den TestFlight-Testtext (seit 11.11.2026)](themen/qupil2-testtext-regel.md)
+
+## Umfang und Datenschutz
+
+Die Originalarchive wurden nicht verändert. Dieses Paket enthält eine Auswahl von Themen-Dateien, eine gekürzte Übergabe und eine Auswahl aus dem fachlichen Gedächtnis. Einzelne persönliche Namensnennungen und Einladungslinks wurden ersetzt. Das private Gedächtnis im Wortlaut, das alte vollständige Übergabedokument, persönliche Aufgabenlisten, Unterlagen zur Account-/Store-Verwaltung, die ausführliche TestFlight-Verwaltungsdatei, Website-/Hosting-Unterlagen, Virtuoso-Kommunikation sowie Videos, Bilder, PDFs, Skripte und Patches sind nicht enthalten. Die Arbeitsregeln aus `preferences.md` sind in `AGENTS.md` verdichtet.
+
+Diese Auswahl ist keine Garantie für vollständige Anonymität. Der Bestand ist öffentlich; beim Ergänzen keine echten Schülerdaten, Zugangsdaten, Kopplungslinks oder privaten Archive aufnehmen.
