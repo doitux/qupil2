@@ -1,6 +1,15 @@
-# TestFlight-Sammellauf 2026-12-05 13:05
+# TestFlight-Sammellauf 2026-12-05 22:05
 
-**Verspätet gestartet, kein Build**
+**Kein Build nötig**
 
-GitHub hat den Lauf erst um 20:57 gestartet (geplant 13:05); die Änderungen kommen in den nächsten Sammel-Lauf.
+Seit dem letzten Upload nichts Neues.
 
+- Seit Build 63 (Commit 6cdb034)
+
+Schüler-App (Qupil Üben): **Kein Build nötig**
+- Seit Build 50 (Commit 8ea0845)
+
+Nächtliche Tests:
+- Android: nichts Neues, nicht gestartet (seit 6cdb034, letzter Lauf: success)
+- Desktop: nichts Neues, nicht gestartet (seit 6cdb034, letzter Lauf: success)
+- iOS: nichts Neues, nicht gestartet (seit 6cdb034, letzter Lauf: success)
