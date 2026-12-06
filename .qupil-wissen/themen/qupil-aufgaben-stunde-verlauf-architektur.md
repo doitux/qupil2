@@ -3,10 +3,11 @@
 
 **Stand:** 06.12.2026  
 **Status:** **Nicht normativer Architekturentwurf – keine Implementierungsfreigabe.** Der Entwurf ist eine Planungsgrundlage und keine Entscheidung über Schema, Migration, UI oder Auslieferung.  
+**Fassung:** Nach der Architekturprüfung und dem Drei-Punkte-Sicherheitsnachtrag vom 06.12.2026 (Veröffentlichungsarten, Gruppenvarianten, D-36, Schritte 1a/1b, historische Testwege, internes Archiv versus PDF).\
 **Grundlage:** Branch `test/feedback-assignment`, HEAD `ca6355aa90e3c94e76cd9d4225c6f98ab8b498f4` (`ca6355a`), sauberer Arbeitsbaum bei der Erstellung.  
 **Fachliche Quelle:** `qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`, insbesondere D-01 bis D-36. Der technische Ist-Zustand steht in `qupil-aufgaben-stunde-verlauf-bestand-technik.md` und ist nicht normativ.  
 **Herkunft dieser Fassung:** Der vorherige Architekturvorschlag lag zunächst nur als Chatantwort vor. Er wurde vor der D-36-Änderung nach `/tmp/opencode/qupil-aufgaben-backup-2026-12-06-vor-d36/chat-architekturvorschlag-2026-12-06.md` gesichert und mit dieser Fassung nachvollziehbar in das Projektwissen überführt.  
-**Grenze:** Keine Implementierung, keine Migration, keine Quellcodeänderung, kein Commit, kein Push. Es wurden keine Builds oder Tests ausgeführt; alle Testaussagen sind Planung.
+**Grenze:** Keine Implementierung, keine Migration, keine Quellcodeänderung, kein Commit, kein Push. Es wurden keine Builds oder Tests ausgeführt; alle Testaussagen sind Planung. Die bestehende Fachkonzeptdatei mit D-01 bis D-36 sowie die historischen Quelldateien bleiben unverändert.
 
 ---
 
@@ -28,13 +29,16 @@ Angesichts der kleinen Beta-Gruppe empfehle ich aber deutliche Vereinfachungen:
 2. **Keine dauerhafte Unterstützung alter Schüler-App-Versionen.** Ein koordiniertes Update und neue Kopplungen für die wenigen Testschüler sind einfacher und sicherer.
 3. **Kein additiv erweitertes Booklet-Format 1.** Neue Schüler-App mit Format 2, alte App wird bewusst nicht mehr unterstützt.
 4. **Keine Übernahme alter Beta-Rückmeldungsrunden.** Aufgaben und Punkte werden übernommen, die alten Rückmeldungen bleiben als Rohdaten im Archiv, die neuen Runden starten kontrolliert neu.
-5. **Keine Quarantäne für alte Lehreränderungen.** Harte Sync-Sperre, alle drei Lehrergeräte werden vor der Umstellung koordiniert aktualisiert. Alte Geräte können danach nicht mehr mitschreiben.
-6. **Gruppenmodell zunächst vereinfachen.** Gemeinsame Aufgabe mit Empfängern und individuellen Häkchen/Rückmeldungen; inhaltliche Varianten für einzelne Schüler kommen später.
+5. **Keine Quarantäne für alte Lehreränderungen.** Erforderlich ist eine harte, noch umzusetzende Sync-Sperre; alle drei Lehrergeräte werden vor der Umstellung koordiniert aktualisiert. Alte Geräte dürfen danach nicht mehr mitschreiben.
+6. **Gruppenmodell von Anfang an tragfähig.** Gemeinsame Aufgabe mit Empfängern, individuellen Häkchen/Rückmeldungen und gezielten Varianten für einzelne Schüler. Die Varianten-UI darf klein bleiben; die Datenmodell-Unterstützung darf nicht fehlen.
 7. **Veröffentlichungen pro Schüler, nicht pro Gruppe.** Das ist Datenschutz- und Konfliktsicherheit in einem und macht das Archiv einfacher.
 8. **Zwei getrennte Snapshots:** ein öffentlicher Snapshot für das Schülerheft und ein interner Snapshot mit privaten Aufgaben/Punkten. Keine Laufzeitfilterung, keine versehentliche Übertragung.
-9. **Eine einzige Sichtbarkeitsregel für Aufgaben:** `settings.tasksEnabled || student.isCoupled`. Die Einstellung ist eine synchrone allgemeine UI-Präferenz im bestehenden `setting`-Speicher, kein Aufgaben-, Veröffentlichungs- oder Archivzustand. Sie wird nicht pro Schüler oder Stunde gespeichert und erzeugt keine zweite Aufgabenlogik.
+9. **Eine einzige Sichtbarkeitsregel für Aufgaben:** `tasksEnabled || isCoupled`. Die Einstellung ist eine synchrone allgemeine UI-Präferenz im bestehenden `setting`-Speicher, kein Aufgaben-, Veröffentlichungs- oder Archivzustand. Eine ausstehende Entkopplung zählt bis zur sicheren Aufhebung als gekoppelt.
+10. **Drei Veröffentlichungsarten:** `normal`, `correction` und `cutover`. Nur `normal` erzeugt eine Übephase (`feedback_round`); Korrektur und Cutover erzeugen keine neue Runde.
+11. **Archiv und PDF getrennt:** `student_archive.content` ist die Standardfassung für den PDF-Export, `student_archive.internal_content` die vollständige interne Fassung. „Standard“ bedeutet hier nur „ohne ausdrücklich private Inhalte“, nicht „datenschutzgeprüft“. Das erfordert bereits in Schritt 1a eine kleine Schemaänderung.
+12. **Historische Daten zuerst und getrennt testen:** zwei verbindliche Testwege (Qupil 1.x und Qupil-2-Beta mit importierten Qupil-1.x-Daten), schnelle Regressionstests und separate große synthetische Belastungstests.
 
-Der erste Schritt ist bewusst **kein neues Datenmodell**, sondern die Absicherung von Archiv und Löschen auf dem heutigen Schema. Die Einstellung „Aufgaben verwenden“ wird erst mit der neuen Aufgabenoberfläche wirksam; vorher würde sie nur eine Oberfläche ohne Aufgaben steuern und wäre irreführend.
+Der erste Schritt ist **kein neues Aufgaben-Datenmodell**, aber auch **nicht schemafrei**: Schritt 1a erweitert `student_archive` um `internal_content` und `format_version`, damit das interne Archiv vollständig gespeichert werden kann, ohne dass die bestehende PDF-Ausgabe ungeprüft interne Inhalte exportiert. Die Einstellung „Aufgaben verwenden“ wird erst mit der neuen Aufgabenoberfläche in Schritt 3 wirksam.
 
 ---
 
@@ -75,7 +79,9 @@ Wichtige Details:
 
 ### 2.2 Was das heutige Schülerarchiv enthält – und was fehlt
 
-`DocumentService::studentArchiveHtml()` liest heute:
+`DocumentService::studentArchiveHtml()` erzeugt heute **eine** HTML-Fassung aus den Live-Daten. `archiveStudent()` speichert sie in `student_archive.content`; `archiveHtml()` liest sie für die Anzeige; `archiveEntry()` erzeugt daraus genau eine PDF. Eine Trennung zwischen internem Vollarchiv und PDF-Standardfassung gibt es nicht.
+
+Die heutige Fassung liest:
 
 - Stammdaten und Kontakte,
 - Aktivitäten,
@@ -91,20 +97,22 @@ Es fehlen:
 - Schülerfragen und Gelesen-Status,
 - Leihinstrument-/Bibliotheksinformationen,
 - Vorspielteilnahmen,
-- alte Qupil-1.x-Archive als Anhang.
+- Erinnerungen,
+- alte Qupil-1.x-Archive als gesonderte historische Aufzeichnung.
 
 Damit ist die zentrale Abnahmeanforderung heute **nicht erfüllt**, obwohl die meisten historischen Daten in den Tabellen liegen.
 
 ### 2.3 Was das für die Migration bedeutet
 
-Die neue Schema-8-zu-Schema-9-Migration ist nur ein Teil. Entscheidend ist:
+Die neue Migration ist nur ein Teil. Entscheidend ist:
 
 1. **Die vorhandenen importierten Qupil-1.x-Daten müssen im neuen Archiv vollständig erscheinen.**
-2. **Die vorhandenen Qupil-2-Beta-Aufgaben müssen erhalten bleiben.**
-3. **Alte Qupil-1.x-Archive müssen weiterhin lesbar bleiben.**
+2. **Die vorhandenen Qupil-2-Beta-Aufgaben müssen vollständig erhalten bleiben.**
+3. **Alte Qupil-1.x- und Qupil-2.0-Altarchive bleiben unverändert lesbar.** Ihre bisherigen Inhalte gelten nicht rückwirkend als datenschutzgeprüfte Standardfassung.
 4. **Nichts darf umgeschrieben werden, was nicht sicher umgeschrieben werden kann.**
+5. **Das interne Archiv muss vor einem Löschen nachweislich vollständig gespeichert sein.**
 
-Deshalb lautet die Devise: **kopieren statt verschieben, alte Tabellen stehen lassen, Archiv aus alt und neu zusammensetzen.**
+Deshalb lautet die Devise: **kopieren statt verschieben, alte Tabellen stehen lassen, internes Archiv und PDF-Standardfassung getrennt speichern, alte Archive separat lesbar halten.**
 
 ---
 
@@ -128,8 +136,8 @@ Deshalb lautet die Devise: **kopieren statt verschieben, alte Tabellen stehen la
 - Additive Erweiterung des alten Booklet-Formats.
 - Übernahme bisheriger Beta-Schülerrückmeldungen in neue Runden.
 - Quarantäne und Zusammenführung von Änderungen alter Lehrer-Apps.
-- Inhaltliche Gruppen-Varianten für einzelne Schüler im ersten Release.
-- Zeitpunkt der zwei PDF-Fassungen.
+- Ausmaß der Varianten-Oberfläche im ersten Release; die Datenmodell-Unterstützung für Gruppen-Varianten ist dagegen nicht verhandelbar.
+- Zeitpunkt der zwei PDF-Fassungen; die Trennung von Standard- und Internarchiv beginnt bereits in Schritt 1a.
 - Mehrgeräte-Löschauftrag im ersten Schritt.
 - Blockweise „Nur für mich“-Markierungen in Notizen.
 
@@ -179,24 +187,48 @@ Eine Karte besitzt ihre eigenen Aufgaben, Punkte, Veröffentlichungen, Rückmeld
 - Lehrkraft arbeitet auf dem **Arbeitsstand**.
 - Schüler sieht nur den **veröffentlichten Stand**.
 - „Speichern“ veröffentlicht nicht.
-- „Stunde abschließen“ erzeugt eine Veröffentlichung.
-- Korrekturen erzeugen eine weitere Veröffentlichung, keine neue Übephase.
+- „Stunde abschließen“ erzeugt eine **normale** Veröffentlichung.
+- Korrekturen erzeugen eine **Korrektur-Veröffentlichung**, keine neue Übephase.
+- Eine Cutover-Veröffentlichung entsteht nur manuell bei nachweislich bereits veröffentlichtem Bestand und erzeugt keine Übephase.
 
 Das ist die Grundlage für D-10, D-25 und D-31.
 
 ### 4.4 Unveränderliche Veröffentlichungen und Korrekturen
 
 - Veröffentlichungen werden nicht nachträglich überschrieben.
+- `publication.kind` unterscheidet `normal`, `correction` und `cutover`.
+- Nur `normal` erzeugt eine Übephase (`feedback_round`).
 - Korrekturen sind zusätzliche Veröffentlichungen mit Zeitpunkt und Bezug auf das Original.
 - Frühere Stände bleiben rekonstruierbar, soweit sie dokumentiert wurden.
+- Parallele Veröffentlichungen werden nicht durch „neuester Wert gewinnt“ ersetzt; beide bleiben erhalten und werden als Konflikt behandelt.
 
 ### 4.5 Internes Archiv und Löschschutz
 
-- Internes Vollarchiv bleibt vollständig.
-- Standardfassung enthält keine ausdrücklich privaten Inhalte.
-- Privatfassung ist deutlich gekennzeichnet.
-- Ohne nachweisbar erfolgreiche Archivierung wird nicht gelöscht.
+- `student_archive.content` ist die **Standardfassung für den PDF-Export** (ohne ausdrücklich private Inhalte; keine Datenschutzgarantie).
+- `student_archive.internal_content` ist die **vollständige interne Fassung**.
+- Standard- und Internfassung werden atomar gespeichert; ein teilweise aktualisierter Eintrag gilt nicht als erfolgreich.
+- Eine lokale Transaktion allein garantiert noch nicht, dass beide Fassungen nach paralleler Synchronisation zusammengehören. Nach Sync muss nachweislich feststehen, dass `content` und `internal_content` zu demselben Archivstand gehören (z. B. über eine gemeinsame Archivstand-ID/Revision und Hash). Bei Unklarheit gilt das Archiv nicht als vollständig bestätigt und darf nicht Grundlage einer Löschung sein. Die genaue technische Lösung bleibt Teil der Implementierung.
+- `archiveHtml()` zeigt die interne Fassung für die Lehrkraft; `archiveEntry()` exportiert die Standardfassung.
+- Die Standard-PDF enthält weiterhin den Hinweis nach D-34/D-35, dass ältere unmarkierte freie Notizen vertrauliche Inhalte enthalten können; sie ist nicht automatisch zur ungeprüften Weitergabe geeignet.
+- Alte Qupil-1.x- und Qupil-2.0-Altarchive bleiben unverändert lesbar und gelten nicht rückwirkend als datenschutzgeprüfte Standardfassung.
+- Ohne nachweisbar vollständig gespeichertes **internes** Archiv wird nicht gelöscht.
 - Bei nicht sicher beendeter Entkopplung bleibt der Schüler bestehen.
+
+**Feldumfang der Standard-PDF:** Die Standardfassung ist kein pauschal weitergabefähiger Datensatz. Sie enthält nur den für den dokumentierten Unterrichtsverlauf vorgesehenen Ausschnitt:
+
+- Name, Instrument und Unterrichtszeiträume,
+- dokumentierte Stunden/Notizen, Werke, Aufgaben, Punkte und aktuelle Rückmeldungen,
+- Aktivitäten und Vorspielteilnahmen, soweit sie zum Unterrichtsverlauf gehören.
+
+Nicht automatisch enthalten sind:
+
+- Adresse, E-Mail, Telefon/Mobilnummer,
+- Namen/Telefonnummern der Eltern,
+- freie Schüler- und Elternnotizfelder (`student.notes`, `father_note`, `mother_note`),
+- Leihinstrument-/Bibliotheks- und sonstige Verwaltungsdaten,
+- Vorbereitungstexte, Schülerfragen/Gelesen-Status und vollständige Rückmeldungshistorie.
+
+Diese Felder gehören in das interne Archiv bzw. die Privatfassung, solange keine ausdrückliche, getrennt dokumentierte Freigabe für die Standard-PDF erfolgt. Der D-34/D-35-Hinweis bleibt unabhängig davon verpflichtend. Fremde Schülerdaten, fremde Aufgaben/Rückmeldungen/Gruppenunterlagen und technische Kopplungsgeheimnisse erscheinen in keiner PDF-Fassung.
 
 ### 4.6 Bestehende Funktionen bleiben erhalten
 
@@ -212,20 +244,23 @@ Das ist die Grundlage für D-10, D-25 und D-31.
 
 ### 4.7 Einstellung „Aufgaben verwenden“ (D-36)
 
-Die Einstellung ist bewusst **keine neue Aufgabenlogik**, sondern eine einzige Sichtbarkeitsregel:
+Die Einstellung ist bewusst **keine neue Aufgabenlogik**, sondern eine einzige Sichtbarkeitsregel. Sie wird als C++-Funktion bereitgestellt, damit QML und programmatische Einstiege nicht zwei verschiedene Regeln verwenden:
 
 ```text
-tasksAvailable(student) = settings.tasksEnabled || student.isCoupled
+tasksAvailable(studentId) = setting("tasks_enabled", true) || isCoupled(studentId)
 ```
 
-- `settings.tasksEnabled` ist eine allgemeine, dauerhafte Lehrkraftpräferenz mit Standard `true`.
-- Sie gehört in den bestehenden allgemeinen Einstellungsbereich und wird im vorhandenen `setting`-Speicher abgelegt (bevorzugt als synchronisierter Schlüssel, z. B. `tasks_enabled`, über `DataService::setting()`/`setSetting()`), nicht in `task`, `coupling` oder einer neuen Schülertabelle.
-- `student.isCoupled` ist die bestehende aktive Kopplung. Sie hat Vorrang: Bei gekoppelten Schülern ist `tasksAvailable` immer `true`. Solange eine Entkopplung nach D-33 aussteht und die Serverfreigabe nicht sicher aufgehoben ist, gilt die Kopplung bis zur sicheren Aufhebung als aktiv.
+- `tasks_enabled` ist eine allgemeine, dauerhafte Lehrkraftpräferenz mit Standard `true`.
+- Sie gehört in den bestehenden allgemeinen Einstellungsbereich und wird im vorhandenen `setting`-Speicher abgelegt (`DataService::setting()`/`setSetting()`), nicht in `task`, `coupling` oder einer neuen Schülertabelle.
+- `isCoupled(studentId)` ist die **Sicherheitsfrage**: Der Schüler gilt als gekoppelt, solange die Kopplung nicht sicher beendet ist. Eine ausstehende Entkopplung nach D-33 zählt ausdrücklich als gekoppelt.
+- Für den Booklet-Dienst wird zusätzlich eine engere Funktion `couplingCanPublish(studentId)` benötigt: Nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben. Das ist keine zweite Aufgabenlogik, sondern die Trennung von „Sichtbarkeit“ und „Schreibfreigabe“.
 - Die Regel wird an **allen** Aufgaben-Einstiegen, Aufgabenkarten, Aufgabenabschnitten, Aufgabenzählern und Aufgabenaktionen verwendet. Ein bloßes `visible: false` genügt nicht; auch programmatische Einstiege und Aktionen müssen dieselbe Prüfung verwenden.
 - Veröffentlichungs-, Übephasen-, Rückmeldungs-, Sync- und Archivlogik rufen diese Regel **nicht** auf. Sie bleiben fachlich unverändert.
 - Es gibt keine schülerspezifische Übersteuerung. Wird die Einstellung in einem Schülerkontext angezeigt, wird die Anzeige aus `isCoupled` abgeleitet: Ein, gesperrt, mit Hinweis. Der globale Wert bleibt unverändert.
 - Das Umschalten schreibt nur die Präferenz. Es werden keine Aufgaben, Punkte, Zustände, Veröffentlichungen, Phasen, Rückmeldungen, Notizen, Verläufe oder Archive verändert.
 - Das interne Archiv und die PDF-Fassungen bleiben vollständig; sie sind Dokumentationsfunktionen, keine Aufgabenoberfläche. Die Einstellung ist kein Vertraulichkeitsfilter und keine Archivfilterung.
+
+**Bestehender Code-Befund:** `DataService::setting()`/`setSetting()` passen bereits zum `setting`-Speicher; `setting` ist synchronisiert und boolesche Werte werden als `1`/`0` gelesen und geschrieben. `DataService::isCoupled()` prüft heute jedoch nur `ended = ''`; `BookletService::endCoupling()` markiert die Kopplung ohne Nextcloud lokal als beendet. Beides ist mit D-33/D-36 nicht vereinbar und muss in Schritt 1b/6 korrigiert werden. Bis dahin ist die geplante Behandlung ausstehender Entkopplungen eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
 
 Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufgabenlogik. D-22 bleibt gültig: Es gibt weiterhin keinen Nutzungstypenzwang und Aufgaben bleiben ohne Kopplung nutzbar, solange die allgemeine Einstellung Ein ist. D-36 ersetzt ausschließlich den früheren Ausschluss eines solchen Schalters. Die frühere Probierstand-Regel `useTasks || s.coupled || s.tasks.some(t => t.state !== "done")` wird nicht übernommen; insbesondere entfällt die Ausnahme für vorhandene nicht erledigte Aufgaben.
 
@@ -237,13 +272,13 @@ Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufga
 |---|---|---|
 | Booklet-Format 1 additiv erweitern | **Format 2**, koordiniertes Update | Weniger Code, keine alten Fehlerpfade, Testschüler können neu koppeln |
 | Alte Schüler-Rückmeldungen migrieren | **Rohdaten erhalten, Runden neu starten** | Ausdrücklich verhandelbar; spart komplexe Übergangsphasen |
-| Quarantäne alter Lehreränderungen | **Harte Sync-Sperre, keine Quarantäne** | Drei Geräte, koordiniertes Update; alte Geräte schreiben nicht mehr mit |
-| Gruppenmodell mit gemeinsamen Aufgaben, Empfängern und Varianten | **Gemeinsame Aufgabe + Empfänger + individuelle Zustände; Varianten später** | D-12-Kern bleibt, UI/DB wird kleiner |
+| Quarantäne alter Lehreränderungen | **Erforderliche harte Sync-Sperre, keine Quarantäne; noch nicht implementiert** | Drei Geräte, koordiniertes Update; alte Geräte dürfen nach der Umstellung nicht mehr mitschreiben |
+| Gruppenmodell mit gemeinsamen Aufgaben, Empfängern und Varianten | **Gemeinsame Aufgabe + Empfänger + individuelle Zustände; Varianten im Datenmodell von Anfang an, UI zunächst klein** | D-12/D-26 dürfen nicht stillschweigend gestrichen werden |
 | Kanonisches Werk sofort einführen | **`piece` bleibt in frühen Schritten unverändert**, Werk-Verknüpfung später | Historische Werke werden nicht angefasst |
 | Ein Snapshot mit `private`-Flags | **Öffentlicher und interner Snapshot getrennt** | Kein Filterfehler-Risiko im Schülerpfad |
 | Deterministische Publikations-ID, „neuester gewinnt“ | **Eindeutige, unveränderliche Veröffentlichungen pro Schüler; Konfliktstatus** | Paralleler Abschluss darf nichts still überschreiben |
-| Mehrgeräte-Löschauftrag sofort | **Schritt 1 lokaler Löschschutz, Schritt 6 dauerhafter Job** | Kleiner, sicherer Einstieg |
-| Zwei PDF-Fassungen sofort | **Schritt 6**, Schritt 1 nur vollständiges internes Archiv | Priorität ist Datenbewahrung, nicht PDF-Komfort |
+| Mehrgeräte-Löschauftrag sofort | **Schritt 1b lokaler Löschschutz, Schritt 6 dauerhafter Job** | Kleiner, sicherer Einstieg |
+| Zwei PDF-Fassungen sofort | **Schritt 1a trennt Standard- und Internarchiv; Fassungswahl in Schritt 6** | Kein ungeprüfter PDF-Export internen Inhalts |
 | Blockweise private Notizen sofort | **Erst ganze Notiz privat**, Blockmarker später | Weniger Editor-Komplexität |
 | Lehrer/Fach-Felder sofort | **Ein Bereich pro Unterricht zunächst**, Felder später | Keine erfundenen Lehrer-/Fachdaten |
 | Schalter pro Schüler oder Stunde | **Eine allgemeine Einstellung**, Sichtbarkeit aus Kopplung abgeleitet | Keine zweite Aufgabenlogik, keine schülerspezifische Übersteuerung |
@@ -252,11 +287,11 @@ Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufga
 
 ## 6. Technische Prüfstellen
 
-### 6.1 Paralleler Stundenabschluss auf zwei Geräten
+### 6.1 Veröffentlichungen, Übephasen und paralleler Stundenabschluss
 
-**Problem:** Wenn zwei Geräte dieselbe Stunde offline abschließen, dürfen ihre unveränderlichen Veröffentlichungen nicht durch „neuester Wert gewinnt“ überschrieben werden.
+**Problem:** Wenn zwei Geräte dieselbe Stunde offline abschließen, dürfen ihre unveränderlichen Veröffentlichungen nicht durch „neuester Wert gewinnt“ überschrieben werden. Außerdem darf nicht jede Veröffentlichungsart eine neue Übephase auslösen.
 
-**Empfehlung: Veröffentlichungen pro Schüler, append-only, mit Konfliktstatus.**
+**Empfehlung: Veröffentlichungen pro Schüler, append-only, mit Konfliktstatus; Übephasen nur aus normalen Veröffentlichungen.**
 
 Jede Veröffentlichung ist eine eigene Zeile mit eigener ID:
 
@@ -266,18 +301,45 @@ Jede Veröffentlichung ist eine eigene Zeile mit eigener ID:
 - `public_snapshot`, `internal_snapshot`,
 - `corrects_id` bei Korrekturen.
 
-Ablauf:
+`publication.kind` hat genau drei Werte:
 
-1. Beim Abschluss prüft das Gerät, ob für diese Stunde und diesen Schüler bereits eine **kanonische** Veröffentlichung existiert.
-2. Wenn ja: nichts tun. Wiederholtes Klicken erzeugt keine zweite Veröffentlichung.
-3. Wenn nein: neue Veröffentlichung anlegen, zunächst `canonical`.
+| `kind` | Auslöser | Neue Übephase? |
+|---|---|---|
+| `normal` | ausdrücklicher Abschluss einer tatsächlich gehaltenen Stunde | **Ja**, je aktiver schülersichtbarer Aufgabe |
+| `correction` | ausdrückliche sachliche Korrektur nach einem Abschluss | **Nein** |
+| `cutover` | nur manuelle Übernahme eines nachweislich bereits veröffentlichten Stands | **Nein** |
+
+Zusätzlich gibt es eine kleine Tabelle `feedback_round`:
+
+- `id`
+- `publication_id`
+- `card_id`
+- `student_id`
+- `task_id`
+- `started_at`
+- `seq`
+
+**Rundenregel:**
+
+1. Nur eine `publication.kind = normal` erzeugt `feedback_round`-Zeilen.
+2. Pro aktiver, schülersichtbarer Aufgabe des Schülers entsteht genau eine Runde.
+3. Geplante, pausierte, erledigte, zurückgezogene und private Aufgaben erhalten keine neue Runde.
+4. `correction` und `cutover` erzeugen **keine** Runde.
+5. `feedback` verweist auf `feedback_round`, nicht direkt auf die Veröffentlichung.
+
+Ablauf beim Abschluss:
+
+1. Das Gerät prüft, ob für diese Stunde und diesen Schüler bereits eine **kanonische normale** Veröffentlichung existiert.
+2. Wenn ja: nichts tun. Wiederholtes Klicken, Öffnen oder Speichern erzeugt keine zweite Veröffentlichung und keine zweite Runde.
+3. Wenn nein: neue normale Veröffentlichung anlegen, zunächst `canonical`.
 4. Schließen zwei Geräte offline dieselbe Stunde ab, entstehen zwei Veröffentlichungen mit unterschiedlichen IDs.
-5. Beim Sync werden beide **aufbewahrt**. Qupil vergleicht die öffentlichen Snapshots:
-   - inhaltlich gleich → eine wird `superseded`, die andere bleibt `canonical`;
-   - inhaltlich verschieden → beide werden `conflict`. Es wird **keine** stillschweigend ausgewählt.
+5. Beim Sync werden beide **aufbewahrt**. Qupil vergleicht **öffentlichen und internen Snapshot, die historisch relevanten Metadaten** (mindestens `session_id`, `student_id`, `card_id`, `kind`, `at`, `corrects_id`) **sowie zugehörige Runden/Rückmeldungen und sonstige historisch relevante Verweise**:
+   - nur wenn alle diese Informationen inhaltlich gleich sind, wird eine Fassung `superseded` und die andere bleibt `canonical`;
+   - unterscheiden sich `internal_snapshot`, Metadaten, Runden/Rückmeldungen oder sonstige historisch relevante Verweise, obwohl `public_snapshot` gleich ist, werden beide als `conflict` behandelt und zur Klärung angezeigt;
+   - inhaltlich verschiedene öffentliche Snapshots führen ebenfalls zu `conflict`. Es wird **keine** stillschweigend ausgewählt.
 6. Der Lehrer sieht einen Konflikt und wählt eine Fassung. Die andere bleibt als `superseded` in der Historie.
 7. Solange der Konflikt offen ist, sieht der Schüler weiterhin die **letzte bestätigte** Veröffentlichung, nicht eine der beiden neuen.
-8. Rückmeldungen zu einer später verworfenen Fassung bleiben erhalten, werden aber nicht als aktive Runde gewertet.
+8. Runden und Rückmeldungen zu einer später verworfenen Fassung bleiben als historische Daten erhalten, werden aber nicht als aktive Runde gewertet.
 
 Damit gilt:
 
@@ -285,10 +347,11 @@ Damit gilt:
 - Kein „neuester Wert gewinnt“ auf Snapshot-Inhalten.
 - Der Konflikt ist sichtbar und auflösbar.
 - Der Schüler bekommt nie versehentlich eine unbestätigte Fassung.
+- Eine Korrektur oder ein Cutover startet nie eine neue Rückmeldungsrunde.
 
-**Korrekturen** folgen demselben Prinzip: neue Zeile, `kind = correction`, `corrects_id`, niemals Überschreiben. Zwei parallele Korrekturen werden genauso als Konflikt behandelt.
+**Korrekturen** folgen demselben Prinzip: neue Zeile, `kind = correction`, `corrects_id`, niemals Überschreiben. Zwei parallele Korrekturen werden genauso als Konflikt behandelt. Sie aktualisieren den aktuellen Schülerstand, erzeugen aber keine neue `feedback_round`; vorhandene Runden und Rückmeldungen bleiben der ursprünglichen normalen Veröffentlichung zugeordnet.
 
-**Übephase:** Ich empfehle, die **Veröffentlichung pro Schüler als Übephase** zu verwenden. Die Rückmeldung wird über `publication_id` + `task_id` + `student_id` zugeordnet. Damit entfällt eine separate Phasentabelle. Eine normale Veröffentlichung ist die Runde; eine Korrektur ist keine neue Runde.
+**Cutover** ist kein automatischer Migrationsschritt. Ohne nachweislich bereits veröffentlichten Stand wird keine `cutover`-Veröffentlichung erzeugt. Ein manueller Cutover erzeugt ebenfalls keine `feedback_round`; die erste neue Runde entsteht erst beim nächsten normalen Stundenabschluss.
 
 ### 6.2 Enthalten Veröffentlichungen private Aufgaben und Punkte?
 
@@ -314,10 +377,10 @@ Das ist bewusst etwas mehr Speicher, aber deutlich sicherer als ein gemeinsamer 
 
 ### 6.3 Genügt die Einstellung als dauerhafte UI-Präferenz?
 
-**Ja.** Die Einstellung „Aufgaben verwenden“ kann vollständig als allgemeine, dauerhafte UI-Präferenz gespeichert werden. Die tatsächliche Aufgabenverfügbarkeit wird bei jeder Anzeige und Aktion aus dieser Präferenz und der bestehenden Schülerkopplung abgeleitet:
+**Ja.** Die Einstellung „Aufgaben verwenden“ kann vollständig als allgemeine, dauerhafte UI-Präferenz gespeichert werden. Die tatsächliche Aufgabenverfügbarkeit wird bei jeder Anzeige und Aktion aus dieser Präferenz und der Kopplung abgeleitet. Die Regel wird als eine C++-Funktion bereitgestellt, damit QML und programmatische Einstiege nicht auseinanderlaufen:
 
 ```text
-tasksAvailable(student) = tasksEnabled || student.isCoupled
+tasksAvailable(studentId) = setting("tasks_enabled", true) || isCoupled(studentId)
 ```
 
 Das genügt, weil die Einstellung keine fachliche Aufgabe hat außer „diese Oberfläche zeigen oder nicht zeigen“. Sie muss insbesondere nicht wissen, welche Aufgaben existieren, in welchem Zustand sie sind, ob sie privat sind oder zu welcher Übephase sie gehören. Alle diese Fragen bleiben in der bestehenden Aufgaben-, Veröffentlichungs- und Rückmeldungslogik.
@@ -334,7 +397,9 @@ Das genügt, weil die Einstellung keine fachliche Aufgabe hat außer „diese Ob
 - keine Änderung an `task.closed`, `feedback`, `assigned` oder einer Übephase,
 - keine Markierung im Schülerheft oder in der Schüler-App.
 
-**Vorrang der Kopplung:** `student.isCoupled` ist eine bestehende Eigenschaft und wird nur gelesen. Die Kopplung selbst ruft keine Veröffentlichungs-, Übephasen- oder Rückmeldungsfunktion auf. Wird ein Schüler neu gekoppelt, ändert sich ausschließlich die abgeleitete Sichtbarkeit. Eine vorher ausgeblendete Aufgabe bleibt im selben Zustand und wird nicht ohne ausdrücklichen Stundenabschluss veröffentlicht oder mit einer neuen Übephase versehen.
+**Vorrang der Kopplung:** `isCoupled(studentId)` ist die Sicherheitsfrage: Der Schüler gilt als gekoppelt, solange die Kopplung nicht sicher beendet ist. Eine ausstehende Entkopplung nach D-33 zählt ausdrücklich als gekoppelt. Für den Booklet-Dienst wird zusätzlich `couplingCanPublish(studentId)` benötigt; nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben. Die Kopplung selbst ruft keine Veröffentlichungs-, Übephasen- oder Rückmeldungsfunktion auf. Wird ein Schüler neu gekoppelt, ändert sich ausschließlich die abgeleitete Sichtbarkeit. Das Ausblenden ändert nur die Oberfläche; eine Aufgabe bleibt im selben Zustand und wird ausschließlich nach den fachlichen Regeln veröffentlicht oder mit einer neuen Übephase versehen.
+
+**Bestehender Code-Befund:** `DataService::isCoupled()` prüft heute nur `ended = ''`; `BookletService::endCoupling()` markiert die Kopplung ohne Nextcloud lokal als beendet. Beides ist mit D-33/D-36 nicht vereinbar. Die geplante Behandlung ausstehender Entkopplungen ist eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
 
 **Schülerbezogener Einstellungskontext:** Wird die Einstellung dort angezeigt, zeigt die UI für gekoppelte Schüler Ein, gesperrt und mit Hinweis. Das ist eine Darstellung von `isCoupled`, kein gespeicherter Schülerwert. Der globale Wert bleibt unverändert, damit die Einstellung für nicht gekoppelte Schüler weiter wirkt.
 
@@ -371,7 +436,15 @@ Vor jeder echten Migration:
 7. Die vorhandene Qupil-1.x-Sicherung `backups/qupil1-*.db` mit sichern.
 8. Wiederherstellung an einem separaten Profil testen: Sicherung zurückkopieren, alte App-Version öffnen, Zahlen prüfen.
 
-Zusätzlich: Vor der Migration für jeden Schüler ein **vollständiges Archiv/PDF** mit dem verbesserten Archivgenerator erzeugen. Das ist die menschenlesbare Rückfallkopie, auch wenn die Datenbank einmal nicht mehr geöffnet werden kann.
+**Reihenfolge vor und nach V9:**
+
+1. **Vor V9:** vollständige Sicherung der bestehenden **V8**-Datenbank einschließlich WAL/SHM und der vorhandenen Qupil-1.x-Backups; `PRAGMA integrity_check`; read-only-Prüfung; SHA-256; Wiederherstellung in einem separaten Profil testen.
+2. **V9 zuerst auf einer isolierten Datenbankkopie erproben.** Noch keine echte Migration der produktiven Datenbank.
+3. **Auf der isolierten V9-Kopie** vollständige Standard- und Internarchive erzeugen, zurücklesen und inhaltlich prüfen. Diese Archive sind der Nachweis, dass der verbesserte Generator mit den vorhandenen Daten funktioniert.
+4. **Erst danach** die echte V9-Migration freigeben – und nur, wenn der Schutz vor alten Lehrergeräten nachweislich funktioniert und getestet ist.
+5. **Nach V9 und vor jeder Löschung** für den betroffenen Schüler vollständige interne Archive erzeugen und prüfen. Ohne diese Prüfung ist keine Löschung erlaubt.
+
+Alte Archivaufzeichnungen dürfen dabei weder stillschweigend überschrieben noch als bereits datenschutzgeprüft behandelt werden. Die Archivierung vor V9 ist keine Voraussetzung für die V8-Sicherung; die V8-Sicherung ist die Voraussetzung für den V9-Test auf einer Kopie.
 
 ### 7.3 Kopieren statt verschieben
 
@@ -386,34 +459,73 @@ Die Migration darf historische Tabellen nicht umschreiben:
 
 Damit bleibt bei einem Fehler der alte Bestand vollständig nutzbar.
 
-### 7.4 Alte Qupil-1.x-Archive
+### 7.4 Alte Qupil-1.x- und Qupil-2.0-Altarchive
 
 - Alte `student_archive`-Einträge bleiben unverändert erhalten.
+- Die V9-Migration schreibt keine bestehenden `student_archive`-Inhalte um. Alte Einträge erhalten `format_version = 0`, kein `internal_content` und bleiben lesbar.
+- Erst eine ausdrückliche neue Archivierung erzeugt eine getrennte Standard-/Internfassung. Vor einer erneuten Archivierung eines bestehenden Eintrags wird der alte Inhalt gesichert bzw. exportiert; kein stilles Überschreiben.
 - `ArchiveFormat` macht sie lesbar; die Konvertierung ist eine Darstellungsänderung, keine Inhaltslöschung. Vorher wird eine Sicherung angelegt.
-- Ein neues Schülerarchiv kann alte Archive nur aufnehmen, wenn eine verlässliche Zuordnung möglich ist. Da der Import keine Schüler-ID mitgibt, empfehle ich:
-  - exakte Namensübereinstimmung nur bei **eindeutigem** Treffer automatisch verknüpfen,
-  - bei mehreren gleichnamigen Altarchiven **nicht** automatisch verknüpfen, sondern im Archiv als „weitere gleichnamige Altarchive vorhanden“ nennen,
-  - alte Archive in der Archivliste weiterhin separat öffnen können.
+- Ihre bisherigen Inhalte gelten **nicht rückwirkend** als datenschutzgeprüfte Standardfassung. Sie können private oder fremde Inhalte enthalten.
+- Eine automatische Zuordnung alter Archive zu einem Schüler allein anhand von Namensgleichheit findet **nicht** statt. Namensgleichheit ist kein verlässlicher Bezug.
+- Alte Archive bleiben eigenständige, lesbare Archivaufzeichnungen. Ein neues Schülerarchiv enthält sie nicht automatisch.
+- Eine spätere Zuordnung ist nur durch ausdrückliche manuelle Bestätigung mit belastbarer Evidenz zulässig.
 - Kein Datum erfinden: Wenn `archived_on` leer ist, heißt es „Datum unbekannt“.
+- Beim Anzeigen/Exportieren eines Altarchivs erscheint ein Hinweis, dass keine Zuordnung und keine Trennung in Standard/Privat verifiziert ist.
+- `archiveHtml()` rendert alte Archive read-only; das Erzeugen eines neuen Archivs darf nicht als Nebenwirkung ein altes Archiv umschreiben.
 
-### 7.5 Migrationstests mit langen Verläufen
+### 7.5 Verbindliche historische Testwege und Belastungstests
 
-Neue Fixtures mit erfundenen Daten:
+Es sind zwei Testwege verbindlich:
+
+**Testweg A – Qupil 1.x → Qupil 2 → Migration → Archiv**
+
+1. Synthetische Qupil-1.x-Datenbank mit dem echten 1.4.1-Schema (`LegacyFixture`).
+2. Import über `TakeOver`/`LegacyImporter` in eine frische Qupil-2-Datenbank.
+3. Neue Migration auf das Zielmodell.
+4. Vollständiges Schülerarchiv erzeugen.
+
+**Testweg B – Qupil-2.0-Beta mit importierten Qupil-1.x-Daten und späteren Qupil-2-Daten**
+
+1. Synthetische Qupil-1.x-Datenbank importieren.
+2. Auf der importierten Qupil-2-Datenbank zusätzliche Qupil-2.0-Daten anlegen: neue Notizen, Planungen, Aufgaben mit Hinweisen/Feedback, Gruppenaufgaben, verbundene Unterrichtstage, Werke, Vorspiele, Aktivitäten, Bibliothek, Erinnerungen, Kopplung/Fragen, neue Archive.
+3. Neue Migration auf das Zielmodell.
+4. Vollständiges Schülerarchiv erzeugen.
+
+Testweg B ist der wichtigste, weil er der tatsächlichen produktiven Nutzung entspricht.
+
+**Fixtures mit erfundenen Daten:**
 
 - **Qupil-1.x-Langzeitfixture:** 2014–2026, mehrere Schüler, zwei Einzelunterrichte, eine Gruppe, über 200 Notizen, 30 Werke, beendete Mitgliedschaften, Aktivitäten, Vorspiele, Bibliothek, Erinnerungen, zwei alte Archive.
-- **Qupil-2-Beta-Fixture:** Schema 8 mit Planungen, Aufgaben, Hinweisen, offenen/geschlossenen Aufgaben, verbundenen Unterrichtstagen, Gruppenkopien und alten Feedback-Rohdaten.
+- **Qupil-2-Beta-Fixture:** Schema 8 mit importierten Qupil-1.x-Daten und anschließenden Qupil-2-Daten, Planungen, Aufgaben, offenen/geschlossenen Aufgaben, verbundenen Unterrichtstagen, Gruppenkopien und alten Feedback-Rohdaten.
 - **Messy-Fixture:** die vorhandenen `LegacyFixture::messyData()`-Fälle mit kaputten Daten, unlesbaren Daten, verwaisten Datensätzen.
 
-Abnahmeprüfungen:
+**Abnahmeprüfungen:**
 
 - Importzahlen und Datumsbereiche stimmen.
-- Alle Notiztexte, Werk-Titel und Aufgabentitel sind im neuen Archiv als Textmenge enthalten.
-- Alte Archive bleiben lesbar; Textproben bleiben erhalten.
+- Inhalte, Zuordnungen und Datumsangaben stimmen: Notiztexte, Werk-Titel/Komponisten, Aufgabentexte, Mitgliedschaftszeiträume, Aktivitäten, Vorspiele, Bibliothek, Fragen/Gelesen-Status.
+- Alte und neue Archive bleiben getrennt und lesbar; Textproben bleiben erhalten; keine automatische Namenszuordnung.
 - Keine fremden Schülerdaten im Archiv eines Schülers.
 - Keine erfundenen Daten.
 - Migration ist idempotent; zweiter Lauf erzeugt keine Duplikate.
-- Alte Tabellen sind nach der Migration unverändert.
-- Sicherung lässt sich wiederherstellen; Zahlen stimmen.
+- Alte Tabellen sind nach der Migration in ihren Inhaltsfeldern unverändert.
+- Sicherung lässt sich wiederherstellen; Zahlen, Datensatzinhalte und Zuordnungen stimmen.
+- Standardfassung und interne Fassung sind getrennt; die Standard-PDF enthält keine internen Inhalte.
+- Vor einem Löschen ist die interne Fassung nachweislich gespeichert, zurückgelesen und gegen die relevanten Quelldaten abgeglichen.
+
+**Große synthetische Belastungstests, getrennt von schnellen Regressionstests:**
+
+- 1.000 Schüler, 100.000 Notizen, dazu Werke, Aufgaben, Planungen, Unterrichtszuordnungen und Archive.
+- Eigener Testlauf/Testlabel, nicht im normalen schnellen `ctest`.
+- Prüfung auf Absturz, Speicherverbrauch, Tabellenzahlen und referenzielle Zuordnung.
+- **Nicht nur Stichproben und Gesamtzahlen:** vollständige Schlüsselmengen und Hashes der relevanten Inhalte, gezielte Inhalts- und Zuordnungsprüfungen über alle Datumsbereiche, unveränderte Originaltabellen, Sicherung/Wiederherstellung.
+- Keine echten Schülerdaten.
+
+**Fehlerfälle, Wiederholungen, Sicherung und Wiederherstellung:**
+
+- fehlende Tabellen/Spalten, unlesbare Daten, verwaiste Datensätze, gleichnamige Schüler/Archive, abweichende Gruppenkopien, defektes JSON, Schreibfehler, Kopplungsfehler, Löschfehler, Migrationsabbruch,
+- Migration/Archivierung zweimal,
+- Sicherung vor Migration, Wiederherstellung in separatem Profil,
+- nach fehlgeschlagener Migration unveränderte alte Datenbank.
 
 Für echte Daten: **Trockenlauf auf einer Kopie** mit datenneutralem Bericht, dann erst die echte Migration nach ausdrücklicher Freigabe.
 
@@ -421,98 +533,212 @@ Für echte Daten: **Trockenlauf auf einer Kopie** mit datenneutralem Bericht, da
 
 ## 8. Kleinschrittige Implementierungsplanung
 
-Die Reihenfolge folgt deinem Vorschlag. Der einzige technische Eingriff in die Reihenfolge: **Schritt 1 bleibt ohne Schemaänderung**. Die neuen Tabellen kommen in einem strukturellen Schritt, aber die Datenmigration und die UI-Aktivierung bleiben getrennt.
+Die Reihenfolge folgt dem Vorschlag. Zwei technische Anpassungen sind nötig:
 
-**Warum ein struktureller Schema-Schritt statt vieler kleiner Schema-Versionen?**  
-Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere koordinierte Update-Runde und ein weiteres Einweg-Risiko. Ein leeres strukturelles Gerüst in Schema 9 ist harmlos; die historischen Tabellen werden nicht angefasst. Die eigentliche Migration und Nutzung erfolgt trotzdem schrittweise. Wenn ihr lieber mehrere Schema-Versionen wollt, ist das möglich; ich empfehle aber die geringere Anzahl koordinierter Updates.
+1. **Schritt 1 wird in 1a und 1b geteilt.** 1a ist Archivvollständigkeit und die sichere Trennung von Standard- und Internarchiv; 1b ist Löschschutz und Kopplung.
+2. **Schritt 1a ist nicht schemafrei.** Die Felder `student_archive.internal_content` und `format_version` erfordern eine kleine Schemaerweiterung. Sie wird als **Schema V9** geführt.
+
+Damit ergibt sich folgende Schemafolge:
+
+| Schema | Inhalt | Schritt |
+|---|---|---|
+| **V9** | `student_archive.internal_content`, `format_version` | 1a |
+| **V10** | `teaching_area`, `teaching_card`, `card_unit`, `lesson_session`; `note.session_id`, `plan.session_id` | 2 |
+| **V11** | `main_task`, `task_recipient`, `task_point`, `point_state`; Variantenfelder; `publication`, `feedback_round`, `feedback` | 3; Schritt 4 nutzt sie ohne neue Schema-Version |
+| **V12** | `note.visibility`, optional `private_blocks`; `deletion_job`; `coupling.end_state` | 6 |
+
+**Warum diese Aufteilung?**\
+Vier kleine, klar abgrenzbare Schema-Schritte sind bei drei Lehrergeräten kontrollierbarer als ein großes Gerüst. Jeder Schritt hat eigene Sicherung, eigenen Trockenlauf und eigenen Rückfallweg. Die Koordination ist aufwendiger, aber die Abnahme und Fehlersuche bleiben überschaubar.
+
+**Zwingende technische Anforderung vor V9:** Eine harte Sync-Sperre für ältere Lehrergeräte (z. B. neue Sync-Formatversion und/oder Geräte-Schema-Prüfung) muss **umgesetzt und getestet** sein. Sie ist im aktuellen Code **nicht vorhanden** und darf nicht als bereits funktionierende Schutzmaßnahme dargestellt werden. Ohne diese Sperre darf keine echte V9-Migration auf Produktivdaten erfolgen, weil alte Geräte sonst neue Archivdaten überschreiben könnten.
 
 ---
 
-### Schritt 1 – Bestehende Daten sichtbar machen, Archiv und Löschen absichern
+### Schritt 1a – Archivvollständigkeit und sichere Standard-/Intern-Trennung
 
-**Noch kein neues Datenmodell. Keine echte Datenmigration.**
+**Kleine Schema-Migration V9; kein neues Aufgabenmodell, keine Karten/Stunden, keine Schüler-App.**
 
 #### Was konkret implementiert wird
 
-1. **Archivgenerator erweitern** (`DocumentService::studentArchiveHtml`):
-   - Notizen und Notizblöcke,
+1. **Schema V9:**
+   - `student_archive.content` bleibt die **Standardfassung für den PDF-Export** (ohne ausdrücklich private Inhalte; keine Datenschutzgarantie).
+   - `student_archive.internal_content` kommt neu hinzu und enthält die **vollständige interne Fassung**.
+   - `student_archive.format_version` unterscheidet alte Archive (`0`) von neuen getrennten Archiven (z. B. `2`).
+2. **Archivgenerator aufteilen:**
+   - `studentArchiveHtmlStandard(studentId)` für die PDF-Standardfassung,
+   - `studentArchiveHtmlInternal(studentId)` für das vollständige interne Archiv,
+   - gemeinsame Bausteine, keine zweite fachliche Archivlogik.
+3. **Inhalt der Standardfassung:**
+   - Name, Instrument und Unterrichtszeiträume,
    - Unterricht/Mitgliedschaften,
+   - Notizen und Notizblöcke (normale freie Notizen; alte unmarkierte Notizen gelten nach D-35 als normal),
    - Werke,
    - Aktivitäten,
-   - Aufgaben der Beta-Tester (Titel, Punkte/Hinweise, offen/geschlossen, Roh-Rückmeldungen),
-   - Planungen/Vorbereitungen,
-   - Schülerfragen und Gelesen-Status,
-   - Leihinstrument- und Bibliotheksinformationen,
-   - Vorspielteilnahmen,
-   - Stammdaten/Kontakte,
-   - alte Qupil-1.x-Archive als klar gekennzeichneter Anhang, wenn eindeutig zuordenbar.
-2. **Archivierung ehrlich machen:**
-   - `archiveStudent()` meldet Fehler,
-   - vorhandenes Archiv wird nur bei erfolgreichem Update als erfolgreich gemeldet,
-   - Zurücklesen und Hash-/Größenprüfung.
-3. **Löschablauf aus QML in C++ verlagern:**
-   - `archiveAndDelete(studentId)`:
-     1. Archiv erzeugen,
-     2. Erfolg prüfen,
-     3. Kopplung beenden,
-     4. nur bei bestätigtem Erfolg löschen,
-     5. sonst Zustand „Entkopplung ausstehend“ oder Fehler.
-   - Lokaler Wiederholungszustand in `meta` (noch keine neue Tabelle).
-   - Kein Erfolgstoast vor bestätigtem Abschluss.
-4. **Löschkaskade reparieren:**
-   - `deleteStudent()` berücksichtigt Aufgaben, Pläne, Notizen, Werke, Kopplung, Erinnerungen, Bibliotheksausleihen.
-   - `endMembership()` prüft Aufgaben als erhaltenswerten Inhalt.
-5. **Direktes Löschen absichern:**
-   - Entweder auch über den Archiv-/Löschablauf führen oder klar als „ohne Archiv“ kennzeichnen und nur nach ausdrücklicher Bestätigung zulassen. Empfehlung: alle Löschwege über den geschützten Ablauf.
+   - Vorspiele,
+   - Aufgaben/Punkte/aktueller Rückmeldestand der Beta-Tester,
+   - **keine** Kontakt-/Adress-/Elterndaten, **keine** freien Schüler-/Elternnotizfelder, **keine** Leihinstrument-/Bibliotheksdaten,
+   - keine Vorbereitungstexte, keine Schülerfragen/Gelesen-Status, keine vollständige Rückmeldungshistorie, keine alten Archivinhalte.
+4. **Inhalt der internen Fassung:**
+   - alles aus der Standardfassung,
+   - zusätzlich Kontakt-/Adress-/Elterndaten, freie Schüler-/Elternnotizen, Leihinstrument-/Bibliotheksdaten, Vorbereitungstexte, Schülerfragen/Gelesen-Status, vollständige Rückmeldungsdetails, interne Aufgaben-/Punktinformationen und sonstige lehrerinterne Inhalte.
+5. **Bestehende Kette anpassen:**
+   - `archiveStudent()` erzeugt beide Fassungen und schreibt sie **atomar in einer Transaktion bzw. einem Batch**: entweder beide sind erfolgreich oder keine Fassung gilt als gespeichert.
+   - Beide Fassungen werden nach dem Schreiben zurückgelesen und inhaltlich geprüft; ein teilweise aktualisierter Eintrag ist ein Fehler.
+   - `archiveHtml()` zeigt für neue Archive die interne Fassung (Lehreransicht).
+   - `archiveEntry()` exportiert für neue Studentenarchive die Standardfassung `content`.
+   - Bei einem Schreibfehler einer der beiden Fassungen gilt die Archivierung als fehlgeschlagen; keine Erfolgsmeldung.
+6. **Standard-PDF-Hinweis nach D-34/D-35:**
+   - Vor dem Export erscheint der verständliche Hinweis, dass ältere unmarkierte freie Notizen vertrauliche Aussagen oder beiläufige Erwähnungen anderer Schüler enthalten können.
+   - Die Standardfassung ist nicht automatisch zur ungeprüften Weitergabe geeignet.
+   - Es wird kein neuer Exportknopf eingeführt; die bestehende PDF-Aktion bleibt vorerst die Standardfassung.
+7. **Alte Qupil-1.x- und Qupil-2.0-Altarchive:**
+   - bleiben unverändert lesbar,
+   - werden nicht automatisch per Namensgleichheit zugeordnet,
+   - werden nicht automatisch in neue Archive eingebettet,
+   - erhalten den Hinweis „Altarchiv; Zuordnung und Standard-/Privat-Trennung nicht verifiziert“,
+   - `archived_on` bleibt bei fehlendem Datum „Datum unbekannt“.
 
 #### Was danach getestet und ausprobiert werden kann
 
-- Ein Schüler mit **nur Aufgaben und ohne Notizen** bekommt ein vollständiges Archiv.
-- Ein Schüler mit zehn Jahren Notizen/Werken/Unterricht bekommt ein vollständiges Archiv.
-- Ein Qupil-1.x-Altarchiv bleibt lesbar.
-- Archivfehler → kein Löschen, verständliche Meldung.
-- Kopplung nicht erreichbar → Schüler bleibt, „Entkopplung ausstehend“, späterer Wiederholungsversuch.
-- Löschfehler → kein Erfolgstoast, Schüler bleibt.
+- Ein Schüler mit nur Aufgaben und ohne Notizen bekommt eine vollständige Standard- und Internfassung.
+- Ein Schüler mit zehn Jahren Notizen/Werken/Unterricht bekommt beide Fassungen.
+- Die Standard-PDF enthält keine Vorbereitungstexte, keine Fragen und keine vollständige Rückmeldungshistorie.
+- Die interne Fassung ist am Bildschirm vollständig einsehbar.
+- Ein altes Qupil-1.x-Archiv bleibt separat lesbar und wird keinem Schüler automatisch zugeordnet.
+- Ein Schreibfehler bei `content` oder `internal_content` führt zu einer verständlichen Fehlermeldung.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
-- Notizen, Planung, Werke, Aufgaben, Erinnerungen, Kopplung, Sync, PDF-Einzelausgabe.
-- Keine Schemaänderung, keine neue Aufgabenlogik, keine neue Schüler-App.
+- Notizen, Planung, Werke, Aufgaben, Erinnerungen, Kopplung, Sync.
+- Die bestehende PDF-Aktion bleibt vorhanden; sie exportiert jetzt bewusst die Standardfassung.
+- Keine neue Aufgabenlogik, keine neue Schüler-App, keine Karten/Stunden.
+- Alte Archive bleiben lesbar; ihre Inhalte werden nicht rückwirkend als geprüfte Standardfassung behandelt.
 
 #### Welche Altdaten geprüft werden
 
-- Alle aktuellen Tabellen: Notizen, Werke, Unterricht, Aufgaben, Planungen, Fragen, Bibliothek, alte Archive.
-- Qupil-1.x-Importzahlen und Datumsbereiche.
-- Alte `student_archive`-Einträge: lesbar, Text erhalten, kein Datum erfunden.
+- Alle aktuellen Tabellen: Notizen, Werke, Unterricht, Aufgaben, Planungen, Fragen, Bibliothek, Erinnerungen, alte Archive.
+- Qupil-1.x-Importzahlen, Datumsbereiche, Zuordnungen.
+- Alte `student_archive`-Einträge: lesbar, Text erhalten, kein Datum erfunden, keine automatische Namenszuordnung.
 
 #### Automatisierte und manuelle Tests
 
-- Unit-/UI-Tests: Archivinhalt, Aufgaben-only, Archivfehler, Löschfehler, Kopplungsfehler.
-- Fixture mit langem Verlauf.
-- Manuell auf einer **Kopie** echter Daten: ein Archiv erzeugen, PDF öffnen, mit alten Daten vergleichen.
-- Keine echten Daten in automatisierten Tests.
+- **Testweg A:** Qupil 1.x → Import → V9 → Standard-/Internarchiv.
+- **Testweg B:** Qupil-2-Beta mit importierten Qupil-1.x-Daten und späteren Qupil-2-Daten → V9 → Standard-/Internarchiv.
+- Inhalte, Zuordnungen, Datumsangaben, alte Archive und unveränderte Originaldaten prüfen.
+- **Schnelle Regressionstests:** kleine Fixtures, Standard-/Intern-Trennung, PDF ohne interne Inhalte, Altarchiv ohne automatische Zuordnung.
+- **Große synthetische Belastungstests:** 1.000 Schüler, 100.000 Notizen, Werke, Aufgaben, Planungen, Unterrichtszuordnungen, Archive; separater Testlauf.
+- **Fehlerfälle:** Schreibfehler, fehlende Spalten, defekte Archive, gleiche Namen, Wiederholung, Sicherung/Wiederherstellung.
+- Keine echten Schülerdaten.
 
 #### Wann echte Datenmigration erforderlich?
 
-**Keine.** Nur Codeänderungen. Vor Tests mit echten Daten: Sicherung und Kopie.
+**Ja, kleine Schema-Migration V9 – aber erst nach der Sicherungs- und Kopie-Reihenfolge aus §7.2:** V8-Sicherung, Integritätsprüfung, Wiederherstellungstest; V9 auf einer isolierten Kopie; dort Standard- und Internarchive erzeugen und inhaltlich prüfen; funktionierende Sync-Sperre; koordiniertes Update aller drei Lehrergeräte. Erst danach die echte V9-Migration.
 
 #### Rückfall
 
-- Build zurücknehmen; Daten bleiben unverändert, außer der Nutzer hat bewusst gelöscht.
-- Vorher Sicherung; bei Bedarf Datenbank zurückkopieren.
+- V8-Sicherung zurückspielen, alte App öffnen.
+- Nach V9 erzeugte Archive mit `internal_content` gehen bei einem Rückfall auf V8 verloren, wenn sie nicht vorher exportiert/gesichert wurden. Deshalb vor V9 vollständige V8-Sicherung; die verbesserten Archive entstehen erst auf der isolierten V9-Kopie.
+- Kein Feature-Flag ersetzt die Schema-Sicherung; die Migration ist einwegig.
+
+---
+
+### Schritt 1b – Löschschutz, Kopplung und Kaskaden
+
+**Keine neue Schema-Version; nutzt die V9-Felder. Kein neues Aufgabenmodell.**
+
+#### Was konkret implementiert wird
+
+1. **Archivierung ehrlich machen:**
+   - `archiveStudent()` meldet Fehler,
+   - vorhandenes Archiv wird nur bei erfolgreichem Update als erfolgreich gemeldet,
+   - Standard- und Internfassung werden atomar in einer Transaktion bzw. einem Batch gespeichert; kein teilweise aktualisierter Eintrag gilt als Erfolg,
+   - Zurücklesen und inhaltliche Prüfung für **beide** Fassungen.
+2. **Löschablauf aus QML in C++ verlagern:**
+   - `archiveAndDelete(studentId)`:
+     1. Standard- und Internarchiv erzeugen,
+     2. atomaren Erfolg beider Fassungen prüfen,
+     3. Vollständigkeit gegen die relevanten Quelldaten prüfen,
+     4. Kopplung sicher beenden,
+     5. nur bei bestätigtem Erfolg löschen,
+     6. sonst Zustand „Entkopplung ausstehend“ oder Fehler.
+   - Lokaler Wiederholungszustand in `meta` (noch keine `deletion_job`-Tabelle).
+   - Kein Erfolgstoast vor bestätigtem Abschluss.
+3. **Interne Vollständigkeit als Löschvoraussetzung:**
+   - Vor dem Löschen muss `internal_content` vorhanden, nicht leer, zurückgelesen **und gegen die relevanten vorhandenen Quelldaten abgeglichen** sein.
+   - Der Abgleich umfasst insbesondere Notizen, Werke, Mitgliedschaften/Unterrichtszeiträume, Aufgaben/Punkte, Planungen, Fragen/Gelesen-Status und vorhandene Archivaufzeichnungen: Datensatzanzahlen, IDs/Zuordnungen, Datumsangaben und inhaltliche Prüfungen/Hashes.
+   - Separat erhaltene, nicht eindeutig zuordenbare Altarchive werden **separat** auf unveränderten Inhalt und Lesbarkeit geprüft. Sie gelten nicht allein deshalb als fehlend, weil sie nicht in das neue schülerbezogene Archiv eingebettet sind; eine automatische Namenszuordnung findet nicht statt.
+   - Ein Hash, der nur den gespeicherten Inhalt gegen sich selbst prüft, genügt nicht. Die Standardfassung allein genügt ebenfalls nicht.
+4. **Geräteübergreifende Archivkonsistenz:**
+   - Eine lokale Transaktion garantiert nicht, dass `content` und `internal_content` nach paralleler Synchronisation zusammengehören.
+   - Nach Sync muss nachweislich feststehen, dass beide Fassungen zu demselben Archivstand gehören (z. B. gemeinsame Archivstand-ID/Revision und Hash).
+   - Bei Unklarheit gilt das Archiv **nicht** als vollständig bestätigt und darf **nicht** als Grundlage einer Löschung verwendet werden. Die genaue technische Lösung bleibt Teil der Implementierung.
+5. **Kopplung:**
+   - `endCoupling()` darf `ended` nicht vorzeitig lokal setzen.
+   - Ohne Serververbindung: lokaler Zustand „Entkopplung ausstehend“, Retry.
+   - `isCoupled()` muss ausstehende Entkopplungen als gekoppelt zählen; `couplingCanPublish()` verhindert neue Hefte.
+6. **Löschkaskade reparieren:**
+   - `deleteStudent()` berücksichtigt Aufgaben, Pläne, Notizen, Werke, Kopplung, Erinnerungen, Bibliotheksausleihen.
+   - `endMembership()` prüft Aufgaben als erhaltenswerten Inhalt.
+7. **Direktes Löschen absichern:**
+   - Alle Löschwege über den geschützten Ablauf führen oder den direkten Weg entfernen.
+   - Kein „Löschen ohne Archiv“-Bypass.
+
+#### Was danach getestet und ausprobiert werden kann
+
+- Archivfehler → kein Löschen, verständliche Meldung.
+- Interne Fassung fehlt/unvollständig → kein Löschen.
+- Kopplung nicht erreichbar → Schüler bleibt, „Entkopplung ausstehend“, späterer Wiederholungsversuch.
+- Löschfehler → kein Erfolgstoast, Schüler bleibt.
+- Erfolgreicher Ablauf → vollständige Kaskade, keine verwaisten Aufgaben/Kopplungen.
+
+#### Welche bisherigen Funktionen unverändert bleiben müssen
+
+- Notizen, Planung, Werke, Aufgaben, Erinnerungen, Sync.
+- Die bestehende Archivfunktion und die Standard-PDF bleiben erhalten.
+- Alte Archive bleiben lesbar.
+- Keine neue Aufgabenlogik, keine Schüler-App.
+
+#### Welche Altdaten geprüft werden
+
+- Aufgaben/Pläne/Notizen/Werke/Kopplung vor dem Löschen.
+- Interne und Standardfassung des Archivs.
+- Alte Archive: lesbar, keine automatische Zuordnung.
+- Keine echten Daten in automatisierten Tests.
+
+#### Automatisierte und manuelle Tests
+
+- Archivfehler, fehlende interne Fassung, teilweise gespeicherte Fassung, Kopplungsfehler, Löschfehler.
+- Atomarität: Fehler bei der zweiten Fassung → keine Fassung gilt als erfolgreich gespeichert.
+- Vollständigkeitsabgleich gegen Notizen, Werke, Mitgliedschaften, Aufgaben/Punkte, Planungen, Fragen und Archive: Inhalte, IDs, Zuordnungen, Datumsangaben.
+- Separat erhaltene, nicht eindeutig zuordenbare Altarchive: unveränderter Inhalt und Lesbarkeit; kein „fehlend“ nur wegen fehlender Einbettung; keine Namenszuordnung.
+- Automatisierter Zwei-Geräte-Test: Standard- und Internfassung werden auf zwei Geräten unabhängig/parallel erzeugt bzw. synchronisiert; nach Sync muss die Zusammengehörigkeit zum selben Archivstand nachgewiesen sein. Bei unklarer Paarung: kein Vollständig-Status, keine Löschung.
+- Wiederholter Löschversuch, idempotente Tombstones.
+- Sicherung vor Löschung, Wiederherstellung.
+- Testwege A und B: Aufgaben und Rohdaten sind vor dem Löschen im internen Archiv; keine automatische Cutover-Veröffentlichung.
+- Manuell auf einer Kopie: Cloud abschalten, Löschung versuchen, Zustand prüfen, Verbindung wiederherstellen.
+
+#### Wann echte Datenmigration erforderlich?
+
+**Keine neue Schema-Migration.** Nutzt V9. Vor Tests mit echten Daten: Sicherung und Kopie.
+
+#### Rückfall
+
+- Build zurücknehmen; V9-Daten bleiben.
+- Lokalen Löschzustand prüfen; keine automatische Löschung ohne bestätigten Ablauf.
+- Bei Bedarf V9-Sicherung zurückspielen.
 
 ---
 
 ### Schritt 2 – Unterrichtskarten und konkrete Stunden einführen
 
-**Erste Schema- und Datenmigration. Danach noch keine neue Aufgaben-/Phasenlogik.**
+**Schema V10 und Datenmigration. Danach noch keine neue Aufgaben-/Phasenlogik.**
 
 #### Was konkret implementiert wird
 
-1. **Schema 9 strukturell:**
+1. **Schema V10:**
    - `teaching_area`, `teaching_card`, `card_unit`, `lesson_session`,
-   - `note.session_id`, `plan.session_id`,
-   - optional reservierte Felder für spätere Schritte (z. B. `note.visibility`, `main_task.variant_of`), aber noch nicht benutzt.
+   - `note.session_id`, `plan.session_id`.
+   - Keine Reservierung von `main_task`-Feldern: `main_task` und seine Variantenfelder entstehen erst in V11; `note.visibility`/`private_blocks` erst in V12.
 2. **Datenmigration:**
    - Ein Bereich/eine Karte pro bestehendem Unterricht,
    - `shared_key`-Verbindungen werden zu einer gemeinsamen Karte,
@@ -553,46 +779,51 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 #### Wann echte Datenmigration erforderlich?
 
-**Ja, erste echte Migration.** Vorher: Schritt 1 abgeschlossen, vollständiges Archiv, Sicherung, Trockenlauf, alle Lehrergeräte aktualisiert.
+**Ja, Schema V10 und Datenmigration.** Vorher: Schritt 1a/1b abgeschlossen, vollständige Archive, Sicherung, Trockenlauf, alle Lehrergeräte aktualisiert, funktionierende Sync-Sperre.
 
 #### Rückfall
 
-- Sicherung vor Schema 9 zurückspielen, alte App-Version öffnen.
+- Sicherung vor Schema V10 zurückspielen, alte App-Version öffnen.
 - Feature-Flag aus; alte Tabellen bleiben vollständig.
-- Nach Schema 9 ist ein Downgrade ohne Sicherung nicht möglich; deshalb Sicherung verpflichtend.
+- Nach V10 ist ein Downgrade ohne Sicherung nicht möglich; deshalb Sicherung verpflichtend.
 
 ---
 
-### Schritt 3 – Dauerhafte Hauptaufgaben, Punkte und Einstellung „Aufgaben verwenden“
+### Schritt 3 – Dauerhafte Hauptaufgaben, Punkte, Varianten und Einstellung „Aufgaben verwenden“
 
-**Noch keine Veröffentlichung, keine Übephasen, keine neue Schüler-App. Die Einstellung ist eine reine UI-Präferenz und wird hier eingeführt, weil es nun eine neue Aufgabenoberfläche gibt, die sie steuern kann.**
+**Schema V11. Noch keine Veröffentlichung, keine Übephasen, keine neue Schüler-App. Die Einstellung ist eine reine UI-Präferenz und wird hier eingeführt, weil es nun eine neue Aufgabenoberfläche gibt, die sie steuern kann.**
 
 #### Was konkret implementiert wird
 
-1. Neue Tabellen (im strukturellen Schema bereits angelegt):
-   - `main_task`, `task_recipient`, `task_point`, `point_state`.
+1. **Schema V11:**
+   - `main_task`, `task_recipient`, `task_point`, `point_state`,
+   - `main_task.variant_of`, `main_task.variant_student_id`, `task_recipient.replaced_by`,
+   - `publication`, `feedback_round`, `feedback` (strukturell; Nutzung in Schritt 4).
 2. **Datenmigration der Beta-Aufgaben:**
    - `task.title` → `main_task.title`,
    - `task.hints` → `task_point` (jede Zeile ein Punkt),
    - `task.position` → Reihenfolge,
    - `task.closed` → Empfängerzustand „erledigt“,
    - `kind` bleibt,
-   - Gruppenkopien mit gleichem `group_key` werden eine gemeinsame Aufgabe mit mehreren Empfängern; bei abweichenden Texten entstehen getrennte Aufgaben (später Varianten).
+   - Gruppenkopien mit gleichem `group_key` werden eine gemeinsame Aufgabe mit mehreren Empfängern.
+   - Abweichende Gruppenkopien werden als **Varianten** der gemeinsamen Aufgabe migriert (`variant_of`, `variant_student_id`, `replaced_by`), nicht als beziehungslose Einzelaufgaben.
 3. **Beta-Rückmeldungen:**
    - **nicht** in neue Runden übernehmen.
-   - Rohdaten bleiben in `task.feedback` und werden im Archiv als „Rückmeldung aus der Beta, nicht in neue Runden übernommen“ ausgewiesen.
+   - Rohdaten bleiben in `task.feedback` und werden im internen Archiv als „Rückmeldung aus der Beta, nicht in neue Runden übernommen“ ausgewiesen.
 4. **Neue Aufgaben-/Punkt-UI hinter Flag:**
    - Punkte hinzufügen, bearbeiten, sortieren, einzeln abhaken,
    - „dran“,
    - Pause/Wiederaufnahme,
    - Privatheit für Aufgabe/Punkt,
-   - Gruppen: individuelle Zustände und Häkchen.
+   - Gruppen: individuelle Zustände und Häkchen,
+   - Varianten: Datenmodell und Phasenlogik von Anfang an; UI darf zunächst minimal sein.
 5. **Werke bleiben unverändert.** Eine Aufgaben-Werk-Verknüpfung kommt später; historische Werke werden nicht angefasst.
 6. **Allgemeine Einstellung „Aufgaben verwenden“ (D-36):**
    - Schalter im allgemeinen Einstellungsbereich, Standard Ein, Speicherung über den vorhandenen `setting`-Speicher (kein neues Schema, keine Migration),
-   - eine gemeinsame Funktion `tasksAvailable(student) = tasksEnabled || student.isCoupled`,
+   - eine gemeinsame Funktion `tasksAvailable(studentId) = setting("tasks_enabled", true) || isCoupled(studentId)`,
    - alle alten und neuen Aufgaben-Einstiege und -Aktionen verwenden diese Funktion; keine zweite Sichtbarkeitsregel,
    - bei gekoppelten Schülern ist die Aufgabenoberfläche immer verfügbar; ein schülerbezogener Kontext zeigt Ein, gesperrt und mit Hinweis,
+   - eine ausstehende Entkopplung zählt als gekoppelt; `couplingCanPublish` verhindert neue Hefte,
    - Umschalten schreibt nur die Präferenz und verändert keine Aufgaben-, Veröffentlichungs-, Übephasen-, Rückmeldungs- oder Archivdaten,
    - das interne Archiv und die PDF-Ausgabe bleiben unverändert vollständig.
 
@@ -601,12 +832,14 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 - Jonas’ lange Aufgabe mit mehreren Punkten.
 - Mia: viele kleine Aufgaben, einzelne Häkchen, keine „Alle abhaken“-Funktion.
 - Gruppe: gemeinsame Aufgabe, individuelle Häkchen/Zustände.
+- Gruppe mit Variante: ein Schüler hat eine abweichende Kopie; die anderen behalten die gemeinsame Aufgabe.
 - Pause/Wiederaufnahme; kein automatisches Wiederaufnehmen.
 - Private Aufgabe/Punkt: im Arbeitsstand sichtbar, nicht im Schülerheft (Schülerheft noch alt).
-- Alte Aufgaben bleiben im Altbestand und im Archiv sichtbar.
+- Alte Aufgaben bleiben im Altbestand und im internen Archiv sichtbar.
 - „Aufgaben verwenden“ Ein/Aus bei einem nicht gekoppelten Schüler mit vorhandenen laufenden, pausierten und abgeschlossenen Aufgaben: vollständiges Ausblenden, unveränderte Daten, Wiederanzeige des vorherigen Stands.
 - Gekoppelter Schüler bei allgemeiner Einstellung Aus: Aufgabenoberfläche bleibt, schülerbezogener Schalter ist Ein/gesperrt und erklärt den technischen Zwang.
 - Neue Kopplung: Aufgabenoberfläche erscheint, aber keine Veröffentlichung und keine neue Übephase.
+- Ausstehende Entkopplung: Aufgabenoberfläche bleibt nach D-36 verfügbar; neue Hefte werden nicht geschrieben.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
@@ -617,28 +850,28 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 #### Welche Altdaten geprüft werden
 
-- Beta-Aufgaben: Titel, Hinweise, Reihenfolge, offen/geschlossen, Gruppenkopien.
+- Beta-Aufgaben: Titel, Hinweise, Reihenfolge, offen/geschlossen, Gruppenkopien, abweichende Kopien.
 - Beta-Feedback: Rohdaten vorhanden, nicht als aktive Runde.
 - Qupil-1.x-Werke: unverändert.
 - Keine Qupil-1.x-Aufgaben (Schema kennt keine).
 
 #### Automatisierte und manuelle Tests
 
-- Migration: Anzahl Aufgaben/Punkte, Textvergleich, Gruppenkopien, Positionen.
+- Migration: Anzahl Aufgaben/Punkte, Textvergleich, Gruppenkopien, Varianten, Positionen.
 - Identität: Textänderung/Umordnen ändert keine IDs.
 - Häkchen einzeln setzen/entfernen; Aufgabe schließt nicht automatisch.
-- Gruppe: individuelle Zustände, gemeinsame Aufgabe.
+- Gruppe: individuelle Zustände, gemeinsame Aufgabe, Variante für einen Schüler.
 - Privatheit: Filterung im späteren Booklet vorbereiten.
-- D-36: Standard Ein; Aus bei nicht gekoppeltem Schüler blendet alle Aufgabenbedienelemente auch bei vorhandenen Aufgaben aus; Daten, IDs, Zustände, Rückmeldungen und Verläufe bleiben unverändert; Wiedereinschalten zeigt denselben Stand; gekoppelter Schüler bleibt verfügbar; schülerbezogener Schalter ist Ein/gesperrt mit Hinweis; neues Koppeln erzeugt keine Veröffentlichung und keine Übephase; Notizablauf bleibt unverändert; Archiv/PDF bleiben vollständig.
+- D-36: Standard Ein; Aus bei nicht gekoppeltem Schüler blendet alle Aufgabenbedienelemente auch bei vorhandenen Aufgaben aus; Daten, IDs, Zustände, Rückmeldungen und Verläufe bleiben unverändert; Wiedereinschalten zeigt denselben Stand; gekoppelter Schüler bleibt verfügbar; ausstehende Entkopplung bleibt sichtbar; schülerbezogener Schalter ist Ein/gesperrt mit Hinweis; neues Koppeln erzeugt keine Veröffentlichung und keine Übephase; Notizablauf bleibt unverändert; Archiv/PDF bleiben vollständig.
 - Manuell: zwei Beta-Testdatensätze öffnen und mit alten Aufgaben vergleichen; einen nicht gekoppelten Schüler mit vorhandenen Aufgaben ein- und ausschalten.
 
 #### Wann echte Datenmigration erforderlich?
 
-**Ja, Aufgabenmigration.** Keine neue Schema-Version, aber Datenkopie. Vorher Sicherung; alte `task`-Tabelle bleibt unangetastet. Für die Einstellung selbst ist keine Inhaltsmigration erforderlich: Der Schlüssel `tasks_enabled` wird beim ersten Lesen mit Fallback `true` gelesen und erst beim bewussten Umschalten geschrieben.
+**Ja, Schema V11 und Aufgabenmigration.** Vorher Sicherung; alte `task`-Tabelle bleibt unangetastet. Für die Einstellung selbst ist keine Inhaltsmigration erforderlich: Der Schlüssel `tasks_enabled` wird beim ersten Lesen mit Fallback `true` gelesen und erst beim bewussten Umschalten geschrieben.
 
 #### Rückfall
 
-- Sicherung vor Aufgabenmigration zurückspielen.
+- Sicherung vor V11 zurückspielen.
 - Feature-Flag aus; alte Aufgaben-UI weiter nutzen.
 - Neue Tabellen können notfalls geleert und die Migration erneut ausgeführt werden; die alten Daten bleiben.
 
@@ -646,47 +879,48 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 ### Schritt 4 – Stundenabschluss, Veröffentlichungen, Übephasen und Historie
 
-**Noch keine neue Schüler-App. Zuerst nur Lehrer-seitig prüfen.**
+**Schema V11 wird genutzt; keine neue Schema-Version. Noch keine neue Schüler-App. Zuerst nur Lehrer-seitig prüfen.**
 
 #### Was konkret implementiert wird
 
 1. **Veröffentlichung pro Schüler:**
    - `publication` mit `session_id`, `student_id`, `card_id`, `kind`, `at`, `status`, `public_snapshot`, `internal_snapshot`, `corrects_id`.
-2. **Übephase = Veröffentlichung:**
-   - Rückmeldung wird über `publication_id` + `task_id` + `student_id` gespeichert.
-   - Keine separate Phasentabelle.
+2. **Veröffentlichungsarten und Runden:**
+   - `kind = normal`: erzeugt für jede aktive, schülersichtbare Aufgabe eine `feedback_round`.
+   - `kind = correction`: aktualisiert den Stand, erzeugt keine Runde.
+   - `kind = cutover`: nur manuell, erzeugt keine Runde.
+   - `feedback` verweist auf `feedback_round`.
 3. **Stundenabschluss:**
    - Statusänderungen zuerst,
    - aktive sichtbare Aufgaben ermitteln,
-   - pro Schüler eine Veröffentlichung erzeugen,
+   - pro Schüler eine normale Veröffentlichung erzeugen,
    - keine Veröffentlichung für geplante/pausierte/private/erledigte Aufgaben,
-   - idempotent bei lokal bereits vorhandener Veröffentlichung.
+   - idempotent bei lokal bereits vorhandener normaler Veröffentlichung.
 4. **Konfliktstrategie** wie in Abschnitt 6.1.
-5. **Cutover-Veröffentlichung nur für bereits tatsächlich veröffentlichte Beta-Aufgaben** (insbesondere gekoppelte Schüler, deren Aufgaben im Schülerheft standen):
-   - einmalig pro Karte/Schüler,
-   - enthält nur den bereits veröffentlichten Stand, keine unveröffentlichten Entwürfe und keine privaten Inhalte,
-   - keine Rückmeldungsrunde,
-   - für nicht gekoppelte Schüler sowie für ausgeblendete oder unveröffentlichte Aufgaben wird **keine** Cutover-Veröffentlichung erzeugt; sie bleiben Arbeitsstand,
-   - ab dem nächsten echten Abschluss beginnt eine neue Runde.
-   - Damit löst weder die Migration noch eine spätere Kopplung eine Erstveröffentlichung aus, die nach D-25 einen ausdrücklichen Stundenabschluss benötigt.
+5. **Keine automatische Cutover-Veröffentlichung:**
+   - Die Migration erzeugt **keine** `publication` und **keine** `feedback_round` allein aus alten Aufgaben.
+   - Aufgaben bleiben vollständig im Arbeitsstand und im internen Archiv.
+   - Für die wenigen Beta-Testschüler ist die kontrollierte Neueinrichtung der Standard: neue Kopplung, erste Veröffentlichung erst beim nächsten echten Stundenabschluss.
+   - Ein manueller Cutover ist nur mit tatsächlich überprüfbarem bereits veröffentlichtem Stand zulässig (z. B. vorhandene letzte `heft.qupil`-Datei und ausdrücklicher Abgleich); dann `kind = cutover`, keine Runde.
 6. **Historie/Korrektur:**
    - Verlauf aus Veröffentlichungen,
    - Korrektur als neue Veröffentlichung ohne neue Runde,
    - Original bleibt.
 7. **Lehrer-Vorschau des Schülerhefts** aus `public_snapshot`, noch keine neue Schüler-App.
-8. **D-36 bleibt außerhalb der Publikationslogik.** Der Stundenabschluss liest weder `tasks_enabled` noch eine Sichtbarkeitsregel. Eine ausgeblendete Aufgabe wird nicht veröffentlicht, weil sie ausgeblendet ist; eine sichtbare Aufgabe wird nicht allein dadurch veröffentlicht, dass die Einstellung Ein ist. Maßgeblich bleiben D-10, D-25 und D-31.
+8. **D-36 bleibt vollständig außerhalb der Publikationslogik.** Der Stundenabschluss liest weder `tasks_enabled` noch eine Sichtbarkeitsregel. Ob eine Aufgabe veröffentlicht wird, entscheiden ausschließlich D-10, D-25, D-31, ihre Privatheit und ihre Kartenzuordnung. Eine im UI ausgeblendete Aufgabe kann daher bei einem Stundenabschluss veröffentlicht werden, wenn sie nach den fachlichen Regeln aktiv und schülersichtbar ist; umgekehrt veröffentlicht das Einschalten der Einstellung nichts. Die Einstellung ist weder Filter noch Freigabe.
 
 #### Was danach getestet und ausprobiert werden kann
 
-- Stunde abschließen; Veröffentlichung und Historie entstehen.
-- Zweiter Abschluss derselben Stunde: keine zweite Runde.
+- Stunde abschließen; normale Veröffentlichung, Runden und Historie entstehen.
+- Zweiter Abschluss derselben Stunde: keine zweite Veröffentlichung und keine zweite Runde.
 - Pausierte Aufgabe: keine neue Runde; wieder aufgenommene: neue Runde.
-- Gruppe mit Abwesenheit: alle aktiven Mitglieder erhalten ihre Veröffentlichung.
+- Gruppe mit Abwesenheit: alle aktiven Mitglieder erhalten ihre Veröffentlichung und Runden.
 - Private Aufgabe/Punkt: nicht im öffentlichen Snapshot.
 - Korrektur: Original bleibt, keine neue Runde.
 - Zwei Geräte offline: Konflikt statt stiller Überschreibung (im Test mit zwei Stores).
 - Schülerheft-Vorschau zeigt nur `public_snapshot`.
-- D-36: Eine ausgeblendete Aufgabe bleibt unveröffentlicht; das Einschalten der Einstellung veröffentlicht sie nicht; das Koppeln eines Schülers veröffentlicht sie nicht und startet keine Übephase; nur der ausdrückliche Stundenabschluss nach D-10/D-25/D-31 verändert den veröffentlichten Stand.
+- Migration mit alten Aufgaben erzeugt keine automatische Veröffentlichung; erst der nächste echte Abschluss veröffentlicht.
+- D-36: Eine im UI ausgeblendete Aufgabe wird bei einem Stundenabschluss nach denselben fachlichen Regeln behandelt wie eine sichtbare; das Einschalten der Einstellung veröffentlicht sie nicht; das Koppeln eines Schülers veröffentlicht sie nicht und startet keine Übephase. Maßgeblich sind D-10, D-25, D-31, Privatheit und Kartenzuordnung.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
@@ -696,7 +930,7 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 #### Welche Altdaten geprüft werden
 
-- Beta-Aufgaben und Cutover-Stand.
+- Beta-Aufgaben und Arbeitsstand; **kein** automatischer Cutover.
 - Rohdaten alter Beta-Rückmeldungen.
 - Qupil-1.x-Notizen/Werke/Unterricht.
 - Keine Migration alter Feedback-Runden.
@@ -704,15 +938,18 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 #### Automatisierte und manuelle Tests
 
 - D-10/D-11/D-26/D-31-Fälle.
-- Zwei-Stores-Konflikt, identische Snapshots, Korrektur.
+- `normal` erzeugt Runden; `correction`/`cutover` nicht.
+- Zwei-Stores-Konflikt: identische `public_snapshot` + `internal_snapshot` + Metadaten; unterschiedlicher interner Snapshot bei gleichem öffentlichem Snapshot; unterschiedliche öffentliche Snapshots; unterschiedliche Runden/Rückmeldungen; Korrektur.
 - Privat-/Öffentlich-Trennung.
 - Historie und Originalstand.
-- D-36: Umschalten und Koppeln lösen keine Veröffentlichung, keine neue Übephase und keinen Feedback-Reset aus; der veröffentlichte Stand und die Rückmeldungszuordnung bleiben unverändert.
+- Migration ohne Cutover: keine Publikation/Runde, Aufgaben bleiben Arbeitsstand; erster echter Abschluss veröffentlicht.
+- Optionaler manueller Cutover: nur nach Bestätigung, keine Runde.
+- D-36: Umschalten und Koppeln lösen keine Veröffentlichung, keine neue Übephase und keinen Feedback-Reset aus.
 - Manuell: eine Stunde abschließen, Verlauf prüfen, zwei Geräte simulieren.
 
 #### Wann echte Datenmigration erforderlich?
 
-**Keine neue Inhaltsmigration.** Cutover-Veröffentlichungen werden erzeugt; alte Rückmeldungen bleiben Rohdaten. Vorher Sicherung.
+**Keine neue Inhaltsmigration.** Alte Rückmeldungen bleiben Rohdaten. Keine automatischen Cutover-Veröffentlichungen. Vorher Sicherung.
 
 #### Rückfall
 
@@ -754,8 +991,8 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 - Keine privaten Inhalte im Heft.
 - Rückmeldung wird der richtigen Veröffentlichung zugeordnet.
 - Fehlerfall: altes Feedback wird nicht übernommen.
-- Ein zuvor nicht gekoppelter Schüler mit ausgeblendeter, noch unveröffentlichter Aufgabe wird gekoppelt; die Aufgabenoberfläche erscheint, aber die Aufgabe bleibt unveröffentlicht und ohne neue Übephase, bis ein ausdrücklicher Stundenabschluss erfolgt.
-- Ein bereits veröffentlichter Stand eines gekoppelten Beta-Schülers wird durch die Cutover-Veröffentlichung erhalten; unveröffentlichte Entwürfe und private Inhalte gelangen nicht in den öffentlichen Snapshot.
+- Ein zuvor nicht gekoppelter Schüler mit noch unveröffentlichter Aufgabe wird gekoppelt; die Aufgabenoberfläche erscheint, aber die Aufgabe bleibt unveröffentlicht und ohne neue Übephase, bis ein ausdrücklicher Stundenabschluss erfolgt. Die Einstellung „Aufgaben verwenden“ ist dabei kein Veröffentlichungsfilter.
+- Ein bereits veröffentlichter Stand eines gekoppelten Beta-Schülers wird **nicht automatisch** durch eine Cutover-Veröffentlichung erhalten. Die Aufgaben bleiben im Arbeitsstand und im internen Archiv; die erste neue Veröffentlichung entsteht erst beim nächsten ausdrücklichen Stundenabschluss. Ein optionaler manueller Cutover ist nur mit nachweislich vorhandenem letzten Heft zulässig.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
@@ -791,18 +1028,23 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 ### Schritt 6 – PDF-Varianten, sichere Entkopplung, vollständige Regression
 
+**Schema V12. Die Archivtrennung aus V9 wird jetzt zur ausdrücklichen PDF-Fassungswahl erweitert.**
+
 #### Was konkret implementiert wird
 
-1. **Notiz-Sichtbarkeit:**
+1. **Schema V12:**
    - `note.visibility` (normal/„Nur für mich“),
-   - optional `private_blocks` für spätere Blockmarkierungen.
+   - optional `private_blocks` für spätere Blockmarkierungen,
+   - `deletion_job`,
+   - `coupling.end_state`.
 2. **Zwei PDF-Fassungen:**
-   - Standard aus `public_snapshot` und normalen Notizen,
-   - Privat aus `internal_snapshot`, privaten Notizen und Vorbereitungstexten,
+   - Standard aus `content`/`public_snapshot` und normalen Notizen,
+   - Privat aus `internal_content`/`internal_snapshot`, privaten Notizen und Vorbereitungstexten,
+   - die Privat-PDF ist eine **gezielt gefilterte Ausgabe**, kein ungeprüfter Export von `internal_content`: fremde Schülerdaten, fremde Aufgaben/Rückmeldungen/Gruppenunterlagen und technische Kopplungsgeheimnisse erscheinen in **keiner** PDF-Fassung,
    - Kennzeichnung „LEHRERINTERN – MIT PRIVATEN NOTIZEN“ auf Titelseite und jeder Seite,
    - Dateiname erkennbar,
    - jede private Textstelle gekennzeichnet,
-   - Standard-Export mit Hinweis auf ältere unmarkierte Notizen.
+   - Standard-Export mit Hinweis nach D-34/D-35 auf ältere unmarkierte Notizen und mögliche vertrauliche Inhalte.
 3. **Dauerhafter Löschauftrag:**
    - `deletion_job` mit Zuständen,
    - `coupling.end_state` für „Entkopplung ausstehend“,
@@ -816,6 +1058,8 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 - Zwei PDF-Fassungen für einen Schüler mit privaten und normalen Notizen.
 - Private Aufgabe/Punkt nur im internen Archiv/Privat-PDF.
+- Privat-PDF ist eine gefilterte Ausgabe, kein ungeprüfter `internal_content`-Export; fremde Schülerdaten und Kopplungsgeheimnisse fehlen in beiden Fassungen.
+- Standard-PDF ohne interne Inhalte, aber mit D-34/D-35-Hinweis.
 - Löschung mit Cloud-Ausfall: Schüler bleibt, Status sichtbar, späterer Erfolg.
 - Löschung auf zweitem Gerät sichtbar.
 - „Aufgaben verwenden“ Aus verändert weder das interne Archiv noch die PDF-Fassungen; beim Wiedereinschalten ist der Aufgabenstand unverändert.
@@ -825,7 +1069,7 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 - Alle historischen Daten und Archive.
 - Notizen, Planung, Werke, Aufgaben, Kopplung, Sync.
-- Alte Archive bleiben lesbar.
+- Alte Archive bleiben lesbar; keine rückwirkende Standard-/Privat-Trennung.
 
 #### Welche Altdaten geprüft werden
 
@@ -835,20 +1079,20 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 #### Automatisierte und manuelle Tests
 
-- PDF-Inhalt, Filterung, Seitenkennzeichnung, Dateiname.
+- PDF-Inhalt, Filterung, Seitenkennzeichnung, Dateiname, D-34/D-35-Hinweis.
 - D-36: Aus kürzt weder internes Archiv noch PDF; private Inhalte bleiben nur in der Privatfassung; Aufgabenstand nach Ein/Aus unverändert.
-- Löschzustände, Retry, Mehrgeräte.
+- Löschzustände, Retry, Mehrgeräte, interne Vollständigkeitsprüfung.
 - Vollständige `ctest`-Suite, UI-Tests, QML-Smoke.
 - Android/iOS/Desktop: PDF teilen, speichern, Drucken.
 - Manuell: echte Geräte, echte Nextcloud, ein Testschüler.
 
 #### Wann echte Datenmigration erforderlich?
 
-**Ja, aber nur strukturell:** neue Archiv-/Löschfelder. Keine Inhaltsumschreibung. Alte Notizen/Archive bleiben.
+**Ja, Schema V12.** Neue Notiz-/Lösch-/Kopplungsfelder; keine Inhaltsumschreibung. Alte Notizen/Archive bleiben.
 
 #### Rückfall
 
-- Sicherung vor Schema-Änderung.
+- Sicherung vor V12.
 - Feature-Flag für PDF-Fassungen.
 - Alter Löschweg bleibt bis zur Abnahme; danach alter Weg entfernt.
 - Bei Problemen: Sicherung zurück, alte App.
@@ -859,47 +1103,58 @@ Bei nur drei Lehrergeräten ist jede zusätzliche Schema-Version eine weitere ko
 
 ### Ziel
 
-**Historische Daten sichtbar machen und Löschen sicher machen – ohne neues Datenmodell.**
+**Historische Daten sichtbar und mit getrennter Standard-/Internfassung archivieren – kleine Schema-Migration V9, aber ohne neues Aufgabenmodell und ohne Löschänderung.**
+
+Das ist **Schritt 1a**. Schritt 1b (Löschschutz) folgt unmittelbar danach.
 
 ### Umfang
 
-1. `studentArchiveHtml()` um alle vorhandenen Daten erweitern:
-   - Aufgaben der Beta-Tester,
-   - Planungen,
-   - Fragen/Gelesen-Status,
-   - Bibliothek/Leihinstrumente,
-   - Vorspielteilnahmen,
-   - alte Qupil-1.x-Archive als Anhang, wenn eindeutig.
-2. `archiveStudent()` prüft Erfolg und meldet Fehler.
-3. C++-Ablauf `archiveAndDelete()`:
-   - Archiv → prüfen → Kopplung beenden → löschen,
-   - bei Fehler kein Löschen,
-   - lokaler Wiederholungszustand.
-4. Löschkaskade reparieren:
-   - Aufgaben, Pläne, Notizen, Werke, Kopplung, Erinnerungen, Ausleihen.
-5. Direktes Löschen über denselben Schutz führen oder klar kennzeichnen.
+1. **Schema V9:**
+   - `student_archive.internal_content` (vollständige interne Fassung, packed HTML),
+   - `student_archive.format_version` (`0` alt, `2` neu getrennt).
+2. **Archivgenerator aufteilen:**
+   - `studentArchiveHtmlStandard()` für die Standardfassung des PDF-Exports (ohne Datenschutzgarantie),
+   - `studentArchiveHtmlInternal()` für die vollständige interne Fassung.
+3. **Standardfassung** um die vorhandenen historischen Daten erweitern:
+   - Notizen/Notizblöcke, Unterricht/Mitgliedschaften, Werke, Aktivitäten, Vorspiele,
+   - Aufgaben/Punkte/aktueller Rückmeldestand der Beta-Tester,
+   - **keine** Bibliotheks-/Leihinstrumentdaten,
+   - **keine** Vorbereitungstexte, Fragen/Gelesen-Status, vollständige Rückmeldungshistorie, alten Archivinhalte, Kontakt-/Adress-/Elterndaten oder freien Schüler-/Elternnotizfelder.
+4. **Interne Fassung** enthält zusätzlich diese internen Inhalte, insbesondere Bibliotheks-/Leihinstrumentdaten, Kontakt-/Adress-/Elterndaten, freie Schüler-/Elternnotizen, Vorbereitungstexte, Fragen/Gelesen-Status und vollständige Rückmeldungsdetails.
+5. **Bestehende Kette sicher anpassen:**
+   - `archiveStudent()` schreibt beide Fassungen atomar und prüft beide durch Zurücklesen.
+   - `archiveHtml()` zeigt die interne Fassung.
+   - `archiveEntry()` exportiert die Standardfassung.
+   - Die Standard-PDF trägt den D-34/D-35-Hinweis auf ältere unmarkierte Notizen und mögliche vertrauliche Inhalte.
+6. **Alte Archive** bleiben separat lesbar; keine automatische Zuordnung per Namensgleichheit; kein erfundenes Datum; read-only Rendering. Separat erhaltene, nicht eindeutig zuordenbare Altarchive werden beim Vollständigkeitscheck auf unveränderten Inhalt und Lesbarkeit geprüft und nicht allein deshalb als fehlend gewertet, weil sie nicht in das neue schülerbezogene Archiv eingebettet sind.
+7. **Geräteübergreifende Archivkonsistenz:** Nach Sync müssen Standard- und Internfassung nachweislich zu demselben Archivstand gehören. Bei Unklarheit gilt das Archiv nicht als vollständig bestätigt und darf nicht Grundlage einer Löschung sein.
+8. **Sync-Sperre:** Vor einer echten V9-Migration muss die harte Sperre für ältere Lehrergeräte umgesetzt und getestet sein. Sie ist im aktuellen Code nicht vorhanden.
 
 ### Abnahmekriterien
 
-1. **Aufgaben-only:** Ein Schüler ohne freie Notizen, aber mit Aufgaben und Punkten, erhält ein Archiv mit allen Aufgaben, Punkten, Reihenfolgen und offen/geschlossen.
-2. **Langzeit:** Ein Schüler mit zehn Jahren Notizen, Werken, Unterricht und Aktivitäten erhält ein Archiv, in dem alle vorhandenen Notizdaten, Werk-Titel und Unterrichtszeiträume vorkommen.
-3. **Altes Archiv:** Ein Qupil-1.x-Archiv bleibt lesbar; Textproben bleiben erhalten; kein Datum wird erfunden.
-4. **Archivfehler:** Wird das Schreiben des Archivs simuliert zum Fehlschlagen gebracht, bleibt der Schüler bestehen; es erscheint keine Erfolgsmeldung.
-5. **Kopplungsfehler:** Kann die Kopplung nicht beendet werden, bleibt der Schüler bestehen; Zustand „Entkopplung ausstehend“; späterer Wiederholungsversuch.
-6. **Löschfehler:** Schlägt das Löschen fehl, bleibt der Schüler bestehen; keine irreführende Rücknavigation.
-7. **Sicherung:** Vor dem Test mit echten Daten existiert eine geprüfte Sicherung; die Wiederherstellung wurde an einem separaten Profil getestet.
-8. **Keine Schemaänderung:** Alte App, Sync und alle bisherigen Funktionen bleiben unverändert.
-9. **Keine echten Daten in Tests:** Alle automatisierten Tests verwenden erfundene Daten.
-10. **Manuell:** Ein echtes Altarchiv und ein neues Archiv werden geöffnet und stichprobenartig verglichen.
+1. **Aufgaben-only:** Ein Schüler ohne freie Notizen, aber mit Aufgaben und Punkten, erhält eine vollständige Standard- und Internfassung.
+2. **Langzeit:** Ein Schüler mit zehn Jahren Notizen, Werken, Unterricht und Aktivitäten erhält beide Fassungen; Inhalte, Zuordnungen und Datumsangaben stimmen.
+3. **Testweg A und B:** Qupil 1.x → Import → V9 → Archiv sowie Qupil-2-Beta mit importierten Qupil-1.x-Daten und späteren Qupil-2-Daten → V9 → Archiv sind bestanden.
+4. **Altarchiv:** Ein Qupil-1.x-Archiv bleibt lesbar; Textproben bleiben erhalten; kein Datum wird erfunden; keine automatische Namenszuordnung.
+5. **PDF-Sicherheit:** Die Standard-PDF enthält keine Vorbereitungstexte, keine Fragen/Gelesen-Status, keine vollständige Rückmeldungshistorie, keine alten Archivinhalte, keine Kontakt-/Adress-/Elterndaten und keine freien Schüler-/Elternnotizfelder. Der D-34/D-35-Hinweis erscheint.
+6. **Interne Vollständigkeit:** `internal_content` ist vorhanden, nicht leer, zurückgelesen und gegen die relevanten Quelldaten (Notizen, Werke, Mitgliedschaften, Aufgaben/Punkte, Planungen, Fragen, Archive) in Inhalten, IDs, Zuordnungen und Datumsangaben geprüft.
+7. **Atomarität und Gerätebezug:** Standard- und Internfassung werden lokal atomar gespeichert; nach Sync muss nachgewiesen sein, dass beide zum selben Archivstand gehören. Bei unklarer Paarung gilt das Archiv nicht als vollständig bestätigt und darf nicht Grundlage einer Löschung sein.
+8. **Archivfehler:** Schreibfehler einer Fassung → Archivierung fehlgeschlagen, keine Erfolgsmeldung.
+9. **Wiederholung:** Erneutes Archivieren ersetzt denselben Eintrag; keine Duplikate; alte Archive bleiben unverändert.
+10. **Sicherung:** Vor echten Daten geprüfte V8-Sicherung und getestete Wiederherstellung; V9 zuerst auf einer isolierten Kopie; dort Standard-/Internarchive erzeugen und prüfen; nach V9 erzeugte Archive vor einem Rückfall exportieren.
+11. **Keine echten Daten in Tests:** Alle automatisierten Tests verwenden erfundene Daten.
+12. **Sync-Schutz:** Ohne funktionierende Sperre für ältere Lehrergeräte keine echte V9-Migration.
 
 ### Was ausdrücklich noch nicht enthalten ist
 
-- keine Unterrichtskarten,
-- keine neuen Aufgaben/Phasen,
-- keine Einstellung „Aufgaben verwenden“ (sie wird erst mit der neuen Aufgabenoberfläche in Schritt 3 wirksam),
-- keine Schüler-App-Änderung,
-- keine PDF-Fassungswahl,
-- keine Schema-Migration.
+- keine Löschänderung (folgt in 1b),
+- keine Unterrichtskarten/Stunden (Schritt 2),
+- keine neuen Aufgaben/Punkte/Varianten (Schritt 3),
+- keine Einstellung „Aufgaben verwenden“ (Schritt 3),
+- keine Schüler-App-Änderung (Schritt 5),
+- keine PDF-Fassungswahl (Schritt 6),
+- keine automatische Cutover-Veröffentlichung,
+- keine automatische Zuordnung alter Archive.
 
 Das ist der kleinste Schritt mit dem größten unmittelbaren Schutz für die historischen Daten.
 
@@ -911,32 +1166,44 @@ Das ist der kleinste Schritt mit dem größten unmittelbaren Schutz für die his
 
 | Bereich | Testinhalt |
 |---|---|
-| Archiv | Aufgaben-only, Langzeitverlauf, alte Archive, fremde Schüler, Privatfilter |
-| Löschen | Archivfehler, Kopplungsfehler, Löschfehler, Wiederholung, Kaskade |
-| Migration | Qupil-1.x-Langzeitfixture, Qupil-2-Beta-Fixture, Messy-Daten, Idempotenz |
+| Archiv | Aufgaben-only, Langzeitverlauf, alte Archive, fremde Schüler, Standard-/Intern-Trennung |
+| Historische Testwege | A: Qupil 1.x → Import → V9 → Archiv; B: Qupil-2-Beta mit importierten Qupil-1.x-Daten und späteren Qupil-2-Daten → V9 → Archiv |
+| Inhalte/Zuordnungen | Notiztexte, Werk-Titel, Aufgaben, Mitgliedschaften, Aktivitäten, Vorspiele, Bibliothek, Fragen, Datumsangaben |
+| Löschen | Archivfehler, fehlende interne Fassung, Kopplungsfehler, Löschfehler, Wiederholung, Kaskade; separat erhaltene Altarchive auf Inhalt/Lesbarkeit prüfen, keine Namenszuordnung |
+| Migration | V9–V12, Qupil-1.x-Langzeitfixture, Qupil-2-Beta-Fixture, Messy-Daten, Idempotenz |
 | Karten/Stunden | Verbinden/Trennen, Datumskorrektur, zwei Stunden am selben Tag |
-| Aufgaben/Punkte | Identität, Reihenfolge, Häkchen, Pause, Gruppe, Privatheit |
-| Veröffentlichung | Abschluss, Wiederholung, Gruppe/Abwesenheit, Korrektur, Konflikt |
-| Privatsphäre | `public_snapshot` ohne private Inhalte, `internal_snapshot` vollständig, keine fremden Schüler |
+| Aufgaben/Punkte | Identität, Reihenfolge, Häkchen, Pause, Gruppe, Varianten, Privatheit |
+| Veröffentlichung | `normal` erzeugt Runden; `correction`/`cutover` nicht; Wiederholung, Gruppe/Abwesenheit, Konflikt |
+| Privatsphäre | `public_snapshot` ohne private Inhalte, `internal_snapshot` vollständig, keine fremden Schüler; Standard-PDF ohne Kontakt-/Eltern-/freie Notizfelder |
 | Schüler-App | Format 2, Karten, Punkte, Rückmeldung, altes Feedback wird ignoriert |
-| PDF | Standard/Privat, Kennzeichnung, Dateiname, alte Archive |
-| Einstellung „Aufgaben verwenden“ | Standard Ein; Aus bei nicht gekoppeltem Schüler mit vorhandenen Aufgaben; gekoppelter Vorrang; gesperrte Ein-Anzeige mit Hinweis; neue Kopplung ohne Veröffentlichung/Phase; Daten-, Notiz-, Archiv- und PDF-Unverändertheit |
+| PDF | Standard/Privat, Kennzeichnung, Dateiname, D-34/D-35-Hinweis, alte Archive, atomare Archivablage; Privat-PDF gefiltert, keine fremden Schüler/Kopplungsgeheimnisse |
+| Archivkonsistenz | Zwei-Geräte-Test: Standard- und Internfassung nach Sync nachweislich derselbe Archivstand; bei Unklarheit kein Vollständig-Status und keine Löschung |
+| Einstellung „Aufgaben verwenden“ | Standard Ein; Aus bei nicht gekoppeltem Schüler mit vorhandenen Aufgaben; gekoppelter Vorrang; ausstehende Entkopplung; gesperrte Ein-Anzeige; neue Kopplung ohne Veröffentlichung/Phase; Daten-, Notiz-, Archiv- und PDF-Unverändertheit |
 | Bestand | Notizen, Planung, Werke, Erinnerungen, Vorspiele, Kopplung, Kartemenüs |
+| Fehler/Wiederholung | fehlende Tabellen, unlesbare Daten, Orphans, gleiche Namen, defektes JSON, Schreibfehler, Migrationsabbruch, doppelte Migration/Archivierung |
+| Sicherung | V8/V9/V10/V11/V12-Sicherung, Integritätsprüfung, Wiederherstellung in separatem Profil |
+| Belastung | 1.000 Schüler, 100.000 Notizen, Werke, Aufgaben, Planungen, Zuordnungen, Archive; vollständige Schlüsselmengen/Hashes und gezielte Inhalts-/Zuordnungsprüfungen, nicht nur Stichproben/Zahlen |
 
 ### 10.2 Manuelle Tests
 
-- **Vor Migration:** Archiv eines Langzeit-Schülers öffnen, mit alten Daten vergleichen.
-- **Nach Migration:** dieselben Stichproben erneut; Notiztexte, Werk-Titel, Aufgabentitel.
+- **Vor V9:** V8-Sicherung inklusive WAL/SHM und Qupil-1.x-Backups prüfen; Wiederherstellung in einem separaten Profil testen. Noch keine Archive mit dem neuen Generator verlangen.
+- **Nach V9 auf isolierter Kopie:** Standard- und Internfassung eines Langzeit-Schülers erzeugen, zurücklesen und mit den Quelldaten vergleichen.
+- **Nach Migration:** dieselben Inhalte, Zuordnungen und Datumsangaben erneut prüfen; Stichproben allein genügen nicht.
+- **Testweg B:** einen Schüler mit importierten Qupil-1.x-Daten und späteren Qupil-2-Daten öffnen; beide Bestände im Archiv prüfen.
+- **Altarchive:** alte Qupil-1.x-/Qupil-2.0-Archive separat öffnen; keine automatische Namenszuordnung; Warnhinweis prüfen.
 - **Schüler-App:** ein iPhone, ein Android-Gerät, ein Testschüler, echte Nextcloud.
-- **Aufgaben verwenden:** Auf Desktop und Mobilgerät bei einem nicht gekoppelten Schüler mit vorhandenen Aufgaben Ein/Aus schalten; Sichtbarkeit, unveränderte Daten, Verlauf und Archiv vergleichen. Bei einem gekoppelten Schüler prüfen, dass die Aufgabenoberfläche bleibt und der schülerbezogene Schalter Ein/gesperrt mit Hinweis zeigt.
+- **Aufgaben verwenden:** Auf Desktop und Mobilgerät bei einem nicht gekoppelten Schüler mit vorhandenen Aufgaben Ein/Aus schalten; Sichtbarkeit, unveränderte Daten, Verlauf und Archiv vergleichen. Bei einem gekoppelten Schüler prüfen, dass die Aufgabenoberfläche bleibt und der schülerbezogene Schalter Ein/gesperrt mit Hinweis zeigt. Ausstehende Entkopplung prüfen.
 - **Löschen:** Cloud abschalten, Löschung versuchen, Zustand prüfen, Verbindung wiederherstellen.
-- **PDF:** Standard und Privat auf Desktop, Android, iOS öffnen/teilen/drucken.
-- **Altgeräte:** Ein altes Lehrer-Gerät darf nach der Umstellung nicht mehr synchronisieren; Warnung prüfen.
+- **PDF:** Standard und Privat auf Desktop, Android, iOS öffnen/teilen/drucken; Standardhinweis und fehlende interne Inhalte prüfen.
+- **Altgeräte:** Ein altes Lehrer-Gerät darf nach der Umstellung nicht mehr synchronisieren; die Sync-Sperre ist vorher technisch umzusetzen und zu testen, nicht nur zu dokumentieren.
 
 ### 10.3 Red/Grün
 
 - Für die heutigen Archiv-/Löschfehler zuerst einen Test schreiben, der mit dem alten Code rot ist.
-- Für D-36 zuerst die historische Probierstand-Regel als Rotfall sichern: Ein nicht gekoppelter Schüler mit einer laufenden oder pausierten Aufgabe bleibt bei „Aus“ sichtbar. Mit der neuen Regel muss dieselbe Situation ausgeblendet sein, ohne dass sich Aufgaben-, Verlaufs- oder Archivdaten ändern. Der Test darf nicht nur die Sichtbarkeit prüfen, sondern auch IDs, Zustände, Rückmeldungen, Verlauf und Archivinhalt vor/nach dem Umschalten vergleichen.
+- Für die Archivtrennung zuerst sichern, dass die alte Einzel-HTML-Kette interne Inhalte in die PDF schreibt; nach der Änderung muss die Standard-PDF diese Inhalte ausschließen.
+- Für die automatische Cutover-Regel ein Rotfall: offene Aufgabe eines gekoppelten Beta-Schülers ohne nachweislich veröffentlichten Stand → Migration darf keine Publikation/Runde erzeugen.
+- Für alte Archive ein Rotfall: gleicher Name bei zwei Schülern und ein Altarchiv → keine automatische Zuordnung; Altarchiv bleibt separat lesbar.
+- Für D-36 zuerst die historische Probierstand-Regel als Rotfall sichern: Ein nicht gekoppelter Schüler mit einer laufenden oder pausierten Aufgabe bleibt bei „Aus“ sichtbar. Mit der neuen Regel muss dieselbe Situation ausgeblendet sein, ohne dass sich Aufgaben-, Verlaufs- oder Archivdaten ändern. Der Test prüft IDs, Zustände, Rückmeldungen, Verlauf und Archivinhalt vor/nach dem Umschalten.
 - Für Migrationen: Fixture mit altem Schema; der Test prüft die neue Migration. Ein „roter Test gegen alten Code“ ist hier nicht sinnvoll, weil die neue Struktur dort fehlt. Das wird im Bericht begründet.
 - Keine Tests abschwächen, nur um grün zu werden.
 
@@ -957,47 +1224,56 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 
 | Nr. | Entscheidung | Empfehlung |
 |---|---|---|
-| E-01 | Schüler-App-Format 2 und koordiniertes Update | Ja; alte App nicht mehr unterstützen |
+| E-01 | Schüler-App-Format 2 und koordiniertes Update | Ja; alte App nicht mehr unterstützen; alle drei Lehrergeräte vor V9 aktualisieren |
 | E-02 | Neue Kopplungen für Testschüler | Ja; alte Kopplung beenden, neuer Link/Key |
 | E-03 | Beta-Rückmeldungen nur als Rohdaten erhalten | Ja; neue Runden starten neu |
-| E-04 | Cutover-Veröffentlichung für bestehende Beta-Aufgaben | Ja; ein dokumentierter „Stand bei Umstellung“ |
-| E-05 | Gruppen-Varianten erst später | Ja; zunächst gemeinsame Aufgabe + Empfänger + individuelle Zustände |
+| E-04 | Cutover-Veröffentlichung für bestehende Beta-Aufgaben | **Keine automatische Cutover-Veröffentlichung.** Ohne nachweislich veröffentlichten Stand keine Publikation; kontrollierte Neueinrichtung ist der Standard. Optionaler manueller Cutover nur mit letztem Heft/Abgleich, ohne Runde |
+| E-05 | Gruppen-Varianten | **Datenmodell von Anfang an** (`variant_of`, `variant_student_id`, `replaced_by`); UI zunächst minimal; abweichende Altkopien werden Varianten |
 | E-06 | Werke in frühen Schritten unverändert lassen | Ja; Werk-Verknüpfung später |
-| E-07 | Direktes Löschen ohne Archiv | Nur über geschützten Ablauf oder klar als Sonderfall |
-| E-08 | Alte Archive als Anhang im neuen Archiv | Nur bei eindeutiger Namenszuordnung; sonst separat lesbar |
-| E-09 | Standard-PDF und Schülerfragen | Eher nein; Fragen/Gelesen-Status nur intern/Privat-PDF |
-| E-10 | Mehrgeräte-Löschauftrag | Schritt 6; Schritt 1 lokaler Schutz |
-| E-11 | Konfliktlösung bei zwei Veröffentlichungen | Beide aufbewahren; Lehrer wählt; bis dahin letzte bestätigte Fassung |
+| E-07 | Direktes Löschen ohne Archiv | Nein; alle Löschwege über den geschützten Ablauf oder direkten Weg entfernen |
+| E-08 | Alte Archive als Anhang im neuen Archiv | **Keine automatische Zuordnung per Namensgleichheit.** Alte Archive separat lesbar; manuelle Zuordnung nur mit belastbarer Evidenz |
+| E-09 | Standard-PDF und Schülerfragen | Nein; Fragen/Gelesen-Status nur intern/Privat-PDF |
+| E-10 | Mehrgeräte-Löschauftrag | Schritt 1b lokaler Schutz; Schritt 6 `deletion_job`/`coupling.end_state` |
+| E-11 | Konfliktlösung bei zwei Veröffentlichungen | Beide aufbewahren; öffentlichen und internen Snapshot sowie Metadaten vergleichen; Lehrer wählt; bis dahin letzte bestätigte Fassung; Runden nur für kanonische normale Veröffentlichung |
 | E-12 | Bereichsfelder Lehrkraft/Fach | Zunächst ein Bereich pro Unterricht; Felder später |
 | E-13 | Blockweise private Notizen | Erst ganze Notiz; Blockmarker später |
 | E-14 | Alte `task`-Tabelle | Dauerhaft als Altbestand behalten, nicht löschen |
 | E-15 | Speicherung von „Aufgaben verwenden“ | Allgemeine, synchronisierte UI-Präferenz im bestehenden `setting`-Speicher; Standard Ein; keine Schemaänderung, keine Schülertabelle |
-| E-16 | Aufgabenverfügbarkeit | Eine Regel `tasksEnabled || student.isCoupled`; gekoppelte Schüler zwingend verfügbar; keine schülerspezifische Übersteuerung |
+| E-16 | Aufgabenverfügbarkeit | Eine Regel `setting("tasks_enabled", true) || isCoupled(studentId)`; gekoppelte Schüler zwingend verfügbar; ausstehende Entkopplung zählt als gekoppelt; keine schülerspezifische Übersteuerung |
 | E-17 | Auswirkung auf Publikation/Archiv | Keine; die Einstellung wird weder in der Veröffentlichungs-, Übephasen- noch in der Archiv-/PDF-Logik gelesen |
 
 ---
 
 ## 12. Was ausdrücklich nicht geändert wird
 
-- Keine Quellcodeänderung in diesem Schritt.
+- Keine Quellcodeänderung durch dieses Dokument.
 - Keine Migration.
 - Keine Commits, kein Push.
 - Keine echten Schülerdaten in Modellkontext, Tests oder Berichten.
 - Keine Aussage über bereits bestandene Geräte-, Nextcloud- oder Plattformtests.
+- Die Fachkonzeptdatei mit D-01 bis D-36 bleibt unverändert.
+- Die historischen Quelldateien und ihre Prüfsummen bleiben unverändert.
+- Der Architekturentwurf bleibt nicht normativ und ohne Implementierungsfreigabe.
+- Die Sync-Sperre für ältere Lehrergeräte ist eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
 
 ---
 
 ## 13. Empfohlener nächster Schritt
 
-1. **Diesen vereinfachten Plan freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-17.
-2. **Schritt 1 umsetzen:** Archivvollständigkeit und Löschschutz auf dem heutigen Schema.
-3. Danach **auf einer Kopie echter Daten** prüfen:
-   - Wird ein Langzeit-Schüler vollständig archiviert?
-   - Bleibt ein Altarchiv lesbar?
-   - Bricht der Löschablauf bei Fehlern wirklich ab?
-4. Erst wenn Schritt 1 abgenommen ist, **Schema 9 und Schritt 2** beginnen.
-5. In **Schritt 3** die Einstellung „Aufgaben verwenden“ mit der neuen Aufgabenoberfläche abnehmen: nicht gekoppelt/Aus blendet vollständig aus, gekoppelt bleibt zwingend verfügbar, Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase.
-6. Vor der ersten echten Schema-Migration: Sicherung, Trockenlauf, koordiniertes Update aller drei Lehrergeräte.
+1. **Diesen Architekturentwurf freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-17.
+2. **V8-Sicherung vorbereiten:** Datenbank inklusive WAL/SHM und vorhandener Qupil-1.x-Backups vollständig sichern; `PRAGMA integrity_check`; Wiederherstellung in einem separaten Profil testen.
+3. **Schema V9 / Schritt 1a auf einer isolierten Datenbankkopie erproben:** Standard- und Internarchiv dort erzeugen, zurücklesen und inhaltlich gegen die Quelldaten prüfen.
+4. **Sync-Sperre für ältere Lehrergeräte umsetzen und testen.** Ohne diese Sperre keine echte V9-Migration.
+5. **Erst danach echte V9-Migration freigeben.** Alte Archive weder überschreiben noch als datenschutzgeprüft behandeln.
+6. **Schritt 1b umsetzen:** Löschschutz, Kopplung, Kaskaden; vor jeder Löschung interne Vollständigkeit gegen die Quelldaten prüfen.
+7. **Testwege A und B** auf der Kopie bzw. mit synthetischen Daten prüfen:
+   - vollständige Archive aus Qupil-1.x- und Qupil-2-Beta-Daten,
+   - Altarchiv lesbar und unzugeordnet,
+   - Löschablauf bricht bei Fehlern ab,
+   - interne Fassung nachweislich gespeichert.
+8. Erst wenn 1a/1b abgenommen sind, **V10 / Schritt 2** beginnen.
+9. In **Schritt 3** die Einstellung „Aufgaben verwenden“ mit der neuen Aufgabenoberfläche abnehmen: nicht gekoppelt/Aus blendet vollständig aus, gekoppelt bleibt zwingend verfügbar, ausstehende Entkopplung bleibt sichtbar; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase. Die Einstellung ist kein Veröffentlichungsfilter.
+10. Vor jeder weiteren echten Schema-Migration: Sicherung, Trockenlauf, koordiniertes Update aller drei Lehrergeräte.
 
 **Leitsatz:**  
-Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Beta-Kompatibilität wird bewusst reduziert. Jeder Schritt muss für sich testbar, verständlich und rückfallfähig sein.
+Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Internes Archiv und PDF-Standardfassung bleiben getrennt. Beta-Kompatibilität wird bewusst reduziert. Jeder Schritt muss für sich testbar, verständlich und rückfallfähig sein.
