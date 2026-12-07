@@ -10,6 +10,7 @@
 #include <QSysInfo>
 
 #include <algorithm>
+#include <limits>
 
 #include "Crypto.h"
 #include "Database.h"
@@ -28,6 +29,8 @@ namespace SyncFormat {
     Version 2: {"v":2,"changes":[[device, seq, ms, counter, entity, id, {field: value, …}], …]}
     Version 1 (until October 2026): one field per change,
     [device, seq, "<ms>.<counter>.<device>", entity, id, field, "[value]"]
+    Version 3 (separate, not yet used by FolderSync/Wi-Fi):
+    {"v":3,"changes":[[device, seq, ms, counter, entity, id, fields, schema], …]}
 */
 QByteArray encode(const QList<Change> &changes)
 {
@@ -76,6 +79,62 @@ std::optional<QList<Change>> decode(const QByteArray &data, int *version)
             c.rowId = a.at(5).toString();
             c.fields = a.at(6).toObject().toVariantMap();
         }
+        out.append(c);
+    }
+    return out;
+}
+
+QByteArray encodeV3(const QList<Change> &changes)
+{
+    QJsonArray list;
+    for (const Change &c : changes) {
+        if (c.schema != Change::SchemaUnknown && c.schema < 1)
+            return {};
+        const QJsonValue schema = c.schema == Change::SchemaUnknown ? QJsonValue(QJsonValue::Null)
+                                                                    : QJsonValue(double(c.schema));
+        list.append(QJsonArray { c.origin, double(c.seq), double(c.time >> 16), double(c.time & 0xFFFF), c.entity,
+                                 c.rowId, QJsonObject::fromVariantMap(c.fields), schema });
+    }
+    const QJsonObject root { { u"v"_s, Version3 }, { u"changes"_s, list } };
+    return qCompress(QJsonDocument(root).toJson(QJsonDocument::Compact), 6);
+}
+
+std::optional<QList<Change>> decodeV3(const QByteArray &data, int *version)
+{
+    const QByteArray json = qUncompress(data);
+    if (json.isEmpty())
+        return std::nullopt;
+    QJsonParseError error;
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &error);
+    if (error.error != QJsonParseError::NoError || !doc.isObject())
+        return std::nullopt;
+    const int v = doc.object().value(u"v"_s).toInt();
+    if (version)
+        *version = v;
+    if (v != Version3 || !doc.object().value(u"changes"_s).isArray())
+        return std::nullopt;
+    QList<Change> out;
+    for (const QJsonValue &item : doc.object().value(u"changes"_s).toArray()) {
+        const QJsonArray a = item.toArray();
+        if (a.size() != 8 || !a.at(6).isObject())
+            return std::nullopt;
+        int schema = Change::SchemaUnknown;
+        if (!a.at(7).isNull()) {
+            if (!a.at(7).isDouble())
+                return std::nullopt;
+            const double raw = a.at(7).toDouble();
+            if (raw < 1 || raw > double(std::numeric_limits<int>::max()) || raw != double(int(raw)))
+                return std::nullopt;
+            schema = int(raw);
+        }
+        Change c;
+        c.origin = a.at(0).toString();
+        c.seq = qint64(a.at(1).toDouble());
+        c.time = HybridClock::make(qint64(a.at(2).toDouble()), a.at(3).toInt());
+        c.entity = a.at(4).toString();
+        c.rowId = a.at(5).toString();
+        c.fields = a.at(6).toObject().toVariantMap();
+        c.schema = schema;
         out.append(c);
     }
     return out;

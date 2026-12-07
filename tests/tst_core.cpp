@@ -2021,6 +2021,119 @@ private slots:
         QCOMPARE(version, 3);
     }
 
+    void syncFormat3()
+    {
+        const QString origin = u"0190a0b0-0000-7000-8000-0000000000aa"_s;
+        const QString rowId = u"0190a0b0-1111-7000-8000-000000000001"_s;
+        const qint64 time = HybridClock::make(1'800'000'000'123, 7);
+        const QVariantMap fields { { u"content"_s, u"**Tonleiter** G-Dur"_s }, { u"deleted"_s, 0 },
+                                   { u"pieces"_s, QVariant() } };
+        const auto change = [&](int schema) {
+            Change c;
+            c.origin = origin;
+            c.seq = 42;
+            c.time = time;
+            c.entity = u"note"_s;
+            c.rowId = rowId;
+            c.fields = fields;
+            c.schema = schema;
+            return c;
+        };
+        const auto checkFields = [](const Change &c) {
+            QCOMPARE(c.fields.value(u"content"_s).toString(), u"**Tonleiter** G-Dur"_s);
+            QCOMPARE(c.fields.value(u"deleted"_s).toInt(), 0);
+            QVERIFY(c.fields.value(u"pieces"_s).isNull());
+        };
+
+        QCOMPARE(SyncFormat::Version, 2);
+
+        // Schema 8 and 9 survive encoding and decoding unchanged
+        for (const int schema : { 8, 9 }) {
+            int version = 0;
+            const auto back = SyncFormat::decodeV3(SyncFormat::encodeV3({ change(schema) }), &version);
+            QVERIFY(back);
+            QCOMPARE(version, 3);
+            QCOMPARE(back->size(), 1);
+            const Change &d = back->first();
+            QCOMPARE(d.origin, origin);
+            QCOMPARE(d.seq, 42);
+            QCOMPARE(d.time, time);
+            QCOMPARE(d.entity, u"note"_s);
+            QCOMPARE(d.rowId, rowId);
+            checkFields(d);
+            QCOMPARE(d.schema, schema);
+        }
+
+        // A mixed batch keeps every original schema version
+        const QList<Change> mixed { change(8), change(9), change(10) };
+        const auto mixedBack = SyncFormat::decodeV3(SyncFormat::encodeV3(mixed));
+        QVERIFY(mixedBack);
+        QCOMPARE(mixedBack->size(), 3);
+        for (int i = 0; i < 3; ++i) {
+            QCOMPARE(mixedBack->at(i).schema, mixed.at(i).schema);
+            checkFields(mixedBack->at(i));
+        }
+
+        // Receiving and forwarding does not replace the original schema
+        const auto received = SyncFormat::decodeV3(SyncFormat::encodeV3({ change(9) }));
+        QVERIFY(received);
+        const auto forwarded = SyncFormat::decodeV3(SyncFormat::encodeV3(*received));
+        QVERIFY(forwarded);
+        QCOMPARE(forwarded->first().schema, 9);
+
+        // Unknown is explicit null, not a missing field and not a valid version
+        const auto unknown = SyncFormat::decodeV3(SyncFormat::encodeV3({ change(Change::SchemaUnknown) }));
+        QVERIFY(unknown);
+        QCOMPARE(unknown->first().schema, Change::SchemaUnknown);
+        const auto unknownAgain = SyncFormat::decodeV3(SyncFormat::encodeV3(*unknown));
+        QVERIFY(unknownAgain);
+        QCOMPARE(unknownAgain->first().schema, Change::SchemaUnknown);
+
+        // Invalid schemas are rejected before encoding
+        QVERIFY(SyncFormat::encodeV3({ change(0) }).isEmpty());
+        QVERIFY(SyncFormat::encodeV3({ change(-2) }).isEmpty());
+        QVERIFY(SyncFormat::encodeV3({ change(8), change(0) }).isEmpty());
+
+        const auto v3 = [](const QJsonArray &changes) {
+            return qCompress(QJsonDocument(QJsonObject { { u"v"_s, 3 }, { u"changes"_s, changes } })
+                                 .toJson(QJsonDocument::Compact),
+                             6);
+        };
+        QJsonArray withoutSchema { origin, double(42), double(time >> 16), double(time & 0xFFFF), u"note"_s,
+                                   rowId, QJsonObject::fromVariantMap(fields) };
+        QJsonArray one;
+        one.append(withoutSchema);
+        QVERIFY(!SyncFormat::decodeV3(v3(one)));   // eight elements are required now
+
+        for (const QJsonValue &bad : { QJsonValue(0), QJsonValue(-1), QJsonValue(1e100), QJsonValue(u"8"_s),
+                                       QJsonValue(true) }) {
+            QJsonArray item = withoutSchema;
+            item.append(bad);
+            QJsonArray list;
+            list.append(item);
+            QVERIFY(!SyncFormat::decodeV3(v3(list)));
+        }
+
+        // A null schema is the explicit legacy unknown and remains distinguishable
+        QJsonArray unknownItem = withoutSchema;
+        unknownItem.append(QJsonValue(QJsonValue::Null));
+        QJsonArray unknownList;
+        unknownList.append(unknownItem);
+        const auto unknownJson = SyncFormat::decodeV3(v3(unknownList));
+        QVERIFY(unknownJson);
+        QCOMPARE(unknownJson->first().schema, Change::SchemaUnknown);
+
+        // Format 3 is separate: format 2 still ignores the new field and remains version 2
+        int version = 0;
+        const auto format2 = SyncFormat::decode(SyncFormat::encode({ change(9) }), &version);
+        QVERIFY(format2);
+        QCOMPARE(version, 2);
+        QCOMPARE(format2->first().schema, Change::SchemaUnknown);
+
+        QVERIFY(!SyncFormat::decodeV3(qCompress(QByteArray("{\"v\":2,\"changes\":[]}"), 6), &version));
+        QCOMPARE(version, 2);
+    }
+
     void readsOldSyncFiles()
     {
         // The sync folder still holds files of a build before sync format 2

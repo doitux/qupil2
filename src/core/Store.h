@@ -18,12 +18,16 @@ struct EntityDef;
 //! change log and exchanged between devices
 struct Change
 {
+    //! -1: the schema this change was written under is not known (legacy formats)
+    static constexpr int SchemaUnknown = -1;
+
     QString origin;       // device that made the change
     qint64 seq = 0;       // per-origin sequence number
     qint64 time = 0;      // hybrid clock (HybridClock)
     QString entity;
     QString rowId;
     QVariantMap fields;   // the new values
+    int schema = SchemaUnknown;   //!< schema version that originally wrote this change
 
     //! Order of all changes, the same on every device: later time first, the device id decides a tie
     bool isNewerThan(qint64 otherTime, const QString &otherOrigin) const
