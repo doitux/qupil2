@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -17,6 +18,182 @@
 #include "Schema.h"
 
 using namespace Qt::StringLiterals;
+
+namespace {
+
+bool columnExists(const QSqlDatabase &db, const QString &table, const QString &column, QString *error = nullptr)
+{
+    QSqlQuery q(db);
+    if (!q.exec(u"PRAGMA table_info(%1)"_s.arg(table))) {
+        if (error)
+            *error = q.lastError().text();
+        return false;
+    }
+    while (q.next())
+        if (q.value(1).toString() == column)
+            return true;
+    return false;
+}
+
+bool v9ColumnDefinitionMatches(const QSqlDatabase &db, const Qupil::Schema::V9Column &required, QString *error)
+{
+    QSqlQuery q(db);
+    if (!q.exec(u"PRAGMA table_info(%1)"_s.arg(required.table))) {
+        if (error)
+            *error = q.lastError().text();
+        return false;
+    }
+    while (q.next()) {
+        if (q.value(1).toString() != required.name)
+            continue;
+        const QString actualType = q.value(2).toString();
+        const bool actualNotNull = q.value(3).toInt() != 0;
+        const QString actualDefault = q.value(4).toString().trimmed();
+        if (actualType.compare(required.type, Qt::CaseInsensitive) != 0 || actualNotNull != required.notNull
+            || actualDefault != required.defaultValue) {
+            if (error)
+                *error = u"Schema 9 has an invalid definition for %1.%2."_s.arg(required.table, required.name);
+            return false;
+        }
+        return true;
+    }
+    if (error)
+        *error = u"Schema 9 is missing %1.%2."_s.arg(required.table, required.name);
+    return false;
+}
+
+bool addColumnIfMissing(const QSqlDatabase &db, const QString &table, const QString &column,
+                        const QString &definition, QString *error)
+{
+    QString problem;
+    if (columnExists(db, table, column, &problem))
+        return true;
+    if (!problem.isEmpty()) {
+        if (error)
+            *error = problem;
+        return false;
+    }
+    QSqlQuery q(db);
+    if (!q.exec(u"ALTER TABLE %1 ADD COLUMN %2 %3"_s.arg(table, column, definition))) {
+        if (error)
+            *error = q.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+bool verifyV9Columns(const QSqlDatabase &db, QString *error)
+{
+    for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns())
+        if (!v9ColumnDefinitionMatches(db, column, error))
+            return false;
+    return true;
+}
+
+bool parseSchemaVersion(const QVariant &value, int *version, QString *error)
+{
+    const QString text = value.toString();
+    if (text.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("The database has no schema version.");
+        return false;
+    }
+    for (const QChar c : text) {
+        const ushort code = c.unicode();
+        if (code < '0' || code > '9') {
+            if (error)
+                *error = QStringLiteral("The database has an invalid schema version.");
+            return false;
+        }
+    }
+    bool ok = false;
+    const int parsed = text.toInt(&ok);
+    if (!ok || parsed <= 0) {
+        if (error)
+            *error = QStringLiteral("The database has an invalid schema version.");
+        return false;
+    }
+    *version = parsed;
+    return true;
+}
+
+bool readStoredSchemaVersion(const QSqlDatabase &db, int *version, QString *error)
+{
+    QSqlQuery q(db);
+    if (!q.exec(u"SELECT value FROM meta WHERE key = 'schema_version'"_s)) {
+        if (error)
+            *error = q.lastError().text();
+        return false;
+    }
+    if (!q.next()) {
+        if (error)
+            *error = QStringLiteral("The database has no schema version.");
+        return false;
+    }
+    return parseSchemaVersion(q.value(0), version, error);
+}
+
+//! Sets \a present when any V9 column already exists. Returns false on a failed check.
+bool hasAnyV9Column(const QSqlDatabase &db, bool *present, QString *error)
+{
+    *present = false;
+    for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns()) {
+        QString problem;
+        if (columnExists(db, column.table, column.name, &problem)) {
+            *present = true;
+            return true;
+        }
+        if (!problem.isEmpty()) {
+            if (error)
+                *error = problem;
+            return false;
+        }
+    }
+    return true;
+}
+
+/*!
+    Reads the schema version through a regular read-only SQLite connection. This
+    makes committed WAL contents visible and lets SQLite handle an uncheckpointed
+    WAL consistently. The main database and WAL are not written; the transient
+    shared-memory lock state may change during the read-only access. Returns -1
+    when the version cannot be read safely.
+*/
+int schemaVersionForProtectedOpen(const QString &path, QString *error)
+{
+    if (!QFileInfo::exists(path) || QFileInfo(path).size() == 0)
+        return 0;
+
+    const QString connection = u"qupil-check-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    int version = 0;
+    bool ok = false;
+    QString problem;
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+        db.setDatabaseName(path);
+        db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+        ok = db.open();
+        if (ok) {
+            if (!readStoredSchemaVersion(db, &version, &problem))
+                ok = false;
+            db.close();
+        } else {
+            problem = db.lastError().text();
+        }
+        if (!ok) {
+            if (problem.isEmpty())
+                problem = db.lastError().text();
+            if (problem.isEmpty())
+                problem = QStringLiteral("This file is not a Qupil 2 database.");
+            if (error)
+                *error = problem;
+        }
+    }
+    QSqlDatabase::removeDatabase(connection);
+    return ok ? version : -1;
+}
+
+} // namespace
 
 namespace Qupil {
 
@@ -54,10 +231,61 @@ bool Database::exec(const QString &sql, QString *error)
 
 bool Database::open(const QString &path, QString *error)
 {
+    return openInternal(path, Schema::Version, false, error);
+}
+
+bool Database::openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error)
+{
     close();
     m_path = path;
+    m_schemaVersion = 0;
+
+    if (targetVersion != 8 && targetVersion != 9) {
+        if (error)
+            *error = QStringLiteral("Unsupported database target version %1.").arg(targetVersion);
+        return false;
+    }
+
+    // Protected migrations are test-only until the cutover approval exists. Check
+    // before opening writable, so even WAL/SHM are untouched when refused.
+    if (targetVersion >= 9 && !allowProtectedMigration) {
+        if (error)
+            *error = QStringLiteral("A protected schema migration was not approved.");
+        return false;
+    }
+
+    // An empty main file with WAL/SHM/journal files is not a new database. Refuse
+    // it instead of letting SQLite ignore or overwrite existing sidecar contents.
+    const QFileInfo databaseFile(path);
+    const bool hasDatabaseFile = databaseFile.exists() && databaseFile.size() > 0;
+    const bool hasSidecarFile = QFileInfo::exists(path + u"-wal"_s)
+                                || QFileInfo::exists(path + u"-shm"_s)
+                                || QFileInfo::exists(path + u"-journal"_s);
+    if (!hasDatabaseFile && hasSidecarFile) {
+        if (error)
+            *error = QStringLiteral("The database file is missing or empty, but SQLite sidecar files exist.");
+        return false;
+    }
+    const bool existed = hasDatabaseFile;
+    if (existed) {
+        const int existingVersion = schemaVersionForProtectedOpen(path, error);
+        if (existingVersion < 0)
+            return false;
+        if (existingVersion > targetVersion) {
+            if (error)
+                *error = QStringLiteral("The database was created by a newer version of Qupil.");
+            return false;
+        }
+        if (existingVersion > 0 && existingVersion < targetVersion && targetVersion >= 9
+            && !allowProtectedMigration) {
+            if (error)
+                *error = QStringLiteral("A protected schema migration was not approved.");
+            return false;
+        }
+    }
+
+    // Only a permitted open may create a missing data directory.
     QDir().mkpath(QFileInfo(path).absolutePath());
-    const bool existed = QFileInfo::exists(path) && QFileInfo(path).size() > 0;
 
     bool opened = false;
     {
@@ -71,11 +299,12 @@ bool Database::open(const QString &path, QString *error)
         close();
         return false;
     }
+    // These are connection settings and do not write the database. journal_mode
+    // is deliberately set only after the version/migration decision.
     exec(u"PRAGMA foreign_keys = OFF"_s);
-    exec(u"PRAGMA journal_mode = WAL"_s);
-    exec(u"PRAGMA synchronous = NORMAL"_s);
     exec(u"PRAGMA busy_timeout = 10000"_s);   // the sync writes from a second connection
 
+    int version = 0;
     if (!existed || !connection().tables().contains(u"meta"_s)) {
         if (existed && !connection().tables().isEmpty()) {
             if (error)
@@ -83,23 +312,55 @@ bool Database::open(const QString &path, QString *error)
             close();
             return false;
         }
-        if (!createSchema(error)) {
+        if (!createSchema(targetVersion, error)) {
             close();
             return false;
         }
+        version = targetVersion;
+    } else {
+        // Check the version before any persistent PRAGMA or migration. This also
+        // catches a concurrent change between the read-only preflight and now.
+        if (!readStoredSchemaVersion(connection(), &version, error)) {
+            close();
+            return false;
+        }
+        if (version > targetVersion) {
+            if (error)
+                *error = QStringLiteral("The database was created by a newer version of Qupil.");
+            close();
+            return false;
+        }
+        if (version < 9) {
+            // V9 columns without the matching version are inconsistent. Never
+            // migrate, repair or compact such a database automatically.
+            bool v9Present = false;
+            if (!hasAnyV9Column(connection(), &v9Present, error)) {
+                close();
+                return false;
+            }
+            if (v9Present) {
+                if (error)
+                    *error = QStringLiteral("The database schema contradicts its stored version.");
+                close();
+                return false;
+            }
+        }
+        if (version < targetVersion) {
+            if (!migrate(version, targetVersion, error)) {
+                close();
+                return false;
+            }
+        } else if (version >= 9 && !verifyV9Columns(connection(), error)) {
+            // An existing V9 database must be complete before any persistent
+            // PRAGMA changes its journal mode.
+            close();
+            return false;
+        }
+        version = targetVersion;
     }
 
-    const int version = meta(u"schema_version"_s, u"0"_s).toInt();
-    if (version > Schema::Version) {
-        if (error)
-            *error = QStringLiteral("The database was created by a newer version of Qupil.");
-        close();
-        return false;
-    }
-    if (version < Schema::Version && !migrate(version, error)) {
-        close();
-        return false;
-    }
+    exec(u"PRAGMA journal_mode = WAL"_s);
+    exec(u"PRAGMA synchronous = NORMAL"_s);
 
     m_deviceId = meta(u"device_id"_s);
     if (m_deviceId.isEmpty())
@@ -116,6 +377,7 @@ bool Database::open(const QString &path, QString *error)
         m_localSeq = q.value(0).toLongLong();
         m_clock.observe(q.value(1).toLongLong());
     }
+    m_schemaVersion = version;
     return true;
 }
 
@@ -125,33 +387,46 @@ void Database::close()
         {
             QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
             if (db.isOpen()) {
-                persistClock();
+                // Do not write a clock for a database that never opened successfully
+                // (e.g. a refused or failed protected V9 migration).
+                if (m_schemaVersion > 0)
+                    persistClock();
                 db.close();
             }
         }
         QSqlDatabase::removeDatabase(m_connectionName);
     }
     m_txDepth = 0;
+    m_schemaVersion = 0;
     m_originNumbers.clear();
     m_originIds.clear();
 }
 
-bool Database::createSchema(QString *error)
+bool Database::createSchema(int targetVersion, QString *error)
 {
     if (!transaction())
         return false;
-    for (const QString &sql : Schema::createStatements()) {
+    for (const QString &sql : Schema::createStatements(targetVersion)) {
         if (!exec(sql, error)) {
             rollback();
             return false;
         }
     }
-    setMeta(u"schema_version"_s, QString::number(Schema::Version));
-    setMeta(u"created"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+    if (targetVersion >= 9 && !verifyV9Columns(connection(), error)) {
+        rollback();
+        return false;
+    }
+    if (!setMeta(u"schema_version"_s, QString::number(targetVersion))
+        || !setMeta(u"created"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate))) {
+        if (error)
+            *error = connection().lastError().text();
+        rollback();
+        return false;
+    }
     return commit();
 }
 
-bool Database::migrate(int from, QString *error)
+bool Database::migrate(int from, int to, QString *error)
 {
     // A copy of the file as it was, in case something goes wrong
     if (!m_migrationBackup.isEmpty() && !backupTo(m_migrationBackup, error))
@@ -185,7 +460,7 @@ bool Database::migrate(int from, QString *error)
     for (const Schema::AddedEntity &added : Schema::addedEntities()) {
         if (from >= added.version)
             continue;
-        for (const QString &sql : Schema::createStatements()) {
+        for (const QString &sql : Schema::createStatements(to)) {
             if (sql.startsWith(u"CREATE TABLE "_s + added.entity + u" ("_s)
                 || sql.startsWith(u"CREATE INDEX idx_"_s + added.entity + u'_')) {
                 QString create = sql;
@@ -227,7 +502,22 @@ bool Database::migrate(int from, QString *error)
         rollback();
         return false;
     }
-    if (!setMeta(u"schema_version"_s, QString::number(Schema::Version)) || !commit()) {
+    // V9 is one atomic bundle. Never write schema_version 9 without all three columns.
+    if (to >= 9 && from < 9) {
+        for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns()) {
+            const QString definition = u"%1 %2 DEFAULT %3"_s.arg(
+                column.type, column.notNull ? u"NOT NULL"_s : QString(), column.defaultValue);
+            if (!addColumnIfMissing(connection(), column.table, column.name, definition, error)) {
+                rollback();
+                return false;
+            }
+        }
+        if (!verifyV9Columns(connection(), error)) {
+            rollback();
+            return false;
+        }
+    }
+    if (!setMeta(u"schema_version"_s, QString::number(to)) || !commit()) {
         if (error)
             *error = connection().lastError().text();
         rollback();
@@ -507,6 +797,39 @@ bool Database::migrateRenamedFields(int from, QString *error)
 
 bool Database::compactChangeLog(QString *error)
 {
+    if (m_schemaVersion >= 9) {
+        if (error)
+            *error = QStringLiteral("Compaction for a change log with schema origin is not implemented.");
+        return false;
+    }
+    if (!transaction()) {
+        if (error)
+            *error = connection().lastError().text();
+        return false;
+    }
+
+    // Check the actual table structure inside the same transaction as the rewrite.
+    // A concurrent V9 migration after this read makes the first write fail with a
+    // SQLite snapshot/schema conflict, which is rolled back below.
+    QString problem;
+    const bool hasSchemaColumn = columnExists(connection(), u"change_log"_s, u"schema"_s, &problem);
+    if (!problem.isEmpty() || hasSchemaColumn) {
+        rollback();
+        if (error) {
+            *error = problem.isEmpty()
+                         ? QStringLiteral("Compaction for a change log with schema origin is not implemented.")
+                         : problem;
+        }
+        return false;
+    }
+    // Test-only seam to run a concurrent schema change at the critical point.
+    if (m_compactCheckHook && !m_compactCheckHook()) {
+        rollback();
+        if (error)
+            *error = QStringLiteral("The change log changed during compaction.");
+        return false;
+    }
+
     // Two seconds: far less than anyone needs to change the same thing on another device
     constexpr qint64 kWindow = qint64(2000) << 16;
     const auto failed = [error](const QSqlQuery &query) {
@@ -514,8 +837,6 @@ bool Database::compactChangeLog(QString *error)
             *error = query.lastError().text();
         return false;
     };
-    if (!transaction())
-        return false;
 
     // 1. Log rows of one record directly after each other become one row: the
     //    sequence number of the last, the newest values, the time of the last.
@@ -867,9 +1188,8 @@ int Database::schemaVersionOf(const QString &file)
         db.setDatabaseName(file);
         db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
         if (db.open()) {
-            QSqlQuery q(db);
-            if (q.exec(u"SELECT value FROM meta WHERE key = 'schema_version'"_s) && q.next())
-                version = q.value(0).toInt();
+            if (!readStoredSchemaVersion(db, &version, nullptr))
+                version = 0;
             db.close();
         }
     }

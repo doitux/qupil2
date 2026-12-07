@@ -76,6 +76,17 @@ struct RenamedField
 };
 const QList<RenamedField> &renamedFields();
 
+//! One column of the complete V9 bundle; used by DDL, migration and validation
+struct V9Column
+{
+    QString table;
+    QString name;
+    QString type;
+    QString defaultValue;   // SQL literal, e.g. "''", "0", "-1"
+    bool notNull = true;
+};
+const QList<V9Column> &v9Columns();
+
 /*!
     The fields of a change with today's names: changes written by older builds
     (other devices, old sync files) still use the old ones. A value already
@@ -83,8 +94,8 @@ const QList<RenamedField> &renamedFields();
 */
 QVariantMap currentFields(const QString &entity, const QVariantMap &fields);
 
-//! All CREATE statements for a new database
-QStringList createStatements();
+//! All CREATE statements for a new database of \a version (default: the productive version)
+QStringList createStatements(int version = Version);
 
 } // namespace Schema
 } // namespace Qupil

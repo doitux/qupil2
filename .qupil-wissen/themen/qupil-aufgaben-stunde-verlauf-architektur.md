@@ -542,7 +542,7 @@ Damit ergibt sich folgende Schemafolge:
 
 | Schema | Inhalt | Schritt |
 |---|---|---|
-| **V9** | `student_archive.internal_content`, `format_version` | 1a |
+| **V9** | `student_archive.internal_content`, `student_archive.format_version`, `change_log.schema` | 1a; `change_log.schema` aus Phase 0b |
 | **V10** | `teaching_area`, `teaching_card`, `card_unit`, `lesson_session`; `note.session_id`, `plan.session_id` | 2 |
 | **V11** | `main_task`, `task_recipient`, `task_point`, `point_state`; Variantenfelder; `publication`, `feedback_round`, `feedback` | 3; Schritt 4 nutzt sie ohne neue Schema-Version |
 | **V12** | `note.visibility`, optional `private_blocks`; `deletion_job`; `coupling.end_state` | 6 |
@@ -551,6 +551,18 @@ Damit ergibt sich folgende Schemafolge:
 Vier kleine, klar abgrenzbare Schema-Schritte sind bei drei Lehrergeräten kontrollierbarer als ein großes Gerüst. Jeder Schritt hat eigene Sicherung, eigenen Trockenlauf und eigenen Rückfallweg. Die Koordination ist aufwendiger, aber die Abnahme und Fehlersuche bleiben überschaubar.
 
 **Zwingende technische Anforderung vor V9:** Eine harte Sync-Sperre für ältere Lehrergeräte (z. B. neue Sync-Formatversion und/oder Geräte-Schema-Prüfung) muss **umgesetzt und getestet** sein. Sie ist im aktuellen Code **nicht vorhanden** und darf nicht als bereits funktionierende Schutzmaßnahme dargestellt werden. Ohne diese Sperre darf keine echte V9-Migration auf Produktivdaten erfolgen, weil alte Geräte sonst neue Archivdaten überschreiben könnten.
+
+### Technischer Umsetzungsstand der Schutzprüfung (07.12.2026)
+
+Im Arbeitszweig `feature/v9-protected-migration` ist die V9-Migration weiterhin **nicht produktiv freigegeben**; `Schema::Version` bleibt 8. Die vorbereitende Öffnungsprüfung ist wie folgt abgesichert:
+
+- Die gespeicherte Version wird über eine reguläre read-only-Verbindung auf der Originaldatenbank gelesen; committete WAL-Inhalte sind sichtbar. Kein `immutable=1`, keine manuellen Kopien.
+- Fehlende, leere, nichtnumerische, negative oder Null-Versionen werden abgelehnt; neuere Versionen ebenfalls. Beide Versionsprüfungen verwenden dieselbe strenge Auswertung.
+- Nach dem schreibbaren Öffnen wird die Version erneut geprüft, bevor `journal_mode` oder andere persistente Änderungen erfolgen.
+- Ein vorhandener V9-Bestand wird vollständig validiert, bevor `PRAGMA journal_mode = WAL` läuft. Ein V8→V9-Migrationsschritt validiert das vollständige Bundle vor dem Commit; unvollständige V9-Bestände werden nicht repariert.
+- Ein Widerspruch zwischen Version 8 und bereits vorhandenen V9-Spalten wird abgelehnt. `compactChangeLog()` prüft die tatsächlich vorhandene Spalte `change_log.schema` **innerhalb derselben Transaktion** wie die Kompaktierung; ein konkurrierender Schemawechsel führt über den SQLite-Snapshot-/Schema-Konflikt zum Rollback. Herkunftswerte werden nicht gelöscht.
+- Eine fehlende oder leere Hauptdatenbankdatei mit vorhandenen WAL-/SHM-/Journal-Begleitdateien wird nicht als neuer Bestand behandelt, sondern abgelehnt.
+- Eine prozessübergreifende Cutover-Sperre ist weiterhin **nicht** umgesetzt; das verbleibende Race-Fenster zwischen Vorprüfung und schreibbarem Öffnen ist dokumentiert und durch die zweite Versionsprüfung abgemildert.
 
 ### Verbindliche Querschnittsanforderung – Benutzerführung bei Synchronisationssperren (Phase 0b)
 

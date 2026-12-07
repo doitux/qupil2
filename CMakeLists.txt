@@ -592,6 +592,12 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_core PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME core COMMAND tst_core)
 
+    # Separate process for a realistic V8 crash with an uncheckpointed WAL
+    qt_add_executable(tst_v8_wal_writer tests/tst_v8_wal_writer.cpp)
+    target_link_libraries(tst_v8_wal_writer PRIVATE qupilcore Qt6::Core Qt6::Sql)
+    set_target_properties(tst_v8_wal_writer PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_dependencies(tst_core tst_v8_wal_writer)
+
     # Metronome: clicks at exact sample positions (tempo)
     qt_add_executable(tst_metronome tests/tst_metronome.cpp src/app/ClickGenerator.h src/app/ClickGenerator.cpp)
     target_include_directories(tst_metronome PRIVATE src/app)

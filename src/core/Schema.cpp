@@ -213,13 +213,34 @@ const QList<AddedField> &addedFields()
     return list;
 }
 
-QStringList createStatements()
+const QList<V9Column> &v9Columns()
+{
+    static const QList<V9Column> list {
+        { QStringLiteral("student_archive"), QStringLiteral("internal_content"), QStringLiteral("TEXT"),
+          QStringLiteral("''"), true },
+        { QStringLiteral("student_archive"), QStringLiteral("format_version"), QStringLiteral("INTEGER"),
+          QStringLiteral("0"), true },
+        { QStringLiteral("change_log"), QStringLiteral("schema"), QStringLiteral("INTEGER"),
+          QStringLiteral("-1"), true },
+    };
+    return list;
+}
+
+QStringList createStatements(int version)
 {
     QStringList sql;
     for (const EntityDef &e : entities()) {
         QStringList cols{ QStringLiteral("id TEXT PRIMARY KEY NOT NULL") };
         for (const FieldDef &f : e.fields)
             cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
+        // V9 archive fields stay out of the productive V8 entity definitions.
+        if (version >= 9) {
+            for (const V9Column &column : v9Columns())
+                if (column.table == e.name)
+                    cols << QStringLiteral("%1 %2 %3 DEFAULT %4").arg(
+                        column.name, column.type, column.notNull ? QStringLiteral("NOT NULL") : QString(),
+                        column.defaultValue);
+        }
         cols << QStringLiteral("deleted INTEGER NOT NULL DEFAULT 0");
         sql << QStringLiteral("CREATE TABLE %1 (%2)").arg(e.name, cols.join(QStringLiteral(", ")));
         for (const QString &idx : e.indexes)
@@ -239,10 +260,19 @@ QStringList createStatements()
     // Every accepted change, local or received: one row per record and write, data
     // holds the new values ({"field": value, …}). (device id, seq) identifies a
     // change on all devices; a row can stand for several older changes in a row
-    // (seq is the last of them).
-    sql << QStringLiteral("CREATE TABLE change_log (origin INTEGER NOT NULL, seq INTEGER NOT NULL, time INTEGER NOT NULL, "
-                          "entity TEXT NOT NULL, row_id TEXT NOT NULL, data TEXT NOT NULL, "
-                          "PRIMARY KEY (origin, seq)) WITHOUT ROWID");
+    // (seq is the last of them). V9 adds the original schema origin; -1 is unknown.
+    QString changeLog = QStringLiteral(
+        "CREATE TABLE change_log (origin INTEGER NOT NULL, seq INTEGER NOT NULL, time INTEGER NOT NULL, "
+        "entity TEXT NOT NULL, row_id TEXT NOT NULL, data TEXT NOT NULL");
+    if (version >= 9) {
+        for (const V9Column &column : v9Columns())
+            if (column.table == QLatin1String("change_log"))
+                changeLog += QStringLiteral(", %1 %2 %3 DEFAULT %4").arg(
+                    column.name, column.type, column.notNull ? QStringLiteral("NOT NULL") : QString(),
+                    column.defaultValue);
+    }
+    changeLog += QStringLiteral(", PRIMARY KEY (origin, seq)) WITHOUT ROWID");
+    sql << changeLog;
 
     // Local numbers for device ids, so the tables above stay small
     sql << QStringLiteral("CREATE TABLE origin (num INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE)");
