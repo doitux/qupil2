@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QDate>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -1832,10 +1833,39 @@ private slots:
         const QString path = file(u"v8-crash.db"_s);
         QProcess writer;
         writer.start(walWriterPath(), { path });
-        QVERIFY(writer.waitForFinished(30000));
-        QCOMPARE(writer.exitStatus(), QProcess::NormalExit);
-        QCOMPARE(writer.exitCode(), 0);
-        QVERIFY(QFileInfo(path + u"-wal"_s).size() > 0);
+        QVERIFY2(writer.waitForStarted(10000), qPrintable(writer.errorString()));
+
+        QByteArray ready;
+        QElapsedTimer readyTimer;
+        readyTimer.start();
+        while (!ready.contains("QUPIL_WAL_READY") && readyTimer.elapsed() < 30000) {
+            if (writer.waitForReadyRead(1000))
+                ready += writer.readAllStandardOutput();
+            else if (writer.state() == QProcess::NotRunning)
+                break;
+        }
+        if (!ready.contains("QUPIL_WAL_READY")) {
+            writer.kill();
+            writer.waitForFinished(5000);
+            QFAIL(qPrintable(u"tst_v8_wal_writer did not become ready: "_s + QString::fromUtf8(ready)
+                             + QString::fromUtf8(writer.readAllStandardError())));
+        }
+
+        // Wait until the committed WAL is visible, then stop the helper. Its
+        // connection stays open until this kill, so SQLite cannot checkpoint.
+        qint64 walBeforeKill = 0;
+        QElapsedTimer walTimer;
+        walTimer.start();
+        while ((walBeforeKill = QFileInfo(path + u"-wal"_s).size()) == 0 && walTimer.elapsed() < 5000)
+            QThread::msleep(50);
+        writer.kill();
+        QVERIFY2(writer.waitForFinished(30000), "tst_v8_wal_writer did not terminate");
+        QCOMPARE(writer.state(), QProcess::NotRunning);
+        // TerminateProcess may report NormalExit on Windows, so do not check
+        // exitStatus() or exitCode() here.
+        QVERIFY2(walBeforeKill > 0, "No WAL was visible while the writer was running");
+        QVERIFY2(QFileInfo::exists(path + u"-wal"_s), "The WAL disappeared after terminating the writer");
+        QVERIFY2(QFileInfo(path + u"-wal"_s).size() > 0, "The WAL is empty after terminating the writer");
 
         Database db;
         QString error;

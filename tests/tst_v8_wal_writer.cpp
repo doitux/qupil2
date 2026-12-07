@@ -1,12 +1,16 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
-// Test helper: writes committed changes into a V8 database and exits without
-// closing SQLite, leaving an uncheckpointed WAL behind. Artificial data only.
+// Test helper: writes committed changes into a V8 database, reports readiness,
+// and keeps the SQLite connection open until the parent kills this process.
+// Artificial data only.
 
 #include <QCoreApplication>
 #include <QSqlQuery>
-#include <cstdlib>
+
+#include <chrono>
+#include <cstdio>
+#include <thread>
 
 #include "Database.h"
 #include "Store.h"
@@ -39,6 +43,11 @@ int main(int argc, char *argv[])
     if (!store.update(u"student"_s, students.first().value(u"id"_s).toString(), { { u"phone"_s, u"0123"_s } }))
         return 7;
 
-    // No Database/Store destructors and no SQLite close: the committed WAL stays.
-    std::_Exit(0);
+    // The parent waits for this line, checks the WAL, then kills this process.
+    std::fputs("QUPIL_WAL_READY\n", stdout);
+    std::fflush(stdout);
+
+    // Keep db and store alive and the SQLite connection open.
+    for (;;)
+        std::this_thread::sleep_for(std::chrono::seconds(1));
 }
