@@ -194,6 +194,22 @@ class TestCore : public QObject
         return now += 7;
     }
 
+    /*!
+        Makes the next commit fail with a deferred foreign-key violation. The trigger
+        runs inside the transaction; SQLite checks the violation when committing.
+        Test-only tables and trigger, no change to the Qupil schema.
+    */
+    static bool installCommitFailure(Database &db, const QString &table, const QString &event)
+    {
+        QSqlQuery q(db.connection());
+        return q.exec(u"PRAGMA foreign_keys = ON"_s)
+               && q.exec(u"CREATE TABLE commit_parent (id INTEGER PRIMARY KEY)"_s)
+               && q.exec(u"CREATE TABLE commit_guard (parent_id INTEGER, "
+                         u"FOREIGN KEY(parent_id) REFERENCES commit_parent(id) DEFERRABLE INITIALLY DEFERRED)"_s)
+               && q.exec(u"CREATE TRIGGER fail_commit %1 ON %2 BEGIN "
+                         u"INSERT INTO commit_guard(parent_id) VALUES (999); END"_s.arg(event, table));
+    }
+
 private slots:
     void ids()
     {
@@ -285,6 +301,122 @@ private slots:
         QVERIFY(store.remove(u"student"_s, id));
         QVERIFY(store.select(u"student"_s).isEmpty());
         QCOMPARE(store.get(u"student"_s, id).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void batchCommitAndRollback()
+    {
+        Database db;
+        QVERIFY(db.open(file(u"batch.db"_s)));
+        Store store(&db);
+        QSignalSpy spy(&store, &Store::dataChanged);
+
+        // A normal batch commits once and notifies once
+        store.beginBatch();
+        const QString kept = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                         { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!kept.isEmpty());
+        QVERIFY(store.endBatch(true));
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(store.get(u"student"_s, kept).value(u"forename"_s).toString(), u"Lena"_s);
+
+        // A rolled-back batch leaves no record and sends no notification
+        store.beginBatch();
+        const QString discarded = store.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s },
+                                                               { u"forename"_s, u"Tom"_s } });
+        QVERIFY(!discarded.isEmpty());
+        QVERIFY(!store.endBatch(false));
+        QVERIFY(store.get(u"student"_s, discarded).isEmpty());
+        QCOMPARE(spy.count(), 1);
+    }
+
+    void failedTransactionBeginIsNotSuccess()
+    {
+        Database db;
+        QVERIFY(db.open(file(u"begin-fail.db"_s)));
+        Store store(&db);
+
+        // A transaction already open on the connection makes our begin fail
+        QVERIFY(db.connection().transaction());
+        QSignalSpy spy(&store, &Store::dataChanged);
+        store.beginBatch();
+        store.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!store.endBatch(true));
+        QCOMPARE(spy.count(), 0);
+        QVERIFY(store.select(u"student"_s).isEmpty());
+        QVERIFY(db.connection().rollback());   // the outer transaction is still open
+    }
+
+    void failedBatchCommitRollsBack()
+    {
+        Database db;
+        QVERIFY(db.open(file(u"commit-fail.db"_s)));
+        Store store(&db);
+        const QString id = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                        { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(installCommitFailure(db, u"student"_s, u"AFTER UPDATE"_s));
+
+        const QString clockBefore = db.meta(u"hlc_ms"_s) + u':' + db.meta(u"hlc_counter"_s);
+        QSignalSpy spy(&store, &Store::dataChanged);
+        store.beginBatch();
+        QVERIFY(store.update(u"student"_s, id, { { u"forename"_s, u"Lea"_s } }));
+        QVERIFY(!store.endBatch(true));
+
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Lena"_s);
+        QCOMPARE(db.meta(u"hlc_ms"_s) + u':' + db.meta(u"hlc_counter"_s), clockBefore);
+
+        // The failed transaction left no lock or pending state behind
+        QVERIFY(!store.create(u"lesson"_s, { { u"name"_s, u"Nachfolger"_s } }).isEmpty());
+        QCOMPARE(spy.count(), 1);
+    }
+
+    void applyRemoteFailedCommitReportsFailure()
+    {
+        Database db;
+        QVERIFY(db.open(file(u"apply-commit-fail.db"_s)));
+        Store store(&db);
+        const QString id = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                        { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(installCommitFailure(db, u"change_log"_s, u"AFTER INSERT"_s));
+
+        const Change change { u"0190a0b0-0000-7000-8000-000000000099"_s, 1,
+                              HybridClock::make(1'900'000'000'000, 0), u"student"_s, id,
+                              { { u"forename"_s, u"Lea"_s } } };
+        QSignalSpy spy(&store, &Store::dataChanged);
+        QCOMPARE(store.applyRemote({ change }), -1);
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Lena"_s);
+    }
+
+    void catchUpFailedCommitReportsFailure()
+    {
+        Database db;
+        QVERIFY(db.open(file(u"catchup-commit-fail.db"_s)));
+        Store store(&db);
+        const QString id = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                        { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!id.isEmpty());
+
+        // A newer change that catchUp() has to apply to the student
+        const QString other = u"0190a0b0-0000-7000-8000-000000000098"_s;
+        const int origin = db.originNumber(other);
+        QSqlQuery q(db.connection());
+        q.prepare(u"INSERT INTO change_log (origin, seq, time, entity, row_id, data) "
+                  u"VALUES (?, 1, ?, 'student', ?, ?)"_s);
+        q.addBindValue(origin);
+        q.addBindValue(HybridClock::make(1'900'000'000'000, 0));
+        q.addBindValue(id);
+        q.addBindValue(Store::encodeFields({ { u"forename"_s, u"Lea"_s } }));
+        QVERIFY(q.exec());
+        QVERIFY(db.setMeta(u"catch_up"_s, u"student.forename"_s));
+        QVERIFY(installCommitFailure(db, u"student"_s, u"AFTER UPDATE"_s));
+
+        QSignalSpy spy(&store, &Store::dataChanged);
+        QCOMPARE(store.catchUp(), -1);
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Lena"_s);
     }
 
     void syncMergesFieldByField()
