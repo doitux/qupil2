@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 
+#include <QCoreApplication>
 #include <QDate>
+#include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -10,12 +13,14 @@
 #include <QSqlQuery>
 #include <QMap>
 #include <QMutex>
+#include <QProcess>
 #include <QQueue>
 #include <QThread>
 #include <QWaitCondition>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUuid>
 
 #include <algorithm>
 #include <memory>
@@ -41,6 +46,26 @@
 
 using namespace Qupil;
 using namespace Qt::StringLiterals;
+
+namespace Qupil {
+//! Test-only access to Database::openInternal(); no QML or AppController path can reach it.
+class DatabaseTestAccess
+{
+public:
+    static bool openV9(Database &db, const QString &path, bool approved, QString *error)
+    {
+        return db.openInternal(path, 9, approved, error);
+    }
+    static bool openTarget(Database &db, const QString &path, int target, bool approved, QString *error)
+    {
+        return db.openInternal(path, target, approved, error);
+    }
+    static void setCompactCheckHook(Database &db, std::function<bool()> hook)
+    {
+        db.m_compactCheckHook = hook;
+    }
+};
+} // namespace Qupil
 
 //! A sync folder in memory (instead of Nextcloud)
 class MemoryFolder : public RemoteFolder
@@ -186,6 +211,87 @@ class TestCore : public QObject
     {
         QFile f(path);
         return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
+    static bool hasColumn(Database &db, const QString &table, const QString &column)
+    {
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"PRAGMA table_info(%1)"_s.arg(table)))
+            return false;
+        while (q.next())
+            if (q.value(1).toString() == column)
+                return true;
+        return false;
+    }
+
+    static QStringList changeLogSnapshot(Database &db)
+    {
+        QStringList out;
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT origin, seq, time, entity, row_id, data FROM change_log ORDER BY origin, seq"_s))
+            return {};
+        while (q.next())
+            out << QString::number(q.value(0).toInt()) + u'|' + QString::number(q.value(1).toLongLong()) + u'|'
+                       + QString::number(q.value(2).toLongLong()) + u'|' + q.value(3).toString() + u'|'
+                       + q.value(4).toString() + u'|' + q.value(5).toString();
+        return out;
+    }
+
+    static QString journalMode(const QString &path)
+    {
+        const QString connection = u"qupil-journal-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QString mode;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+            db.setDatabaseName(path);
+            db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (db.open()) {
+                QSqlQuery q(db);
+                if (q.exec(u"PRAGMA journal_mode"_s) && q.next())
+                    mode = q.value(0).toString().toLower();
+                db.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(connection);
+        return mode;
+    }
+
+    static QStringList changeLogSchemaSnapshot(const QSqlDatabase &db)
+    {
+        QStringList out;
+        QSqlQuery q(db);
+        if (!q.exec(u"SELECT origin, seq, schema FROM change_log ORDER BY origin, seq"_s))
+            return {};
+        while (q.next())
+            out << QString::number(q.value(0).toInt()) + u'|' + QString::number(q.value(1).toLongLong()) + u'|'
+                       + QString::number(q.value(2).toInt());
+        return out;
+    }
+
+    static QStringList changeLogSchemasAt(const QString &path)
+    {
+        const QString connection = u"qupil-schemas-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QStringList out;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+            db.setDatabaseName(path);
+            db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (db.open()) {
+                out = changeLogSchemaSnapshot(db);
+                db.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(connection);
+        return out;
+    }
+
+    static QString walWriterPath()
+    {
+        QString path = QCoreApplication::applicationDirPath() + u"/tst_v8_wal_writer"_s;
+#ifdef Q_OS_WIN
+        path += u".exe"_s;
+#endif
+        return path;
     }
 
     static qint64 fakeWall()
@@ -1571,6 +1677,570 @@ private slots:
         QVERIFY(q.exec(u"SELECT number, title FROM library_item WHERE id = 'x'"_s) && q.next());
         QCOMPARE(q.value(0).toInt(), 0);
         QCOMPARE(q.value(1).toString(), u"Suiten"_s);
+    }
+
+    void v8SchemaHasNoV9Columns()
+    {
+        const QString v8 = Schema::createStatements(8).join(u'\n');
+        QCOMPARE(Schema::createStatements(), Schema::createStatements(8));
+        QVERIFY(!v8.contains(u"internal_content"_s));
+        QVERIFY(!v8.contains(u"format_version"_s));
+        QVERIFY(!v8.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
+
+        const QString v9 = Schema::createStatements(9).join(u'\n');
+        QVERIFY(v9.contains(u"internal_content TEXT NOT NULL DEFAULT ''"_s));
+        QVERIFY(v9.contains(u"format_version INTEGER NOT NULL DEFAULT 0"_s));
+        QVERIFY(v9.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
+        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s));
+        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s));
+
+        Database db;
+        QVERIFY(db.open(file(u"v8-new.db"_s)));
+        QCOMPARE(db.schemaVersion(), 8);
+        QVERIFY(!hasColumn(db, u"student_archive"_s, u"internal_content"_s));
+        QVERIFY(!hasColumn(db, u"student_archive"_s, u"format_version"_s));
+        QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
+    }
+
+    void refusedProtectedOpenCreatesNoDirectory()
+    {
+        const QString directory = file(u"refused-target"_s);
+        const QString path = directory + u"/qupil.db"_s;
+        Database db;
+        QString error;
+
+        QVERIFY(!DatabaseTestAccess::openV9(db, path, false, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QVERIFY(!QFileInfo::exists(directory));
+
+        for (const int unsupported : { 7, 10 }) {
+            error.clear();
+            QVERIFY(!DatabaseTestAccess::openTarget(db, path, unsupported, true, &error));
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(db.schemaVersion(), 0);
+            QVERIFY(!QFileInfo::exists(directory));
+        }
+    }
+
+    void v9TestSchemaHasAllColumns()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-new.db"_s), true, &error), qPrintable(error));
+        QCOMPARE(db.schemaVersion(), 9);
+        QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"internal_content"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"format_version"_s));
+        QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        db.close();
+        QCOMPARE(db.schemaVersion(), 0);
+    }
+
+    void v8ToV9MigrationKeepsChanges()
+    {
+        const QString path = file(u"v8-to-v9.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s } })
+                         .isEmpty());
+            QVERIFY(!store.create(u"student_archive"_s, { { u"surname"_s, u"Muster"_s },
+                                                          { u"content"_s, u"<p>alt</p>"_s } })
+                         .isEmpty());
+            QCOMPARE(db.schemaVersion(), 8);
+        }
+        Database beforeDb;
+        QVERIFY(beforeDb.open(path));
+        const QStringList changesBefore = changeLogSnapshot(beforeDb);
+        QVERIFY(!changesBefore.isEmpty());
+        beforeDb.close();
+
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+        QCOMPARE(db.schemaVersion(), 9);
+        QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
+        QCOMPARE(changeLogSnapshot(db), changesBefore);
+
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"SELECT schema FROM change_log"_s));
+        int rows = 0;
+        while (q.next()) {
+            QCOMPARE(q.value(0).toInt(), -1);
+            ++rows;
+        }
+        QCOMPARE(rows, changesBefore.size());
+
+        QVERIFY(q.exec(u"SELECT content, internal_content, format_version FROM student_archive"_s) && q.next());
+        QCOMPARE(q.value(0).toString(), u"<p>alt</p>"_s);
+        QCOMPARE(q.value(1).toString(), QString());
+        QCOMPARE(q.value(2).toInt(), 0);
+        db.close();
+        QCOMPARE(Database::schemaVersionOf(path), 9);
+    }
+
+    void v9MigrationWithoutApprovalLeavesFileUntouched()
+    {
+        const QString path = file(u"v8-no-approval.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        }
+        const QByteArray before = contents(path);
+        const QByteArray walBefore = contents(path + u"-wal"_s);
+        const QByteArray shmBefore = contents(path + u"-shm"_s);
+
+        Database db;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openV9(db, path, false, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(contents(path), before);
+        QCOMPARE(contents(path + u"-wal"_s), walBefore);
+        QCOMPARE(contents(path + u"-shm"_s), shmBefore);
+        QCOMPARE(Database::schemaVersionOf(path), 8);
+    }
+
+    void v9MigrationWithoutApprovalKeepsWalAndShm()
+    {
+        const QString path = file(u"v8-wal-no-approval.db"_s);
+        Database openDb;
+        QVERIFY(openDb.open(path));
+        QSqlQuery q(openDb.connection());
+        QVERIFY(q.exec(u"PRAGMA wal_autocheckpoint = 0"_s));
+        Store store(&openDb);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        QVERIFY(QFileInfo(path + u"-wal"_s).size() > 0);
+        QVERIFY(QFileInfo(path + u"-shm"_s).size() > 0);
+        const QByteArray walBefore = contents(path + u"-wal"_s);
+        const QByteArray shmBefore = contents(path + u"-shm"_s);
+
+        Database attempt;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openV9(attempt, path, false, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(attempt.schemaVersion(), 0);
+        QCOMPARE(contents(path + u"-wal"_s), walBefore);
+        QCOMPARE(contents(path + u"-shm"_s), shmBefore);
+    }
+
+    void v8CrashWithWalOpensAndKeepsChanges()
+    {
+        const QString path = file(u"v8-crash.db"_s);
+        QProcess writer;
+        writer.start(walWriterPath(), { path });
+        QVERIFY2(writer.waitForStarted(10000), qPrintable(writer.errorString()));
+
+        QByteArray ready;
+        QElapsedTimer readyTimer;
+        readyTimer.start();
+        while (!ready.contains("QUPIL_WAL_READY") && readyTimer.elapsed() < 30000) {
+            if (writer.waitForReadyRead(1000))
+                ready += writer.readAllStandardOutput();
+            else if (writer.state() == QProcess::NotRunning)
+                break;
+        }
+        if (!ready.contains("QUPIL_WAL_READY")) {
+            writer.kill();
+            writer.waitForFinished(5000);
+            QFAIL(qPrintable(u"tst_v8_wal_writer did not become ready: "_s + QString::fromUtf8(ready)
+                             + QString::fromUtf8(writer.readAllStandardError())));
+        }
+
+        // Wait until the committed WAL is visible, then stop the helper. Its
+        // connection stays open until this kill, so SQLite cannot checkpoint.
+        qint64 walBeforeKill = 0;
+        QElapsedTimer walTimer;
+        walTimer.start();
+        while ((walBeforeKill = QFileInfo(path + u"-wal"_s).size()) == 0 && walTimer.elapsed() < 5000)
+            QThread::msleep(50);
+        writer.kill();
+        QVERIFY2(writer.waitForFinished(30000), "tst_v8_wal_writer did not terminate");
+        QCOMPARE(writer.state(), QProcess::NotRunning);
+        // TerminateProcess may report NormalExit on Windows, so do not check
+        // exitStatus() or exitCode() here.
+        QVERIFY2(walBeforeKill > 0, "No WAL was visible while the writer was running");
+        QVERIFY2(QFileInfo::exists(path + u"-wal"_s), "The WAL disappeared after terminating the writer");
+        QVERIFY2(QFileInfo(path + u"-wal"_s).size() > 0, "The WAL is empty after terminating the writer");
+
+        Database db;
+        QString error;
+        QVERIFY2(db.open(path, &error), qPrintable(error));
+        QCOMPARE(db.schemaVersion(), 8);
+        Store store(&db);
+        const auto students = store.select(u"student"_s, u"surname = ?"_s, { u"Absturz"_s });
+        QCOMPARE(students.size(), 1);
+        QCOMPARE(students.first().value(u"forename"_s).toString(), u"Lena"_s);
+        QCOMPARE(students.first().value(u"phone"_s).toString(), u"0123"_s);
+    }
+
+    void schemaVersionOnlyInWalIsDetected()
+    {
+        const QString path = file(u"v8-version-in-wal.db"_s);
+        Database writer;
+        QVERIFY(writer.open(path));
+        QSqlQuery q(writer.connection());
+        QVERIFY(q.exec(u"PRAGMA wal_autocheckpoint = 0"_s));
+        QVERIFY(writer.setMeta(u"schema_version"_s, u"9"_s));   // committed in the WAL
+
+        Database db;
+        QString error;
+        QVERIFY(!db.open(path, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+    }
+
+    void v8OpenRejectsLiveV9DatabaseWithWal()
+    {
+        const QString path = file(u"v9-live-wal.db"_s);
+        Database openV9;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(openV9, path, true, &error), qPrintable(error));
+        Store store(&openV9);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        QVERIFY(QFileInfo(path + u"-wal"_s).size() > 0);
+        QVERIFY(QFileInfo(path + u"-shm"_s).size() > 0);
+        const QByteArray mainBefore = contents(path);
+        const QByteArray walBefore = contents(path + u"-wal"_s);
+
+        Database v8;
+        QVERIFY(!v8.open(path, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(v8.schemaVersion(), 0);
+        QCOMPARE(contents(path), mainBefore);
+        QCOMPARE(contents(path + u"-wal"_s), walBefore);
+        // The transient SHM lock state may change during the read-only check;
+        // committed data, the main database and the WAL must not.
+    }
+
+    void v8OpenRejectsV9DatabaseWithoutChanges()
+    {
+        const QString path = file(u"v9-for-v8.db"_s);
+        {
+            Database db;
+            QString error;
+            QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        }
+        const QByteArray before = contents(path);
+        const QByteArray walBefore = contents(path + u"-wal"_s);
+
+        Database db;
+        QString error;
+        QVERIFY(!db.open(path, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(contents(path), before);
+        QCOMPARE(contents(path + u"-wal"_s), walBefore);
+        // Transient SHM lock state may change; committed data/WAL must not.
+        QCOMPARE(Database::schemaVersionOf(path), 9);
+    }
+
+    void incompleteV9DatabaseIsRejected()
+    {
+        const QString path = file(u"v9-incomplete.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QVERIFY(db.setMeta(u"schema_version"_s, u"9"_s));
+        }
+
+        Database db;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openV9(db, path, true, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(Database::schemaVersionOf(path), 9);
+    }
+
+    void wrongV9ColumnDefinitionsAreRejected()
+    {
+        const QStringList wrongDefinitions {
+            u"TEXT NOT NULL DEFAULT 'wrong'"_s,   // wrong default
+            u"INTEGER NOT NULL DEFAULT ''"_s,     // wrong type
+            u"TEXT DEFAULT ''"_s,                 // not NOT NULL
+        };
+        for (int i = 0; i < wrongDefinitions.size(); ++i) {
+            const QString path = file(u"v9-wrong-definition-%1.db"_s.arg(i));
+            {
+                Database db;
+                QVERIFY(db.open(path));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"ALTER TABLE student_archive ADD COLUMN internal_content %1"_s.arg(
+                    wrongDefinitions.at(i))));
+                QVERIFY(q.exec(u"ALTER TABLE student_archive ADD COLUMN format_version "
+                               u"INTEGER NOT NULL DEFAULT 0"_s));
+                QVERIFY(q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s));
+                QVERIFY(db.setMeta(u"schema_version"_s, u"9"_s));
+            }
+
+            Database db;
+            QString error;
+            QVERIFY(!DatabaseTestAccess::openV9(db, path, true, &error));
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(db.schemaVersion(), 0);
+            QCOMPARE(Database::schemaVersionOf(path), 9);
+        }
+    }
+
+    void failedV9MigrationRollsBack()
+    {
+        const QString path = file(u"v9-rollback.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"DROP TABLE change_log"_s));   // force the last V9 ALTER to fail
+        }
+
+        Database db;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openV9(db, path, true, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(Database::schemaVersionOf(path), 8);
+
+        Database check;
+        QVERIFY(check.open(path));
+        QVERIFY(!hasColumn(check, u"student_archive"_s, u"internal_content"_s));
+        QVERIFY(!hasColumn(check, u"student_archive"_s, u"format_version"_s));
+        QCOMPARE(check.schemaVersion(), 8);
+    }
+
+    void v9CompactionIsRejected()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-compact.db"_s), true, &error), qPrintable(error));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        const QStringList before = changeLogSnapshot(db);
+
+        QVERIFY(!db.compactChangeLog(&error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(changeLogSnapshot(db), before);
+        QCOMPARE(db.schemaVersion(), 9);
+    }
+
+    void incompleteV9InDeleteModeIsRejectedWithoutChanges()
+    {
+        const QString path = file(u"v9-incomplete-delete.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            QVERIFY(!store.create(u"student_archive"_s, { { u"surname"_s, u"Muster"_s },
+                                                          { u"content"_s, u"<p>alt</p>"_s } })
+                         .isEmpty());
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"PRAGMA wal_checkpoint(TRUNCATE)"_s));
+            QVERIFY(q.exec(u"PRAGMA journal_mode = DELETE"_s));
+            QVERIFY(q.next());
+            QCOMPARE(q.value(0).toString().toLower(), u"delete"_s);
+            QVERIFY(q.exec(u"ALTER TABLE student_archive ADD COLUMN internal_content TEXT NOT NULL DEFAULT ''"_s));
+            QVERIFY(db.setMeta(u"schema_version"_s, u"9"_s));
+        }
+        QCOMPARE(journalMode(path), u"delete"_s);
+        const QByteArray before = contents(path);
+        QCOMPARE(Database::schemaVersionOf(path), 9);
+
+        Database db;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openV9(db, path, true, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(journalMode(path), u"delete"_s);
+        QCOMPARE(contents(path), before);
+        QCOMPARE(Database::schemaVersionOf(path), 9);
+    }
+
+    void strictSchemaVersionValidation()
+    {
+        struct Case
+        {
+            QString name;
+            QString value;
+            bool nullValue = false;
+            bool remove = false;
+        };
+        const QList<Case> cases {
+            { u"unknown"_s, u"unbekannt"_s },
+            { u"empty"_s, u""_s },
+            { u"zero"_s, u"0"_s },
+            { u"negative"_s, u"-1"_s },
+            { u"newer"_s, u"10"_s },
+            { u"null"_s, QString(), true, false },
+            { u"missing"_s, QString(), false, true },
+        };
+
+        for (const Case &c : cases) {
+            const QString path = file(u"version-%1.db"_s.arg(c.name));
+            {
+                Database db;
+                QVERIFY(db.open(path));
+                Store store(&db);
+                QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+                QSqlQuery q(db.connection());
+                if (c.remove) {
+                    QVERIFY(q.exec(u"DELETE FROM meta WHERE key = 'schema_version'"_s));
+                } else if (c.nullValue) {
+                    QVERIFY(q.exec(u"UPDATE meta SET value = NULL WHERE key = 'schema_version'"_s));
+                } else {
+                    q.prepare(u"UPDATE meta SET value = ? WHERE key = 'schema_version'"_s);
+                    q.addBindValue(c.value);
+                    QVERIFY(q.exec());
+                }
+            }
+            const QByteArray mainBefore = contents(path);
+            const QByteArray walBefore = contents(path + u"-wal"_s);
+
+            Database db;
+            QString error;
+            QVERIFY2(!db.open(path, &error), qPrintable(c.name + u": "_s + error));
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(db.schemaVersion(), 0);
+            QCOMPARE(contents(path), mainBefore);
+            QCOMPARE(contents(path + u"-wal"_s), walBefore);
+        }
+    }
+
+    void contradictoryV8WithSchemaColumnIsRejected()
+    {
+        const QString path = file(u"v8-contradiction.db"_s);
+        QStringList schemasBefore;
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+            QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s } }).isEmpty());
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"PRAGMA wal_checkpoint(TRUNCATE)"_s));
+            QVERIFY(q.exec(u"PRAGMA journal_mode = DELETE"_s));
+            QVERIFY(q.next());
+            QCOMPARE(q.value(0).toString().toLower(), u"delete"_s);
+            QVERIFY(q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s));
+            QVERIFY(q.exec(u"UPDATE change_log SET schema = seq + 1"_s));
+            schemasBefore = changeLogSchemaSnapshot(db.connection());
+            QVERIFY(!schemasBefore.isEmpty());
+            QCOMPARE(db.meta(u"schema_version"_s), u"8"_s);
+        }
+        const QByteArray before = contents(path);
+
+        Database db;
+        QString error;
+        QVERIFY(!db.open(path, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(journalMode(path), u"delete"_s);
+        QCOMPARE(contents(path), before);
+        QCOMPARE(Database::schemaVersionOf(path), 8);
+        QCOMPARE(changeLogSchemasAt(path), schemasBefore);
+    }
+
+    void compactionRejectsPresentSchemaColumn()
+    {
+        Database db;
+        QVERIFY(db.open(file(u"v8-compact-schema.db"_s)));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s));
+        QVERIFY(q.exec(u"UPDATE change_log SET schema = seq + 7"_s));
+        const QStringList before = changeLogSchemaSnapshot(db.connection());
+        QVERIFY(!before.isEmpty());
+
+        QString error;
+        QVERIFY(!db.compactChangeLog(&error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), before);
+        QCOMPARE(db.schemaVersion(), 8);
+    }
+
+    void compactionAbortsOnConcurrentSchemaChange()
+    {
+        const QString path = file(u"v8-compact-race.db"_s);
+        Database db;
+        QVERIFY(db.open(path));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s } }).isEmpty());
+        const QStringList changesBefore = changeLogSnapshot(db);
+        QVERIFY(!changesBefore.isEmpty());
+
+        QStringList schemasAfterMigration;
+        DatabaseTestAccess::setCompactCheckHook(db, [&]() {
+            const QString connection = u"qupil-race-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            bool ok = false;
+            {
+                QSqlDatabase other = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+                other.setDatabaseName(path);
+                if (other.open()) {
+                    QSqlQuery q(other);
+                    ok = q.exec(u"PRAGMA busy_timeout = 10000"_s)
+                         && q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s)
+                         && q.exec(u"UPDATE change_log SET schema = seq + 3"_s)
+                         && q.exec(u"UPDATE meta SET value = '9' WHERE key = 'schema_version'"_s);
+                    if (ok)
+                        schemasAfterMigration = changeLogSchemaSnapshot(other);
+                    other.close();
+                }
+            }
+            QSqlDatabase::removeDatabase(connection);
+            return ok;
+        });
+
+        QString error;
+        QVERIFY(!db.compactChangeLog(&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!schemasAfterMigration.isEmpty());
+        QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasAfterMigration);
+        QCOMPARE(changeLogSnapshot(db), changesBefore);
+        QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
+        QCOMPARE(db.schemaVersion(), 8);
+    }
+
+    void emptyDatabaseFileWithSidecarsIsRejected()
+    {
+        const QString path = file(u"empty-main.db"_s);
+        {
+            QFile mainFile(path);
+            QVERIFY(mainFile.open(QIODevice::WriteOnly));
+        }
+        QCOMPARE(QFileInfo(path).size(), 0);
+        const QByteArray walData = "not a sqlite wal";
+        {
+            QFile wal(path + u"-wal"_s);
+            QVERIFY(wal.open(QIODevice::WriteOnly));
+            QCOMPARE(wal.write(walData), walData.size());
+        }
+        const QByteArray mainBefore = contents(path);
+        const QByteArray walBefore = contents(path + u"-wal"_s);
+
+        Database db;
+        QString error;
+        QVERIFY(!db.open(path, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(db.schemaVersion(), 0);
+        QCOMPARE(contents(path), mainBefore);
+        QCOMPARE(contents(path + u"-wal"_s), walBefore);
+        QVERIFY(!QFileInfo::exists(path + u"-shm"_s));
+
+        // An empty main file without sidecars is still a new, valid database.
+        const QString empty = file(u"empty-only.db"_s);
+        {
+            QFile mainFile(empty);
+            QVERIFY(mainFile.open(QIODevice::WriteOnly));
+        }
+        Database fresh;
+        QVERIFY2(fresh.open(empty, &error), qPrintable(error));
+        QCOMPARE(fresh.schemaVersion(), 8);
     }
 
     void migratesSyncLog()

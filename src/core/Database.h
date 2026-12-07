@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #pragma once
 
+#include <functional>
+
 #include <QHash>
 #include <QObject>
 #include <QSqlDatabase>
@@ -29,6 +31,8 @@ public:
     bool open(const QString &path, QString *error = nullptr);
     void close();
     bool isOpen() const;
+    //! Schema version of the successfully opened database; 0 when closed
+    int schemaVersion() const { return m_schemaVersion; }
 
     QString path() const { return m_path; }
     QSqlDatabase connection() const;
@@ -82,8 +86,12 @@ public:
     static int schemaVersionOf(const QString &file);
 
 private:
-    bool createSchema(QString *error);
-    bool migrate(int from, QString *error);
+    //! Test-only access to the protected V9 migration; defined in tests/tst_core.cpp.
+    friend class DatabaseTestAccess;
+
+    bool openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error);
+    bool createSchema(int targetVersion, QString *error);
+    bool migrate(int from, int to, QString *error);
     bool migrateSyncTables(QString *error);
     bool migrateRenamedFields(int from, QString *error);
     bool exec(const QString &sql, QString *error = nullptr);
@@ -92,6 +100,9 @@ private:
     QString m_path;
     QString m_deviceId;
     int m_localOrigin = 0;
+    int m_schemaVersion = 0;
+    //! Test-only hook after the structure check inside the compaction transaction
+    std::function<bool()> m_compactCheckHook;
     QString m_migrationBackup;
     HybridClock m_clock;
     int m_txDepth = 0;
