@@ -135,9 +135,22 @@ private:
 namespace SyncFormat {
 //! 2: one change per record and write (Qupil 2 builds since October 2026)
 constexpr int Version = 2;
+//! Format 3 is available separately, but not used by FolderSync or Wi-Fi yet.
+constexpr int Version3 = 3;
 QByteArray encode(const QList<Change> &changes);
 //! Versions 1 and 2; version: the one found (also when it is not readable)
 std::optional<QList<Change>> decode(const QByteArray &data, int *version = nullptr);
+
+/*!
+    Format 3: {"v":3,"changes":[[origin, seq, ms, counter, entity, id, fields, schema], …]}
+    Each change keeps the schema version that originally wrote it. The schema is an
+    integer >= 1 or null for an explicitly unknown legacy schema. Missing or invalid
+    schema values make the whole batch unreadable. Format 3 does not promote old
+    schemas to the current one.
+*/
+QByteArray encodeV3(const QList<Change> &changes);
+//! Only format 3; version: the one found (also when it is not readable)
+std::optional<QList<Change>> decodeV3(const QByteArray &data, int *version = nullptr);
 } // namespace SyncFormat
 
 } // namespace Qupil

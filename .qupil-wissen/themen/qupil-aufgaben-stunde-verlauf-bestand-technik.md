@@ -499,3 +499,12 @@ Nicht durch diese Prüfung bestätigt sind:
 
 Für Architekturentscheidungen sind deshalb neben dem fachlichen Ziel erneute Codeprüfung, konkrete Altdateianalyse mit erfundenen Testdaten und ausdrücklich beauftragte Regressionstests erforderlich. Aus diesem Bestandsdokument folgt keine Schema- oder Migrationsfreigabe.
 
+## 14. Nachtrag 07.12.2026: Format-3-Codec (isoliert, noch nicht produktiv)
+
+- `Change::schema` beschreibt die Schema-Version, unter der eine Änderung ursprünglich entstanden ist. `Change::SchemaUnknown = -1` ist ausdrücklich von gültigen Versionen `>= 1` getrennt.
+- `SyncFormat::encodeV3()`/`decodeV3()` sind getrennt aufrufbare Format-3-Funktionen. Struktur: `{"v":3,"changes":[[origin, seq, ms, counter, entity, id, fields, schema], …]}`. `schema` ist eine positive Ganzzahl oder `null` für ausdrücklich unbekannt.
+- Fehlende, nichtnumerische, nicht ganzzahlige, negative oder überläufige Schema-Werte werden abgewiesen; ältere Schemata werden nicht auf die aktuelle Version angehoben.
+- `SyncFormat::Version` bleibt `2`. `FolderSync` und `WifiSession` verwenden weiterhin ausschließlich Format 2; Format 3 ist noch nicht produktiv verdrahtet.
+- `Change::schema` wird noch nicht in `change_log` gespeichert. Die dauerhafte Speicherung, Migration und die kontrollierte Übernahme der Schema-8-Historie bleiben spätere, gesondert zu prüfende Schritte.
+- Test `syncFormat3` deckt Schema 8/9/10, gemischte Batches, Weiterleitung, unbekannte und ungültige Kennungen sowie die unveränderte Format-2-Funktion ab. Lokal mit Qt 6.8.3: `core` 43/43, `notes` und `tasks` grün.
+
