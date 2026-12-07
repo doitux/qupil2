@@ -552,6 +552,20 @@ Vier kleine, klar abgrenzbare Schema-Schritte sind bei drei Lehrergeräten kontr
 
 **Zwingende technische Anforderung vor V9:** Eine harte Sync-Sperre für ältere Lehrergeräte (z. B. neue Sync-Formatversion und/oder Geräte-Schema-Prüfung) muss **umgesetzt und getestet** sein. Sie ist im aktuellen Code **nicht vorhanden** und darf nicht als bereits funktionierende Schutzmaßnahme dargestellt werden. Ohne diese Sperre darf keine echte V9-Migration auf Produktivdaten erfolgen, weil alte Geräte sonst neue Archivdaten überschreiben könnten.
 
+### Verbindliche Querschnittsanforderung – Benutzerführung bei Synchronisationssperren (Phase 0b)
+
+**Status: verbindlich. Die Benutzerführung einschließlich geeigneter automatisierter und manueller Tests ist Freigabevoraussetzung für die produktive Aktivierung von `Qupil-Sync2`.**
+
+Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-Verfahren gelöst. Die folgenden Regeln gelten ausschließlich für Sperren wegen inkompatibler Programm-, Sync-Format- oder Datenbankversionen.
+
+- **Kein Datenverlust und keine stille Veränderung:** Lokal noch nicht übertragene Änderungen, zurückgehaltene Änderungen und unter Quarantäne stehende Änderungen bleiben unverändert erhalten. Es gibt kein automatisches Verwerfen, kein Löschen und kein stilles Ersetzen durch einen anderen Stand.
+- **Verständliche Alltagssprache:** Die Oberfläche erklärt, dass die Synchronisation vorübergehend angehalten ist, welches Gerät oder welche Version betroffen ist und was als Nächstes sicher möglich ist. Technische Begriffe und Fehlercodes stehen nicht im Vordergrund.
+- **Konkrete, sichere Handlungsmöglichkeiten:** Angeboten werden nur nicht-destruktive Schritte wie erneut versuchen, warten, das andere Gerät aktualisieren, den Zustand beibehalten, Details kopieren oder eine sichere Hilfe öffnen. Gefährliche Entscheidungen wie „lokale Daten ersetzen“, „entfernte Daten ersetzen“, `ReplaceLocal`, `StartOver` oder Löschen werden in diesem Zusammenhang nicht angeboten.
+- **Technische Details in separater Hilfe:** Eine eigene Hilfeansicht enthält bei Bedarf Geräte-, Format- und Schemastatus, den konkreten Sperrgrund, betroffene Änderungsbereiche und Quarantäneangaben. Die Hauptansicht bleibt verständlich und handlungsorientiert.
+- **Nachvollziehbarer Status der zurückgehaltenen Änderungen:** Anzahl, Herkunft, Zeitpunkt und Status zurückgehaltener Änderungen werden verständlich angezeigt. Der Status bleibt auch nach einem Neustart erhalten; eine irreführende Erfolgsmeldung erscheint nicht.
+- **Sichere Hilfe auch ohne einfaches App-Update:** Wenn ein Update eines Geräts nicht genügt oder nicht möglich ist, bleibt die Synchronisation kontrolliert angehalten. Die Oberfläche bietet dann sichere Eskalation an: lokale Daten sichern oder exportieren, technische Angaben für den Support bereitstellen, die Änderungen für eine gesonderte Prüfung aufbewahren. Es gibt keinen gefährlichen „Reparatur“-Weg, der Daten zusammenführt, ersetzt oder löscht.
+- **Tests sind Freigabevoraussetzung:** Automatisierte und manuelle Tests prüfen verständliche Texte, sichere Handlungsoptionen, das Fehlen destruktiver Aktionen, den Erhalt und Status zurückgehaltener Änderungen nach Neustart, die Hilfeansicht sowie das Verhalten, wenn ein einfaches Update nicht ausreicht. Normale Feldkonflikte müssen weiterhin automatisch nach Last Writer Wins gelöst werden.
+
 ---
 
 ### Schritt 1a – Archivvollständigkeit und sichere Standard-/Intern-Trennung
@@ -1179,6 +1193,7 @@ Das ist der kleinste Schritt mit dem größten unmittelbaren Schutz für die his
 | PDF | Standard/Privat, Kennzeichnung, Dateiname, D-34/D-35-Hinweis, alte Archive, atomare Archivablage; Privat-PDF gefiltert, keine fremden Schüler/Kopplungsgeheimnisse |
 | Archivkonsistenz | Zwei-Geräte-Test: Standard- und Internfassung nach Sync nachweislich derselbe Archivstand; bei Unklarheit kein Vollständig-Status und keine Löschung |
 | Einstellung „Aufgaben verwenden“ | Standard Ein; Aus bei nicht gekoppeltem Schüler mit vorhandenen Aufgaben; gekoppelter Vorrang; ausstehende Entkopplung; gesperrte Ein-Anzeige; neue Kopplung ohne Veröffentlichung/Phase; Daten-, Notiz-, Archiv- und PDF-Unverändertheit |
+| Synchronisationssperre – Benutzerführung | Alltagssprache, konkrete sichere Handlungen, technische Hilfe getrennt, keine `ReplaceLocal`/`StartOver`/Löschaktionen, zurückgehaltene Änderungen und Status nach Neustart erhalten, sichere Hilfe ohne einfaches App-Update, normale Feldkonflikte weiterhin Last Writer Wins |
 | Bestand | Notizen, Planung, Werke, Erinnerungen, Vorspiele, Kopplung, Kartemenüs |
 | Fehler/Wiederholung | fehlende Tabellen, unlesbare Daten, Orphans, gleiche Namen, defektes JSON, Schreibfehler, Migrationsabbruch, doppelte Migration/Archivierung |
 | Sicherung | V8/V9/V10/V11/V12-Sicherung, Integritätsprüfung, Wiederherstellung in separatem Profil |
@@ -1196,6 +1211,7 @@ Das ist der kleinste Schritt mit dem größten unmittelbaren Schutz für die his
 - **Löschen:** Cloud abschalten, Löschung versuchen, Zustand prüfen, Verbindung wiederherstellen.
 - **PDF:** Standard und Privat auf Desktop, Android, iOS öffnen/teilen/drucken; Standardhinweis und fehlende interne Inhalte prüfen.
 - **Altgeräte:** Ein altes Lehrer-Gerät darf nach der Umstellung nicht mehr synchronisieren; die Sync-Sperre ist vorher technisch umzusetzen und zu testen, nicht nur zu dokumentieren.
+- **Synchronisationssperre – Benutzerführung:** Auf Desktop und Mobilgerät eine inkompatible Version simulieren. Prüfen: verständliche Erklärung, ausschließlich sichere Handlungen, keine `ReplaceLocal`/`StartOver`/Löschoptionen, technische Details nur in der Hilfe, zurückgehaltene Änderungen und Status nach Neustart unverändert, sichere Hilfe ohne erfolgreiches App-Update. Zusätzlich prüfen, dass normale Feldkonflikte weiterhin automatisch nach Last Writer Wins gelöst werden.
 
 ### 10.3 Red/Grün
 
@@ -1274,6 +1290,7 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 8. Erst wenn 1a/1b abgenommen sind, **V10 / Schritt 2** beginnen.
 9. In **Schritt 3** die Einstellung „Aufgaben verwenden“ mit der neuen Aufgabenoberfläche abnehmen: nicht gekoppelt/Aus blendet vollständig aus, gekoppelt bleibt zwingend verfügbar, ausstehende Entkopplung bleibt sichtbar; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase. Die Einstellung ist kein Veröffentlichungsfilter.
 10. Vor jeder weiteren echten Schema-Migration: Sicherung, Trockenlauf, koordiniertes Update aller drei Lehrergeräte.
+11. Vor der produktiven Aktivierung von `Qupil-Sync2` die Benutzerführung bei Synchronisationssperren gemäß der verbindlichen Querschnittsanforderung in §8 einschließlich automatisierter und manueller Tests abnehmen. Ohne diese Abnahme keine Aktivierung.
 
 **Leitsatz:**  
 Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Internes Archiv und PDF-Standardfassung bleiben getrennt. Beta-Kompatibilität wird bewusst reduziert. Jeder Schritt muss für sich testbar, verständlich und rückfallfähig sein.
