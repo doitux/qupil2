@@ -48,6 +48,14 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 - Nach dem Merge auf main (04.12.2026, `6cdb034`): Desktop, Mobile, Translations und Cleanup grün; Nightly-Pre-Release aktualisiert.
 - Am Android-Handy vom Nutzer bestätigt (03.12.2026): Auswahl und Griffpositionen korrekt. Einzelheiten in `qupil2-editor-touch-plan.md`, Nachtrag 03.12.2026.
 
+## Nachtrag 06.12.2026: Transaktionssicherheit (Branch `fix/store-transaction-safety`)
+
+- `Database::transaction()` und `commit()` behandeln fehlgeschlagenen Beginn bzw. Commit jetzt als Fehler; ein fehlgeschlagener Commit rollt zurück und hinterlässt keinen offenen Transaktionszustand.
+- `Store::beginBatch()` übernimmt den Rückgabewert des Transaktionsbeginns; `endBatch()` persistiert die Uhr und sendet `dataChanged` nur nach erfolgreichem Commit. `applyRemote()` und `catchUp()` liefern bei fehlgeschlagenem Commit `-1`.
+- Die neuen Tests in `tests/tst_core.cpp` heißen `batchCommitAndRollback`, `failedTransactionBeginIsNotSuccess`, `failedBatchCommitRollsBack`, `applyRemoteFailedCommitReportsFailure` und `catchUpFailedCommitReportsFailure`.
+- Commit-Fehler werden ohne Produktions-Testhook über einen verzögerten Fremdschlüssel und einen Test-Trigger im temporären Testdatabase-Schema erzeugt. Geprüft wurden Rollback, ausbleibende Benachrichtigungen, unveränderte Uhr und keine scheinbar erfolgreichen Änderungen.
+- Lokal mit Qt 6.8.3: `core` 42/42, `notes` und `tasks` grün. Keine Plattform- oder Gerätetests.
+
 ## Gefunden durch die Tests (06.11.2026) – fortlaufend im Auto-Fix-Protokoll
 - Notiz-Entwurf ging verloren, wenn Android Qupil kurz nach dem Wechsel in den Hintergrund beendet: Qts `Settings` schreibt erst nach 500 ms. Jetzt `App.keepDraft` (QSettings + sync, sofort).
 - „Später heute“ stand über der 11-Uhr-Klasse um 14:20 → Überschrift „Unterricht“, sobald eine frühere Stunde in der Liste ist.

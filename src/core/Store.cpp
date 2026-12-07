@@ -59,10 +59,8 @@ QVariant Store::decodeValue(const QString &json)
 
 void Store::beginBatch()
 {
-    if (m_batchDepth++ == 0) {
-        m_batchOk = true;
-        m_db->transaction();
-    }
+    if (m_batchDepth++ == 0)
+        m_batchOk = m_db->transaction();
 }
 
 bool Store::endBatch(bool commit)
@@ -74,14 +72,15 @@ bool Store::endBatch(bool commit)
     if (--m_batchDepth > 0)
         return m_batchOk;
     bool ok = m_batchOk;
-    if (ok) {
+    if (ok)
         ok = m_db->commit();
-        m_db->persistClock();
-    } else {
+    if (!ok) {
         m_db->rollback();
         m_pending.clear();
+    } else {
+        m_db->persistClock();
+        flushNotifications();
     }
-    flushNotifications();
     return ok;
 }
 
@@ -237,6 +236,8 @@ bool Store::logChange(int origin, const Change &c)
 //! A write on this device: always the newest
 bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMap &fields)
 {
+    if (m_batchDepth > 0 && !m_batchOk)
+        return fail(u"transaction was not started"_s);
     const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
     const QHash<QString, Clock> before = clocks(def->name, id);
     return writeFields(def, id, fields)
@@ -320,6 +321,10 @@ bool Store::rewrite(const QString &entity, const QString &id, const QString &fie
     if (!def || !def->hasField(field) || field == u"deleted"_s)
         return fail(u"cannot rewrite %1.%2"_s.arg(entity, field));
     beginBatch();
+    if (!m_batchOk) {
+        endBatch(false);
+        return false;
+    }
     QSqlQuery q(m_db->connection());
     q.prepare(u"UPDATE %1 SET %2 = ? WHERE id = ? AND %2 = ?"_s.arg(entity, field));
     q.addBindValue(to);
@@ -484,6 +489,10 @@ int Store::catchUp()
     int applied = 0;
     bool ok = true;
     beginBatch();
+    if (!m_batchOk) {
+        endBatch(false);
+        return -1;
+    }
     for (const QString &entry : entities) {
         // "plan": a whole entity; "membership.shared_key": one field of it
         const QString entity = entry.section(u'.', 0, 0);
@@ -510,8 +519,8 @@ int Store::catchUp()
         }
     }
     ok = ok && m_db->setMeta(u"catch_up"_s, QString());
-    endBatch(ok);
-    return ok ? applied : -1;
+    const bool committed = endBatch(ok);
+    return ok && committed ? applied : -1;
 }
 
 // "7:12": schema version of the count, number of changes
@@ -551,6 +560,10 @@ int Store::applyRemote(const QList<Change> &changes)
     int held = 0;   // changes from a newer version this one cannot show
     recountHeldBack();   // the count belongs to this version (before the new ones are logged)
     beginBatch();
+    if (!m_batchOk) {
+        endBatch(false);
+        return -1;
+    }
     bool ok = true;
     QSqlQuery seen(m_db->connection());
     seen.prepare(u"SELECT 1 FROM change_log WHERE origin = ? AND seq = ?"_s);
@@ -586,8 +599,8 @@ int Store::applyRemote(const QList<Change> &changes)
     }
     if (ok && held > 0)
         ok = m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(heldBack() + held));
-    endBatch(ok);
-    return ok ? applied : -1;
+    const bool committed = endBatch(ok);
+    return ok && committed ? applied : -1;
 }
 
 } // namespace Qupil

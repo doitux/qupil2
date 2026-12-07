@@ -709,8 +709,13 @@ qint64 Database::nextLocalSeq()
 
 bool Database::transaction()
 {
-    if (m_txDepth++ == 0)
-        return connection().transaction();
+    if (m_txDepth > 0) {
+        ++m_txDepth;
+        return true;
+    }
+    if (!connection().transaction())
+        return false;
+    m_txDepth = 1;
     return true;
 }
 
@@ -718,9 +723,15 @@ bool Database::commit()
 {
     if (m_txDepth == 0)
         return false;
-    if (--m_txDepth == 0)
-        return connection().commit();
-    return true;
+    if (--m_txDepth > 0)
+        return true;
+    if (connection().commit())
+        return true;
+    connection().rollback();
+    // Numbers given out in the failed transaction are gone again
+    m_originNumbers.clear();
+    m_originIds.clear();
+    return false;
 }
 
 void Database::rollback()
