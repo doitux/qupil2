@@ -1764,6 +1764,12 @@ private slots:
         QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
         QCOMPARE(changeLogSnapshot(db), changesBefore);
 
+        Store migrated(&db);
+        const QList<Change> migratedChanges = migrated.changesOf(db.deviceId(), 0);
+        QCOMPARE(migratedChanges.size(), changesBefore.size());
+        for (const Change &change : migratedChanges)
+            QCOMPARE(change.schema, Change::SchemaUnknown);
+
         QSqlQuery q(db.connection());
         QVERIFY(q.exec(u"SELECT schema FROM change_log"_s));
         int rows = 0;
@@ -1779,6 +1785,113 @@ private slots:
         QCOMPARE(q.value(2).toInt(), 0);
         db.close();
         QCOMPARE(Database::schemaVersionOf(path), 9);
+    }
+
+    void v9SchemaOriginStorage()
+    {
+        const QString path = file(u"v9-schema-origin.db"_s);
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+        QCOMPARE(db.schemaVersion(), 9);
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                             { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!localId.isEmpty());
+        const QString device = db.deviceId();
+
+        // A local V9 change stores schema 9 in the log and exposes it again.
+        const QList<Change> local = store.changesOf(device, 0);
+        QCOMPARE(local.size(), 1);
+        QCOMPARE(local.first().schema, 9);
+        for (const Change &change : store.changesSince({}))
+            QCOMPARE(change.schema, 9);
+
+        QSqlQuery q(db.connection());
+        q.prepare(u"SELECT schema FROM change_log WHERE origin = ?"_s);
+        q.addBindValue(db.originNumber(device));
+        QVERIFY(q.exec() && q.next());
+        QCOMPARE(q.value(0).toInt(), 9);
+
+        // Reading the same log after reopening the database keeps the origin.
+        db.close();
+        Database reopened;
+        QVERIFY2(DatabaseTestAccess::openV9(reopened, path, true, &error), qPrintable(error));
+        Store reread(&reopened);
+        const QList<Change> afterReopen = reread.changesOf(device, 0);
+        QCOMPARE(afterReopen.size(), 1);
+        QCOMPARE(afterReopen.first().schema, 9);
+        QCOMPARE(afterReopen.first().fields.value(u"forename"_s).toString(), u"Lena"_s);
+
+        // Received changes keep their original schema, and duplicates stay ignored.
+        Change nine;
+        nine.origin = u"0190a0b0-0000-7000-8000-0000000000a1"_s;
+        nine.seq = 1;
+        nine.time = HybridClock::make(1'900'000'000'000, 0);
+        nine.entity = u"student"_s;
+        nine.rowId = newId();
+        nine.fields = { { u"surname"_s, u"Empfangen"_s } };
+        nine.schema = 9;
+        QCOMPARE(reread.applyRemote({ nine }), 1);
+        QCOMPARE(reread.applyRemote({ nine }), 0);
+        const QList<Change> receivedNine = reread.changesOf(nine.origin, 0);
+        QCOMPARE(receivedNine.size(), 1);
+        QCOMPARE(receivedNine.first().schema, 9);
+
+        Change unknown;
+        unknown.origin = u"0190a0b0-0000-7000-8000-0000000000a2"_s;
+        unknown.seq = 1;
+        unknown.time = HybridClock::make(1'900'000'000'001, 0);
+        unknown.entity = u"student"_s;
+        unknown.rowId = newId();
+        unknown.fields = { { u"surname"_s, u"Unbekannt"_s } };
+        unknown.schema = Change::SchemaUnknown;
+        QCOMPARE(reread.applyRemote({ unknown }), 1);
+        const QList<Change> receivedUnknown = reread.changesOf(unknown.origin, 0);
+        QCOMPARE(receivedUnknown.size(), 1);
+        QCOMPARE(receivedUnknown.first().schema, Change::SchemaUnknown);
+
+        bool sawNine = false;
+        bool sawUnknown = false;
+        for (const Change &change : reread.changesSince({})) {
+            if (change.origin == nine.origin) {
+                sawNine = true;
+                QCOMPARE(change.schema, 9);
+            } else if (change.origin == unknown.origin) {
+                sawUnknown = true;
+                QCOMPARE(change.schema, Change::SchemaUnknown);
+            }
+        }
+        QVERIFY(sawNine);
+        QVERIFY(sawUnknown);
+
+        // Forwarding through format 3 and into another V9 test database preserves
+        // both the known and the explicitly unknown origin.
+        QList<Change> forwarded = receivedNine;
+        forwarded += receivedUnknown;
+        const auto decoded = SyncFormat::decodeV3(SyncFormat::encodeV3(forwarded));
+        QVERIFY(decoded);
+        QCOMPARE(decoded->size(), 2);
+        QCOMPARE(decoded->at(0).schema, 9);
+        QCOMPARE(decoded->at(1).schema, Change::SchemaUnknown);
+
+        Database other;
+        QVERIFY2(DatabaseTestAccess::openV9(other, file(u"v9-schema-origin-other.db"_s), true, &error),
+                 qPrintable(error));
+        Store otherStore(&other);
+        QCOMPARE(otherStore.applyRemote(*decoded), 2);
+        QCOMPARE(otherStore.changesOf(nine.origin, 0).first().schema, 9);
+        QCOMPARE(otherStore.changesOf(unknown.origin, 0).first().schema, Change::SchemaUnknown);
+
+        // The productive V8 layout stays unchanged and reports unknown origin.
+        Database v8;
+        QVERIFY(v8.open(file(u"v8-schema-origin.db"_s)));
+        Store v8Store(&v8);
+        QVERIFY(!v8Store.create(u"student"_s, { { u"surname"_s, u"Acht"_s } }).isEmpty());
+        const QList<Change> v8Changes = v8Store.changesOf(v8.deviceId(), 0);
+        QCOMPARE(v8Changes.size(), 1);
+        QCOMPARE(v8Changes.first().schema, Change::SchemaUnknown);
+        QVERIFY(!hasColumn(v8, u"change_log"_s, u"schema"_s));
     }
 
     void v9MigrationWithoutApprovalLeavesFileUntouched()

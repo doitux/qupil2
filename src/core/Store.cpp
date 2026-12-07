@@ -221,13 +221,20 @@ bool Store::writeFields(const EntityDef *def, const QString &id, const QVariantM
 bool Store::logChange(int origin, const Change &c)
 {
     QSqlQuery q(m_db->connection());
-    q.prepare(u"INSERT OR IGNORE INTO change_log (origin, seq, time, entity, row_id, data) VALUES (?, ?, ?, ?, ?, ?)"_s);
+    const bool hasSchema = m_db->schemaVersion() >= 9;
+    q.prepare(hasSchema
+                  ? u"INSERT OR IGNORE INTO change_log (origin, seq, time, entity, row_id, data, schema) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)"_s
+                  : u"INSERT OR IGNORE INTO change_log (origin, seq, time, entity, row_id, data) "
+                    "VALUES (?, ?, ?, ?, ?, ?)"_s);
     q.addBindValue(origin);
     q.addBindValue(c.seq);
     q.addBindValue(c.time);
     q.addBindValue(c.entity);
     q.addBindValue(c.rowId);
     q.addBindValue(encodeFields(c.fields));
+    if (hasSchema)
+        q.addBindValue(c.schema);
     if (!q.exec())
         return fail(q.lastError().text());
     return true;
@@ -238,7 +245,8 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
 {
     if (m_batchDepth > 0 && !m_batchOk)
         return fail(u"transaction was not started"_s);
-    const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
+    const int schema = m_db->schemaVersion() >= 9 ? m_db->schemaVersion() : Change::SchemaUnknown;
+    const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields, schema };
     const QHash<QString, Clock> before = clocks(def->name, id);
     return writeFields(def, id, fields)
            && setClocks(def, id, fields.keys(), isComplete(def, fields), before, { c.time, m_db->localOrigin() })
@@ -444,14 +452,27 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
     if (number == 0)
         return out;
     QSqlQuery q(m_db->connection());
-    q.prepare(u"SELECT seq, time, entity, row_id, data FROM change_log WHERE origin = ? AND seq > ? ORDER BY seq LIMIT ?"_s);
+    const bool hasSchema = m_db->schemaVersion() >= 9;
+    q.prepare(hasSchema
+                  ? u"SELECT seq, time, entity, row_id, data, schema FROM change_log "
+                    "WHERE origin = ? AND seq > ? ORDER BY seq LIMIT ?"_s
+                  : u"SELECT seq, time, entity, row_id, data FROM change_log "
+                    "WHERE origin = ? AND seq > ? ORDER BY seq LIMIT ?"_s);
     q.addBindValue(number);
     q.addBindValue(afterSeq);
     q.addBindValue(limit);
     q.exec();
     while (q.next()) {
-        out.append({ origin, q.value(0).toLongLong(), q.value(1).toLongLong(), q.value(2).toString(),
-                     q.value(3).toString(), decodeFields(q.value(4).toString()) });
+        Change change;
+        change.origin = origin;
+        change.seq = q.value(0).toLongLong();
+        change.time = q.value(1).toLongLong();
+        change.entity = q.value(2).toString();
+        change.rowId = q.value(3).toString();
+        change.fields = decodeFields(q.value(4).toString());
+        if (hasSchema)
+            change.schema = q.value(5).toInt();
+        out.append(change);
     }
     return out;
 }
