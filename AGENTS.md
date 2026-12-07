@@ -229,7 +229,7 @@ Keine eigenmächtigen Änderungen an dieser AGENTS.md.
 - Keine Änderungen an Daten-/Sync-Formaten, keine größeren neuen Funktionen
   ohne geklärten Auftrag.
 
-## Datenschutz und Grenzen des OpenCode-Tests
+## Datenschutz und Grenzen
 
 - Keine echten Schülerdaten, Zugangsdaten, Tokens, Passwörter oder privaten
   Terminpläne in Modellkontext, Repo, Screenshots oder Tests aufnehmen.
@@ -242,9 +242,12 @@ Keine eigenmächtigen Änderungen an dieser AGENTS.md.
   Entwicklungsarbeiten dürfen auf `feature/entwicklung` selbstständig committed
   und gepusht werden; `main` bleibt der freigabepflichtige Integrationsbranch.
   Freigaben gelten nur für den ausdrücklich vereinbarten Umfang; keine
-  produktiven Daten verändern.
+  produktiven Daten verändern. Remote-Workflows und Releases nur im
+  ausdrücklich vereinbarten Umfang auslösen.
 - `AGENTS.md` und `.qupil-wissen/` sind versioniertes, bereinigtes
   Projektwissen. Keine Zugangsdaten, Tokens, Passwörter, echten Schülerdaten
   oder privaten Terminpläne aufnehmen.
+- Vor dem Versionieren neuer Dateien bestehende Git-Ausschlüsse und den
+  Datenschutz prüfen.
 - Diese Grenzen sind Arbeitsanweisungen, keine technische Sandbox. Fehlende
   Rechte, Tools oder Testmöglichkeiten transparent melden.
