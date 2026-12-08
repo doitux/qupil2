@@ -1,0 +1,43 @@
+button      228    12   138    44  Einstellungen
+text        254   166    78    18  Darstellung
+radio       258   198   209    40  System
+radio       471   198   111    40  Hell
+radio       586   198   192    40  Dunkel
+text        254   260    48    18  Farben
+radio       254   357    40    40  #6e3c5a
+radio       304   357    40    40  #a0305f
+radio       354   357    40    40  #8c1c3a
+radio       404   357    40    40  #7a4b1e
+radio       454   357    40    40  #2f6b3a
+radio       504   357    40    40  #0f6b6b
+radio       554   357    40    40  #1f4e8c
+radio       604   357    40    40  #5b3fa0
+radio       654   357    40    40  #3f4a5a
+radio       704   357    40    40  Eigene Farbe
+radio       254   434    40    40  #c9f36b
+radio       304   434    40    40  #ffe066
+radio       354   434    40    40  #ffb680
+radio       404   434    40    40  #ff8c7a
+radio       454   434    40    40  #ffadd2
+radio       504   434    40    40  #cdb8ff
+radio       554   434    40    40  #9fd8ff
+radio       604   434    40    40  #9ff0c8
+radio       654   434    40    40  #e3ded3
+radio       704   434    40    40  Eigene Farbe
+radio       254   511    40    40  #b3261e
+radio       304   511    40    40  #d84315
+radio       354   511    40    40  #b8860b
+radio       404   511    40    40  #2e7d32
+radio       454   511    40    40  #00838f
+radio       504   511    40    40  #1565c0
+radio       554   511    40    40  #6a1b9a
+radio       604   511    40    40  #ad1457
+radio       654   511    40    40  Eigene Farbe
+text        254   569    57    18  Sprache
+combobox    254   597   528    44  Sprache
+button       92    31   103    23  Qupil 2.0.0 (739550a)
+tab          14    79   188    46  Stundenplan
+tab          14   129   188    46  Schüler
+tab          14   179   188    46  Veranstaltungen
+tab          14   229   188    46  Metronom
+tab          14   279   188    46  Mehr

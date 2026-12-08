@@ -1,0 +1,53 @@
+button      756    55    44    44  Neu
+button      236   117    75    60  Montag
+button      317   117    76    60  Dienstag
+button      399   117    75    60  Mittwoch
+button      480   117    76    60  Donnerstag
+button      562   117    75    60  Freitag
+button      643   117    76    60  Samstag
+button      725   117    75    60  Sonntag
+button      236   223   564    46  Heute Geburtstag: Lina wird 15 18:30
+button      236   269   564    46  Geburtstag: Karl (Sonntag, 12) 16:30
+button      236   315   564    46  Karl: Probe mit der Klavierbegleitung absprechen 16:30
+button      236   361   564    46  + 4 weitere Hinweise
+button      252   445   532    53  EU-45-Rau-LenMus
+button      252   510   532    80  Lena Muster
+button      252   602   262    46  Notiz
+button      522   602   262    46  Metronom
+button      236   706   564    64  11:00 Streicherklasse 4a
+button      236   770   564    64  13:30 EU-30-Rau-RomWer
+40          736   793    18    18  Geplant
+button      236   834   564    64  14:45 EU-30-Rau-SopKle
+button      236   898   564    64  15:30 GU-60-Rau-JM
+button      236   962   564    64  16:30 EU-30-Rau-KarKöh
+40          670   982    24    24  Hatte Geburtstag
+40          736   985    18    18  Geplant
+button      236  1026   564    64  17:00 Streicherensemble
+button      236  1090   564    33  18:30 EU-30-Rau-LinFuc
+40          670  1110    24    13  Heute Geburtstag
+40          736  1113    18    10  Geplant
+button      236  1154   564    64  19:00 EU-30-Rau-MicHah  (scrolled out of sight)
+button      236  1218   564    64  19:30 EU-30-Rau-SabWin  (scrolled out of sight)
+button      236  1290   283    44  Unregelmäßige Termine (1) anzeigen  (scrolled out of sight)
+button       92    31   103    23  Qupil 2.0.0 (739550a)
+tab          14    79   188    46  Stundenplan
+tab          14   129   188    46  Schüler
+tab          14   179   188    46  Veranstaltungen
+tab          14   229   188    46  Metronom
+tab          14   279   188    46  Mehr
+button      108   197   109    44  Abbrechen
+button      610   197   102    44  Speichern
+radio       124   257   166    40  Einzelunterricht
+radio       294   257   194    40  Gruppenunterricht
+radio       492   257   204    40  Ensembleunterricht
+checkbox    120   317   580    56  Unregelmäßiger Unterricht
+combobox    120   410   226    48  Wochentag
+edit        360   410   164    48  Start
+edit        538   410   162    48  Ende
+text        120   474   580    16  45 Minuten
+combobox    120   527   580    48  Unterrichtsort
+radio       124   616   271    40  Automatisch
+radio       399   616   297    40  Eigener Name
+button      660   730    36    36  Entfernen Muster, Lena
+combobox    120   779   580    48  Anderen Schüler auswählen
+checkbox    120   843   580    76  Gemeinsam mit Dienstag führen
