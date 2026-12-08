@@ -827,6 +827,25 @@ bool Database::compactChangeLog(QString *error)
             rollback();
             return false;
         }
+        // Only schema versions this opened database knows may be compacted.
+        // Unknown (-1) is allowed and stays separate; anything else outside
+        // 1..m_schemaVersion is rejected before the rebuild starts.
+        QSqlQuery schemaCheck(connection());
+        if (!schemaCheck.exec(u"SELECT DISTINCT schema FROM change_log"_s)) {
+            rollback();
+            if (error)
+                *error = schemaCheck.lastError().text();
+            return false;
+        }
+        while (schemaCheck.next()) {
+            const int schema = schemaCheck.value(0).toInt();
+            if (schema != Change::SchemaUnknown && (schema < 1 || schema > m_schemaVersion)) {
+                rollback();
+                if (error)
+                    *error = QStringLiteral("Change log contains unsupported schema version %1.").arg(schema);
+                return false;
+            }
+        }
     } else if (hasSchemaColumn) {
         rollback();
         if (error)
@@ -910,7 +929,7 @@ bool Database::compactChangeLog(QString *error)
         // Unknown origin stays a separate row. Different known origins never merge.
         const bool joins = g.origin == origin && seq == g.seq + 1 && g.entity == entity && g.rowId == rowId
                            && time >= g.time && time - g.firstTime <= kWindow
-                           && (!v9 || (g.schema == schema && g.schema != Change::SchemaUnknown));
+                           && (!v9 || (g.schema == schema && g.schema > 0 && g.schema <= m_schemaVersion));
         if (!joins) {
             ok = flush();
             g.origin = origin;

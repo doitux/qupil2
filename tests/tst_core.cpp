@@ -2175,6 +2175,22 @@ private slots:
         nine2.schema = 9;
         QCOMPARE(store.applyRemote({ nine1, nine2 }), 2);
 
+        const QString origin8 = u"0190a0b0-0000-7000-8000-0000000000b6"_s;
+        const QString row8 = newId();
+        Change eight1;
+        eight1.origin = origin8;
+        eight1.seq = 1;
+        eight1.time = HybridClock::make(1'900'000'000'500, 0);
+        eight1.entity = u"student"_s;
+        eight1.rowId = row8;
+        eight1.fields = { { u"surname"_s, u"Remote8"_s } };
+        eight1.schema = 8;
+        Change eight2 = eight1;
+        eight2.seq = 2;
+        eight2.time = eight1.time + 1000;
+        eight2.fields = { { u"forename"_s, u"Remote8Forename"_s } };
+        QCOMPARE(store.applyRemote({ eight1, eight2 }), 2);
+
         const QString originMix = u"0190a0b0-0000-7000-8000-0000000000b2"_s;
         const QString rowMix = newId();
         Change mix8;
@@ -2244,6 +2260,14 @@ private slots:
         QCOMPARE(nineAfter.first().fields.value(u"surname"_s).toString(), u"Remote9"_s);
         QCOMPARE(nineAfter.first().fields.value(u"forename"_s).toString(), u"Remote"_s);
 
+        const QList<Change> eightAfter = store.changesOf(origin8, 0);
+        QCOMPARE(eightAfter.size(), 1);
+        QCOMPARE(eightAfter.first().seq, eight2.seq);
+        QCOMPARE(eightAfter.first().time, eight2.time);
+        QCOMPARE(eightAfter.first().schema, 8);
+        QCOMPARE(eightAfter.first().fields.value(u"surname"_s).toString(), u"Remote8"_s);
+        QCOMPARE(eightAfter.first().fields.value(u"forename"_s).toString(), u"Remote8Forename"_s);
+
         // Different known schemas and unknown origin stay separate.
         const QList<Change> mixAfter = store.changesOf(originMix, 0);
         QCOMPARE(mixAfter.size(), 2);
@@ -2312,6 +2336,39 @@ private slots:
         const auto roundTrip = SyncFormat::decodeV3(SyncFormat::encodeV3(store.changesOf(origin9, 0)));
         QVERIFY(roundTrip);
         QCOMPARE(roundTrip->first().schema, 9);
+    }
+
+    void v9CompactionRejectsInvalidSchemaOrigins()
+    {
+        for (const int invalid : { 0, -2, 10 }) {
+            Database db;
+            QString error;
+            QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-compact-invalid-%1.db"_s.arg(invalid)), true, &error),
+                     qPrintable(error));
+            Store store(&db);
+            const QString id = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+            QVERIFY(!id.isEmpty());
+            QVERIFY(store.update(u"student"_s, id, { { u"forename"_s, u"Lena"_s } }));
+
+            QSqlQuery q(db.connection());
+            q.prepare(u"UPDATE change_log SET schema = ?"_s);
+            q.addBindValue(invalid);
+            QVERIFY(q.exec());
+
+            const QStringList logBefore = changeLogSnapshot(db);
+            const QStringList schemasBefore = changeLogSchemaSnapshot(db.connection());
+            const QStringList clocksBefore = fieldClockSnapshot(db);
+            QCOMPARE(store.changesOf(db.deviceId(), 0).size(), 2);
+
+            QVERIFY(!db.compactChangeLog(&error));
+            QVERIFY2(error.contains(u"schema version"_s), qPrintable(error));
+            QCOMPARE(changeLogSnapshot(db), logBefore);
+            QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasBefore);
+            QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+            QCOMPARE(store.changesOf(db.deviceId(), 0).size(), 2);
+            QCOMPARE(db.schemaVersion(), 9);
+            QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        }
     }
 
     void v9CompactionRollsBackOnFailure()
