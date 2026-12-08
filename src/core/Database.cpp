@@ -16,6 +16,7 @@
 #include <QUuid>
 
 #include "Schema.h"
+#include "Store.h"
 
 using namespace Qt::StringLiterals;
 
@@ -530,11 +531,11 @@ bool Database::migrate(int from, int to, QString *error)
 
 namespace {
 
-//! The CREATE statement of a sync table, optionally under another name
-QString createStatement(const QString &table, const QString &as = {})
+//! The CREATE statement of a sync table for \a version, optionally under another name
+QString createStatement(int version, const QString &table, const QString &as = {})
 {
     const QString prefix = u"CREATE TABLE "_s + table + u" ("_s;
-    for (const QString &sql : Schema::createStatements()) {
+    for (const QString &sql : Schema::createStatements(version)) {
         if (sql.startsWith(prefix))
             return as.isEmpty() ? sql : u"CREATE TABLE "_s + as + sql.mid(prefix.size() - 2);
     }
@@ -569,9 +570,9 @@ bool Database::migrateSyncTables(QString *error)
         u"DROP INDEX IF EXISTS idx_change_log_hlc"_s,
         u"ALTER TABLE change_log RENAME TO change_log_v2"_s,
         u"ALTER TABLE field_clock RENAME TO field_clock_v2"_s,
-        createStatement(u"change_log"_s),
-        createStatement(u"field_clock"_s),
-        createStatement(u"origin"_s),
+        createStatement(Schema::Version, u"change_log"_s),
+        createStatement(Schema::Version, u"field_clock"_s),
+        createStatement(Schema::Version, u"origin"_s),
     };
     for (const QString &sql : prepare) {
         if (!exec(sql, error))
@@ -797,11 +798,7 @@ bool Database::migrateRenamedFields(int from, QString *error)
 
 bool Database::compactChangeLog(QString *error)
 {
-    if (m_schemaVersion >= 9) {
-        if (error)
-            *error = QStringLiteral("Compaction for a change log with schema origin is not implemented.");
-        return false;
-    }
+    const bool v9 = m_schemaVersion >= 9;
     if (!transaction()) {
         if (error)
             *error = connection().lastError().text();
@@ -813,13 +810,27 @@ bool Database::compactChangeLog(QString *error)
     // SQLite snapshot/schema conflict, which is rolled back below.
     QString problem;
     const bool hasSchemaColumn = columnExists(connection(), u"change_log"_s, u"schema"_s, &problem);
-    if (!problem.isEmpty() || hasSchemaColumn) {
+    if (!problem.isEmpty()) {
         rollback();
-        if (error) {
-            *error = problem.isEmpty()
-                         ? QStringLiteral("Compaction for a change log with schema origin is not implemented.")
-                         : problem;
+        if (error)
+            *error = problem;
+        return false;
+    }
+    if (v9) {
+        if (!hasSchemaColumn) {
+            rollback();
+            if (error)
+                *error = QStringLiteral("Schema 9 change log is missing its schema column.");
+            return false;
         }
+        if (!verifyV9Columns(connection(), error)) {
+            rollback();
+            return false;
+        }
+    } else if (hasSchemaColumn) {
+        rollback();
+        if (error)
+            *error = QStringLiteral("Compaction for a change log with schema origin is not implemented.");
         return false;
     }
     // Test-only seam to run a concurrent schema change at the critical point.
@@ -843,11 +854,15 @@ bool Database::compactChangeLog(QString *error)
     //    The fields of the earlier rows get that time, too (raised).
     QHash<QPair<int, qint64>, qint64> raised;   // (device, old time) → new time
     bool ok = exec(u"DROP TABLE IF EXISTS change_log_new"_s, error)
-              && exec(createStatement(u"change_log"_s, u"change_log_new"_s), error);
+              && exec(createStatement(m_schemaVersion, u"change_log"_s, u"change_log_new"_s), error);
     QSqlQuery read(connection());
     read.setForwardOnly(true);
     QSqlQuery write(connection());
-    write.prepare(u"INSERT INTO change_log_new (origin, seq, time, entity, row_id, data) VALUES (?, ?, ?, ?, ?, ?)"_s);
+    write.prepare(v9
+                      ? u"INSERT INTO change_log_new (origin, seq, time, entity, row_id, data, schema) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)"_s
+                      : u"INSERT INTO change_log_new (origin, seq, time, entity, row_id, data) "
+                        "VALUES (?, ?, ?, ?, ?, ?)"_s);
     struct Group
     {
         int origin = 0;
@@ -859,6 +874,7 @@ bool Database::compactChangeLog(QString *error)
         QString data;          // as read (single row)
         QJsonObject merged;    // several rows
         QList<qint64> times;   // of the rows merged
+        int schema = Change::SchemaUnknown;
     } g;
     const auto flush = [&]() {
         if (g.origin == 0)
@@ -869,6 +885,8 @@ bool Database::compactChangeLog(QString *error)
         write.addBindValue(g.entity);
         write.addBindValue(g.rowId);
         write.addBindValue(g.times.size() > 1 ? compactJson(g.merged) : g.data);
+        if (v9)
+            write.addBindValue(g.schema);
         for (const qint64 t : std::as_const(g.times)) {
             if (t != g.time)
                 raised.insert({ g.origin, t }, g.time);
@@ -876,7 +894,11 @@ bool Database::compactChangeLog(QString *error)
         g = Group();
         return write.exec() || failed(write);
     };
-    ok = ok && (read.exec(u"SELECT origin, seq, time, entity, row_id, data FROM change_log ORDER BY origin, seq"_s)
+    ok = ok && (read.exec(v9
+                              ? u"SELECT origin, seq, time, entity, row_id, data, schema FROM change_log "
+                                "ORDER BY origin, seq"_s
+                              : u"SELECT origin, seq, time, entity, row_id, data FROM change_log "
+                                "ORDER BY origin, seq"_s)
                 || failed(read));
     while (ok && read.next()) {
         const int origin = read.value(0).toInt();
@@ -884,14 +906,18 @@ bool Database::compactChangeLog(QString *error)
         const qint64 time = read.value(2).toLongLong();
         const QString entity = read.value(3).toString();
         const QString rowId = read.value(4).toString();
+        const int schema = v9 ? read.value(6).toInt() : Change::SchemaUnknown;
+        // Unknown origin stays a separate row. Different known origins never merge.
         const bool joins = g.origin == origin && seq == g.seq + 1 && g.entity == entity && g.rowId == rowId
-                           && time >= g.time && time - g.firstTime <= kWindow;
+                           && time >= g.time && time - g.firstTime <= kWindow
+                           && (!v9 || (g.schema == schema && g.schema != Change::SchemaUnknown));
         if (!joins) {
             ok = flush();
             g.origin = origin;
             g.firstTime = time;
             g.entity = entity;
             g.rowId = rowId;
+            g.schema = schema;
             g.data = read.value(5).toString();
             g.merged = QJsonDocument::fromJson(g.data.toUtf8()).object();
         } else {
@@ -906,11 +932,13 @@ bool Database::compactChangeLog(QString *error)
     ok = ok && flush();
     read.finish();
     ok = ok && exec(u"DROP TABLE change_log"_s, error) && exec(u"ALTER TABLE change_log_new RENAME TO change_log"_s, error);
+    if (v9 && ok && !verifyV9Columns(connection(), error))
+        ok = false;
 
     // 2. One clock per record ('') for the fields that share it, a row of their own
     //    only for fields changed later
     ok = ok && exec(u"DROP TABLE IF EXISTS field_clock_new"_s, error)
-         && exec(createStatement(u"field_clock"_s, u"field_clock_new"_s), error);
+         && exec(createStatement(m_schemaVersion, u"field_clock"_s, u"field_clock_new"_s), error);
     write.prepare(u"INSERT INTO field_clock_new (entity, row_id, field, time, origin) VALUES (?, ?, ?, ?, ?)"_s);
     using Stamp = QPair<qint64, int>;   // time, device number
     QString entity;

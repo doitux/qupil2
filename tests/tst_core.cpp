@@ -268,6 +268,19 @@ class TestCore : public QObject
         return out;
     }
 
+    static QStringList fieldClockSnapshot(Database &db)
+    {
+        QStringList out;
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT entity, row_id, field, time, origin FROM field_clock "
+                    "ORDER BY entity, row_id, field"_s))
+            return {};
+        while (q.next())
+            out << q.value(0).toString() + u'|' + q.value(1).toString() + u'|' + q.value(2).toString() + u'|'
+                       + QString::number(q.value(3).toLongLong()) + u'|' + QString::number(q.value(4).toInt());
+        return out;
+    }
+
     static QStringList changeLogSchemasAt(const QString &path)
     {
         const QString connection = u"qupil-schemas-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -2125,18 +2138,247 @@ private slots:
         QCOMPARE(check.schemaVersion(), 8);
     }
 
-    void v9CompactionIsRejected()
+    void v9CompactionKeepsSchemaOrigin()
     {
         Database db;
         QString error;
         QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-compact.db"_s), true, &error), qPrintable(error));
+        db.clock().setWallClock(&TestCore::fakeWall);
+        Store store(&db);
+
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                             { u"forename"_s, u"Lena"_s } });
+        QVERIFY(!localId.isEmpty());
+        QVERIFY(store.update(u"student"_s, localId, { { u"forename"_s, u"Lea"_s } }));
+        QVERIFY(store.update(u"student"_s, localId, { { u"phone"_s, u"0123"_s } }));
+        const QString device = db.deviceId();
+        const QList<Change> localBefore = store.changesOf(device, 0);
+        QCOMPARE(localBefore.size(), 3);
+
+        const QString origin9 = u"0190a0b0-0000-7000-8000-0000000000b1"_s;
+        const QString row9 = newId();
+        Change nine1;
+        nine1.origin = origin9;
+        nine1.seq = 1;
+        nine1.time = HybridClock::make(1'900'000'000'000, 0);
+        nine1.entity = u"student"_s;
+        nine1.rowId = row9;
+        nine1.fields = { { u"surname"_s, u"Remote9"_s } };
+        nine1.schema = 9;
+        Change nine2;
+        nine2.origin = origin9;
+        nine2.seq = 2;
+        nine2.time = nine1.time + 1000;
+        nine2.entity = u"student"_s;
+        nine2.rowId = row9;
+        nine2.fields = { { u"forename"_s, u"Remote"_s } };
+        nine2.schema = 9;
+        QCOMPARE(store.applyRemote({ nine1, nine2 }), 2);
+
+        const QString originMix = u"0190a0b0-0000-7000-8000-0000000000b2"_s;
+        const QString rowMix = newId();
+        Change mix8;
+        mix8.origin = originMix;
+        mix8.seq = 1;
+        mix8.time = HybridClock::make(1'900'000'001'000, 0);
+        mix8.entity = u"student"_s;
+        mix8.rowId = rowMix;
+        mix8.fields = { { u"surname"_s, u"Mix8"_s } };
+        mix8.schema = 8;
+        Change mix9 = mix8;
+        mix9.seq = 2;
+        mix9.time = mix8.time + 1000;
+        mix9.fields = { { u"forename"_s, u"Mix9"_s } };
+        mix9.schema = 9;
+        QCOMPARE(store.applyRemote({ mix8, mix9 }), 2);
+
+        const QString originUnknown = u"0190a0b0-0000-7000-8000-0000000000b3"_s;
+        const QString rowUnknown = newId();
+        Change unknown1;
+        unknown1.origin = originUnknown;
+        unknown1.seq = 1;
+        unknown1.time = HybridClock::make(1'900'000'002'000, 0);
+        unknown1.entity = u"student"_s;
+        unknown1.rowId = rowUnknown;
+        unknown1.fields = { { u"surname"_s, u"Unknown"_s } };
+        unknown1.schema = Change::SchemaUnknown;
+        Change unknown2 = unknown1;
+        unknown2.seq = 2;
+        unknown2.time = unknown1.time + 1000;
+        unknown2.fields = { { u"forename"_s, u"Unknown2"_s } };
+        QCOMPARE(store.applyRemote({ unknown1, unknown2 }), 2);
+
+        const QString originUnknownMix = u"0190a0b0-0000-7000-8000-0000000000b5"_s;
+        const QString rowUnknownMix = newId();
+        Change unknownMix1;
+        unknownMix1.origin = originUnknownMix;
+        unknownMix1.seq = 1;
+        unknownMix1.time = HybridClock::make(1'900'000'003'000, 0);
+        unknownMix1.entity = u"student"_s;
+        unknownMix1.rowId = rowUnknownMix;
+        unknownMix1.fields = { { u"surname"_s, u"UnknownMix"_s } };
+        unknownMix1.schema = Change::SchemaUnknown;
+        Change unknownMix2 = unknownMix1;
+        unknownMix2.seq = 2;
+        unknownMix2.time = unknownMix1.time + 1000;
+        unknownMix2.fields = { { u"forename"_s, u"KnownMix"_s } };
+        unknownMix2.schema = 9;
+        QCOMPARE(store.applyRemote({ unknownMix1, unknownMix2 }), 2);
+
+        QVERIFY2(db.compactChangeLog(&error), qPrintable(error));
+
+        // Local and remote changes of the same known schema are merged.
+        const QList<Change> localAfter = store.changesOf(device, 0);
+        QCOMPARE(localAfter.size(), 1);
+        QCOMPARE(localAfter.first().seq, localBefore.last().seq);
+        QCOMPARE(localAfter.first().time, localBefore.last().time);
+        QCOMPARE(localAfter.first().schema, 9);
+        QCOMPARE(localAfter.first().fields.value(u"forename"_s).toString(), u"Lea"_s);
+        QCOMPARE(localAfter.first().fields.value(u"phone"_s).toString(), u"0123"_s);
+
+        const QList<Change> nineAfter = store.changesOf(origin9, 0);
+        QCOMPARE(nineAfter.size(), 1);
+        QCOMPARE(nineAfter.first().seq, nine2.seq);
+        QCOMPARE(nineAfter.first().time, nine2.time);
+        QCOMPARE(nineAfter.first().schema, 9);
+        QCOMPARE(nineAfter.first().fields.value(u"surname"_s).toString(), u"Remote9"_s);
+        QCOMPARE(nineAfter.first().fields.value(u"forename"_s).toString(), u"Remote"_s);
+
+        // Different known schemas and unknown origin stay separate.
+        const QList<Change> mixAfter = store.changesOf(originMix, 0);
+        QCOMPARE(mixAfter.size(), 2);
+        QCOMPARE(mixAfter.at(0).schema, 8);
+        QCOMPARE(mixAfter.at(1).schema, 9);
+        QCOMPARE(mixAfter.at(0).seq, 1);
+        QCOMPARE(mixAfter.at(1).seq, 2);
+        QCOMPARE(mixAfter.at(0).time, mix8.time);
+        QCOMPARE(mixAfter.at(1).time, mix9.time);
+        QCOMPARE(mixAfter.at(0).fields, mix8.fields);
+        QCOMPARE(mixAfter.at(1).fields, mix9.fields);
+
+        const QList<Change> unknownAfter = store.changesOf(originUnknown, 0);
+        QCOMPARE(unknownAfter.size(), 2);
+        QCOMPARE(unknownAfter.at(0).schema, Change::SchemaUnknown);
+        QCOMPARE(unknownAfter.at(1).schema, Change::SchemaUnknown);
+        QCOMPARE(unknownAfter.at(0).seq, 1);
+        QCOMPARE(unknownAfter.at(1).seq, 2);
+        QCOMPARE(unknownAfter.at(0).time, unknown1.time);
+        QCOMPARE(unknownAfter.at(1).time, unknown2.time);
+        QCOMPARE(unknownAfter.at(0).fields, unknown1.fields);
+        QCOMPARE(unknownAfter.at(1).fields, unknown2.fields);
+
+        const QList<Change> unknownMixAfter = store.changesOf(originUnknownMix, 0);
+        QCOMPARE(unknownMixAfter.size(), 2);
+        QCOMPARE(unknownMixAfter.at(0).schema, Change::SchemaUnknown);
+        QCOMPARE(unknownMixAfter.at(1).schema, 9);
+        QCOMPARE(unknownMixAfter.at(0).seq, 1);
+        QCOMPARE(unknownMixAfter.at(1).seq, 2);
+        QCOMPARE(unknownMixAfter.at(0).fields, unknownMix1.fields);
+        QCOMPARE(unknownMixAfter.at(1).fields, unknownMix2.fields);
+
+        QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"internal_content"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"format_version"_s));
+
+        // A second run is a no-op for log, schema and clocks.
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList schemasBefore = changeLogSchemaSnapshot(db.connection());
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        QVERIFY2(db.compactChangeLog(&error), qPrintable(error));
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+
+        // Field clocks still decide Last Writer Wins after compaction.
+        QCOMPARE(store.get(u"student"_s, localId).value(u"forename"_s).toString(), u"Lea"_s);
+        Change older;
+        older.origin = u"0190a0b0-0000-7000-8000-0000000000b4"_s;
+        older.seq = 1;
+        older.time = localBefore.last().time - 1;
+        older.entity = u"student"_s;
+        older.rowId = localId;
+        older.fields = { { u"forename"_s, u"Alt"_s } };
+        older.schema = 9;
+        QCOMPARE(store.applyRemote({ older }), 0);
+        QCOMPARE(store.get(u"student"_s, localId).value(u"forename"_s).toString(), u"Lea"_s);
+
+        Change newer = older;
+        newer.seq = 2;
+        newer.time = localBefore.last().time + 1000;
+        newer.fields = { { u"forename"_s, u"Neu"_s } };
+        QCOMPARE(store.applyRemote({ newer }), 1);
+        QCOMPARE(store.get(u"student"_s, localId).value(u"forename"_s).toString(), u"Neu"_s);
+
+        const auto roundTrip = SyncFormat::decodeV3(SyncFormat::encodeV3(store.changesOf(origin9, 0)));
+        QVERIFY(roundTrip);
+        QCOMPARE(roundTrip->first().schema, 9);
+    }
+
+    void v9CompactionRollsBackOnFailure()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-compact-rollback.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                             { u"forename"_s, u"Lena"_s } }).isEmpty());
+        QVERIFY(store.update(u"student"_s, store.select(u"student"_s).first().value(u"id"_s).toString(),
+                             { { u"phone"_s, u"0123"_s } }));
+
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList schemasBefore = changeLogSchemaSnapshot(db.connection());
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+
+        // A view with the name of the second rebuild table makes the compaction
+        // fail after change_log was already rebuilt.
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"CREATE VIEW field_clock_new AS SELECT 1 AS x"_s));
+        QVERIFY(!db.compactChangeLog(&error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(db.schemaVersion(), 9);
+        QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        QVERIFY(q.exec(u"DROP VIEW field_clock_new"_s));
+    }
+
+    void v9CompactionAbortsOnConcurrentSchemaChange()
+    {
+        const QString path = file(u"v9-compact-race.db"_s);
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
         Store store(&db);
         QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
-        const QStringList before = changeLogSnapshot(db);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList schemasBefore = changeLogSchemaSnapshot(db.connection());
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+
+        DatabaseTestAccess::setCompactCheckHook(db, [&]() {
+            const QString connection = u"qupil-compact-race-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            bool ok = false;
+            {
+                QSqlDatabase other = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+                other.setDatabaseName(path);
+                if (other.open()) {
+                    QSqlQuery q(other);
+                    ok = q.exec(u"PRAGMA busy_timeout = 10000"_s)
+                         && q.exec(u"ALTER TABLE change_log ADD COLUMN extra TEXT"_s);
+                    other.close();
+                }
+            }
+            QSqlDatabase::removeDatabase(connection);
+            return ok;
+        });
 
         QVERIFY(!db.compactChangeLog(&error));
         QVERIFY(!error.isEmpty());
-        QCOMPARE(changeLogSnapshot(db), before);
+        QVERIFY(hasColumn(db, u"change_log"_s, u"extra"_s));
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
         QCOMPARE(db.schemaVersion(), 9);
     }
 
