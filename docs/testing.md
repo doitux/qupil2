@@ -122,34 +122,15 @@ status, not an automatic pause and not a stored pause flag.
 | 20 | No duplicate phases through repetition, sync or reopening | A repeated closure, sync or reopening after a normal closure creates no second publication or phase. With sleeping guidance there is no phase at all; after switching to `Ein`, exactly one later explicit closure may create one phase, and repetition still does not duplicate it. | D-10, D-11, D-25, D-31, D-36, I-09, I-24 |
 | 21 | Safe decoupling while the stored card value is `Aus` | While decoupling is pending, task surface and guidance stay active. After safe completion, card `Aus` hides the surface and puts guidance to sleep; existing tasks, statuses, publications and feedback remain unchanged. | D-33, D-36; `O-15` decided |
 | 22 | Group closure with mixed coupling and individual feedback | Coupled members receive the normal task publication/phase/round for their active tasks; non-coupled members receive none while card `Aus` applies. Individual ticks, feedback and histories remain separate. Whether they are per-member publications/rounds or a shared group publication split per member stays open. | D-12, D-26, D-31, D-36; `O-16a` |
-| 23 | Held status intents across card `Aus` and `Ein` | A prepared pause/resume becomes a held intent when guidance sleeps. The actual task status stays unchanged; closure creates no publication/phase/round and does not apply or discard the intent. Switching back to `Ein` shows the intent; the next closure alone still does not apply it. Explicit apply/discard is required; see the O-18 detail cases. | D-08, D-10, D-27, D-31, D-36; O-18 variant A |
+| 23 | Free preparation note and later conscious status change | A free note such as "perhaps pause the scale" changes no task status. Card `Aus` does not pause automatically; switching back to `Ein`, coupling, decoupling, sync, restart and closure at sleeping guidance cause no hidden status change. During the lesson or at closure the teacher consciously pauses the task; D-31 then determines active tasks and the next phase. A direct task edit outside a lesson changes the internal status only; publication follows the next active closure. | D-08, D-10, D-27, D-31, D-36 |
 | 24 | No hidden task status and no fifth status | Toggling, coupling and decoupling never change a task between planned, active, paused and finished, and never create a "sleeping" task status. Existing tasks keep their real status throughout. | D-02, D-24, D-36, I-02, I-29 |
 | 25 | Two devices: card `Aus` on A, stale closure on B | A switches the card `Aus` offline; B, not knowing it, closes a lesson offline and creates a task publication and phase/round. After sync both actions are preserved; B's publication/round is not silently deleted, overwritten or confirmed conflict-free; a guidance conflict is visible; no automatic second phase; the card value and student state remain reviewable. | `E-19`; synthetic invented data only |
 
-### O-18 detail cases: held status intents
-
-These cases refine main case 23. They use invented data only and are planning, not executed tests.
-
-| # | Situation | Expected behaviour | Rule / risk |
-|---|---|---|---|
-| 1 | Pause intent, card `Aus`, closure | Task remains active; intent remains held; no publication/phase/round. | O-18 A; D-31 |
-| 2 | Resume intent, card `Aus`, closure | Task remains paused; intent remains held; no publication/phase/round. | O-18 A; D-31 |
-| 3 | Card back to `Ein` | Intent is visible; no automatic status change; no publication/phase/round. | O-18 A; D-36 |
-| 4 | Next closure without explicit acceptance | Held intent is not applied; task status remains unchanged. | O-18 A; D-31 |
-| 5 | Explicit acceptance | Actual status changes through the regular task edit; no publication by the acceptance itself; the next active closure publishes per D-31. | O-18 A; D-31 |
-| 6 | Explicit discard | Actual status unchanged; resolution remains traceable. | O-18 A |
-| 7 | App restart and sync | Intent and its held state survive; no auto-application. | O-18 A; E-22 |
-| 8 | Coupling/decoupling | Availability change alone does not apply or discard the intent. | O-18 A; D-33/D-36 |
-| 9 | Group lesson | One member's intent changes no other member's task/status/feedback. | O-18 A; O-16/O-16a |
-| 10 | Parallel teacher devices | No silent overwrite or unnoticed execution of a stale intent; conflict is visible. | E-22; E-19 |
-| 11 | Sleeping guidance closure | No new task phase or feedback round is created. | O-15; D-11/D-26 |
-| 12 | History/archive after held/apply/discard | No task, note, feedback, history, archive or PDF data is lost; resolution is traceable. | D-13/D-24/D-29 |
-
 Cases 6, 7, 13, 19, 22 and 25 include genuinely open subject-matter or technical details
-(`O-14`, `O-16`/`O-16a`, `O-17`, `E-19`). O-18 detail case 10 remains technically open for `E-22`.
-`O-15` and O-18 (variant A) are decided: cases 9, 12, 15, 16, 21, 23 and 24 must follow
-the sleeping-guidance rule; O-18 detail cases 1–9, 11 and 12 must follow variant A.
-All these cases stay planned until implemented, but the decided rules are not open subject-matter questions.
+(`O-14`, `O-16`/`O-16a`, `O-17`, `E-19`). O-18 is historical and no longer a current requirement;
+there are no pending/held detail cases. `O-15` is decided: cases 9, 12, 15, 16, 21, 23
+and 24 must follow the sleeping-guidance rule. All these cases stay planned until implemented,
+but the decided rules are not open subject-matter questions.
 
 ## Platform runs (every evening on main when something changed, and by hand; results on a branch)
 
