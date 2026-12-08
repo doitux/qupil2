@@ -260,8 +260,8 @@ taskGuidanceActive(studentId, cardId)   = card.tasksEnabled || isCoupled(student
 - **`tasksAvailable` steuert ausschließlich die Oberfläche:** Aufgaben-Einstiege, Aufgabenkarten, Aufgabenabschnitte, Aufgabenzähler und Aufgabenaktionen. Ein bloßes `visible: false` genügt nicht; auch programmatische Einstiege und Aktionen müssen dieselbe Prüfung verwenden.
 - **`taskGuidanceActive` steuert ausschließlich die Fortschreibung:** ob ein ausdrücklicher Stundenabschluss für diesen Schüler auf dieser Karte eine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde erzeugen darf. Die Funktion wird nicht für die Sichtbarkeit von Bedienelementen verwendet.
 - Beide Funktionen haben derzeit denselben Wahrheitswert, bleiben aber getrennte Begriffe und Aufrufstellen. `taskGuidanceActive` darf nicht aus `tasksAvailable` abgeleitet oder durch eine UI-Prüfung ersetzt werden. Es entsteht **kein zusätzliches gespeichertes Pausierungskennzeichen** und keine neue Aufgabenstatusart. Das Aussetzen ist ausschließlich abgeleitet; es wird kein Aufgabenstatus zusätzlich gespeichert oder synchronisiert.
-- Ist `taskGuidanceActive` **false**, bleibt der ausdrückliche Stundenabschluss für die tatsächliche Stunde und ihre Notizen möglich, erzeugt aber keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde. Es gibt keine zusätzliche Warnung oder Bestätigung. Vorhandene Aufgaben, echte Status (soweit keine ausdrückliche Statusänderung nach D-31), Veröffentlichungen, Rückmeldungen, Häkchen, Verläufe und Archive bleiben unverändert; Aufgaben werden nicht automatisch pausiert.
-- Ausdrücklich vorgenommene oder vorgemerkte Statusänderungen bleiben echte Statusänderungen nach D-31, werden auch bei ruhender Führung wirksam und sind keine Folge der Aussetzung. Sie werden jedoch nicht in eine neue Veröffentlichung, Übephase oder Runde überführt.
+- Ist `taskGuidanceActive` **false**, bleibt der ausdrückliche Stundenabschluss für die tatsächliche Stunde und ihre Notizen möglich, erzeugt aber keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde. Es gibt keine zusätzliche Warnung oder Bestätigung. Vorhandene Aufgaben und echte Status (soweit keine O-18-Vormerkung betroffen ist), Veröffentlichungen, Rückmeldungen, Häkchen, Verläufe und Archive bleiben unverändert; Aufgaben werden nicht automatisch pausiert.
+- Die Behandlung einer bereits ausdrücklich vorgenommenen oder vorgemerkten Statusänderung bei ruhender Führung ist `O-18`. Sie wird weder automatisch angewendet noch verworfen und nicht in eine neue Veröffentlichung, Übephase oder Runde überführt. Das Umschalten selbst ist keine Statusänderung.
 - Beim Wiedereinschalten erscheinen dieselben IDs, Inhalte und Zustände. Ausgefallene Übephasen werden nicht nachgeholt; das Einschalten allein erzeugt keine Veröffentlichung oder Runde. Erst ein späterer ausdrücklicher Stundenabschluss kann bei aktiver Führung wieder eine Phase erzeugen.
 - Für den Booklet-Dienst wird zusätzlich eine engere Funktion `couplingCanPublish(studentId)` benötigt: Nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben, und zwar ausschließlich aus einem bereits veröffentlichten Stand. Die Kopplung selbst ruft keine Veröffentlichungs-, Übephasen- oder Rückmeldungsfunktion auf und macht den aktuellen Arbeitsstand nicht zur Veröffentlichung.
 - Bei einer Gruppenkarte ist `tasks_enabled` eine gemeinsame Kartenpräferenz; `tasksAvailable` und `taskGuidanceActive` werden für jedes Mitglied getrennt bestimmt. Gekoppelte Mitglieder werden normal fortgeschrieben, nicht gekoppelte Mitglieder bei Karte Aus nicht. Die gemischte Darstellung und die Aufteilung einer gemeinsamen Gruppenveröffentlichung bleiben `O-16`/`O-16a`.
@@ -400,7 +400,7 @@ Das genügt, weil die Einstellung keine fachliche Aufgabe hat außer „diese Ob
 
 **Migration:** Die V10-Migration setzt für jede bestehende Karte einen Anfangswert. Empfohlen ist der bisherige allgemeine Standard beziehungsweise die vorhandene allgemeine Präferenz (Fallback Ein). Es gibt zu diesem Zeitpunkt noch keine individuellen Kartenwerte, die überschrieben werden könnten. Die endgültige Festlegung bleibt `O-17`.
 
-**Synchronisation:** Die Karteneigenschaft läuft im normalen Feld-Sync der Karte mit. Ein gleichzeitiges Umschalten auf zwei Lehrergeräten ist ein normaler Feldkonflikt derselben Karte und keine Aufgaben-, Veröffentlichungs- oder Rückmeldungsentscheidung. Die vorhandene Felduhr löst ihn deterministisch; es braucht keinen Veröffentlichungskonflikt. Der Sync der Karteneinstellung verändert keinen Aufgabenstatus. Verbinden und Trennen von Karten mit unterschiedlichen Einstellungen bleibt `O-14`.
+**Synchronisation:** Die Karteneigenschaft läuft im normalen Feld-Sync der Karte mit. Die Felduhr löst **nur den Kartenwert** deterministisch. Sie löst nicht den Fall, dass ein anderes Gerät die Änderung noch nicht kannte und unter dem alten Wert bereits eine normale Aufgabenveröffentlichung und Rückmeldungsrunde erzeugt hat. Dieser Mehrgerätefall ist kein gewöhnlicher Feldkonflikt und wird in §6.4 und `E-19` behandelt. Der Sync der Karteneinstellung verändert keinen Aufgabenstatus. Verbinden und Trennen von Karten mit unterschiedlichen Einstellungen bleibt `O-14`.
 
 **Was ausdrücklich nicht gespeichert wird:**
 
@@ -425,6 +425,57 @@ Das genügt, weil die Einstellung keine fachliche Aufgabe hat außer „diese Ob
 **Was unberührt bleibt:** Veröffentlichung bestehender Stände, Rückmeldungen, Punkte, Häkchen, Verlauf, Notizen, Vorbereitung, Werke, Erinnerungen, Sync, internes Archiv und PDF-Fassungen. Die Einstellung ist kein Vertraulichkeitsfilter. Sie darf das interne Archiv nicht kürzen und keine privaten Inhalte sichtbar machen. Aufgabenbezogene Verlaufszeilen werden bei ausgeblendeter Oberfläche nicht gerendert; die Daten bleiben erhalten. Die konkrete Darstellung eines dann nur noch ausgeblendete Aufgaben enthaltenden Verlaufseintrags bleibt `O-11`.
 
 **Ergebnis:** Die kartenbezogene Lösung ist ausreichend. Sie erzeugt keine zweite Aufgabenlogik, sondern eine gespeicherte Präferenz mit zwei getrennten abgeleiteten Verwendungen. Die Risiken entstehen nur, wenn `tasksAvailable` und `taskGuidanceActive` vermischt werden, wenn die Fortschreibung an der falschen Stelle geprüft wird, wenn ein zweiter Schalter eingeführt wird oder wenn beim Verbinden/Trennen von Karten eine Einstellung stillschweigend gewinnt.
+
+### 6.4 Mehrgerätefall: Karteneinstellung und Aufgabenveröffentlichung (E-19)
+
+**Szenario:** Gerät A schaltet eine Karte für einen nicht gekoppelten Schüler offline auf **Aus**. Gerät B kennt diese Änderung noch nicht und schließt ebenfalls offline eine Stunde ab. Gerät B erzeugt dabei eine neue normale Aufgabenveröffentlichung und Rückmeldungsrunde. Danach synchronisieren beide Geräte.
+
+**Was bereits greift:**
+
+- Die Karteneinstellung wird als Feld mit Felduhr synchronisiert; der Kartenwert selbst wird deterministisch zusammengeführt.
+- Veröffentlichungen sind append-only und werden nicht durch „neuerter Wert gewinnt“ überschrieben.
+- Zwei parallele Abschlüsse derselben Stunde können als Konflikt erkannt und aufbewahrt werden.
+- Eine `normal`-Veröffentlichung erzeugt nur bei aktiver Aufgabenführung eine Runde.
+- Das Booklet schreibt keine unbestätigte Fassung.
+
+**Was fehlt:**
+
+- Die Felduhr kennt keine Beziehung zwischen der Kartenänderung und einer auf einem anderen Gerät gleichzeitig erzeugten Veröffentlichung.
+- Nach dem Sync kann die Karte **Aus** sein, während eine unter dem alten Wert erzeugte Veröffentlichung und Runde weiter existieren.
+- Es gibt noch keine ausdrückliche Regel, ob diese Veröffentlichung als historischer Stand, als Konflikt oder als zu unterdrückender Stand zu behandeln ist.
+- Es gibt kein Metadatum, das angibt, welchen Kartenwert das erzeugende Gerät beim Abschluss gesehen hat.
+- Ein Zwei-Geräte-Test ist in `docs/testing.md` geplant, aber noch nicht implementiert oder ausgeführt; eine UI für diesen Fall fehlt.
+
+**Risiko:** Nach dem Sync kann die Karte **Aus** sein, obwohl auf einem anderen Gerät eine tatsächliche Lehreraktion zu einer neuen Veröffentlichung/Runde geführt hat. Stilles Verwerfen würde diese Aktion löschen; stilles Behalten könnte den Notizbetrieb unterlaufen. Deshalb muss der Fall sichtbar und entscheidbar bleiben.
+
+**Optionen:**
+
+1. **Erhalten und ausdrücklich als Konflikt kennzeichnen:** Veröffentlichung und Runde bleiben erhalten; der Lehrer sieht den Zusammenhang „unter altem Kartenwert erzeugt“; der Schüler bleibt bis zur Entscheidung auf dem letzten bestätigten Stand; keine automatische Löschung. Das ist die vorsichtigste Variante.
+2. **Veröffentlichung als `conflict` führen und Entscheidung verlangen:** Stärkere Sperre, aber die Runde darf nicht stillschweigend als kanonisch gelten. Der Lehrer muss entscheiden, ob der Stand historisch bleibt oder durch eine Korrektur ersetzt wird.
+3. **`guidance_epoch` oder beobachteten Kartenwert an der Veröffentlichung speichern:** Erleichtert die automatische Klassifikation, benötigt aber eine zusätzliche V11-Struktur und eine eigene Migrationsentscheidung.
+4. **Veröffentlichung stillschweigend verwerfen oder als konfliktfrei bestätigen:** Nicht zulässig; das würde eine tatsächlich erfolgte lokale Aktion löschen oder verschweigen.
+
+**Empfehlung:** Option 1 oder 2, auf keinen Fall Option 4. Die genaue technische Lösung ist `E-19` und bleibt offen. Bis zur Entscheidung gilt: keine Veröffentlichung und keine Runde stillschweigend löschen, überschreiben oder als konfliktfrei bestätigen. Die lokale Wirkung auf Gerät A ist sofort; die Wirkung auf Gerät B ist erst nach der Synchronisation bekannt.
+
+### 6.5 O-16a: gemeinsame Gruppenveröffentlichung und bestehendes Modell
+
+Das bestehende Modell veröffentlicht **pro Schüler**: `publication.student_id`, getrennte öffentliche und interne Snapshots, eigene Runden und Rückmeldungen je Schüler. §6.2 schließt fremde Gruppenmitglieder aus dem jeweiligen Snapshot aus.
+
+Eine echte gemeinsame Gruppenveröffentlichung mit **einem gemeinsamen öffentlichen Snapshot** würde damit mehrere Schülerdaten in einer Zeile vermischen. Sie würde Datenschutz und Datenminimierung, Konfliktlösung, Abwesenheit, individuelle Kopplungszustände, individuelle Rückmeldungen und die Booklet-Ausgabe grundlegend verändern. Diese Option ist mit dem bestehenden Modell nicht ohne eine ausdrückliche Architektur- und Sicherheitsentscheidung vereinbar.
+
+Verträglich bleibt eine **Gruppenaktion**, die je Schüler getrennte Veröffentlichungen und Runden erzeugt, atomar und idempotent. Eine Gruppenveröffentlichung als gemeinsamer Umschlag mit getrennten Schüler-Payloads wäre allenfalls eine technische Bündelung, kein gemeinsamer Snapshot.
+
+**Empfehlung:** Das bestehende Pro-Schüler-Modell beibehalten; `O-16a` bleibt offen. Keine gemeinsame Gruppenveröffentlichung mit einem gemeinsamen Snapshot ohne grundlegende Neubewertung von Datenschutz, Konflikt und Booklet.
+
+### 6.6 Vorgemerkte Statusänderungen bei ruhender Aufgabenführung (O-18)
+
+**Szenario:** Die Vorbereitung enthält eine vorgemerkte Pausierung oder Wiederaufnahme. Danach wird die Karte auf **Aus** gestellt; der Schüler ist nicht gekoppelt. Die Stunde wird im reinen Notizbetrieb abgeschlossen.
+
+- **Option 1 – Vormerkung bleibt bestehen:** Sie wird bei ruhender Führung weder angewendet noch verworfen. Erst ein späterer aktiver Abschluss oder eine ausdrückliche Lehreraktion führt sie fort.
+- **Option 2 – Vormerkung wird beim ruhenden Abschluss wirksam:** Sie erzeugt einen echten Status, aber keine Veröffentlichung, Übephase oder Runde. Das kann im Notizbetrieb überraschen.
+- **Option 3 – Vormerkung verwerfen:** Kein Datenverlust, aber die ausdrückliche Lehrerabsicht geht verloren; nicht empfohlen.
+
+**Empfehlung:** Option 1 mit sichtbarer Kennzeichnung der offenen Vormerkung. Die Entscheidung bleibt `O-18`; bis dahin darf keine Implementierung die Vormerkung stillschweigend anwenden oder verwerfen.
 
 ---
 
@@ -1048,7 +1099,7 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
    - Korrektur als neue Veröffentlichung ohne neue Runde,
    - Original bleibt.
 7. **Lehrer-Vorschau des Schülerhefts** aus `public_snapshot`, noch keine neue Schüler-App.
-8. **Die Kartenpräferenz steuert die Fortschreibung, ist aber kein Vertraulichkeitsfilter.** Der Stundenabschluss prüft an zentraler Stelle `taskGuidanceActive(studentId, cardId)`. Ist sie **false**, entstehen keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; der Abschluss der tatsächlichen Stunde und die Notizhistorie bleiben möglich. Es gibt keine zusätzliche Warnung oder Bestätigung. Vorhandene Aufgaben, echte Status (soweit keine ausdrückliche Statusänderung nach D-31), Veröffentlichungen, Rückmeldungen, Häkchen, Verläufe und Archive bleiben unverändert; Aufgaben werden nicht automatisch pausiert. Ausdrücklich vorgenommene oder vorgemerkte Statusänderungen bleiben echte Statusänderungen nach D-31, werden auch bei ruhender Führung wirksam und sind keine automatische Pausierung. Eine im UI ausgeblendete Aufgabe wird bei Karte Aus und nicht gekoppeltem Schüler also nicht heimlich fortgeschrieben; umgekehrt veröffentlicht das Einschalten der Einstellung nichts. Die Einstellung ist weder Vertraulichkeitsfilter noch Ersatz für D-10, D-25 oder D-31. Bei gekoppelten Schülern bleibt die Fortschreibung aktiv, auch wenn der gespeicherte Kartenwert Aus ist. Bei Gruppenkarten gilt die Prüfung je Mitglied (`O-16`/`O-16a`).
+8. **Die Kartenpräferenz steuert die Fortschreibung, ist aber kein Vertraulichkeitsfilter.** Der Stundenabschluss prüft an zentraler Stelle `taskGuidanceActive(studentId, cardId)`. Ist sie **false**, entstehen keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; der Abschluss der tatsächlichen Stunde und die Notizhistorie bleiben möglich. Es gibt keine zusätzliche Warnung oder Bestätigung. Vorhandene Aufgaben und echte Status (soweit keine O-18-Vormerkung betroffen ist), Veröffentlichungen, Rückmeldungen, Häkchen, Verläufe und Archive bleiben unverändert; Aufgaben werden nicht automatisch pausiert. Die Behandlung ausdrücklich vorgenommener oder vorgemerkter Statusänderungen bei ruhender Führung ist `O-18`; sie werden weder automatisch angewendet noch verworfen und sind keine automatische Pausierung. Eine im UI ausgeblendete Aufgabe wird bei Karte Aus und nicht gekoppeltem Schüler also nicht heimlich fortgeschrieben; umgekehrt veröffentlicht das Einschalten der Einstellung nichts. Die Einstellung ist weder Vertraulichkeitsfilter noch Ersatz für D-10, D-25 oder D-31. Bei gekoppelten Schülern bleibt die Fortschreibung aktiv, auch wenn der gespeicherte Kartenwert Aus ist. Bei Gruppenkarten gilt die Prüfung je Mitglied (`O-16`/`O-16a`).
 
 #### Was danach getestet und ausprobiert werden kann
 
@@ -1323,13 +1374,15 @@ Das ist der kleinste Schritt mit dem größten unmittelbaren Schutz für die his
 | Archivkonsistenz | Zwei-Geräte-Test: Standard- und Internfassung nach Sync nachweislich derselbe Archivstand; bei Unklarheit kein Vollständig-Status und keine Löschung |
 | Einstellung „Aufgaben verwenden“ | Kartenwert standardmäßig Ein; Aus bei nicht gekoppeltem Schüler mit vorhandenen Aufgaben; zwei Karten desselben Schülers unabhängig; gemischt arbeitende Lehrkraft; gekoppelter Vorrang ohne Überschreiben des Kartenwerts; ausstehende Entkopplung; gesperrte Ein-Anzeige; neue Kopplung ohne Veröffentlichung/Phase; Daten-, Notiz-, Archiv- und PDF-Unverändertheit; Verbinden/Trennen und Gruppenanzeige nur nach O-14/O-16/O-16a |
 | Aufgabenführung (O-15) | Karte Aus/nicht gekoppelt: Abschluss erzeugt keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; keine automatische Pausierung; Status/Historie unverändert; Wiedereinschalten ohne rückwirkende Phase; nächster Abschluss setzt fort; gekoppelt bei Karte Aus: Fortschreibung aktiv; Koppeln allein ohne Phase; sichere Entkopplung setzt bei Karte Aus aus; Gruppenmitglieder getrennt; keine doppelte Phase durch Wiederholung/Sync/Wiederöffnung |
+| Karteneinstellung vs. Veröffentlichung | Zwei Geräte: A setzt Aus offline, B schließt offline unter altem Ein ab; nach Sync bleiben Veröffentlichung/Runde erhalten, werden nicht stillschweigend gelöscht oder als konfliktfrei bestätigt; Konflikt/Hinweis sichtbar; keine doppelte Phase; `E-19` |
+| Vorgemerkte Statusänderungen (O-18) | Vormerkung vor Aus; ruhender Abschluss wendet sie weder automatisch an noch verwirft sie; Vorbereitung bleibt erhalten; keine Veröffentlichung/Phase/Runde; Entscheidung O-18 |
 | Synchronisationssperre – Benutzerführung | Alltagssprache, konkrete sichere Handlungen, technische Hilfe getrennt, keine `ReplaceLocal`/`StartOver`/Löschaktionen, zurückgehaltene Änderungen und Status nach Neustart erhalten, sichere Hilfe ohne einfaches App-Update, normale Feldkonflikte weiterhin Last Writer Wins |
 | Bestand | Notizen, Planung, Werke, Erinnerungen, Vorspiele, Kopplung, Kartemenüs |
 | Fehler/Wiederholung | fehlende Tabellen, unlesbare Daten, Orphans, gleiche Namen, defektes JSON, Schreibfehler, Migrationsabbruch, doppelte Migration/Archivierung |
 | Sicherung | V8/V9/V10/V11/V12-Sicherung, Integritätsprüfung, Wiederherstellung in separatem Profil |
 | Belastung | 1.000 Schüler, 100.000 Notizen, Werke, Aufgaben, Planungen, Zuordnungen, Archive; vollständige Schlüsselmengen/Hashes und gezielte Inhalts-/Zuordnungsprüfungen, nicht nur Stichproben/Zahlen |
 
-Die vollständige 24-Fall-Matrix für die kartenbezogene Einstellung steht in `docs/testing.md` im Abschnitt „Planned: `Aufgaben verwenden` per teaching card (D-36)“. Sie ist Planung, kein bereits bestandener Test; die Fälle 6, 7, 13, 19 und 22 verweisen ausdrücklich auf `O-14`, `O-16`/`O-16a` und `O-17`; `O-15` ist entschieden und in den Fällen 9, 12, 15, 16, 21, 23 und 24 abgedeckt.
+Die vollständige 25-Fall-Matrix für die kartenbezogene Einstellung steht in `docs/testing.md` im Abschnitt „Planned: `Aufgaben verwenden` per teaching card (D-36)“. Sie ist Planung, kein bereits bestandener Test; die Fälle 6, 7, 13, 19, 22, 23 und 25 verweisen ausdrücklich auf `O-14`, `O-16`/`O-16a`, `O-17`, `O-18` und `E-19`; `O-15` ist entschieden und in den Fällen 9, 12, 15, 16, 21 und 24 abgedeckt.
 
 ### 10.2 Manuelle Tests
 
@@ -1340,6 +1393,7 @@ Die vollständige 24-Fall-Matrix für die kartenbezogene Einstellung steht in `d
 - **Altarchive:** alte Qupil-1.x-/Qupil-2.0-Archive separat öffnen; keine automatische Namenszuordnung; Warnhinweis prüfen.
 - **Schüler-App:** ein iPhone, ein Android-Gerät, ein Testschüler, echte Nextcloud.
 - **Aufgaben verwenden:** Auf Desktop und Mobilgerät bei einem nicht gekoppelten Schüler mit vorhandenen Aufgaben die Karte Ein/Aus schalten; Sichtbarkeit, unveränderte Daten, Verlauf und Archiv vergleichen. Bei Karte Aus einen Stundenabschluss ausführen: keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; Notizen/Verlauf bleiben; keine automatische Pausierung; ohne ausdrückliche Statusänderung bleiben Status und Historie unverändert. Wieder auf Ein: keine rückwirkende Phase; erst der nächste ausdrückliche Abschluss setzt bei aktiven Aufgaben fort. Zwei Karten desselben Schülers mit unterschiedlichen Werten prüfen. Bei einem gekoppelten Schüler prüfen, dass Aufgabenoberfläche und Fortschreibung aktiv bleiben und der wirksame Schalter Ein/gesperrt mit Hinweis zeigt. Ausstehende Entkopplung prüfen; nach sicherer Entkopplung muss Karte Aus die Fortschreibung aussetzen. Gruppenkarte mit gemischter Kopplung prüfen.
+- **Mehrgerätefall:** Zwei Stores mit erfundenen Daten offline halten; A setzt die Karte Aus, B schließt unter dem alten Wert eine Stunde ab. Nach dem Sync prüfen, dass Veröffentlichung und Runde erhalten bleiben, nicht stillschweigend gelöscht oder als konfliktfrei bestätigt werden, ein Konflikt/Hinweis sichtbar ist und keine doppelte Phase entsteht (`E-19`).
 - **Löschen:** Cloud abschalten, Löschung versuchen, Zustand prüfen, Verbindung wiederherstellen.
 - **PDF:** Standard und Privat auf Desktop, Android, iOS öffnen/teilen/drucken; Standardhinweis und fehlende interne Inhalte prüfen.
 - **Altgeräte:** Ein altes Lehrer-Gerät darf nach der Umstellung nicht mehr synchronisieren; die Sync-Sperre ist vorher technisch umzusetzen und zu testen, nicht nur zu dokumentieren.
@@ -1352,6 +1406,7 @@ Die vollständige 24-Fall-Matrix für die kartenbezogene Einstellung steht in `d
 - Für die automatische Cutover-Regel ein Rotfall: offene Aufgabe eines gekoppelten Beta-Schülers ohne nachweislich veröffentlichten Stand → Migration darf keine Publikation/Runde erzeugen.
 - Für alte Archive ein Rotfall: gleicher Name bei zwei Schülern und ein Altarchiv → keine automatische Zuordnung; Altarchiv bleibt separat lesbar.
 - Für die kartenbezogene D-36 zuerst die historische Probierstand-Regel als Rotfall sichern: Ein nicht gekoppelter Schüler mit einer laufenden oder pausierten Aufgabe bleibt dort bei „Aus“ sichtbar. Mit der neuen Regel muss dieselbe Situation auf einer Karte Aus ausgeblendet sein, ohne dass sich Aufgaben-, Verlaufs- oder Archivdaten ändern. Der Test prüft IDs, Zustände, Rückmeldungen, Verlauf und Archivinhalt vor/nach dem Umschalten sowie die Unabhängigkeit einer zweiten Karte.
+- Für `E-19` einen Zwei-Stores-Rotfall mit erfundenen Daten sichern: A setzt die Karte offline Aus, B schließt offline unter dem alten Wert eine Stunde ab. Der naive Feld-Sync würde nur den Kartenwert zusammenführen; der neue Test muss die dabei entstandene Veröffentlichung/Runde erhalten, einen sichtbaren Konflikt verlangen und eine stille Löschung oder Konfliktfrei-Erklärung verhindern.
 - Für die ruhende Aufgabenführung einen zweiten Rotfall sichern: Mit dem alten/naiven Abschluss entsteht bei Karte Aus und nicht gekoppeltem Schüler eine neue Aufgabenphase. Mit der neuen Regel darf der Abschluss keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde erzeugen, während Notizen/Verlauf und alle echten Aufgabenstatus unverändert bleiben. Danach Wiedereinschalten: keine rückwirkende Phase, nächster Abschluss setzt fort.
 - Für Migrationen: Fixture mit altem Schema; der Test prüft die neue Migration. Ein „roter Test gegen alten Code“ ist hier nicht sinnvoll, weil die neue Struktur dort fehlt. Das wird im Bericht begründet.
 - Keine Tests abschwächen, nur um grün zu werden.
@@ -1391,6 +1446,9 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 | E-16 | Aufgabenverfügbarkeit | `tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)`; gekoppelte Schüler zwingend verfügbar; ausstehende Entkopplung zählt als gekoppelt; gespeicherter Kartenwert bleibt unverändert; keine schülerspezifische Übersteuerung; Verbinden/Trennen `O-14`, Gruppenanzeige `O-16` |
 | E-17 | Auswirkung auf Publikation/Archiv | `taskGuidanceActive` steuert neue Aufgabenveröffentlichung, Übephase und Rückmeldungsrunde; bei `false` entstehen keine. Vorhandene Veröffentlichungs-, Rückmeldungs-, Archiv- oder PDF-Daten bleiben unverändert; die Einstellung ist kein Vertraulichkeitsfilter. |
 | E-18 | Fortschreibung der Aufgabenführung | `taskGuidanceActive(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)`; getrennte Funktion und Aufrufstelle von `tasksAvailable`, derzeit gleicher Wahrheitswert; bei `false` ruht die Fortschreibung, ohne Aufgabenstatus zu ändern oder Phasen nachzuholen; keine zusätzliche gespeicherte Pausierung. |
+| E-19 | Mehrgerätekonflikt Karteneinstellung/Aufgabenveröffentlichung | Offener Architekturpunkt. Die Felduhr löst nur den Kartenwert; eine auf einem anderen Gerät unter altem Wert erzeugte normale Veröffentlichung/Runde wird nicht stillschweigend gelöscht oder als konfliktfrei bestätigt. Empfehlung: erhalten und ausdrücklich als Konflikt kennzeichnen, Schüler bis zur Entscheidung auf letztem bestätigten Stand; genaue Mechanik vor Implementierung klären. |
+| E-20 | O-16a: gemeinsame Gruppenveröffentlichung | Bestehendes Pro-Schüler-Modell beibehalten. Eine Gruppenaktion darf je Schüler getrennte Veröffentlichungen/Runden erzeugen; ein gemeinsamer Gruppen-Snapshot wäre eine grundlegende Änderung und ist nicht empfohlen. O-16a bleibt fachlich offen. |
+| E-21 | Vorgemerkte Statusänderungen bei ruhender Aufgabenführung | O-18 offen. Empfehlung: Vormerkung erhalten, bei ruhender Führung weder anwenden noch verwerfen; sichtbar kennzeichnen; erst bei aktiver Führung oder ausdrücklicher Lehreraktion fortführen. |
 
 ---
 
@@ -1410,7 +1468,7 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 
 ## 13. Empfohlener nächster Schritt
 
-1. **Diesen Architekturentwurf freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-18.
+1. **Diesen Architekturentwurf freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-21.
 2. **V8-Sicherung vorbereiten:** Datenbank inklusive WAL/SHM und vorhandener Qupil-1.x-Backups vollständig sichern; `PRAGMA integrity_check`; Wiederherstellung in einem separaten Profil testen.
 3. **Schema V9 / Schritt 1a auf einer isolierten Datenbankkopie erproben:** Standard- und Internarchiv dort erzeugen, zurücklesen und inhaltlich gegen die Quelldaten prüfen.
 4. **Sync-Sperre für ältere Lehrergeräte umsetzen und testen.** Ohne diese Sperre keine echte V9-Migration.
@@ -1422,7 +1480,7 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
    - Löschablauf bricht bei Fehlern ab,
    - interne Fassung nachweislich gespeichert.
 8. Erst wenn 1a/1b abgenommen sind, **V10 / Schritt 2** beginnen.
-9. In **Schritt 2** die kartenbezogene Speicherung und Migration abnehmen; in **Schritt 3** die Einstellung mit der neuen Aufgabenoberfläche abnehmen; den sichtbaren produktiven Schalter aber erst nach **Schritt 4** freigeben. Abnahme: nicht gekoppelt/Aus blendet vollständig aus und setzt die Aufgabenführung aus; gekoppelt bleibt zwingend verfügbar und wird fortgeschrieben; ausstehende Entkopplung bleibt sichtbar; zwei Karten desselben Schülers bleiben unabhängig; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase; Wiedereinschalten holt keine Phase nach. Die Einstellung ist kein Vertraulichkeitsfilter.
+9. In **Schritt 2** die kartenbezogene Speicherung und Migration abnehmen; in **Schritt 3** die Einstellung mit der neuen Aufgabenoberfläche abnehmen; den sichtbaren produktiven Schalter aber erst nach **Schritt 4** freigeben. Vor dieser Freigabe müssen `E-19` (Mehrgerätefall Karteneinstellung/Veröffentlichung) und `O-18` (vorgemerkte Statusänderungen bei ruhender Führung) geklärt oder durch eine ausdrücklich sichere Übergangsregel abgedeckt sein; ohne diese Klärung darf der Schalter nicht als produktiv sicher gelten. Abnahme: nicht gekoppelt/Aus blendet vollständig aus und setzt die Aufgabenführung aus; gekoppelt bleibt zwingend verfügbar und wird fortgeschrieben; ausstehende Entkopplung bleibt sichtbar; zwei Karten desselben Schülers bleiben unabhängig; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase; Wiedereinschalten holt keine Phase nach. Die Einstellung ist kein Vertraulichkeitsfilter.
 10. Vor jeder weiteren echten Schema-Migration: Sicherung, Trockenlauf, koordiniertes Update aller drei Lehrergeräte.
 11. Vor der produktiven Aktivierung von `Qupil-Sync2` die Benutzerführung bei Synchronisationssperren gemäß der verbindlichen Querschnittsanforderung in §8 einschließlich automatisierter und manueller Tests abnehmen. Ohne diese Abnahme keine Aktivierung.
 

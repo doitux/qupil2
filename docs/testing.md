@@ -90,12 +90,13 @@ taskGuidanceActive(studentId, cardId) = card.tasksEnabled || isCoupled(studentId
 
 `tasksAvailable` controls the task surface and every task entry point. `taskGuidanceActive`
 controls whether an explicit lesson closure may create a new task publication, phase or
-feedback round. The two rules currently have the same truth value but are separate call
-sites; neither may replace the other. Coupling overrides both but never overwrites the
+feedback round. The card field merges by field clock; that resolves only the card value,
+not a publication created by another device under the old value (`E-19`). The two rules
+currently have the same truth value but are separate call sites; neither may replace the other. Coupling overrides both but never overwrites the
 stored card value. Card `Aus` for a non-coupled student hides the task surface and puts
 task guidance to sleep: tasks keep their real status, and no new task publication, phase
-or feedback round is created. This is the O-15 decision of 2026-12-08: not a fifth task status,
-not an automatic pause and not a stored pause flag.
+or feedback round is created. This is the O-15 decision of 2026-12-08: not a fifth task
+status, not an automatic pause and not a stored pause flag.
 
 | # | Case | Expected behaviour | Decisions / open points |
 |---|---|---|---|
@@ -116,18 +117,18 @@ not an automatic pause and not a stored pause flag.
 | 15 | Card `Aus`, non-coupled student, active tasks, explicit `Stunde abschließen` | Closure remains possible for the lesson and notes, but creates no new task publication, phase or feedback round. No warning/confirmation. Existing tasks keep their real status; no automatic pause; publications, feedback, ticks, history and archive stay unchanged. Repeated closure creates no phase. | D-10, D-11, D-26, D-31, D-36, I-24, I-29 |
 | 16 | Card `Aus` is switched back to `Ein` | Same task IDs, contents and statuses appear; no automatic resume of paused tasks; no retroactive phases or catch-up; switching alone creates no publication or round. The next explicit closure may create a phase for active tasks. | D-10, D-11, D-31, D-36, I-29 |
 | 17 | History, feedback, archive and private content after toggling/coupling | No task, point, state, tick, order, publication, phase, feedback, note, preparation, history, archive or PDF content is lost or changed; the internal archive stays complete and private content does not become visible. | D-13, D-24, D-29, D-34, D-36 |
-| 18 | The card setting is synced between teacher devices | The field syncs with the card; simultaneous changes resolve as a normal field conflict, not as a publication or feedback conflict; no task state or task phase changes through the setting sync. | D-30, D-36; V10 plan |
+| 18 | The card setting is synced between teacher devices | The card value itself syncs as a normal field conflict; this does not resolve a task publication created by another device under the old value (case 25/`E-19`); no task state or task phase changes through the setting sync. | D-30, D-36; V10 plan |
 | 19 | Existing cards are migrated for the first time | Every card gets a safe initial value; the general default (fallback `Ein`) may seed new cards, but no existing individual card value is overwritten. | D-30, D-36; `O-17` |
 | 20 | No duplicate phases through repetition, sync or reopening | A repeated closure, sync or reopening after a normal closure creates no second publication or phase. With sleeping guidance there is no phase at all; after switching to `Ein`, exactly one later explicit closure may create one phase, and repetition still does not duplicate it. | D-10, D-11, D-25, D-31, D-36, I-09, I-24 |
 | 21 | Safe decoupling while the stored card value is `Aus` | While decoupling is pending, task surface and guidance stay active. After safe completion, card `Aus` hides the surface and puts guidance to sleep; existing tasks, statuses, publications and feedback remain unchanged. | D-33, D-36; `O-15` decided |
 | 22 | Group closure with mixed coupling and individual feedback | Coupled members receive the normal task publication/phase/round for their active tasks; non-coupled members receive none while card `Aus` applies. Individual ticks, feedback and histories remain separate. Whether they are per-member publications/rounds or a shared group publication split per member stays open. | D-12, D-26, D-31, D-36; `O-16a` |
-| 23 | Explicit status changes while guidance is sleeping | Switching to `Aus` itself changes no task status. An explicitly made or prepared pause/resume remains a real status change, is applied at closure and is not an automatic pause; it is not turned into a new publication, phase or round while guidance sleeps. | D-08, D-11, D-31, D-36 |
+| 23 | Explicit status changes while guidance is sleeping | Switching to `Aus` itself changes no task status. Whether an already prepared pause/resume is applied at the sleeping closure, kept pending, or discarded is open (`O-18`). The test must not assume an answer; the preparation and all existing task data must survive, and no publication/phase/round may be created. | D-08, D-11, D-31, D-36; `O-18` |
 | 24 | No hidden task status and no fifth status | Toggling, coupling and decoupling never change a task between planned, active, paused and finished, and never create a "sleeping" task status. Existing tasks keep their real status throughout. | D-02, D-24, D-36, I-02, I-29 |
+| 25 | Two devices: card `Aus` on A, stale closure on B | A switches the card `Aus` offline; B, not knowing it, closes a lesson offline and creates a task publication and phase/round. After sync both actions are preserved; B's publication/round is not silently deleted, overwritten or confirmed conflict-free; a guidance conflict is visible; no automatic second phase; the card value and student state remain reviewable. | `E-19`; synthetic invented data only |
 
-Cases 6, 7, 13, 19 and 22 include genuinely open subject-matter details (`O-14`,
-`O-16`/`O-16a`, `O-17`). They stay planned until those decisions are made; a green
+Cases 6, 7, 13, 19, 22, 23 and 25 include genuinely open subject-matter or technical details (`O-14`, `O-16`/`O-16a`, `O-17`, `O-18`, `E-19`). They stay planned until those decisions are made; a green
 implementation test must not turn an assumption into a requirement. `O-15` is decided:
-cases 9, 12, 15, 16, 21, 23 and 24 must follow the sleeping-guidance rule.
+cases 9, 12, 15, 16, 21 and 24 must follow the sleeping-guidance rule; case 23 remains open for `O-18`.
 
 ## Platform runs (every evening on main when something changed, and by hand; results on a branch)
 
