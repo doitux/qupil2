@@ -603,6 +603,16 @@ Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-
 7. **Wiederherstellung und Neuinstallation.** Ein aus einer älteren Sicherung wiederhergestelltes V8-Gerät oder eine alte Geräte-ID wird nicht automatisch in den neuen Bereich aufgenommen. Es braucht eine bewusste Wiederaufnahme mit neuer Geräte-ID, Abgleich und Freigabe; der alte Bereich bleibt dabei unangetastet.
 8. **Keine zwei Cutover.** Der Manifest-Status und die atomare Erzeugung verhindern zwei konkurrierende neue Bereiche. Ein unterbrochener Cutover wird über `prepared` erkannt, kann wiederaufgenommen oder verworfen werden; vor `committed` schreibt kein neuer Client in den neuen Bereich.
 
+#### Wiederverwendung für V9 bis V12 und später
+
+**Bestätigt am 08.12.2026 als technisches Architekturprinzip.**
+
+- Der Cutover-Mechanismus ist von Anfang an als **wiederverwendbares System** zu entwerfen, nicht als V9-Einmalcode. Manifest, Generation, Quell- und Ziel-Schema, Sync-Format, erlaubte Clients, Freigabe, Abbruch und Rollback werden je Übergang parametrisiert.
+- Die Wiederverwendung eines bereits geprüften Mechanismus ist ausdrücklich erlaubt, wenn sie technisch sinnvoll ist. Sie ist nicht verpflichtend; nicht jede kompatible Schemaänderung benötigt einen Cutover. Additive oder für ältere Clients sicher ignorierbare Änderungen können den bestehenden Weg nutzen.
+- Für V10, V11, V12 und spätere Übergänge sind Bedrohungsmodell, Verhalten alter Clients, Datenverlust, Abbruch, Rollback, automatisierte Tests und unabhängige Freigabe **erneut** nachzuweisen. Eine frühere Prüfung (etwa für V9) ist keine automatische Freigabe für eine spätere Version.
+- Bei jedem Übergang ist erneut zu bestätigen, dass alte Clients keinen unkontrollierten Zugriff auf inkompatible Daten erhalten. Die Trennung der Sync-Bereiche, Berechtigungen und Protokoll-Sperren ist versionsspezifisch zu prüfen; die V9-Architektur darf nicht ungeprüft als ausreichend für V10–V12 gelten.
+- Diese Wiederverwendung ändert nichts an den aktuellen Sperren: `Schema::Version = 8`, keine produktive V9-Migration, Format 3 nicht aktiv, `Qupil-Sync2` deaktiviert.
+
 #### Gefahrenfälle und Schutzwirkung
 
 | Fall | Was ein altes Gerät noch kann | Schutz des V9-Bestands | Lokale, noch nicht übertragene Änderungen | Sicherer Abbruch | Synthetischer Nachweis |

@@ -494,6 +494,17 @@ Die Einstellung ist eine **reine Sichtbarkeitspräferenz für die Aufgabenoberfl
 
 **Der einfache Freihandnotiz-Ablauf bleibt vollständig erhalten.** Bei ausgeschalteten Aufgaben kann eine Lehrkraft weiterhin „Vorbereiten“ öffnen, eine freie Unterrichtsnotiz als Vorbereitung schreiben und speichern. Später öffnet sie „+ Stunde“, die vorbereitete Notiz steht im Notizeditor bereit, sie ergänzt oder ändert den Text und drückt „Speichern“. Die datierte Unterrichtsnotiz erscheint im bisherigen Unterrichtsverlauf; die verbrauchte Vorbereitung verschwindet aus den offenen Vorbereitungen, ohne dass ihr übernommener Inhalt verloren geht. Dafür sind weder eine Aufgabe noch eine Schülerkopplung noch ein zusätzlicher Stundenabschluss erforderlich. Dieser Ablauf bleibt auch bei eingeschalteter Aufgabenfunktion ohne Aufgabe möglich. „Speichern“ veröffentlicht weiterhin keine neuen Aufgaben; die Veröffentlichung erfolgt ausschließlich über den ausdrücklichen Abschluss der tatsächlichen Unterrichtsstunde nach D-10 und D-25.
 
+## Qualitätsleitlinie für wiederverwendbare Sicherheits- und Migrationsmechanismen
+
+**Bestätigt am 08.12.2026.** Diese Leitlinie ergänzt die fachlichen Entscheidungen D-01 bis D-36. Sie ist keine neue D-Nummer und ändert keine fachliche Entscheidung.
+
+- Sorgfältig entwickelte, unabhängig geprüfte und umfassend getestete Sicherheits- und Migrationsmechanismen dürfen bei späteren Änderungen wiederverwendet werden, wenn dies technisch sinnvoll ist und die Sicherheit für den konkreten Einsatz erneut nachgewiesen wurde.
+- Wiederverwendung ist ausdrücklich erlaubt, aber nicht verpflichtend. Nicht jede kompatible Änderung benötigt einen Cutover; additive oder rückwärts lesbare Änderungen können den bestehenden Weg nutzen.
+- Der Cutover-Mechanismus wird von Anfang an als wiederverwendbares System für V9, V10, V11, V12 und spätere Versionen konzipiert. Version, Generator, erlaubte Clients, Sync-Bereich, Abbruch und Rollback werden je Übergang parametrisiert.
+- Eine frühere Sicherheitsprüfung gilt nicht automatisch für eine spätere Version. Für jeden Cutover sind Bedrohungsmodell, alte Clients, Datenverlust, Rollback, Tests und Freigabe erneut zu prüfen.
+- Bei jeder Umstellung dürfen alte Clients keinen unkontrollierten Zugriff auf inkompatible Daten erhalten. Die Trennung der Sync-Bereiche, Berechtigungen und Protokoll-Sperren sind je Übergang zu bestätigen.
+- Keine produktive Aktivierung, Migration oder Synchronisationsänderung allein aufgrund dieser Leitlinie.
+
 ## 6. Fachliches Ziel-Datenmodell
 
 Dieses Modell beschreibt benötigte Informationen und Beziehungen, **keine Tabellen oder Klassen**. Verhaltensregeln stehen nur in Abschnitt 5; hier werden ihre fachlichen Träger benannt.

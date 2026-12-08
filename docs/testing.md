@@ -94,13 +94,38 @@ Each branch holds only the latest run (screenshots, screen dumps, a summary). St
 `gh workflow run <workflow> -R doitux/qupil2 --ref main`, read with
 `git fetch origin <branch>` and the branch's `summary.md` (desktop: `README.md`).
 
-## Fixes
+## Security and migration changes
 
-A fix goes to a branch `fix/<topic>` first, with a UI test case that shows the problem.
-Pushes to `fix/**` run the Desktop and Mobile CI (unit tests, UI test on three systems,
-Android build); the platform runs are started on the branch with
-`gh workflow run <workflow> --ref fix/<topic>`. Only when everything is green does the
-fix go to main (nightly builds and TestFlight are made from main only). A bigger new
-feature goes the same way on `feature/<topic>`, with its UI test cases. After a push to
-main, `cleanup-branches.yml` deletes every `fix/…` and `feature/…` branch that is
-completely in main.
+Schema, migration, sync-format, cutover, encryption and other data-loss-prone changes
+are security changes even when the diff is small. The reusable-cutover principle below
+was confirmed on 2026-12-08.
+
+- Reuse an existing, carefully developed and independently reviewed mechanism when it
+  fits technically. Reuse is allowed, not mandatory; not every compatible change needs
+  a cutover.
+- Add or extend regression tests for old-client isolation, version and format
+  rejection, idempotence, retry after interruption, rollback, preservation of local
+  unsynced changes, schema origin, field clocks and version vectors. Use invented data
+  only.
+- Run the affected core, notes and tasks tests plus dependent UI/platform tests. State
+  clearly which platforms and device tests were not run.
+- An independent security review is required before a change goes to `main`. It covers
+  the threat model, old clients, sync-area separation, permissions, protocol
+  compatibility, rollback and data loss. A review of one cutover (for example V9) does
+  not approve a later cutover (V10, V11, V12).
+- Document and test the rollback: backup, abort before commit, restore, and unchanged
+  local/remote state after a failed or interrupted cutover. Never use production data.
+- Every cutover version needs its own explicit re-approval before `main`; reusing the
+  mechanism does not reuse the approval.
+
+## Development and fixes
+
+Normal development happens on the permanent `feature/entwicklung` branch. Local
+commits and pushes there are allowed after the required tests. No separate feature
+branch or pull request is needed for every small step. `fix/<topic>` and
+`feature/<topic>` may still be used for isolated experiments and follow the same
+tests. Security and migration changes require the independent review above and an
+explicit approval before `main`; nightly builds and TestFlight are made from `main`
+only. After a push to `main`, `cleanup-branches.yml` deletes merged `fix/…` and
+`feature/…` branches, but keeps `feature/entwicklung` and
+`feature/archive-v9-tests`.
