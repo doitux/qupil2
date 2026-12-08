@@ -79,10 +79,23 @@ committed.
 
 Not implemented yet. These acceptance and regression cases belong to the V10/V11 work.
 Add them to the existing core and UI test cases where possible instead of creating a
-parallel suite, and use invented data only. The rule under test is
-`tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)`.
-Coupling is a derived override: it never overwrites the stored card value, and it never
-creates, publishes, activates or changes a task, phase or feedback round.
+parallel suite, and use invented data only.
+
+Two derived rules are under test:
+
+```text
+tasksAvailable(studentId, cardId)     = card.tasksEnabled || isCoupled(studentId)
+taskGuidanceActive(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)
+```
+
+`tasksAvailable` controls the task surface and every task entry point. `taskGuidanceActive`
+controls whether an explicit lesson closure may create a new task publication, phase or
+feedback round. The two rules currently have the same truth value but are separate call
+sites; neither may replace the other. Coupling overrides both but never overwrites the
+stored card value. Card `Aus` for a non-coupled student hides the task surface and puts
+task guidance to sleep: tasks keep their real status, and no new task publication, phase
+or feedback round is created. This is the O-15 decision of 2026-12-08: not a fifth task status,
+not an automatic pause and not a stored pause flag.
 
 | # | Case | Expected behaviour | Decisions / open points |
 |---|---|---|---|
@@ -93,21 +106,28 @@ creates, publishes, activates or changes a task, phase or feedback round.
 | 5 | The same student has two independent cards with different settings | One card can be note-only while the other uses tasks; navigation, preparation, closure, history, archive and PDF stay separated per card. | D-07, D-30, D-36 |
 | 6 | Two dates are connected | They become one card with exactly one stored setting and one task history; connecting creates no task copies and loses no history. If the source settings differ, an explicit safe choice is required. | D-30, D-36; `O-14` |
 | 7 | A connected card is split later | Tasks, points, notes, works and historical assignments survive; the setting continues on both resulting cards according to the agreed rule. | D-30, D-36; `O-14` |
-| 8 | Existing tasks are hidden and shown again | Card `Aus` hides every task entry, list, counter, action, feedback and task-related history row for a non-coupled student, including running, paused and finished tasks. No data changes; switching back shows the same IDs, texts, states, ticks, order and feedback. | D-13, D-36, I-28, I-29 |
-| 9 | A coupled student has a card stored as `Aus` | Tasks remain available on all his cards; the effective UI shows `Ein`, locked, with an explanation; the stored value stays `Aus`. | D-33, D-36, I-28 |
+| 8 | Existing tasks are hidden and shown again | Card `Aus` hides every task entry, list, counter, action, feedback and task-related history row for a non-coupled student, including running, paused and finished tasks. No data changes; switching back shows the same IDs, texts, states, ticks, order and feedback. | D-13, D-28, D-36, I-28, I-29 |
+| 9 | A coupled student has a card stored as `Aus` | Task surface and task guidance remain active on all his cards; the effective UI shows `Ein`, locked, with an explanation; the stored value stays `Aus`. An explicit lesson closure may advance active tasks normally. | D-26, D-31, D-33, D-36, I-28 |
 | 10 | A coupled student still uses only free notes | The simple note flow works without a task, closure or extra confirmation; coupling is availability, not an obligation. | D-01, D-28, D-36 |
 | 11 | A new coupling is created | Nothing is published: no task is created or activated, no phase or feedback round starts, historical tasks do not change. | D-10, D-25, D-33, D-36 |
-| 12 | Decoupling is still pending | The student still counts as coupled and keeps the mandatory task availability; no new booklet is written; after safe completion the stored card value applies again. | D-33, D-36 |
-| 13 | A group card mixes coupled and non-coupled students | Availability is derived per member; the coupled member must be able to reach the tasks, the non-coupled member must not get a false availability indicator; stored card value stays shared. | D-12, D-26, D-36; `O-16` |
+| 12 | Decoupling is still pending | The student still counts as coupled and keeps task surface and task guidance active; no new booklet is written. | D-33, D-36; safe completion in case 21 |
+| 13 | A group card mixes coupled and non-coupled students | Availability and guidance are derived per member; the coupled member must be able to reach and advance tasks, the non-coupled member must not get a false availability indicator or a new task round; stored card value stays shared; individual feedback/history stay separate. | D-12, D-26, D-36; `O-16`/`O-16a` |
 | 14 | A normal note is saved | The usual dated note history appears immediately; no lesson closure, task or coupling is required. | D-28, D-36 |
-| 15 | A hidden task surface meets `Stunde abschließen` with active tasks | Toggling itself publishes nothing and changes no task. Whether the closure creates a new phase on card `Aus` is still open; the test must not silently assume either answer. | D-10, D-11, D-25, D-31, D-36; `O-15` |
-| 16 | History, feedback, archive and private content after toggling/coupling | No task, point, state, tick, order, publication, phase, feedback, note, preparation, history, archive or PDF content is lost or changed; the internal archive stays complete and private content does not become visible. | D-13, D-24, D-29, D-34, D-36 |
-| 17 | The card setting is synced between teacher devices | The field syncs with the card; simultaneous changes resolve as a normal field conflict, not as a publication or feedback conflict; no task state changes. | D-30, D-36; V10 plan |
-| 18 | Existing cards are migrated for the first time | Every card gets a safe initial value; the general default (fallback `Ein`) may seed new cards, but no existing individual card value is overwritten. | D-30, D-36; `O-17` |
+| 15 | Card `Aus`, non-coupled student, active tasks, explicit `Stunde abschließen` | Closure remains possible for the lesson and notes, but creates no new task publication, phase or feedback round. No warning/confirmation. Existing tasks keep their real status; no automatic pause; publications, feedback, ticks, history and archive stay unchanged. Repeated closure creates no phase. | D-10, D-11, D-26, D-31, D-36, I-24, I-29 |
+| 16 | Card `Aus` is switched back to `Ein` | Same task IDs, contents and statuses appear; no automatic resume of paused tasks; no retroactive phases or catch-up; switching alone creates no publication or round. The next explicit closure may create a phase for active tasks. | D-10, D-11, D-31, D-36, I-29 |
+| 17 | History, feedback, archive and private content after toggling/coupling | No task, point, state, tick, order, publication, phase, feedback, note, preparation, history, archive or PDF content is lost or changed; the internal archive stays complete and private content does not become visible. | D-13, D-24, D-29, D-34, D-36 |
+| 18 | The card setting is synced between teacher devices | The field syncs with the card; simultaneous changes resolve as a normal field conflict, not as a publication or feedback conflict; no task state or task phase changes through the setting sync. | D-30, D-36; V10 plan |
+| 19 | Existing cards are migrated for the first time | Every card gets a safe initial value; the general default (fallback `Ein`) may seed new cards, but no existing individual card value is overwritten. | D-30, D-36; `O-17` |
+| 20 | No duplicate phases through repetition, sync or reopening | A repeated closure, sync or reopening after a normal closure creates no second publication or phase. With sleeping guidance there is no phase at all; after switching to `Ein`, exactly one later explicit closure may create one phase, and repetition still does not duplicate it. | D-10, D-11, D-25, D-31, D-36, I-09, I-24 |
+| 21 | Safe decoupling while the stored card value is `Aus` | While decoupling is pending, task surface and guidance stay active. After safe completion, card `Aus` hides the surface and puts guidance to sleep; existing tasks, statuses, publications and feedback remain unchanged. | D-33, D-36; `O-15` decided |
+| 22 | Group closure with mixed coupling and individual feedback | Coupled members receive the normal task publication/phase/round for their active tasks; non-coupled members receive none while card `Aus` applies. Individual ticks, feedback and histories remain separate. Whether they are per-member publications/rounds or a shared group publication split per member stays open. | D-12, D-26, D-31, D-36; `O-16a` |
+| 23 | Explicit status changes while guidance is sleeping | Switching to `Aus` itself changes no task status. An explicitly made or prepared pause/resume remains a real status change, is applied at closure and is not an automatic pause; it is not turned into a new publication, phase or round while guidance sleeps. | D-08, D-11, D-31, D-36 |
+| 24 | No hidden task status and no fifth status | Toggling, coupling and decoupling never change a task between planned, active, paused and finished, and never create a "sleeping" task status. Existing tasks keep their real status throughout. | D-02, D-24, D-36, I-02, I-29 |
 
-Cases 6, 7, 13, 15 and 18 include genuinely open subject-matter details. They stay
-planned until those decisions are made; a green implementation test must not turn an
-assumption into a requirement.
+Cases 6, 7, 13, 19 and 22 include genuinely open subject-matter details (`O-14`,
+`O-16`/`O-16a`, `O-17`). They stay planned until those decisions are made; a green
+implementation test must not turn an assumption into a requirement. `O-15` is decided:
+cases 9, 12, 15, 16, 21, 23 and 24 must follow the sleeping-guidance rule.
 
 ## Platform runs (every evening on main when something changed, and by hand; results on a branch)
 

@@ -3,7 +3,7 @@
 
 **Stand:** 08.12.2026\
 **Status:** **Nicht normativer Architekturentwurf – keine Implementierungsfreigabe.** Der Entwurf ist eine Planungsgrundlage und keine Entscheidung über Schema, Migration, UI oder Auslieferung.\
-**Fassung:** Nach der Architekturprüfung und dem Drei-Punkte-Sicherheitsnachtrag vom 06.12.2026; am 08.12.2026 an die kartenbezogene D-36 angepasst (Einstellung je Unterrichtskarte, Kopplungsvorrang, offene Detailfragen O-14 bis O-17).\
+**Fassung:** Nach der Architekturprüfung und dem Drei-Punkte-Sicherheitsnachtrag vom 06.12.2026; am 08.12.2026 an die kartenbezogene D-36 und die Entscheidung zu O-15 angepasst (Einstellung je Unterrichtskarte, Kopplungsvorrang, ruhende Aufgabenführung, offene Detailfragen O-14, O-16/O-16a und O-17).\
 **Grundlage:** Branch `feature/entwicklung`, HEAD `781a8d1b21cf9164868de1ed92f07ffc9e756962` (`781a8d1`), sauberer Arbeitsbaum bei der Erstellung. Die technischen Ist-Aussagen wurden ursprünglich am geprüften Commit `ca6355a` (`test/feedback-assignment`) erhoben und am 08.12.2026 für die hier geänderten Aussagen am V8-Stand von `feature/entwicklung` gegengeprüft.\
 **Fachliche Quelle:** `qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`, insbesondere D-01 bis D-36. Der technische Ist-Zustand steht in `qupil-aufgaben-stunde-verlauf-bestand-technik.md` und ist nicht normativ.\
 **Herkunft dieser Fassung:** Der vorherige Architekturvorschlag lag zunächst nur als Chatantwort vor. Er wurde vor der D-36-Änderung nach `/tmp/opencode/qupil-aufgaben-backup-2026-12-06-vor-d36/chat-architekturvorschlag-2026-12-06.md` gesichert und mit dieser Fassung nachvollziehbar in das Projektwissen überführt.\
@@ -21,7 +21,7 @@ Die Zielarchitektur bleibt im Kern richtig:
 - unveränderliche Veröffentlichungen und nachvollziehbare Korrekturen,
 - vollständiges internes Archiv und getrennte PDF-Fassungen,
 - harter Löschschutz,
-- eine Einstellung „Aufgaben verwenden“ je Unterrichtskarte, die ausschließlich die sichtbare Aufgabenoberfläche steuert und bei gekoppelten Schülern zwingend aktiv ist.
+- eine Einstellung „Aufgaben verwenden“ je Unterrichtskarte, die Aufgabenverfügbarkeit und künftige Aufgabenführung steuert und bei gekoppelten Schülern zwingend aktiv ist.
 
 Angesichts der kleinen Beta-Gruppe empfehle ich aber deutliche Vereinfachungen:
 
@@ -33,12 +33,12 @@ Angesichts der kleinen Beta-Gruppe empfehle ich aber deutliche Vereinfachungen:
 6. **Gruppenmodell von Anfang an tragfähig.** Gemeinsame Aufgabe mit Empfängern, individuellen Häkchen/Rückmeldungen und gezielten Varianten für einzelne Schüler. Die Varianten-UI darf klein bleiben; die Datenmodell-Unterstützung darf nicht fehlen.
 7. **Veröffentlichungen pro Schüler, nicht pro Gruppe.** Das ist Datenschutz- und Konfliktsicherheit in einem und macht das Archiv einfacher.
 8. **Zwei getrennte Snapshots:** ein öffentlicher Snapshot für das Schülerheft und ein interner Snapshot mit privaten Aufgaben/Punkten. Keine Laufzeitfilterung, keine versehentliche Übertragung.
-9. **Eine einzige Verfügbarkeitsregel für Aufgaben je (Schüler, Karte):** `card.tasksEnabled || isCoupled(studentId)`. Die Einstellung ist eine synchronisierte Eigenschaft der Unterrichtskarte in Schema V10, kein Aufgaben-, Veröffentlichungs- oder Archivzustand; eine allgemeine Voreinstellung liefert nur Startwerte für neue Karten. Eine ausstehende Entkopplung zählt bis zur sicheren Aufhebung als gekoppelt.
+9. **Eine gespeicherte Kartenpräferenz, zwei getrennte abgeleitete Folgen:** `tasksAvailable(studentId, cardId)` steuert die Aufgabenoberfläche, `taskGuidanceActive(studentId, cardId)` die Fortschreibung bei einem ausdrücklichen Stundenabschluss. Beide folgen derzeit `card.tasksEnabled || isCoupled(studentId)`. Karte **Aus** und nicht gekoppelt blendet die Oberfläche aus und lässt die Aufgabenführung ruhen; Kopplung aktiviert beides. Die Einstellung ist eine synchronisierte Eigenschaft der Unterrichtskarte in Schema V10, kein Aufgaben-, Veröffentlichungs- oder Archivzustand; eine allgemeine Voreinstellung liefert nur Startwerte für neue Karten. Eine ausstehende Entkopplung zählt bis zur sicheren Aufhebung als gekoppelt.
 10. **Drei Veröffentlichungsarten:** `normal`, `correction` und `cutover`. Nur `normal` erzeugt eine Übephase (`feedback_round`); Korrektur und Cutover erzeugen keine neue Runde.
 11. **Archiv und PDF getrennt:** `student_archive.content` ist die Standardfassung für den PDF-Export, `student_archive.internal_content` die vollständige interne Fassung. „Standard“ bedeutet hier nur „ohne ausdrücklich private Inhalte“, nicht „datenschutzgeprüft“. Das erfordert bereits in Schritt 1a eine kleine Schemaänderung.
 12. **Historische Daten zuerst und getrennt testen:** zwei verbindliche Testwege (Qupil 1.x und Qupil-2-Beta mit importierten Qupil-1.x-Daten), schnelle Regressionstests und separate große synthetische Belastungstests.
 
-Der erste Schritt ist **kein neues Aufgaben-Datenmodell**, aber auch **nicht schemafrei**: Schritt 1a erweitert `student_archive` um `internal_content` und `format_version`, damit das interne Archiv vollständig gespeichert werden kann, ohne dass die bestehende PDF-Ausgabe ungeprüft interne Inhalte exportiert. Die kartenbezogene Einstellung wird mit der Karten-UI in Schritt 2 gespeichert und mit der neuen Aufgabenoberfläche in Schritt 3 wirksam.
+Der erste Schritt ist **kein neues Aufgaben-Datenmodell**, aber auch **nicht schemafrei**: Schritt 1a erweitert `student_archive` um `internal_content` und `format_version`, damit das interne Archiv vollständig gespeichert werden kann, ohne dass die bestehende PDF-Ausgabe ungeprüft interne Inhalte exportiert. Die kartenbezogene Einstellung wird mit der Karten-UI in Schritt 2 gespeichert und mit der neuen Aufgabenoberfläche in Schritt 3 wirksam. Ein **sichtbarer produktiver Schalter** darf erst angeboten werden, nachdem die Unterdrückung von Aufgabenveröffentlichung, Übephase und Rückmeldungsrunde bei ruhender Aufgabenführung in Schritt 4 durchgängig umgesetzt und getestet ist.
 
 ---
 
@@ -187,7 +187,7 @@ Eine Karte besitzt ihre eigenen Aufgaben, Punkte, Veröffentlichungen, Rückmeld
 - Lehrkraft arbeitet auf dem **Arbeitsstand**.
 - Schüler sieht nur den **veröffentlichten Stand**.
 - „Speichern“ veröffentlicht nicht.
-- „Stunde abschließen“ erzeugt eine **normale** Veröffentlichung.
+- „Stunde abschließen“ erzeugt bei aktiver Aufgabenführung eine **normale** Veröffentlichung.
 - Korrekturen erzeugen eine **Korrektur-Veröffentlichung**, keine neue Übephase.
 - Eine Cutover-Veröffentlichung entsteht nur manuell bei nachweislich bereits veröffentlichtem Bestand und erzeugt keine Übephase.
 
@@ -244,10 +244,11 @@ Diese Felder gehören in das interne Archiv bzw. die Privatfassung, solange kein
 
 ### 4.7 Einstellung „Aufgaben verwenden“ je Unterrichtskarte (D-36)
 
-Die Einstellung ist bewusst **keine neue Aufgabenlogik**, sondern eine Verfügbarkeitsregel je (Schüler, Karte). Sie wird als C++-Funktion bereitgestellt, damit QML und programmatische Einstiege nicht zwei verschiedene Regeln verwenden:
+Die Einstellung ist bewusst **keine neue Aufgabenlogik**, sondern eine gespeicherte Kartenpräferenz mit zwei getrennten, abgeleiteten Folgen. Sie werden als C++-Funktionen bereitgestellt, damit QML, Stundenabschluss und programmatische Einstiege nicht auseinanderlaufen:
 
 ```text
-tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)
+tasksAvailable(studentId, cardId)       = card.tasksEnabled || isCoupled(studentId)
+taskGuidanceActive(studentId, cardId)   = card.tasksEnabled || isCoupled(studentId)
 ```
 
 - `teaching_card.tasks_enabled` ist eine synchronisierte Eigenschaft der Unterrichtskarte (`INTEGER NOT NULL DEFAULT 1`). Sie wird zusammen mit `teaching_card` in Schema V10 angelegt.
@@ -255,18 +256,21 @@ tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)
 - Eine allgemeine Voreinstellung für **neu angelegte** Karten kann erhalten bleiben und liefert den Startwert. Sie ist nicht die wirksame Regel und überschreibt keine vorhandenen Kartenwerte. Der bisherige Standard **Ein** bleibt.
 - Die erstmalige V10-Migration muss einen Anfangswert setzen. Empfohlen ist, den bisherigen allgemeinen Standard beziehungsweise die vorhandene allgemeine Präferenz als Startwert zu verwenden (Fallback Ein); vorhandene individuelle Kartenwerte gibt es zu diesem Zeitpunkt noch nicht. Die endgültige Migrationsentscheidung bleibt `O-17`.
 - `isCoupled(studentId)` ist die **Sicherheitsfrage**: Der Schüler gilt als gekoppelt, solange die Kopplung nicht sicher beendet ist. Eine ausstehende Entkopplung nach D-33 zählt ausdrücklich als gekoppelt.
-- Die Kopplung ist ein **abgeleiteter Vorrang**, kein gespeicherter Schüler- oder Kartenwert. Sie überschreibt `tasks_enabled` nicht; nach sicherer Entkopplung gilt wieder der gespeicherte Kartenwert.
-- Für den Booklet-Dienst wird zusätzlich eine engere Funktion `couplingCanPublish(studentId)` benötigt: Nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben. Das ist keine zweite Aufgabenlogik, sondern die Trennung von „Sichtbarkeit“ und „Schreibfreigabe“. Die Schreibfreigabe gilt ausschließlich für bereits veröffentlichte Stände; sie darf den aktuellen Arbeitsstand niemals nachträglich als Veröffentlichung ausgeben. Eine neue Kopplung erzeugt daher kein Heft mit bisher unveröffentlichten Aufgaben; ohne veröffentlichten Stand bleibt das Heft aufgabenfrei, bis ein ausdrücklicher Stundenabschluss erfolgt.
-- Die Regel wird an **allen** Aufgaben-Einstiegen, Aufgabenkarten, Aufgabenabschnitten, Aufgabenzählern und Aufgabenaktionen verwendet. Ein bloßes `visible: false` genügt nicht; auch programmatische Einstiege und Aktionen müssen dieselbe Prüfung verwenden.
-- Veröffentlichungs-, Übephasen-, Rückmeldungs-, Sync- und Archivlogik rufen diese Regel nach der derzeitigen Planung **nicht** auf; sie bleiben fachlich unverändert. Ob eine Karte mit **Aus** und vorhandenen aktiven Aufgaben beim Stundenabschluss weiterhin eine Übephase erhält, ist `O-15` und keine Entscheidung dieses Entwurfs.
-- Es gibt keine schülerspezifische Übersteuerung. Wird die Einstellung in einem Schülerkontext angezeigt, wird die wirksame Anzeige aus `isCoupled` abgeleitet: Ein, gesperrt, mit Hinweis. Der gespeicherte Kartenwert bleibt unverändert.
-- Bei einer Gruppenkarte ist `tasks_enabled` eine gemeinsame Kartenpräferenz; die wirksame Verfügbarkeit wird für jedes Mitglied getrennt nach der Regel bestimmt. Die gemischte Darstellung bleibt `O-16`.
+- Die Kopplung ist ein **abgeleiteter Vorrang** für **beide** Folgen, kein gespeicherter Schüler- oder Kartenwert. Sie überschreibt `tasks_enabled` nicht; nach sicherer Entkopplung gilt wieder der gespeicherte Kartenwert.
+- **`tasksAvailable` steuert ausschließlich die Oberfläche:** Aufgaben-Einstiege, Aufgabenkarten, Aufgabenabschnitte, Aufgabenzähler und Aufgabenaktionen. Ein bloßes `visible: false` genügt nicht; auch programmatische Einstiege und Aktionen müssen dieselbe Prüfung verwenden.
+- **`taskGuidanceActive` steuert ausschließlich die Fortschreibung:** ob ein ausdrücklicher Stundenabschluss für diesen Schüler auf dieser Karte eine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde erzeugen darf. Die Funktion wird nicht für die Sichtbarkeit von Bedienelementen verwendet.
+- Beide Funktionen haben derzeit denselben Wahrheitswert, bleiben aber getrennte Begriffe und Aufrufstellen. `taskGuidanceActive` darf nicht aus `tasksAvailable` abgeleitet oder durch eine UI-Prüfung ersetzt werden. Es entsteht **kein zusätzliches gespeichertes Pausierungskennzeichen** und keine neue Aufgabenstatusart. Das Aussetzen ist ausschließlich abgeleitet; es wird kein Aufgabenstatus zusätzlich gespeichert oder synchronisiert.
+- Ist `taskGuidanceActive` **false**, bleibt der ausdrückliche Stundenabschluss für die tatsächliche Stunde und ihre Notizen möglich, erzeugt aber keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde. Es gibt keine zusätzliche Warnung oder Bestätigung. Vorhandene Aufgaben, echte Status (soweit keine ausdrückliche Statusänderung nach D-31), Veröffentlichungen, Rückmeldungen, Häkchen, Verläufe und Archive bleiben unverändert; Aufgaben werden nicht automatisch pausiert.
+- Ausdrücklich vorgenommene oder vorgemerkte Statusänderungen bleiben echte Statusänderungen nach D-31, werden auch bei ruhender Führung wirksam und sind keine Folge der Aussetzung. Sie werden jedoch nicht in eine neue Veröffentlichung, Übephase oder Runde überführt.
+- Beim Wiedereinschalten erscheinen dieselben IDs, Inhalte und Zustände. Ausgefallene Übephasen werden nicht nachgeholt; das Einschalten allein erzeugt keine Veröffentlichung oder Runde. Erst ein späterer ausdrücklicher Stundenabschluss kann bei aktiver Führung wieder eine Phase erzeugen.
+- Für den Booklet-Dienst wird zusätzlich eine engere Funktion `couplingCanPublish(studentId)` benötigt: Nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben, und zwar ausschließlich aus einem bereits veröffentlichten Stand. Die Kopplung selbst ruft keine Veröffentlichungs-, Übephasen- oder Rückmeldungsfunktion auf und macht den aktuellen Arbeitsstand nicht zur Veröffentlichung.
+- Bei einer Gruppenkarte ist `tasks_enabled` eine gemeinsame Kartenpräferenz; `tasksAvailable` und `taskGuidanceActive` werden für jedes Mitglied getrennt bestimmt. Gekoppelte Mitglieder werden normal fortgeschrieben, nicht gekoppelte Mitglieder bei Karte Aus nicht. Die gemischte Darstellung und die Aufteilung einer gemeinsamen Gruppenveröffentlichung bleiben `O-16`/`O-16a`.
 - Das Umschalten schreibt nur die Karteneigenschaft. Es werden keine Aufgaben, Punkte, Zustände, Veröffentlichungen, Phasen, Rückmeldungen, Notizen, Verläufe, Archiv- oder PDF-Daten verändert.
 - Das interne Archiv und die PDF-Fassungen bleiben vollständig; sie sind Dokumentationsfunktionen, keine Aufgabenoberfläche. Die Einstellung ist kein Vertraulichkeitsfilter und keine Archivfilterung.
 
 **Bestehender Code-Befund:** Der aktuelle V8-Stand kennt weder `teaching_card` noch eine kartenbezogene Einstellung. `DataService::setting()`/`setSetting()` stellen den vorhandenen allgemeinen Einstellungsspeicher bereit, der als Quelle einer allgemeinen Voreinstellung dienen kann. `DataService::isCoupled()` prüft heute nur `ended = ''`; `BookletService::endCoupling()` markiert die Kopplung ohne Nextcloud lokal als beendet. Beides ist mit D-33/D-36 nicht vereinbar und muss in Schritt 1b/6 korrigiert werden. Bis dahin ist die geplante Behandlung ausstehender Entkopplungen eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
 
-Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufgabenlogik. D-22 bleibt gültig: Es gibt weiterhin keinen Nutzungstypenzwang und Aufgaben bleiben ohne Kopplung nutzbar, solange die jeweilige Karte Ein ist. D-36 ersetzt den früheren globalen Schalter. Die frühere Probierstand-Regel `useTasks || s.coupled || s.tasks.some(t => t.state !== "done")` wird nicht übernommen; insbesondere entfällt die Ausnahme für vorhandene nicht erledigte Aufgaben. Verbinden und Trennen von Karten mit unterschiedlichen Einstellungen bleibt `O-14`; bis zu einer Entscheidung darf keine Einstellung stillschweigend gewinnen.
+Damit gibt es genau **eine gespeicherte Kartenpräferenz** und **zwei getrennte abgeleitete Verwendungen**, aber keine zweite Aufgabenlogik. D-22 bleibt gültig: Es gibt weiterhin keinen Nutzungstypenzwang und Aufgaben bleiben ohne Kopplung nutzbar, solange die jeweilige Karte Ein ist. D-36 ersetzt den früheren globalen Schalter. Die frühere Probierstand-Regel `useTasks || s.coupled || s.tasks.some(t => t.state !== "done")` wird nicht übernommen; insbesondere entfällt die Ausnahme für vorhandene nicht erledigte Aufgaben. Verbinden und Trennen von Karten mit unterschiedlichen Einstellungen bleibt `O-14`; bis zu einer Entscheidung darf keine Einstellung stillschweigend gewinnen.
 
 ---
 
@@ -285,7 +289,7 @@ Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufga
 | Zwei PDF-Fassungen sofort | **Schritt 1a trennt Standard- und Internarchiv; Fassungswahl in Schritt 6** | Kein ungeprüfter PDF-Export internen Inhalts |
 | Blockweise private Notizen sofort | **Erst ganze Notiz privat**, Blockmarker später | Weniger Editor-Komplexität |
 | Lehrer/Fach-Felder sofort | **Ein Bereich pro Unterricht zunächst**, Felder später | Keine erfundenen Lehrer-/Fachdaten |
-| Schalter pro Schüler oder Stunde | **Eine Einstellung je Unterrichtskarte**, wirksame Sichtbarkeit je Schüler aus Kartenwert und Kopplung abgeleitet | Keine zweite Aufgabenlogik, keine schülerspezifische Übersteuerung |
+| Schalter pro Schüler oder Stunde | **Eine Einstellung je Unterrichtskarte**, wirksame Verfügbarkeit und Aufgabenführung je Schüler aus Kartenwert und Kopplung abgeleitet | Keine zweite Aufgabenlogik, keine schülerspezifische Übersteuerung |
 
 ---
 
@@ -295,7 +299,7 @@ Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufga
 
 **Problem:** Wenn zwei Geräte dieselbe Stunde offline abschließen, dürfen ihre unveränderlichen Veröffentlichungen nicht durch „neuester Wert gewinnt“ überschrieben werden. Außerdem darf nicht jede Veröffentlichungsart eine neue Übephase auslösen.
 
-**Empfehlung: Veröffentlichungen pro Schüler, append-only, mit Konfliktstatus; Übephasen nur aus normalen Veröffentlichungen.**
+**Empfehlung: Veröffentlichungen pro Schüler, append-only, mit Konfliktstatus; Übephasen nur aus normalen Veröffentlichungen und nur bei aktiver Aufgabenführung.**
 
 Jede Veröffentlichung ist eine eigene Zeile mit eigener ID:
 
@@ -309,7 +313,7 @@ Jede Veröffentlichung ist eine eigene Zeile mit eigener ID:
 
 | `kind` | Auslöser | Neue Übephase? |
 |---|---|---|
-| `normal` | ausdrücklicher Abschluss einer tatsächlich gehaltenen Stunde | **Ja**, je aktiver schülersichtbarer Aufgabe |
+| `normal` | ausdrücklicher Abschluss einer tatsächlich gehaltenen Stunde **bei aktiver Aufgabenführung** | **Ja**, je aktiver schülersichtbarer Aufgabe |
 | `correction` | ausdrückliche sachliche Korrektur nach einem Abschluss | **Nein** |
 | `cutover` | nur manuelle Übernahme eines nachweislich bereits veröffentlichten Stands | **Nein** |
 
@@ -330,9 +334,11 @@ Zusätzlich gibt es eine kleine Tabelle `feedback_round`:
 3. Geplante, pausierte, erledigte, zurückgezogene und private Aufgaben erhalten keine neue Runde.
 4. `correction` und `cutover` erzeugen **keine** Runde.
 5. `feedback` verweist auf `feedback_round`, nicht direkt auf die Veröffentlichung.
+6. Vor jeder normalen Veröffentlichung wird `taskGuidanceActive(studentId, cardId)` geprüft. Ist sie **false**, entstehen für diesen Schüler auf dieser Karte keine neue Aufgabenveröffentlichung und keine `feedback_round`; der Stundenabschluss selbst und die Notizhistorie bleiben möglich.
 
 Ablauf beim Abschluss:
 
+**Vorabprüfung:** Für jeden Schüler und jede Karte wird `taskGuidanceActive` geprüft. Ist sie **false**, entfällt der aufgabenbezogene Teil des Abschlusses; es entstehen keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde.
 1. Das Gerät prüft, ob für diese Stunde und diesen Schüler bereits eine **kanonische normale** Veröffentlichung existiert.
 2. Wenn ja: nichts tun. Wiederholtes Klicken, Öffnen oder Speichern erzeugt keine zweite Veröffentlichung und keine zweite Runde.
 3. Wenn nein: neue normale Veröffentlichung anlegen, zunächst `canonical`.
@@ -379,44 +385,46 @@ Wichtig:
 
 Das ist bewusst etwas mehr Speicher, aber deutlich sicherer als ein gemeinsamer Snapshot mit nachträglicher Filterung.
 
-### 6.3 Genügt die kartenbezogene Einstellung als dauerhafte UI-Präferenz?
+### 6.3 Genügt die kartenbezogene Einstellung für Verfügbarkeit und Fortschreibung?
 
-**Ja.** Die Einstellung „Aufgaben verwenden“ wird als synchronisierte Eigenschaft der Unterrichtskarte gespeichert. Die tatsächliche Aufgabenverfügbarkeit wird bei jeder Anzeige und Aktion aus dem Kartenwert und der Kopplung abgeleitet. Die Regel wird als eine C++-Funktion bereitgestellt, damit QML und programmatische Einstiege nicht auseinanderlaufen:
+**Ja.** Die Einstellung „Aufgaben verwenden“ wird als synchronisierte Eigenschaft der Unterrichtskarte gespeichert. Aus ihr werden zwei getrennte Folgen abgeleitet: die Aufgabenoberfläche und die Berechtigung, bei einem ausdrücklichen Stundenabschluss die Aufgabenführung fortzuschreiben. Die Regeln werden als C++-Funktionen bereitgestellt, damit QML, Stundenabschluss und programmatische Einstiege nicht auseinanderlaufen:
 
 ```text
-tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)
+tasksAvailable(studentId, cardId)       = card.tasksEnabled || isCoupled(studentId)
+taskGuidanceActive(studentId, cardId)   = card.tasksEnabled || isCoupled(studentId)
 ```
 
-Das genügt, weil die Einstellung keine fachliche Aufgabe hat außer „diese Oberfläche auf dieser Karte zeigen oder nicht zeigen“. Sie muss insbesondere nicht wissen, welche Aufgaben existieren, in welchem Zustand sie sind, ob sie privat sind oder zu welcher Übephase sie gehören. Alle diese Fragen bleiben in der bestehenden Aufgaben-, Veröffentlichungs- und Rückmeldungslogik.
+Das genügt, weil die Einstellung keine fachliche Aufgabe hat außer „diese Oberfläche auf dieser Karte zeigen oder nicht zeigen“ und „die künftige Aufgabenführung auf dieser Karte fortschreiben oder aussetzen“. Sie muss insbesondere nicht wissen, welche Aufgaben existieren, in welchem Zustand sie sind, ob sie privat sind oder zu welcher Übephase sie gehören. Alle diese Fragen bleiben in der bestehenden Aufgaben-, Veröffentlichungs- und Rückmeldungslogik.
 
-**Speicherung:** `teaching_card.tasks_enabled` wird in Schema V10 zusammen mit `teaching_card` angelegt (`INTEGER NOT NULL DEFAULT 1`). Eine allgemeine Voreinstellung kann im vorhandenen `setting`-Speicher liegen und den Startwert neuer Karten liefern; sie ist nicht die wirksame Regel. Die Einstellung wird nicht in `task`, `coupling`, `student`, `lesson_session` oder einer Stundenzeile dupliziert. Ein Schemawechsel ist damit Teil von V10, nicht von V11; V11 bleibt den Aufgaben- und Veröffentlichungsentitäten vorbehalten.
+**Speicherung:** `teaching_card.tasks_enabled` wird in Schema V10 zusammen mit `teaching_card` angelegt (`INTEGER NOT NULL DEFAULT 1`). Eine allgemeine Voreinstellung kann im vorhandenen `setting`-Speicher liegen und den Startwert neuer Karten liefern; sie ist nicht die wirksame Regel. Die Einstellung wird nicht in `task`, `coupling`, `student`, `lesson_session` oder einer Stundenzeile dupliziert. Ein Schemawechsel ist damit Teil von V10, nicht von V11; V11 bleibt den Aufgaben- und Veröffentlichungsentitäten vorbehalten. **Es gibt kein zusätzliches gespeichertes Pausierungskennzeichen und keinen neuen Aufgabenstatus. Das Aussetzen ist ausschließlich abgeleitet; es wird kein Aufgabenstatus zusätzlich gespeichert oder synchronisiert.**
 
 **Migration:** Die V10-Migration setzt für jede bestehende Karte einen Anfangswert. Empfohlen ist der bisherige allgemeine Standard beziehungsweise die vorhandene allgemeine Präferenz (Fallback Ein). Es gibt zu diesem Zeitpunkt noch keine individuellen Kartenwerte, die überschrieben werden könnten. Die endgültige Festlegung bleibt `O-17`.
 
-**Synchronisation:** Die Karteneigenschaft läuft im normalen Feld-Sync der Karte mit. Ein gleichzeitiges Umschalten auf zwei Lehrergeräten ist ein normaler Feldkonflikt derselben Karte und keine Aufgaben-, Veröffentlichungs- oder Rückmeldungsentscheidung. Die vorhandene Felduhr löst ihn deterministisch; es braucht keinen Veröffentlichungskonflikt. Verbinden und Trennen von Karten mit unterschiedlichen Einstellungen bleibt `O-14`.
+**Synchronisation:** Die Karteneigenschaft läuft im normalen Feld-Sync der Karte mit. Ein gleichzeitiges Umschalten auf zwei Lehrergeräten ist ein normaler Feldkonflikt derselben Karte und keine Aufgaben-, Veröffentlichungs- oder Rückmeldungsentscheidung. Die vorhandene Felduhr löst ihn deterministisch; es braucht keinen Veröffentlichungskonflikt. Der Sync der Karteneinstellung verändert keinen Aufgabenstatus. Verbinden und Trennen von Karten mit unterschiedlichen Einstellungen bleibt `O-14`.
 
 **Was ausdrücklich nicht gespeichert wird:**
 
 - kein Schalter pro Schüler,
 - kein Schalter pro Unterrichtsstunde,
 - kein globaler wirksamer Schalter neben dem Kartenwert,
-- kein Aufgabenstatus „ausgeblendet“,
+- kein zusätzliches Pausierungs- oder Aussetzungskennzeichen an der Aufgabe,
+- kein Aufgabenstatus „ausgeblendet“ oder „ruhend“,
 - keine Änderung an `task.closed`, `feedback`, `assigned` oder einer Übephase,
 - keine Markierung im Schülerheft oder in der Schüler-App.
 
-**Vorrang der Kopplung:** `isCoupled(studentId)` ist die Sicherheitsfrage: Der Schüler gilt als gekoppelt, solange die Kopplung nicht sicher beendet ist. Eine ausstehende Entkopplung nach D-33 zählt ausdrücklich als gekoppelt. Für den Booklet-Dienst wird zusätzlich `couplingCanPublish(studentId)` benötigt; nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben, und zwar ausschließlich aus einem bereits veröffentlichten Stand. Die Kopplung selbst ruft keine Veröffentlichungs-, Übephasen- oder Rückmeldungsfunktion auf und macht den aktuellen Arbeitsstand nicht zur Veröffentlichung. Wird ein Schüler neu gekoppelt, ändert sich ausschließlich die abgeleitete Sichtbarkeit; der gespeicherte Kartenwert bleibt unverändert. Das Ausblenden ändert nur die Oberfläche; eine Aufgabe bleibt im selben Zustand und wird ausschließlich nach den fachlichen Regeln veröffentlicht oder mit einer neuen Übephase versehen.
+**Vorrang der Kopplung:** `isCoupled(studentId)` ist die Sicherheitsfrage: Der Schüler gilt als gekoppelt, solange die Kopplung nicht sicher beendet ist. Eine ausstehende Entkopplung nach D-33 zählt ausdrücklich als gekoppelt. Für den Booklet-Dienst wird zusätzlich `couplingCanPublish(studentId)` benötigt; nur eine aktive, nicht ausstehende Kopplung darf ein neues Schülerheft schreiben, und zwar ausschließlich aus einem bereits veröffentlichten Stand. Die Kopplung selbst ruft keine Veröffentlichungs-, Übephasen- oder Rückmeldungsfunktion auf und macht den aktuellen Arbeitsstand nicht zur Veröffentlichung. Wird ein Schüler neu gekoppelt, ändert sich ausschließlich die abgeleitete Verfügbarkeit und Aufgabenführung; der gespeicherte Kartenwert bleibt unverändert. Das Ausblenden ändert nur die Oberfläche; eine Aufgabe bleibt im selben Zustand und wird ausschließlich nach den fachlichen Regeln veröffentlicht oder mit einer neuen Übephase versehen.
 
 **Bestehender Code-Befund:** `DataService::isCoupled()` prüft heute nur `ended = ''`; `BookletService::endCoupling()` markiert die Kopplung ohne Nextcloud lokal als beendet. Beides ist mit D-33/D-36 nicht vereinbar. Die geplante Behandlung ausstehender Entkopplungen ist eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
 
 **Schülerbezogener Einstellungskontext:** Wird die Einstellung dort angezeigt, zeigt die UI für gekoppelte Schüler Ein, gesperrt und mit Hinweis. Das ist eine Darstellung von `isCoupled`, kein gespeicherter Schülerwert. Der Kartenwert bleibt unverändert, damit die Einstellung nach einer sicheren Entkopplung wieder wirkt.
 
-**Gruppenkarte:** Die gespeicherte Einstellung ist gemeinsam; die wirksame Verfügbarkeit wird für jedes Mitglied getrennt bestimmt. Die gemeinsame Lehreroberfläche darf Aufgaben nicht vollständig verbergen, die für ein gekoppeltes Mitglied zwingend verfügbar sind; die genaue Darstellung bleibt `O-16`.
+**Gruppenkarte:** Die gespeicherte Einstellung ist gemeinsam; Verfügbarkeit und Aufgabenführung werden für jedes Mitglied getrennt bestimmt. Die gemeinsame Lehreroberfläche darf Aufgaben nicht vollständig verbergen, die für ein gekoppeltes Mitglied zwingend verfügbar sind; gekoppelte Mitglieder dürfen bei einem Abschluss nicht ausgesetzt werden, nicht gekoppelte Mitglieder dürfen nicht in eine neue Aufgabenrunde hineingezogen werden. Die genaue Darstellung und die Aufteilung einer gemeinsamen Gruppenveröffentlichung bleiben `O-16`/`O-16a`.
 
-**Keine Hintertür:** Die Prüfung darf nicht nur `visible: false` sein. Jeder Aufgaben-Einstieg und jede Aufgabenaktion muss dieselbe Funktion verwenden, damit ein Tastaturweg, ein Deep Link oder ein alter QML-Aufruf die ausgeblendete Oberfläche nicht bedienen kann. Während der Übergangszeit verwenden alte und neue Aufgabenoberfläche dieselbe Regel; bei gekoppelten Schülern ist sie ohnehin immer wahr.
+**Keine Hintertür:** Die Verfügbarkeitsprüfung darf nicht nur `visible: false` sein. Jeder Aufgaben-Einstieg und jede Aufgabenaktion muss `tasksAvailable` verwenden. Die Fortschreibung darf nicht über eine UI-Prüfung oder eine vorhandene Aufgabe erraten werden; der Stundenabschluss muss `taskGuidanceActive` an der zentralen Stelle prüfen. Während der Übergangszeit verwenden alte und neue Aufgabenoberfläche dieselbe Verfügbarkeitsregel; bei gekoppelten Schülern ist sie ohnehin immer wahr.
 
-**Was unberührt bleibt:** Veröffentlichung, Übephasen, Rückmeldungen, Punkte, Häkchen, Verlauf, Notizen, Vorbereitung, Werke, Erinnerungen, Sync, internes Archiv und PDF-Fassungen. Die Einstellung ist kein Vertraulichkeitsfilter. Sie darf das interne Archiv nicht kürzen und keine privaten Inhalte sichtbar machen. Aufgabenbezogene Verlaufszeilen werden bei ausgeblendeter Oberfläche nicht gerendert; die Daten bleiben erhalten. Die konkrete Darstellung eines dann nur noch ausgeblendete Aufgaben enthaltenden Verlaufseintrags bleibt `O-11`. Ob ausgeblendete aktive Aufgaben beim Stundenabschluss eine neue Phase erhalten, bleibt `O-15`.
+**Was unberührt bleibt:** Veröffentlichung bestehender Stände, Rückmeldungen, Punkte, Häkchen, Verlauf, Notizen, Vorbereitung, Werke, Erinnerungen, Sync, internes Archiv und PDF-Fassungen. Die Einstellung ist kein Vertraulichkeitsfilter. Sie darf das interne Archiv nicht kürzen und keine privaten Inhalte sichtbar machen. Aufgabenbezogene Verlaufszeilen werden bei ausgeblendeter Oberfläche nicht gerendert; die Daten bleiben erhalten. Die konkrete Darstellung eines dann nur noch ausgeblendete Aufgaben enthaltenden Verlaufseintrags bleibt `O-11`.
 
-**Ergebnis:** Die kartenbezogene Lösung ist ausreichend und erzeugt keine zweite Aufgabenlogik. Sie ist eine einzige abgeleitete Sichtbarkeitsregel vor der vorhandenen Aufgabenoberfläche. Die Risiken entstehen nur, wenn diese Regel versehentlich in die Publikations-, Phasen- oder Archivlogik eindringt, wenn ein zweiter Schalter eingeführt wird oder wenn beim Verbinden/Trennen von Karten eine Einstellung stillschweigend gewinnt.
+**Ergebnis:** Die kartenbezogene Lösung ist ausreichend. Sie erzeugt keine zweite Aufgabenlogik, sondern eine gespeicherte Präferenz mit zwei getrennten abgeleiteten Verwendungen. Die Risiken entstehen nur, wenn `tasksAvailable` und `taskGuidanceActive` vermischt werden, wenn die Fortschreibung an der falschen Stelle geprüft wird, wenn ein zweiter Schalter eingeführt wird oder wenn beim Verbinden/Trennen von Karten eine Einstellung stillschweigend gewinnt.
 
 ---
 
@@ -865,6 +873,7 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
    - Verbinden/Trennen über Karten; unterschiedliche Kartenwerte werden nicht stillschweigend zusammengeführt (`O-14`).
    - Terminverschiebung erhält die Stundenidentität.
    - Einstellung „Aufgaben verwenden“ je Karte, verständlich getrennt von einer allgemeinen Voreinstellung für neue Karten.
+   - Der sichtbare Schalter bleibt zunächst hinter dem lokalen Feature-Flag und wird **nicht produktiv angeboten**, solange die Unterdrückung von Aufgabenveröffentlichung, Übephase und Rückmeldungsrunde aus Schritt 4 nicht durchgängig umgesetzt und getestet ist.
    - Alte Notiz-/Plan-UI bleibt vollständig nutzbar.
 
 #### Was danach getestet und ausprobiert werden kann
@@ -877,6 +886,7 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
 - Zwei Karten desselben Schülers tragen unterschiedliche Einstellungen; eine Änderung der einen Karte verändert die andere nicht.
 - Verbundene Termine teilen einen Kartenwert; eine Karte kann nicht zwei Werte gleichzeitig speichern.
 - Kopplung wird als abgeleiteter Vorrang geprüft, sobald ein Kopplungskontext im Test verfügbar ist.
+- Die Hilfsfunktionen liefern für Karte Aus und nicht gekoppelten Schüler `false` für Verfügbarkeit und Aufgabenführung, für Karte Ein oder Kopplung `true`.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
@@ -940,14 +950,15 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
    - Varianten: Datenmodell und Phasenlogik von Anfang an; UI darf zunächst minimal sein.
 5. **Werke bleiben unverändert.** Eine Aufgaben-Werk-Verknüpfung kommt später; historische Werke werden nicht angefasst.
 6. **Kartenbezogene Einstellung „Aufgaben verwenden“ (D-36):**
-   - `teaching_card.tasks_enabled` aus V10 ist der gespeicherte Wert; die Oberfläche bietet den Schalter je Karte an,
+   - `teaching_card.tasks_enabled` aus V10 ist der gespeicherte Wert; die Oberfläche bietet den Schalter je Karte an, zunächst weiterhin nur im Feature-Flag,
    - eine allgemeine Voreinstellung darf nur den Startwert **neu angelegter** Karten liefern und überschreibt keine vorhandenen Kartenwerte,
-   - eine gemeinsame Funktion `tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)`,
-   - alle alten und neuen Aufgaben-Einstiege und -Aktionen verwenden diese Funktion; keine zweite Sichtbarkeitsregel,
-   - bei gekoppelten Schülern ist die Aufgabenoberfläche auf allen Karten immer verfügbar; ein schülerbezogener Kontext zeigt wirksam Ein, gesperrt und mit Hinweis, ohne den Kartenwert zu ändern,
+   - zwei getrennte Funktionen: `tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)` für die Oberfläche und `taskGuidanceActive(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)` für die Fortschreibung,
+   - alle alten und neuen Aufgaben-Einstiege und -Aktionen verwenden `tasksAvailable`; keine zweite Verfügbarkeitsregel,
+   - der Stundenabschluss verwendet `taskGuidanceActive`; bei `false` entstehen keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde,
+   - bei gekoppelten Schülern sind Aufgabenoberfläche und Aufgabenführung auf allen Karten immer aktiv; ein schülerbezogener Kontext zeigt wirksam Ein, gesperrt und mit Hinweis, ohne den Kartenwert zu ändern,
    - eine ausstehende Entkopplung zählt als gekoppelt; `couplingCanPublish` verhindert neue Hefte,
-   - bei Gruppenkarten bleibt der gespeicherte Wert gemeinsam; die wirksame Verfügbarkeit wird je Mitglied getrennt bestimmt (`O-16`),
-   - Umschalten schreibt nur den Kartenwert und verändert keine Aufgaben-, Veröffentlichungs-, Übephasen-, Rückmeldungs- oder Archivdaten,
+   - bei Gruppenkarten bleibt der gespeicherte Wert gemeinsam; Verfügbarkeit und Aufgabenführung werden je Mitglied getrennt bestimmt (`O-16`/`O-16a`),
+   - Umschalten schreibt nur den Kartenwert, ändert keinen Aufgabenstatus und verändert keine Aufgaben-, Veröffentlichungs-, Übephasen-, Rückmeldungs- oder Archivdaten,
    - Verbinden/Trennen mit unterschiedlichen Kartenwerten ist nicht stillschweigend zu lösen (`O-14`),
    - das interne Archiv und die PDF-Ausgabe bleiben unverändert vollständig.
 
@@ -963,16 +974,17 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
 - „Aufgaben verwenden“ Ein/Aus je Karte bei einem nicht gekoppelten Schüler mit vorhandenen laufenden, pausierten und abgeschlossenen Aufgaben: vollständiges Ausblenden, unveränderte Daten, Wiederanzeige des vorherigen Stands.
 - Zwei Karten desselben Schülers mit unterschiedlichen Werten: nur die betroffene Karte ändert ihre Aufgabenoberfläche und ihren Aufgabenverlauf.
 - Gemischt arbeitende Lehrkraft: Aus-Karten für freie Notizen und Ein-Karten für Aufgaben parallel; beide Abläufe bleiben vollständig nutzbar.
-- Gekoppelter Schüler bei Karte Aus: Aufgabenoberfläche bleibt auf allen seinen Karten verfügbar, der wirksame Schalter ist Ein/gesperrt und erklärt den technischen Zwang; der gespeicherte Kartenwert bleibt Aus.
-- Neue Kopplung: Aufgabenoberfläche erscheint, aber keine Veröffentlichung und keine neue Übephase.
-- Ausstehende Entkopplung: Aufgabenoberfläche bleibt nach D-36 verfügbar; neue Hefte werden nicht geschrieben. Nach sicherer Entkopplung gilt wieder der Kartenwert.
+- Gekoppelter Schüler bei Karte Aus: Aufgabenoberfläche und Aufgabenführung bleiben auf allen seinen Karten aktiv, der wirksame Schalter ist Ein/gesperrt und erklärt den technischen Zwang; der gespeicherte Kartenwert bleibt Aus.
+- Neue Kopplung: Aufgabenoberfläche und Aufgabenführung werden aktiv, aber es entsteht keine Veröffentlichung und keine neue Übephase; erst ein späterer ausdrücklicher Abschluss kann fortsetzen.
+- Ausstehende Entkopplung: Aufgabenoberfläche und Aufgabenführung bleiben nach D-36 aktiv; neue Hefte werden nicht geschrieben. Nach sicherer Entkopplung gilt bei Karte Aus die ruhende Aufgabenführung.
 - Verbinden/Trennen zweier Karten mit unterschiedlichen Werten wird erst nach einer Entscheidung zu `O-14` als bestanden gewertet; keine stille Zusammenführung.
-- Gruppenkarte mit gemischter Kopplung: Verfügbarkeit je Mitglied getrennt, keine falsche Anzeige; die konkrete Darstellung bleibt `O-16`.
+- Gruppenkarte mit gemischter Kopplung: Verfügbarkeit je Mitglied getrennt, keine falsche Anzeige; die konkrete Darstellung bleibt `O-16`/`O-16a`.
+- Aufgabenführung: Karte Aus und nicht gekoppelt liefert `false`, Karte Ein oder Kopplung `true`; das Umschalten selbst ändert keinen Aufgabenstatus. Der eigentliche Abschluss-Test folgt in Schritt 4.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
 - Notizen, Planung, Werke, Erinnerungen, Kopplung, Sync.
-- Alte Aufgaben-UI und Booklet bleiben zunächst funktionsfähig; die neue UI ist opt-in. Beide verwenden für die Sichtbarkeit dieselbe D-36-Regel.
+- Alte Aufgaben-UI und Booklet bleiben zunächst funktionsfähig; die neue UI ist opt-in. Beide verwenden für die Sichtbarkeit `tasksAvailable`; die Fortschreibung wird in Schritt 4 zentral über `taskGuidanceActive` geprüft.
 - Keine Änderung an historischen Werken.
 - Notiz- und Vorbereitungsablauf bleiben ohne Aufgabe und unabhängig von der Einstellung nutzbar.
 
@@ -990,7 +1002,7 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
 - Häkchen einzeln setzen/entfernen; Aufgabe schließt nicht automatisch.
 - Gruppe: individuelle Zustände, gemeinsame Aufgabe, Variante für einen Schüler.
 - Privatheit: Filterung im späteren Booklet vorbereiten.
-- D-36: Standard Ein; Aus bei nicht gekoppeltem Schüler blendet alle Aufgabenbedienelemente auch bei vorhandenen Aufgaben aus; Daten, IDs, Zustände, Rückmeldungen und Verläufe bleiben unverändert; Wiedereinschalten zeigt denselben Stand; gekoppelter Schüler bleibt verfügbar; ausstehende Entkopplung bleibt sichtbar; wirksamer Schalter ist Ein/gesperrt mit Hinweis; neues Koppeln erzeugt keine Veröffentlichung und keine Übephase; Notizablauf bleibt unverändert; Archiv/PDF bleiben vollständig.
+- D-36: Standard Ein; Aus bei nicht gekoppeltem Schüler blendet alle Aufgabenbedienelemente auch bei vorhandenen Aufgaben aus und setzt `taskGuidanceActive` auf `false`; Daten, IDs, Zustände, Rückmeldungen und Verläufe bleiben unverändert; Wiedereinschalten zeigt denselben Stand; gekoppelter Schüler bleibt verfügbar und fortgeschrieben; ausstehende Entkopplung bleibt sichtbar; wirksamer Schalter ist Ein/gesperrt mit Hinweis; neues Koppeln erzeugt keine Veröffentlichung und keine Übephase; Notizablauf bleibt unverändert; Archiv/PDF bleiben vollständig. Der Abschluss-Test folgt in Schritt 4.
 - Manuell: zwei Beta-Testdatensätze öffnen und mit alten Aufgaben vergleichen; einen nicht gekoppelten Schüler mit vorhandenen Aufgaben ein- und ausschalten.
 
 #### Wann echte Datenmigration erforderlich?
@@ -1007,21 +1019,22 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
 
 ### Schritt 4 – Stundenabschluss, Veröffentlichungen, Übephasen und Historie
 
-**Schema V11 wird genutzt; keine neue Schema-Version. Noch keine neue Schüler-App. Zuerst nur Lehrer-seitig prüfen.**
+**Schema V11 wird genutzt; keine neue Schema-Version. Noch keine neue Schüler-App. Zuerst nur Lehrer-seitig prüfen. Der sichtbare Schalter bleibt bis zur Abnahme dieses Gating-Schritts hinter dem Feature-Flag.**
 
 #### Was konkret implementiert wird
 
 1. **Veröffentlichung pro Schüler:**
    - `publication` mit `session_id`, `student_id`, `card_id`, `kind`, `at`, `status`, `public_snapshot`, `internal_snapshot`, `corrects_id`.
 2. **Veröffentlichungsarten und Runden:**
-   - `kind = normal`: erzeugt für jede aktive, schülersichtbare Aufgabe eine `feedback_round`.
+   - `kind = normal`: erzeugt nur bei aktiver Aufgabenführung für jede aktive, schülersichtbare Aufgabe eine `feedback_round`.
    - `kind = correction`: aktualisiert den Stand, erzeugt keine Runde.
    - `kind = cutover`: nur manuell, erzeugt keine Runde.
    - `feedback` verweist auf `feedback_round`.
 3. **Stundenabschluss:**
    - Statusänderungen zuerst,
-   - aktive sichtbare Aufgaben ermitteln,
-   - pro Schüler eine normale Veröffentlichung erzeugen,
+   - je Schüler und Karte `taskGuidanceActive` prüfen,
+   - bei `false`: Stunde und Notizen abschließen, aber keine Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde erzeugen,
+   - bei `true`: aktive sichtbare Aufgaben ermitteln und pro Schüler eine normale Veröffentlichung erzeugen,
    - keine Veröffentlichung für geplante/pausierte/private/erledigte Aufgaben,
    - idempotent bei lokal bereits vorhandener normaler Veröffentlichung.
 4. **Konfliktstrategie** wie in Abschnitt 6.1.
@@ -1035,20 +1048,20 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
    - Korrektur als neue Veröffentlichung ohne neue Runde,
    - Original bleibt.
 7. **Lehrer-Vorschau des Schülerhefts** aus `public_snapshot`, noch keine neue Schüler-App.
-8. **Die Kartenpräferenz ist kein Veröffentlichungsfilter.** Nach der derzeitigen D-11-Lesung liest der Stundenabschluss weder `teaching_card.tasks_enabled` noch eine Sichtbarkeitsregel. Ob eine Aufgabe veröffentlicht wird, entscheiden ausschließlich D-10, D-25, D-31, ihre Privatheit und ihre Kartenzuordnung. Eine im UI ausgeblendete Aufgabe kann daher bei einem Stundenabschluss veröffentlicht werden, wenn sie nach den fachlichen Regeln aktiv und schülersichtbar ist; umgekehrt veröffentlicht das Einschalten der Einstellung nichts. Die Einstellung ist weder Filter noch Freigabe. Ob diese derzeitige D-11-Lesung für reine Notizkarten gewünscht ist, bleibt `O-15`; bis zur Entscheidung darf keine Implementierung stillschweigend eine neue Phasenregel einführen.
+8. **Die Kartenpräferenz steuert die Fortschreibung, ist aber kein Vertraulichkeitsfilter.** Der Stundenabschluss prüft an zentraler Stelle `taskGuidanceActive(studentId, cardId)`. Ist sie **false**, entstehen keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; der Abschluss der tatsächlichen Stunde und die Notizhistorie bleiben möglich. Es gibt keine zusätzliche Warnung oder Bestätigung. Vorhandene Aufgaben, echte Status (soweit keine ausdrückliche Statusänderung nach D-31), Veröffentlichungen, Rückmeldungen, Häkchen, Verläufe und Archive bleiben unverändert; Aufgaben werden nicht automatisch pausiert. Ausdrücklich vorgenommene oder vorgemerkte Statusänderungen bleiben echte Statusänderungen nach D-31, werden auch bei ruhender Führung wirksam und sind keine automatische Pausierung. Eine im UI ausgeblendete Aufgabe wird bei Karte Aus und nicht gekoppeltem Schüler also nicht heimlich fortgeschrieben; umgekehrt veröffentlicht das Einschalten der Einstellung nichts. Die Einstellung ist weder Vertraulichkeitsfilter noch Ersatz für D-10, D-25 oder D-31. Bei gekoppelten Schülern bleibt die Fortschreibung aktiv, auch wenn der gespeicherte Kartenwert Aus ist. Bei Gruppenkarten gilt die Prüfung je Mitglied (`O-16`/`O-16a`).
 
 #### Was danach getestet und ausprobiert werden kann
 
 - Stunde abschließen; normale Veröffentlichung, Runden und Historie entstehen.
 - Zweiter Abschluss derselben Stunde: keine zweite Veröffentlichung und keine zweite Runde.
 - Pausierte Aufgabe: keine neue Runde; wieder aufgenommene: neue Runde.
-- Gruppe mit Abwesenheit: alle aktiven Mitglieder erhalten ihre Veröffentlichung und Runden.
+- Gruppe mit Abwesenheit: alle aktiven Mitglieder mit aktiver Aufgabenführung erhalten ihre Veröffentlichung und Runden; ruhende Mitglieder erhalten keine.
 - Private Aufgabe/Punkt: nicht im öffentlichen Snapshot.
 - Korrektur: Original bleibt, keine neue Runde.
 - Zwei Geräte offline: Konflikt statt stiller Überschreibung (im Test mit zwei Stores).
 - Schülerheft-Vorschau zeigt nur `public_snapshot`.
 - Migration mit alten Aufgaben erzeugt keine automatische Veröffentlichung; erst der nächste echte Abschluss veröffentlicht.
-- D-36: Eine im UI ausgeblendete Aufgabe wird bei einem Stundenabschluss nach denselben fachlichen Regeln behandelt wie eine sichtbare; das Einschalten der Einstellung veröffentlicht sie nicht; das Koppeln eines Schülers veröffentlicht sie nicht und startet keine Übephase. Maßgeblich sind D-10, D-25, D-31, Privatheit und Kartenzuordnung. Die abweichende Behandlung reiner Notizkarten bleibt `O-15`.
+- D-36: Karte Aus und nicht gekoppelt: Stundenabschluss ohne neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; Notizen/Verlauf bleiben; keine automatische Pausierung; bestehende Aufgaben, Status, Rückmeldungen und Historie unverändert. Wiederholtes Abschließen erzeugt keine doppelte Phase. Wieder auf Ein: keine rückwirkende Phase; erst der nächste ausdrückliche Abschluss kann bei aktiven Aufgaben eine Phase erzeugen. Kopplung hält die Fortschreibung aktiv, auch bei Kartenwert Aus; Koppeln allein erzeugt keine Phase. Gruppenprüfung je Mitglied.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
 
@@ -1109,7 +1122,7 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
    - alte App kann nicht mehr auf das neue Heft zugreifen.
 4. **Alte Feedback-Dateien werden ignoriert.** Keine Übernahme in neue Runden.
 5. **Mindestversion:** neue Schüler-App mit Format 2. Koordiniertes Update der Testgeräte.
-6. **D-36 beim Kopplungswechsel:** Eine neue Kopplung schaltet nur die abgeleitete Aufgabenverfügbarkeit ein. Sie darf keine Veröffentlichung erzeugen, keine bestehende Aufgabe neu veröffentlichen und keine Übephase starten. Ein bei der Kopplung geschriebenes Heft enthält ausschließlich den letzten bereits veröffentlichten Stand; ohne solchen Stand bleibt es aufgabenfrei. Die erste neue Runde entsteht erst durch den nächsten ausdrücklichen Stundenabschluss.
+6. **D-36 beim Kopplungswechsel:** Eine neue Kopplung schaltet die abgeleitete Aufgabenverfügbarkeit und Aufgabenführung ein. Sie darf keine Veröffentlichung erzeugen, keine bestehende Aufgabe neu veröffentlichen und keine Übephase starten. Ein bei der Kopplung geschriebenes Heft enthält ausschließlich den letzten bereits veröffentlichten Stand; ohne solchen Stand bleibt es aufgabenfrei. Die erste neue Runde entsteht erst durch den nächsten ausdrücklichen Stundenabschluss. Bei gespeichertem Kartenwert Aus bleibt die Aufgabenführung für den gekoppelten Schüler aktiv; der Kartenwert wird nicht überschrieben. Nach sicherer Entkopplung ruht sie bei Karte Aus.
 
 #### Was danach getestet und ausprobiert werden kann
 
@@ -1119,7 +1132,9 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
 - Keine privaten Inhalte im Heft.
 - Rückmeldung wird der richtigen Veröffentlichung zugeordnet.
 - Fehlerfall: altes Feedback wird nicht übernommen.
-- Ein zuvor nicht gekoppelter Schüler mit noch unveröffentlichter Aufgabe wird gekoppelt; die Aufgabenoberfläche erscheint, aber die Aufgabe bleibt unveröffentlicht und ohne neue Übephase, bis ein ausdrücklicher Stundenabschluss erfolgt. Die Einstellung „Aufgaben verwenden“ ist dabei kein Veröffentlichungsfilter.
+- Ein zuvor nicht gekoppelter Schüler mit noch unveröffentlichter Aufgabe wird gekoppelt; Aufgabenoberfläche und Aufgabenführung werden aktiv, aber die Aufgabe bleibt unveröffentlicht und ohne neue Übephase, bis ein ausdrücklicher Stundenabschluss erfolgt. Die Einstellung „Aufgaben verwenden“ ist dabei kein Vertraulichkeitsfilter.
+- Gekoppelter Schüler bei gespeichertem Kartenwert Aus: Der nächste ausdrückliche Stundenabschluss darf aktive Aufgaben normal fortschreiben; die Kopplung allein erzeugt keine Phase. Nach sicherer Entkopplung setzt Karte Aus die Aufgabenführung aus.
+- Gruppenkarte mit gemischter Kopplung: gekoppelte Mitglieder werden normal fortgeschrieben, nicht gekoppelte Mitglieder erhalten bei Karte Aus keine neue Aufgabenrunde; individuelle Rückmeldungen bleiben getrennt (`O-16a`).
 - Ein bereits veröffentlichter Stand eines gekoppelten Beta-Schülers wird **nicht automatisch** durch eine Cutover-Veröffentlichung erhalten. Die Aufgaben bleiben im Arbeitsstand und im internen Archiv; die erste neue Veröffentlichung entsteht erst beim nächsten ausdrücklichen Stundenabschluss. Ein optionaler manueller Cutover ist nur mit nachweislich vorhandenem letzten Heft zulässig.
 
 #### Welche bisherigen Funktionen unverändert bleiben müssen
@@ -1301,19 +1316,20 @@ Das ist der kleinste Schritt mit dem größten unmittelbaren Schutz für die his
 | Migration | V9–V12, Qupil-1.x-Langzeitfixture, Qupil-2-Beta-Fixture, Messy-Daten, Idempotenz |
 | Karten/Stunden | Verbinden/Trennen, Datumskorrektur, zwei Stunden am selben Tag |
 | Aufgaben/Punkte | Identität, Reihenfolge, Häkchen, Pause, Gruppe, Varianten, Privatheit |
-| Veröffentlichung | `normal` erzeugt Runden; `correction`/`cutover` nicht; Wiederholung, Gruppe/Abwesenheit, Konflikt |
+| Veröffentlichung | `normal` erzeugt Runden nur bei aktiver Aufgabenführung; `correction`/`cutover` nicht; Wiederholung, Gruppe/Abwesenheit, Konflikt |
 | Privatsphäre | `public_snapshot` ohne private Inhalte, `internal_snapshot` vollständig, keine fremden Schüler; Standard-PDF ohne Kontakt-/Eltern-/freie Notizfelder |
 | Schüler-App | Format 2, Karten, Punkte, Rückmeldung, altes Feedback wird ignoriert |
 | PDF | Standard/Privat, Kennzeichnung, Dateiname, D-34/D-35-Hinweis, alte Archive, atomare Archivablage; Privat-PDF gefiltert, keine fremden Schüler/Kopplungsgeheimnisse |
 | Archivkonsistenz | Zwei-Geräte-Test: Standard- und Internfassung nach Sync nachweislich derselbe Archivstand; bei Unklarheit kein Vollständig-Status und keine Löschung |
-| Einstellung „Aufgaben verwenden“ | Kartenwert standardmäßig Ein; Aus bei nicht gekoppeltem Schüler mit vorhandenen Aufgaben; zwei Karten desselben Schülers unabhängig; gemischt arbeitende Lehrkraft; gekoppelter Vorrang ohne Überschreiben des Kartenwerts; ausstehende Entkopplung; gesperrte Ein-Anzeige; neue Kopplung ohne Veröffentlichung/Phase; Daten-, Notiz-, Archiv- und PDF-Unverändertheit; Verbinden/Trennen und Gruppenanzeige nur nach O-14/O-16 |
+| Einstellung „Aufgaben verwenden“ | Kartenwert standardmäßig Ein; Aus bei nicht gekoppeltem Schüler mit vorhandenen Aufgaben; zwei Karten desselben Schülers unabhängig; gemischt arbeitende Lehrkraft; gekoppelter Vorrang ohne Überschreiben des Kartenwerts; ausstehende Entkopplung; gesperrte Ein-Anzeige; neue Kopplung ohne Veröffentlichung/Phase; Daten-, Notiz-, Archiv- und PDF-Unverändertheit; Verbinden/Trennen und Gruppenanzeige nur nach O-14/O-16/O-16a |
+| Aufgabenführung (O-15) | Karte Aus/nicht gekoppelt: Abschluss erzeugt keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; keine automatische Pausierung; Status/Historie unverändert; Wiedereinschalten ohne rückwirkende Phase; nächster Abschluss setzt fort; gekoppelt bei Karte Aus: Fortschreibung aktiv; Koppeln allein ohne Phase; sichere Entkopplung setzt bei Karte Aus aus; Gruppenmitglieder getrennt; keine doppelte Phase durch Wiederholung/Sync/Wiederöffnung |
 | Synchronisationssperre – Benutzerführung | Alltagssprache, konkrete sichere Handlungen, technische Hilfe getrennt, keine `ReplaceLocal`/`StartOver`/Löschaktionen, zurückgehaltene Änderungen und Status nach Neustart erhalten, sichere Hilfe ohne einfaches App-Update, normale Feldkonflikte weiterhin Last Writer Wins |
 | Bestand | Notizen, Planung, Werke, Erinnerungen, Vorspiele, Kopplung, Kartemenüs |
 | Fehler/Wiederholung | fehlende Tabellen, unlesbare Daten, Orphans, gleiche Namen, defektes JSON, Schreibfehler, Migrationsabbruch, doppelte Migration/Archivierung |
 | Sicherung | V8/V9/V10/V11/V12-Sicherung, Integritätsprüfung, Wiederherstellung in separatem Profil |
 | Belastung | 1.000 Schüler, 100.000 Notizen, Werke, Aufgaben, Planungen, Zuordnungen, Archive; vollständige Schlüsselmengen/Hashes und gezielte Inhalts-/Zuordnungsprüfungen, nicht nur Stichproben/Zahlen |
 
-Die vollständige 18-Fall-Matrix für die kartenbezogene Einstellung steht in `docs/testing.md` im Abschnitt „Planned: `Aufgaben verwenden` per teaching card (D-36)“. Sie ist Planung, kein bereits bestandener Test; die Fälle 6, 7, 13, 15 und 18 verweisen ausdrücklich auf `O-14` bis `O-17`.
+Die vollständige 24-Fall-Matrix für die kartenbezogene Einstellung steht in `docs/testing.md` im Abschnitt „Planned: `Aufgaben verwenden` per teaching card (D-36)“. Sie ist Planung, kein bereits bestandener Test; die Fälle 6, 7, 13, 19 und 22 verweisen ausdrücklich auf `O-14`, `O-16`/`O-16a` und `O-17`; `O-15` ist entschieden und in den Fällen 9, 12, 15, 16, 21, 23 und 24 abgedeckt.
 
 ### 10.2 Manuelle Tests
 
@@ -1323,7 +1339,7 @@ Die vollständige 18-Fall-Matrix für die kartenbezogene Einstellung steht in `d
 - **Testweg B:** einen Schüler mit importierten Qupil-1.x-Daten und späteren Qupil-2-Daten öffnen; beide Bestände im Archiv prüfen.
 - **Altarchive:** alte Qupil-1.x-/Qupil-2.0-Archive separat öffnen; keine automatische Namenszuordnung; Warnhinweis prüfen.
 - **Schüler-App:** ein iPhone, ein Android-Gerät, ein Testschüler, echte Nextcloud.
-- **Aufgaben verwenden:** Auf Desktop und Mobilgerät bei einem nicht gekoppelten Schüler mit vorhandenen Aufgaben die Karte Ein/Aus schalten; Sichtbarkeit, unveränderte Daten, Verlauf und Archiv vergleichen. Zwei Karten desselben Schülers mit unterschiedlichen Werten prüfen. Bei einem gekoppelten Schüler prüfen, dass die Aufgabenoberfläche bleibt und der wirksame Schalter Ein/gesperrt mit Hinweis zeigt. Ausstehende Entkopplung prüfen.
+- **Aufgaben verwenden:** Auf Desktop und Mobilgerät bei einem nicht gekoppelten Schüler mit vorhandenen Aufgaben die Karte Ein/Aus schalten; Sichtbarkeit, unveränderte Daten, Verlauf und Archiv vergleichen. Bei Karte Aus einen Stundenabschluss ausführen: keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde; Notizen/Verlauf bleiben; keine automatische Pausierung; ohne ausdrückliche Statusänderung bleiben Status und Historie unverändert. Wieder auf Ein: keine rückwirkende Phase; erst der nächste ausdrückliche Abschluss setzt bei aktiven Aufgaben fort. Zwei Karten desselben Schülers mit unterschiedlichen Werten prüfen. Bei einem gekoppelten Schüler prüfen, dass Aufgabenoberfläche und Fortschreibung aktiv bleiben und der wirksame Schalter Ein/gesperrt mit Hinweis zeigt. Ausstehende Entkopplung prüfen; nach sicherer Entkopplung muss Karte Aus die Fortschreibung aussetzen. Gruppenkarte mit gemischter Kopplung prüfen.
 - **Löschen:** Cloud abschalten, Löschung versuchen, Zustand prüfen, Verbindung wiederherstellen.
 - **PDF:** Standard und Privat auf Desktop, Android, iOS öffnen/teilen/drucken; Standardhinweis und fehlende interne Inhalte prüfen.
 - **Altgeräte:** Ein altes Lehrer-Gerät darf nach der Umstellung nicht mehr synchronisieren; die Sync-Sperre ist vorher technisch umzusetzen und zu testen, nicht nur zu dokumentieren.
@@ -1336,6 +1352,7 @@ Die vollständige 18-Fall-Matrix für die kartenbezogene Einstellung steht in `d
 - Für die automatische Cutover-Regel ein Rotfall: offene Aufgabe eines gekoppelten Beta-Schülers ohne nachweislich veröffentlichten Stand → Migration darf keine Publikation/Runde erzeugen.
 - Für alte Archive ein Rotfall: gleicher Name bei zwei Schülern und ein Altarchiv → keine automatische Zuordnung; Altarchiv bleibt separat lesbar.
 - Für die kartenbezogene D-36 zuerst die historische Probierstand-Regel als Rotfall sichern: Ein nicht gekoppelter Schüler mit einer laufenden oder pausierten Aufgabe bleibt dort bei „Aus“ sichtbar. Mit der neuen Regel muss dieselbe Situation auf einer Karte Aus ausgeblendet sein, ohne dass sich Aufgaben-, Verlaufs- oder Archivdaten ändern. Der Test prüft IDs, Zustände, Rückmeldungen, Verlauf und Archivinhalt vor/nach dem Umschalten sowie die Unabhängigkeit einer zweiten Karte.
+- Für die ruhende Aufgabenführung einen zweiten Rotfall sichern: Mit dem alten/naiven Abschluss entsteht bei Karte Aus und nicht gekoppeltem Schüler eine neue Aufgabenphase. Mit der neuen Regel darf der Abschluss keine neue Aufgabenveröffentlichung, Übephase oder Rückmeldungsrunde erzeugen, während Notizen/Verlauf und alle echten Aufgabenstatus unverändert bleiben. Danach Wiedereinschalten: keine rückwirkende Phase, nächster Abschluss setzt fort.
 - Für Migrationen: Fixture mit altem Schema; der Test prüft die neue Migration. Ein „roter Test gegen alten Code“ ist hier nicht sinnvoll, weil die neue Struktur dort fehlt. Das wird im Bericht begründet.
 - Keine Tests abschwächen, nur um grün zu werden.
 
@@ -1370,9 +1387,10 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 | E-12 | Bereichsfelder Lehrkraft/Fach | Zunächst ein Bereich pro Unterricht; Felder später |
 | E-13 | Blockweise private Notizen | Erst ganze Notiz; Blockmarker später |
 | E-14 | Alte `task`-Tabelle | Dauerhaft als Altbestand behalten, nicht löschen |
-| E-15 | Speicherung von „Aufgaben verwenden“ | Synchronisierte Eigenschaft `teaching_card.tasks_enabled` in Schema V10; Standard Ein; allgemeine Voreinstellung nur als Startwert neuer Karten; keine Schülertabelle, keine Stundenzeile; Migrationsstartwert nach `O-17` |
-| E-16 | Aufgabenverfügbarkeit | Eine Regel `card.tasksEnabled || isCoupled(studentId)` je (Schüler, Karte); gekoppelte Schüler zwingend verfügbar; ausstehende Entkopplung zählt als gekoppelt; gespeicherter Kartenwert bleibt unverändert; keine schülerspezifische Übersteuerung; Verbinden/Trennen `O-14`, Gruppenanzeige `O-16` |
-| E-17 | Auswirkung auf Publikation/Archiv | Keine Auswirkung auf vorhandene Veröffentlichungs-, Rückmeldungs-, Archiv- oder PDF-Daten; die Einstellung ist kein Filter. Ob der Stundenabschluss den Kartenwert künftig berücksichtigt, bleibt `O-15` |
+| E-15 | Speicherung von „Aufgaben verwenden“ | Synchronisierte Eigenschaft `teaching_card.tasks_enabled` in Schema V10; Standard Ein; allgemeine Voreinstellung nur als Startwert neuer Karten; keine Schülertabelle, keine Stundenzeile, kein zusätzliches Pausierungskennzeichen; Migrationsstartwert nach `O-17` |
+| E-16 | Aufgabenverfügbarkeit | `tasksAvailable(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)`; gekoppelte Schüler zwingend verfügbar; ausstehende Entkopplung zählt als gekoppelt; gespeicherter Kartenwert bleibt unverändert; keine schülerspezifische Übersteuerung; Verbinden/Trennen `O-14`, Gruppenanzeige `O-16` |
+| E-17 | Auswirkung auf Publikation/Archiv | `taskGuidanceActive` steuert neue Aufgabenveröffentlichung, Übephase und Rückmeldungsrunde; bei `false` entstehen keine. Vorhandene Veröffentlichungs-, Rückmeldungs-, Archiv- oder PDF-Daten bleiben unverändert; die Einstellung ist kein Vertraulichkeitsfilter. |
+| E-18 | Fortschreibung der Aufgabenführung | `taskGuidanceActive(studentId, cardId) = card.tasksEnabled || isCoupled(studentId)`; getrennte Funktion und Aufrufstelle von `tasksAvailable`, derzeit gleicher Wahrheitswert; bei `false` ruht die Fortschreibung, ohne Aufgabenstatus zu ändern oder Phasen nachzuholen; keine zusätzliche gespeicherte Pausierung. |
 
 ---
 
@@ -1392,7 +1410,7 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 
 ## 13. Empfohlener nächster Schritt
 
-1. **Diesen Architekturentwurf freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-17.
+1. **Diesen Architekturentwurf freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-18.
 2. **V8-Sicherung vorbereiten:** Datenbank inklusive WAL/SHM und vorhandener Qupil-1.x-Backups vollständig sichern; `PRAGMA integrity_check`; Wiederherstellung in einem separaten Profil testen.
 3. **Schema V9 / Schritt 1a auf einer isolierten Datenbankkopie erproben:** Standard- und Internarchiv dort erzeugen, zurücklesen und inhaltlich gegen die Quelldaten prüfen.
 4. **Sync-Sperre für ältere Lehrergeräte umsetzen und testen.** Ohne diese Sperre keine echte V9-Migration.
@@ -1404,7 +1422,7 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
    - Löschablauf bricht bei Fehlern ab,
    - interne Fassung nachweislich gespeichert.
 8. Erst wenn 1a/1b abgenommen sind, **V10 / Schritt 2** beginnen.
-9. In **Schritt 2** die kartenbezogene Speicherung und Migration abnehmen; in **Schritt 3** die Einstellung mit der neuen Aufgabenoberfläche abnehmen: nicht gekoppelt/Aus blendet vollständig aus, gekoppelt bleibt zwingend verfügbar, ausstehende Entkopplung bleibt sichtbar; zwei Karten desselben Schülers bleiben unabhängig; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase. Die Einstellung ist kein Veröffentlichungsfilter.
+9. In **Schritt 2** die kartenbezogene Speicherung und Migration abnehmen; in **Schritt 3** die Einstellung mit der neuen Aufgabenoberfläche abnehmen; den sichtbaren produktiven Schalter aber erst nach **Schritt 4** freigeben. Abnahme: nicht gekoppelt/Aus blendet vollständig aus und setzt die Aufgabenführung aus; gekoppelt bleibt zwingend verfügbar und wird fortgeschrieben; ausstehende Entkopplung bleibt sichtbar; zwei Karten desselben Schülers bleiben unabhängig; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase; Wiedereinschalten holt keine Phase nach. Die Einstellung ist kein Vertraulichkeitsfilter.
 10. Vor jeder weiteren echten Schema-Migration: Sicherung, Trockenlauf, koordiniertes Update aller drei Lehrergeräte.
 11. Vor der produktiven Aktivierung von `Qupil-Sync2` die Benutzerführung bei Synchronisationssperren gemäß der verbindlichen Querschnittsanforderung in §8 einschließlich automatisierter und manueller Tests abnehmen. Ohne diese Abnahme keine Aktivierung.
 
