@@ -11,9 +11,9 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 
 ## Aufgaben, Stunde, Verlauf – aktuelle Quellen
 
-- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 06.12.2026, Entscheidungen D-01 bis D-36, D-22 teilweise durch D-36 ersetzt, F-01 durch D-35 entschieden)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
-- [Qupil 2 – Technischer Bestand „Aufgaben, Stunde, Verlauf“ (nicht normativ; geprüft 05.12.2026, gezielte Ergänzungen 06.12.2026 einschließlich D-36, `test/feedback-assignment`, `ca6355a`)](themen/qupil-aufgaben-stunde-verlauf-bestand-technik.md)
-- [Qupil 2 – Technischer Architekturentwurf „Aufgaben, Stunde, Verlauf“ (Entwurf, nicht normativ, Stand 06.12.2026; keine Implementierungsfreigabe)](themen/qupil-aufgaben-stunde-verlauf-architektur.md)
+- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 08.12.2026, Entscheidungen D-01 bis D-36, D-36 kartenbezogen mit Kopplungsvorrang, D-22 präzisiert, F-01 durch D-35 entschieden, offene Detailfragen O-14 bis O-17)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
+- [Qupil 2 – Technischer Bestand „Aufgaben, Stunde, Verlauf“ (nicht normativ; faktischer V8-Ist-Zustand, geprüft 05.12.2026, gezielte Ergänzungen 06.12.2026, `test/feedback-assignment`, `ca6355a`; die kartenbezogene D-36 ist Planung, nicht Ist)](themen/qupil-aufgaben-stunde-verlauf-bestand-technik.md)
+- [Qupil 2 – Technischer Architekturentwurf „Aufgaben, Stunde, Verlauf“ (Entwurf, nicht normativ, Stand 08.12.2026; kartenbezogene D-36, V10-Feld `teaching_card.tasks_enabled`, keine Implementierungsfreigabe)](themen/qupil-aufgaben-stunde-verlauf-architektur.md)
 
 ### Prüfnachweis
 

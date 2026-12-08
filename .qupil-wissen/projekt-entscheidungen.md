@@ -2,7 +2,7 @@
 
 Auswahl aus `gedaechtnis/areas-qupil.md`, Sicherungsstand 25.11.2026. Die Angaben sind historisch, nicht als neue Aufträge zu verstehen. Persönliche Angaben, administrative Informationen und alte Auslieferungsfreigaben sind nicht übernommen. Die Entscheidung über die vollständige Umsetzung des Probierstands bleibt offen. Aktuelle Anweisungen in `AGENTS.md` haben Vorrang.
 
-**Aktueller Hinweis (06.12.2026):** Die verbindliche Einstellung „Aufgaben verwenden“ steht als **D-36** im Gesamtkonzept `themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`. D-36 ersetzt ausschließlich den früheren Ausschluss eines solchen Schalters in D-22. Die historischen Einträge dieser Datei bleiben unverändert und sind keine zweite aktuelle Norm.
+**Aktueller Hinweis (08.12.2026):** Die verbindliche Einstellung „Aufgaben verwenden“ steht als **D-36** im Gesamtkonzept `themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`. Sie wird je Unterrichtskarte geführt; für gekoppelte Schüler bleibt das Aufgabenmodul unabhängig vom Kartenwert verfügbar. D-36 ersetzt die frühere globale Fassung und den Schalter-Ausschluss in D-22. Die historischen Einträge dieser Datei bleiben unverändert und sind keine zweite aktuelle Norm.
 
 - [stated] Arbeitet an einer neuen Version von Qupil (bisher 1.4.1, Qt/C++ mit QWidgets, nur Desktop Win/Linux/macOS)
 - [stated] Neue Version soll zusätzlich auf iOS (iPad, iPhone) und Android laufen; Desktop-Versionen für Win, Linux, macOS sollen bleiben
