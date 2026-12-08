@@ -580,6 +580,60 @@ Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-
 - **Sichere Hilfe auch ohne einfaches App-Update:** Wenn ein Update eines Geräts nicht genügt oder nicht möglich ist, bleibt die Synchronisation kontrolliert angehalten. Die Oberfläche bietet dann sichere Eskalation an: lokale Daten sichern oder exportieren, technische Angaben für den Support bereitstellen, die Änderungen für eine gesonderte Prüfung aufbewahren. Es gibt keinen gefährlichen „Reparatur“-Weg, der Daten zusammenführt, ersetzt oder löscht.
 - **Tests sind Freigabevoraussetzung:** Automatisierte und manuelle Tests prüfen verständliche Texte, sichere Handlungsoptionen, das Fehlen destruktiver Aktionen, den Erhalt und Status zurückgehaltener Änderungen nach Neustart, die Hilfeansicht sowie das Verhalten, wenn ein einfaches Update nicht ausreicht. Normale Feldkonflikte müssen weiterhin automatisch nach Last Writer Wins gelöst werden.
 
+### Schritt 2d – Harte Sync-Sperre für den Übergang zu Qupil-Sync2 (Konzept, nicht aktiviert)
+
+**Status: Sicherheitsanalyse und technisches Zielbild. Keine produktive Sync-Änderung, keine Cutover-Aktivierung.**
+
+#### Befund
+
+- `FolderSync` schreibt verschlüsselt nach `Qupil/` (Nextcloud/WebDAV): `key.json`, `devices/<device>.bin`, `changes/<origin>/…`; die aktive Übertragung ist Sync-Format 2. Jedes Gerät schreibt nur seinen eigenen Änderungsordner.
+- `WifiSession` spricht Protokollversion 2; die neue App prüft die Version im Klartext-Greeting und kann eine Verbindung ablehnen, bevor Änderungen ausgetauscht werden.
+- `Store::applyRemote()` protokolliert empfangene Änderungen, wendet sie nach Last Writer Wins an und reicht sie weiter. Im geschützten V9-Testpfad bleibt die Schema-Herkunft erhalten (`change_log.schema`, unbekannt = `-1`).
+- Gerätedateien und WLAN-`Peer` nennen `app`, `schema` und `format`. Das sind **Anzeige- und Warninformationen**, keine harte Sperre. Ein unveränderter alter Client ignoriert neue Prüfungen und kann weiterhin in den bisherigen Ordner schreiben.
+- `FolderSync::Status::Outdated` greift erst, wenn ein neueres Dateiformat gelesen wird. Eine alte App liest den neuen Bereich gar nicht. Deshalb kann die neue App einen alten Client nicht durch eine eigene Versionsprüfung stoppen.
+
+#### Zielarchitektur
+
+1. **Getrennte Sync-Bereiche statt gemeinsamer Ordner.** Der bisherige Bereich `Qupil/` bleibt V8/Format 2 und kann von alten Clients weiter beschrieben werden. Der V9-Bereich `Qupil-Sync2/` ist ein neuer, getrennter Bereich mit eigener Sync-Passphrase und Format 3. Für eine echte harte Grenze liegt er in einer **separaten Nextcloud-Freigabe bzw. einem separaten Konto mit eigenen Zugangsdaten**, die nur auf aktualisierten Geräten eingerichtet werden. Ein reiner Unterordner im selben Konto ist schwächer, weil die alten Zugangsdaten weiterreichen; er schützt nur gegen den unveränderten alten Client, der seinen konfigurierten `Qupil/`-Pfad weiterverwendet.
+2. **Neue App liest den alten Bereich nach dem Cutover nicht mehr.** Kein automatischer Fallback, kein stilles Zusammenführen von `Qupil/` in V9. Der alte Bereich bleibt als Archiv und für die manuelle Rettung erhalten. Damit kann ein altes Gerät höchstens den alten Bestand verändern, nicht den V9-Bestand.
+3. **Atomarer Cutover-Manifest.** Im neuen Bereich liegt ein `cutover.json` mit Generation, Status (`prepared`/`committed`), Koordinator-Gerät, erlaubten Geräte-IDs, Schema 9 und Format 3. Der erste Koordinator erzeugt es mit einer atomaren WebDAV-Bedingung (z. B. „nur anlegen, wenn nicht vorhanden“); ein zweites Gerät sieht den Zustand und tritt bei oder bricht ab. `prepared` aktiviert noch nichts; erst der atomare Wechsel zu `committed` erlaubt Schreibzugriffe im neuen Bereich. Ein Abbruch oder eine Unterbrechung lässt den alten Bereich und die lokale Datenbank unverändert.
+4. **Freigabe- und Berechtigungsschritte.** Jedes der drei Lehrergeräte muss vor dem Cutover V8 vollständig mit dem alten Bereich synchronisiert, gesichert und aktualisiert sein und den Schritt ausdrücklich bestätigen. Die neue Sync-Passphrase und der neue Bereich werden nur auf diesen Geräten eingerichtet. Nach erfolgreichem Cutover wird die alte Freigabe archiviert oder die alten Zugangsdaten werden entzogen; neue Geräte erhalten nur den neuen Bereich.
+5. **Lokale Änderungen gehen nicht verloren.** Vor dem Cutover werden noch nicht übertragene Änderungen in den alten Bereich hochgeladen oder exportiert. Nach der lokalen V9-Migration werden sie mit ihrer Herkunft in den neuen Bereich übernommen; unbekannte Herkunft bleibt `-1`. Ein Abbruch vor dem Commit lässt lokale Datenbank und alten Bereich unverändert. Es gibt kein automatisches Verwerfen und kein Überschreiben.
+6. **WLAN-Hartriegel.** Die neue App akzeptiert nach dem Cutover nur die neue Protokollversion und ein V9-taugliches Gegenüber; Protokoll 2 wird vor Authentifizierung und vor jedem `applyRemote()` abgelehnt. Ein alter Client kann eine neue App nicht zu Protokoll 2 zwingen; er kann nur mit anderen alten Clients kommunizieren. Die Versionsanzeige allein bleibt Komfort, nicht Sperre.
+7. **Wiederherstellung und Neuinstallation.** Ein aus einer älteren Sicherung wiederhergestelltes V8-Gerät oder eine alte Geräte-ID wird nicht automatisch in den neuen Bereich aufgenommen. Es braucht eine bewusste Wiederaufnahme mit neuer Geräte-ID, Abgleich und Freigabe; der alte Bereich bleibt dabei unangetastet.
+8. **Keine zwei Cutover.** Der Manifest-Status und die atomare Erzeugung verhindern zwei konkurrierende neue Bereiche. Ein unterbrochener Cutover wird über `prepared` erkannt, kann wiederaufgenommen oder verworfen werden; vor `committed` schreibt kein neuer Client in den neuen Bereich.
+
+#### Gefahrenfälle und Schutzwirkung
+
+| Fall | Was ein altes Gerät noch kann | Schutz des V9-Bestands | Lokale, noch nicht übertragene Änderungen | Sicherer Abbruch | Synthetischer Nachweis |
+|---|---|---|---|---|---|
+| Gerät war beim Update ausgeschaltet | Schreibt später in `Qupil/` (Format 2) oder sendet WLAN-Protokoll 2 | Neue App liest `Qupil/` nicht mehr; getrennte Freigabe/Zugangsdaten; WLAN-Protokoll 2 wird abgelehnt | Bleiben im alten Gerät bzw. im alten Bereich erhalten; keine automatische Löschung | Cutover kann ohne dieses Gerät abgeschlossen werden; spätere Aufnahme nur über expliziten Abgleich | `MemoryFolder`: alter Schreiber schreibt alten Root nach Cutover; V9-Snapshot bleibt unverändert |
+| Altes Gerät synchronisiert Tage später | Schreibt alte Änderungen in `Qupil/`; kann neuen Bereich nicht erreichen | Neue App ignoriert den alten Bereich; V9 wird nicht verändert | Bleiben im alten Bereich und auf dem Gerät; manuell exportierbar | Kein automatischer Merge; alter Bereich bleibt als Archiv | Alter Root-Schreibvorgang nach Cutover, neuer Client liest nur neuen Root |
+| Wiederherstellung aus älterer Sicherung | Alt-App schreibt alten Bereich; neue App mit V8-Sicherung | V8/Format 2 wird nicht automatisch in V9 aufgenommen; alte Geräte-ID wird erkannt; neuer Bereich bleibt unangetastet | Sicherung und lokale Änderungen bleiben erhalten; Wiederaufnahme nur nach Abgleich | Neuer Bereich bleibt gesperrt, bis Geräte-ID und Datenstand freigegeben sind | V8-Fixture wiederherstellen, Beitritt versuchen, Schreibversuche auf V9 ablehnen |
+| Alte App schreibt weiter in bisherigen Nextcloud-Ordner | Vollzugriff auf den alten Bereich | Neuer Bereich hat eigene Freigabe/Zugangsdaten; neue App liest den alten Bereich nicht; alte Änderungen erreichen V9 nicht | Bleiben im alten Bereich; kein Verlust, aber kein automatischer V9-Merge | Alter Bereich bleibt lesbar/archiviert; neue App startet nicht aus ihm | Zwei `MemoryFolder`-Bereiche; alter Schreiber schreibt nur alten Root |
+| Cutover wird mittendrin unterbrochen | Alt-App kann weiter alten Bereich schreiben | Manifest bleibt `prepared`; neue App schreibt nicht in den neuen Bereich; lokale Migration ist transaktional | Lokale Datenbank und alter Bereich bleiben unverändert | `prepared` verwerfen oder wiederaufnehmen; `committed` nur atomar | Fehler nach `prepared` injizieren; kein V9-Schreibzugriff, Retry idempotent |
+| Gerät hat lokal noch nicht übertragene Änderungen | Änderungen liegen lokal oder im alten Bereich | Vor Cutover Upload/Export; nach Migration Übernahme mit Schema-Herkunft; V8-Historie bleibt `-1` | Werden nicht verworfen; bleiben bis zur bewussten Übernahme lesbar | Abbruch vor Commit lässt lokale DB und alten Bereich unverändert | `Store`-Test: lokale V8/V9-Änderungen, Cutover-Abbruch, erneutes Lesen unverändert |
+| Zwei Geräte starten Cutover gleichzeitig | Beide könnten neuen Bereich anlegen wollen | Atomares Manifest; genau ein Koordinator; zweites Gerät tritt bei oder bricht ab | Keine Änderung an lokalen Daten durch den Verlierer | Verlierer schreibt nichts; nach Statusklärung erneut versuchen | Zwei parallele `create`-Versuche auf `MemoryFolder`: genau ein Gewinner |
+| Alte App sendet über WLAN | Sendet Protokoll 2 an neue App oder alten Peer | Neue App prüft Protokollversion vor Authentifizierung/Änderungen und lehnt ab; alter Client kann neues Protokoll nicht vortäuschen | Bleiben lokal; kein `applyRemote()` | Verbindung wird geschlossen; kein neuer Bereichszustand | `FrameChannel` mit v2-Hello: `Outdated`, keine Änderung; neuer Client gegen alten Server ebenfalls `Outdated` |
+
+#### Teststrategie (synthetisch, noch nicht implementiert)
+
+- `MemoryFolder` mit zwei getrennten Wurzelbereichen: alter Client schreibt nur den alten Root, neuer Client liest/schreibt nur den neuen Root; V9-Änderungsprotokoll, Schema-Herkunft und Felduhren bleiben unverändert.
+- Manifest-Rennen und Abbruch mit kontrollierten Fehlern zwischen `prepared` und `committed`; Wiederholung muss idempotent sein.
+- `FrameChannel` mit Protokoll-2- und Protokoll-3-Greetings in beiden Richtungen; Ablehnung vor jedem Datenaustausch.
+- `Store`-Tests für lokale, empfangene und weitergeleitete Änderungen mit `schema=9` und `-1`; V8 bleibt unverändert.
+- Wiederherstellung eines V8-Fixtures und versuchter Beitritt zum V9-Bereich; keine Schreibzugriffe, keine stillen Merges.
+- Keine echten Nextcloud- oder Lehrerdaten; keine produktive Aktivierung.
+
+#### Offene Freigaben
+
+- Entscheidung, ob der neue Bereich zwingend eine separate Nextcloud-Freigabe bzw. eigene Zugangsdaten erhält (empfohlen) oder zunächst nur ein getrennter Unterordner wird. Nur die separate Berechtigung ist eine harte Grenze gegen einen weiterhin berechtigten alten Client.
+- Festlegung und Prüfung der atomaren WebDAV-Operation für das Manifest (Nextcloud-Verhalten, Konfliktfälle).
+- UI- und Freigabeprozess für die drei Geräte, Wiederaufnahme nach Sicherung und Abbruch.
+- Unabhängige Prüfung der Schutzarchitektur vor jeder Implementierung oder Aktivierung.
+
+**Unverändert:** `Schema::Version = 8`; keine produktive V9-Migration; Sync-Format 3 nicht aktiv; `Qupil-Sync2` deaktiviert; keine echten Lehrerdatenbanken.
+
 ---
 
 ### Schritt 1a – Archivvollständigkeit und sichere Standard-/Intern-Trennung
