@@ -56,6 +56,8 @@ qt_add_library(qupilcore STATIC
     src/core/Database.cpp
     src/core/Store.h
     src/core/Store.cpp
+    src/core/Cutover.h
+    src/core/Cutover.cpp
     src/core/LegacyImporter.h
     src/core/LegacyImporter.cpp
     src/core/TakeOver.h
@@ -591,6 +593,12 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     target_link_libraries(tst_core PRIVATE qupilcore Qt6::Test)
     set_target_properties(tst_core PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME core COMMAND tst_core)
+
+    # Reusable, isolated cutover manifest and state machine
+    qt_add_executable(tst_cutover tests/tst_cutover.cpp)
+    target_link_libraries(tst_cutover PRIVATE qupilcore Qt6::Test)
+    set_target_properties(tst_cutover PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME cutover COMMAND tst_cutover)
 
     # Separate process for a realistic V8 crash with an uncheckpointed WAL
     qt_add_executable(tst_v8_wal_writer tests/tst_v8_wal_writer.cpp)

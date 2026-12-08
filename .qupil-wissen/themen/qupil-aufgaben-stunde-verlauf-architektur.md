@@ -613,6 +613,19 @@ Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-
 - Bei jedem Übergang ist erneut zu bestätigen, dass alte Clients keinen unkontrollierten Zugriff auf inkompatible Daten erhalten. Die Trennung der Sync-Bereiche, Berechtigungen und Protokoll-Sperren ist versionsspezifisch zu prüfen; die V9-Architektur darf nicht ungeprüft als ausreichend für V10–V12 gelten.
 - Diese Wiederverwendung ändert nichts an den aktuellen Sperren: `Schema::Version = 8`, keine produktive V9-Migration, Format 3 nicht aktiv, `Qupil-Sync2` deaktiviert.
 
+#### Umgesetzter Steuerungskern (2e.1)
+
+Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover.cpp`; die Tests stehen in `tests/tst_cutover.cpp`.
+
+- `CutoverSpec` beschreibt eine Generation: ID, Quell-/Ziel-Schema, Quell-/Ziel-Sync-Format, Koordinator und zugelassene Geräte-IDs.
+- `CutoverManifest` verbindet den Spec mit `Unknown`, `Prepared` oder `Committed`.
+- `CutoverPolicy` enthält explizit erlaubte Schema-/Format-Übergänge; es gibt keine eingebaute Annahme über Schema 9, V9 oder genau drei Geräte.
+- `Cutover::prepare()` validiert den vollständigen Kandidaten und erzeugt nur bei Erfolg `Prepared`. `commit()` ist nur aus einem gültigen `Prepared`-Zustand möglich, verlangt die passende Generation und ist bei Wiederholung idempotent. Ein `Committed`-Zustand kann nicht über `prepare()` zurückgesetzt werden; `adopt()` lädt einen bereits persistierten Zustand, ohne ihn zu verändern.
+- Geprüft werden unter anderem positive und unterstützte Versionen, exakte Policy-Übergänge, eindeutige Geräte-IDs, Koordinator-Freigabe, unbekannte Zustände, falsche Generationen und unzulässige Übergänge. Ungültige Eingaben lassen den Zustand unverändert.
+- `tst_cutover` deckt V8→V9, V9→V10 und V11→V12, ein und mehrere Geräte, fehlende/ungültige Angaben, unbekannte Zustände, gemischte Generationen, Wiederholung, Abbruch der Vorbereitung und das unveränderte `Committed` ab. Ergebnis: 16 QtTest-Einträge bestanden.
+
+**Noch nicht garantiert:** Authentizität des Manifests, atomare WebDAV-Speicherung, Berechtigungsprüfung, serverseitige oder prozessübergreifende Sperre, Persistenz und Anbindung an `FolderSync`/`WifiSession`. Eine harte Sperre für alte Geräte existiert erst nach der abgesicherten Integration mit den Sync-Wegen; der Steuerungskern allein ist keine solche Sperre.
+
 #### Gefahrenfälle und Schutzwirkung
 
 | Fall | Was ein altes Gerät noch kann | Schutz des V9-Bestands | Lokale, noch nicht übertragene Änderungen | Sicherer Abbruch | Synthetischer Nachweis |
