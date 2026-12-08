@@ -153,12 +153,38 @@ private slots:
 
     void invalidIdentifiersAreRejected()
     {
-        for (const QString &id : { QString(), u" "_s, u"cutover 1"_s, u"cutover\t1"_s }) {
+        const QStringList invalidIds {
+            QString(),
+            u" "_s,
+            u"cutover 1"_s,
+            u"cutover\t1"_s,
+            u"../Qupil"_s,
+            u"a/b"_s,
+            u"a\\b"_s,
+            u"."_s,
+            u".."_s,
+            u"cutover.1"_s,
+            u"-cutover"_s,
+            u"cutover-"_s,
+            u"Cutover"_s,
+            u"cutover-ä"_s,
+            QString(129, u'a'),
+        };
+        for (const QString &id : invalidIds) {
             Cutover cutover;
             QString error;
             QVERIFY(!cutover.prepare(spec(8, 9, 2, 3, id), policy(), &error));
             QVERIFY(!error.isEmpty());
             QCOMPARE(cutover.state(), Cutover::State::Unknown);
+        }
+
+        // Normal technical ids, including UUIDs, remain valid.
+        for (const QString &id : { u"a"_s, u"cutover_1"_s,
+                                   u"0190a0b0-1111-7000-8000-000000000001"_s }) {
+            Cutover cutover;
+            QString error;
+            QVERIFY2(cutover.prepare(spec(8, 9, 2, 3, id), policy(), &error), qPrintable(error));
+            QCOMPARE(cutover.state(), Cutover::State::Prepared);
         }
     }
 
@@ -193,6 +219,24 @@ private slots:
         QVERIFY2(cutover.commit(policy(), prepared.id, &error), qPrintable(error));
         QVERIFY2(cutover.commit(policy(), prepared.id, &error), qPrintable(error));
         QCOMPARE(cutover.state(), Cutover::State::Committed);
+    }
+
+    void committedCutoverIsRevalidated()
+    {
+        Cutover cutover;
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3);
+        QVERIFY2(cutover.prepare(prepared, policy(), &error), qPrintable(error));
+        QVERIFY2(cutover.commit(policy(), prepared.id, &error), qPrintable(error));
+        QCOMPARE(cutover.state(), Cutover::State::Committed);
+
+        CutoverPolicy unsupported;
+        unsupported.supportedTransitions = { { 9, 10, 3, 3 } };
+        QVERIFY(!cutover.commit(unsupported, prepared.id, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(cutover.state(), Cutover::State::Committed);
+        QCOMPARE(cutover.manifest().spec.targetSchema, 9);
+        QCOMPARE(cutover.manifest().spec.targetFormat, 3);
     }
 
     void committedCutoverCannotBeReset()

@@ -16,12 +16,20 @@ void setError(QString *error, const QString &message)
         *error = message;
 }
 
+constexpr int kMaxIdentifierLength = 128;
+
+//! Technical id: lowercase ASCII letters/digits, '-'/'_' inside, alphanumeric ends.
 bool validIdentifier(const QString &value)
 {
-    if (value.isEmpty() || value != value.trimmed())
+    if (value.isEmpty() || value.size() > kMaxIdentifierLength)
         return false;
-    for (const QChar c : value) {
-        if (c.isSpace() || !c.isPrint())
+    for (int i = 0; i < value.size(); ++i) {
+        const ushort code = value.at(i).unicode();
+        const bool alphanumeric = (code >= 'a' && code <= 'z') || (code >= '0' && code <= '9');
+        const bool separator = code == '-' || code == '_';
+        if (!alphanumeric && !separator)
+            return false;
+        if ((i == 0 || i == value.size() - 1) && !alphanumeric)
             return false;
     }
     return true;
@@ -140,10 +148,13 @@ bool Cutover::commit(const CutoverPolicy &policy, const QString &expectedId, QSt
     if (error)
         error->clear();
     if (m_manifest.state == State::Committed) {
-        if (expectedId == m_manifest.spec.id)
-            return true;
-        setError(error, u"A different cutover generation is already committed."_s);
-        return false;
+        if (expectedId != m_manifest.spec.id) {
+            setError(error, u"A different cutover generation is already committed."_s);
+            return false;
+        }
+        // Repeated commit must not confirm a transition that the current
+        // policy no longer supports. validate() does not alter the manifest.
+        return validate(m_manifest, policy, error);
     }
     if (m_manifest.state != State::Prepared) {
         setError(error, u"There is no prepared cutover to commit."_s);

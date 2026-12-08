@@ -28,13 +28,13 @@ struct CutoverPolicy
 //! Everything that describes one cutover generation
 struct CutoverSpec
 {
-    QString id;                    //!< unique cutover generation
+    QString id;                    //!< unique, path-safe cutover generation
     int sourceSchema = 0;
     int targetSchema = 0;
     int sourceFormat = 0;
     int targetFormat = 0;
-    QString coordinatorDevice;
-    QStringList allowedDevices;
+    QString coordinatorDevice;     //!< technical device id, not a display name
+    QStringList allowedDevices;    //!< technical device ids, not display names
 };
 
 /*!
