@@ -40,6 +40,8 @@ private:
         int status = 0;
         QByteArray body;
         QByteArray etag;
+        QByteArray contentEncoding;
+        int contentEncodingCount = 0;
         bool tooLarge = false;
         bool lengthMismatch = false;
         QNetworkReply::NetworkError networkError = QNetworkReply::NoError;

@@ -156,6 +156,19 @@ WebDavCutoverManifestTransport::ReadResult WebDavCutoverManifestTransport::read(
         result.error = response.error;
         return result;
     }
+    if (response.contentEncodingCount > 0) {
+        const QByteArray encoding = response.contentEncoding.trimmed().toLower();
+        if (response.contentEncodingCount != 1 || encoding != "identity") {
+            result.state = ReadState::Unavailable;
+            result.error = u"The server returned an unsupported or ambiguous content encoding."_s;
+            return result;
+        }
+    }
+    if (response.etag.toLower().contains("-gzip")) {
+        result.state = ReadState::Unavailable;
+        result.error = u"The server returned a compression-suffixed ETag."_s;
+        return result;
+    }
     if (!isStrongRevision(response.etag)) {
         result.state = ReadState::Unavailable;
         result.error = u"The server returned no valid strong ETag."_s;
@@ -290,10 +303,14 @@ WebDavCutoverManifestTransport::send(const QByteArray &verb, const QByteArray &b
         request.setRawHeader("If-None-Match", ifNoneMatch);
     if (!ifMatch.isEmpty())
         request.setRawHeader("If-Match", ifMatch);
-    if (verb == "PUT")
+    if (verb == "PUT") {
         request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    else
+    } else {
         request.setRawHeader("Accept", "application/json");
+        // Conditional writes must use the canonical representation's ETag,
+        // not a gzip/deflate representation's ETag with a compression suffix.
+        request.setRawHeader("Accept-Encoding", "identity");
+    }
 
     QNetworkReply *reply = nullptr;
     if (verb == "GET") {
@@ -381,6 +398,13 @@ WebDavCutoverManifestTransport::send(const QByteArray &verb, const QByteArray &b
     response.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     response.body = received;
     response.etag = reply->rawHeader("ETag");
+    for (const auto &header : reply->rawHeaderPairs()) {
+        if (header.first.compare("Content-Encoding", Qt::CaseInsensitive) == 0) {
+            ++response.contentEncodingCount;
+            if (response.contentEncoding.isEmpty())
+                response.contentEncoding = header.second;
+        }
+    }
     response.networkError = reply->error();
     if (response.networkError != QNetworkReply::NoError)
         response.networkErrorString = reply->errorString();

@@ -356,6 +356,52 @@ private slots:
         QVERIFY(server.requests().first().headers.value("authorization").startsWith("Basic "));
     }
 
+    void getUsesIdentityEncoding()
+    {
+        TestHttpServer server;
+        QVERIFY(server.isListening());
+        server.setHandler([&](const TestHttpServer::Request &, QTcpSocket *socket) {
+            TestHttpServer::respond(socket, 200, { { "ETag", "\"identity-etag\"" } }, "{}");
+        });
+
+        WebDavCutoverManifestTransport transport = makeTransport(server);
+        QCOMPARE(transport.read().state, CutoverManifestTransport::ReadState::Found);
+        QCOMPARE(transport.read().state, CutoverManifestTransport::ReadState::Found);
+        QCOMPARE(server.requests().size(), 2);
+        for (const auto &request : server.requests()) {
+            QCOMPARE(request.method, QByteArray("GET"));
+            QCOMPARE(request.headers.value("accept-encoding"), QByteArray("identity"));
+        }
+    }
+
+    void contentEncodingHandling()
+    {
+        const auto expect = [&](const QList<QPair<QByteArray, QByteArray>> &headers,
+                                CutoverManifestTransport::ReadState expected) {
+            TestHttpServer server;
+            QVERIFY(server.isListening());
+            server.setHandler([&](const TestHttpServer::Request &, QTcpSocket *socket) {
+                TestHttpServer::respond(socket, 200, headers, "{}");
+            });
+            WebDavCutoverManifestTransport transport = makeTransport(server);
+            QCOMPARE(transport.read().state, expected);
+        };
+
+        expect({ { "ETag", "\"identity-etag\"" }, { "Content-Encoding", "identity" } },
+               CutoverManifestTransport::ReadState::Found);
+        expect({ { "ETag", "\"gzip-etag\"" }, { "Content-Encoding", "gzip" } },
+               CutoverManifestTransport::ReadState::Unavailable);
+        expect({ { "ETag", "\"br-etag\"" }, { "Content-Encoding", "br" } },
+               CutoverManifestTransport::ReadState::Unavailable);
+        expect({ { "ETag", "\"combined-etag\"" }, { "Content-Encoding", "identity, gzip" } },
+               CutoverManifestTransport::ReadState::Unavailable);
+        expect({ { "ETag", "\"empty-etag\"" }, { "Content-Encoding", QByteArray() } },
+               CutoverManifestTransport::ReadState::Unavailable);
+        expect({ { "ETag", "\"double-etag\"" }, { "Content-Encoding", "identity" },
+                 { "Content-Encoding", "identity" } },
+               CutoverManifestTransport::ReadState::Unavailable);
+    }
+
     void loopbackHttpUsesNoProxy()
     {
         const QNetworkProxy previous = QNetworkProxy::applicationProxy();
@@ -406,6 +452,7 @@ private slots:
         expectUnavailable("w/\"weak\"", true);
         expectUnavailable("not-an-etag", true);
         expectUnavailable("\"\"", true);
+        expectUnavailable("\"etag-gzip\"", true);
     }
 
     void distinguishesMissingFromHttpFailures()
