@@ -9,13 +9,176 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <functional>
 #include <tuple>
 
 #include "Cutover.h"
+#include "CutoverManifestCodec.h"
+#include "CutoverManifestCoordinator.h"
 #include "CutoverManifestStore.h"
+#include "CutoverManifestTransport.h"
 
 using namespace Qupil;
 using namespace Qt::StringLiterals;
+
+namespace {
+
+using ManifestReadState = CutoverManifestTransport::ReadState;
+using ManifestWriteState = CutoverManifestTransport::WriteState;
+using ManifestReadResult = CutoverManifestTransport::ReadResult;
+using ManifestWriteResult = CutoverManifestTransport::WriteResult;
+
+//! An in-memory server with the atomic preconditions of the transport contract.
+struct FakeManifestServer
+{
+    bool available = true;
+    bool present = false;
+    QByteArray data;
+    QByteArray revision;
+    int revisionCounter = 0;
+    int successfulCreates = 0;
+    int successfulReplaces = 0;
+
+    QByteArray nextRevision()
+    {
+        return QByteArray("rev-") + QByteArray::number(++revisionCounter);
+    }
+
+    ManifestReadResult read() const
+    {
+        if (!available)
+            return { ManifestReadState::Unavailable, {}, {}, u"offline"_s };
+        if (!present)
+            return { ManifestReadState::Missing, {}, {}, {} };
+        return { ManifestReadState::Found, data, revision, {} };
+    }
+
+    ManifestWriteResult createIfAbsent(const QByteArray &bytes)
+    {
+        if (!available)
+            return { ManifestWriteState::Unavailable, u"offline"_s };
+        if (present)
+            return { ManifestWriteState::Conflict, u"already present"_s };
+        present = true;
+        data = bytes;
+        revision = nextRevision();
+        ++successfulCreates;
+        return { ManifestWriteState::Written, {} };
+    }
+
+    ManifestWriteResult replaceIfRevision(const QByteArray &bytes, const QByteArray &expected)
+    {
+        if (!available)
+            return { ManifestWriteState::Unavailable, u"offline"_s };
+        if (!present || revision != expected)
+            return { ManifestWriteState::Conflict, u"stale revision"_s };
+        data = bytes;
+        revision = nextRevision();
+        ++successfulReplaces;
+        return { ManifestWriteState::Written, {} };
+    }
+
+    void seed(const QByteArray &bytes, const QByteArray &rev = {})
+    {
+        present = true;
+        data = bytes;
+        revision = rev.isEmpty() ? nextRevision() : rev;
+    }
+};
+
+//! A transport with injectable failures and a deterministic pre-write hook.
+class FakeManifestTransport : public CutoverManifestTransport
+{
+public:
+    explicit FakeManifestTransport(FakeManifestServer *server)
+        : m_server(server)
+    {
+    }
+
+    std::function<void()> beforeCreate;
+    std::function<void()> beforeReplace;
+    bool failNextRead = false;
+    bool failReadAfterWrite = false;
+    bool failNextCreate = false;
+    bool failNextCreateAfterApply = false;
+    bool failNextReplace = false;
+    bool failNextReplaceAfterApply = false;
+    bool reportWrittenWithoutApplyingCreate = false;
+    bool reportWrittenWithoutApplyingReplace = false;
+    int reads = 0;
+    int writes = 0;
+
+    ReadResult read() override
+    {
+        ++reads;
+        if (failNextRead) {
+            failNextRead = false;
+            return { ReadState::Unavailable, {}, {}, u"read failed"_s };
+        }
+        return m_server->read();
+    }
+
+    WriteResult createIfAbsent(const QByteArray &data) override
+    {
+        ++writes;
+        if (beforeCreate)
+            beforeCreate();
+        if (reportWrittenWithoutApplyingCreate) {
+            reportWrittenWithoutApplyingCreate = false;
+            return { WriteState::Written, {} };
+        }
+        if (failNextCreate) {
+            failNextCreate = false;
+            return { WriteState::Unavailable, u"create failed"_s };
+        }
+        if (failNextCreateAfterApply) {
+            failNextCreateAfterApply = false;
+            const WriteResult result = m_server->createIfAbsent(data);
+            if (failReadAfterWrite)
+                failNextRead = true;
+            if (result.state == WriteState::Written)
+                return { WriteState::Unavailable, u"response lost"_s };
+            return result;
+        }
+        const WriteResult result = m_server->createIfAbsent(data);
+        if (failReadAfterWrite)
+            failNextRead = true;
+        return result;
+    }
+
+    WriteResult replaceIfRevision(const QByteArray &data, const QByteArray &revision) override
+    {
+        ++writes;
+        if (beforeReplace)
+            beforeReplace();
+        if (reportWrittenWithoutApplyingReplace) {
+            reportWrittenWithoutApplyingReplace = false;
+            return { WriteState::Written, {} };
+        }
+        if (failNextReplace) {
+            failNextReplace = false;
+            return { WriteState::Unavailable, u"replace failed"_s };
+        }
+        if (failNextReplaceAfterApply) {
+            failNextReplaceAfterApply = false;
+            const WriteResult result = m_server->replaceIfRevision(data, revision);
+            if (failReadAfterWrite)
+                failNextRead = true;
+            if (result.state == WriteState::Written)
+                return { WriteState::Unavailable, u"response lost"_s };
+            return result;
+        }
+        const WriteResult result = m_server->replaceIfRevision(data, revision);
+        if (failReadAfterWrite)
+            failNextRead = true;
+        return result;
+    }
+
+private:
+    FakeManifestServer *m_server;
+};
+
+} // namespace
 
 class TestCutover : public QObject
 {
@@ -106,6 +269,11 @@ private:
             .arg(devices)
             .arg(state)
             .toUtf8();
+    }
+
+    static QByteArray encodedManifest(const CutoverSpec &cutoverSpec, Cutover::State state)
+    {
+        return CutoverManifestCodec::encode(Cutover::Manifest { cutoverSpec, state });
     }
 
     static QStringList manyDevices(int count)
@@ -838,6 +1006,472 @@ private slots:
         const auto loaded = store.load(policy());
         QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
         QVERIFY(loaded.error.contains(u"large"_s, Qt::CaseInsensitive));
+    }
+
+    void coordinatorPreparesMissingManifest()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+
+        const auto result = coordinator.prepare(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Prepared);
+        QVERIFY(result.wrote);
+        QVERIFY(result.error.isEmpty());
+        QVERIFY(server.present);
+        QCOMPARE(server.successfulCreates, 1);
+        QCOMPARE(transport.writes, 1);
+        QCOMPARE(transport.reads, 2);
+
+        const auto decoded = CutoverManifestCodec::decode(server.data, policy());
+        QVERIFY(decoded.loaded());
+        QVERIFY(decoded.manifest.spec == candidate);
+        QCOMPARE(decoded.manifest.state, Cutover::State::Prepared);
+    }
+
+    void coordinatorPrepareIsIdempotent()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        const QByteArray stored = encodedManifest(candidate, Cutover::State::Prepared);
+        server.seed(stored);
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.prepare(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Prepared);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 0);
+        QCOMPARE(server.successfulCreates, 0);
+        QCOMPARE(server.data, stored);
+    }
+
+    void coordinatorPrepareAcceptsCommittedWithoutReset()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        const QByteArray stored = encodedManifest(candidate, Cutover::State::Committed);
+        server.seed(stored);
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.prepare(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 0);
+        QCOMPARE(server.data, stored);
+    }
+
+    void coordinatorPrepareRejectsDifferentSpec()
+    {
+        FakeManifestServer server;
+        const CutoverSpec storedSpec =
+            spec(8, 9, 2, 3, u"cutover-a"_s, { u"dev-a"_s, u"dev-b"_s });
+        const CutoverSpec requested =
+            spec(8, 9, 2, 3, u"cutover-b"_s, { u"dev-a"_s, u"dev-b"_s });
+        const QByteArray stored = encodedManifest(storedSpec, Cutover::State::Prepared);
+        server.seed(stored);
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.prepare(requested);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 0);
+        QCOMPARE(server.data, stored);
+    }
+
+    void coordinatorRejectsInvalidLocalRequestWithoutTransport()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+        const CutoverSpec invalid;
+
+        const auto prepared = coordinator.prepare(invalid);
+        QCOMPARE(prepared.outcome, CutoverManifestCoordinator::Outcome::InvalidRequest);
+        QVERIFY(!prepared.error.isEmpty());
+        const auto committed = coordinator.commit(invalid);
+        QCOMPARE(committed.outcome, CutoverManifestCoordinator::Outcome::InvalidRequest);
+        QCOMPARE(transport.reads, 0);
+        QCOMPARE(transport.writes, 0);
+
+        CutoverManifestCoordinator withoutPolicy(&transport, CutoverPolicy {});
+        const auto result = withoutPolicy.prepare(spec(8, 9, 2, 3));
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::InvalidRequest);
+        QCOMPARE(transport.reads, 0);
+        QCOMPARE(transport.writes, 0);
+    }
+
+    void coordinatorRejectsUnusableRemoteManifests()
+    {
+        const auto expectInvalidRemote = [&](const QByteArray &remote) {
+            FakeManifestServer server;
+            server.seed(remote);
+            FakeManifestTransport transport(&server);
+            CutoverManifestCoordinator coordinator(&transport, policy());
+            const CutoverSpec candidate = spec(8, 9, 2, 3);
+            const QByteArray before = server.data;
+
+            const auto prepared = coordinator.prepare(candidate);
+            QCOMPARE(prepared.outcome, CutoverManifestCoordinator::Outcome::InvalidRemote);
+            QCOMPARE(transport.writes, 0);
+            QCOMPARE(server.data, before);
+
+            const auto committed = coordinator.commit(candidate);
+            QCOMPARE(committed.outcome, CutoverManifestCoordinator::Outcome::InvalidRemote);
+            QCOMPARE(transport.writes, 0);
+            QCOMPARE(server.data, before);
+        };
+
+        expectInvalidRemote(QByteArray("{not json"));
+        expectInvalidRemote(QByteArray(1024 * 1024 + 1, 'x'));
+        expectInvalidRemote(encodedManifest(spec(8, 10, 2, 3), Cutover::State::Prepared));
+    }
+
+    void coordinatorCommitsPreparedManifest()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        server.seed(encodedManifest(candidate, Cutover::State::Prepared));
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(result.wrote);
+        QCOMPARE(transport.writes, 1);
+        QCOMPARE(transport.reads, 2);
+        QCOMPARE(server.successfulReplaces, 1);
+
+        const auto decoded = CutoverManifestCodec::decode(server.data, policy());
+        QVERIFY(decoded.loaded());
+        QVERIFY(decoded.manifest.spec == candidate);
+        QCOMPARE(decoded.manifest.state, Cutover::State::Committed);
+    }
+
+    void coordinatorCommitIsIdempotent()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        const QByteArray stored = encodedManifest(candidate, Cutover::State::Committed);
+        server.seed(stored);
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 0);
+        QCOMPARE(server.data, stored);
+    }
+
+    void coordinatorCommitRequiresFullMatchingSpec()
+    {
+        FakeManifestServer server;
+        const CutoverSpec storedSpec =
+            spec(8, 9, 2, 3, u"cutover-a"_s, { u"dev-a"_s, u"dev-b"_s });
+        const CutoverSpec sameIdDifferentDevices =
+            spec(8, 9, 2, 3, u"cutover-a"_s, { u"dev-a"_s, u"dev-c"_s });
+        const QByteArray stored = encodedManifest(storedSpec, Cutover::State::Prepared);
+        server.seed(stored);
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.commit(sameIdDifferentDevices);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 0);
+        QCOMPARE(server.data, stored);
+    }
+
+    void coordinatorCommitWithoutPreparedIsConflict()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.commit(spec(8, 9, 2, 3));
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 0);
+    }
+
+    void coordinatorPrepareRaceKeepsSingleWinner()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport first(&server);
+        FakeManifestTransport second(&server);
+        CutoverManifestCoordinator coordinator(&first, policy());
+        const CutoverSpec firstSpec =
+            spec(8, 9, 2, 3, u"cutover-a"_s, { u"dev-a"_s, u"dev-b"_s });
+        const CutoverSpec secondSpec =
+            spec(8, 9, 2, 3, u"cutover-b"_s, { u"dev-a"_s, u"dev-b"_s });
+        const QByteArray secondBytes = encodedManifest(secondSpec, Cutover::State::Prepared);
+        first.beforeCreate = [&] { (void)second.createIfAbsent(secondBytes); };
+
+        const auto result = coordinator.prepare(firstSpec);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(server.successfulCreates, 1);
+        QCOMPARE(first.writes, 1);
+        QCOMPARE(second.writes, 1);
+        QCOMPARE(server.data, secondBytes);
+    }
+
+    void coordinatorPrepareRaceWithIdenticalSpecIsIdempotent()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport first(&server);
+        FakeManifestTransport second(&server);
+        CutoverManifestCoordinator coordinator(&first, policy());
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        const QByteArray bytes = encodedManifest(candidate, Cutover::State::Prepared);
+        first.beforeCreate = [&] { (void)second.createIfAbsent(bytes); };
+
+        const auto result = coordinator.prepare(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Prepared);
+        QVERIFY(!result.wrote);
+        QCOMPARE(server.successfulCreates, 1);
+        QCOMPARE(first.writes, 1);
+        QCOMPARE(second.writes, 1);
+        QCOMPARE(server.data, bytes);
+    }
+
+    void coordinatorCommitRaceKeepsSingleWinner()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        server.seed(encodedManifest(candidate, Cutover::State::Prepared));
+        FakeManifestTransport first(&server);
+        FakeManifestTransport second(&server);
+        CutoverManifestCoordinator coordinator(&first, policy());
+        const QByteArray committed = encodedManifest(candidate, Cutover::State::Committed);
+        first.beforeReplace = [&] { (void)second.replaceIfRevision(committed, server.revision); };
+
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(!result.wrote);
+        QCOMPARE(server.successfulReplaces, 1);
+        QCOMPARE(first.writes, 1);
+        QCOMPARE(second.writes, 1);
+        QCOMPARE(server.data, committed);
+    }
+
+    void coordinatorCommitRaceWithDifferentSpecIsConflict()
+    {
+        FakeManifestServer server;
+        const CutoverSpec firstSpec =
+            spec(8, 9, 2, 3, u"cutover-a"_s, { u"dev-a"_s, u"dev-b"_s });
+        const CutoverSpec secondSpec =
+            spec(8, 9, 2, 3, u"cutover-b"_s, { u"dev-a"_s, u"dev-b"_s });
+        server.seed(encodedManifest(firstSpec, Cutover::State::Prepared));
+        FakeManifestTransport first(&server);
+        FakeManifestTransport second(&server);
+        CutoverManifestCoordinator coordinator(&first, policy());
+        const QByteArray secondCommitted = encodedManifest(secondSpec, Cutover::State::Committed);
+        first.beforeReplace = [&] { (void)second.replaceIfRevision(secondCommitted, server.revision); };
+
+        const auto result = coordinator.commit(firstSpec);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(server.successfulReplaces, 1);
+        QCOMPARE(first.writes, 1);
+        QCOMPARE(second.writes, 1);
+        QCOMPARE(server.data, secondCommitted);
+    }
+
+    void coordinatorCommitConflictOnPreparedDoesNotRetry()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        const QByteArray prepared = encodedManifest(candidate, Cutover::State::Prepared);
+        server.seed(prepared);
+        FakeManifestTransport first(&server);
+        FakeManifestTransport second(&server);
+        CutoverManifestCoordinator coordinator(&first, policy());
+        first.beforeReplace = [&] { (void)second.replaceIfRevision(prepared, server.revision); };
+
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(server.successfulReplaces, 1);
+        QCOMPARE(first.writes, 1);
+        QCOMPARE(second.writes, 1);
+        QCOMPARE(server.data, prepared);
+        const auto decoded = CutoverManifestCodec::decode(server.data, policy());
+        QVERIFY(decoded.loaded());
+        QCOMPARE(decoded.manifest.state, Cutover::State::Prepared);
+    }
+
+    void coordinatorLostCreateResponseStored()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport transport(&server);
+        transport.failNextCreateAfterApply = true;
+        CutoverManifestCoordinator coordinator(&transport, policy());
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+
+        const auto result = coordinator.prepare(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Prepared);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 1);
+        QCOMPARE(server.successfulCreates, 1);
+        const auto decoded = CutoverManifestCodec::decode(server.data, policy());
+        QVERIFY(decoded.loaded());
+        QCOMPARE(decoded.manifest.state, Cutover::State::Prepared);
+    }
+
+    void coordinatorLostCreateResponseNotStored()
+    {
+        FakeManifestServer server;
+        FakeManifestTransport transport(&server);
+        transport.failNextCreate = true;
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.prepare(spec(8, 9, 2, 3));
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 1);
+        QVERIFY(!server.present);
+        QCOMPARE(server.successfulCreates, 0);
+    }
+
+    void coordinatorLostCommitResponseStored()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        server.seed(encodedManifest(candidate, Cutover::State::Prepared));
+        FakeManifestTransport transport(&server);
+        transport.failNextReplaceAfterApply = true;
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 1);
+        QCOMPARE(server.successfulReplaces, 1);
+        const auto decoded = CutoverManifestCodec::decode(server.data, policy());
+        QVERIFY(decoded.loaded());
+        QCOMPARE(decoded.manifest.state, Cutover::State::Committed);
+    }
+
+    void coordinatorLostCommitResponseNotStored()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        const QByteArray prepared = encodedManifest(candidate, Cutover::State::Prepared);
+        server.seed(prepared);
+        FakeManifestTransport transport(&server);
+        transport.failNextReplace = true;
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!result.wrote);
+        QCOMPARE(transport.writes, 1);
+        QCOMPARE(server.successfulReplaces, 0);
+        QCOMPARE(server.data, prepared);
+    }
+
+    void coordinatorReadBackUnavailableIsNotSuccess()
+    {
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+
+        FakeManifestServer prepareServer;
+        FakeManifestTransport prepareTransport(&prepareServer);
+        prepareTransport.failReadAfterWrite = true;
+        CutoverManifestCoordinator prepareCoordinator(&prepareTransport, policy());
+        const auto prepared = prepareCoordinator.prepare(candidate);
+        QCOMPARE(prepared.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        QVERIFY(!prepared.wrote);
+        QCOMPARE(prepareTransport.writes, 1);
+        QVERIFY(prepareServer.present);
+
+        FakeManifestTransport prepareRetryTransport(&prepareServer);
+        CutoverManifestCoordinator prepareRetryCoordinator(&prepareRetryTransport, policy());
+        const auto preparedRetry = prepareRetryCoordinator.prepare(candidate);
+        QCOMPARE(preparedRetry.outcome, CutoverManifestCoordinator::Outcome::Prepared);
+        QVERIFY(!preparedRetry.wrote);
+        QCOMPARE(prepareRetryTransport.writes, 0);
+
+        FakeManifestServer commitServer;
+        commitServer.seed(encodedManifest(candidate, Cutover::State::Prepared));
+        FakeManifestTransport commitTransport(&commitServer);
+        commitTransport.failReadAfterWrite = true;
+        CutoverManifestCoordinator commitCoordinator(&commitTransport, policy());
+        const auto committed = commitCoordinator.commit(candidate);
+        QCOMPARE(committed.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        QVERIFY(!committed.wrote);
+        QCOMPARE(commitTransport.writes, 1);
+
+        FakeManifestTransport commitRetryTransport(&commitServer);
+        CutoverManifestCoordinator commitRetryCoordinator(&commitRetryTransport, policy());
+        const auto committedRetry = commitRetryCoordinator.commit(candidate);
+        QCOMPARE(committedRetry.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(!committedRetry.wrote);
+        QCOMPARE(commitRetryTransport.writes, 0);
+    }
+
+    void coordinatorUnavailableTransportDoesNotWrite()
+    {
+        FakeManifestServer server;
+        server.available = false;
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+
+        const auto prepared = coordinator.prepare(spec(8, 9, 2, 3));
+        QCOMPARE(prepared.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        const auto committed = coordinator.commit(spec(8, 9, 2, 3));
+        QCOMPARE(committed.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        QCOMPARE(transport.writes, 0);
+    }
+
+    void coordinatorMissingRevisionPreventsWrite()
+    {
+        FakeManifestServer server;
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+        server.seed(encodedManifest(candidate, Cutover::State::Prepared));
+        server.revision.clear();
+        FakeManifestTransport transport(&server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+        const QByteArray before = server.data;
+
+        const auto prepared = coordinator.prepare(candidate);
+        QCOMPARE(prepared.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        const auto committed = coordinator.commit(candidate);
+        QCOMPARE(committed.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        QCOMPARE(transport.writes, 0);
+        QCOMPARE(server.data, before);
+    }
+
+    void coordinatorUnconfirmedWriteIsNotSuccess()
+    {
+        const CutoverSpec candidate = spec(8, 9, 2, 3);
+
+        FakeManifestServer prepareServer;
+        FakeManifestTransport prepareTransport(&prepareServer);
+        prepareTransport.reportWrittenWithoutApplyingCreate = true;
+        CutoverManifestCoordinator prepareCoordinator(&prepareTransport, policy());
+        const auto prepared = prepareCoordinator.prepare(candidate);
+        QCOMPARE(prepared.outcome, CutoverManifestCoordinator::Outcome::Unavailable);
+        QVERIFY(!prepared.wrote);
+        QCOMPARE(prepareTransport.writes, 1);
+        QVERIFY(!prepareServer.present);
+
+        FakeManifestServer commitServer;
+        commitServer.seed(encodedManifest(candidate, Cutover::State::Prepared));
+        FakeManifestTransport commitTransport(&commitServer);
+        commitTransport.reportWrittenWithoutApplyingReplace = true;
+        CutoverManifestCoordinator commitCoordinator(&commitTransport, policy());
+        const auto committed = commitCoordinator.commit(candidate);
+        QCOMPARE(committed.outcome, CutoverManifestCoordinator::Outcome::Conflict);
+        QVERIFY(!committed.wrote);
+        QCOMPARE(commitTransport.writes, 1);
+        const auto decoded = CutoverManifestCodec::decode(commitServer.data, policy());
+        QVERIFY(decoded.loaded());
+        QCOMPARE(decoded.manifest.state, Cutover::State::Prepared);
     }
 };
 

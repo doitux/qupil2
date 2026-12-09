@@ -56,6 +56,12 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 - Commit-Fehler werden ohne Produktions-Testhook über einen verzögerten Fremdschlüssel und einen Test-Trigger im temporären Testdatabase-Schema erzeugt. Geprüft wurden Rollback, ausbleibende Benachrichtigungen, unveränderte Uhr und keine scheinbar erfolgreichen Änderungen.
 - Lokal mit Qt 6.8.3: `core` 42/42, `notes` und `tasks` grün. Keine Plattform- oder Gerätetests.
 
+## Nachtrag 09.12.2026: Cutover-Koordinator (Branch `feature/entwicklung`, 2e.3a)
+
+- Der gemeinsame Codec (`CutoverManifestCodec`) und der bedingte Koordinator (`CutoverManifestCoordinator`) sind netzwerkfrei; `tst_cutover` umfasst jetzt 63 QtTest-Einträge (61 Testfälle plus `initTestCase`/`cleanupTestCase`).
+- 23 neue Koordinator-Testfälle prüfen unter anderem parallele `prepare`-/`commit`-Versuche, genau einen Gewinner, kein Überschreiben, vollständige Spec-Gleichheit, idempotente Zustände, ungültige lokale Anfragen ohne Transportzugriff, beschädigte/zu große/policy-invalide Server-Manifeste, fehlende Revision, nicht verfügbaren Transport, verlorene Schreibantworten mit und ohne Speicherung, nicht mögliches Rücklesen sowie ein gemeldetes `Written` ohne tatsächliche Zustandsänderung. Die Rennen laufen über deterministische Fake-Hooks, nicht über Thread-Timing.
+- Lokal mit Qt 6.8.3: `cutover`, `core`, `languagemanager`, `metronome`, `notes`, `tasks` und `qml_smoke` grün. Kein WebDAV-Adapter, kein produktiver Aufrufer, keine UI-, Plattform- oder Gerätetests.
+
 ## Gefunden durch die Tests (06.11.2026) – fortlaufend im Auto-Fix-Protokoll
 - Notiz-Entwurf ging verloren, wenn Android Qupil kurz nach dem Wechsel in den Hintergrund beendet: Qts `Settings` schreibt erst nach 500 ms. Jetzt `App.keepDraft` (QSettings + sync, sofort).
 - „Später heute“ stand über der 11-Uhr-Klasse um 14:20 → Überschrift „Unterricht“, sobald eine frühere Stunde in der Liste ist.
