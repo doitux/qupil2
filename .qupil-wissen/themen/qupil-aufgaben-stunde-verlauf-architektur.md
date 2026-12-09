@@ -714,7 +714,7 @@ Der zweite isolierte Baustein liegt in `src/core/CutoverManifestStore.h` und `sr
 
 #### Schritt 2e.3a – Bedingter Manifest-Transport und Koordinator (umgesetzt)
 
-Der dritte isolierte Baustein liegt in `src/core/CutoverManifestCodec.h/.cpp`, `src/core/CutoverManifestTransport.h` und `src/core/CutoverManifestCoordinator.h/.cpp`; die Tests wurden in `tests/tst_cutover.cpp` ergänzt. Er ist netzwerkfrei, hat keinen produktiven Aufrufer und verändert weder `FolderSync` noch `WifiSession`, `SyncController` oder die Oberfläche.
+Der dritte isolierte Baustein liegt in `src/core/CutoverManifestCodec.h/.cpp`, `src/core/CutoverManifestTransport.h` und `src/core/CutoverManifestCoordinator.h/.cpp`; die Tests wurden in `tests/tst_cutover.cpp` ergänzt. Er ist netzwerkfrei, hat keinen produktiven Aufrufer und verändert weder `FolderSync` noch `WifiSession`, `SyncController` oder die Oberfläche. Der Baustein ist implementiert und automatisiert getestet; eine unabhängige Prüfung steht noch aus.
 
 - **Gemeinsamer Codec:** `CutoverManifestCodec` enthält die bisherige strenge JSON-Serialisierung und -Dekodierung des lokalen Stores. Manifest-Version, Feldnamen, Pflichtfeld-/Typprüfung, Duplicate-Key-Schutz, 1-MiB-Limit, Verschachtelungstiefe 16 und `Cutover::validate()` mit der übergebenen Policy bleiben unverändert. `CutoverManifestStore` verwendet den Codec; die lokalen Persistenztests laufen unverändert. Es gibt keine zweite JSON-Implementierung für den Server.
 - **Transportvertrag:** `CutoverManifestTransport` gilt für genau eine Manifest-Ressource und trennt `Missing`, `Found` und `Unavailable`. `Found` verlangt eine nicht-leere, undurchsichtige Revision; der Core interpretiert sie nicht. `createIfAbsent()` darf nur eine fehlende Ressource anlegen, `replaceIfRevision()` nur genau die gelesene Revision ersetzen. Kein unbedingtes Überschreiben, kein Löschen, keine automatischen Schreibwiederholungen. Die Anforderung an einen starken HTTP-ETag wird erst der spätere WebDAV-Adapter umsetzen.
@@ -755,7 +755,7 @@ Der dritte isolierte Baustein liegt in `src/core/CutoverManifestCodec.h/.cpp`, `
 - Entscheidung, ob der neue Bereich zwingend eine separate Nextcloud-Freigabe bzw. eigene Zugangsdaten erhält (empfohlen) oder zunächst nur ein getrennter Unterordner wird. Nur die separate Berechtigung ist eine harte Grenze gegen einen weiterhin berechtigten alten Client.
 - Umsetzung und Prüfung des separaten WebDAV-Adapters 2e.3b: starke ETags, `If-None-Match: *`, `If-Match`, Statusabbildung, fehlende/schwache ETags, Timeouts und Konfliktfälle. Ein synthetischer HTTP-Test und ein Test gegen eine wegwerfbare Nextcloud-Testfreigabe stehen noch aus.
 - UI- und Freigabeprozess für die drei Geräte, Wiederaufnahme nach Sicherung und Abbruch.
-- Unabhängige Prüfung und ausdrückliche Freigabe der späteren sicherheitskritischen Sync-/Mehrgeräte-Integration vor deren Implementierung oder Aktivierung. Die isolierten Bausteine 2e.1, 2e.2 und 2e.3a wurden bereits unabhängig geprüft; daraus folgt keine Freigabe für die Integration.
+- Unabhängige Prüfung und ausdrückliche Freigabe der späteren sicherheitskritischen Sync-/Mehrgeräte-Integration vor deren Implementierung oder Aktivierung. Die isolierten Bausteine 2e.1 und 2e.2 wurden bereits unabhängig geprüft; 2e.3a ist implementiert und automatisiert getestet, aber noch nicht unabhängig geprüft. Daraus folgt keine Freigabe für die Integration.
 
 **Unverändert:** `Schema::Version = 8`; keine produktive V9-Migration; Sync-Format 3 nicht aktiv; `Qupil-Sync2` deaktiviert; keine echten Lehrerdatenbanken.
 
