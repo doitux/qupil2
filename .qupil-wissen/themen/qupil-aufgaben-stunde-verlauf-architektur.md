@@ -691,7 +691,21 @@ Der erste isolierte Baustein liegt in `src/core/Cutover.h` und `src/core/Cutover
 - Geprüft werden unter anderem positive und unterstützte Versionen, exakte Policy-Übergänge, eindeutige Geräte-IDs, Koordinator-Freigabe, unbekannte Zustände, falsche Generationen und unzulässige Übergänge. Ungültige Eingaben lassen den Zustand unverändert.
 - `tst_cutover` deckt V8→V9, V9→V10 und V11→V12, ein und mehrere Geräte, fehlende/ungültige Angaben, strikte technische IDs, unbekannte Zustände, gemischte Generationen, Wiederholung, Abbruch der Vorbereitung und das unveränderte `Committed` ab. Ergebnis: 17 QtTest-Einträge bestanden.
 
-**Noch nicht garantiert:** Authentizität des Manifests, atomare WebDAV-Speicherung, Berechtigungsprüfung, serverseitige oder prozessübergreifende Sperre, Persistenz und Anbindung an `FolderSync`/`WifiSession`. Eine harte Sperre für alte Geräte existiert erst nach der abgesicherten Integration mit den Sync-Wegen; der Steuerungskern allein ist keine solche Sperre.
+**Noch nicht garantiert:** Authentizität des Manifests, atomare WebDAV-Speicherung, Berechtigungsprüfung, serverseitige oder prozessübergreifende Sperre, serverseitige Persistenz und Anbindung an `FolderSync`/`WifiSession`. Eine harte Sperre für alte Geräte existiert erst nach der abgesicherten Integration mit den Sync-Wegen; der Steuerungskern allein ist keine solche Sperre.
+
+#### Schritt 2e.2 – Isolierte lokale Manifest-Persistenz
+
+Der zweite isolierte Baustein liegt in `src/core/CutoverManifestStore.h` und `src/core/CutoverManifestStore.cpp`; die Tests wurden in `tests/tst_cutover.cpp` erweitert.
+
+- **Dateiformat:** Ein versioniertes JSON-Objekt (`manifest_version: 1`) enthält alle Felder aus `Cutover::Manifest`: Generation, Quell-/Ziel-Schema, Quell-/Ziel-Format, Koordinator, erlaubte Geräte und den Zustand `prepared`/`committed`. Es gibt keine feste Schema-9-, V9- oder Drei-Geräte-Annahme.
+- **Striktes Lesen:** Pflichtfelder, Typen, unbekannte Felder, unbekannte Manifest-Versionen, unbekannte Zustände und doppelte JSON-Schlüssel werden abgelehnt. Nach dem Parsen läuft immer die vorhandene `Cutover::validate()`-Logik mit der aktuell übergebenen `CutoverPolicy`.
+- **Fehlerzustände:** `Missing` ist kein bestätigter Cutover; `Malformed`, `Invalid` und `ReadError` sind getrennte Ablehnungen. Eine beschädigte oder unlesbare Datei wird nicht als `Unknown`-Erststart interpretiert und nicht überschrieben.
+- **Lokales Schreiben:** Der Standardpfad verwendet `QSaveFile` ohne direkten Schreib-Fallback. Ein fehlgeschlagener Schreibvorgang lässt die zuvor gültige Datei unverändert. Die optional injizierbare Writer-Funktion dient ausschließlich dem Test eines simulierten Schreibabbruchs.
+- **Zustandsschutz:** Neu anlegen nur mit gültigem `Prepared`; identisches `Prepared`/`Committed` ist idempotent; `Prepared → Committed` nur für dieselbe Generation und denselben Spec; `Committed → Prepared`, andere Generationen und abweichende Specs unter derselben Generation werden abgelehnt. Eine ungültige Policy führt vor jedem Dateizugriff zur Ablehnung.
+- **Grenzen:** Die lokale Dateiersetzung ist keine serverseitige Transaktion. Lesen, Vergleich und anschließendes Schreiben sind weder über mehrere Prozesse noch über Geräte atomar; Authentizität, Berechtigung, WebDAV-Atomarität, Mehrgerätekoordination und eine echte Sync-Sperre bleiben offen. Ein lokal gelesenes `Committed` berechtigt nicht zur produktiven Aktivierung von `Qupil-Sync2`.
+- **Tests:** `tst_cutover` wurde auf **34 QtTest-Einträge** erweitert (32 Testfälle plus `initTestCase`/`cleanupTestCase`); alle bestanden. Abgedeckt sind unter anderem Neustart/`adopt()`, `Prepared → Committed`, idempotente Wiederholung, `Committed`-Schutz, andere Generationen/abweichende Specs, ungültige Policy, fehlende/leere/abgeschnittene/typ falsche/doppelte JSON-Daten, ungültige Geräte, Lesefehler, Schreibabbruch mit erhaltener alter Datei und V8→V9 sowie V9→V10. `tst_core` bestand ebenfalls.
+
+**Nicht entschieden:** Die offene Frage, ob alle drei Lehrergeräte vor dem Cutover freigegeben sein müssen oder ein offline gebliebenes Gerät später ausdrücklich beitreten darf, bleibt bestehen. Die lokale Manifest-Persistenz beantwortet sie nicht und ersetzt keine Gerätefreigabe.
 
 #### Gefahrenfälle und Schutzwirkung
 

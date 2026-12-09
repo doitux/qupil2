@@ -7,7 +7,7 @@ Everything runs with invented sample data (the demo generator), never with real 
 | Test | What it checks |
 |---|---|
 | `core`, `notes`, `languagemanager` | unit tests of the data layer |
-| `cutover` | cutover manifest validation, policy and state transitions |
+| `cutover` | cutover manifest validation, policy/state transitions and isolated local persistence (restart, corrupt/duplicate JSON, generation guards, read/write failures) |
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
 

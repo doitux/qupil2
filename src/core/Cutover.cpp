@@ -35,21 +35,22 @@ bool validIdentifier(const QString &value)
     return true;
 }
 
-bool sameSpec(const CutoverSpec &a, const CutoverSpec &b)
+} // namespace
+
+bool CutoverSpec::operator==(const CutoverSpec &other) const
 {
-    if (a.id != b.id || a.sourceSchema != b.sourceSchema || a.targetSchema != b.targetSchema
-        || a.sourceFormat != b.sourceFormat || a.targetFormat != b.targetFormat
-        || a.coordinatorDevice != b.coordinatorDevice || a.allowedDevices.size() != b.allowedDevices.size()) {
+    if (id != other.id || sourceSchema != other.sourceSchema || targetSchema != other.targetSchema
+        || sourceFormat != other.sourceFormat || targetFormat != other.targetFormat
+        || coordinatorDevice != other.coordinatorDevice
+        || allowedDevices.size() != other.allowedDevices.size()) {
         return false;
     }
-    QStringList left = a.allowedDevices;
-    QStringList right = b.allowedDevices;
+    QStringList left = allowedDevices;
+    QStringList right = other.allowedDevices;
     left.sort();
     right.sort();
     return left == right;
 }
-
-} // namespace
 
 bool CutoverPolicy::supports(int sourceSchema, int targetSchema, int sourceFormat, int targetFormat) const
 {
@@ -130,7 +131,7 @@ bool Cutover::prepare(const CutoverSpec &spec, const CutoverPolicy &policy, QStr
         return false;
     }
     if (m_manifest.state == State::Prepared) {
-        if (sameSpec(m_manifest.spec, spec))
+        if (m_manifest.spec == spec)
             return validate(m_manifest, policy, error);
         setError(error, u"Another cutover generation is already prepared."_s);
         return false;

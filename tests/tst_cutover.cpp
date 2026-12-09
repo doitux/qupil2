@@ -1,11 +1,18 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <tuple>
 
 #include "Cutover.h"
+#include "CutoverManifestStore.h"
 
 using namespace Qupil;
 using namespace Qt::StringLiterals;
@@ -43,7 +50,72 @@ private:
         return p;
     }
 
+    QString path(const QString &name = {}) const
+    {
+        const QString base = name.isEmpty()
+                                 ? QString::fromLatin1(QTest::currentTestFunction())
+                                 : name;
+        return m_tempDir.filePath(base + u".json"_s);
+    }
+
+    static bool writeRaw(const QString &filePath, const QByteArray &data)
+    {
+        QFile file(filePath);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return false;
+        return file.write(data) == data.size();
+    }
+
+    static QByteArray readBytes(const QString &filePath)
+    {
+        QFile file(filePath);
+        if (!file.open(QIODevice::ReadOnly))
+            return {};
+        return file.readAll();
+    }
+
+    static QByteArray rawManifest(const QString &state = u"prepared"_s,
+                                  const QString &id = u"cutover-1"_s,
+                                  const QString &devices = u"\"dev-a\", \"dev-b\", \"dev-c\""_s,
+                                  int manifestVersion = 1,
+                                  int sourceSchema = 8,
+                                  int targetSchema = 9,
+                                  int sourceFormat = 2,
+                                  int targetFormat = 3,
+                                  const QString &coordinator = u"dev-a"_s)
+    {
+        return QStringLiteral(R"({
+  "manifest_version": %1,
+  "id": "%2",
+  "source_schema": %3,
+  "target_schema": %4,
+  "source_format": %5,
+  "target_format": %6,
+  "coordinator_device": "%7",
+  "allowed_devices": [%8],
+  "state": "%9"
+}
+)")
+            .arg(manifestVersion)
+            .arg(id)
+            .arg(sourceSchema)
+            .arg(targetSchema)
+            .arg(sourceFormat)
+            .arg(targetFormat)
+            .arg(coordinator)
+            .arg(devices)
+            .arg(state)
+            .toUtf8();
+    }
+
+    QTemporaryDir m_tempDir;
+
 private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_tempDir.isValid());
+    }
+
     void validPreparation()
     {
         Cutover cutover;
@@ -302,6 +374,340 @@ private slots:
         QVERIFY2(third.adopt(second.manifest(), policy(), &error), qPrintable(error));
         QCOMPARE(third.state(), Cutover::State::Committed);
         QVERIFY(!third.prepare(prepared, policy(), &error));
+    }
+
+    void persistedPreparedManifestCanBeAdopted()
+    {
+        const QString file = path(u"prepared"_s);
+        CutoverManifestStore store(file);
+        Cutover original;
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3);
+        QVERIFY2(original.prepare(prepared, policy(), &error), qPrintable(error));
+        QVERIFY2(store.save(original.manifest(), policy(), &error), qPrintable(error));
+
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(loaded.manifest.state, Cutover::State::Prepared);
+        QVERIFY(loaded.manifest.spec == prepared);
+
+        Cutover restarted;
+        QVERIFY2(restarted.adopt(loaded.manifest, policy(), &error), qPrintable(error));
+        QCOMPARE(restarted.state(), Cutover::State::Prepared);
+
+        const QJsonDocument document = QJsonDocument::fromJson(readBytes(file));
+        QVERIFY(document.isObject());
+        QCOMPARE(document.object().value(u"manifest_version"_s).toInt(), 1);
+        QCOMPARE(document.object().value(u"state"_s).toString(), u"prepared"_s);
+    }
+
+    void preparedToCommittedSurvivesRestart()
+    {
+        const QString file = path(u"restart"_s);
+        CutoverManifestStore store(file);
+        Cutover original;
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3);
+        QVERIFY2(original.prepare(prepared, policy(), &error), qPrintable(error));
+        QVERIFY2(store.save(original.manifest(), policy(), &error), qPrintable(error));
+
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        Cutover next;
+        QVERIFY2(next.adopt(loaded.manifest, policy(), &error), qPrintable(error));
+        QVERIFY2(next.commit(policy(), prepared.id, &error), qPrintable(error));
+        QVERIFY2(store.save(next.manifest(), policy(), &error), qPrintable(error));
+
+        const auto committed = store.load(policy());
+        QVERIFY(committed.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(committed.manifest.state, Cutover::State::Committed);
+
+        Cutover restored;
+        QVERIFY2(restored.adopt(committed.manifest, policy(), &error), qPrintable(error));
+        QCOMPARE(restored.state(), Cutover::State::Committed);
+        QVERIFY(!restored.prepare(prepared, policy(), &error));
+        QCOMPARE(restored.state(), Cutover::State::Committed);
+    }
+
+    void repeatedIdenticalStorageIsIdempotent()
+    {
+        const QString file = path(u"idempotent"_s);
+        CutoverManifestStore store(file);
+        Cutover cutover;
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3);
+        QVERIFY2(cutover.prepare(prepared, policy(), &error), qPrintable(error));
+        QVERIFY2(store.save(cutover.manifest(), policy(), &error), qPrintable(error));
+        const QByteArray preparedBytes = readBytes(file);
+        QVERIFY2(store.save(cutover.manifest(), policy(), &error), qPrintable(error));
+        QCOMPARE(readBytes(file), preparedBytes);
+
+        QVERIFY2(cutover.commit(policy(), prepared.id, &error), qPrintable(error));
+        QVERIFY2(store.save(cutover.manifest(), policy(), &error), qPrintable(error));
+        const QByteArray committedBytes = readBytes(file);
+        QVERIFY2(store.save(cutover.manifest(), policy(), &error), qPrintable(error));
+        QCOMPARE(readBytes(file), committedBytes);
+    }
+
+    void otherGenerationIsRejected()
+    {
+        const QString file = path(u"generation"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        const CutoverSpec first = spec(8, 9, 2, 3, u"cutover-a"_s);
+        const CutoverSpec second = spec(8, 9, 2, 3, u"cutover-b"_s);
+        QVERIFY2(store.save(Cutover::Manifest { first, Cutover::State::Prepared }, policy(), &error),
+                 qPrintable(error));
+        QVERIFY(!store.save(Cutover::Manifest { second, Cutover::State::Prepared }, policy(), &error));
+        QVERIFY(!error.isEmpty());
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(loaded.manifest.spec.id, u"cutover-a"_s);
+    }
+
+    void committedCannotBeResetToPrepared()
+    {
+        const QString file = path(u"committed"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3, u"cutover-committed"_s);
+        QVERIFY2(store.save(Cutover::Manifest { prepared, Cutover::State::Prepared }, policy(), &error),
+                 qPrintable(error));
+        QVERIFY2(store.save(Cutover::Manifest { prepared, Cutover::State::Committed }, policy(), &error),
+                 qPrintable(error));
+        const QByteArray committedBytes = readBytes(file);
+
+        QVERIFY(!store.save(Cutover::Manifest { prepared, Cutover::State::Prepared }, policy(), &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(readBytes(file), committedBytes);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(loaded.manifest.state, Cutover::State::Committed);
+    }
+
+    void differentContentUnderSameGenerationIsRejected()
+    {
+        const QString file = path(u"content"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        const CutoverSpec stored = spec(8, 9, 2, 3, u"cutover-content"_s,
+                                        { u"dev-a"_s, u"dev-b"_s, u"dev-c"_s });
+        CutoverSpec different = stored;
+        different.allowedDevices = { u"dev-a"_s, u"dev-b"_s };
+        QVERIFY2(store.save(Cutover::Manifest { stored, Cutover::State::Prepared }, policy(), &error),
+                 qPrintable(error));
+        QVERIFY(!store.save(Cutover::Manifest { different, Cutover::State::Prepared }, policy(), &error));
+        QVERIFY(!error.isEmpty());
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(loaded.manifest.spec.allowedDevices.size(), 3);
+    }
+
+    void invalidPolicyDoesNotCreateAFile()
+    {
+        const QString file = path(u"policy"_s);
+        CutoverManifestStore store(file);
+        CutoverPolicy unsupported;
+        QString error;
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            unsupported, &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!QFileInfo::exists(file));
+    }
+
+    void unsupportedPolicyOnStoredManifestIsInvalid()
+    {
+        const QString file = path(u"policy-stored"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        QVERIFY2(store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            policy(), &error), qPrintable(error));
+        CutoverPolicy later;
+        later.supportedTransitions = { { 9, 10, 3, 3 } };
+        const auto loaded = store.load(later);
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Invalid);
+        QVERIFY(!loaded.error.isEmpty());
+    }
+
+    void missingFileIsNotAnApprovedCutover()
+    {
+        const QString file = path(u"missing"_s);
+        CutoverManifestStore store(file);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Missing);
+        QString error;
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Committed },
+                            policy(), &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!QFileInfo::exists(file));
+    }
+
+    void emptyAndTruncatedFilesAreMalformed()
+    {
+        const QString file = path(u"empty"_s);
+        CutoverManifestStore store(file);
+        QVERIFY(writeRaw(file, {}));
+        auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+        QVERIFY(!loaded.error.isEmpty());
+
+        const QByteArray complete = rawManifest();
+        QVERIFY(writeRaw(file, complete.left(complete.size() / 2)));
+        loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+        QVERIFY(!loaded.error.isEmpty());
+    }
+
+    void malformedJsonFieldsAreRejected()
+    {
+        const QString file = path(u"malformed-fields"_s);
+        CutoverManifestStore store(file);
+        const QByteArray base = rawManifest();
+        QList<QByteArray> variants;
+        QByteArray missing = base;
+        missing.replace("\"manifest_version\": 1,", "");
+        variants.append(missing);
+        QByteArray unsupportedVersion = base;
+        unsupportedVersion.replace("\"manifest_version\": 1", "\"manifest_version\": 99");
+        variants.append(unsupportedVersion);
+        QByteArray wrongType = base;
+        wrongType.replace("\"source_schema\": 8", "\"source_schema\": \"8\"");
+        variants.append(wrongType);
+        QByteArray unknownState = base;
+        unknownState.replace("\"state\": \"prepared\"", "\"state\": \"unknown\"");
+        variants.append(unknownState);
+        QByteArray unknownField = base;
+        unknownField.replace("\"manifest_version\": 1,", "\"manifest_version\": 1, \"extra\": true,");
+        variants.append(unknownField);
+        QByteArray devicesType = base;
+        devicesType.replace("\"allowed_devices\": [\"dev-a\", \"dev-b\", \"dev-c\"]",
+                            "\"allowed_devices\": \"dev-a\"");
+        variants.append(devicesType);
+
+        for (const QByteArray &variant : variants) {
+            QVERIFY(writeRaw(file, variant));
+            const auto loaded = store.load(policy());
+            QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+            QVERIFY(!loaded.error.isEmpty());
+            QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                                policy()));
+            QCOMPARE(readBytes(file), variant);
+        }
+    }
+
+    void duplicateObjectKeysAreRejected()
+    {
+        const QString file = path(u"duplicate"_s);
+        CutoverManifestStore store(file);
+        QByteArray duplicate = rawManifest();
+        duplicate.replace("\"manifest_version\": 1,",
+                          "\"manifest_version\": 1, \"manifest_version\": 1,");
+        QVERIFY(writeRaw(file, duplicate));
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+        QVERIFY(!loaded.error.isEmpty());
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            policy()));
+        QCOMPARE(readBytes(file), duplicate);
+    }
+
+    void invalidManifestValuesAreRejected()
+    {
+        const QString file = path(u"invalid-values"_s);
+        CutoverManifestStore store(file);
+        const QList<QByteArray> variants {
+            rawManifest(u"prepared"_s, u"Bad ID"_s),
+            rawManifest(u"prepared"_s, u"cutover-1"_s, u"\"dev-a\", \"Bad Device\""_s),
+            rawManifest(u"prepared"_s, u"cutover-1"_s, QString()),
+            rawManifest(u"prepared"_s, u"cutover-1"_s, u"\"dev-a\", \"dev-b\", \"dev-c\""_s,
+                        1, 8, 9, 2, 3, u"dev-x"_s),
+        };
+        for (const QByteArray &variant : variants) {
+            QVERIFY(writeRaw(file, variant));
+            const auto loaded = store.load(policy());
+            QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Invalid);
+            QVERIFY(!loaded.error.isEmpty());
+            const QByteArray before = readBytes(file);
+            QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                                policy()));
+            QCOMPARE(readBytes(file), before);
+        }
+    }
+
+    void readErrorIsDistinctFromMissing()
+    {
+        const QString directory = path(u"directory"_s);
+        QVERIFY(QDir().mkpath(directory));
+        CutoverManifestStore store(directory);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::ReadError);
+        QVERIFY(!loaded.error.isEmpty());
+        QString error;
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            policy(), &error));
+        QVERIFY(QFileInfo(directory).isDir());
+    }
+
+    void failedWritePreservesPreviousFile()
+    {
+        const QString file = path(u"write-failure"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3, u"cutover-write"_s);
+        QVERIFY2(store.save(Cutover::Manifest { prepared, Cutover::State::Prepared }, policy(), &error),
+                 qPrintable(error));
+        const QByteArray before = readBytes(file);
+
+        CutoverManifestStore failing(file, [](const QString &, const QByteArray &, QString *writerError) {
+            if (writerError)
+                *writerError = u"simulated write abort"_s;
+            return false;
+        });
+        QVERIFY(!failing.save(Cutover::Manifest { prepared, Cutover::State::Committed }, policy(), &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(readBytes(file), before);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(loaded.manifest.state, Cutover::State::Prepared);
+    }
+
+    void corruptFileIsNotRepairedOrOverwritten()
+    {
+        const QString file = path(u"corrupt"_s);
+        CutoverManifestStore store(file);
+        const QByteArray corrupt = QByteArrayLiteral("{ this is not the manifest we are looking for");
+        QVERIFY(writeRaw(file, corrupt));
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+        QString error;
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            policy(), &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(readBytes(file), corrupt);
+    }
+
+    void laterSchemaTransitionsUseTheSameStore()
+    {
+        const QString firstFile = path(u"v8-v9"_s);
+        CutoverManifestStore firstStore(firstFile);
+        QString error;
+        QVERIFY2(firstStore.save(Cutover::Manifest { spec(8, 9, 2, 3, u"cutover-v8"_s),
+                                                     Cutover::State::Prepared },
+                                 policy(), &error), qPrintable(error));
+        const auto first = firstStore.load(policy());
+        QVERIFY(first.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(first.manifest.spec.targetSchema, 9);
+        QCOMPARE(first.manifest.spec.targetFormat, 3);
+
+        const QString secondFile = path(u"v9-v10"_s);
+        CutoverManifestStore secondStore(secondFile);
+        QVERIFY2(secondStore.save(Cutover::Manifest { spec(9, 10, 3, 3, u"cutover-v9"_s),
+                                                      Cutover::State::Prepared },
+                                  policy(), &error), qPrintable(error));
+        const auto second = secondStore.load(policy());
+        QVERIFY(second.status == CutoverManifestStore::LoadStatus::Loaded);
+        QCOMPARE(second.manifest.spec.sourceSchema, 9);
+        QCOMPARE(second.manifest.spec.targetSchema, 10);
     }
 };
 

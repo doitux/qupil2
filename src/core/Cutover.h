@@ -35,6 +35,10 @@ struct CutoverSpec
     int targetFormat = 0;
     QString coordinatorDevice;     //!< technical device id, not a display name
     QStringList allowedDevices;    //!< technical device ids, not display names
+
+    //! Semantic equality; allowed devices are treated as a set.
+    bool operator==(const CutoverSpec &other) const;
+    bool operator!=(const CutoverSpec &other) const { return !(*this == other); }
 };
 
 /*!

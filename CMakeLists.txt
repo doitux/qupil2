@@ -58,6 +58,8 @@ qt_add_library(qupilcore STATIC
     src/core/Store.cpp
     src/core/Cutover.h
     src/core/Cutover.cpp
+    src/core/CutoverManifestStore.h
+    src/core/CutoverManifestStore.cpp
     src/core/LegacyImporter.h
     src/core/LegacyImporter.cpp
     src/core/TakeOver.h
