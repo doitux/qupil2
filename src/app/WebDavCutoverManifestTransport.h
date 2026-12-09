@@ -5,6 +5,7 @@
 #include "CutoverManifestTransport.h"
 
 #include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QString>
 #include <QUrl>
@@ -29,6 +30,9 @@ public:
     ReadResult read() override;
     WriteResult createIfAbsent(const QByteArray &data) override;
     WriteResult replaceIfRevision(const QByteArray &data, const QByteArray &revision) override;
+
+    //! Effective per-manager proxy; NoProxy for loopback HTTP, otherwise default.
+    QNetworkProxy proxy() const { return m_network.proxy(); }
 
 private:
     struct Response

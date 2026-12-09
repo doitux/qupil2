@@ -7,8 +7,10 @@
 #include <QEventLoop>
 #include <QHostAddress>
 #include <QIODevice>
+#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QTimer>
 #include <QVariant>
 
 #include <cstring>
@@ -108,12 +110,15 @@ WebDavCutoverManifestTransport::WebDavCutoverManifestTransport(QUrl resourceUrl,
     }
 
     QHostAddress address;
-    if (m_url.host() == u"localhost"_s
-        || (address.setAddress(m_url.host()) && address.isLoopback())) {
+    if (!address.setAddress(m_url.host()) || !address.isLoopback()) {
+        m_configurationError =
+            u"Plain HTTP is only allowed for numeric loopback addresses."_s;
         return;
     }
-    m_configurationError =
-        u"Plain HTTP is only allowed for local loopback cutover tests."_s;
+    // Local plain-HTTP tests must not be routed through a configured proxy.
+    // This is per manager, not a global proxy change. HTTPS keeps the normal
+    // application proxy configuration.
+    m_network.setProxy(QNetworkProxy::NoProxy);
 }
 
 WebDavCutoverManifestTransport::ReadResult WebDavCutoverManifestTransport::read()
@@ -305,6 +310,15 @@ WebDavCutoverManifestTransport::send(const QByteArray &verb, const QByteArray &b
     }
 
     QEventLoop loop;
+    bool absoluteTimeout = false;
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    deadline.setInterval(m_timeoutMs);
+    QObject::connect(&deadline, &QTimer::timeout, reply, [&] {
+        absoluteTimeout = true;
+        reply->abort();
+    });
+
     QByteArray received;
     bool tooLarge = false;
     bool tooLargeDeclared = false;
@@ -358,8 +372,10 @@ WebDavCutoverManifestTransport::send(const QByteArray &verb, const QByteArray &b
     QObject::connect(reply, &QNetworkReply::metaDataChanged, reply, consume);
     QObject::connect(reply, &QIODevice::readyRead, reply, consume);
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    deadline.start();
     if (!reply->isFinished())
         loop.exec();
+    deadline.stop();
     consume();
 
     response.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -373,7 +389,18 @@ WebDavCutoverManifestTransport::send(const QByteArray &verb, const QByteArray &b
         lengthInvalid || (hasDeclaredLength
                           && static_cast<qint64>(received.size()) != declaredLength);
 
-    if (response.tooLarge) {
+    if (absoluteTimeout) {
+        response.status = 0;
+        response.body.clear();
+        response.etag.clear();
+        response.tooLarge = false;
+        response.lengthMismatch = false;
+        response.networkError = QNetworkReply::TimeoutError;
+        response.networkErrorString =
+            u"The cutover manifest request exceeded its absolute timeout of %1 ms."_s
+                .arg(m_timeoutMs);
+        response.error = response.networkErrorString;
+    } else if (response.tooLarge) {
         response.error = u"The cutover manifest response is too large."_s;
     } else if (response.lengthMismatch) {
         response.error = u"The cutover manifest response has an invalid length."_s;

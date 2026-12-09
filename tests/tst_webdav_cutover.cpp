@@ -7,9 +7,11 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -218,6 +220,23 @@ struct ManifestState
     }
 };
 
+//! Temporarily sets an unusable application proxy and restores it on scope exit.
+class ProxyGuard
+{
+public:
+    ProxyGuard()
+        : m_previous(QNetworkProxy::applicationProxy())
+    {
+        QNetworkProxy::setApplicationProxy(
+            QNetworkProxy(QNetworkProxy::Socks5Proxy, u"127.0.0.1"_s, 1));
+    }
+
+    ~ProxyGuard() { QNetworkProxy::setApplicationProxy(m_previous); }
+
+private:
+    QNetworkProxy m_previous;
+};
+
 void serveManifestState(TestHttpServer &server, ManifestState &state)
 {
     server.setHandler([&state](const TestHttpServer::Request &request, QTcpSocket *socket) {
@@ -317,11 +336,6 @@ private:
     }
 
 private slots:
-    void initTestCase()
-    {
-        QNetworkProxy::setApplicationProxy(QNetworkProxy::NoProxy);
-    }
-
     void readsStrongEtag()
     {
         TestHttpServer server;
@@ -340,6 +354,35 @@ private slots:
         QCOMPARE(server.requests().size(), 1);
         QCOMPARE(server.requests().first().method, QByteArray("GET"));
         QVERIFY(server.requests().first().headers.value("authorization").startsWith("Basic "));
+    }
+
+    void loopbackHttpUsesNoProxy()
+    {
+        const QNetworkProxy previous = QNetworkProxy::applicationProxy();
+        {
+            ProxyGuard guard;
+            QVERIFY(QNetworkProxy::applicationProxy().type() == QNetworkProxy::Socks5Proxy);
+
+            TestHttpServer server;
+            QVERIFY(server.isListening());
+            server.setHandler([](const TestHttpServer::Request &, QTcpSocket *socket) {
+                TestHttpServer::respond(socket, 200, { { "ETag", "\"proxy-etag\"" } }, "{}");
+            });
+            WebDavCutoverManifestTransport transport = makeTransport(server);
+            QCOMPARE(transport.proxy().type(), QNetworkProxy::NoProxy);
+            const auto result = transport.read();
+            QCOMPARE(result.state, CutoverManifestTransport::ReadState::Found);
+            QCOMPARE(result.revision, QByteArray("\"proxy-etag\""));
+
+            WebDavCutoverManifestTransport secure(
+                QUrl(u"https://example.org/manifest.json"_s), u"tester"_s,
+                u"app-password"_s, 50);
+            QCOMPARE(secure.proxy().type(), QNetworkProxy::DefaultProxy);
+        }
+
+        QVERIFY(QNetworkProxy::applicationProxy().type() == previous.type());
+        QCOMPARE(QNetworkProxy::applicationProxy().hostName(), previous.hostName());
+        QCOMPARE(QNetworkProxy::applicationProxy().port(), previous.port());
     }
 
     void rejectsMissingWeakAndInvalidEtags()
@@ -615,6 +658,36 @@ private slots:
         }
     }
 
+    void absoluteTimeoutCoversWholeRequest()
+    {
+        TestHttpServer server;
+        QVERIFY(server.isListening());
+        server.setHandler([](const TestHttpServer::Request &, QTcpSocket *socket) {
+            socket->write("HTTP/1.1 200 OK\r\nETag: \"slow-etag\"\r\n"
+                          "Content-Length: 2000\r\nConnection: close\r\n\r\n");
+            auto sent = std::make_shared<int>(0);
+            auto *timer = new QTimer(socket);
+            timer->setInterval(20);
+            QObject::connect(timer, &QTimer::timeout, socket, [socket, timer, sent] {
+                if (*sent >= 100) {
+                    timer->stop();
+                    socket->disconnectFromHost();
+                    return;
+                }
+                socket->write(QByteArray(20, 'x'));
+                ++*sent;
+            });
+            timer->start();
+        });
+
+        // The server keeps sending small chunks for about two seconds. The
+        // transfer timeout alone would keep being reset; the absolute deadline
+        // must abort the whole request.
+        WebDavCutoverManifestTransport transport = makeTransport(server, 500);
+        QCOMPARE(transport.read().state, CutoverManifestTransport::ReadState::Unavailable);
+        QCOMPARE(server.requests().size(), 1);
+    }
+
     void lostWriteResponseAfterApply()
     {
         TestHttpServer server;
@@ -679,6 +752,12 @@ private slots:
                  CutoverManifestTransport::WriteState::Unavailable);
         QCOMPARE(transport.replaceIfRevision("{}", "\"rev-1\"").state,
                  CutoverManifestTransport::WriteState::Unavailable);
+
+        WebDavCutoverManifestTransport hostname(QUrl(u"http://localhost/manifest.json"_s),
+                                                u"tester"_s, u"app-password"_s, 50);
+        const auto hostnameResult = hostname.read();
+        QCOMPARE(hostnameResult.state, CutoverManifestTransport::ReadState::Unavailable);
+        QVERIFY(hostnameResult.error.contains(u"loopback"_s, Qt::CaseInsensitive));
 
         WebDavCutoverManifestTransport userInfo(
             QUrl(u"http://tester:app-password@127.0.0.1/manifest.json"_s),
@@ -819,6 +898,46 @@ private slots:
         QCOMPARE(server.requests().size(), 3);
         QCOMPARE(server.requests().at(1).method, QByteArray("PUT"));
         QVERIFY(server.requests().at(1).headers.contains("if-match"));
+    }
+
+    void integrationLostCommitResponseUsesReadBack()
+    {
+        TestHttpServer server;
+        QVERIFY(server.isListening());
+        ManifestState state;
+        const CutoverSpec candidate = spec();
+        state.seed(encoded(candidate, Cutover::State::Prepared));
+        const QByteArray committed = encoded(candidate, Cutover::State::Committed);
+        server.setHandler([&](const TestHttpServer::Request &request, QTcpSocket *socket) {
+            if (request.method == "GET") {
+                if (!state.present) {
+                    TestHttpServer::respond(socket, 404);
+                    return;
+                }
+                TestHttpServer::respond(socket, 200, { { "ETag", state.etag } }, state.data);
+                return;
+            }
+            if (request.method == "PUT" && request.headers.contains("if-match")) {
+                state.data = committed;
+                state.etag = state.nextEtag();
+                socket->abort();
+                return;
+            }
+            TestHttpServer::respond(socket, 500);
+        });
+
+        WebDavCutoverManifestTransport transport = makeTransport(server);
+        CutoverManifestCoordinator coordinator(&transport, policy());
+        const auto result = coordinator.commit(candidate);
+        QCOMPARE(result.outcome, CutoverManifestCoordinator::Outcome::Committed);
+        QVERIFY(!result.wrote);
+        QCOMPARE(state.data, committed);
+        QCOMPARE(server.requests().size(), 3);
+        int putCount = 0;
+        for (const auto &request : server.requests())
+            if (request.method == "PUT")
+                ++putCount;
+        QCOMPARE(putCount, 1);
     }
 };
 

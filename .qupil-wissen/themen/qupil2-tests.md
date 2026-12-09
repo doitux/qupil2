@@ -64,8 +64,8 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 
 ## Nachtrag 09.12.2026: WebDAV-Cutover-Adapter (Branch `feature/entwicklung`, 2e.3b)
 
-- `tst_webdav_cutover` umfasst 21 QtTest-Einträge (19 Testfälle plus `initTestCase`/`cleanupTestCase`) und läuft gegen einen lokalen `QTcpServer` auf 127.0.0.1, ohne externe Dienste oder echte Zugangsdaten.
-- Geprüft sind starke/schwache/fehlende ETags, 404 versus 401/403/500, Größen- und `Content-Length`-Grenzen, `If-None-Match: *`, exaktes `If-Match`, 412/404-Konflikte, unbekannte Status, Timeout, Verbindungsabbruch, verlorene Schreibantwort nach Speicherung, genau eine PUT-Anfrage ohne automatische Wiederholung, kein unbedingter PUT, abgelehnte Weiterleitung ohne Zugriff auf den Zielhost sowie die Integration mit dem Koordinator (erfolgreicher Ablauf, Anlege- und Commit-Rennen über kontrollierte Serverzustände).
+- `tst_webdav_cutover` umfasst 24 QtTest-Einträge (22 Testfälle plus `initTestCase`/`cleanupTestCase`) und läuft gegen einen lokalen `QTcpServer` auf 127.0.0.1, ohne externe Dienste oder echte Zugangsdaten.
+- Geprüft sind starke/schwache/fehlende ETags, 404 versus 401/403/500, Größen- und `Content-Length`-Grenzen, `If-None-Match: *`, exaktes `If-Match`, 412/404-Konflikte, unbekannte Status, Inaktivitäts-Timeout, absolute Gesamtzeit bei fortlaufenden kleinen Datenmengen, Verbindungsabbruch, verlorene Schreibantwort nach Speicherung, genau eine PUT-Anfrage ohne automatische Wiederholung, kein unbedingter PUT, abgelehnte Weiterleitung ohne Zugriff auf den Zielhost, numerische Loopback-/NoProxy-Grenze mit wiederhergestellter globaler Proxyeinstellung sowie die Integration mit dem Koordinator (erfolgreicher Ablauf, Anlege- und Commit-Rennen, verlorene Commit-Antwort mit Rücklesen über kontrollierte Serverzustände).
 - Lokal mit Qt 6.8.3: `webdav_cutover` grün; `cutover`, `core`, `languagemanager`, `metronome`, `notes`, `tasks` und `qml_smoke` ebenfalls grün. Kein WebDAV-Zugriff auf eine echte Nextcloud, keine UI-, Plattform- oder Gerätetests.
 
 ## Gefunden durch die Tests (06.11.2026) – fortlaufend im Auto-Fix-Protokoll
