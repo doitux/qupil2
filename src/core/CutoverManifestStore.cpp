@@ -22,6 +22,9 @@ namespace Qupil {
 namespace {
 
 constexpr int kManifestVersion = 1;
+// The manifest format is flat. A conservative cap keeps the recursive scanner
+// bounded even for a syntactically valid file within the size limit.
+constexpr int kMaxJsonNestingDepth = 16;
 constexpr qint64 kMaxManifestBytes = 1024 * 1024;
 
 void setError(QString *error, const QString &message)
@@ -75,7 +78,7 @@ public:
     bool check(QString *error)
     {
         skipWhitespace();
-        if (!parseValue(error))
+        if (!parseValue(error, 0))
             return false;
         skipWhitespace();
         if (m_position != m_data.size())
@@ -108,7 +111,7 @@ private:
         return true;
     }
 
-    bool parseValue(QString *error)
+    bool parseValue(QString *error, int depth)
     {
         skipWhitespace();
         if (m_position >= m_data.size())
@@ -118,9 +121,9 @@ private:
         if (c == '"')
             return parseString(nullptr, error);
         if (c == '{')
-            return parseObject(error);
+            return parseObject(error, depth + 1);
         if (c == '[')
-            return parseArray(error);
+            return parseArray(error, depth + 1);
         if (c == 't')
             return parseLiteral("true", error);
         if (c == 'f')
@@ -132,8 +135,10 @@ private:
         return fail(error, u"Unsupported JSON value."_s);
     }
 
-    bool parseObject(QString *error)
+    bool parseObject(QString *error, int depth)
     {
+        if (depth > kMaxJsonNestingDepth)
+            return fail(error, u"JSON nesting depth exceeds the supported limit."_s);
         ++m_position;
         QSet<QString> keys;
         skipWhitespace();
@@ -155,7 +160,7 @@ private:
             skipWhitespace();
             if (!consume(':'))
                 return fail(error, u"Missing ':' after a JSON object key."_s);
-            if (!parseValue(error))
+            if (!parseValue(error, depth))
                 return false;
 
             skipWhitespace();
@@ -166,15 +171,17 @@ private:
         }
     }
 
-    bool parseArray(QString *error)
+    bool parseArray(QString *error, int depth)
     {
+        if (depth > kMaxJsonNestingDepth)
+            return fail(error, u"JSON nesting depth exceeds the supported limit."_s);
         ++m_position;
         skipWhitespace();
         if (consume(']'))
             return true;
 
         while (true) {
-            if (!parseValue(error))
+            if (!parseValue(error, depth))
                 return false;
             skipWhitespace();
             if (consume(']'))
@@ -543,6 +550,11 @@ CutoverManifestStore::LoadResult CutoverManifestStore::load(const CutoverPolicy 
 {
     LoadResult result;
     const QFileInfo info(m_filePath);
+    if (info.isSymLink()) {
+        result.status = LoadStatus::ReadError;
+        result.error = u"The cutover manifest is a symbolic link; symbolic links are not supported."_s;
+        return result;
+    }
     if (!info.exists()) {
         result.status = LoadStatus::Missing;
         return result;
@@ -564,10 +576,17 @@ CutoverManifestStore::LoadResult CutoverManifestStore::load(const CutoverPolicy 
         result.error = u"The cutover manifest is unreasonably large."_s;
         return result;
     }
-    const QByteArray data = file.readAll();
+    // Read one byte past the limit so a file that grew after the size query is
+    // still detected without allocating its full size.
+    const QByteArray data = file.read(kMaxManifestBytes + 1);
     if (file.error() != QFile::NoError) {
         result.status = LoadStatus::ReadError;
         result.error = u"Cannot read the complete cutover manifest: %1"_s.arg(file.errorString());
+        return result;
+    }
+    if (data.size() > kMaxManifestBytes) {
+        result.status = LoadStatus::Malformed;
+        result.error = u"The cutover manifest is unreasonably large."_s;
         return result;
     }
     return decodeManifest(data, policy);
@@ -580,6 +599,12 @@ bool CutoverManifestStore::save(const Cutover::Manifest &manifest, const Cutover
         error->clear();
     if (!Cutover::validate(manifest, policy, error))
         return false;
+
+    const QByteArray data = encodeManifest(manifest);
+    if (data.size() > kMaxManifestBytes) {
+        setError(error, u"The serialized cutover manifest is too large."_s);
+        return false;
+    }
 
     const LoadResult existing = load(policy);
     if (existing.status == LoadStatus::Missing) {
@@ -614,7 +639,7 @@ bool CutoverManifestStore::save(const Cutover::Manifest &manifest, const Cutover
         setError(error, u"No local manifest writer is configured."_s);
         return false;
     }
-    return m_writer(m_filePath, encodeManifest(manifest), error);
+    return m_writer(m_filePath, data, error);
 }
 
 } // namespace Qupil

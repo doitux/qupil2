@@ -108,6 +108,19 @@ private:
             .toUtf8();
     }
 
+    static QStringList manyDevices(int count)
+    {
+        QStringList devices;
+        devices.reserve(count + 1);
+        devices.append(u"dev-a"_s);
+        for (int i = 0; i < count; ++i) {
+            QString device = QStringLiteral("dev-%1-").arg(i, 5, 10, QLatin1Char('0'));
+            device += QString(100, QLatin1Char('x'));
+            devices.append(device);
+        }
+        return devices;
+    }
+
     QTemporaryDir m_tempDir;
 
 private slots:
@@ -708,6 +721,123 @@ private slots:
         QVERIFY(second.status == CutoverManifestStore::LoadStatus::Loaded);
         QCOMPARE(second.manifest.spec.sourceSchema, 9);
         QCOMPARE(second.manifest.spec.targetSchema, 10);
+    }
+
+    void deeplyNestedJsonIsRejected()
+    {
+        const QString file = path(u"deep"_s);
+        const int depth = 128 * 1024;
+        QByteArray deep(depth, '[');
+        deep.append('0');
+        deep.append(QByteArray(depth, ']'));
+        QVERIFY(deep.size() < 1024 * 1024);
+        QVERIFY(writeRaw(file, deep));
+
+        CutoverManifestStore store(file);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+        QVERIFY(loaded.error.contains(u"nesting"_s, Qt::CaseInsensitive));
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            policy()));
+        QCOMPARE(readBytes(file), deep);
+    }
+
+    void validSymbolicLinkIsRejected()
+    {
+#if defined(Q_OS_UNIX)
+        const QString target = path(u"symlink-target"_s);
+        const QString link = path(u"symlink"_s);
+        CutoverManifestStore targetStore(target);
+        QString error;
+        const CutoverSpec prepared = spec(8, 9, 2, 3, u"cutover-symlink"_s);
+        QVERIFY2(targetStore.save(Cutover::Manifest { prepared, Cutover::State::Prepared },
+                                  policy(), &error), qPrintable(error));
+        if (!QFile::link(target, link))
+            QSKIP("Symbolic links are not available in this environment.");
+        QVERIFY(QFileInfo(link).isSymLink());
+
+        CutoverManifestStore linkStore(link);
+        const auto loaded = linkStore.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::ReadError);
+        QVERIFY(loaded.error.contains(u"symbolic link"_s, Qt::CaseInsensitive));
+
+        const QByteArray before = readBytes(target);
+        QVERIFY(!linkStore.save(Cutover::Manifest { prepared, Cutover::State::Committed },
+                                policy(), &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(QFileInfo(link).isSymLink());
+        QCOMPARE(readBytes(target), before);
+#else
+        QSKIP("Symbolic links are only tested on Unix-like platforms.");
+#endif
+    }
+
+    void danglingSymbolicLinkIsRejected()
+    {
+#if defined(Q_OS_UNIX)
+        const QString target = path(u"missing-symlink-target"_s);
+        const QString link = path(u"dangling-symlink"_s);
+        QVERIFY(!QFileInfo::exists(target));
+        if (!QFile::link(target, link))
+            QSKIP("Symbolic links are not available in this environment.");
+        QVERIFY(QFileInfo(link).isSymLink());
+
+        CutoverManifestStore store(link);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::ReadError);
+        QVERIFY(loaded.error.contains(u"symbolic link"_s, Qt::CaseInsensitive));
+
+        QString error;
+        QVERIFY(!store.save(Cutover::Manifest { spec(8, 9, 2, 3), Cutover::State::Prepared },
+                            policy(), &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(QFileInfo(link).isSymLink());
+        QVERIFY(!QFileInfo::exists(target));
+#else
+        QSKIP("Symbolic links are only tested on Unix-like platforms.");
+#endif
+    }
+
+    void oversizedManifestIsRejectedWithoutWriting()
+    {
+        const QString file = path(u"oversized-save"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        const CutoverSpec huge = spec(8, 9, 2, 3, u"cutover-huge"_s, manyDevices(20000));
+        QVERIFY(!store.save(Cutover::Manifest { huge, Cutover::State::Prepared }, policy(), &error));
+        QVERIFY(error.contains(u"large"_s, Qt::CaseInsensitive));
+        QVERIFY(!QFileInfo::exists(file));
+
+        const CutoverSpec small = spec(8, 9, 2, 3, u"cutover-small"_s);
+        QVERIFY2(store.save(Cutover::Manifest { small, Cutover::State::Prepared },
+                            policy(), &error), qPrintable(error));
+        const QByteArray before = readBytes(file);
+        QVERIFY(!store.save(Cutover::Manifest { huge, Cutover::State::Committed }, policy(), &error));
+        QVERIFY(error.contains(u"large"_s, Qt::CaseInsensitive));
+        QCOMPARE(readBytes(file), before);
+    }
+
+    void largeManifestRoundTripsWithinLimit()
+    {
+        const QString file = path(u"large"_s);
+        CutoverManifestStore store(file);
+        QString error;
+        const CutoverSpec large = spec(8, 9, 2, 3, u"cutover-large"_s, manyDevices(5000));
+        QVERIFY2(store.save(Cutover::Manifest { large, Cutover::State::Prepared },
+                            policy(), &error), qPrintable(error));
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Loaded);
+        QVERIFY(loaded.manifest.spec == large);
+    }
+
+    void oversizedStoredFileIsMalformed()
+    {
+        const QString file = path(u"oversized-file"_s);
+        QVERIFY(writeRaw(file, QByteArray(1024 * 1024 + 1, 'x')));
+        CutoverManifestStore store(file);
+        const auto loaded = store.load(policy());
+        QVERIFY(loaded.status == CutoverManifestStore::LoadStatus::Malformed);
+        QVERIFY(loaded.error.contains(u"large"_s, Qt::CaseInsensitive));
     }
 };
 
