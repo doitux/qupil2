@@ -8,6 +8,7 @@ Everything runs with invented sample data (the demo generator), never with real 
 |---|---|
 | `core`, `notes`, `languagemanager` | unit tests of the data layer |
 | `cutover` | cutover manifest validation, policy/state transitions, isolated local persistence and network-free conditional coordination (restart, corrupt/duplicate JSON, nesting and size limits, symbolic-link rejection, generation guards, read/write failures, create/commit races, stale revisions, lost responses and read-back failures) |
+| `webdav_cutover` | conditional WebDAV transport against a local synthetic HTTP server (strong ETags, size limits, `If-None-Match`/`If-Match`, status mapping, redirect/auth isolation, timeouts, lost responses and coordinator integration) |
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
 

@@ -479,6 +479,8 @@ qt_add_qml_module(qupil
         src/app/TextFormatting.cpp
         src/app/WebDavFolder.h
         src/app/WebDavFolder.cpp
+        src/app/WebDavCutoverManifestTransport.h
+        src/app/WebDavCutoverManifestTransport.cpp
         src/app/SyncController.h
         src/app/SyncController.cpp
         src/app/WifiController.h
@@ -606,6 +608,16 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     target_link_libraries(tst_cutover PRIVATE qupilcore Qt6::Test)
     set_target_properties(tst_cutover PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME cutover COMMAND tst_cutover)
+
+    # Conditional WebDAV transport for the cutover manifest (app/network layer)
+    qt_add_executable(tst_webdav_cutover
+        tests/tst_webdav_cutover.cpp
+        src/app/WebDavCutoverManifestTransport.h
+        src/app/WebDavCutoverManifestTransport.cpp)
+    target_include_directories(tst_webdav_cutover PRIVATE src/app src/core)
+    target_link_libraries(tst_webdav_cutover PRIVATE qupilcore Qt6::Network Qt6::Test)
+    set_target_properties(tst_webdav_cutover PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME webdav_cutover COMMAND tst_webdav_cutover)
 
     # Separate process for a realistic V8 crash with an uncheckpointed WAL
     qt_add_executable(tst_v8_wal_writer tests/tst_v8_wal_writer.cpp)
