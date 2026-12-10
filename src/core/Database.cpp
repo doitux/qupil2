@@ -1131,10 +1131,13 @@ bool Database::backupTo(const QString &file, QString *error) const
     return true;
 }
 
-bool Database::resetDeviceId()
+bool Database::resetDeviceId(const QString &deviceId)
 {
+    const QString next = deviceId.isEmpty() ? newId() : deviceId;
+    if (next.isEmpty() || next.trimmed() != next)
+        return false;
     m_localSeq = 0;
-    m_deviceId = newId();
+    m_deviceId = next;
     const bool ok = setMeta(u"device_id"_s, m_deviceId);
     if (connection().tables().contains(u"origin"_s))
         m_localOrigin = originNumber(m_deviceId);

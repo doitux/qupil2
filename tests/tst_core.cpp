@@ -31,6 +31,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 
 #include "Birthday.h"
 #include "Clock.h"
@@ -52,6 +53,7 @@
 #include "V9BatchFileAdapter.h"
 #include "V9BatchTransportPayload.h"
 #include "V8MigrationArchive.h"
+#include "V9BaselineInitializer.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
 #include "V9ReceiveService.h"
@@ -650,6 +652,222 @@ class TestCore : public QObject
             while (q.next())
                 out << q.value(0).toString() + u':' + QString::number(q.value(1).toLongLong());
         return out;
+    }
+
+    static QStringList v8OriginLogSnapshot(Database &db)
+    {
+        QStringList out;
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT o.id, c.seq, c.time, c.entity, c.row_id, c.data "
+                    "FROM change_log c JOIN origin o ON o.num = c.origin "
+                    "ORDER BY o.id, c.seq"_s))
+            return {};
+        while (q.next())
+            out << q.value(0).toString() + u'|' + QString::number(q.value(1).toLongLong()) + u'|'
+                       + QString::number(q.value(2).toLongLong()) + u'|' + q.value(3).toString() + u'|'
+                       + q.value(4).toString() + u'|' + q.value(5).toString();
+        return out;
+    }
+
+    static QStringList archivedV8LogSnapshot(Database &db)
+    {
+        QStringList out;
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT origin_id, seq, time, entity, row_id, data, schema "
+                    "FROM v8_change_archive ORDER BY origin_id, seq"_s))
+            return {};
+        while (q.next())
+            out << q.value(0).toString() + u'|' + QString::number(q.value(1).toLongLong()) + u'|'
+                       + QString::number(q.value(2).toLongLong()) + u'|' + q.value(3).toString() + u'|'
+                       + q.value(4).toString() + u'|' + q.value(5).toString() + u'|'
+                       + QString::number(q.value(6).toInt());
+        return out;
+    }
+
+    static QStringList originIds(Database &db)
+    {
+        QStringList out;
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT id FROM origin ORDER BY id"_s))
+            return {};
+        while (q.next())
+            out << q.value(0).toString();
+        return out;
+    }
+
+    static QStringList businessSnapshot(Database &db, QString *error)
+    {
+        QStringList out = databaseSnapshot(db, error);
+        out.removeIf([](const QString &line) {
+            return line.startsWith(u"TABLE meta|"_s) || line.startsWith(u"ROW meta|"_s)
+                   || line.startsWith(u"TABLE change_log|"_s) || line.startsWith(u"ROW change_log|"_s)
+                   || line.startsWith(u"TABLE origin|"_s) || line.startsWith(u"ROW origin|"_s)
+                   || line.startsWith(u"TABLE field_clock|"_s) || line.startsWith(u"ROW field_clock|"_s)
+                   || line.startsWith(u"TABLE v8_change_archive|"_s)
+                   || line.startsWith(u"ROW v8_change_archive|"_s);
+        });
+        return out;
+    }
+
+    static bool createCompactedV8Baseline(Database &db, Store &store, QString *error)
+    {
+        db.clock().setWallClock(&TestCore::fakeWall);
+        const QString student = store.create(u"student"_s, {
+            { u"surname"_s, u"Altbestand"_s }, { u"forename"_s, u"Lena"_s },
+        });
+        if (student.isEmpty()) {
+            *error = u"could not create the baseline student"_s;
+            return false;
+        }
+        if (!store.update(u"student"_s, student, { { u"phone"_s, u"0123"_s } })
+            || !store.update(u"student"_s, student, { { u"email"_s, u"lena@example.org"_s } })
+            || !store.update(u"student"_s, student, { { u"notes"_s, u"<b>alt</b>"_s } })) {
+            *error = u"could not create the compacted baseline updates"_s;
+            return false;
+        }
+        const QString tombstone = store.create(u"student"_s, {
+            { u"surname"_s, u"Gelöscht"_s }, { u"forename"_s, u"Weg"_s },
+        });
+        if (tombstone.isEmpty() || !store.remove(u"student"_s, tombstone)) {
+            *error = u"could not create the baseline tombstone"_s;
+            return false;
+        }
+
+        // An old remote V8 origin with historical data and an unknown change.
+        const QString oldOrigin = u"0190a0b0-0000-7000-8000-0000000000c1"_s;
+        const QString oldRow = newId();
+        Change oldCreate;
+        oldCreate.origin = oldOrigin;
+        oldCreate.seq = 1;
+        oldCreate.time = HybridClock::make(1'700'000'000'000, 0);
+        oldCreate.entity = u"student"_s;
+        oldCreate.rowId = oldRow;
+        oldCreate.fields = { { u"surname"_s, u"Altgerät"_s }, { u"forename"_s, u"Bestand"_s } };
+        oldCreate.schema = Change::SchemaUnknown;
+        Change oldUpdate = oldCreate;
+        oldUpdate.seq = 4;   // a deliberate compacted gap
+        oldUpdate.time = HybridClock::make(1'700'000'000'500, 0);
+        oldUpdate.fields = { { u"notes"_s, u"alter Stand"_s } };
+        Change unknown;
+        unknown.origin = u"0190a0b0-0000-7000-8000-0000000000c2"_s;
+        unknown.seq = 1;
+        unknown.time = HybridClock::make(1'700'000'001'000, 0);
+        unknown.entity = u"future_entity"_s;
+        unknown.rowId = newId();
+        unknown.fields = { { u"payload"_s, u"future data"_s } };
+        unknown.schema = Change::SchemaUnknown;
+        if (store.applyRemote({ oldCreate, oldUpdate, unknown }) < 0) {
+            *error = u"could not create the old origin history"_s;
+            return false;
+        }
+
+        // Move beyond the two-second compaction window, then compact the rapid
+        // local writes. The resulting local sequence numbers have a real gap.
+        db.clock().observe(HybridClock::make(1'900'000'000'000, 0));
+        if (!store.update(u"student"_s, student, { { u"forename"_s, u"Neu"_s } })) {
+            *error = u"could not create the post-compaction update"_s;
+            return false;
+        }
+        if (!db.compactChangeLog(error))
+            return false;
+
+        bool hasGap = false;
+        qint64 previous = 0;
+        QSqlQuery localSeqs(db.connection());
+        localSeqs.prepare(u"SELECT seq FROM change_log WHERE origin = ? ORDER BY seq"_s);
+        localSeqs.addBindValue(db.localOrigin());
+        if (!localSeqs.exec()) {
+            *error = localSeqs.lastError().text();
+            return false;
+        }
+        while (localSeqs.next()) {
+            const qint64 seq = localSeqs.value(0).toLongLong();
+            if (previous > 0 && seq > previous + 1)
+                hasGap = true;
+            previous = seq;
+        }
+        if (!hasGap) {
+            *error = u"the synthetic V8 history was not compacted into a gap"_s;
+            return false;
+        }
+
+        QSqlQuery extra(db.connection());
+        if (!extra.exec(u"CREATE TABLE extra_baseline (id INTEGER PRIMARY KEY, value TEXT)"_s)
+            || !extra.exec(u"INSERT INTO extra_baseline (id, value) VALUES (1, 'keep')"_s)) {
+            *error = extra.lastError().text();
+            return false;
+        }
+        return true;
+    }
+
+    struct BaselineFixture
+    {
+        QString dir;
+        QString source;
+        QString archivePath;
+        QByteArray sourceBytes;
+        QByteArray archiveBytes;
+        QByteArray key;
+        V8MigrationArchive::Result proof;
+        QString oldDevice;
+        QStringList oldLog;
+        QStringList oldClocks;
+        QStringList oldOrigins;
+        QStringList oldBusiness;
+    };
+
+    std::optional<BaselineFixture> makeBaselineFixture(const QString &name, QString *error)
+    {
+        BaselineFixture fixture;
+        fixture.dir = file(name);
+        if (!QDir().mkpath(fixture.dir)) {
+            *error = u"could not create the baseline directory"_s;
+            return std::nullopt;
+        }
+        fixture.source = QDir(fixture.dir).filePath(u"source.db"_s);
+        fixture.key = archiveKey('V');
+        Database db;
+        if (!db.open(fixture.source)) {
+            *error = u"could not open the V8 baseline source"_s;
+            return std::nullopt;
+        }
+        Store store(&db);
+        if (!createCompactedV8Baseline(db, store, error))
+            return std::nullopt;
+        fixture.oldDevice = db.deviceId();
+        fixture.oldLog = v8OriginLogSnapshot(db);
+        fixture.oldClocks = fieldClockSnapshot(db);
+        fixture.oldOrigins = originIds(db);
+        fixture.oldBusiness = businessSnapshot(db, error);
+        if (fixture.oldLog.isEmpty() || fixture.oldBusiness.isEmpty()) {
+            *error = u"the synthetic V8 baseline has no history or business data"_s;
+            return std::nullopt;
+        }
+        fixture.proof = V8MigrationArchive::create(db, fixture.dir, fixture.key);
+        if (!fixture.proof.ok || !fixture.proof.archiveVerified || !fixture.proof.restoreVerified
+            || fixture.proof.header.deviceId != fixture.oldDevice) {
+            *error = fixture.proof.error.isEmpty() ? u"the V8 archive proof is incomplete"_s
+                                                   : fixture.proof.error;
+            return std::nullopt;
+        }
+        fixture.archivePath = fixture.proof.archivePath;
+        db.close();
+        fixture.sourceBytes = contents(fixture.source);
+        fixture.archiveBytes = contents(fixture.archivePath);
+        return fixture;
+    }
+
+    bool makeV8WorkCopy(const QString &source, const QString &work, QString *error)
+    {
+        Database db;
+        if (!db.open(source)) {
+            *error = u"could not reopen the V8 baseline source"_s;
+            return false;
+        }
+        if (!db.backupTo(work, error))
+            return false;
+        db.close();
+        return true;
     }
 
     static QStringList changeHistory(Database &db)
@@ -1581,6 +1799,318 @@ private slots:
         Store s(&db);
         QCOMPARE(s.select(u"student"_s).size(), 1);
         QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Neu"_s } }).isEmpty());
+    }
+
+    void v9BaselineInitializationKeepsV8History()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-baseline-keeps"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString work = QDir(fixture->dir).filePath(u"work.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, work, &error), qPrintable(error));
+        const QByteArray sourceBefore = contents(fixture->source);
+        const QByteArray archiveBefore = contents(fixture->archivePath);
+
+        Database db;
+        QVERIFY2(DatabaseTestAccess::openV9(db, work, true, &error), qPrintable(error));
+        QCOMPARE(db.deviceId(), fixture->oldDevice);
+        const QStringList businessBefore = businessSnapshot(db, &error);
+        QVERIFY2(!businessBefore.isEmpty(), qPrintable(error));
+        QCOMPARE(fieldClockSnapshot(db), fixture->oldClocks);
+        QCOMPARE(v8OriginLogSnapshot(db), fixture->oldLog);
+
+        V9BaselineInitializer::Options options;
+        options.groupId = u"group-baseline"_s;
+        options.historyId = u"history-baseline"_s;
+        const V9BaselineInitializer::Result init = V9BaselineInitializer::initialize(
+            db, fixture->proof, options);
+        QVERIFY2(init.ok, qPrintable(init.error));
+        QCOMPARE(init.archivedRows, qint64(fixture->oldLog.size()));
+        QCOMPARE(init.newDeviceId, db.deviceId());
+        QVERIFY(init.newDeviceId != fixture->oldDevice);
+        QCOMPARE(init.activeOrigins, QStringList { init.newDeviceId });
+        QVERIFY(init.closedV8Origins.contains(fixture->oldDevice));
+        QCOMPARE(init.v8BaselineHash.size(), 64);
+        QVERIFY(init.baselineId.startsWith(u"v8-"_s));
+
+        QStringList expectedArchive;
+        for (const QString &row : fixture->oldLog)
+            expectedArchive << row + u"|-1"_s;
+        QCOMPARE(archivedV8LogSnapshot(db), expectedArchive);
+        QCOMPARE(changeLogSnapshot(db).size(), 0);
+        QCOMPARE(fieldClockSnapshot(db), fixture->oldClocks);
+        QCOMPARE(businessSnapshot(db, &error), businessBefore);
+        const QStringList originsAfter = originIds(db);
+        for (const QString &old : fixture->oldOrigins)
+            QVERIFY2(originsAfter.contains(old), qPrintable(old));
+        QVERIFY(originsAfter.contains(init.newDeviceId));
+
+        const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+        QVERIFY2(context.loaded, qPrintable(context.error));
+        QCOMPARE(context.context.state, V9HistoryGate::State::V9Active);
+        QVERIFY(context.context.activeOrigins == QSet<QString> { init.newDeviceId });
+        QVERIFY(context.context.closedV8Origins.contains(fixture->oldDevice));
+        QCOMPARE(context.context.groupId, options.groupId);
+        QCOMPARE(context.context.historyId, options.historyId);
+        QCOMPARE(context.context.baselineId, init.baselineId);
+
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Neu"_s } }).isEmpty());
+        const QList<Change> fresh = store.changesOf(db.deviceId(), 0);
+        QCOMPARE(fresh.size(), 1);
+        QCOMPARE(fresh.first().seq, qint64(1));
+        QCOMPARE(fresh.first().schema, 9);
+
+        V9HistoryGate::Packet oldPacket;
+        oldPacket.formatVersion = V9HistoryGate::FormatVersion;
+        oldPacket.schemaVersion = V9HistoryGate::SchemaVersion;
+        oldPacket.groupId = options.groupId;
+        oldPacket.historyId = options.historyId;
+        oldPacket.baselineId = init.baselineId;
+        oldPacket.changes = { v9GateChange(fixture->oldDevice, 1) };
+        const V9HistoryGate::Result oldGate = V9HistoryGate::check(context.context, oldPacket);
+        QVERIFY(!oldGate.accepted);
+        QCOMPARE(oldGate.reason, V9HistoryGate::Reason::ClosedV8Origin);
+
+        const QString restored = QDir(fixture->dir).filePath(u"restored-from-baseline.qv8a.db"_s);
+        const V8MigrationArchive::Result restoredProof = V8MigrationArchive::restore(
+            fixture->archivePath, fixture->key, restored);
+        QVERIFY2(restoredProof.ok, qPrintable(restoredProof.error));
+        Database restoredDb;
+        QVERIFY(restoredDb.open(restored));
+        QCOMPARE(v8OriginLogSnapshot(restoredDb), fixture->oldLog);
+        QCOMPARE(businessSnapshot(restoredDb, &error), fixture->oldBusiness);
+
+        QCOMPARE(contents(fixture->source), sourceBefore);
+        QCOMPARE(contents(fixture->archivePath), archiveBefore);
+    }
+
+    void v9BaselineRejectsOldOriginsInActiveSync()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-baseline-old-origin"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString work = QDir(fixture->dir).filePath(u"work-old-origin.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, work, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(DatabaseTestAccess::openV9(db, work, true, &error), qPrintable(error));
+        V9BaselineInitializer::Options options;
+        options.groupId = u"group-baseline"_s;
+        options.historyId = u"history-baseline"_s;
+        const auto init = V9BaselineInitializer::initialize(db, fixture->proof, options);
+        QVERIFY2(init.ok, qPrintable(init.error));
+
+        Store store(&db);
+        Change old = v9GateChange(fixture->oldDevice, 1);
+        old.schema = 9;
+        QCOMPARE(store.applyRemote({ old }), 1);
+
+        MemoryFolder remote;
+        const QByteArray key(32, 'O');
+        V9SyncWorker worker(&store, &remote, key,
+                            { options.groupId, options.historyId, init.baselineId });
+        const V9SyncWorker::Result result = worker.sync();
+        QVERIFY(result.status == V9SyncWorker::Status::Rejected);
+        QVERIFY(result.reason == V9SyncWorker::Reason::UnexpectedOrigin);
+        QCOMPARE(result.uploadedBatches, 0);
+        QVERIFY(remote.files.isEmpty());
+
+        const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+        QVERIFY2(context.loaded, qPrintable(context.error));
+        QVERIFY(context.context.closedV8Origins.contains(fixture->oldDevice));
+        V9HistoryGate::Packet packet;
+        packet.formatVersion = V9HistoryGate::FormatVersion;
+        packet.schemaVersion = V9HistoryGate::SchemaVersion;
+        packet.groupId = options.groupId;
+        packet.historyId = options.historyId;
+        packet.baselineId = init.baselineId;
+        packet.changes = { v9GateChange(fixture->oldDevice, 1) };
+        const V9HistoryGate::Result gate = V9HistoryGate::check(context.context, packet);
+        QVERIFY(!gate.accepted);
+        QCOMPARE(gate.reason, V9HistoryGate::Reason::ClosedV8Origin);
+    }
+
+    void v9BaselineTwoDevicesConverge()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-baseline-two-devices"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString workA = QDir(fixture->dir).filePath(u"work-a.db"_s);
+        const QString workB = QDir(fixture->dir).filePath(u"work-b.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, workA, &error), qPrintable(error));
+        QVERIFY2(makeV8WorkCopy(fixture->source, workB, &error), qPrintable(error));
+
+        Database a, b;
+        QVERIFY2(DatabaseTestAccess::openV9(a, workA, true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, workB, true, &error), qPrintable(error));
+        QCOMPARE(a.deviceId(), fixture->oldDevice);
+        QCOMPARE(b.deviceId(), fixture->oldDevice);
+
+        const QString newA = newId();
+        const QString newB = newId();
+        V9BaselineInitializer::Options common;
+        common.groupId = u"group-baseline"_s;
+        common.historyId = u"history-baseline"_s;
+        common.activeOrigins = { newA, newB };
+        V9BaselineInitializer::Options optionsA = common;
+        optionsA.newDeviceId = newA;
+        V9BaselineInitializer::Options optionsB = common;
+        optionsB.newDeviceId = newB;
+        const auto initA = V9BaselineInitializer::initialize(a, fixture->proof, optionsA);
+        const auto initB = V9BaselineInitializer::initialize(b, fixture->proof, optionsB);
+        QVERIFY2(initA.ok, qPrintable(initA.error));
+        QVERIFY2(initB.ok, qPrintable(initB.error));
+        QCOMPARE(initA.v8BaselineHash, initB.v8BaselineHash);
+        QCOMPARE(initA.baselineId, initB.baselineId);
+        QStringList expectedActive { newA, newB };
+        std::sort(expectedActive.begin(), expectedActive.end());
+        QCOMPARE(initA.activeOrigins, expectedActive);
+        QCOMPARE(initB.activeOrigins, expectedActive);
+
+        const V9HistoryContextProvider::Result contextA = V9HistoryContextProvider::read(a);
+        const V9HistoryContextProvider::Result contextB = V9HistoryContextProvider::read(b);
+        QVERIFY2(contextA.loaded, qPrintable(contextA.error));
+        QVERIFY2(contextB.loaded, qPrintable(contextB.error));
+        QVERIFY(contextA.context.activeOrigins.contains(newA));
+        QVERIFY(contextA.context.activeOrigins.contains(newB));
+        QVERIFY(contextB.context.activeOrigins.contains(newA));
+        QVERIFY(contextB.context.activeOrigins.contains(newB));
+
+        Store sa(&a), sb(&b);
+        const QByteArray key(32, 'S');
+        MemoryFolder remote;
+        const V9BatchTransportPayload::ExpectedContext expected {
+            common.groupId, common.historyId, initA.baselineId };
+        V9SyncWorker wa(&sa, &remote, key, expected);
+        V9SyncWorker wb(&sb, &remote, key, expected);
+
+        const QString studentA = sa.create(u"student"_s, { { u"surname"_s, u"Gerät A"_s } });
+        QVERIFY(!studentA.isEmpty());
+        QCOMPARE(sa.changesOf(newA, 0).first().seq, qint64(1));
+        QCOMPARE(sa.changesOf(newA, 0).first().schema, 9);
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QCOMPARE(sb.get(u"student"_s, studentA).value(u"surname"_s).toString(), u"Gerät A"_s);
+
+        const QString studentB = sb.create(u"student"_s, { { u"surname"_s, u"Gerät B"_s } });
+        QVERIFY(!studentB.isEmpty());
+        QCOMPARE(sb.changesOf(newB, 0).first().seq, qint64(1));
+        QCOMPARE(sb.changesOf(newB, 0).first().schema, 9);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QCOMPARE(sa.get(u"student"_s, studentB).value(u"surname"_s).toString(), u"Gerät B"_s);
+
+        QStringList expectedArchive;
+        for (const QString &row : fixture->oldLog)
+            expectedArchive << row + u"|-1"_s;
+        QCOMPARE(archivedV8LogSnapshot(a), expectedArchive);
+        QCOMPARE(archivedV8LogSnapshot(b), expectedArchive);
+        QCOMPARE(businessSnapshot(a, &error), businessSnapshot(b, &error));
+        for (const QString &old : fixture->oldOrigins) {
+            QVERIFY(sa.changesOf(old, 0).isEmpty());
+            QVERIFY(sb.changesOf(old, 0).isEmpty());
+        }
+    }
+
+    void v9BaselineRejectsInvalidProofAndStates()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-baseline-invalid-states"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        V9BaselineInitializer::Options options;
+        options.groupId = u"group-baseline"_s;
+        options.historyId = u"history-baseline"_s;
+
+        const QString work = QDir(fixture->dir).filePath(u"work-invalid.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, work, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(DatabaseTestAccess::openV9(db, work, true, &error), qPrintable(error));
+
+        V8MigrationArchive::Result unproven = fixture->proof;
+        unproven.restoreVerified = false;
+        const auto missingProof = V9BaselineInitializer::initialize(db, unproven, options);
+        QVERIFY(!missingProof.ok);
+        QCOMPARE(missingProof.reason, V9BaselineInitializer::Reason::ArchiveProofMissing);
+
+        V9BaselineInitializer::Options oldActive = options;
+        oldActive.activeOrigins = { fixture->oldDevice };
+        const auto conflict = V9BaselineInitializer::initialize(db, fixture->proof, oldActive);
+        QVERIFY(!conflict.ok);
+        QCOMPARE(conflict.reason, V9BaselineInitializer::Reason::ActiveOriginConflict);
+
+        V9BaselineInitializer::Options emptyGroup = options;
+        emptyGroup.groupId.clear();
+        const auto invalid = V9BaselineInitializer::initialize(db, fixture->proof, emptyGroup);
+        QVERIFY(!invalid.ok);
+        QCOMPARE(invalid.reason, V9BaselineInitializer::Reason::InvalidOptions);
+
+        const auto initialized = V9BaselineInitializer::initialize(db, fixture->proof, options);
+        QVERIFY2(initialized.ok, qPrintable(initialized.error));
+        const auto twice = V9BaselineInitializer::initialize(db, fixture->proof, options);
+        QVERIFY(!twice.ok);
+        QCOMPARE(twice.reason, V9BaselineInitializer::Reason::AlreadyInitialized);
+
+        // A missing origin identity must stop the baseline before any write.
+        const QString brokenWork = QDir(fixture->dir).filePath(u"work-broken-origin.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, brokenWork, &error), qPrintable(error));
+        Database broken;
+        QVERIFY2(DatabaseTestAccess::openV9(broken, brokenWork, true, &error), qPrintable(error));
+        QString remoteOrigin;
+        for (const QString &origin : fixture->oldOrigins) {
+            if (origin != fixture->oldDevice) {
+                remoteOrigin = origin;
+                break;
+            }
+        }
+        QVERIFY(!remoteOrigin.isEmpty());
+        {
+            QSqlQuery q(broken.connection());
+            q.prepare(u"DELETE FROM origin WHERE id = ?"_s);
+            q.addBindValue(remoteOrigin);
+            QVERIFY(q.exec());
+        }
+        const auto brokenResult = V9BaselineInitializer::initialize(broken, fixture->proof, options);
+        QVERIFY(!brokenResult.ok);
+        QCOMPARE(brokenResult.reason, V9BaselineInitializer::Reason::HistoryReadFailed);
+    }
+
+    void v9BaselineFailureLeavesV8AndArchive()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-baseline-failure"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString work = QDir(fixture->dir).filePath(u"work-failure.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, work, &error), qPrintable(error));
+        const QByteArray sourceBefore = contents(fixture->source);
+        const QByteArray archiveBefore = contents(fixture->archivePath);
+
+        Database db;
+        QVERIFY2(DatabaseTestAccess::openV9(db, work, true, &error), qPrintable(error));
+        QVERIFY(installCommitFailure(db, u"change_log"_s, u"AFTER DELETE"_s));
+
+        V9BaselineInitializer::Options options;
+        options.groupId = u"group-baseline"_s;
+        options.historyId = u"history-baseline"_s;
+        const auto failed = V9BaselineInitializer::initialize(db, fixture->proof, options);
+        QVERIFY(!failed.ok);
+        QCOMPARE(failed.reason, V9BaselineInitializer::Reason::CommitFailed);
+
+        {
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"DROP TRIGGER fail_commit"_s));
+            QVERIFY(q.exec(u"DROP TABLE commit_guard"_s));
+            QVERIFY(q.exec(u"DROP TABLE commit_parent"_s));
+        }
+        db.close();
+        QCOMPARE(contents(fixture->source), sourceBefore);
+        QCOMPARE(contents(fixture->archivePath), archiveBefore);
+
+        Database reopened;
+        QVERIFY2(DatabaseTestAccess::openV9(reopened, work, true, &error), qPrintable(error));
+        QCOMPARE(v8OriginLogSnapshot(reopened), fixture->oldLog);
+        QVERIFY(!reopened.connection().tables().contains(u"v8_change_archive"_s));
+        QCOMPARE(reopened.meta(u"v9_state"_s), QString());
     }
 
     void v8ArchiveRoundTripKeepsCompleteDatabase()

@@ -61,8 +61,12 @@ public:
     //! Consistent copy of the whole database into a new file (SQLite VACUUM INTO)
     bool backupTo(const QString &file, QString *error = nullptr) const;
 
-    //! Gives this database a fresh device id (after a restore, so two devices never share one)
-    bool resetDeviceId();
+    /*!
+        Gives this database a fresh device id (after a restore, so two devices
+        never share one). A non-empty id is for controlled test baselines; the
+        caller must ensure it is not an old origin.
+    */
+    bool resetDeviceId(const QString &deviceId = {});
 
     //! Where open() keeps a copy of the file before it updates an older layout (empty: no copy)
     void setMigrationBackup(const QString &file) { m_migrationBackup = file; }
