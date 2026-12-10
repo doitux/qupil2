@@ -2250,6 +2250,7 @@ private slots:
         const V8MigrationArchive::Result aborted = V8MigrationArchive::restore(tamperedPath, key, sidecarTarget);
         V8MigrationArchiveTestAccess::setRestoreOpenedHook({});
         QVERIFY(!aborted.ok);
+        QCOMPARE(aborted.reason, V8MigrationArchive::Reason::CleanupFailed);
         QVERIFY(hookCalled);
         QVERIFY(!QFileInfo::exists(sidecarTarget));
         QCOMPARE(contents(sidecar), QByteArrayLiteral("foreign wal"));

@@ -235,6 +235,8 @@ void Metronome::setMuted(bool muted)
     if (muted == m_muted)
         return;
     m_muted = muted;
+    if (ClickGenerator *g = generator())
+        g->muted.store(muted);
     emit mutedChanged();
 }
 
@@ -267,6 +269,8 @@ bool Metronome::ensureAudio()
         m_error.clear();
         emit errorChanged();
     }
+    if (ClickGenerator *g = generator())
+        g->muted.store(m_muted);
     return true;
 }
 

@@ -87,6 +87,10 @@ qint64 ClickGenerator::readData(char *data, qint64 maxSize)
             s += m_toneGain * (0.8 * std::sin(m_tonePhase) + 0.2 * std::sin(2 * m_tonePhase));
         }
 
+        // Test mode: the full timing, click envelope and beat state run on, but
+        // the samples stay silent. The normal application never sets this.
+        if (muted.load())
+            s = 0.0;
         s = std::clamp(s, -1.0, 1.0);
         for (int c = 0; c < channels; ++c) {
             switch (m_format.sampleFormat()) {

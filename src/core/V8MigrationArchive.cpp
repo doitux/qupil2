@@ -12,6 +12,7 @@
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUuid>
 
@@ -51,18 +52,27 @@ V8MigrationArchive::Result failure(V8MigrationArchive::Reason reason, const QStr
     return result;
 }
 
-void removeTargetFiles(const QString &path)
-{
-    for (const char *suffix : { "", "-wal", "-shm", "-journal" })
-        QFile::remove(path + QLatin1StringView(suffix));
-}
-
 bool anySidecarExists(const QString &path)
 {
     for (const char *suffix : { "-wal", "-shm", "-journal" })
         if (QFileInfo::exists(path + QLatin1StringView(suffix)))
             return true;
     return false;
+}
+
+bool hasOnlyOwnerPermissions(const QString &path)
+{
+#if defined(Q_OS_WIN) || defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+    // The app sandbox/ACL is the relevant boundary there. QFile permissions do
+    // not expose POSIX mode bits here, so no unverified promise is made.
+    Q_UNUSED(path);
+    return true;
+#else
+    const QFileDevice::Permissions others = QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                                            | QFileDevice::ExeGroup | QFileDevice::ReadOther
+                                            | QFileDevice::WriteOther | QFileDevice::ExeOther;
+    return (QFile::permissions(path) & others) == QFileDevice::Permissions();
+#endif
 }
 
 bool readExact(QFile &file, char *data, qint64 size, QString *error, V8MigrationArchive::Reason *reason)
@@ -678,11 +688,21 @@ V8MigrationArchive::Result V8MigrationArchive::create(Database &database, const 
     if (path.isEmpty())
         return failure(Reason::InvalidArgument, u"The archive file name could not be built."_s);
 
-    QTemporaryDir temporary(QDir(QDir::tempPath()).filePath(u"qupil-v8m-XXXXXX"_s));
+    QString privateRoot = options.privateDirectory;
+    if (privateRoot.isEmpty())
+        privateRoot = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (privateRoot.isEmpty())
+        return failure(Reason::TempDirectoryFailed, u"No private app data directory is available."_s);
+    if (!QFileInfo(privateRoot).isDir() && !QDir().mkpath(privateRoot))
+        return failure(Reason::TempDirectoryFailed, u"The private app data directory could not be created."_s);
+    QTemporaryDir temporary(QDir(privateRoot).filePath(u"qupil-v8m-XXXXXX"_s));
     if (!temporary.isValid())
         return failure(Reason::TempDirectoryFailed, u"A private temporary directory could not be created."_s);
     QFile::setPermissions(temporary.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner
                                                 | QFileDevice::ExeOwner);
+    if (!hasOnlyOwnerPermissions(temporary.path()))
+        return failure(Reason::TempDirectoryFailed,
+                       u"The private temporary directory has unsafe permissions."_s);
     const QString snapshot = temporary.filePath(u"snapshot.db"_s);
     if (QFileInfo::exists(snapshot))
         return failure(Reason::TempDirectoryFailed, u"The temporary snapshot path is not free."_s);
@@ -770,17 +790,22 @@ V8MigrationArchive::Result V8MigrationArchive::create(Database &database, const 
         return abortCreated(Reason::WriteFailed, archive.errorString());
     archive.close();
 
-    // The plaintext temporary copy is no longer needed. Remove it before the
-    // expensive verification pass, then remove the empty private directory.
+    // The source snapshot is no longer needed. Remove it before the restore proof.
     QFile::remove(snapshot);
     for (const char *suffix : { "-wal", "-shm", "-journal" })
         QFile::remove(snapshot + QLatin1StringView(suffix));
     if (QFileInfo::exists(snapshot))
         return abortCreated(Reason::CleanupFailed, u"The temporary plaintext copy could not be removed."_s);
-    temporary.remove();
 
-    Result checked = verify(path, key);
+    // A checksum alone does not prove restorability. Restore into the private
+    // work directory and run the complete read-only SQLite checks before this
+    // archive is reported as successful.
+    const QString proofPath = temporary.filePath(u"restore-proof.db"_s);
+    Result checked = restore(path, key, proofPath);
     if (!checked.ok) {
+        QFile::remove(proofPath);
+        for (const char *suffix : { "-wal", "-shm", "-journal" })
+            QFile::remove(proofPath + QLatin1StringView(suffix));
         QFile::remove(path);
         return failure(checked.reason, checked.error);
     }
@@ -788,14 +813,31 @@ V8MigrationArchive::Result V8MigrationArchive::create(Database &database, const 
         || checked.header.deviceId != header.deviceId
         || checked.header.originalLength != header.originalLength
         || checked.header.sha256 != header.sha256) {
+        QFile::remove(proofPath);
+        for (const char *suffix : { "-wal", "-shm", "-journal" })
+            QFile::remove(proofPath + QLatin1StringView(suffix));
         QFile::remove(path);
         return failure(Reason::ChecksumMismatch, u"The new archive did not verify with the expected header."_s);
+    }
+    QFile::remove(proofPath);
+    for (const char *suffix : { "-wal", "-shm", "-journal" })
+        QFile::remove(proofPath + QLatin1StringView(suffix));
+    if (QFileInfo::exists(proofPath) || anySidecarExists(proofPath)) {
+        QFile::remove(path);
+        return failure(Reason::CleanupFailed, u"The temporary restore proof could not be removed."_s);
+    }
+    if (!temporary.remove() && QFileInfo::exists(temporary.path())) {
+        QFile::remove(path);
+        return failure(Reason::CleanupFailed, u"The private work directory could not be removed."_s);
     }
     if (QFileInfo(path).size() != checked.archiveLength) {
         QFile::remove(path);
         return failure(Reason::ChecksumMismatch, u"The new archive changed after verification."_s);
     }
     checked.archivePath = path;
+    checked.restoredPath.clear();
+    checked.archiveVerified = true;
+    checked.restoreVerified = true;
     return checked;
 }
 
@@ -863,6 +905,8 @@ V8MigrationArchive::Result V8MigrationArchive::verify(const QString &archivePath
     result.archivePath = archivePath;
     result.archiveLength = actualLength;
     result.header = header;
+    result.archiveVerified = true;
+    result.restoreVerified = false;
     return result;
 }
 
@@ -904,18 +948,35 @@ V8MigrationArchive::Result V8MigrationArchive::restore(const QString &archivePat
         return failure(Reason::TargetExists, u"The restore target already exists."_s);
 
     QFile target(targetPath);
-    if (!target.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+    if (!target.open(QIODevice::WriteOnly | QIODevice::NewOnly,
+                     QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         if (QFileInfo::exists(targetPath) || anySidecarExists(targetPath))
             return failure(Reason::TargetExists, u"The restore target already exists."_s);
         return failure(Reason::WriteFailed, target.errorString());
     }
-    QFile::setPermissions(targetPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    if (!hasOnlyOwnerPermissions(targetPath)) {
+        target.close();
+        removeRestoreTargetFile(targetPath);
+        return failure(Reason::CleanupFailed,
+                       u"The restore target was not created with private permissions."_s);
+    }
+    if (s_restoreOpenedHook)
+        s_restoreOpenedHook(targetPath);
+    if (anySidecarExists(targetPath)) {
+        target.close();
+        removeRestoreTargetFile(targetPath);
+        return failure(Reason::CleanupFailed,
+                       u"A SQLite sidecar for the restore target appeared; it was left untouched."_s);
+    }
     auto abortRestore = [&](Reason abortReason, const QString &abortError) {
         target.close();
-        removeTargetFiles(targetPath);
+        removeRestoreTargetFile(targetPath);
         if (QFileInfo::exists(targetPath))
             return failure(Reason::CleanupFailed,
                            abortError + u" The incomplete target could not be removed."_s);
+        if (anySidecarExists(targetPath))
+            return failure(Reason::CleanupFailed,
+                           abortError + u" SQLite sidecars were left untouched."_s);
         return failure(abortReason, abortError);
     };
 
@@ -972,15 +1033,11 @@ V8MigrationArchive::Result V8MigrationArchive::restore(const QString &archivePat
     if (afterSize != restoredSize || afterHash != restoredHash)
         return abortRestore(Reason::ChecksumMismatch,
                             u"The read-only SQLite check changed the restored file."_s);
-    for (const char *suffix : { "-wal", "-shm", "-journal" }) {
-        const QString sidecar = targetPath + QLatin1StringView(suffix);
-        if (QFileInfo::exists(sidecar)) {
-            if (QFileInfo(sidecar).size() != 0)
-                return abortRestore(Reason::CleanupFailed,
-                                    u"The SQLite check left unexpected sidecar data."_s);
-            QFile::remove(sidecar);
-        }
-    }
+    // Sidecars may belong to another process that touched the same target during
+    // the restore. Never delete them; fail closed and leave them untouched.
+    if (anySidecarExists(targetPath))
+        return abortRestore(Reason::CleanupFailed,
+                            u"The SQLite check left sidecar files; they were not removed."_s);
 
     Result result;
     result.ok = true;
@@ -988,6 +1045,8 @@ V8MigrationArchive::Result V8MigrationArchive::restore(const QString &archivePat
     result.restoredPath = targetPath;
     result.archiveLength = archiveLength;
     result.header = header;
+    result.archiveVerified = true;
+    result.restoreVerified = true;
     return result;
 }
 
