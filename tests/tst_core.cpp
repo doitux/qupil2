@@ -45,6 +45,7 @@
 #include "Store.h"
 #include "TakeOver.h"
 #include "V9BatchEnvelopeCodec.h"
+#include "V9BatchFileAdapter.h"
 #include "V9BatchTransportPayload.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
@@ -81,8 +82,12 @@ class MemoryFolder : public RemoteFolder
 public:
     QMap<QString, QByteArray> files;
     QSet<QString> folders;
+    QSet<QString> hidden;
     bool offline = false;
     bool notFound = false;
+    bool failWrites = false;
+    bool corruptNextWrite = false;
+    QString err;
 
     bool makeFolder(const QString &path) override
     {
@@ -101,7 +106,8 @@ public:
             if (f.startsWith(prefix) && !f.mid(prefix.size()).contains(u'/'))
                 names << f.mid(prefix.size()) + u'/';
         for (auto it = files.cbegin(); it != files.cend(); ++it)
-            if (it.key().startsWith(prefix) && !it.key().mid(prefix.size()).contains(u'/'))
+            if (it.key().startsWith(prefix) && !it.key().mid(prefix.size()).contains(u'/')
+                && !hidden.contains(it.key()))
                 names << it.key().mid(prefix.size());
         return names;
     }
@@ -114,8 +120,13 @@ public:
     }
     bool write(const QString &path, const QByteArray &data) override
     {
-        if (offline)
+        if (offline || failWrites)
             return false;
+        if (corruptNextWrite) {
+            corruptNextWrite = false;
+            files.insert(path, data + QByteArray("corrupted"));
+            return true;
+        }
         files.insert(path, data);
         return true;
     }
@@ -142,7 +153,7 @@ public:
         files.remove(path);
         return true;
     }
-    QString lastError() const override { return QStringLiteral("offline"); }
+    QString lastError() const override { return err.isEmpty() ? QStringLiteral("offline") : err; }
     bool lastErrorWasNotFound() const override { return notFound; }
 };
 
@@ -3185,6 +3196,240 @@ private slots:
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
         QCOMPARE(store.versionVector(), versionsBefore);
+    }
+
+    void v9FileAdapterRoundTripAndIdenticalUploads()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-roundtrip.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter adapter(&remote, &store, key, v9PayloadContext());
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+
+        const auto first = adapter.upload(packet);
+        QVERIFY2(first.ok, qPrintable(first.error));
+        QVERIFY(first.path.startsWith(u"Qupil-Sync2/changes/active-b/"_s));
+        QCOMPARE(int(first.contentHash.size()), V9BatchTransportPayload::HashSize);
+        QVERIFY(remote.files.contains(first.path));
+
+        const auto second = adapter.upload(packet);
+        QVERIFY2(second.ok, qPrintable(second.error));
+        QVERIFY(second.path != first.path);
+        QCOMPARE(second.contentHash, first.contentHash);
+        QVERIFY(remote.files.contains(second.path));
+
+        const auto received = adapter.receiveAll();
+        QVERIFY2(received.ok, qPrintable(received.error));
+        QCOMPARE(received.files, 2);
+        QCOMPARE(received.packetsAccepted, 2);
+        QCOMPARE(received.changesApplied, 1);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
+        QCOMPARE(store.get(u"student"_s, u"gate-student"_s).value(u"surname"_s).toString(), u"Muster"_s);
+    }
+
+    void v9FileAdapterRejectsSameSeqConflict()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-conflict.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter adapter(&remote, &store, key, v9PayloadContext());
+
+        Change one = v9GateChange(u"active-b"_s, 1, 9, u"row-conflict"_s);
+        one.fields = { { u"surname"_s, u"Eins"_s } };
+        Change two = v9GateChange(u"active-b"_s, 1, 9, u"row-conflict"_s);
+        two.fields = { { u"surname"_s, u"Zwei"_s } };
+
+        const auto first = adapter.upload(v9GatePacket({ one }));
+        const auto second = adapter.upload(v9GatePacket({ two }));
+        QVERIFY2(first.ok, qPrintable(first.error));
+        QVERIFY2(second.ok, qPrintable(second.error));
+        QVERIFY(first.path != second.path);
+
+        const auto received = adapter.receiveAll();
+        QVERIFY(!received.ok);
+        QVERIFY(received.reason == V9BatchFileAdapter::Reason::Conflict);
+        QVERIFY(!received.error.isEmpty());
+        QCOMPARE(changeLogSnapshot(db), QStringList());
+        QVERIFY(store.versionVector().isEmpty());
+        QVERIFY(store.get(u"student"_s, u"row-conflict"_s).isEmpty());
+    }
+
+    void v9FileAdapterHandlesOverlapsAndLateVisibility()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-overlap.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter adapter(&remote, &store, key, v9PayloadContext());
+
+        V9HistoryGate::Packet low = v9GatePacket({
+            v9GateChange(u"active-b"_s, 1), v9GateChange(u"active-b"_s, 2), v9GateChange(u"active-b"_s, 3) });
+        V9HistoryGate::Packet high = v9GatePacket({
+            v9GateChange(u"active-b"_s, 2), v9GateChange(u"active-b"_s, 3), v9GateChange(u"active-b"_s, 4) });
+        const auto lowUpload = adapter.upload(low);
+        const auto highUpload = adapter.upload(high);
+        QVERIFY2(lowUpload.ok, qPrintable(lowUpload.error));
+        QVERIFY2(highUpload.ok, qPrintable(highUpload.error));
+
+        const auto received = adapter.receiveAll();
+        QVERIFY2(received.ok, qPrintable(received.error));
+        QCOMPARE(received.files, 2);
+        QCOMPARE(received.packetsAccepted, 2);
+        QCOMPARE(received.changesApplied, 4);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 4);
+
+        // Late visibility: hide one file from the listing, then reveal it.
+        remote.hidden.insert(lowUpload.path);
+        remote.hidden.insert(highUpload.path);
+        const auto hidden = adapter.receiveAll();
+        QVERIFY2(hidden.ok, qPrintable(hidden.error));
+        QCOMPARE(hidden.files, 0);
+        remote.hidden.clear();
+        const auto visible = adapter.receiveAll();
+        QVERIFY2(visible.ok, qPrintable(visible.error));
+        QCOMPARE(visible.files, 2);
+        QCOMPARE(visible.packetsAccepted, 2);
+        QCOMPARE(visible.changesApplied, 0);
+    }
+
+    void v9FileAdapterRejectsManipulatedFileNameAndContent()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-manipulated.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter adapter(&remote, &store, key, v9PayloadContext());
+        const auto uploaded = adapter.upload(v9GatePacket({ v9GateChange(u"active-b"_s, 1) }));
+        QVERIFY2(uploaded.ok, qPrintable(uploaded.error));
+
+        QByteArray data = remote.files.take(uploaded.path);
+        const int slash = uploaded.path.lastIndexOf(u'/');
+        const QString directory = uploaded.path.left(slash + 1);
+        QStringList parts = uploaded.path.mid(slash + 1).split(u'_');
+        QCOMPARE(parts.size(), 4);
+        parts[2] = QString(64, QChar(u'0'));
+        const QString wrongHashPath = directory + parts.join(u'_');
+        remote.files.insert(wrongHashPath, data);
+
+        const auto badName = adapter.receiveAll();
+        QVERIFY(!badName.ok);
+        QVERIFY(badName.reason == V9BatchFileAdapter::Reason::FilenameMismatch);
+        QCOMPARE(changeLogSnapshot(db), QStringList());
+
+        remote.files.clear();
+        remote.files.insert(uploaded.path, data);
+        QByteArray tampered = data;
+        tampered[tampered.size() - 1] = char(tampered[tampered.size() - 1] ^ 0x01);
+        remote.files[uploaded.path] = tampered;
+        const auto badContent = adapter.receiveAll();
+        QVERIFY(!badContent.ok);
+        QVERIFY(badContent.reason == V9BatchFileAdapter::Reason::CryptoFailed
+                || badContent.reason == V9BatchFileAdapter::Reason::HashMismatch);
+        QCOMPARE(changeLogSnapshot(db), QStringList());
+    }
+
+    void v9FileAdapterRejectsForeignGroupWithSameKey()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-foreign.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter sender(&remote, &store, key, v9PayloadContext());
+        const auto uploaded = sender.upload(v9GatePacket({ v9GateChange(u"active-b"_s, 1) }));
+        QVERIFY2(uploaded.ok, qPrintable(uploaded.error));
+
+        V9BatchTransportPayload::ExpectedContext foreign = v9PayloadContext();
+        foreign.groupId = u"group-e2"_s;
+        V9BatchFileAdapter receiver(&remote, &store, key, foreign);
+        const auto received = receiver.receiveAll();
+        QVERIFY(!received.ok);
+        QVERIFY(received.reason == V9BatchFileAdapter::Reason::ContextMismatch
+                || received.reason == V9BatchFileAdapter::Reason::CryptoFailed);
+        QCOMPARE(changeLogSnapshot(db), QStringList());
+    }
+
+    void v9FileAdapterRejectsWriteAndReadErrors()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-errors.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter adapter(&remote, &store, key, v9PayloadContext());
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+
+        remote.failWrites = true;
+        const auto failedWrite = adapter.upload(packet);
+        QVERIFY(!failedWrite.ok);
+        QVERIFY(failedWrite.reason == V9BatchFileAdapter::Reason::WriteFailed);
+
+        remote.failWrites = false;
+        remote.corruptNextWrite = true;
+        const auto unconfirmed = adapter.upload(packet);
+        QVERIFY(!unconfirmed.ok);
+        QVERIFY(unconfirmed.reason == V9BatchFileAdapter::Reason::WriteUnconfirmed);
+
+        remote.corruptNextWrite = false;
+        remote.offline = true;
+        const auto failedList = adapter.receiveAll();
+        QVERIFY(!failedList.ok);
+        QVERIFY(failedList.reason == V9BatchFileAdapter::Reason::ListFailed);
+    }
+
+    void v9FileAdapterRejectsConflictWithLocalSameSeq()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-file-local-conflict.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        const Change local = v9GateChange(u"active-b"_s, 1, 9, u"row-local-conflict"_s);
+        Change localValue = local;
+        localValue.fields = { { u"surname"_s, u"Lokal"_s } };
+        QCOMPARE(store.applyRemote({ localValue }), 1);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9BatchFileAdapter adapter(&remote, &store, key, v9PayloadContext());
+        Change remoteValue = local;
+        remoteValue.fields = { { u"surname"_s, u"Remote"_s } };
+        const auto uploaded = adapter.upload(v9GatePacket({ remoteValue }));
+        QVERIFY2(uploaded.ok, qPrintable(uploaded.error));
+
+        const auto received = adapter.receiveAll();
+        QVERIFY(!received.ok);
+        QVERIFY(received.reason == V9BatchFileAdapter::Reason::Conflict);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.get(u"student"_s, local.rowId).value(u"surname"_s).toString(), u"Lokal"_s);
     }
 
     void v9MigrationWithoutApprovalLeavesFileUntouched()
