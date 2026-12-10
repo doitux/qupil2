@@ -633,6 +633,16 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_webdav_cutover PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME webdav_cutover COMMAND tst_webdav_cutover)
 
+    # V9 sync over real loopback HTTP / WebDAV, app network layer
+    qt_add_executable(tst_v9_webdav
+        tests/tst_v9_webdav.cpp
+        src/app/WebDavFolder.h
+        src/app/WebDavFolder.cpp)
+    target_include_directories(tst_v9_webdav PRIVATE src/app src/core)
+    target_link_libraries(tst_v9_webdav PRIVATE qupilcore Qt6::Network Qt6::Test)
+    set_target_properties(tst_v9_webdav PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME v9_webdav COMMAND tst_v9_webdav)
+
     # Separate process for a realistic V8 crash with an uncheckpointed WAL
     qt_add_executable(tst_v8_wal_writer tests/tst_v8_wal_writer.cpp)
     target_link_libraries(tst_v8_wal_writer PRIVATE qupilcore Qt6::Core Qt6::Sql)
