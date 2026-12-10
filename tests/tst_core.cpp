@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 
 #include <QCoreApplication>
+#include <QDataStream>
 #include <QDate>
 #include <QElapsedTimer>
 #include <QFile>
@@ -44,6 +45,7 @@
 #include "Store.h"
 #include "TakeOver.h"
 #include "V9BatchEnvelopeCodec.h"
+#include "V9BatchTransportPayload.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
 #include "V9ReceiveService.h"
@@ -404,6 +406,21 @@ class TestCore : public QObject
         QVERIFY2(!result.loaded, "context provider loaded an invalid context");
         QVERIFY2(result.reason == reason, qPrintable(result.error));
         QVERIFY2(!result.error.isEmpty(), "context provider rejected without a diagnostic");
+    }
+
+    static V9BatchTransportPayload::ExpectedContext v9PayloadContext()
+    {
+        return { u"group-e1"_s, u"history-1"_s, u"baseline-1"_s };
+    }
+
+    static quint32 v9PayloadHeaderLength(const QByteArray &payload)
+    {
+        QDataStream stream(payload);
+        stream.setVersion(QDataStream::Qt_6_0);
+        stream.setByteOrder(QDataStream::BigEndian);
+        quint32 length = 0;
+        stream >> length;
+        return stream.status() == QDataStream::Ok ? length : 0;
     }
 
 private slots:
@@ -2961,6 +2978,210 @@ private slots:
         const auto rejected = V9BatchEnvelopeCodec::decode(bad, key);
         QVERIFY(!rejected.ok);
         QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+    }
+
+    void v9BatchPayloadRoundTrip()
+    {
+        const QByteArray key(32, char(0x42));
+        const Change change = v9GateChange(u"active-a"_s, 1);
+        const V9HistoryGate::Packet packet = v9GatePacket({ change });
+
+        const auto sealed = V9BatchTransportPayload::seal(packet, key);
+        QVERIFY2(sealed.ok, qPrintable(sealed.error));
+        QCOMPARE(int(sealed.contentHash.size()), V9BatchTransportPayload::HashSize);
+        QVERIFY(sealed.bytes.size() > sealed.contentHash.size());
+
+        const auto opened = V9BatchTransportPayload::open(sealed.bytes, key, v9PayloadContext());
+        QVERIFY2(opened.ok, qPrintable(opened.error));
+        QCOMPARE(opened.contentHash, sealed.contentHash);
+        QCOMPARE(opened.packet.formatVersion, V9HistoryGate::FormatVersion);
+        QCOMPARE(opened.packet.schemaVersion, V9HistoryGate::SchemaVersion);
+        QCOMPARE(opened.packet.groupId, packet.groupId);
+        QCOMPARE(opened.packet.historyId, packet.historyId);
+        QCOMPARE(opened.packet.baselineId, packet.baselineId);
+        QCOMPARE(opened.packet.changes.size(), 1);
+        QCOMPARE(opened.packet.changes.first().origin, change.origin);
+        QCOMPARE(opened.packet.changes.first().seq, change.seq);
+        QCOMPARE(opened.packet.changes.first().time, change.time);
+        QCOMPARE(opened.packet.changes.first().fields.value(u"surname"_s).toString(), u"Muster"_s);
+    }
+
+    void v9BatchPayloadRejectsWrongKeyAndContext()
+    {
+        const QByteArray key(32, char(0x42));
+        const QByteArray wrongKey(32, char(0x43));
+        const QByteArray shortKey(31, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+        const auto sealed = V9BatchTransportPayload::seal(packet, key);
+        QVERIFY2(sealed.ok, qPrintable(sealed.error));
+
+        const auto wrong = V9BatchTransportPayload::open(sealed.bytes, wrongKey, v9PayloadContext());
+        QVERIFY(!wrong.ok);
+        QVERIFY(wrong.reason == V9BatchTransportPayload::Reason::CryptoFailed);
+
+        const auto invalidSealKey = V9BatchTransportPayload::seal(packet, shortKey);
+        QVERIFY(!invalidSealKey.ok);
+        QVERIFY(invalidSealKey.reason == V9BatchTransportPayload::Reason::InvalidKey);
+        const auto invalidOpenKey = V9BatchTransportPayload::open(sealed.bytes, shortKey, v9PayloadContext());
+        QVERIFY(!invalidOpenKey.ok);
+        QVERIFY(invalidOpenKey.reason == V9BatchTransportPayload::Reason::InvalidKey);
+
+        // Same key material, foreign expected group: the header context check must reject.
+        V9BatchTransportPayload::ExpectedContext expected = v9PayloadContext();
+        expected.groupId = u"group-e2"_s;
+        auto rejected = V9BatchTransportPayload::open(sealed.bytes, key, expected);
+        QVERIFY(!rejected.ok);
+        QVERIFY(rejected.reason == V9BatchTransportPayload::Reason::ContextMismatch);
+
+        expected = v9PayloadContext();
+        expected.historyId = u"history-2"_s;
+        rejected = V9BatchTransportPayload::open(sealed.bytes, key, expected);
+        QVERIFY(!rejected.ok);
+        QVERIFY(rejected.reason == V9BatchTransportPayload::Reason::ContextMismatch);
+
+        expected = v9PayloadContext();
+        expected.baselineId = u"baseline-2"_s;
+        rejected = V9BatchTransportPayload::open(sealed.bytes, key, expected);
+        QVERIFY(!rejected.ok);
+        QVERIFY(rejected.reason == V9BatchTransportPayload::Reason::ContextMismatch);
+
+        expected = v9PayloadContext();
+        expected.groupId.clear();
+        rejected = V9BatchTransportPayload::open(sealed.bytes, key, expected);
+        QVERIFY(!rejected.ok);
+        QVERIFY(rejected.reason == V9BatchTransportPayload::Reason::InvalidContext);
+    }
+
+    void v9BatchPayloadRejectsTamperedHeaderAndCiphertext()
+    {
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+        const auto sealed = V9BatchTransportPayload::seal(packet, key);
+        QVERIFY2(sealed.ok, qPrintable(sealed.error));
+
+        QByteArray badMagic = sealed.bytes;
+        QVERIFY(badMagic.size() > 4);
+        badMagic[4] = char(badMagic[4] ^ 0x01);
+        const auto malformed = V9BatchTransportPayload::open(badMagic, key, v9PayloadContext());
+        QVERIFY(!malformed.ok);
+        QVERIFY(malformed.reason == V9BatchTransportPayload::Reason::MalformedPayload);
+
+        QByteArray badCiphertext = sealed.bytes;
+        badCiphertext[badCiphertext.size() - 1] = char(badCiphertext[badCiphertext.size() - 1] ^ 0x01);
+        const auto tampered = V9BatchTransportPayload::open(badCiphertext, key, v9PayloadContext());
+        QVERIFY(!tampered.ok);
+        QVERIFY(tampered.reason == V9BatchTransportPayload::Reason::CryptoFailed);
+
+        const auto truncated = V9BatchTransportPayload::open(
+            sealed.bytes.left(sealed.bytes.size() - 3), key, v9PayloadContext());
+        QVERIFY(!truncated.ok);
+    }
+
+    void v9BatchPayloadRejectsWrongContentHash()
+    {
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+        const auto sealed = V9BatchTransportPayload::seal(packet, key);
+        QVERIFY2(sealed.ok, qPrintable(sealed.error));
+        const quint32 headerLength = v9PayloadHeaderLength(sealed.bytes);
+        QVERIFY(headerLength > 32);
+        QVERIFY(quint64(4) + headerLength < quint64(sealed.bytes.size()));
+
+        QByteArray badHash = sealed.bytes;
+        const int hashByte = 4 + int(headerLength) - 1;
+        badHash[hashByte] = char(badHash[hashByte] ^ 0x01);
+        const auto rejected = V9BatchTransportPayload::open(badHash, key, v9PayloadContext());
+        QVERIFY(!rejected.ok);
+        QVERIFY(rejected.reason == V9BatchTransportPayload::Reason::CryptoFailed);
+        QVERIFY(!rejected.error.isEmpty());
+    }
+
+    void v9BatchPayloadUsesRandomNonces()
+    {
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+        const auto first = V9BatchTransportPayload::seal(packet, key);
+        const auto second = V9BatchTransportPayload::seal(packet, key);
+        QVERIFY2(first.ok, qPrintable(first.error));
+        QVERIFY2(second.ok, qPrintable(second.error));
+        QVERIFY(first.bytes != second.bytes);
+        QCOMPARE(first.contentHash, second.contentHash);
+
+        const auto openedFirst = V9BatchTransportPayload::open(first.bytes, key, v9PayloadContext());
+        const auto openedSecond = V9BatchTransportPayload::open(second.bytes, key, v9PayloadContext());
+        QVERIFY2(openedFirst.ok, qPrintable(openedFirst.error));
+        QVERIFY2(openedSecond.ok, qPrintable(openedSecond.error));
+        QCOMPARE(openedFirst.packet.changes.size(), openedSecond.packet.changes.size());
+        QCOMPARE(openedFirst.packet.changes.first().seq, openedSecond.packet.changes.first().seq);
+        QCOMPARE(openedFirst.packet.changes.first().fields.value(u"surname"_s).toString(),
+                 openedSecond.packet.changes.first().fields.value(u"surname"_s).toString());
+    }
+
+    void v9BatchPayloadRejectsInvalidInput()
+    {
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+
+        V9HistoryGate::Packet invalid = packet;
+        invalid.groupId.clear();
+        auto sealed = V9BatchTransportPayload::seal(invalid, key);
+        QVERIFY(!sealed.ok);
+        QVERIFY(sealed.reason == V9BatchTransportPayload::Reason::InvalidPacket);
+
+        invalid = packet;
+        invalid.formatVersion = 2;
+        sealed = V9BatchTransportPayload::seal(invalid, key);
+        QVERIFY(!sealed.ok);
+        QVERIFY(sealed.reason == V9BatchTransportPayload::Reason::InvalidPacket);
+
+        const auto empty = V9BatchTransportPayload::open({}, key, v9PayloadContext());
+        QVERIFY(!empty.ok);
+        QVERIFY(empty.reason == V9BatchTransportPayload::Reason::MalformedPayload);
+
+        QByteArray tooLargeHeader;
+        {
+            QDataStream stream(&tooLargeHeader, QIODevice::WriteOnly);
+            stream.setVersion(QDataStream::Qt_6_0);
+            stream.setByteOrder(QDataStream::BigEndian);
+            stream << quint32(0xFFFFFFFF);
+        }
+        const auto badLength = V9BatchTransportPayload::open(tooLargeHeader, key, v9PayloadContext());
+        QVERIFY(!badLength.ok);
+        QVERIFY(badLength.reason == V9BatchTransportPayload::Reason::MalformedPayload
+                || badLength.reason == V9BatchTransportPayload::Reason::TooLarge);
+    }
+
+    void v9BatchPayloadFeedsReceiveService()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-payload-receive.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+        const auto sealed = V9BatchTransportPayload::seal(packet, key);
+        QVERIFY2(sealed.ok, qPrintable(sealed.error));
+        const auto opened = V9BatchTransportPayload::open(sealed.bytes, key, v9PayloadContext());
+        QVERIFY2(opened.ok, qPrintable(opened.error));
+
+        const auto received = V9ReceiveService::receive(store, opened.packet);
+        QVERIFY(received.status == V9ReceiveService::Status::Applied);
+        QCOMPARE(received.applied, 1);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
+
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        QByteArray bad = sealed.bytes;
+        bad[bad.size() - 1] = char(bad[bad.size() - 1] ^ 0x01);
+        const auto rejected = V9BatchTransportPayload::open(bad, key, v9PayloadContext());
+        QVERIFY(!rejected.ok);
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
         QCOMPARE(store.versionVector(), versionsBefore);
