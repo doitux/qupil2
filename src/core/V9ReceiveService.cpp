@@ -9,12 +9,45 @@ using namespace Qt::StringLiterals;
 
 namespace Qupil {
 
-// RED phase: the receive path is intentionally not implemented yet.
-V9ReceiveService::Result V9ReceiveService::receive(Store &, const V9HistoryGate::Packet &)
+V9ReceiveService::Result V9ReceiveService::receive(Store &store, const V9HistoryGate::Packet &packet)
 {
     Result result;
-    result.status = Status::ContextRejected;
-    result.error = u"V9 receive service is not implemented."_s;
+    Database *db = store.database();
+    if (!db) {
+        result.status = Status::ContextRejected;
+        result.error = u"The store has no local database for a V9 context."_s;
+        return result;
+    }
+
+    const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(*db);
+    if (!context.loaded) {
+        result.status = Status::ContextRejected;
+        result.contextReason = context.reason;
+        result.error = context.error;
+        return result;
+    }
+
+    const V9HistoryGate::Result gate = V9HistoryGate::check(context.context, packet);
+    if (!gate.accepted) {
+        result.status = Status::GateRejected;
+        result.gateReason = gate.reason;
+        result.error = gate.error;
+        return result;
+    }
+
+    // Only after both checks succeeded may the packet reach the store.
+    const int applied = store.applyRemote(packet.changes);
+    result.applied = applied;
+    if (applied < 0) {
+        result.status = Status::ApplyFailed;
+        result.error = store.lastError();
+        if (result.error.isEmpty())
+            result.error = u"The V9 packet could not be applied to the local database."_s;
+        return result;
+    }
+
+    result.status = Status::Applied;
+    result.error.clear();
     return result;
 }
 
