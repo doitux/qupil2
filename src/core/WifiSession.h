@@ -83,6 +83,7 @@ enum class Status {
     Refused,          //!< sync: the other device paused the sync with us
     AuthFailed,       //!< sync: keys do not match (paired again elsewhere?)
     Outdated,         //!< the other device speaks another protocol version
+    V9Protected,      //!< a V9 or transition database: the legacy transport is blocked
     Failed            //!< connection or data problem
 };
 

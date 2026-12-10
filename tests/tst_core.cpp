@@ -43,6 +43,7 @@
 #include "Ids.h"
 #include "LegacyFixture.h"
 #include "LegacyImporter.h"
+#include "LegacySyncGuard.h"
 #include "Schema.h"
 #include "LessonAlerts.h"
 #include "Performers.h"
@@ -2111,6 +2112,138 @@ private slots:
         QCOMPARE(v8OriginLogSnapshot(reopened), fixture->oldLog);
         QVERIFY(!reopened.connection().tables().contains(u"v8_change_archive"_s));
         QCOMPARE(reopened.meta(u"v9_state"_s), QString());
+    }
+
+    void legacySyncGuardBlocksV9AndTransitionStates()
+    {
+        QString error;
+
+        // An unchanged V8 database stays allowed (the normal transports are
+        // covered by folderSync() and wifiPairAndSync()).
+        {
+            Database v8;
+            QVERIFY(v8.open(file(u"guard-v8.db"_s)));
+            const LegacySyncGuard::Result result = LegacySyncGuard::check(v8);
+            QVERIFY2(result.allowed(), qPrintable(result.error));
+            QCOMPARE(result.reason, LegacySyncGuard::Reason::None);
+        }
+
+        // A protected, initialized V9 copy is refused before any transport action.
+        const auto fixture = makeBaselineFixture(u"legacy-guard-v9"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString work = QDir(fixture->dir).filePath(u"work.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, work, &error), qPrintable(error));
+        {
+            Database db;
+            QVERIFY2(DatabaseTestAccess::openV9(db, work, true, &error), qPrintable(error));
+            V9BaselineInitializer::Options options;
+            options.groupId = u"group-guard"_s;
+            options.historyId = u"history-guard"_s;
+            const auto initialized = V9BaselineInitializer::initialize(db, fixture->proof, options);
+            QVERIFY2(initialized.ok, qPrintable(initialized.error));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, {
+                { u"surname"_s, u"Geschützt"_s }, { u"forename"_s, u"V9"_s },
+            }).isEmpty());
+
+            const LegacySyncGuard::Result guard = LegacySyncGuard::check(db);
+            QVERIFY(!guard.allowed());
+            QCOMPARE(guard.reason, LegacySyncGuard::Reason::SchemaNotV8);
+            QVERIFY(!guard.error.isEmpty());
+
+            const QStringList before = databaseSnapshot(db, &error);
+            QVERIFY2(!before.isEmpty(), qPrintable(error));
+
+            // Folder sync: no remote folder or file is created, local state stays.
+            MemoryFolder cloud;
+            FolderSync folder(&store, &cloud);
+            QCOMPARE(folder.run(QByteArray(32, 'K'), u"Laptop"_s, nullptr), FolderSync::Status::V9Protected);
+            QVERIFY(!folder.error().isEmpty());
+            QVERIFY(cloud.files.isEmpty());
+            QVERIFY(cloud.folders.isEmpty());
+            QCOMPARE(databaseSnapshot(db, &error), before);
+
+            // Wi-Fi client: no frame is sent, local state stays.
+            auto toServer = std::make_shared<PipeQueue>();
+            auto toClient = std::make_shared<PipeQueue>();
+            PipeEnd clientEnd(toServer, toClient);
+            const Crypto::KeyPair keys = Crypto::x25519KeyPair();
+            const WifiSync::Identity me { u"v9-client"_s, u"Laptop"_s, keys.secretKey, keys.publicKey,
+                                          u"2.0.0 (v9)"_s };
+            const WifiSync::Peer peer { u"v8-peer"_s, u"iPad"_s, Crypto::x25519KeyPair().publicKey, true,
+                                        { u"old-origin"_s } };
+            WifiSync::Stats stats;
+            QString wifiError;
+            QCOMPARE(WifiSync::sync(&clientEnd, &store, me, peer, &stats, &wifiError),
+                     WifiSync::Status::V9Protected);
+            QVERIFY(!wifiError.isEmpty());
+            QVERIFY(toServer->frames.isEmpty());
+            QCOMPARE(databaseSnapshot(db, &error), before);
+
+            // Wi-Fi server: only a clear refusal goes out, no changes are applied.
+            auto toServer2 = std::make_shared<PipeQueue>();
+            auto toClient2 = std::make_shared<PipeQueue>();
+            PipeEnd serverEnd(toServer2, toClient2);
+            toServer2->frames.enqueue(
+                QByteArray(1, '\0')
+                + QJsonDocument(QJsonObject {
+                      { u"v"_s, WifiSync::ProtocolVersion }, { u"kind"_s, u"sync"_s },
+                      { u"id"_s, u"v8-peer"_s },
+                      { u"eph"_s, QString::fromLatin1(Crypto::randomBytes(32).toBase64()) },
+                  }).toJson(QJsonDocument::Compact));
+            const WifiSync::ServeResult served =
+                WifiSync::serve(&serverEnd, &store, me, WifiSync::ServerState());
+            QCOMPARE(served.status, WifiSync::Status::V9Protected);
+            QCOMPARE(served.kind, WifiSync::ServeResult::Synced);
+            QVERIFY(!served.error.isEmpty());
+            QCOMPARE(toClient2->frames.size(), 1);
+            const QByteArray refusal = toClient2->frames.dequeue();
+            QVERIFY(!refusal.isEmpty());
+            QCOMPARE(refusal.at(0), char(0));
+            const QJsonObject refusalJson = QJsonDocument::fromJson(refusal.mid(1)).object();
+            QCOMPARE(refusalJson.value(u"error"_s).toString(), u"protected"_s);
+            QCOMPARE(databaseSnapshot(db, &error), before);
+        }
+
+        // Partial or conflicting transition states on a V8 database are refused too.
+        auto expectBlocked = [&](const QString &name, const std::function<void(Database &)> &mark,
+                                 LegacySyncGuard::Reason reason) {
+            Database db;
+            QVERIFY2(db.open(file(name + u".db"_s)), qPrintable(name));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, { { u"surname"_s, name } }).isEmpty());
+            mark(db);
+
+            const LegacySyncGuard::Result guard = LegacySyncGuard::check(db);
+            QVERIFY2(!guard.allowed(), qPrintable(name));
+            QCOMPARE(guard.reason, reason);
+            const QStringList before = databaseSnapshot(db, &error);
+            QVERIFY2(!before.isEmpty(), qPrintable(error));
+
+            MemoryFolder cloud;
+            FolderSync folder(&store, &cloud);
+            QCOMPARE(folder.run(QByteArray(32, 'K'), u"Laptop"_s, nullptr), FolderSync::Status::V9Protected);
+            QVERIFY(!folder.error().isEmpty());
+            QVERIFY(cloud.files.isEmpty());
+            QVERIFY(cloud.folders.isEmpty());
+            QCOMPARE(databaseSnapshot(db, &error), before);
+        };
+
+        expectBlocked(u"guard-partial-meta"_s, [](Database &db) {
+            QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, u"migrating"_s));
+        }, LegacySyncGuard::Reason::V9Metadata);
+        expectBlocked(u"guard-archive-table"_s, [](Database &db) {
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TABLE v8_change_archive (origin_id TEXT, seq INTEGER)"_s));
+        }, LegacySyncGuard::Reason::V8ArchiveTable);
+        expectBlocked(u"guard-v9-column"_s, [](Database &db) {
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"ALTER TABLE student_archive ADD COLUMN format_version INTEGER NOT NULL DEFAULT 0"_s));
+        }, LegacySyncGuard::Reason::V9Column);
+        expectBlocked(u"guard-missing-schema"_s, [](Database &db) {
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"DELETE FROM meta WHERE key = 'schema_version'"_s));
+        }, LegacySyncGuard::Reason::MissingSchemaVersion);
     }
 
     void v8ArchiveRoundTripKeepsCompleteDatabase()

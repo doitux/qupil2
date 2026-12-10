@@ -74,6 +74,8 @@ qt_add_library(qupilcore STATIC
     src/core/V9BaselineInitializer.cpp
     src/core/V8MigrationArchive.h
     src/core/V8MigrationArchive.cpp
+    src/core/LegacySyncGuard.h
+    src/core/LegacySyncGuard.cpp
     src/core/Cutover.h
     src/core/Cutover.cpp
     src/core/CutoverManifestStore.h

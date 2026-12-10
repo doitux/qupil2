@@ -55,6 +55,7 @@ public:
         NoPassword,       //!< the folder is set up, the password is needed on this device
         WrongPassword,
         Outdated,         //!< another device wrote with a newer version of Qupil
+        V9Protected,      //!< a V9 or transition database: the legacy transport is blocked
         Failed            //!< network or server problem, see error()
     };
 
