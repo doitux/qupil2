@@ -3690,7 +3690,7 @@ private slots:
         V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
         V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
         const QString row = u"row-sync-conflict"_s;
-        Change x = v9GateChange(a.deviceId(), 7, 9, row);
+        Change x = v9GateChange(a.deviceId(), 1, 9, row);
         x.fields = { { u"surname"_s, u"X"_s } };
         Change y = x;
         y.fields = { { u"surname"_s, u"Y"_s } };
@@ -3754,6 +3754,32 @@ private slots:
         QCOMPARE(wb.sync().status, V9SyncWorker::Status::Ok);
     }
 
+    void v9SyncWorkerRejectsInnerSequenceGap()
+    {
+        Database a;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-gap.db"_s), true, &error), qPrintable(error));
+        Store sa(&a);
+        writeV9GroupContext(a, { a.deviceId() });
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker worker(&sa, &remote, key, v9PayloadContext());
+
+        for (const qint64 seq : { qint64(1), qint64(2), qint64(4) }) {
+            Change change = v9GateChange(a.deviceId(), seq, 9, u"row-gap"_s);
+            change.fields = { { u"surname"_s, u"Seq"_s + QString::number(seq) } };
+            QCOMPARE(sa.applyRemote({ change }), 1);
+        }
+        QCOMPARE(sa.changesOf(a.deviceId(), 0).size(), 3);
+
+        const auto result = worker.sync();
+        QVERIFY(result.status == V9SyncWorker::Status::Error);
+        QVERIFY(result.reason == V9SyncWorker::Reason::SequenceGap);
+        QCOMPARE(result.uploadedBatches, 0);
+        QVERIFY(remote.files.isEmpty());
+        QCOMPARE(sa.changesOf(a.deviceId(), 0).size(), 3);
+    }
+
     void v9SyncWorkerRejectsClosedOriginAndForeignGroup()
     {
         QString error;
@@ -3767,11 +3793,17 @@ private slots:
         Store closedStore(&closedDb);
         writeV9GroupContext(closedDb, { closedDb.deviceId() });
         V9SyncWorker closedWorker(&closedStore, &remote, key, v9PayloadContext());
-        Change closed = v9GateChange(u"v8-old"_s, 1, 9, u"row-closed"_s);
-        QCOMPARE(closedStore.applyRemote({ closed }), 1);
+        // A compacted V8 history has gaps. It must never be mistaken for the
+        // active, contiguous V9 history or for a publishable V9 batch.
+        for (const qint64 seq : { qint64(1), qint64(2), qint64(4) }) {
+            Change closed = v9GateChange(u"v8-old"_s, seq, 9, u"row-closed"_s);
+            QCOMPARE(closedStore.applyRemote({ closed }), 1);
+        }
+        QCOMPARE(closedStore.changesOf(u"v8-old"_s, 0).size(), 3);
         const auto rejectedOrigin = closedWorker.sync();
         QVERIFY(rejectedOrigin.status == V9SyncWorker::Status::Rejected);
         QVERIFY(rejectedOrigin.reason == V9SyncWorker::Reason::UnexpectedOrigin);
+        QCOMPARE(rejectedOrigin.uploadedBatches, 0);
         QVERIFY(remote.files.isEmpty());
 
         // A legitimate E1 change for the foreign-group check.

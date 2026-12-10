@@ -137,6 +137,7 @@ V9SyncWorker::Result V9SyncWorker::sync()
         if (maxSeq == 0)
             continue;
         qint64 afterSeq = 0;
+        qint64 lastSeq = 0;
         QList<Change> changes;
         while (afterSeq < maxSeq) {
             const QList<Change> batch = m_store->changesOf(origin, afterSeq, kBatchSize);
@@ -149,18 +150,23 @@ V9SyncWorker::Result V9SyncWorker::sync()
                     return reject(Status::Error, Reason::LocalReadFailed,
                                   u"A local change log row is inconsistent."_s);
                 }
+                if (change.seq != lastSeq + 1) {
+                    return reject(Status::Error, Reason::SequenceGap,
+                                  u"The active V9 history has an unexplained sequence gap for origin %1."_s.arg(origin));
+                }
                 if (change.schema != V9HistoryGate::SchemaVersion) {
                     return reject(Status::Rejected, Reason::UnexpectedSchema,
                                   u"A local active change does not have schema origin 9."_s);
                 }
+                lastSeq = change.seq;
                 changes.append(change);
             }
-            const qint64 lastSeq = batch.last().seq;
-            if (lastSeq <= afterSeq || lastSeq > maxSeq) {
+            const qint64 batchLast = batch.last().seq;
+            if (batchLast <= afterSeq || batchLast > maxSeq) {
                 return reject(Status::Error, Reason::LocalReadFailed,
                               u"The local change log does not match its version vector."_s);
             }
-            afterSeq = lastSeq;
+            afterSeq = batchLast;
         }
         if (afterSeq != maxSeq) {
             return reject(Status::Error, Reason::LocalReadFailed,
@@ -243,6 +249,7 @@ QString V9SyncWorker::reasonText(Reason reason)
     case Reason::UnexpectedOrigin: return u"unexpected or closed origin has active changes"_s;
     case Reason::UnexpectedSchema: return u"unexpected schema origin in local changes"_s;
     case Reason::LocalReadFailed: return u"could not read the local change log completely"_s;
+    case Reason::SequenceGap: return u"unexplained sequence gap in the active V9 history"_s;
     case Reason::ReceiveFailed: return u"remote receive failed"_s;
     case Reason::Conflict: return u"same origin and sequence has different content"_s;
     case Reason::UploadFailed: return u"remote upload failed"_s;

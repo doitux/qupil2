@@ -50,6 +50,7 @@ public:
         UnexpectedOrigin,
         UnexpectedSchema,
         LocalReadFailed,
+        SequenceGap,
         ReceiveFailed,
         Conflict,
         UploadFailed,
