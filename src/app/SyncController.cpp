@@ -594,6 +594,8 @@ void SyncController::syncNow()
             forgetKey(qtTrId("sync.folder_missing"));
         } else if (r.status == FolderSync::Status::Outdated) {
             setError(qtTrId("sync.error.newer_version"));
+        } else if (r.status == FolderSync::Status::V9Protected) {
+            setError(qtTrId("sync.error.protected"));
         } else {
             setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
         }

@@ -3607,6 +3607,10 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>Another device synchronises with a newer version of Qupil. Please update Qupil on this device too.</source>
         <translation>Another device synchronises with a newer version of Qupil. Please update Qupil on this device too.</translation>
     </message>
+    <message id="sync.error.protected">
+        <source>This device uses the protected V9 test database. The old V8 sync is disabled.</source>
+        <translation>This device uses the protected V9 test database. The old V8 sync is disabled.</translation>
+    </message>
     <message id="sync.error.replace">
         <source>The data on this device could not be replaced.</source>
         <translation>The data on this device could not be replaced.</translation>

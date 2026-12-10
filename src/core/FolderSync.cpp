@@ -15,6 +15,7 @@
 #include "Crypto.h"
 #include "Database.h"
 #include "Ids.h"
+#include "LegacySyncGuard.h"
 #include "Schema.h"
 
 using namespace Qt::StringLiterals;
@@ -300,6 +301,15 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     Stats local;
     Stats &s = stats ? *stats : local;
     Database *db = m_store->database();
+
+    // A protected V9 or inconsistent database must not use the legacy
+    // transport. Check before reading or writing anything on the remote.
+    const LegacySyncGuard::Result guard = LegacySyncGuard::check(*db);
+    if (!guard.allowed()) {
+        fail(guard.error);
+        return guard.status == LegacySyncGuard::Status::Protected ? Status::V9Protected : Status::Failed;
+    }
+
     const QString me = db->deviceId();
 
     // Never write into a folder that belongs to another password

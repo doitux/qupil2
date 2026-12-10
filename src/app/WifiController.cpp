@@ -665,6 +665,8 @@ void WifiController::syncWith(const QString &peerId)
                 p->problem = u"unknown"_s;   // removed or paired again on the other device
             } else if (r.status == Wifi::Status::Outdated) {
                 p->problem = u"version"_s;   // one of the two needs an update
+            } else if (r.status == Wifi::Status::V9Protected) {
+                p->problem = u"protected"_s;   // a protected V9 or transition database
             }
             saveSettings();
         }
@@ -748,6 +750,9 @@ void WifiController::accept(qintptr socketDescriptor)
                     saveSettings();
                 } else if (s.status == Wifi::Status::Outdated) {
                     p->problem = u"version"_s;
+                    saveSettings();
+                } else if (s.status == Wifi::Status::V9Protected) {
+                    p->problem = u"protected"_s;
                     saveSettings();
                 }
             }

@@ -3607,6 +3607,10 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>Another device synchronises with a newer version of Qupil. Please update Qupil on this device too.</source>
         <translation>Un autre appareil synchronise avec une version plus récente de Qupil. Veuillez aussi mettre à jour Qupil sur cet appareil.</translation>
     </message>
+    <message id="sync.error.protected">
+        <source>This device uses the protected V9 test database. The old V8 sync is disabled.</source>
+        <translation>Cet appareil utilise la base de données de test V9 protégée. L’ancienne synchronisation V8 est désactivée.</translation>
+    </message>
     <message id="sync.error.replace">
         <source>The data on this device could not be replaced.</source>
         <translation>Les données de cet appareil n’ont pas pu être remplacées.</translation>

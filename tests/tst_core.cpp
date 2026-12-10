@@ -2118,6 +2118,24 @@ private slots:
     {
         QString error;
 
+        const auto expectWifiClientBlocked = [&](Store &store, Database &db, const QStringList &before) {
+            auto toServer = std::make_shared<PipeQueue>();
+            auto toClient = std::make_shared<PipeQueue>();
+            PipeEnd clientEnd(toServer, toClient);
+            const Crypto::KeyPair keys = Crypto::x25519KeyPair();
+            const WifiSync::Identity me { u"blocked-client"_s, u"Laptop"_s, keys.secretKey, keys.publicKey,
+                                          u"2.0.0 (blocked)"_s };
+            const WifiSync::Peer peer { u"v8-peer"_s, u"iPad"_s, Crypto::x25519KeyPair().publicKey, true,
+                                        { u"old-origin"_s } };
+            WifiSync::Stats stats;
+            QString wifiError;
+            QCOMPARE(WifiSync::sync(&clientEnd, &store, me, peer, &stats, &wifiError),
+                     WifiSync::Status::V9Protected);
+            QVERIFY(!wifiError.isEmpty());
+            QVERIFY(toServer->frames.isEmpty());
+            QCOMPARE(databaseSnapshot(db, &error), before);
+        };
+
         // An unchanged V8 database stays allowed (the normal transports are
         // covered by folderSync() and wifiPairAndSync()).
         {
@@ -2164,21 +2182,7 @@ private slots:
             QCOMPARE(databaseSnapshot(db, &error), before);
 
             // Wi-Fi client: no frame is sent, local state stays.
-            auto toServer = std::make_shared<PipeQueue>();
-            auto toClient = std::make_shared<PipeQueue>();
-            PipeEnd clientEnd(toServer, toClient);
-            const Crypto::KeyPair keys = Crypto::x25519KeyPair();
-            const WifiSync::Identity me { u"v9-client"_s, u"Laptop"_s, keys.secretKey, keys.publicKey,
-                                          u"2.0.0 (v9)"_s };
-            const WifiSync::Peer peer { u"v8-peer"_s, u"iPad"_s, Crypto::x25519KeyPair().publicKey, true,
-                                        { u"old-origin"_s } };
-            WifiSync::Stats stats;
-            QString wifiError;
-            QCOMPARE(WifiSync::sync(&clientEnd, &store, me, peer, &stats, &wifiError),
-                     WifiSync::Status::V9Protected);
-            QVERIFY(!wifiError.isEmpty());
-            QVERIFY(toServer->frames.isEmpty());
-            QCOMPARE(databaseSnapshot(db, &error), before);
+            expectWifiClientBlocked(store, db, before);
 
             // Wi-Fi server: only a clear refusal goes out, no changes are applied.
             auto toServer2 = std::make_shared<PipeQueue>();
@@ -2191,8 +2195,11 @@ private slots:
                       { u"id"_s, u"v8-peer"_s },
                       { u"eph"_s, QString::fromLatin1(Crypto::randomBytes(32).toBase64()) },
                   }).toJson(QJsonDocument::Compact));
+            const Crypto::KeyPair serverKeys = Crypto::x25519KeyPair();
+            const WifiSync::Identity serverIdentity { u"v9-server"_s, u"iPad"_s, serverKeys.secretKey,
+                                                      serverKeys.publicKey, u"2.0.0 (v9)"_s };
             const WifiSync::ServeResult served =
-                WifiSync::serve(&serverEnd, &store, me, WifiSync::ServerState());
+                WifiSync::serve(&serverEnd, &store, serverIdentity, WifiSync::ServerState());
             QCOMPARE(served.status, WifiSync::Status::V9Protected);
             QCOMPARE(served.kind, WifiSync::ServeResult::Synced);
             QVERIFY(!served.error.isEmpty());
@@ -2227,6 +2234,7 @@ private slots:
             QVERIFY(cloud.files.isEmpty());
             QVERIFY(cloud.folders.isEmpty());
             QCOMPARE(databaseSnapshot(db, &error), before);
+            expectWifiClientBlocked(store, db, before);
         };
 
         expectBlocked(u"guard-partial-meta"_s, [](Database &db) {

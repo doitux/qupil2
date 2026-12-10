@@ -11,7 +11,9 @@
 #include <algorithm>
 
 #include "Crypto.h"
+#include "Database.h"
 #include "FolderSync.h"
+#include "LegacySyncGuard.h"
 #include "Schema.h"
 
 using namespace Qt::StringLiterals;
@@ -91,6 +93,8 @@ Status statusOf(const QString &error)
         return Status::Refused;
     if (error == u"version"_s)
         return Status::Outdated;
+    if (error == u"protected"_s)
+        return Status::V9Protected;
     return Status::Failed;
 }
 
@@ -337,6 +341,13 @@ Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer 
 {
     Stats local;
     Stats &s = stats ? *stats : local;
+    if (!store || !store->database())
+        return setError(error, u"no local database"_s), Status::Failed;
+    const LegacySyncGuard::Result guard = LegacySyncGuard::check(*store->database());
+    if (!guard.allowed()) {
+        setError(error, guard.error);
+        return guard.status == LegacySyncGuard::Status::Protected ? Status::V9Protected : Status::Failed;
+    }
     Crypto::KeyPair ephemeral = Crypto::x25519KeyPair();
     const QByteArray hello = clearFrame({ { u"v"_s, ProtocolVersion }, { u"kind"_s, u"sync"_s }, { u"id"_s, me.id },
                                           { u"eph"_s, b64(ephemeral.publicKey) } });
@@ -403,6 +414,22 @@ ServeResult serve(FrameChannel *channel, Store *store, const Identity &me, const
         r.kind = kind == u"sync"_s ? ServeResult::Synced : ServeResult::None;
         r.peer.id = clientId;
         return refuse("version", Status::Outdated);
+    }
+
+    // A protected V9 or inconsistent database must not send or apply changes
+    // over the legacy path. Refuse before version vectors or any batch.
+    if (!store || !store->database()) {
+        r.error = u"no local database"_s;
+        return r;
+    }
+    const LegacySyncGuard::Result guard = LegacySyncGuard::check(*store->database());
+    if (!guard.allowed()) {
+        const bool protectedDatabase = guard.status == LegacySyncGuard::Status::Protected;
+        r.kind = kind == u"sync"_s ? ServeResult::Synced : ServeResult::None;
+        channel->send(clearFrame({ { u"error"_s, protectedDatabase ? u"protected"_s : u"failed"_s } }));
+        r.status = protectedDatabase ? Status::V9Protected : Status::Failed;
+        r.error = guard.error;
+        return r;
     }
 
     if (kind == u"pair"_s) {
