@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <limits>
 #include <memory>
 
 #include "Birthday.h"
@@ -42,6 +43,7 @@
 #include "Mdns.h"
 #include "Store.h"
 #include "TakeOver.h"
+#include "V9BatchEnvelopeCodec.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
 #include "V9ReceiveService.h"
@@ -2697,6 +2699,267 @@ private slots:
         QCOMPARE(received.applied, -1);
         QVERIFY(!received.error.isEmpty());
 
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+    }
+
+    void v9BatchCodecRoundTrip()
+    {
+        const QByteArray key(32, char(0x42));
+        const Change change = v9GateChange(u"active-a"_s, 1);
+        const V9HistoryGate::Packet packet = v9GatePacket({ change });
+
+        const auto encoded = V9BatchEnvelopeCodec::encode(packet, key);
+        QVERIFY2(encoded.ok, qPrintable(encoded.error));
+        QCOMPARE(int(encoded.hash.size()), V9BatchEnvelopeCodec::HashSize);
+        QVERIFY(encoded.bytes.size() > encoded.hash.size());
+
+        const auto decoded = V9BatchEnvelopeCodec::decode(encoded.bytes, key);
+        QVERIFY2(decoded.ok, qPrintable(decoded.error));
+        QCOMPARE(decoded.hash, encoded.hash);
+        QCOMPARE(decoded.packet.formatVersion, V9HistoryGate::FormatVersion);
+        QCOMPARE(decoded.packet.schemaVersion, V9HistoryGate::SchemaVersion);
+        QCOMPARE(decoded.packet.groupId, packet.groupId);
+        QCOMPARE(decoded.packet.historyId, packet.historyId);
+        QCOMPARE(decoded.packet.baselineId, packet.baselineId);
+        QCOMPARE(decoded.packet.changes.size(), 1);
+        const Change &out = decoded.packet.changes.first();
+        QCOMPARE(out.origin, change.origin);
+        QCOMPARE(out.seq, change.seq);
+        QCOMPARE(out.time, change.time);
+        QCOMPARE(out.entity, change.entity);
+        QCOMPARE(out.rowId, change.rowId);
+        QCOMPARE(out.schema, change.schema);
+        QCOMPARE(out.fields.value(u"surname"_s).toString(), u"Muster"_s);
+    }
+
+    void v9BatchCodecIsCanonical()
+    {
+        const QByteArray key(32, char(0x42));
+        Change first = v9GateChange(u"active-b"_s, 2, 9, u"row-b"_s);
+        first.fields = { { u"surname"_s, u"Zwei"_s }, { u"forename"_s, u"Lena"_s } };
+        Change second = v9GateChange(u"active-a"_s, 1, 9, u"row-a"_s);
+        second.fields = { { u"forename"_s, u"Lena"_s }, { u"surname"_s, u"Eins"_s } };
+
+        // Same logical content, different change order and different map insertion order.
+        const V9HistoryGate::Packet one = v9GatePacket({ second, first });
+        const V9HistoryGate::Packet two = v9GatePacket({ first, second });
+        const auto a = V9BatchEnvelopeCodec::encode(one, key);
+        const auto b = V9BatchEnvelopeCodec::encode(two, key);
+        QVERIFY2(a.ok, qPrintable(a.error));
+        QVERIFY2(b.ok, qPrintable(b.error));
+        QCOMPARE(a.hash, b.hash);
+        QCOMPARE(a.bytes, b.bytes);
+
+        // Integral numbers are canonical even when one side uses int and the other double.
+        Change intChange = v9GateChange(u"active-a"_s, 1, 9, u"row-n"_s);
+        intChange.fields = { { u"number"_s, 5 } };
+        Change doubleChange = intChange;
+        doubleChange.fields = { { u"number"_s, 5.0 } };
+        QCOMPARE(V9BatchEnvelopeCodec::contentHash(v9GatePacket({ intChange }), key),
+                 V9BatchEnvelopeCodec::contentHash(v9GatePacket({ doubleChange }), key));
+
+        // A real content change must change the hash.
+        Change other = intChange;
+        other.fields = { { u"number"_s, 6 } };
+        QVERIFY(V9BatchEnvelopeCodec::contentHash(v9GatePacket({ other }), key)
+                != V9BatchEnvelopeCodec::contentHash(v9GatePacket({ intChange }), key));
+    }
+
+    void v9BatchCodecRejectsWrongHashKey()
+    {
+        const QByteArray key(32, char(0x42));
+        const QByteArray wrongKey(32, char(0x43));
+        const QByteArray shortKey(31, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+
+        const auto encoded = V9BatchEnvelopeCodec::encode(packet, key);
+        QVERIFY2(encoded.ok, qPrintable(encoded.error));
+        const auto wrong = V9BatchEnvelopeCodec::decode(encoded.bytes, wrongKey);
+        QVERIFY(!wrong.ok);
+        QVERIFY(wrong.reason == V9BatchEnvelopeCodec::Reason::HashMismatch);
+        QVERIFY(!wrong.error.isEmpty());
+
+        auto content = V9BatchEnvelopeCodec::encode(packet, wrongKey);
+        QVERIFY2(content.ok, qPrintable(content.error));
+        QVERIFY(content.hash != encoded.hash);
+
+        const auto invalidEncode = V9BatchEnvelopeCodec::encode(packet, shortKey);
+        QVERIFY(!invalidEncode.ok);
+        QVERIFY(invalidEncode.reason == V9BatchEnvelopeCodec::Reason::InvalidKey);
+        const auto invalidDecode = V9BatchEnvelopeCodec::decode(encoded.bytes, shortKey);
+        QVERIFY(!invalidDecode.ok);
+        QVERIFY(invalidDecode.reason == V9BatchEnvelopeCodec::Reason::InvalidKey);
+
+        auto hashReason = V9BatchEnvelopeCodec::Reason::None;
+        QString hashError;
+        QVERIFY(V9BatchEnvelopeCodec::contentHash(packet, shortKey, &hashReason, &hashError).isEmpty());
+        QVERIFY(hashReason == V9BatchEnvelopeCodec::Reason::InvalidKey);
+        QVERIFY(!hashError.isEmpty());
+    }
+
+    void v9BatchCodecRejectsTamperedOrMalformedData()
+    {
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+        const auto encoded = V9BatchEnvelopeCodec::encode(packet, key);
+        QVERIFY2(encoded.ok, qPrintable(encoded.error));
+
+        QByteArray tampered = encoded.bytes;
+        const int at = tampered.indexOf("Muster");
+        QVERIFY(at >= 0);
+        tampered[at] = 'N';
+        const auto badHash = V9BatchEnvelopeCodec::decode(tampered, key);
+        QVERIFY(!badHash.ok);
+        QVERIFY(badHash.reason == V9BatchEnvelopeCodec::Reason::HashMismatch);
+        QVERIFY(!badHash.error.isEmpty());
+
+        QByteArray magic = encoded.bytes;
+        magic[0] = char(magic[0] ^ 0x01);
+        const auto badMagic = V9BatchEnvelopeCodec::decode(magic, key);
+        QVERIFY(!badMagic.ok);
+        QVERIFY(badMagic.reason == V9BatchEnvelopeCodec::Reason::MalformedData);
+
+        const auto truncated = V9BatchEnvelopeCodec::decode(encoded.bytes.left(encoded.bytes.size() - 1), key);
+        QVERIFY(!truncated.ok);
+        QVERIFY(!truncated.error.isEmpty());
+
+        const auto empty = V9BatchEnvelopeCodec::decode({}, key);
+        QVERIFY(!empty.ok);
+        QVERIFY(empty.reason == V9BatchEnvelopeCodec::Reason::MalformedData);
+    }
+
+    void v9BatchCodecRejectsInvalidPackets()
+    {
+        const QByteArray key(32, char(0x42));
+        const Change good = v9GateChange(u"active-a"_s, 1);
+        const V9HistoryGate::Packet base = v9GatePacket({ good });
+        const auto reject = [&](const V9HistoryGate::Packet &packet, V9BatchEnvelopeCodec::Reason reason) {
+            const auto encoded = V9BatchEnvelopeCodec::encode(packet, key);
+            QVERIFY2(!encoded.ok, "codec accepted an invalid packet");
+            QVERIFY2(encoded.reason == reason, qPrintable(encoded.error));
+            QVERIFY2(!encoded.error.isEmpty(), "codec rejected without a diagnostic");
+        };
+
+        V9HistoryGate::Packet packet = base;
+        packet.groupId.clear();
+        reject(packet, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        packet = base;
+        packet.historyId.clear();
+        reject(packet, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        packet = base;
+        packet.baselineId.clear();
+        reject(packet, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        packet = base;
+        packet.formatVersion = 2;
+        reject(packet, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        packet = base;
+        packet.schemaVersion = 8;
+        reject(packet, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        packet = base;
+        packet.changes.clear();
+        reject(packet, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+
+        const auto withChange = [&](const std::function<void(Change &)> &change) {
+            Change copy = good;
+            change(copy);
+            return v9GatePacket({ copy });
+        };
+        reject(withChange([](auto &c) { c.origin.clear(); }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        reject(withChange([](auto &c) { c.seq = 0; }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        reject(withChange([](auto &c) { c.time = 0; }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        reject(withChange([](auto &c) { c.entity.clear(); }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        reject(withChange([](auto &c) { c.rowId.clear(); }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        reject(withChange([](auto &c) { c.schema = 8; }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        reject(withChange([](auto &c) { c.fields.clear(); }), V9BatchEnvelopeCodec::Reason::InvalidPacket);
+
+        {
+            V9HistoryGate::Packet duplicate = base;
+            duplicate.changes = { good, good };
+            reject(duplicate, V9BatchEnvelopeCodec::Reason::InvalidPacket);
+        }
+        {
+            V9HistoryGate::Packet unsupported = base;
+            unsupported.changes.first().fields.insert(u"when"_s, QDate::currentDate());
+            reject(unsupported, V9BatchEnvelopeCodec::Reason::UnsupportedValue);
+        }
+    }
+
+    void v9BatchCodecPreservesLargeNumbersAndSpecialValues()
+    {
+        const QByteArray key(32, char(0x42));
+        Change change;
+        change.origin = u"origin-big"_s;
+        change.seq = std::numeric_limits<qint64>::max();
+        change.time = HybridClock::make(1'900'000'000'000, 65535);
+        change.entity = u"student"_s;
+        change.rowId = u"row-big"_s;
+        change.schema = 9;
+        change.fields = {
+            { u"empty"_s, QString() },
+            { u"text"_s, QString::fromUtf8("Grüße") },
+            { u"null"_s, QVariant() },
+            { u"bigint"_s, QVariant::fromValue<qlonglong>(std::numeric_limits<qlonglong>::max()) },
+            { u"negative"_s, QVariant::fromValue<qlonglong>(-42) },
+            { u"double"_s, 1.5 },
+            { u"truth"_s, true },
+        };
+        const V9HistoryGate::Packet packet = v9GatePacket({ change });
+
+        const auto encoded = V9BatchEnvelopeCodec::encode(packet, key);
+        QVERIFY2(encoded.ok, qPrintable(encoded.error));
+        const auto decoded = V9BatchEnvelopeCodec::decode(encoded.bytes, key);
+        QVERIFY2(decoded.ok, qPrintable(decoded.error));
+        const Change &out = decoded.packet.changes.first();
+        QCOMPARE(out.seq, std::numeric_limits<qint64>::max());
+        QCOMPARE(out.time, change.time);
+        QCOMPARE(out.fields.value(u"empty"_s).toString(), QString());
+        QCOMPARE(out.fields.value(u"text"_s).toString(), QString::fromUtf8("Grüße"));
+        QVERIFY(out.fields.value(u"null"_s).isNull());
+        QCOMPARE(out.fields.value(u"bigint"_s).toLongLong(),
+                 std::numeric_limits<qlonglong>::max());
+        QCOMPARE(out.fields.value(u"negative"_s).toLongLong(), qint64(-42));
+        QVERIFY(qFuzzyCompare(out.fields.value(u"double"_s).toDouble(), 1.5));
+        QCOMPARE(out.fields.value(u"truth"_s).toBool(), true);
+    }
+
+    void v9BatchCodecFeedsReceiveService()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-codec-receive.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        writeV9HistoryContext(db);
+
+        const QByteArray key(32, char(0x42));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+        const auto encoded = V9BatchEnvelopeCodec::encode(packet, key);
+        QVERIFY2(encoded.ok, qPrintable(encoded.error));
+        const auto decoded = V9BatchEnvelopeCodec::decode(encoded.bytes, key);
+        QVERIFY2(decoded.ok, qPrintable(decoded.error));
+
+        const auto received = V9ReceiveService::receive(store, decoded.packet);
+        QVERIFY(received.status == V9ReceiveService::Status::Applied);
+        QCOMPARE(received.applied, 1);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
+        QCOMPARE(store.get(u"student"_s, u"gate-student"_s).value(u"surname"_s).toString(), u"Muster"_s);
+
+        // A tampered envelope is rejected before any store write.
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        QByteArray bad = encoded.bytes;
+        const int at = bad.indexOf("Muster");
+        QVERIFY(at >= 0);
+        bad[at] = 'N';
+        const auto rejected = V9BatchEnvelopeCodec::decode(bad, key);
+        QVERIFY(!rejected.ok);
         QCOMPARE(store.get(u"student"_s, localId), rowBefore);
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);

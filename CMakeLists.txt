@@ -62,6 +62,8 @@ qt_add_library(qupilcore STATIC
     src/core/V9HistoryContextProvider.cpp
     src/core/V9ReceiveService.h
     src/core/V9ReceiveService.cpp
+    src/core/V9BatchEnvelopeCodec.h
+    src/core/V9BatchEnvelopeCodec.cpp
     src/core/Cutover.h
     src/core/Cutover.cpp
     src/core/CutoverManifestStore.h
