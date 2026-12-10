@@ -626,6 +626,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     # Conditional WebDAV transport for the cutover manifest (app/network layer)
     qt_add_executable(tst_webdav_cutover
         tests/tst_webdav_cutover.cpp
+        tests/TestHttpServer.h
         src/app/WebDavCutoverManifestTransport.h
         src/app/WebDavCutoverManifestTransport.cpp)
     target_include_directories(tst_webdav_cutover PRIVATE src/app src/core)
@@ -636,6 +637,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     # V9 sync over real loopback HTTP / WebDAV, app network layer
     qt_add_executable(tst_v9_webdav
         tests/tst_v9_webdav.cpp
+        tests/TestHttpServer.h
         src/app/WebDavFolder.h
         src/app/WebDavFolder.cpp)
     target_include_directories(tst_v9_webdav PRIVATE src/app src/core)
