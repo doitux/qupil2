@@ -44,6 +44,7 @@
 #include "TakeOver.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
+#include "V9ReceiveService.h"
 #include "Wav.h"
 #include "WifiSession.h"
 
@@ -370,16 +371,6 @@ class TestCore : public QObject
         p.baselineId = u"baseline-1"_s;
         p.changes = changes;
         return p;
-    }
-
-    //! Models the future integration: check first, apply only on acceptance.
-    static int applyThroughV9Gate(Store &store, const V9HistoryGate::Context &context,
-                                  const V9HistoryGate::Packet &packet)
-    {
-        const V9HistoryGate::Result result = V9HistoryGate::check(context, packet);
-        if (!result.accepted)
-            return -1;
-        return store.applyRemote(packet.changes);
     }
 
     static void requireGateRejection(const V9HistoryGate::Context &context,
@@ -2012,7 +2003,7 @@ private slots:
 
         const V9HistoryGate::Result result = V9HistoryGate::check(context, packet);
         QVERIFY2(result.accepted, qPrintable(result.error));
-        QCOMPARE(applyThroughV9Gate(store, context, packet), 1);
+        QCOMPARE(store.applyRemote(packet.changes), 1);
 
         const QList<Change> log = store.changesOf(u"active-a"_s, 0);
         QCOMPARE(log.size(), 1);
@@ -2041,7 +2032,6 @@ private slots:
             V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
             packet.formatVersion = format;
             requireGateRejection(context, packet, V9HistoryGate::Reason::WrongFormat);
-            QCOMPARE(applyThroughV9Gate(store, context, packet), -1);
         }
 
         QCOMPARE(store.get(u"student"_s, localId), rowBefore);
@@ -2061,7 +2051,6 @@ private slots:
         const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
 
         requireGateRejection(context, packet, V9HistoryGate::Reason::ClosedV8Origin);
-        QCOMPARE(applyThroughV9Gate(store, context, packet), -1);
         QCOMPARE(changeLogSnapshot(db), QStringList());
         QVERIFY(store.versionVector().isEmpty());
     }
@@ -2220,11 +2209,9 @@ private slots:
         V9HistoryGate::Packet legacy = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
         legacy.formatVersion = 1;
         requireGateRejection(context, legacy, V9HistoryGate::Reason::WrongFormat);
-        QCOMPARE(applyThroughV9Gate(store, context, legacy), -1);
 
         V9HistoryGate::Packet closed = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
         requireGateRejection(context, closed, V9HistoryGate::Reason::ClosedV8Origin);
-        QCOMPARE(applyThroughV9Gate(store, context, closed), -1);
 
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
@@ -2250,6 +2237,14 @@ private slots:
         QCOMPARE(decoded->size(), 1);
         QCOMPARE(decoded->first().schema, Change::SchemaUnknown);
         QCOMPARE(sb.applyRemote(*decoded), 0);
+
+        // The V9 receive path must not open or migrate a productive V8 database.
+        const auto received = V9ReceiveService::receive(sa, v9GatePacket({ v9GateChange(u"active-a"_s, 1) }));
+        QVERIFY(received.status == V9ReceiveService::Status::ContextRejected);
+        QVERIFY(received.contextReason == V9HistoryContextProvider::Reason::DatabaseNotV9);
+        QCOMPARE(received.applied, 0);
+        QCOMPARE(a.schemaVersion(), 8);
+        QCOMPARE(sb.get(u"student"_s, id).value(u"surname"_s).toString(), u"Muster"_s);
     }
 
     void v9HistoryContextProviderLoadsAndFeedsGate()
@@ -2293,7 +2288,10 @@ private slots:
         packet.baselineId = loaded.context.baselineId;
         const auto gate = V9HistoryGate::check(loaded.context, packet);
         QVERIFY2(gate.accepted, qPrintable(gate.error));
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), 1);
+        const auto received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::Applied);
+        QCOMPARE(received.applied, 1);
+        QVERIFY(received.error.isEmpty());
         QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
         QCOMPARE(store.get(u"student"_s, u"gate-student"_s).value(u"surname"_s).toString(), u"Muster"_s);
     }
@@ -2449,7 +2447,10 @@ private slots:
 
         const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"foreign"_s, 2) });
         requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::InactiveOrigin);
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        const auto received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::InactiveOrigin);
+        QCOMPARE(received.applied, 0);
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
         QCOMPARE(store.get(u"student"_s, foreign.rowId), rowBefore);
@@ -2498,25 +2499,40 @@ private slots:
         V9HistoryGate::Packet packet = valid;
         packet.groupId = u"group-e2"_s;
         requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::WrongGroup);
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        auto received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::WrongGroup);
+        QCOMPARE(received.applied, 0);
 
         packet = valid;
         packet.historyId = u"history-2"_s;
         requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::WrongHistory);
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::WrongHistory);
+        QCOMPARE(received.applied, 0);
 
         packet = valid;
         packet.baselineId = u"baseline-2"_s;
         requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::WrongBaseline);
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::WrongBaseline);
+        QCOMPARE(received.applied, 0);
 
         packet = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
         requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::ClosedV8Origin);
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::ClosedV8Origin);
+        QCOMPARE(received.applied, 0);
 
         packet = v9GatePacket({ v9GateChange(u"inactive"_s, 1) });
         requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::InactiveOrigin);
-        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::InactiveOrigin);
+        QCOMPARE(received.applied, 0);
 
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
@@ -2527,9 +2543,164 @@ private slots:
         QVERIFY2(migrating.loaded, qPrintable(migrating.error));
         QVERIFY(migrating.context.state == V9HistoryGate::State::Migrating);
         requireGateRejection(migrating.context, valid, V9HistoryGate::Reason::ReceiveNotAllowed);
-        QCOMPARE(applyThroughV9Gate(store, migrating.context, valid), -1);
+        received = V9ReceiveService::receive(store, valid);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::ReceiveNotAllowed);
+        QCOMPARE(received.applied, 0);
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+    }
+
+    void v9ReceiveServiceAppliesAcceptedPacket()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-receive-valid.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        writeV9HistoryContext(db);
+
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+        const auto first = V9ReceiveService::receive(store, packet);
+        QVERIFY(first.status == V9ReceiveService::Status::Applied);
+        QCOMPARE(first.applied, 1);
+        QVERIFY(first.error.isEmpty());
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
+        QCOMPARE(store.get(u"student"_s, u"gate-student"_s).value(u"surname"_s).toString(), u"Muster"_s);
+
+        // An accepted duplicate is not a validation failure: Store reports 0
+        // because nothing new was applied.
+        const auto duplicate = V9ReceiveService::receive(store, packet);
+        QVERIFY(duplicate.status == V9ReceiveService::Status::Applied);
+        QCOMPARE(duplicate.applied, 0);
+        QVERIFY(duplicate.error.isEmpty());
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
+    }
+
+    void v9ReceiveServiceRejectsContextOrGateBeforeWrite()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-receive-reject.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        const V9HistoryGate::Packet valid = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+
+        // No local V9 context at all.
+        auto received = V9ReceiveService::receive(store, valid);
+        QVERIFY(received.status == V9ReceiveService::Status::ContextRejected);
+        QVERIFY(received.contextReason == V9HistoryContextProvider::Reason::MissingFormatVersion);
+        QCOMPARE(received.applied, 0);
+        QVERIFY(!received.error.isEmpty());
+
+        writeV9HistoryContext(db);
+
+        V9HistoryGate::Packet packet = valid;
+        packet.groupId = u"group-e2"_s;
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::WrongGroup);
+        QCOMPARE(received.applied, 0);
+
+        packet = valid;
+        packet.historyId = u"history-2"_s;
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::WrongHistory);
+
+        packet = valid;
+        packet.baselineId = u"baseline-2"_s;
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::WrongBaseline);
+
+        packet = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::ClosedV8Origin);
+
+        packet = v9GatePacket({ v9GateChange(u"foreign"_s, 1) });
+        received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::InactiveOrigin);
+
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+    }
+
+    void v9ReceiveServiceRejectsInactiveStates()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-receive-states.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+
+        for (const QString &state : { u"migrating"_s, u"conflict"_s, u"v8_active"_s }) {
+            writeV9HistoryContext(db, state);
+            const auto received = V9ReceiveService::receive(store, packet);
+            QVERIFY(received.status == V9ReceiveService::Status::GateRejected);
+            QVERIFY(received.gateReason == V9HistoryGate::Reason::ReceiveNotAllowed);
+            QCOMPARE(received.applied, 0);
+        }
+
+        writeV9HistoryContext(db, u"paused"_s);
+        const auto unknown = V9ReceiveService::receive(store, packet);
+        QVERIFY(unknown.status == V9ReceiveService::Status::ContextRejected);
+        QVERIFY(unknown.contextReason == V9HistoryContextProvider::Reason::UnknownState);
+        QCOMPARE(unknown.applied, 0);
+        QVERIFY(!unknown.error.isEmpty());
+
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+    }
+
+    void v9ReceiveServiceReportsApplyFailure()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-receive-apply-fail.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        writeV9HistoryContext(db);
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+
+        QVERIFY(installCommitFailure(db, u"change_log"_s, u"AFTER INSERT"_s));
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+        const auto received = V9ReceiveService::receive(store, packet);
+        QVERIFY(received.status == V9ReceiveService::Status::ApplyFailed);
+        QVERIFY(received.gateReason == V9HistoryGate::Reason::None);
+        QCOMPARE(received.applied, -1);
+        QVERIFY(!received.error.isEmpty());
+
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
     }
 
     void v9MigrationWithoutApprovalLeavesFileUntouched()
