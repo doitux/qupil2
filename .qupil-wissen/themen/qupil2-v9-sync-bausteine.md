@@ -17,6 +17,7 @@ V9-Aktivierung, keine echte Migration und keinen aktiven `Qupil-Sync2`-Bereich.
 | `V9ReceiveService` | Prüf-vor-Anwenden-Pfad für empfangene Pakete. |
 | `V9SyncWorker` | Lokale Voraussetzungen, Empfang vor Upload, vollständiges Sammeln der aktiven Historie, Batch-Hash-Deduplizierung, Upload fehlender Batches, typisiertes Ergebnis. |
 | `V8MigrationArchive` | Vollständiges verschlüsseltes V8-Archiv je Gerät, unabhängige Archivprüfung und geprüfte Wiederherstellung in eine neue Testdatei. Noch nicht produktiv verdrahtet. |
+| `V9BaselineInitializer` | Initialisiert auf einer separaten V9-Testkopie frische aktive Origins, archiviert die alte V8-Historie in `v8_change_archive` und beginnt neue Änderungen bei Schema 9/Sequenz 1. |
 
 `V9SyncWorker` nimmt einen vorhandenen `RemoteFolder *`. Der lokale HTTP-Test
 verwendet deshalb direkt `WebDavFolder`; eine zusätzliche
@@ -59,11 +60,28 @@ außerhalb der aktiven V9-Historie archiviert bleiben.
 `change_log`-Zeilen. Würde nach der Migration dieselbe Origin aktiv bleiben,
 träfe die strenge Prüfung auf die alten V8-Zeilen: bei einer kompaktierten,
 lückenhaften Historie mit `SequenceGap`, bei vorhandenen Zeilen mit
-Schema-Herkunft `-1` mit `UnexpectedSchema`. Die künftige V9-Aktivierung muss
-deshalb ausdrücklich frische aktive Origins vergeben oder die alte lokale
-V8-Historie aus dem aktiven `change_log` archivieren/entfernen. Dieser
-Aktivierungsvertrag ist noch nicht implementiert und bleibt eine
-Freigabevoraussetzung.
+Schema-Herkunft `-1` mit `UnexpectedSchema`.
+
+`V9BaselineInitializer` löst diesen Punkt für die geschützte Testkopie: Die
+alte V8-Historie wird vollständig nach `v8_change_archive` kopiert und aus der
+aktiven `change_log` entfernt; alte Origins werden geschlossen, die neue lokale
+Origin erhält Sequenz 1. Details:
+[Geschützte V9-Baseline-Initialisierung](qupil2-v9-baseline-initializer.md).
+Die produktive Aktivierung und der harte V8-Sync-Riegel bleiben offen.
+
+## Baseline-Initialisierung
+
+`V9BaselineInitializer` arbeitet nur auf einer bereits als Schema 9 geöffneten
+Testkopie und verlangt einen `V8MigrationArchive::Result` mit
+`archiveVerified` und `restoreVerified`. Es kopiert die alte `change_log` nach
+`v8_change_archive`, leert die aktive Historie, schließt alle alten Origins,
+vergibt eine neue lokale Origin und schreibt den V9-Kontext. Die erste neue
+Änderung hat Schema 9 und Sequenz 1. Zwei Geräte derselben V8-Baseline erhalten
+denselben Baseline-Hash; zusätzliche aktive Origins müssen ausdrücklich
+übergeben werden, es gibt keine automatische Offline-Aufnahme.
+
+Details, Tests und Grenzen:
+[Geschützte V9-Baseline-Initialisierung](qupil2-v9-baseline-initializer.md).
 
 ## HTTP-/WebDAV-Teststand
 
@@ -103,16 +121,15 @@ Geprüfte V9-Fälle:
 Testergebnisse am 10.12.2026:
 
 - `tst_v9_webdav`: 9 bestanden (7 Testfälle plus `initTestCase`/`cleanupTestCase`).
-- `tst_core`: 125 bestanden, 0 fehlgeschlagen (acht Archivtests plus zwei
-  Nachbesserungsprüfungen).
-- `tst_metronome`: 8 bestanden, 0 fehlgeschlagen (neuer stummer
-  Timing-/Beat-Test).
+- `tst_core`: 130 bestanden, 0 fehlgeschlagen (fünf neue
+  Baseline-Initialisierungstests).
+- `tst_metronome`: 8 bestanden, 0 fehlgeschlagen.
 - Gezielter CTest `core`, `metronome`, `cutover`, `webdav_cutover`,
   `v9_webdav`: 5/5 bestanden.
 - `tst_webdav_cutover`: 26 bestanden, 0 fehlgeschlagen (nach Auslagerung der
   gemeinsamen Testhilfe).
-- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1201,89 s);
-  `ui_test_phone` 594,53 s, `ui_test_wide` 597,82 s.
+- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1194,25 s);
+  `ui_test_phone` 591,27 s, `ui_test_wide` 594,24 s.
 
 ### Testnachweise je Baustein
 
@@ -134,6 +151,7 @@ keine signierten Commit-Artefakte.
 | `cda1507`, `1ff28ec`, `8e68ac7` | Sequenzlücke + HTTP/WebDAV | `tst_core` 115/115; `tst_v9_webdav` 9/9; `tst_webdav_cutover` 26/26; CTest 11/11 (1190,70 s) |
 | `db3b2c8`, `28f4a27` | V8-Migrationsarchiv | `tst_core` 123/123; gezielter CTest 4/4; CTest 11/11 (1199,56 s) |
 | `8779271`, `fffb37d` | Nachbesserung: private Ziele, Restore-Nachweis, stummes Metronom | `tst_core` 125/125; `tst_metronome` 8/8; gezielter CTest 5/5; CTest 11/11 (1201,89 s) |
+| `ea243cb` | V9-Baseline-Initialisierung | `tst_core` 130/130; gezielter CTest 5/5; CTest 11/11 (1194,25 s) |
 
 Die Test-Commits enthalten bewusst nicht implementierte Stubs; die exakten
 Rot-Läufe der einzelnen Bausteine wurden überwiegend nicht als Log gesichert.
@@ -251,10 +269,13 @@ Wiederherstellbarkeit nachgewiesen sein.
    10.12.2026 implementiert und synthetisch geprüft; produktive Verdrahtung und
    unabhängige Prüfung stehen noch aus. Details:
    [V8-Migrationsarchiv](qupil2-v8-migrationsarchiv.md).
-2. **Danach:** Initialisierung frischer aktiver V9-Origins auf einer
-   geschützten Testkopie.
-3. **Danach:** weitere Absicherung des Aktivierungsvertrags einschließlich
-   eines harten V8-Sync-Riegels.
+2. **2e.3f.15 – frische V9-Origins:** am 10.12.2026 für die geschützte
+   Testkopie implementiert und synthetisch geprüft. Details:
+   [Geschützte V9-Baseline-Initialisierung](qupil2-v9-baseline-initializer.md).
+   Offen bleiben produktive Aktivierung, geräteübergreifende
+   Baseline-Authentifizierung und Gerätetests.
+3. **Als Nächstes:** weitere Absicherung des Aktivierungsvertrags
+   einschließlich eines harten V8-Sync-Riegels.
 
 ### V8MigrationArchive – implementiert, nicht produktiv
 

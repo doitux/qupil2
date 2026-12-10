@@ -82,3 +82,9 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 - Der funktionale UI-Fall `metronome` setzt vor dem Start die Test-Eigenschaft `Metronome.muted` und schaltet sie nach dem Stopp wieder aus. Der Audio-Stream und die Beat-Anzeige laufen weiter; nur die Samples sind stumm.
 - Der separate UI-Phase `metronome`, den die Plattform-Hintergrundtests (insbesondere iOS) von außen starten, bleibt absichtlich **nicht** stummgeschaltet. Eine vollständige Stummschaltung dort würde den realen Hintergrund-Audiotest schwächen; dieser Zielkonflikt ist bewusst zugunsten der echten Audioprüfung entschieden.
 - Das normale Metronom der produktiven App bleibt unverändert; `muted` ist standardmäßig `false` und wird nicht gespeichert.
+
+## Nachtrag 10.12.2026: V9-Baseline-Initialisierung
+
+- `tst_core` enthält fünf neue Fälle für `V9BaselineInitializer`: kompaktierte V8-Historie mit echter Sequenzlücke, alte-Origin-Abweisung im aktiven Sync, Zwei-Geräte-Konvergenz mit gemeinsamer Baseline, Ablehnung ungültiger Nachweise/Zustände und Rollback bei einem erzwungenen Commit-Fehler.
+- Die Tests prüfen `v8_change_archive`, geschlossene alte Origins, Erhalt von `field_clock` und Fachdaten, neue Änderungen mit Schema 9/Sequenz 1 sowie die bytegleiche Originaldatenbank und das unveränderte V8-Archiv nach einem Fehler.
+- Es gibt keine Plattform- oder Gerätetests; die Protected-Initialisierung läuft nur auf synthetischen Testkopien. Details: [Geschützte V9-Baseline-Initialisierung](qupil2-v9-baseline-initializer.md).

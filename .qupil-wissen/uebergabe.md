@@ -23,18 +23,19 @@ Die alte Übergabe nennt für den 25.11.2026 den Lehrer-TestFlight-Build 61 (8af
 
 - Der netzwerkfreie `V9SyncWorker` und der verschlüsselte Datei-/HTTP-Pfad sind im geschützten Testpfad implementiert und synthetisch geprüft. Details: [V9-Synchronisation: Bausteine, Sequenzschutz und HTTP-Teststand](themen/qupil2-v9-sync-bausteine.md).
 - `V8MigrationArchive` ist als Core-Baustein implementiert und synthetisch geprüft: vollständiges verschlüsseltes V8-Archiv je Gerät, unabhängige Prüfung und Wiederherstellung in eine neue Testdatei mit unveränderter Geräteidentität. `create()` führt vor der Erfolgsmeldung einen tatsächlichen Wiederherstellungsnachweis aus; `verify()` allein belegt nur die kryptografische Integrität. Details und Grenzen: [V8-Migrationsarchiv](themen/qupil2-v8-migrationsarchiv.md).
-- **Aktivierungsvertrag:** Jedes Gerätearchiv muss vor dem produktiven Übergang einen erfolgreichen `restoreVerified`-Nachweis besitzen und außerhalb des gefährdeten Geräts verfügbar und überprüfbar sein.
-- `Schema::Version` bleibt 8; keine produktive V9-Aktivierung, keine echte Migration, `Qupil-Sync2` deaktiviert. Das Archiv ist nicht produktiv verdrahtet; es gibt keine UI-, Restore- oder V9-Origin-Aktivierung.
+- `V9BaselineInitializer` initialisiert auf einer separaten V9-Testkopie frische aktive Origins: alte V8-Historie nach `v8_change_archive`, alte Origins geschlossen, neue Änderungen ab Sequenz 1/Schema 9. Zwei-Geräte-Konvergenz und Rollback bei Commit-Fehler sind synthetisch geprüft. Details: [Geschützte V9-Baseline-Initialisierung](themen/qupil2-v9-baseline-initializer.md).
+- **Aktivierungsvertrag:** Jedes Gerätearchiv muss vor dem produktiven Übergang einen erfolgreichen `restoreVerified`-Nachweis besitzen und außerhalb des gefährdeten Geräts verfügbar und überprüfbar sein. Eine automatische Aufnahme zurückkehrender Offline-Geräte gibt es nicht.
+- `Schema::Version` bleibt 8; keine produktive V9-Aktivierung, keine echte Migration, `Qupil-Sync2` deaktiviert. Die Baseline-Initialisierung ist nur ein Core-Testpfad.
 - Der Worker verwendet direkt `WebDavFolder`; eine zusätzliche V9-WebDAV-Adapterklasse fehlt nicht.
-- Offener Aktivierungsvertrag: Aktive V9-Origins müssen nach der Migration frisch beginnen oder die alte lokale V8-`change_log` muss archiviert werden; sonst greift die strenge Prüfung (`SequenceGap`/`UnexpectedSchema`).
-- Prüfnachweis: `tst_core` 125/125, `tst_metronome` 8/8, `tst_v9_webdav` 9/9, `tst_webdav_cutover` 26/26, gezielter CTest 5/5; vollständiger CTest 11/11 (1201,89 s; `ui_test_phone` 594,53 s, `ui_test_wide` 597,82 s). Die Test-vor-Implementierung-Struktur ist in Git belegt; die neuen Archivtests scheiterten vor der Implementierung geschlossen am Stub, die Nachbesserungs-RED-Tests an den fehlenden Berechtigungs-/Sidecar-/Privatbereichs-/Restore-Nachweisen und am hörbaren Metronom. Details in den Themendokumenten.
+- Offener Aktivierungsvertrag: aktive V9-Origins müssen frisch beginnen; die alte lokale V8-`change_log` ist für die Testkopie archiviert. Der harte V8-Sync-Riegel bleibt der nächste Schritt.
+- Prüfnachweis: `tst_core` 130/130, `tst_metronome` 8/8, `tst_v9_webdav` 9/9, `tst_webdav_cutover` 26/26, gezielter CTest 5/5; vollständiger CTest 11/11 (1194,25 s; `ui_test_phone` 591,27 s, `ui_test_wide` 594,24 s). Die Test-vor-Implementierung-Struktur ist in Git belegt; die neuen Archivtests scheiterten vor der Implementierung geschlossen am Stub, die Nachbesserungs-RED-Tests an den fehlenden Berechtigungs-/Sidecar-/Privatbereichs-/Restore-Nachweisen und am hörbaren Metronom. Details in den Themendokumenten.
 - Reale Nextcloud-Schreibtests bleiben nach dem ETag-/CAS-Befund vom 09.12.2026 gesperrt; der letzte reale Prüfstand ist rein lesend beziehungsweise sequenziell und nicht als Parallelitätsnachweis geeignet.
 
 ### Nächste Reihenfolge (verbindlich, 10.12.2026)
 
-1. **2e.3f.14 – `V8MigrationArchive`:** am 10.12.2026 implementiert und synthetisch geprüft. Offen bleiben unabhängige Prüfung, produktive Verdrahtung, Gerätetests und der Nachweis der Verfügbarkeit außerhalb des Geräts. Erst danach dürfen historische Datenbestände produktiv verändert oder neu initialisiert werden.
-2. **Als Nächstes:** Initialisierung frischer aktiver V9-Origins auf einer geschützten Testkopie.
-3. **Danach:** weitere Absicherung des Aktivierungsvertrags einschließlich eines harten V8-Sync-Riegels.
+1. **2e.3f.14 – `V8MigrationArchive`:** am 10.12.2026 implementiert und synthetisch geprüft. Offen bleiben unabhängige Prüfung, produktive Verdrahtung, Gerätetests und der Nachweis der Verfügbarkeit außerhalb des Geräts.
+2. **2e.3f.15 – frische V9-Origins:** am 10.12.2026 für die geschützte Testkopie implementiert und synthetisch geprüft. Alte V8-Historie liegt in `v8_change_archive`; neue Änderungen beginnen bei Sequenz 1/Schema 9. Offen bleiben produktive Aktivierung, geräteübergreifende Baseline-Authentifizierung und Gerätetests.
+3. **Als Nächstes:** weitere Absicherung des Aktivierungsvertrags einschließlich eines harten V8-Sync-Riegels.
 
 Die synthetische Wiederherstellbarkeit ist belegt. Für den späteren produktiven Übergang müssen die Archive zusätzlich nachweislich außerhalb des gefährdeten Geräts verfügbar und überprüfbar sein; eine Sicherung von Gerät A ersetzt niemals die von Gerät B.
 

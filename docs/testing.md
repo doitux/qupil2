@@ -30,6 +30,14 @@ restore, does not reset the device id and does not start a sync. Details:
 `src/core/V8MigrationArchive.h` and
 `.qupil-wissen/themen/qupil2-v8-migrationsarchiv.md`.
 
+The `core` target also covers the protected `V9BaselineInitializer`: a
+schema-9 test copy starts fresh active V9 origins after its V8 history has been
+copied to `v8_change_archive`, old origins have been closed and the first new
+change starts at sequence 1/schema 9. The test requires a verified V8 archive,
+keeps original data and archive bytes unchanged on failure and converges two
+test devices from the same protected baseline. Details:
+`.qupil-wissen/themen/qupil2-v9-baseline-initializer.md`.
+
 The UI metronome case is muted in the automated functional run: the audio
 stream, timing and beat counter still run, but the samples are silent. The
 separate `metronome` phase used by the platform background tests is not muted,
