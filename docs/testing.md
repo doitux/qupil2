@@ -20,9 +20,21 @@ The `v9_webdav` target is a protected test path. It does not activate
 The `core` target also covers the protected `V8MigrationArchive`: a complete
 encrypted V8 database archive with `VACUUM INTO`, block-wise
 XChaCha20-Poly1305, exclusive archive/restore files and a read-only SQLite
-check after restoring into a new test file. It does not activate a productive
+check after restoring into a new test file. `create()` performs an actual
+restore proof in its private work directory before it reports success;
+`verify()` alone proves only the encrypted archive, not restorability. On
+Unix the restore target is created with owner-only permissions; Windows,
+Android and iOS rely on their platform ACLs/sandbox. Foreign SQLite sidecars
+are never deleted. The archive does not activate a productive
 restore, does not reset the device id and does not start a sync. Details:
-`src/core/V8MigrationArchive.h` and `.qupil-wissen/themen/qupil2-v8-migrationsarchiv.md`.
+`src/core/V8MigrationArchive.h` and
+`.qupil-wissen/themen/qupil2-v8-migrationsarchiv.md`.
+
+The UI metronome case is muted in the automated functional run: the audio
+stream, timing and beat counter still run, but the samples are silent. The
+separate `metronome` phase used by the platform background tests is not muted,
+because those tests must exercise real audio playback. `tst_metronome` stays
+in-memory and inaudible.
 
 Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`.
 

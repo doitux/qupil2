@@ -103,12 +103,16 @@ Geprüfte V9-Fälle:
 Testergebnisse am 10.12.2026:
 
 - `tst_v9_webdav`: 9 bestanden (7 Testfälle plus `initTestCase`/`cleanupTestCase`).
-- `tst_core`: 123 bestanden, 0 fehlgeschlagen (acht neue Archivtests).
-- Gezielter CTest `core`, `cutover`, `webdav_cutover`, `v9_webdav`: 4/4 bestanden.
+- `tst_core`: 125 bestanden, 0 fehlgeschlagen (acht Archivtests plus zwei
+  Nachbesserungsprüfungen).
+- `tst_metronome`: 8 bestanden, 0 fehlgeschlagen (neuer stummer
+  Timing-/Beat-Test).
+- Gezielter CTest `core`, `metronome`, `cutover`, `webdav_cutover`,
+  `v9_webdav`: 5/5 bestanden.
 - `tst_webdav_cutover`: 26 bestanden, 0 fehlgeschlagen (nach Auslagerung der
   gemeinsamen Testhilfe).
-- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1199,56 s);
-  `ui_test_phone` 593,32 s, `ui_test_wide` 596,93 s.
+- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1201,89 s);
+  `ui_test_phone` 594,53 s, `ui_test_wide` 597,82 s.
 
 ### Testnachweise je Baustein
 
@@ -129,6 +133,7 @@ keine signierten Commit-Artefakte.
 | `c060cc2`, `5e10520` | Sync Worker | `tst_core` 114/114; CTest 10/10 (1190,23 s) |
 | `cda1507`, `1ff28ec`, `8e68ac7` | Sequenzlücke + HTTP/WebDAV | `tst_core` 115/115; `tst_v9_webdav` 9/9; `tst_webdav_cutover` 26/26; CTest 11/11 (1190,70 s) |
 | `db3b2c8`, `28f4a27` | V8-Migrationsarchiv | `tst_core` 123/123; gezielter CTest 4/4; CTest 11/11 (1199,56 s) |
+| `8779271`, `fffb37d` | Nachbesserung: private Ziele, Restore-Nachweis, stummes Metronom | `tst_core` 125/125; `tst_metronome` 8/8; gezielter CTest 5/5; CTest 11/11 (1201,89 s) |
 
 Die Test-Commits enthalten bewusst nicht implementierte Stubs; die exakten
 Rot-Läufe der einzelnen Bausteine wurden überwiegend nicht als Log gesichert.
@@ -255,11 +260,17 @@ Wiederherstellbarkeit nachgewiesen sein.
 
 Der Core-Baustein ist vorhanden. Er erstellt je Gerät ein vollständiges,
 verschlüsseltes V8-Archiv, prüft es unabhängig und stellt es in eine neue
-Testdatei wieder her, ohne die Geräteidentität zu ändern. Die
-Wiederherstellbarkeit ist synthetisch nachgewiesen. Es gibt weiterhin keine
-produktive UI-/Aktivierungsintegration, keine unabhängige Prüfung, keine
-Gerätetests und keinen Nachweis der Crash-Durabilität. Das Format und die
-Grenzen stehen im Themendokument.
+Testdatei wieder her, ohne die Geräteidentität zu ändern. `create()` führt vor
+der Erfolgsmeldung zusätzlich einen tatsächlichen Wiederherstellungsnachweis
+im privaten Arbeitsbereich aus; `verify()` allein belegt nur die
+kryptografische Archivintegrität. Die Wiederherstellbarkeit ist damit
+synthetisch nachgewiesen. Es gibt weiterhin keine produktive
+UI-/Aktivierungsintegration, keine unabhängige Prüfung, keine Gerätetests und
+keinen Nachweis der Crash-Durabilität. **Aktivierungsvertrag:** Jedes
+Gerätearchiv muss vor dem produktiven Übergang einen erfolgreichen
+`restoreVerified`-Nachweis besitzen und außerhalb des gefährdeten Geräts
+verfügbar und überprüfbar sein. Das Format und die Grenzen stehen im
+Themendokument.
 
 Die V9-Origins und der harte V8-Sync-Riegel bleiben spätere Schritte. Sie sind
 keine Alternative zum zuerst nachzuweisenden V8-Migrationsarchiv.

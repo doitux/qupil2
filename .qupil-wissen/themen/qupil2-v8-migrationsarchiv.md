@@ -26,23 +26,35 @@ Archive außerhalb des gefährdeten Geräts sichergestellt werden.
 - `create(Database &, directory, key, CreateOptions = {})`
   - nur für eine geöffnete Datenbank mit Schema 8,
   - erzeugt eine neue Datei exklusiv mit `QIODevice::NewOnly`,
-  - meldet Erfolg erst nach Schließen, erneutem Öffnen und vollständiger
-    Verifikation.
+  - öffnet das fertige Archiv erneut, stellt es in eine neue SQLite-Datei im
+    privaten Arbeitsbereich wieder her und führt dort die vollständigen
+    Read-only-Prüfungen aus,
+  - meldet Erfolg erst nach diesem tatsächlichen Wiederherstellungsnachweis.
 - `verify(archivePath, key)`
   - liest Header und alle Blöcke, prüft Dateilänge und Gesamt-SHA-256,
-  - benötigt keinen Schreibzugriff und keine SQLite-Öffnung.
+  - benötigt keinen Schreibzugriff und keine SQLite-Öffnung,
+  - setzt `archiveVerified = true`, aber ausdrücklich **nicht**
+    `restoreVerified`.
 - `restore(archivePath, key, targetPath)`
   - schreibt ausschließlich in eine noch nicht vorhandene neue Datei,
   - prüft den entschlüsselten Inhalt und die wiederhergestellte SQLite-Datei
     read-only,
-  - entfernt eine unvollständige Zieldatei bei einem Fehler.
+  - setzt `archiveVerified` und `restoreVerified`,
+  - entfernt bei einem Fehler nur die von ihm neu angelegte Hauptdatei;
+    fremde SQLite-Seitendateien bleiben unangetastet.
 - `fileName(createdUtc, archiveId)` und `reasonText(reason)`.
 - Ein expliziter 32-Byte-Schlüssel wird übergeben; es gibt keinen eingebauten
   Schlüssel und keine Passwortverwaltung. Der Schlüssel wird nicht gespeichert.
 
-`CreateOptions.archiveId` und `CreateOptions.createdUtc` sind für Tests und
-kontrollierte Werkzeuge gedacht. Ohne Angabe werden eine zufällige 16-Byte-ID
-und die aktuelle UTC-Zeit verwendet.
+`Result::archiveVerified` und `Result::restoreVerified` unterscheiden damit
+drei Stufen: authentifiziertes Archiv, gültige SQLite-Datei und tatsächlich
+erfolgreich wiederhergestellte Datenbank. `create()` und `restore()` setzen
+beide Flags; `verify()` setzt nur `archiveVerified`.
+
+`CreateOptions.archiveId`, `createdUtc` und `privateDirectory` sind für Tests
+und kontrollierte Werkzeuge gedacht. Ohne Angabe werden eine zufällige
+16-Byte-ID, die aktuelle UTC-Zeit und
+`QStandardPaths::AppDataLocation` verwendet.
 
 ## Dateiname und äußere Form
 
@@ -127,6 +139,18 @@ auf einem eindeutig zugeordneten Pfad in einem privaten `QTemporaryDir`.
 Vorhandene Sicherungen werden nicht als Ziel verwendet; `backupTo()` kann
 seinen Zielpfad löschen, deshalb ist der Pfad eigens dafür reserviert.
 
+Der private Arbeitsbereich liegt standardmäßig unter
+`QStandardPaths::AppDataLocation` (dort, wo auch `main.cpp` den Datenordner
+erwartet) und nicht unter dem allgemeinen System-Temp-Verzeichnis. Ein
+Aufrufer kann mit `CreateOptions.privateDirectory` den App-Datenordner
+explizit setzen. Das zufällige Unterverzeichnis wird mit
+Eigentümer-Rechten angelegt; auf Linux/Unix wird geprüft, dass keine
+Gruppen-/Andere-Rechte gesetzt sind. Auf Windows, Android und iOS wird die
+Plattform-Sandbox/ACL als Schutzgrenze verwendet; dort werden keine
+unerprüften POSIX-Rechte-Garantien behauptet. Fehlgeschlagene Löschvorgänge
+werden als `CleanupFailed` gemeldet; fremde Dateien im privaten Bereich werden
+nicht automatisch entfernt.
+
 Die logische Sicherung enthält alle Tabellen und Datensätze, Tombstones, das
 vollständige `change_log`, `field_clock`, `origin`, `meta`, zusätzliche
 unbekannte Tabellen sowie bereits bestätigte WAL-Änderungen. Es gibt keine
@@ -144,9 +168,20 @@ Belegt durch Tests:
 
 ## Wiederherstellung und Verifikation
 
-`restore()` schreibt in eine neue Datei mit `QIODevice::NewOnly` und setzt
-deren Rechte auf Eigentümer lesen/schreiben. Ein vorhandenes Ziel oder ein
-vorhandenes SQLite-Seitenfile wird nie überschrieben. Nach dem Schreiben:
+`restore()` öffnet die neue Datei mit `QIODevice::NewOnly` und übergibt die
+Rechte `QFileDevice::ReadOwner | QFileDevice::WriteOwner` bereits an
+`QFile::open(mode, permissions)`. Die Klartextdatei entsteht damit auf
+Unix-Systemen von Anfang an ohne Gruppen-/Andere-Rechte; ein nachträgliches
+`setPermissions()` öffnet dieses Zeitfenster nicht mehr. Auf Windows,
+Android und iOS gelten die jeweiligen Plattform-ACLs/Sandbox-Regeln; dort
+wird keine ungeprüfte POSIX-Garantie behauptet.
+
+Ein vorhandenes Ziel oder ein vorhandenes SQLite-Seitenfile wird nie
+überschrieben. Der Abbruch entfernt ausschließlich die von `restore()` neu
+angelegte Hauptdatei. Erscheint während der Wiederherstellung ein SQLite-
+Seitenfile, das von einem anderen Prozess stammen kann, wird die
+Wiederherstellung mit `CleanupFailed` beendet; das Seitenfile bleibt
+unangetastet. Nach dem Schreiben:
 
 1. vollständige Länge und SHA-256 der Zieldatei prüfen,
 2. Datei read-only öffnen und `PRAGMA integrity_check` ausführen,
@@ -158,7 +193,21 @@ vorhandenes SQLite-Seitenfile wird nie überschrieben. Nach dem Schreiben:
    auszuschließen.
 
 `create()` archiviert eine V8-Datenbank mit `v9_*`-Metadaten nicht, damit kein
-scheinbar gültiges, aber nicht wiederherstellbares Archiv entsteht.
+scheinbar gültiges, aber nicht wiederherstellbares Archiv entsteht. Es prüft
+den erzeugten Archivstand nicht nur kryptografisch, sondern stellt ihn vor der
+Erfolgsmeldung tatsächlich in eine temporäre SQLite-Datei im privaten
+Arbeitsbereich wieder her und führt dort `PRAGMA integrity_check`, die
+V8-Strukturprüfung und die Geräte-ID-Prüfung aus. Ein fehlerhafter oder nicht
+wiederherstellbarer Datenbankstand wird daher nicht als vollständig geprüft
+gemeldet.
+
+**Aktivierungsvertrag:** Für den späteren produktiven Übergang genügt weder
+ein erfolgreicher `verify()` noch das bloße Vorhandensein eines Archivs. Jedes
+Gerätearchiv muss vor der Aktivierung einen erfolgreichen
+`restoreVerified`-Nachweis besitzen und außerhalb des gefährdeten Geräts
+verfügbar und überprüfbar sein. Der lokale `create()`-Nachweis dieses
+Core-Schritts ist eine Voraussetzung, ersetzt aber nicht die spätere
+gerätebezogene Freigabe und Aufbewahrung.
 
 Die Wiederherstellung kopiert die Geräte-ID und alle Origins unverändert. Sie
 ruft weder `resetDeviceId()` noch `TakeOver` auf und schreibt keine
@@ -179,20 +228,25 @@ Kontrolliert abgelehnt werden unter anderem:
   Datenbank enthält.
 
 Ein fehlgeschlagenes `create()` entfernt die von ihm neu angelegte
-Archivdatei, soweit dies zuverlässig möglich ist. Ein fehlgeschlagenes
-`restore()` entfernt die neu angelegte Zieldatei und deren Seitenfiles,
-soweit dies zuverlässig möglich ist. Ein Prozessabbruch kann dennoch eine
-unvollständige Datei hinterlassen; diese wird nie als erfolgreich gemeldet und
-`verify()` lehnt sie ab.
+Archivdatei und seine privaten Arbeitsdateien, soweit dies zuverlässig möglich
+ist. Ein fehlgeschlagenes `restore()` entfernt ausschließlich die von ihm neu
+angelegte Hauptdatei; fremde oder zwischenzeitlich entstandene SQLite-
+Seitendateien werden nicht gelöscht. Bleiben solche Dateien zurück oder
+scheitert eine Löschung, wird `CleanupFailed` gemeldet. Ein Prozessabbruch kann
+dennoch eine unvollständige Datei hinterlassen; diese wird nie als erfolgreich
+gemeldet und `verify()` lehnt sie ab.
 
 ## Grenzen und offene Anforderungen
 
 - Keine `fsync`- oder Stromausfall-Garantie; die Datei wird geflusht und
   zurückgelesen, aber nicht als crash-durabel behauptet.
-- Temporäre Klartext-SQLite-Kopien liegen in einem privaten temporären
-  Verzeichnis und werden nach Möglichkeit entfernt. Bei einem Prozessabbruch
-  können Klartextreste zurückbleiben. Ein sicheres physisches Löschen auf SSDs
-  oder Copy-on-Write-Dateisystemen wird nicht garantiert.
+- Temporäre Klartext-SQLite-Kopien liegen in einem privaten Unterverzeichnis
+  des App-Datenbereichs und werden nach Möglichkeit entfernt. Bei einem
+  Prozessabbruch können Klartextreste zurückbleiben. Ein sicheres physisches
+  Löschen auf SSDs oder Copy-on-Write-Dateisystemen wird nicht garantiert.
+- Die Eigentümer-Rechteprüfung ist auf Linux/Unix implementiert und getestet;
+  Windows-, Android- und iOS-Berechtigungen wurden in diesem Lauf nicht
+  geprüft. Dort gilt die Plattform-Sandbox/ACL als Schutzgrenze.
 - Die anfängliche Obergrenze von 8 GiB gilt für die Archivdatei; die
   ursprüngliche Kopie muss wegen des Block- und Header-Overheads etwas kleiner
   sein.
@@ -232,14 +286,44 @@ SQLite-Tabellen, ungültige Geräte-ID-Länge, V9-Datenbank als Quelle,
 read-only SQLite-Prüfung ohne Veränderung der Zieldatei und fehlende
 Freigabe einer unvollständigen Datenbank.
 
+## Nachbesserung 10.12.2026
+
+Die unabhängige Prüfung führte zu folgenden gezielten Änderungen:
+
+- `restore()` öffnet die Zieldatei mit `QFile::open(mode, permissions)` und
+  legt sie damit auf Unix von Anfang an mit Eigentümer-Rechten an. Ein
+  Testhaken prüft die Rechte unmittelbar nach dem Öffnen, bevor weitere
+  Schreibzugriffe erfolgen.
+- `create()` meldet Erfolg erst nach einer tatsächlichen Wiederherstellung in
+  eine temporäre SQLite-Datei im privaten Arbeitsbereich samt Read-only-
+  Prüfungen. `archiveVerified` und `restoreVerified` unterscheiden
+  Archivintegrität und Wiederherstellbarkeit.
+- Der private Arbeitsbereich liegt standardmäßig im App-Datenbereich, nicht
+  im allgemeinen System-Temp. Ein nicht nutzbarer privater Bereich führt zu
+  `TempDirectoryFailed`; fremde Dateien im Bereich bleiben unangetastet.
+- `abortRestore()` löscht nur die neu angelegte Hauptdatei. Fremde SQLite-
+  Seitendateien werden nicht entfernt; ein solcher Fund führt zu
+  `CleanupFailed`.
+- Der funktionale UI-Metronomfall wird über die Test-Eigenschaft
+  `Metronome.muted` stummgeschaltet; Zeitmessung und Beat-Zähler laufen
+  weiter. Die separate Hintergrund-Metronomphase bleibt absichtlich
+  unmuted, damit der reale iOS-Audiotest nicht abgeschwächt wird.
+- Der neue Test `tst_metronome::mutedKeepsTimingButIsSilent` belegt stumme
+  Samples bei weiterlaufender Beat-Logik; `tst_core` enthält die neuen
+  Berechtigungs-, Sidecar- und Privatbereichstests.
+
 ## Nachweise vom 10.12.2026
 
-- `tst_core`: 123 bestanden, 0 fehlgeschlagen (vorher 115; acht neue
-  Archivtests).
-- Gezielter CTest `core`, `cutover`, `webdav_cutover`, `v9_webdav`: 4/4
-  bestanden.
-- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1199,56 s);
-  `ui_test_phone` 593,32 s, `ui_test_wide` 596,93 s.
-- Der Test-vor-Implementierung-Stand ist als lokaler Commit `db3b2c8`
-  gesichert; die Tests scheiterten vor der Implementierung am Stub. Der
-  implementierte Stand ist Commit `28f4a27`.
+- `tst_core`: 125 bestanden, 0 fehlgeschlagen (nach den Nachbesserungen;
+  private Restore-Zieldatei, Sidecar-Schutz und privater Arbeitsbereich neu
+  geprüft).
+- `tst_metronome`: 8 bestanden, 0 fehlgeschlagen; der neue Fall
+  `mutedKeepsTimingButIsSilent` prüft stumme Samples bei weiterlaufender
+  Zeit-/Beat-Logik.
+- Gezielter CTest `core`, `metronome`, `cutover`, `webdav_cutover`,
+  `v9_webdav`: 5/5 bestanden.
+- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1201,89 s);
+  `ui_test_phone` 594,53 s, `ui_test_wide` 597,82 s.
+- Der ursprüngliche Test-vor-Implementierung-Stand ist als `db3b2c8`
+  gesichert; die Nachbesserungs-RED-Tests als `8779271`, der korrigierte Stand
+  als `fffb37d`.

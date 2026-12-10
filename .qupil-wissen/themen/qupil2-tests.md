@@ -75,3 +75,10 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 - Felder ohne Beschriftung (Schülersuche) und die Hell/Dunkel-Schalter hatten keinen Namen für Screenreader → ergänzt.
 - Absturz bei der Schülersuche auf Android (Zeilen mit Layouts, bei jedem Buchstaben neu gebaut) → Zeilen ohne Layouts.
 - iOS-Simulator: Mitteilungs-Dialog lag über dem Fenster → im Testbetrieb fragt Qupil nicht von selbst; Erinnerungen folgen Qupils Uhr.
+
+## Nachtrag 10.12.2026: Lautlose Metronom-Funktionstests
+
+- `tst_metronome` bleibt ein reiner In-Memory-Test und erzeugt nie hörbare Ausgabe. Der neue Fall `mutedKeepsTimingButIsSilent` prüft zusätzlich, dass `ClickGenerator::muted` ausschließlich Nulllsamples liefert, während Sample-Zählung, Beat-Position und anschließendes Wiedereinschalten unverändert funktionieren.
+- Der funktionale UI-Fall `metronome` setzt vor dem Start die Test-Eigenschaft `Metronome.muted` und schaltet sie nach dem Stopp wieder aus. Der Audio-Stream und die Beat-Anzeige laufen weiter; nur die Samples sind stumm.
+- Der separate UI-Phase `metronome`, den die Plattform-Hintergrundtests (insbesondere iOS) von außen starten, bleibt absichtlich **nicht** stummgeschaltet. Eine vollständige Stummschaltung dort würde den realen Hintergrund-Audiotest schwächen; dieser Zielkonflikt ist bewusst zugunsten der echten Audioprüfung entschieden.
+- Das normale Metronom der produktiven App bleibt unverändert; `muted` ist standardmäßig `false` und wird nicht gespeichert.
