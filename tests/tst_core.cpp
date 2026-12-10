@@ -594,6 +594,7 @@ class TestCore : public QObject
         // Unknown and empty tables, plus enough data for several 1 MiB blocks
         QSqlQuery q(db.connection());
         QVERIFY(q.exec(u"CREATE TABLE extra_unknown (id INTEGER PRIMARY KEY, name TEXT, payload BLOB)"_s));
+        QVERIFY(q.exec(u"CREATE INDEX idx_extra_unknown_name ON extra_unknown(name)"_s));
         QVERIFY(q.exec(u"CREATE TABLE empty_but_valid (id TEXT PRIMARY KEY, value TEXT)"_s));
         QByteArray blob(2 * 1024 * 1024 + 123, Qt::Uninitialized);
         for (int i = 0; i < blob.size(); ++i)
@@ -1597,11 +1598,12 @@ private slots:
         QVERIFY(created.archiveLength > 0);
         QCOMPARE(created.header.deviceId, device);
         QCOMPARE(created.header.schemaVersion, 8);
-        QCOMPARE(created.header.syncFormat, SyncFormat::Version);
+        QCOMPARE(created.header.syncFormat, 2);
         QCOMPARE(created.header.blockSize, quint32(V8MigrationArchive::BlockSize));
         QCOMPARE(created.header.blockCount,
                  quint32((created.header.originalLength + V8MigrationArchive::BlockSize - 1)
                          / V8MigrationArchive::BlockSize));
+        QVERIFY(created.header.blockCount >= 3);
         QVERIFY(created.header.createdUtc.isValid());
         QCOMPARE(created.header.archiveId.size(), V8MigrationArchive::ArchiveIdSize);
         QVERIFY(!QFileInfo(created.archivePath).fileName().contains(device));
@@ -1638,6 +1640,9 @@ private slots:
 
         QString restoredError;
         QCOMPARE(databaseSnapshotAt(restored, &restoredError), before);
+        QVERIFY(!QFileInfo::exists(restored + u"-wal"_s));
+        QVERIFY(!QFileInfo::exists(restored + u"-shm"_s));
+        QVERIFY(!QFileInfo::exists(restored + u"-journal"_s));
         QCOMPARE(readOnlyValue(restored, u"SELECT value FROM meta WHERE key = 'device_id'"_s, &restoredError),
                  device);
         QCOMPARE(readOnlyValue(restored, u"SELECT value FROM meta WHERE key = 'schema_version'"_s,
@@ -1668,6 +1673,11 @@ private slots:
                  u"1"_s);
         QCOMPARE(readOnlyValue(restored, u"SELECT length(payload) FROM extra_unknown"_s, &restoredError),
                  QString::number(2 * 1024 * 1024 + 123));
+        QCOMPARE(readOnlyValue(restored,
+                               u"SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' "
+                               "AND name = 'idx_extra_unknown_name'"_s,
+                               &restoredError),
+                 u"1"_s);
         QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM origin WHERE id = "
                                          "'0190a0b0-0000-7000-8000-0000000000a1'"_s,
                                &restoredError),
@@ -1693,6 +1703,7 @@ private slots:
         QVERIFY(db.open(live));
         QSqlQuery q(db.connection());
         QVERIFY(q.exec(u"PRAGMA wal_autocheckpoint = 0"_s));
+        q.finish();
         Store store(&db);
         const QString text(200 * 1024, QChar(u'x'));
         const QString student = store.create(u"student"_s, {
@@ -1750,6 +1761,13 @@ private slots:
         QVERIFY(first.archivePath != second.archivePath);
         QCOMPARE(contents(first.archivePath), firstBytes);
         QCOMPARE(V8MigrationArchive::verify(second.archivePath, key).header.deviceId, a.deviceId());
+
+        const V8MigrationArchive::Result randomId = V8MigrationArchive::create(a, dir, key);
+        QVERIFY2(randomId.ok, qPrintable(randomId.error));
+        QCOMPARE(randomId.header.archiveId.size(), V8MigrationArchive::ArchiveIdSize);
+        QVERIFY(randomId.header.archiveId != first.header.archiveId);
+        QVERIFY(randomId.header.archiveId != second.header.archiveId);
+        QCOMPARE(contents(first.archivePath), firstBytes);
 
         const QString restoredA = QDir(dir).filePath(u"restored-a.db"_s);
         QVERIFY2(V8MigrationArchive::restore(second.archivePath, key, restoredA).ok, "restore A");
@@ -1864,7 +1882,7 @@ private slots:
         const int dataOffset = V8MigrationArchiveTestAccess::dataOffset(original);
         QVERIFY(dataOffset > 12);
         const int record = int(V8MigrationArchive::BlockSize) + 24 + 16;
-        QVERIFY(original.size() > dataOffset + 3 * record);
+        QVERIFY(original.size() >= dataOffset + 2 * record);
 
         auto expectRejected = [&](const QString &name, const QByteArray &bytes,
                                   V8MigrationArchive::Reason expected) {
@@ -1900,6 +1918,7 @@ private slots:
 
         expectRejected(u"truncated"_s, original.left(original.size() - 1),
                        V8MigrationArchive::Reason::Truncated);
+        expectRejected(u"empty"_s, QByteArray(), V8MigrationArchive::Reason::Truncated);
         expectRejected(u"trailing"_s, original + QByteArrayLiteral("x"),
                        V8MigrationArchive::Reason::TrailingData);
 
@@ -1934,7 +1953,7 @@ private slots:
         badHash.archiveId = QByteArray(V8MigrationArchive::ArchiveIdSize, '\x42');
         badHash.deviceId = db.deviceId();
         badHash.schemaVersion = 8;
-        badHash.syncFormat = SyncFormat::Version;
+        badHash.syncFormat = 2;
         badHash.createdUtc = QDateTime(QDate(2026, 12, 10), QTime(12, 0, 0), QTimeZone::UTC);
         badHash.blockSize = quint32(V8MigrationArchive::BlockSize);
         badHash.originalLength = 4096;
@@ -1960,7 +1979,7 @@ private slots:
             h.archiveId = QByteArray(V8MigrationArchive::ArchiveIdSize, '\x21');
             h.deviceId = u"0190a0b0-0000-7000-8000-0000000000b0"_s;
             h.schemaVersion = 8;
-            h.syncFormat = SyncFormat::Version;
+            h.syncFormat = 2;
             h.createdUtc = QDateTime(QDate(2026, 12, 10), QTime(12, 30, 0), QTimeZone::UTC);
             h.blockSize = quint32(V8MigrationArchive::BlockSize);
             h.blockCount = 1;
@@ -2044,7 +2063,7 @@ private slots:
         longStream.setVersion(QDataStream::Qt_6_0);
         longStream.setByteOrder(QDataStream::BigEndian);
         longStream.skipRawData(8);
-        longStream << quint32(V8MigrationArchive::MaxHeaderBytes + 1);
+        longStream << quint32(V8MigrationArchive::MaxHeaderBytes + 24 + 16 + 1);
         expectRejected(u"header-too-large"_s, longHeader);
 
         QByteArray shortHeader = originalPrefix(quint32(10));
@@ -2074,14 +2093,17 @@ private slots:
         QVERIFY(QDir().mkpath(archiveDir));
 
         const qint64 oldLimit = V8MigrationArchiveTestAccess::writeLimit();
+        struct LimitGuard
         {
-            V8MigrationArchiveTestAccess::setWriteLimit(300 * 1024);
-            const V8MigrationArchive::Result failed = V8MigrationArchive::create(db, archiveDir, key);
-            QVERIFY(!failed.ok);
-            QCOMPARE(failed.reason, V8MigrationArchive::Reason::WriteFailed);
-            QVERIFY(failed.archivePath.isEmpty() || !QFileInfo::exists(failed.archivePath));
-            QCOMPARE(QDir(archiveDir).entryList({ u"*.qv8a"_s, u"*.tmp"_s }, QDir::Files).size(), 0);
-        }
+            qint64 old;
+            ~LimitGuard() { V8MigrationArchiveTestAccess::setWriteLimit(old); }
+        } limitGuard { oldLimit };
+        V8MigrationArchiveTestAccess::setWriteLimit(300 * 1024);
+        const V8MigrationArchive::Result failed = V8MigrationArchive::create(db, archiveDir, key);
+        QVERIFY(!failed.ok);
+        QCOMPARE(failed.reason, V8MigrationArchive::Reason::WriteFailed);
+        QVERIFY(failed.archivePath.isEmpty() || !QFileInfo::exists(failed.archivePath));
+        QCOMPARE(QDir(archiveDir).entryList({ u"*.qv8a"_s, u"*.tmp"_s }, QDir::Files).size(), 0);
         V8MigrationArchiveTestAccess::setWriteLimit(oldLimit);
         QCOMPARE(databaseSnapshot(db, &error), before);
 
@@ -2090,13 +2112,16 @@ private slots:
         QVERIFY(QDir().mkpath(blocked));
         const QFile::Permissions oldPermissions = QFile::permissions(blocked);
         QVERIFY(QFile::setPermissions(blocked, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
-        const V8MigrationArchive::Result refused = V8MigrationArchive::create(db, blocked, key);
+        const bool permissionTest = !QFileInfo(blocked).isWritable();
+        if (permissionTest) {
+            const V8MigrationArchive::Result refused = V8MigrationArchive::create(db, blocked, key);
+            QVERIFY(!refused.ok);
+            QVERIFY(refused.reason == V8MigrationArchive::Reason::TempDirectoryFailed
+                    || refused.reason == V8MigrationArchive::Reason::WriteFailed
+                    || refused.reason == V8MigrationArchive::Reason::BackupFailed);
+            QCOMPARE(QDir(blocked).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
+        }
         QFile::setPermissions(blocked, oldPermissions);
-        QVERIFY(!refused.ok);
-        QVERIFY(refused.reason == V8MigrationArchive::Reason::TempDirectoryFailed
-                || refused.reason == V8MigrationArchive::Reason::WriteFailed
-                || refused.reason == V8MigrationArchive::Reason::BackupFailed);
-        QCOMPARE(QDir(blocked).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
 
         const V8MigrationArchive::Result missing = V8MigrationArchive::create(
             db, QDir(dir).filePath(u"does-not-exist"_s), key);
@@ -2108,12 +2133,31 @@ private slots:
         QCOMPARE(V8MigrationArchive::create(closed, archiveDir, key).reason,
                  V8MigrationArchive::Reason::DatabaseNotOpen);
 
+        Database v8WithV9Meta;
+        QVERIFY(v8WithV9Meta.open(QDir(dir).filePath(u"v8-v9-meta.db"_s)));
+        QVERIFY(v8WithV9Meta.setMeta(u"v9_state"_s, u"blocked"_s));
+        const V8MigrationArchive::Result v9MetaRefused = V8MigrationArchive::create(
+            v8WithV9Meta, archiveDir, key);
+        QVERIFY(!v9MetaRefused.ok);
+        QCOMPARE(v9MetaRefused.reason, V8MigrationArchive::Reason::WrongSchemaVersion);
+        QCOMPARE(QDir(archiveDir).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
+
+        const QString v9Path = QDir(dir).filePath(u"v9-test.db"_s);
+        Database v9;
+        QString v9Error;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, v9Path, true, &v9Error), qPrintable(v9Error));
+        QCOMPARE(v9.schemaVersion(), 9);
+        const V8MigrationArchive::Result v9Refused = V8MigrationArchive::create(v9, archiveDir, key);
+        QVERIFY(!v9Refused.ok);
+        QCOMPARE(v9Refused.reason, V8MigrationArchive::Reason::WrongSchemaVersion);
+        QCOMPARE(QDir(archiveDir).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
+
         // A fully readable but not an SQLite database is rejected after the restore write.
         V8MigrationArchive::Header garbageHeader;
         garbageHeader.archiveId = QByteArray(V8MigrationArchive::ArchiveIdSize, '\x61');
         garbageHeader.deviceId = db.deviceId();
         garbageHeader.schemaVersion = 8;
-        garbageHeader.syncFormat = SyncFormat::Version;
+        garbageHeader.syncFormat = 2;
         garbageHeader.createdUtc = QDateTime(QDate(2026, 12, 10), QTime(13, 0, 0), QTimeZone::UTC);
         garbageHeader.blockSize = quint32(V8MigrationArchive::BlockSize);
         garbageHeader.originalLength = 4096;

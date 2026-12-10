@@ -6,6 +6,8 @@
 #include <QDateTime>
 #include <QString>
 
+class QFile;
+
 namespace Qupil {
 
 class Database;
@@ -37,8 +39,12 @@ class Database;
 
     Limits are deliberately conservative: 64 KiB of plain header and 8 GiB of
     archive file. Untrusted lengths are checked before memory is allocated.
-    Temporary plaintext can remain after a process crash; physical secure
-    deletion on SSDs or copy-on-write file systems is not claimed.
+    The file is flushed and read back, but no fsync or power-loss durability is
+    claimed. A process crash can leave a partial archive or a partial restore
+    target behind; such a file is not reported as successful and verify()
+    rejects an incomplete archive. Temporary plaintext can remain after a
+    process crash; physical secure deletion on SSDs or copy-on-write file
+    systems is not claimed.
 */
 class V8MigrationArchive
 {
@@ -132,13 +138,17 @@ private:
     friend class V8MigrationArchiveTestAccess;
 
     static bool encodeHeader(const Header &header, QByteArray *plain, QString *error);
-    static bool decodeHeader(const QByteArray &plain, Header *header, QString *error);
+    static bool decodeHeader(const QByteArray &plain, Header *header, QString *error, Reason *reason);
+    static bool readArchiveHeader(QFile &archive, const QByteArray &key, Header *header,
+                                  QByteArray *plainHeader, QString *error, Reason *reason);
+    static bool writeExact(QFile &file, const QByteArray &data, QString *error, Reason *reason);
     static QByteArray headerAssociatedData(const QByteArray &outerPrefix);
     static QByteArray blockAssociatedData(const QByteArray &archiveId, const QByteArray &headerHash,
                                           quint32 index, quint32 plainLength, quint64 originalLength);
     static QByteArray outerPrefix(const QByteArray &sealedHeader);
     static QByteArray blockHash(const QByteArray &plainHeader);
-    static bool expectedArchiveLength(const Header &header, quint64 *length, QString *error);
+    static bool expectedArchiveLength(const Header &header, qint64 plainHeaderSize, quint64 *length,
+                                      QString *error, Reason *reason);
 
     //! Test-only write limit; -1 disables it. Production callers never set it.
     static qint64 s_writeLimit;
