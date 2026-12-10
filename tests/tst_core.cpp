@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDataStream>
 #include <QDate>
 #include <QElapsedTimer>
@@ -10,8 +11,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QMap>
 #include <QMutex>
 #include <QProcess>
@@ -47,6 +50,7 @@
 #include "V9BatchEnvelopeCodec.h"
 #include "V9BatchFileAdapter.h"
 #include "V9BatchTransportPayload.h"
+#include "V8MigrationArchive.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
 #include "V9ReceiveService.h"
@@ -74,6 +78,67 @@ public:
     {
         db.m_compactCheckHook = hook;
     }
+};
+
+//! Test-only access to the canonical archive header and block layout.
+class V8MigrationArchiveTestAccess
+{
+public:
+    static QByteArray encodePlain(const V8MigrationArchive::Header &header, QString *error)
+    {
+        QByteArray plain;
+        return V8MigrationArchive::encodeHeader(header, &plain, error) ? plain : QByteArray();
+    }
+
+    //! Wraps an already serialized header; used for deliberately malformed headers.
+    static QByteArray wrapPlainHeader(const QByteArray &plain, const QByteArray &key)
+    {
+        if (key.size() != V8MigrationArchive::KeySize || plain.isEmpty())
+            return {};
+        const QByteArray placeholder(plain.size() + 24 + 16, '\0');
+        const QByteArray ad = V8MigrationArchive::headerAssociatedData(
+            V8MigrationArchive::outerPrefix(placeholder));
+        const QByteArray sealed = Crypto::seal(key, plain, ad);
+        if (sealed.size() != placeholder.size())
+            return {};
+        return V8MigrationArchive::outerPrefix(sealed) + sealed;
+    }
+
+    static QByteArray build(const V8MigrationArchive::Header &header, const QByteArray &data,
+                            const QByteArray &key, QString *error)
+    {
+        const QByteArray plain = encodePlain(header, error);
+        if (plain.isEmpty())
+            return {};
+        QByteArray out = wrapPlainHeader(plain, key);
+        if (out.isEmpty())
+            return {};
+        const QByteArray headerHash = V8MigrationArchive::blockHash(plain);
+        for (quint32 index = 0; index < header.blockCount; ++index) {
+            const qint64 offset = qint64(index) * qint64(header.blockSize);
+            if (offset >= data.size())
+                break;
+            const int length = int(std::min<qint64>(header.blockSize, data.size() - offset));
+            const QByteArray ad = V8MigrationArchive::blockAssociatedData(
+                header.archiveId, headerHash, index, quint32(length), header.originalLength);
+            out += Crypto::seal(key, data.mid(int(offset), length), ad);
+        }
+        return out;
+    }
+
+    static int dataOffset(const QByteArray &archive)
+    {
+        QDataStream stream(archive);
+        stream.setVersion(QDataStream::Qt_6_0);
+        stream.setByteOrder(QDataStream::BigEndian);
+        quint32 sealedLength = 0;
+        stream.skipRawData(8);
+        stream >> sealedLength;
+        return stream.status() == QDataStream::Ok ? 12 + int(sealedLength) : 0;
+    }
+
+    static qint64 writeLimit() { return V8MigrationArchive::s_writeLimit; }
+    static void setWriteLimit(qint64 limit) { V8MigrationArchive::s_writeLimit = limit; }
 };
 } // namespace Qupil
 
@@ -279,6 +344,264 @@ class TestCore : public QObject
         }
         QSqlDatabase::removeDatabase(connection);
         return mode;
+    }
+
+    static QString quotedIdentifier(const QString &name)
+    {
+        QString out = name;
+        out.replace(u'"', u"\"\""_s);
+        return u'"' + out + u'"';
+    }
+
+    //! Complete logical snapshot of every user table, including unknown ones.
+    static QStringList databaseSnapshot(QSqlDatabase db, QString *error)
+    {
+        QStringList out;
+        QSqlQuery tables(db);
+        if (!tables.exec(u"SELECT name FROM sqlite_master WHERE type = 'table' "
+                         "AND name NOT LIKE 'sqlite_%' ORDER BY name"_s)) {
+            *error = tables.lastError().text();
+            return {};
+        }
+        QStringList names;
+        while (tables.next())
+            names << tables.value(0).toString();
+        for (const QString &name : std::as_const(names)) {
+            QSqlQuery columns(db);
+            if (!columns.exec(u"PRAGMA table_info(%1)"_s.arg(quotedIdentifier(name)))) {
+                *error = columns.lastError().text();
+                return {};
+            }
+            QStringList columnNames;
+            while (columns.next())
+                columnNames << columns.value(1).toString();
+            out << u"TABLE "_s + name + u'|' + columnNames.join(u',');
+
+            QSqlQuery rows(db);
+            if (!rows.exec(u"SELECT * FROM %1"_s.arg(quotedIdentifier(name)))) {
+                *error = rows.lastError().text();
+                return {};
+            }
+            QList<QByteArray> encoded;
+            while (rows.next()) {
+                QByteArray row;
+                QDataStream stream(&row, QIODevice::WriteOnly);
+                stream.setVersion(QDataStream::Qt_6_0);
+                for (int i = 0; i < columnNames.size(); ++i)
+                    stream << rows.value(i);
+                encoded << row.toHex();
+            }
+            std::sort(encoded.begin(), encoded.end());
+            for (const QByteArray &row : std::as_const(encoded))
+                out << u"ROW "_s + name + u'|' + QString::fromLatin1(row);
+        }
+        return out;
+    }
+
+    static QStringList databaseSnapshot(Database &db, QString *error)
+    {
+        return databaseSnapshot(db.connection(), error);
+    }
+
+    static QStringList databaseSnapshotAt(const QString &path, QString *error)
+    {
+        const QString connection = u"qupil-snapshot-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QStringList out;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+            db.setDatabaseName(path);
+            db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (!db.open()) {
+                *error = db.lastError().text();
+            } else {
+                out = databaseSnapshot(db, error);
+                db.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(connection);
+        return out;
+    }
+
+    static QString readOnlyValue(const QString &path, const QString &sql, QString *error)
+    {
+        const QString connection = u"qupil-read-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QString value;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, connection);
+            db.setDatabaseName(path);
+            db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (!db.open()) {
+                *error = db.lastError().text();
+            } else {
+                QSqlQuery q(db);
+                if (!q.exec(sql)) {
+                    *error = q.lastError().text();
+                } else if (q.next()) {
+                    value = q.value(0).toString();
+                }
+                db.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(connection);
+        return value;
+    }
+
+    static bool writeNewFile(const QString &path, const QByteArray &data)
+    {
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+            return false;
+        return f.write(data) == data.size() && f.flush();
+    }
+
+    static QByteArray archiveKey(char fill = 'K')
+    {
+        return QByteArray(V8MigrationArchive::KeySize, fill);
+    }
+
+    static V8MigrationArchive::CreateOptions archiveOptions(const QByteArray &id, const QDateTime &at)
+    {
+        V8MigrationArchive::CreateOptions options;
+        options.archiveId = id;
+        options.createdUtc = at;
+        return options;
+    }
+
+    static void addCompleteV8Data(Database &db, Store &store, const QString &prefix)
+    {
+        const QString student = store.create(u"student"_s, {
+            { u"surname"_s, prefix + u"-Muster"_s }, { u"forename"_s, u"Lena"_s },
+            { u"notes"_s, u"<b>synthetisch</b>"_s }, { u"email"_s, u"lena@example.org"_s },
+        });
+        QVERIFY(!student.isEmpty());
+        QVERIFY(store.update(u"student"_s, student, { { u"phone"_s, u"0123"_s } }));
+        QVERIFY(store.update(u"student"_s, student, { { u"notes"_s, u"<b>später</b>"_s } }));
+
+        const QString archived = store.create(u"student_archive"_s, {
+            { u"surname"_s, prefix + u"-Archiv"_s }, { u"forename"_s, u"Alt"_s },
+            { u"content"_s, u"<p>alt</p>"_s }, { u"archived_on"_s, u"2025-01-02"_s },
+        });
+        const QString lesson = store.create(u"lesson"_s, {
+            { u"name"_s, prefix + u"-Unterricht"_s }, { u"kind"_s, 1 }, { u"weekday"_s, 2 },
+            { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s },
+        });
+        const QString membership = store.create(u"membership"_s, {
+            { u"lesson_id"_s, lesson }, { u"student_id"_s, student },
+            { u"start_date"_s, u"2025-01-01"_s }, { u"shared_key"_s, prefix + u"-shared"_s },
+        });
+        const QString piece = store.create(u"piece"_s, {
+            { u"membership_id"_s, membership }, { u"title"_s, u"Synthetisches Stück"_s },
+            { u"composer"_s, u"Muster"_s }, { u"state"_s, 2 }, { u"group_key"_s, prefix + u"-group"_s },
+        });
+        const QString note = store.create(u"note"_s, {
+            { u"membership_id"_s, membership }, { u"date"_s, u"2025-02-03"_s },
+            { u"content"_s, u"<p>Notiz</p>"_s }, { u"group_key"_s, prefix + u"-group"_s },
+        });
+        const QString plan = store.create(u"plan"_s, {
+            { u"membership_id"_s, membership }, { u"date"_s, u"2025-02-04"_s },
+            { u"content"_s, u"Plan A"_s },
+        });
+        const QString task = store.create(u"task"_s, {
+            { u"membership_id"_s, membership }, { u"date"_s, u"2025-02-05"_s },
+            { u"title"_s, u"Aufgabe"_s }, { u"hints"_s, u"Hinweis"_s }, { u"kind"_s, 0 },
+            { u"position"_s, 1 },
+        });
+        const QString coupling = store.create(u"coupling"_s, {
+            { u"student_id"_s, student }, { u"server"_s, u"https://example.invalid"_s },
+            { u"folder"_s, u"Qupil"_s }, { u"key"_s, u"c3ludGhldGlzY2g="_s },
+        });
+        const QString activity = store.create(u"activity"_s, {
+            { u"student_id"_s, student }, { u"continuous"_s, 1 }, { u"description"_s, u"Orchester"_s },
+            { u"weekday"_s, 3 },
+        });
+        const QString library = store.create(u"library_item"_s, {
+            { u"author"_s, u"Muster"_s }, { u"title"_s, u"Bibliothek"_s }, { u"number"_s, 7 },
+        });
+        const QString event = store.create(u"event"_s, {
+            { u"title"_s, prefix + u"-Vorspiel"_s }, { u"date"_s, u"2025-03-04"_s },
+        });
+        const QString eventArchive = store.create(u"event_archive"_s, {
+            { u"title"_s, u"Alt"_s }, { u"content"_s, u"<p>alt</p>"_s },
+        });
+        const QString external = store.create(u"external_piece"_s, {
+            { u"composer"_s, u"Muster"_s }, { u"title"_s, u"Extern"_s },
+        });
+        const QString eventItem = store.create(u"event_item"_s, {
+            { u"event_id"_s, event }, { u"piece_id"_s, piece }, { u"external_id"_s, external },
+            { u"position"_s, 1 },
+        });
+        const QString reminder = store.create(u"reminder"_s, {
+            { u"text"_s, u"Erinnern"_s }, { u"mode"_s, 2 }, { u"student_id"_s, student },
+            { u"sound"_s, 1 },
+        });
+        const QString instrument = store.create(u"instrument"_s, {
+            { u"name"_s, u"Klavier"_s }, { u"sizes"_s, u"1/2,3/4"_s }, { u"position"_s, 1 },
+        });
+        const QString setting = store.create(u"setting"_s, {
+            { u"id"_s, prefix + u"-setting"_s }, { u"value"_s, u"dark"_s },
+        });
+        QVERIFY(!archived.isEmpty() && !lesson.isEmpty() && !membership.isEmpty() && !piece.isEmpty());
+        QVERIFY(!note.isEmpty() && !plan.isEmpty() && !task.isEmpty() && !coupling.isEmpty());
+        QVERIFY(!activity.isEmpty() && !library.isEmpty() && !event.isEmpty() && !eventArchive.isEmpty());
+        QVERIFY(!eventItem.isEmpty() && !reminder.isEmpty() && !instrument.isEmpty() && !setting.isEmpty());
+
+        // A tombstone and a second student that stays untouched
+        const QString tombstone = store.create(u"student"_s, {
+            { u"surname"_s, prefix + u"-Gelöscht"_s }, { u"forename"_s, u"Weg"_s },
+        });
+        QVERIFY(!tombstone.isEmpty());
+        QVERIFY(store.remove(u"student"_s, tombstone));
+        QVERIFY(!store.create(u"student"_s, {
+            { u"surname"_s, prefix + u"-Unverändert"_s }, { u"forename"_s, u"Bleibt"_s },
+        }).isEmpty());
+
+        // An old V8 origin with historical rows and field clocks
+        const QString oldOrigin = u"0190a0b0-0000-7000-8000-0000000000a1"_s;
+        const QString oldStudent = newId();
+        Change oldCreate;
+        oldCreate.origin = oldOrigin;
+        oldCreate.seq = 1;
+        oldCreate.time = HybridClock::make(1'700'000'000'000, 0);
+        oldCreate.entity = u"student"_s;
+        oldCreate.rowId = oldStudent;
+        oldCreate.fields = { { u"surname"_s, u"Altbestand"_s }, { u"forename"_s, u"Historisch"_s } };
+        oldCreate.schema = 8;
+        Change oldUpdate = oldCreate;
+        oldUpdate.seq = 2;
+        oldUpdate.time = HybridClock::make(1'700'000'000'001, 0);
+        oldUpdate.fields = { { u"notes"_s, u"alter Stand"_s } };
+        QVERIFY(store.applyRemote({ oldCreate, oldUpdate }) > 0);
+
+        // A change of an unknown entity and an unknown field of a known entity
+        Change unknownEntity;
+        unknownEntity.origin = u"0190a0b0-0000-7000-8000-0000000000a2"_s;
+        unknownEntity.seq = 1;
+        unknownEntity.time = HybridClock::make(1'800'000'000'000, 0);
+        unknownEntity.entity = u"future_entity"_s;
+        unknownEntity.rowId = newId();
+        unknownEntity.fields = { { u"payload"_s, u"future data"_s } };
+        unknownEntity.schema = 8;
+        Change unknownField;
+        unknownField.origin = u"0190a0b0-0000-7000-8000-0000000000a3"_s;
+        unknownField.seq = 1;
+        unknownField.time = HybridClock::make(1'800'000'000'001, 0);
+        unknownField.entity = u"student"_s;
+        unknownField.rowId = student;
+        unknownField.fields = { { u"future_field"_s, u"kept"_s } };
+        unknownField.schema = 8;
+        QVERIFY(store.applyRemote({ unknownEntity, unknownField }) >= 0);
+
+        // Unknown and empty tables, plus enough data for several 1 MiB blocks
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"CREATE TABLE extra_unknown (id INTEGER PRIMARY KEY, name TEXT, payload BLOB)"_s));
+        QVERIFY(q.exec(u"CREATE TABLE empty_but_valid (id TEXT PRIMARY KEY, value TEXT)"_s));
+        QByteArray blob(2 * 1024 * 1024 + 123, Qt::Uninitialized);
+        for (int i = 0; i < blob.size(); ++i)
+            blob[i] = char((i * 31 + 7) & 0xff);
+        QVERIFY(q.prepare(u"INSERT INTO extra_unknown (id, name, payload) VALUES (1, ?, ?)"_s));
+        q.addBindValue(u"synthetisch"_s);
+        q.addBindValue(blob);
+        QVERIFY(q.exec());
     }
 
     static QStringList changeLogSchemaSnapshot(const QSqlDatabase &db)
@@ -1245,6 +1568,589 @@ private slots:
         Store s(&db);
         QCOMPARE(s.select(u"student"_s).size(), 1);
         QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Neu"_s } }).isEmpty());
+    }
+
+    void v8ArchiveRoundTripKeepsCompleteDatabase()
+    {
+        const QString dir = file(u"v8-archive-complete"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QString live = QDir(dir).filePath(u"live.db"_s);
+        const QByteArray key = archiveKey('A');
+        Database db;
+        QVERIFY(db.open(live));
+        Store store(&db);
+        addCompleteV8Data(db, store, u"A"_s);
+
+        QString snapshotError;
+        const QStringList before = databaseSnapshot(db, &snapshotError);
+        QVERIFY2(!before.isEmpty(), qPrintable(snapshotError));
+        const QByteArray databaseBefore = contents(live);
+        const QByteArray walBefore = contents(live + u"-wal"_s);
+        const QString device = db.deviceId();
+        const int changeCount = readOnlyValue(live, u"SELECT COUNT(*) FROM change_log"_s, &snapshotError).toInt();
+        QVERIFY(changeCount > 20);
+
+        const V8MigrationArchive::Result created = V8MigrationArchive::create(db, dir, key);
+        QVERIFY2(created.ok, qPrintable(created.error));
+        QVERIFY(!created.archivePath.isEmpty());
+        QCOMPARE(QFileInfo(created.archivePath).absolutePath(), QFileInfo(dir).absoluteFilePath());
+        QVERIFY(created.archiveLength > 0);
+        QCOMPARE(created.header.deviceId, device);
+        QCOMPARE(created.header.schemaVersion, 8);
+        QCOMPARE(created.header.syncFormat, SyncFormat::Version);
+        QCOMPARE(created.header.blockSize, quint32(V8MigrationArchive::BlockSize));
+        QCOMPARE(created.header.blockCount,
+                 quint32((created.header.originalLength + V8MigrationArchive::BlockSize - 1)
+                         / V8MigrationArchive::BlockSize));
+        QVERIFY(created.header.createdUtc.isValid());
+        QCOMPARE(created.header.archiveId.size(), V8MigrationArchive::ArchiveIdSize);
+        QVERIFY(!QFileInfo(created.archivePath).fileName().contains(device));
+
+        const QRegularExpression namePattern(
+            u"^v8m-\\d{8}T\\d{6}Z-[0-9a-f]{32}\\.qv8a$"_s);
+        QVERIFY(namePattern.match(QFileInfo(created.archivePath).fileName()).hasMatch());
+        // The device id stays inside the encrypted header, not in the file name or bytes.
+        QCOMPARE(contents(created.archivePath).indexOf(device.toUtf8()), qsizetype(-1));
+        QCOMPARE(V8MigrationArchive::fileName(created.header.createdUtc, created.header.archiveId),
+                 QFileInfo(created.archivePath).fileName());
+        QVERIFY(V8MigrationArchive::fileName({}, created.header.archiveId).isEmpty());
+        QVERIFY(V8MigrationArchive::fileName(created.header.createdUtc, QByteArray(15, 'x')).isEmpty());
+
+        const V8MigrationArchive::Result checked = V8MigrationArchive::verify(created.archivePath, key);
+        QVERIFY2(checked.ok, qPrintable(checked.error));
+        QCOMPARE(checked.header.archiveId, created.header.archiveId);
+        QCOMPARE(checked.header.deviceId, created.header.deviceId);
+        QCOMPARE(checked.header.originalLength, created.header.originalLength);
+        QCOMPARE(checked.header.sha256, created.header.sha256);
+        QCOMPARE(checked.archiveLength, QFileInfo(created.archivePath).size());
+
+        const QString restored = QDir(dir).filePath(u"restored.db"_s);
+        const V8MigrationArchive::Result restoredResult = V8MigrationArchive::restore(created.archivePath, key, restored);
+        QVERIFY2(restoredResult.ok, qPrintable(restoredResult.error));
+        QCOMPARE(restoredResult.restoredPath, restored);
+        QCOMPARE(QFileInfo(restored).size(), qint64(created.header.originalLength));
+        QCOMPARE(QCryptographicHash::hash(contents(restored), QCryptographicHash::Sha256),
+                 created.header.sha256);
+        QCOMPARE(Database::schemaVersionOf(restored), 8);
+        QVERIFY(!QFileInfo::exists(restored + u"-wal"_s));
+        QVERIFY(!QFileInfo::exists(restored + u"-shm"_s));
+        QVERIFY(!QFileInfo::exists(restored + u"-journal"_s));
+
+        QString restoredError;
+        QCOMPARE(databaseSnapshotAt(restored, &restoredError), before);
+        QCOMPARE(readOnlyValue(restored, u"SELECT value FROM meta WHERE key = 'device_id'"_s, &restoredError),
+                 device);
+        QCOMPARE(readOnlyValue(restored, u"SELECT value FROM meta WHERE key = 'schema_version'"_s,
+                               &restoredError),
+                 u"8"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM meta WHERE key LIKE 'v9_%'"_s,
+                               &restoredError),
+                 u"0"_s);
+        QCOMPARE(readOnlyValue(restored,
+                               u"SELECT COUNT(*) FROM meta WHERE key IN "
+                               "('ask_before_joining', 'restored_from', 'restored_at')"_s,
+                               &restoredError),
+                 u"0"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM student WHERE deleted = 1"_s,
+                               &restoredError),
+                 u"1"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM change_log WHERE entity = 'future_entity'"_s,
+                               &restoredError),
+                 u"1"_s);
+        QCOMPARE(readOnlyValue(restored,
+                               u"SELECT COUNT(*) FROM change_log WHERE entity = 'student' "
+                               "AND data LIKE '%future_field%'"_s,
+                               &restoredError),
+                 u"1"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM empty_but_valid"_s, &restoredError),
+                 u"0"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM extra_unknown"_s, &restoredError),
+                 u"1"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT length(payload) FROM extra_unknown"_s, &restoredError),
+                 QString::number(2 * 1024 * 1024 + 123));
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM origin WHERE id = "
+                                         "'0190a0b0-0000-7000-8000-0000000000a1'"_s,
+                               &restoredError),
+                 u"1"_s);
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM field_clock"_s, &restoredError),
+                 readOnlyValue(live, u"SELECT COUNT(*) FROM field_clock"_s, &restoredError));
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM change_log"_s, &restoredError),
+                 QString::number(changeCount));
+
+        // The source database, including the WAL file, was not changed by archiving.
+        QCOMPARE(contents(live), databaseBefore);
+        QCOMPARE(contents(live + u"-wal"_s), walBefore);
+        QCOMPARE(databaseSnapshot(db, &snapshotError), before);
+    }
+
+    void v8ArchiveKeepsWalChanges()
+    {
+        const QString dir = file(u"v8-archive-wal"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QString live = QDir(dir).filePath(u"live.db"_s);
+        const QByteArray key = archiveKey('W');
+        Database db;
+        QVERIFY(db.open(live));
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"PRAGMA wal_autocheckpoint = 0"_s));
+        Store store(&db);
+        const QString text(200 * 1024, QChar(u'x'));
+        const QString student = store.create(u"student"_s, {
+            { u"surname"_s, u"WAL"_s }, { u"forename"_s, u"Nur im Log"_s }, { u"notes"_s, text },
+        });
+        QVERIFY(!student.isEmpty());
+        QVERIFY(QFileInfo(live + u"-wal"_s).size() > 0);
+
+        QString error;
+        const QStringList before = databaseSnapshot(db, &error);
+        QVERIFY2(!before.isEmpty(), qPrintable(error));
+        const QByteArray databaseBefore = contents(live);
+        const QByteArray walBefore = contents(live + u"-wal"_s);
+
+        const V8MigrationArchive::Result created = V8MigrationArchive::create(db, dir, key);
+        QVERIFY2(created.ok, qPrintable(created.error));
+        QCOMPARE(contents(live), databaseBefore);
+        QCOMPARE(contents(live + u"-wal"_s), walBefore);
+        QCOMPARE(databaseSnapshot(db, &error), before);
+
+        const QString restored = QDir(dir).filePath(u"restored.db"_s);
+        const V8MigrationArchive::Result restoredResult = V8MigrationArchive::restore(created.archivePath, key, restored);
+        QVERIFY2(restoredResult.ok, qPrintable(restoredResult.error));
+        QCOMPARE(databaseSnapshotAt(restored, &error), before);
+        QCOMPARE(readOnlyValue(restored, u"SELECT length(notes) FROM student WHERE surname = 'WAL'"_s,
+                               &error),
+                 QString::number(text.size()));
+        QCOMPARE(readOnlyValue(restored, u"SELECT COUNT(*) FROM change_log"_s, &error),
+                 readOnlyValue(live, u"SELECT COUNT(*) FROM change_log"_s, &error));
+    }
+
+    void v8ArchiveCreatesIndependentArchives()
+    {
+        const QString dir = file(u"v8-archive-independent"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('I');
+        const QDateTime at = QDateTime(QDate(2026, 12, 10), QTime(10, 0, 0), QTimeZone::UTC);
+
+        Database a;
+        QVERIFY(a.open(QDir(dir).filePath(u"a.db"_s)));
+        Store sa(&a);
+        QVERIFY(!sa.create(u"student"_s, { { u"surname"_s, u"Gerät A"_s } }).isEmpty());
+        QString error;
+        const QStringList beforeA = databaseSnapshot(a, &error);
+        QVERIFY2(!beforeA.isEmpty(), qPrintable(error));
+
+        const V8MigrationArchive::Result first = V8MigrationArchive::create(
+            a, dir, key, archiveOptions(QByteArray::fromHex("00112233445566778899aabbccddeeff"), at));
+        QVERIFY2(first.ok, qPrintable(first.error));
+        const QByteArray firstBytes = contents(first.archivePath);
+        const V8MigrationArchive::Result second = V8MigrationArchive::create(
+            a, dir, key, archiveOptions(QByteArray::fromHex("ffeeddccbbaa99887766554433221100"),
+                                        at.addSecs(1)));
+        QVERIFY2(second.ok, qPrintable(second.error));
+        QVERIFY(first.archivePath != second.archivePath);
+        QCOMPARE(contents(first.archivePath), firstBytes);
+        QCOMPARE(V8MigrationArchive::verify(second.archivePath, key).header.deviceId, a.deviceId());
+
+        const QString restoredA = QDir(dir).filePath(u"restored-a.db"_s);
+        QVERIFY2(V8MigrationArchive::restore(second.archivePath, key, restoredA).ok, "restore A");
+        QCOMPARE(databaseSnapshotAt(restoredA, &error), beforeA);
+
+        Database b;
+        QVERIFY(b.open(QDir(dir).filePath(u"b.db"_s)));
+        Store sb(&b);
+        QVERIFY(!sb.create(u"student"_s, { { u"surname"_s, u"Gerät B"_s } }).isEmpty());
+        const QStringList beforeB = databaseSnapshot(b, &error);
+        const V8MigrationArchive::Result archiveB = V8MigrationArchive::create(
+            b, dir, key, archiveOptions(QByteArray::fromHex("102030405060708090a0b0c0d0e0f001"),
+                                        at.addSecs(2)));
+        QVERIFY2(archiveB.ok, qPrintable(archiveB.error));
+        QVERIFY(archiveB.header.deviceId != first.header.deviceId);
+        QCOMPARE(contents(first.archivePath), firstBytes);
+        const QString restoredB = QDir(dir).filePath(u"restored-b.db"_s);
+        QVERIFY2(V8MigrationArchive::restore(archiveB.archivePath, key, restoredB).ok, "restore B");
+        QCOMPARE(databaseSnapshotAt(restoredB, &error), beforeB);
+        QCOMPARE(readOnlyValue(restoredB, u"SELECT value FROM meta WHERE key = 'device_id'"_s, &error),
+                 b.deviceId());
+    }
+
+    void v8ArchiveNeverOverwritesExistingFiles()
+    {
+        const QString dir = file(u"v8-archive-no-overwrite"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('N');
+        const QDateTime at = QDateTime(QDate(2026, 12, 10), QTime(11, 0, 0), QTimeZone::UTC);
+        const QByteArray id = QByteArray::fromHex("0123456789abcdef0123456789abcdef");
+
+        Database db;
+        QVERIFY(db.open(QDir(dir).filePath(u"live.db"_s)));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Bleibt"_s } }).isEmpty());
+
+        const V8MigrationArchive::Result first = V8MigrationArchive::create(
+            db, dir, key, archiveOptions(id, at));
+        QVERIFY2(first.ok, qPrintable(first.error));
+        const QByteArray before = contents(first.archivePath);
+        const V8MigrationArchive::Result collision = V8MigrationArchive::create(
+            db, dir, key, archiveOptions(id, at));
+        QVERIFY(!collision.ok);
+        QCOMPARE(collision.reason, V8MigrationArchive::Reason::ArchiveExists);
+        QVERIFY(!collision.error.isEmpty());
+        QCOMPARE(contents(first.archivePath), before);
+
+        const QString target = QDir(dir).filePath(u"existing-restore.db"_s);
+        QVERIFY(writeNewFile(target, QByteArrayLiteral("keep me")));
+        const QByteArray targetBefore = contents(target);
+        const V8MigrationArchive::Result refused = V8MigrationArchive::restore(first.archivePath, key, target);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V8MigrationArchive::Reason::TargetExists);
+        QCOMPARE(contents(target), targetBefore);
+        QVERIFY(!QFileInfo::exists(target + u"-wal"_s));
+
+        const QString sidecarTarget = QDir(dir).filePath(u"sidecar-target.db"_s);
+        QVERIFY(writeNewFile(sidecarTarget + u"-wal"_s, QByteArrayLiteral("foreign wal")));
+        const V8MigrationArchive::Result sidecar = V8MigrationArchive::restore(first.archivePath, key, sidecarTarget);
+        QVERIFY(!sidecar.ok);
+        QCOMPARE(sidecar.reason, V8MigrationArchive::Reason::TargetExists);
+        QVERIFY(!QFileInfo::exists(sidecarTarget));
+        QCOMPARE(contents(sidecarTarget + u"-wal"_s), QByteArrayLiteral("foreign wal"));
+    }
+
+    void v8ArchiveRejectsWrongKey()
+    {
+        const QString dir = file(u"v8-archive-wrong-key"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('G');
+        Database db;
+        QVERIFY(db.open(QDir(dir).filePath(u"live.db"_s)));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Geheim"_s } }).isEmpty());
+        const V8MigrationArchive::Result created = V8MigrationArchive::create(db, dir, key);
+        QVERIFY2(created.ok, qPrintable(created.error));
+
+        const QByteArray wrong = archiveKey('F');
+        const V8MigrationArchive::Result checked = V8MigrationArchive::verify(created.archivePath, wrong);
+        QVERIFY(!checked.ok);
+        QCOMPARE(checked.reason, V8MigrationArchive::Reason::AuthenticationFailed);
+        QVERIFY(checked.error.isEmpty() || !checked.error.contains(db.deviceId()));
+
+        const QString target = QDir(dir).filePath(u"wrong-key-restore.db"_s);
+        const V8MigrationArchive::Result restored = V8MigrationArchive::restore(created.archivePath, wrong, target);
+        QVERIFY(!restored.ok);
+        QCOMPARE(restored.reason, V8MigrationArchive::Reason::AuthenticationFailed);
+        QVERIFY(!QFileInfo::exists(target));
+
+        const QString otherDir = file(u"v8-archive-wrong-key-create"_s);
+        QVERIFY(QDir().mkpath(otherDir));
+        const V8MigrationArchive::Result badKey = V8MigrationArchive::create(db, otherDir, QByteArray(31, 'x'));
+        QVERIFY(!badKey.ok);
+        QCOMPARE(badKey.reason, V8MigrationArchive::Reason::InvalidKey);
+        QCOMPARE(QDir(otherDir).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
+        QCOMPARE(V8MigrationArchive::verify(created.archivePath, QByteArray(31, 'x')).reason,
+                 V8MigrationArchive::Reason::InvalidKey);
+    }
+
+    void v8ArchiveRejectsTamperedArchives()
+    {
+        const QString dir = file(u"v8-archive-tampered"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('T');
+        Database db;
+        QVERIFY(db.open(QDir(dir).filePath(u"live.db"_s)));
+        Store store(&db);
+        addCompleteV8Data(db, store, u"T"_s);
+        const V8MigrationArchive::Result created = V8MigrationArchive::create(db, dir, key);
+        QVERIFY2(created.ok, qPrintable(created.error));
+        const QByteArray original = contents(created.archivePath);
+        const int dataOffset = V8MigrationArchiveTestAccess::dataOffset(original);
+        QVERIFY(dataOffset > 12);
+        const int record = int(V8MigrationArchive::BlockSize) + 24 + 16;
+        QVERIFY(original.size() > dataOffset + 3 * record);
+
+        auto expectRejected = [&](const QString &name, const QByteArray &bytes,
+                                  V8MigrationArchive::Reason expected) {
+            const QString path = QDir(dir).filePath(name + u".qv8a"_s);
+            QFile::remove(path);
+            if (!writeNewFile(path, bytes)) {
+                QFAIL(qPrintable(u"could not write "_s + path));
+                return;
+            }
+            const V8MigrationArchive::Result result = V8MigrationArchive::verify(path, key);
+            if (result.ok || result.reason != expected) {
+                QFAIL(qPrintable(name + u": "_s + V8MigrationArchive::reasonText(result.reason)
+                                 + u" ("_s + result.error + u')'));
+                return;
+            }
+            const QString target = QDir(dir).filePath(name + u"-restore.db"_s);
+            const V8MigrationArchive::Result restored = V8MigrationArchive::restore(path, key, target);
+            if (restored.ok || QFileInfo::exists(target))
+                QFAIL(qPrintable(name + u": incomplete restore was released"_s));
+        };
+
+        QByteArray headerTamper = original;
+        headerTamper[dataOffset - 1] = char(headerTamper.at(dataOffset - 1) ^ 0x01);
+        expectRejected(u"header"_s, headerTamper, V8MigrationArchive::Reason::AuthenticationFailed);
+
+        QByteArray blockTamper = original;
+        blockTamper[dataOffset + 5] = char(blockTamper.at(dataOffset + 5) ^ 0x01);
+        expectRejected(u"block"_s, blockTamper, V8MigrationArchive::Reason::BlockAuthenticationFailed);
+
+        QByteArray lastByte = original;
+        lastByte[lastByte.size() - 1] = char(lastByte.at(lastByte.size() - 1) ^ 0x01);
+        expectRejected(u"last-block"_s, lastByte, V8MigrationArchive::Reason::BlockAuthenticationFailed);
+
+        expectRejected(u"truncated"_s, original.left(original.size() - 1),
+                       V8MigrationArchive::Reason::Truncated);
+        expectRejected(u"trailing"_s, original + QByteArrayLiteral("x"),
+                       V8MigrationArchive::Reason::TrailingData);
+
+        QByteArray swapped = original;
+        const QByteArray firstBlock = swapped.mid(dataOffset, record);
+        const QByteArray secondBlock = swapped.mid(dataOffset + record, record);
+        for (int i = 0; i < record; ++i) {
+            swapped[dataOffset + i] = secondBlock.at(i);
+            swapped[dataOffset + record + i] = firstBlock.at(i);
+        }
+        expectRejected(u"swapped"_s, swapped, V8MigrationArchive::Reason::BlockAuthenticationFailed);
+
+        QByteArray missing = original.left(dataOffset + record);
+        missing += original.mid(dataOffset + 2 * record);
+        expectRejected(u"missing"_s, missing, V8MigrationArchive::Reason::Truncated);
+
+        expectRejected(u"extra-block"_s, original + QByteArray(record, '\0'),
+                       V8MigrationArchive::Reason::TrailingData);
+
+        QByteArray zeroBlock = original;
+        for (int i = 0; i < record; ++i)
+            zeroBlock[dataOffset + record + i] = '\0';
+        expectRejected(u"zero-block"_s, zeroBlock,
+                       V8MigrationArchive::Reason::BlockAuthenticationFailed);
+
+        QByteArray magic = original;
+        magic[0] = 'X';
+        expectRejected(u"magic"_s, magic, V8MigrationArchive::Reason::HeaderInvalid);
+
+        // A correctly sealed archive with a deliberately wrong total checksum.
+        V8MigrationArchive::Header badHash;
+        badHash.archiveId = QByteArray(V8MigrationArchive::ArchiveIdSize, '\x42');
+        badHash.deviceId = db.deviceId();
+        badHash.schemaVersion = 8;
+        badHash.syncFormat = SyncFormat::Version;
+        badHash.createdUtc = QDateTime(QDate(2026, 12, 10), QTime(12, 0, 0), QTimeZone::UTC);
+        badHash.blockSize = quint32(V8MigrationArchive::BlockSize);
+        badHash.originalLength = 4096;
+        badHash.blockCount = 1;
+        badHash.sha256 = QByteArray(32, '\x55');
+        QByteArray sqliteLike(4096, '\0');
+        sqliteLike.replace(0, 16, QByteArrayLiteral("SQLite format 3\0"));
+        QString buildError;
+        const QByteArray wrongChecksum = V8MigrationArchiveTestAccess::build(
+            badHash, sqliteLike, key, &buildError);
+        QVERIFY2(!wrongChecksum.isEmpty(), qPrintable(buildError));
+        expectRejected(u"checksum"_s, wrongChecksum, V8MigrationArchive::Reason::ChecksumMismatch);
+    }
+
+    void v8ArchiveRejectsInvalidHeaderBounds()
+    {
+        const QString dir = file(u"v8-archive-header-bounds"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('H');
+
+        auto header = [&] {
+            V8MigrationArchive::Header h;
+            h.archiveId = QByteArray(V8MigrationArchive::ArchiveIdSize, '\x21');
+            h.deviceId = u"0190a0b0-0000-7000-8000-0000000000b0"_s;
+            h.schemaVersion = 8;
+            h.syncFormat = SyncFormat::Version;
+            h.createdUtc = QDateTime(QDate(2026, 12, 10), QTime(12, 30, 0), QTimeZone::UTC);
+            h.blockSize = quint32(V8MigrationArchive::BlockSize);
+            h.blockCount = 1;
+            h.originalLength = 1;
+            h.sha256 = QByteArray(32, '\x33');
+            return h;
+        };
+        auto expectRejected = [&](const QString &name, const QByteArray &bytes) {
+            const QString path = QDir(dir).filePath(name + u".qv8a"_s);
+            QFile::remove(path);
+            if (!writeNewFile(path, bytes)) {
+                QFAIL(qPrintable(u"could not write "_s + path));
+                return;
+            }
+            const V8MigrationArchive::Result result = V8MigrationArchive::verify(path, key);
+            if (result.ok) {
+                QFAIL(qPrintable(name + u" was accepted"_s));
+                return;
+            }
+            const QString target = QDir(dir).filePath(name + u"-restore.db"_s);
+            const V8MigrationArchive::Result restored = V8MigrationArchive::restore(path, key, target);
+            if (restored.ok || QFileInfo::exists(target))
+                QFAIL(qPrintable(name + u": incomplete restore was released"_s));
+        };
+        auto rejectHeader = [&](const QString &name, const V8MigrationArchive::Header &h,
+                                const QByteArray &data = {}) {
+            QString error;
+            const QByteArray bytes = V8MigrationArchiveTestAccess::build(h, data, key, &error);
+            if (bytes.isEmpty()) {
+                QFAIL(qPrintable(u"could not build header: "_s + error));
+                return;
+            }
+            expectRejected(name, bytes);
+        };
+
+        V8MigrationArchive::Header tooLarge = header();
+        tooLarge.originalLength = quint64(V8MigrationArchive::MaxArchiveBytes) + 1;
+        tooLarge.blockCount = quint32((tooLarge.originalLength + V8MigrationArchive::BlockSize - 1)
+                                      / V8MigrationArchive::BlockSize);
+        rejectHeader(u"too-large"_s, tooLarge);
+
+        V8MigrationArchive::Header empty = header();
+        empty.originalLength = 0;
+        empty.blockCount = 0;
+        rejectHeader(u"empty-length"_s, empty);
+
+        V8MigrationArchive::Header smallBlock = header();
+        smallBlock.blockSize = 4096;
+        rejectHeader(u"block-size"_s, smallBlock);
+
+        V8MigrationArchive::Header wrongCount = header();
+        wrongCount.blockCount = 2;
+        rejectHeader(u"block-count"_s, wrongCount);
+
+        V8MigrationArchive::Header wrongSchema = header();
+        wrongSchema.schemaVersion = 9;
+        rejectHeader(u"schema"_s, wrongSchema);
+
+        V8MigrationArchive::Header wrongFormat = header();
+        wrongFormat.syncFormat = 3;
+        rejectHeader(u"sync-format"_s, wrongFormat);
+
+        QString encodeError;
+        const QByteArray plain = V8MigrationArchiveTestAccess::encodePlain(header(), &encodeError);
+        QVERIFY2(!plain.isEmpty(), qPrintable(encodeError));
+        QVERIFY(plain.size() > 82);
+        expectRejected(u"trailing-header"_s,
+                       V8MigrationArchiveTestAccess::wrapPlainHeader(plain + QByteArrayLiteral("x"), key));
+
+        QByteArray badLength = plain;
+        badLength[80] = char(0xff);
+        badLength[81] = char(0xff);
+        expectRejected(u"device-length"_s,
+                       V8MigrationArchiveTestAccess::wrapPlainHeader(badLength, key));
+
+        QByteArray longHeader(12, '\0');
+        longHeader.replace(0, 4, QByteArrayLiteral("QV8A"));
+        longHeader[4] = char(V8MigrationArchive::FormatVersion);
+        longHeader[5] = 1;
+        QDataStream longStream(&longHeader, QIODevice::ReadWrite);
+        longStream.setVersion(QDataStream::Qt_6_0);
+        longStream.setByteOrder(QDataStream::BigEndian);
+        longStream.skipRawData(8);
+        longStream << quint32(V8MigrationArchive::MaxHeaderBytes + 1);
+        expectRejected(u"header-too-large"_s, longHeader);
+
+        QByteArray shortHeader = originalPrefix(quint32(10));
+        shortHeader += QByteArray(10, '\0');
+        expectRejected(u"header-too-short"_s, shortHeader);
+
+        QString validError;
+        const QByteArray valid = V8MigrationArchiveTestAccess::build(header(), {}, key, &validError);
+        QVERIFY2(!valid.isEmpty(), qPrintable(validError));
+        QByteArray wrongOuter = valid;
+        wrongOuter[4] = 2;
+        expectRejected(u"outer-version"_s, wrongOuter);
+    }
+
+    void v8ArchiveRejectsWriteFailuresAndCleansUp()
+    {
+        const QString dir = file(u"v8-archive-write-failure"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('E');
+        Database db;
+        QVERIFY(db.open(QDir(dir).filePath(u"live.db"_s)));
+        Store store(&db);
+        addCompleteV8Data(db, store, u"E"_s);
+        QString error;
+        const QStringList before = databaseSnapshot(db, &error);
+        const QString archiveDir = QDir(dir).filePath(u"archives"_s);
+        QVERIFY(QDir().mkpath(archiveDir));
+
+        const qint64 oldLimit = V8MigrationArchiveTestAccess::writeLimit();
+        {
+            V8MigrationArchiveTestAccess::setWriteLimit(300 * 1024);
+            const V8MigrationArchive::Result failed = V8MigrationArchive::create(db, archiveDir, key);
+            QVERIFY(!failed.ok);
+            QCOMPARE(failed.reason, V8MigrationArchive::Reason::WriteFailed);
+            QVERIFY(failed.archivePath.isEmpty() || !QFileInfo::exists(failed.archivePath));
+            QCOMPARE(QDir(archiveDir).entryList({ u"*.qv8a"_s, u"*.tmp"_s }, QDir::Files).size(), 0);
+        }
+        V8MigrationArchiveTestAccess::setWriteLimit(oldLimit);
+        QCOMPARE(databaseSnapshot(db, &error), before);
+
+        // A directory that cannot be written is refused without leaving a file.
+        const QString blocked = QDir(dir).filePath(u"blocked"_s);
+        QVERIFY(QDir().mkpath(blocked));
+        const QFile::Permissions oldPermissions = QFile::permissions(blocked);
+        QVERIFY(QFile::setPermissions(blocked, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const V8MigrationArchive::Result refused = V8MigrationArchive::create(db, blocked, key);
+        QFile::setPermissions(blocked, oldPermissions);
+        QVERIFY(!refused.ok);
+        QVERIFY(refused.reason == V8MigrationArchive::Reason::TempDirectoryFailed
+                || refused.reason == V8MigrationArchive::Reason::WriteFailed
+                || refused.reason == V8MigrationArchive::Reason::BackupFailed);
+        QCOMPARE(QDir(blocked).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
+
+        const V8MigrationArchive::Result missing = V8MigrationArchive::create(
+            db, QDir(dir).filePath(u"does-not-exist"_s), key);
+        QVERIFY(!missing.ok);
+        QCOMPARE(missing.reason, V8MigrationArchive::Reason::InvalidArgument);
+
+        Database closed;
+        QVERIFY(!V8MigrationArchive::create(closed, archiveDir, key).ok);
+        QCOMPARE(V8MigrationArchive::create(closed, archiveDir, key).reason,
+                 V8MigrationArchive::Reason::DatabaseNotOpen);
+
+        // A fully readable but not an SQLite database is rejected after the restore write.
+        V8MigrationArchive::Header garbageHeader;
+        garbageHeader.archiveId = QByteArray(V8MigrationArchive::ArchiveIdSize, '\x61');
+        garbageHeader.deviceId = db.deviceId();
+        garbageHeader.schemaVersion = 8;
+        garbageHeader.syncFormat = SyncFormat::Version;
+        garbageHeader.createdUtc = QDateTime(QDate(2026, 12, 10), QTime(13, 0, 0), QTimeZone::UTC);
+        garbageHeader.blockSize = quint32(V8MigrationArchive::BlockSize);
+        garbageHeader.originalLength = 4096;
+        garbageHeader.blockCount = 1;
+        QByteArray garbage(4096, '\0');
+        garbage.replace(0, 16, QByteArrayLiteral("SQLite format 3\0"));
+        garbageHeader.sha256 = QCryptographicHash::hash(garbage, QCryptographicHash::Sha256);
+        QString buildError;
+        const QByteArray archive = V8MigrationArchiveTestAccess::build(
+            garbageHeader, garbage, key, &buildError);
+        QVERIFY2(!archive.isEmpty(), qPrintable(buildError));
+        const QString garbagePath = QDir(archiveDir).filePath(u"garbage.qv8a"_s);
+        QVERIFY(writeNewFile(garbagePath, archive));
+        const QString target = QDir(dir).filePath(u"garbage-restore.db"_s);
+        const V8MigrationArchive::Result failedRestore = V8MigrationArchive::restore(garbagePath, key, target);
+        QVERIFY(!failedRestore.ok);
+        QVERIFY(failedRestore.reason == V8MigrationArchive::Reason::IntegrityCheckFailed
+                || failedRestore.reason == V8MigrationArchive::Reason::SchemaMismatch
+                || failedRestore.reason == V8MigrationArchive::Reason::NotSqlite);
+        QVERIFY(!QFileInfo::exists(target));
+        QVERIFY(!QFileInfo::exists(target + u"-wal"_s));
+        QVERIFY(!QFileInfo::exists(target + u"-shm"_s));
+        QVERIFY(!QFileInfo::exists(target + u"-journal"_s));
+    }
+
+    static QByteArray originalPrefix(quint32 sealedLength)
+    {
+        QByteArray prefix(12, '\0');
+        prefix.replace(0, 4, QByteArrayLiteral("QV8A"));
+        prefix[4] = char(V8MigrationArchive::FormatVersion);
+        prefix[5] = 1;
+        QDataStream stream(&prefix, QIODevice::ReadWrite);
+        stream.setVersion(QDataStream::Qt_6_0);
+        stream.setByteOrder(QDataStream::BigEndian);
+        stream.skipRawData(8);
+        stream << sealedLength;
+        return prefix;
     }
 
     void demoDataImports()
