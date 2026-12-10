@@ -17,7 +17,14 @@ Die alte Übergabe nennt für den 25.11.2026 den Lehrer-TestFlight-Build 61 (8af
 - Sabre vergleicht `If-Match` mit demselben gecachten Node-ETag. Ein veraltetes `If-Match` kann daher erfolgreich sein; das Rücklesen des Koordinators bestätigt nur den Nachzustand und ist keine atomare CAS-Garantie. Auch mit frischem ETag ist `If-Match` hier kein CAS, weil die Precondition vor der Methode geprüft und unter der späteren Schreibsperre nicht erneut validiert wird. Der D-Test wurde nicht ausgeführt; weitere Schreib-, Konkurrenz- und Fault-Injection-Tests sind gesperrt.
 - `If-None-Match: *` ist aus dem installierten Sabre-/Nextcloud-Code nicht als atomar belegbar: Die Precondition wird vor der Methode geprüft, der Create danach; Nextclouds Sperren sind keine CAS-Semantik, und bei ObjectStore ist auch `MKCOL` nicht atomar. Die sequenzielle 412-Antwort beweist keine Parallel-Atomarität. Das bleibt eine offene notwendige Garantie.
 - Ein neuer Ordner ist nur logische Trennung. Produktkompatibel für die Altgeräte-Grenze ist der Widerruf der alten gerätespezifischen App-Passwörter aus Login Flow v2 und die erneute Verbindung nur der aktualisierten Geräte; das ist eine gewöhnliche Nextcloud-Selbstbedienungsfunktion ohne Zusatzkonto. Ob das für alle Zielgeräte und Wiederherstellungsfälle reicht, ist zu prüfen.
-- **Status:** keine produktive Integration; `Schema::Version = 8`, keine V9-Migration, `Qupil-Sync2` deaktiviert. Nächster Schritt ist eine Architektur-/Protokollentscheidung mit Nachweis der Sicherheitsgarantien, keine Implementierung.
+- **Status:** keine produktive Integration; `Schema::Version = 8`, keine V9-Migration, `Qupil-Sync2` deaktiviert. Für eine produktive Integration bleibt eine Architektur-/Protokollentscheidung mit Nachweis der Sicherheitsgarantien erforderlich; der geschützte Testpfad ist davon getrennt.
+
+## V9-Sync-Teststand (10.12.2026)
+
+- Der netzwerkfreie `V9SyncWorker` und der verschlüsselte Datei-/HTTP-Pfad sind im geschützten Testpfad implementiert und synthetisch geprüft. Details: [V9-Synchronisation: Bausteine, Sequenzschutz und HTTP-Teststand](themen/qupil2-v9-sync-bausteine.md).
+- `Schema::Version` bleibt 8; keine produktive V9-Aktivierung, keine echte Migration, `Qupil-Sync2` deaktiviert.
+- Der Worker verwendet direkt `WebDavFolder`; eine zusätzliche V9-WebDAV-Adapterklasse fehlt nicht.
+- Offener Aktivierungsvertrag: Aktive V9-Origins müssen nach der Migration frisch beginnen oder die alte lokale V8-`change_log` muss archiviert werden; sonst greift die strenge Prüfung (`SequenceGap`/`UnexpectedSchema`).
 
 ## Lokale Arbeitsumgebung
 
