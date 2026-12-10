@@ -106,6 +106,8 @@ Testergebnisse am 10.12.2026:
 - Gezielter CTest `core`, `cutover`, `webdav_cutover`, `v9_webdav`: 4/4 bestanden.
 - `tst_webdav_cutover`: 26 bestanden, 0 fehlgeschlagen (nach Auslagerung der
   gemeinsamen Testhilfe).
+- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1190,70 s);
+  `ui_test_phone` 590,38 s, `ui_test_wide` 593,12 s.
 
 ## Verbleibende Grenzen
 
