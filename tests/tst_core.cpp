@@ -86,6 +86,7 @@ public:
     bool offline = false;
     bool notFound = false;
     bool failWrites = false;
+    bool failReads = false;
     bool corruptNextWrite = false;
     QString err;
 
@@ -113,8 +114,12 @@ public:
     }
     std::optional<QByteArray> read(const QString &path) override
     {
-        notFound = !offline && !files.contains(path);
-        if (offline || notFound)
+        if (offline || failReads) {
+            notFound = false;
+            return std::nullopt;
+        }
+        notFound = !files.contains(path);
+        if (notFound)
             return std::nullopt;
         return files.value(path);
     }
@@ -3285,25 +3290,22 @@ private slots:
         QVERIFY2(lowUpload.ok, qPrintable(lowUpload.error));
         QVERIFY2(highUpload.ok, qPrintable(highUpload.error));
 
-        const auto received = adapter.receiveAll();
-        QVERIFY2(received.ok, qPrintable(received.error));
-        QCOMPARE(received.files, 2);
-        QCOMPARE(received.packetsAccepted, 2);
-        QCOMPARE(received.changesApplied, 4);
-        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 4);
-
-        // Late visibility: hide one file from the listing, then reveal it.
-        remote.hidden.insert(lowUpload.path);
+        // Late visibility: the high range is hidden during the first run.
         remote.hidden.insert(highUpload.path);
-        const auto hidden = adapter.receiveAll();
-        QVERIFY2(hidden.ok, qPrintable(hidden.error));
-        QCOMPARE(hidden.files, 0);
+        const auto first = adapter.receiveAll();
+        QVERIFY2(first.ok, qPrintable(first.error));
+        QCOMPARE(first.files, 1);
+        QCOMPARE(first.packetsAccepted, 1);
+        QCOMPARE(first.changesApplied, 3);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 3);
+
         remote.hidden.clear();
         const auto visible = adapter.receiveAll();
         QVERIFY2(visible.ok, qPrintable(visible.error));
         QCOMPARE(visible.files, 2);
         QCOMPARE(visible.packetsAccepted, 2);
-        QCOMPARE(visible.changesApplied, 0);
+        QCOMPARE(visible.changesApplied, 1);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 4);
     }
 
     void v9FileAdapterRejectsManipulatedFileNameAndContent()
@@ -3332,6 +3334,16 @@ private slots:
         const auto badName = adapter.receiveAll();
         QVERIFY(!badName.ok);
         QVERIFY(badName.reason == V9BatchFileAdapter::Reason::FilenameMismatch);
+        QCOMPARE(changeLogSnapshot(db), QStringList());
+
+        remote.files.clear();
+        QString wrongOriginPath = uploaded.path;
+        wrongOriginPath.replace(u"/active-b/"_s, u"/other-origin/"_s);
+        QVERIFY(remote.makeFolder(u"Qupil-Sync2/changes/other-origin"_s));
+        remote.files.insert(wrongOriginPath, data);
+        const auto badOrigin = adapter.receiveAll();
+        QVERIFY(!badOrigin.ok);
+        QVERIFY(badOrigin.reason == V9BatchFileAdapter::Reason::FilenameMismatch);
         QCOMPARE(changeLogSnapshot(db), QStringList());
 
         remote.files.clear();
@@ -3395,6 +3407,14 @@ private slots:
         QVERIFY(unconfirmed.reason == V9BatchFileAdapter::Reason::WriteUnconfirmed);
 
         remote.corruptNextWrite = false;
+        remote.files.clear();
+        const auto valid = adapter.upload(packet);
+        QVERIFY2(valid.ok, qPrintable(valid.error));
+        remote.failReads = true;
+        const auto failedRead = adapter.receiveAll();
+        QVERIFY(!failedRead.ok);
+        QVERIFY(failedRead.reason == V9BatchFileAdapter::Reason::ReadFailed);
+        remote.failReads = false;
         remote.offline = true;
         const auto failedList = adapter.receiveAll();
         QVERIFY(!failedList.ok);

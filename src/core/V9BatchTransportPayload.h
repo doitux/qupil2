@@ -69,6 +69,10 @@ public:
     static Opened open(const QByteArray &payload, const QByteArray &groupKey,
                        const ExpectedContext &expected);
 
+    //! Derives the 32-byte codec hash key from a 32-byte group key.
+    //! Returns an empty byte array for an invalid key.
+    static QByteArray hashKeyForGroupKey(const QByteArray &groupKey);
+
     static QString reasonText(Reason reason);
 };
 

@@ -166,11 +166,6 @@ QByteArray buildAd(const QByteArray &headerBytes)
     return ad;
 }
 
-QByteArray hashKeyForGroupKey(const QByteArray &groupKey)
-{
-    return Crypto::hash(kHashKeyContext, V9BatchEnvelopeCodec::KeySize, groupKey);
-}
-
 bool constantTimeEquals(const QByteArray &a, const QByteArray &b)
 {
     if (a.size() != b.size())
@@ -199,6 +194,13 @@ V9BatchTransportPayload::Reason codecReason(V9BatchEnvelopeCodec::Reason reason)
 }
 
 } // namespace
+
+QByteArray V9BatchTransportPayload::hashKeyForGroupKey(const QByteArray &groupKey)
+{
+    if (groupKey.size() != KeySize)
+        return {};
+    return Crypto::hash(kHashKeyContext, V9BatchEnvelopeCodec::KeySize, groupKey);
+}
 
 V9BatchTransportPayload::Encoded V9BatchTransportPayload::seal(const V9HistoryGate::Packet &packet,
                                                                const QByteArray &groupKey)
