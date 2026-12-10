@@ -18,6 +18,7 @@ V9-Aktivierung, keine echte Migration und keinen aktiven `Qupil-Sync2`-Bereich.
 | `V9SyncWorker` | Lokale Voraussetzungen, Empfang vor Upload, vollständiges Sammeln der aktiven Historie, Batch-Hash-Deduplizierung, Upload fehlender Batches, typisiertes Ergebnis. |
 | `V8MigrationArchive` | Vollständiges verschlüsseltes V8-Archiv je Gerät, unabhängige Archivprüfung und geprüfte Wiederherstellung in eine neue Testdatei. Noch nicht produktiv verdrahtet. |
 | `V9BaselineInitializer` | Initialisiert auf einer separaten V9-Testkopie frische aktive Origins, archiviert die alte V8-Historie in `v8_change_archive` und beginnt neue Änderungen bei Schema 9/Sequenz 1. |
+| `LegacySyncGuard` | Sperrt `FolderSync` und `WifiSync` vor jedem Datentransfer, wenn die lokale Datenbank nicht unverändert V8 ist (V9-Metadaten, Archivtabelle, V9-Spalten, unvollständige/widersprüchliche Schemaangaben). |
 
 `V9SyncWorker` nimmt einen vorhandenen `RemoteFolder *`. Der lokale HTTP-Test
 verwendet deshalb direkt `WebDavFolder`; eine zusätzliche
@@ -67,7 +68,9 @@ alte V8-Historie wird vollständig nach `v8_change_archive` kopiert und aus der
 aktiven `change_log` entfernt; alte Origins werden geschlossen, die neue lokale
 Origin erhält Sequenz 1. Details:
 [Geschützte V9-Baseline-Initialisierung](qupil2-v9-baseline-initializer.md).
-Die produktive Aktivierung und der harte V8-Sync-Riegel bleiben offen.
+Der lokale harte V8-Sync-Riegel ist umgesetzt
+([Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md)); die produktive
+Aktivierung und die geräteübergreifende Sperre bleiben offen.
 
 ## Baseline-Initialisierung
 
@@ -152,6 +155,7 @@ keine signierten Commit-Artefakte.
 | `db3b2c8`, `28f4a27` | V8-Migrationsarchiv | `tst_core` 123/123; gezielter CTest 4/4; CTest 11/11 (1199,56 s) |
 | `8779271`, `fffb37d` | Nachbesserung: private Ziele, Restore-Nachweis, stummes Metronom | `tst_core` 125/125; `tst_metronome` 8/8; gezielter CTest 5/5; CTest 11/11 (1201,89 s) |
 | `ea243cb` | V9-Baseline-Initialisierung | `tst_core` 130/130; gezielter CTest 5/5; CTest 11/11 (1194,25 s) |
+| `b308222`, `fd0c687` | Harter V8-Sync-Riegel | `tst_core` 131/131; gezielter CTest 6/6; CTest 11/11 (1193,18 s) |
 
 Die Test-Commits enthalten bewusst nicht implementierte Stubs; die exakten
 Rot-Läufe der einzelnen Bausteine wurden überwiegend nicht als Log gesichert.
@@ -274,8 +278,12 @@ Wiederherstellbarkeit nachgewiesen sein.
    [Geschützte V9-Baseline-Initialisierung](qupil2-v9-baseline-initializer.md).
    Offen bleiben produktive Aktivierung, geräteübergreifende
    Baseline-Authentifizierung und Gerätetests.
-3. **Als Nächstes:** weitere Absicherung des Aktivierungsvertrags
-   einschließlich eines harten V8-Sync-Riegels.
+3. **Harter V8-Sync-Riegel:** am 10.12.2026 als lokale
+   `LegacySyncGuard`-Prüfung vor `FolderSync` und `WifiSync` umgesetzt und
+   synthetisch getestet. Details:
+   [Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md). Die
+   geräteübergreifende Sperre und die weitere Absicherung des
+   Aktivierungsvertrags bleiben offen.
 
 ### V8MigrationArchive – implementiert, nicht produktiv
 

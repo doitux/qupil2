@@ -157,11 +157,12 @@ waren beim ersten Lauf grün. Der Baustein selbst war vorher nicht vorhanden,
 daher gibt es für ihn keinen separaten Kompilier-RED-Stand.
 
 - Implementierungsstand: Commit `ea243cb`.
-- `tst_core`: 130/130 bestanden.
-- Gezielter CTest `core`, `metronome`, `cutover`, `webdav_cutover`,
-  `v9_webdav`: 5/5 bestanden.
-- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1194,25 s);
-  `ui_test_phone` 591,27 s, `ui_test_wide` 594,24 s.
+- `tst_core`: 131/131 bestanden (nach dem zusätzlichen Sync-Riegel-Test).
+- Gezielter CTest `languagemanager`, `core`, `metronome`, `cutover`,
+  `webdav_cutover`, `v9_webdav`: 6/6 bestanden.
+- Vollständiger CTest nach dem Sync-Riegel: 11/11 bestanden, 0
+  fehlgeschlagen (1193,18 s); `ui_test_phone` 590,81 s,
+  `ui_test_wide` 593,52 s.
 
 ## Grenzen
 
@@ -169,8 +170,12 @@ daher gibt es für ihn keinen separaten Kompilier-RED-Stand.
   Der Aufrufer muss das Archiv tatsächlich erstellt und den
   `restoreVerified`-Nachweis erhalten haben; der Initializer wiederholt die
   Wiederherstellung nicht.
-- Es gibt noch keinen harten V8-Sync-Riegel. Ein produktives V8-`FolderSync`
-  könnte weiterhin Werte überschreiben; das ist der nächste Schritt.
+- Der harte V8-Sync-Riegel ist seit 10.12.2026 als gemeinsame
+  `LegacySyncGuard`-Prüfung vor `FolderSync` und `WifiSync` implementiert und
+  synthetisch getestet. Details und Grenzen:
+  [Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md). Er schützt die lokale
+  Datenbank; ein altes Gerät kann weiterhin seine eigene V8-Datenbank
+  synchronisieren.
 - Keine automatische Aufnahme zurückkehrender Offline-Geräte, keine
   A4-Gruppenauthentifizierung, keine produktive Migration und keine
   UI-Aktivierung.
@@ -187,5 +192,6 @@ daher gibt es für ihn keinen separaten Kompilier-RED-Stand.
 
 ## Nächster Schritt
 
-Der harte V8-Sync-Riegel und die weitere Absicherung des Aktivierungsvertrags
-bleiben der nächste Entwicklungsschritt.
+Der lokale harte V8-Sync-Riegel ist umgesetzt
+([Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md)). Die weitere Absicherung
+des Aktivierungsvertrags und die geräteübergreifende Sperre bleiben offen.
