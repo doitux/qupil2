@@ -104,7 +104,10 @@ Ergebnisse am 10.12.2026:
   aktualisiertes Gerät kann weiterhin seine eigene V8-Datenbank
   synchronisieren. Die geräteübergreifende Sperre – insbesondere der Widerruf
   alter App-Passwörter und die erneute Verbindung nur aktualisierter Geräte –
-  bleibt eine separate Freigabevoraussetzung.
+  bleibt eine separate Freigabevoraussetzung. Der lokale Freigabevertrag
+  `V9OldDeviceBoundary` dokumentiert diese Grenze und bleibt ohne technisch
+  verifizierten Widerruf gesperrt:
+  [Altgeräte-Grenze](qupil2-altgeraete-grenze.md).
 - Der Riegel ist keine Sandbox gegen direkte SQLite-Manipulation oder andere
   Code pfade außerhalb von `FolderSync` und `WifiSync`.
 - Es gibt keine atomare Sperre gegen eine gleichzeitig laufende Migration. Eine
