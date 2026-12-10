@@ -2,15 +2,103 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "V9OldDeviceBoundary.h"
 
+#include <QSet>
+
+#include <utility>
+
 using namespace Qt::StringLiterals;
+
+namespace {
+
+void addBlocker(QList<Qupil::V9OldDeviceBoundary::Blocker> *blockers,
+                Qupil::V9OldDeviceBoundary::Blocker blocker)
+{
+    if (blocker != Qupil::V9OldDeviceBoundary::Blocker::None && !blockers->contains(blocker))
+        blockers->append(blocker);
+}
+
+bool rootsOverlap(const QString &legacy, const QString &v9)
+{
+    return legacy == v9 || legacy.startsWith(v9 + u'/') || v9.startsWith(legacy + u'/');
+}
+
+QString evidenceText(Qupil::V9OldDeviceBoundary::LegacyAccessEvidence evidence)
+{
+    switch (evidence) {
+    case Qupil::V9OldDeviceBoundary::LegacyAccessEvidence::Missing:
+        return u"no revocation evidence was supplied"_s;
+    case Qupil::V9OldDeviceBoundary::LegacyAccessEvidence::OperatorClaim:
+        return u"an operator claim is not a technical revocation proof"_s;
+    case Qupil::V9OldDeviceBoundary::LegacyAccessEvidence::SyntheticTest:
+        return u"synthetic test evidence is not a Nextcloud revocation"_s;
+    }
+    return u"unknown revocation evidence"_s;
+}
+
+} // namespace
 
 namespace Qupil {
 
-V9OldDeviceBoundary::Result V9OldDeviceBoundary::evaluate(const Input &)
+V9OldDeviceBoundary::Result V9OldDeviceBoundary::evaluate(const Input &input)
 {
-    // Stub for the RED phase: no evidence is evaluated yet.
     Result result;
-    result.error = u"not implemented"_s;
+    QList<Blocker> localBlockers;
+
+    if (input.oldDevices.isEmpty())
+        addBlocker(&localBlockers, Blocker::NoOldDevices);
+
+    QSet<QString> seenDevices;
+    for (const Device &device : input.oldDevices) {
+        const QString id = device.deviceId.trimmed();
+        if (id.isEmpty() || id != device.deviceId) {
+            addBlocker(&localBlockers, Blocker::InvalidDeviceId);
+            continue;
+        }
+        if (seenDevices.contains(id))
+            addBlocker(&localBlockers, Blocker::DuplicateDevice);
+        else
+            seenDevices.insert(id);
+
+        if (!device.archive.ok || device.archive.archivePath.isEmpty())
+            addBlocker(&localBlockers, Blocker::MissingArchive);
+        if (device.archive.header.schemaVersion != 8)
+            addBlocker(&localBlockers, Blocker::ArchiveNotV8);
+        if (device.archive.header.deviceId != id)
+            addBlocker(&localBlockers, Blocker::ArchiveDeviceMismatch);
+        if (!device.archive.archiveVerified)
+            addBlocker(&localBlockers, Blocker::ArchiveNotVerified);
+        if (!device.archive.restoreVerified)
+            addBlocker(&localBlockers, Blocker::ArchiveNotRestored);
+        if (!device.archiveAvailableOutsideDevice)
+            addBlocker(&localBlockers, Blocker::ArchiveNotOutsideDevice);
+        if (device.offline && !device.explicitlyAccountedFor)
+            addBlocker(&localBlockers, Blocker::UnresolvedOfflineDevice);
+        if (input.activeV9Origins.contains(id))
+            addBlocker(&localBlockers, Blocker::ActiveOldOrigin);
+    }
+
+    const QString legacyRoot = input.legacySyncRoot.trimmed();
+    const QString v9Root = input.v9SyncRoot.trimmed();
+    if (legacyRoot.isEmpty() || v9Root.isEmpty() || rootsOverlap(legacyRoot, v9Root))
+        addBlocker(&localBlockers, Blocker::LegacyAndV9NotSeparated);
+    if (!input.v9UsesSeparateKey)
+        addBlocker(&localBlockers, Blocker::V9KeyNotSeparated);
+
+    result.localEvidenceComplete = localBlockers.isEmpty();
+    result.blockers = localBlockers;
+
+    // The old Nextcloud app passwords are revoked outside Qupil. WebDAV cannot
+    // prove that no old device still has access, so this remains a hard blocker
+    // independent of any claim or synthetic test evidence.
+    addBlocker(&result.blockers, Blocker::LegacyAccessRevocationUnverified);
+    result.legacyAccessRevocationVerified = false;
+    result.releaseAllowed = false;
+
+    QStringList parts;
+    for (const Blocker blocker : std::as_const(result.blockers))
+        parts << blockerText(blocker);
+    parts << evidenceText(input.legacyAccessEvidence);
+    result.error = parts.join(u"; "_s);
     return result;
 }
 

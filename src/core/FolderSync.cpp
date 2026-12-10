@@ -220,6 +220,18 @@ std::optional<QStringList> FolderSync::origins()
 QByteArray FolderSync::unlock(const QString &password, Status *status)
 {
     *status = Status::Failed;
+    // Setting up or unlocking a folder writes key.json on the remote. A
+    // protected or inconsistent local database must not reach that path.
+    if (!m_store || !m_store->database()) {
+        fail(u"The local database is not available"_s);
+        return {};
+    }
+    const LegacySyncGuard::Result guard = LegacySyncGuard::check(*m_store->database());
+    if (!guard.allowed()) {
+        fail(guard.error);
+        *status = guard.status == LegacySyncGuard::Status::Protected ? Status::V9Protected : Status::Failed;
+        return {};
+    }
     if (!m_remote->makeFolder(m_root)) {
         fail(m_remote->lastError());
         return {};
@@ -268,6 +280,16 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
 QByteArray FolderSync::startOver(const QString &password, Status *status)
 {
     *status = Status::Failed;
+    if (!m_store || !m_store->database()) {
+        fail(u"The local database is not available"_s);
+        return {};
+    }
+    const LegacySyncGuard::Result guard = LegacySyncGuard::check(*m_store->database());
+    if (!guard.allowed()) {
+        fail(guard.error);
+        *status = guard.status == LegacySyncGuard::Status::Protected ? Status::V9Protected : Status::Failed;
+        return {};
+    }
     const auto setUp = isSetUp();
     if (!setUp)
         return {};

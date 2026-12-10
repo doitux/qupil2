@@ -465,23 +465,36 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
+    const QString databasePath = m_app->databasePath();
     struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; };
     setBusy(true);
     setError(QString());
-    inWorker<Result>(this, [account, password, joinMode] {
-        WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
-        FolderSync sync(nullptr, &folder);
+    inWorker<Result>(this, [account, password, joinMode, databasePath] {
         Result r;
+        Qupil::Database db;
+        if (!db.open(databasePath, &r.error)) {
+            r.status = FolderSync::Status::Failed;
+            return r;
+        }
+        Qupil::Store store(&db);
+        WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
+        FolderSync sync(&store, &folder);
         const auto existed = sync.isSetUp();
         r.existed = existed.value_or(false);
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
         r.error = sync.error();
         r.http = folder.lastStatus();
+        db.close();
         return r;
     }, [this, joinMode](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
+            return;
+        }
+        if (r.status == FolderSync::Status::V9Protected) {
+            setError(qtTrId("sync.error.protected"));
+            emit message(qtTrId("sync.error.protected"));
             return;
         }
         if (r.key.isEmpty()) {
