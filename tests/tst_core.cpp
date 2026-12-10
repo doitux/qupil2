@@ -57,6 +57,7 @@
 #include "V9BaselineInitializer.h"
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
+#include "V9OldDeviceBoundary.h"
 #include "V9ReceiveService.h"
 #include "V9SyncWorker.h"
 #include "Wav.h"
@@ -2136,6 +2137,24 @@ private slots:
             QCOMPARE(databaseSnapshot(db, &error), before);
         };
 
+        const auto expectLegacyConfigBlocked = [&](FolderSync &folder, MemoryFolder &cloud, Database &db,
+                                                   const QStringList &before) {
+            FolderSync::Status status = FolderSync::Status::Failed;
+            QVERIFY(folder.unlock(u"Neu 1/2"_s, &status).isEmpty());
+            QCOMPARE(status, FolderSync::Status::V9Protected);
+            QVERIFY(!folder.error().isEmpty());
+            QVERIFY(cloud.files.isEmpty());
+            QVERIFY(cloud.folders.isEmpty());
+
+            status = FolderSync::Status::Failed;
+            QVERIFY(folder.startOver(u"Neu 1/2"_s, &status).isEmpty());
+            QCOMPARE(status, FolderSync::Status::V9Protected);
+            QVERIFY(!folder.error().isEmpty());
+            QVERIFY(cloud.files.isEmpty());
+            QVERIFY(cloud.folders.isEmpty());
+            QCOMPARE(databaseSnapshot(db, &error), before);
+        };
+
         // An unchanged V8 database stays allowed (the normal transports are
         // covered by folderSync() and wifiPairAndSync()).
         {
@@ -2179,7 +2198,7 @@ private slots:
             QVERIFY(!folder.error().isEmpty());
             QVERIFY(cloud.files.isEmpty());
             QVERIFY(cloud.folders.isEmpty());
-            QCOMPARE(databaseSnapshot(db, &error), before);
+            expectLegacyConfigBlocked(folder, cloud, db, before);
 
             // Wi-Fi client: no frame is sent, local state stays.
             expectWifiClientBlocked(store, db, before);
@@ -2233,7 +2252,7 @@ private slots:
             QVERIFY(!folder.error().isEmpty());
             QVERIFY(cloud.files.isEmpty());
             QVERIFY(cloud.folders.isEmpty());
-            QCOMPARE(databaseSnapshot(db, &error), before);
+            expectLegacyConfigBlocked(folder, cloud, db, before);
             expectWifiClientBlocked(store, db, before);
         };
 
@@ -2252,6 +2271,140 @@ private slots:
             QSqlQuery q(db.connection());
             QVERIFY(q.exec(u"DELETE FROM meta WHERE key = 'schema_version'"_s));
         }, LegacySyncGuard::Reason::MissingSchemaVersion);
+    }
+
+    void v9OldDeviceBoundaryRequiresLocalEvidence()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-boundary-local"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString oldDevice = fixture->oldDevice;
+        const QString newDevice = u"0190a0b0-0000-7000-8000-0000000000e1"_s;
+
+        const auto makeDevice = [&] {
+            V9OldDeviceBoundary::Device device;
+            device.deviceId = oldDevice;
+            device.archive = fixture->proof;
+            device.archiveAvailableOutsideDevice = true;
+            device.explicitlyAccountedFor = true;
+            return device;
+        };
+        const auto makeInput = [&] {
+            V9OldDeviceBoundary::Input input;
+            input.oldDevices = { makeDevice() };
+            input.activeV9Origins = { newDevice };
+            input.legacySyncRoot = u"Qupil"_s;
+            input.v9SyncRoot = u"Qupil-Sync2"_s;
+            input.v9UsesSeparateKey = true;
+            input.legacyAccessEvidence = V9OldDeviceBoundary::LegacyAccessEvidence::OperatorClaim;
+            return input;
+        };
+
+        const auto base = V9OldDeviceBoundary::evaluate(makeInput());
+        QVERIFY(base.localEvidenceComplete);
+        QVERIFY(!base.releaseAllowed);
+        QVERIFY(!base.legacyAccessRevocationVerified);
+        QVERIFY(base.has(V9OldDeviceBoundary::Blocker::LegacyAccessRevocationUnverified));
+
+        const auto expectLocalBlocker =
+            [&](const QString &name, const std::function<void(V9OldDeviceBoundary::Input &)> &change,
+                V9OldDeviceBoundary::Blocker blocker) {
+                auto input = makeInput();
+                change(input);
+                const auto result = V9OldDeviceBoundary::evaluate(input);
+                QVERIFY2(!result.localEvidenceComplete, qPrintable(name));
+                QVERIFY2(!result.releaseAllowed, qPrintable(name));
+                QVERIFY2(result.has(blocker), qPrintable(name + u": "_s + result.error));
+            };
+
+        expectLocalBlocker(u"missing archive"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].archive = {};
+        }, V9OldDeviceBoundary::Blocker::MissingArchive);
+        expectLocalBlocker(u"not verified"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].archive.archiveVerified = false;
+        }, V9OldDeviceBoundary::Blocker::ArchiveNotVerified);
+        expectLocalBlocker(u"not restored"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].archive.restoreVerified = false;
+        }, V9OldDeviceBoundary::Blocker::ArchiveNotRestored);
+        expectLocalBlocker(u"wrong device"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].archive.header.deviceId = u"other-device"_s;
+        }, V9OldDeviceBoundary::Blocker::ArchiveDeviceMismatch);
+        expectLocalBlocker(u"not V8"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].archive.header.schemaVersion = 9;
+        }, V9OldDeviceBoundary::Blocker::ArchiveNotV8);
+        expectLocalBlocker(u"not outside"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].archiveAvailableOutsideDevice = false;
+        }, V9OldDeviceBoundary::Blocker::ArchiveNotOutsideDevice);
+        expectLocalBlocker(u"offline unresolved"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].offline = true;
+            input.oldDevices[0].explicitlyAccountedFor = false;
+        }, V9OldDeviceBoundary::Blocker::UnresolvedOfflineDevice);
+        expectLocalBlocker(u"active old origin"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.activeV9Origins << input.oldDevices[0].deviceId;
+        }, V9OldDeviceBoundary::Blocker::ActiveOldOrigin);
+        expectLocalBlocker(u"same root"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.v9SyncRoot = input.legacySyncRoot;
+        }, V9OldDeviceBoundary::Blocker::LegacyAndV9NotSeparated);
+        expectLocalBlocker(u"no separate key"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.v9UsesSeparateKey = false;
+        }, V9OldDeviceBoundary::Blocker::V9KeyNotSeparated);
+        expectLocalBlocker(u"no devices"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices.clear();
+        }, V9OldDeviceBoundary::Blocker::NoOldDevices);
+        expectLocalBlocker(u"duplicate device"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices << input.oldDevices[0];
+        }, V9OldDeviceBoundary::Blocker::DuplicateDevice);
+        expectLocalBlocker(u"invalid device"_s, [](V9OldDeviceBoundary::Input &input) {
+            input.oldDevices[0].deviceId = u" "_s;
+        }, V9OldDeviceBoundary::Blocker::InvalidDeviceId);
+
+        // An explicitly accounted offline device is locally ready, but the
+        // external revocation still blocks the release.
+        auto offline = makeInput();
+        offline.oldDevices[0].offline = true;
+        offline.oldDevices[0].explicitlyAccountedFor = true;
+        const auto offlineResult = V9OldDeviceBoundary::evaluate(offline);
+        QVERIFY(offlineResult.localEvidenceComplete);
+        QVERIFY(!offlineResult.releaseAllowed);
+        QVERIFY(offlineResult.has(V9OldDeviceBoundary::Blocker::LegacyAccessRevocationUnverified));
+    }
+
+    void v9OldDeviceBoundaryNeverAcceptsClaimedRevocation()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"v9-boundary-revocation"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+
+        const auto makeInput = [&](V9OldDeviceBoundary::LegacyAccessEvidence evidence) {
+            V9OldDeviceBoundary::Device device;
+            device.deviceId = fixture->oldDevice;
+            device.archive = fixture->proof;
+            device.archiveAvailableOutsideDevice = true;
+            device.explicitlyAccountedFor = true;
+            V9OldDeviceBoundary::Input input;
+            input.oldDevices = { device };
+            input.activeV9Origins = { u"0190a0b0-0000-7000-8000-0000000000e2"_s };
+            input.legacySyncRoot = u"Qupil"_s;
+            input.v9SyncRoot = u"Qupil-Sync2"_s;
+            input.v9UsesSeparateKey = true;
+            input.legacyAccessEvidence = evidence;
+            return input;
+        };
+
+        for (const auto evidence : { V9OldDeviceBoundary::LegacyAccessEvidence::Missing,
+                                     V9OldDeviceBoundary::LegacyAccessEvidence::OperatorClaim,
+                                     V9OldDeviceBoundary::LegacyAccessEvidence::SyntheticTest }) {
+            const auto result = V9OldDeviceBoundary::evaluate(makeInput(evidence));
+            QVERIFY(result.localEvidenceComplete);
+            QVERIFY(!result.legacyAccessRevocationVerified);
+            QVERIFY(!result.releaseAllowed);
+            QVERIFY(result.has(V9OldDeviceBoundary::Blocker::LegacyAccessRevocationUnverified));
+            QVERIFY(!result.error.isEmpty());
+        }
+
+        const auto synthetic = V9OldDeviceBoundary::evaluate(
+            makeInput(V9OldDeviceBoundary::LegacyAccessEvidence::SyntheticTest));
+        QVERIFY(synthetic.error.contains(u"synthetic"_s, Qt::CaseInsensitive));
     }
 
     void v8ArchiveRoundTripKeepsCompleteDatabase()
