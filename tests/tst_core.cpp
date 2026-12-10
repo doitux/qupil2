@@ -50,6 +50,7 @@
 #include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
 #include "V9ReceiveService.h"
+#include "V9SyncWorker.h"
 #include "Wav.h"
 #include "WifiSession.h"
 
@@ -305,6 +306,34 @@ class TestCore : public QObject
         return out;
     }
 
+    static QStringList fieldClockTimes(Database &db, const QString &entity, const QString &row)
+    {
+        QStringList out;
+        QSqlQuery q(db.connection());
+        q.prepare(u"SELECT field, time FROM field_clock WHERE entity = ? AND row_id = ? ORDER BY field"_s);
+        q.addBindValue(entity);
+        q.addBindValue(row);
+        if (q.exec())
+            while (q.next())
+                out << q.value(0).toString() + u':' + QString::number(q.value(1).toLongLong());
+        return out;
+    }
+
+    static QStringList changeHistory(Database &db)
+    {
+        Store store(&db);
+        QList<Change> changes = store.changesSince({}, 1000000);
+        std::sort(changes.begin(), changes.end(), [](const Change &a, const Change &b) {
+            return a.origin != b.origin ? a.origin < b.origin : a.seq < b.seq;
+        });
+        QStringList out;
+        for (const Change &c : std::as_const(changes))
+            out << c.origin + u'|' + QString::number(c.seq) + u'|' + QString::number(c.time) + u'|'
+                       + c.entity + u'|' + c.rowId + u'|' + QString::number(c.schema) + u'|'
+                       + Store::encodeFields(c.fields);
+        return out;
+    }
+
     static QStringList changeLogSchemasAt(const QString &path)
     {
         const QString connection = u"qupil-schemas-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -413,6 +442,19 @@ class TestCore : public QObject
         QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, state));
         QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey,
                            QStringList { db.deviceId(), u"active-b"_s }.join(u'\n')));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ClosedV8OriginsKey, u"v8-old"_s));
+    }
+
+    static void writeV9GroupContext(Database &db, const QStringList &activeOrigins,
+                                    const QString &group = u"group-e1"_s)
+    {
+        QVERIFY(db.setMeta(V9HistoryContextProvider::FormatVersionKey, u"3"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::SchemaVersionKey, u"9"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::GroupIdKey, group));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::HistoryIdKey, u"history-1"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::BaselineIdKey, u"baseline-1"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, u"v9_active"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey, activeOrigins.join(u'\n')));
         QVERIFY(db.setMeta(V9HistoryContextProvider::ClosedV8OriginsKey, u"v8-old"_s));
     }
 
@@ -3450,6 +3492,311 @@ private slots:
         QCOMPARE(changeLogSnapshot(db), logBefore);
         QCOMPARE(fieldClockSnapshot(db), clocksBefore);
         QCOMPARE(store.get(u"student"_s, local.rowId).value(u"surname"_s).toString(), u"Lokal"_s);
+    }
+
+    void v9SyncWorkerTwoDeviceRoundTrip()
+    {
+        Database a, b;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-1.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-1.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b);
+        const QStringList active { a.deviceId(), b.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        const auto first = wa.sync();
+        QVERIFY2(first.status == V9SyncWorker::Status::Ok, qPrintable(first.error));
+        QCOMPARE(first.uploadedBatches, 1);
+        QCOMPARE(first.remoteFiles, 0);
+        QCOMPARE(remote.files.size(), 1);
+
+        const auto second = wb.sync();
+        QVERIFY2(second.status == V9SyncWorker::Status::Ok, qPrintable(second.error));
+        QCOMPARE(second.remoteFiles, 1);
+        QCOMPARE(second.receivedPackets, 1);
+        QCOMPARE(second.appliedChanges, 1);
+        QCOMPARE(second.uploadedBatches, 0);
+        QCOMPARE(sb.get(u"student"_s, id).value(u"surname"_s).toString(), u"Muster"_s);
+        QCOMPARE(sb.changesOf(a.deviceId(), 0).size(), 1);
+        QCOMPARE(changeHistory(a), changeHistory(b));
+        QCOMPARE(fieldClockTimes(b, u"student"_s, id), fieldClockTimes(a, u"student"_s, id));
+    }
+
+    void v9SyncWorkerTwoDeviceChangesConverge()
+    {
+        Database a, b;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-2.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-2.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b);
+        const QStringList active { a.deviceId(), b.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(sa.update(u"student"_s, id, { { u"phone"_s, u"111"_s } }));
+        QVERIFY(sb.update(u"student"_s, id, { { u"email"_s, u"b@example.invalid"_s } }));
+
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+
+        QCOMPARE(sa.get(u"student"_s, id), sb.get(u"student"_s, id));
+        QCOMPARE(sa.get(u"student"_s, id).value(u"phone"_s).toString(), u"111"_s);
+        QCOMPARE(sa.get(u"student"_s, id).value(u"email"_s).toString(), u"b@example.invalid"_s);
+        QCOMPARE(changeHistory(a), changeHistory(b));
+        QCOMPARE(fieldClockTimes(a, u"student"_s, id), fieldClockTimes(b, u"student"_s, id));
+    }
+
+    void v9SyncWorkerThreeDevicesConverge()
+    {
+        Database a, b, c;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-3.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-3.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(c, file(u"v9-sync-c-3.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b), sc(&c);
+        const QStringList active { a.deviceId(), b.deviceId(), c.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        writeV9GroupContext(c, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+        V9SyncWorker wc(&sc, &remote, key, v9PayloadContext());
+
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wc.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(sa.update(u"student"_s, id, { { u"phone"_s, u"111"_s } }));
+        QVERIFY(sb.update(u"student"_s, id, { { u"email"_s, u"b@example.invalid"_s } }));
+        QVERIFY(sc.update(u"student"_s, id, { { u"notes"_s, u"note-c"_s } }));
+
+        // A -> B -> C -> A -> C -> B
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wc.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wc.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+
+        const QVariantMap expected = sa.get(u"student"_s, id);
+        QCOMPARE(sa.get(u"student"_s, id), expected);
+        QCOMPARE(sb.get(u"student"_s, id), expected);
+        QCOMPARE(sc.get(u"student"_s, id), expected);
+        QCOMPARE(expected.value(u"phone"_s).toString(), u"111"_s);
+        QCOMPARE(expected.value(u"email"_s).toString(), u"b@example.invalid"_s);
+        QCOMPARE(expected.value(u"notes"_s).toString(), u"note-c"_s);
+        QCOMPARE(changeHistory(a), changeHistory(b));
+        QCOMPARE(changeHistory(a), changeHistory(c));
+        QCOMPARE(fieldClockTimes(a, u"student"_s, id), fieldClockTimes(b, u"student"_s, id));
+        QCOMPARE(fieldClockTimes(a, u"student"_s, id), fieldClockTimes(c, u"student"_s, id));
+    }
+
+    void v9SyncWorkerRepeatedSyncCreatesNoNewFiles()
+    {
+        Database a, b;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-4.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-4.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b);
+        const QStringList active { a.deviceId(), b.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        const int filesAfterFirst = remote.files.size();
+        QCOMPARE(filesAfterFirst, 1);
+
+        V9SyncWorker freshA(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker freshB(&sb, &remote, key, v9PayloadContext());
+        const auto aAgain = freshA.sync();
+        const auto bAgain = freshB.sync();
+        QVERIFY2(aAgain.status == V9SyncWorker::Status::Ok, qPrintable(aAgain.error));
+        QVERIFY2(bAgain.status == V9SyncWorker::Status::Ok, qPrintable(bAgain.error));
+        QCOMPARE(aAgain.uploadedBatches, 0);
+        QCOMPARE(bAgain.uploadedBatches, 0);
+        QCOMPARE(remote.files.size(), filesAfterFirst);
+        QCOMPARE(sa.get(u"student"_s, id), sb.get(u"student"_s, id));
+    }
+
+    void v9SyncWorkerRelaysForeignActiveOrigin()
+    {
+        Database a, b, c;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-5.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-5.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(c, file(u"v9-sync-c-5.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b), sc(&c);
+        const QStringList active { a.deviceId(), b.deviceId(), c.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        writeV9GroupContext(c, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+        V9SyncWorker wc(&sc, &remote, key, v9PayloadContext());
+
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QCOMPARE(sb.applyRemote(sa.changesOf(a.deviceId(), 0)), 1);
+        const auto relayed = wb.sync();
+        QVERIFY2(relayed.status == V9SyncWorker::Status::Ok, qPrintable(relayed.error));
+        QCOMPARE(relayed.uploadedBatches, 1);
+        QCOMPARE(remote.files.size(), 1);
+        QVERIFY(remote.files.firstKey().contains(u"/changes/"_s + a.deviceId() + u'/'));
+        QCOMPARE(wc.sync().status, V9SyncWorker::Status::Ok);
+        QCOMPARE(sc.changesOf(a.deviceId(), 0).size(), 1);
+        QCOMPARE(sc.get(u"student"_s, id).value(u"surname"_s).toString(), u"Muster"_s);
+        QVERIFY(sc.changesOf(b.deviceId(), 0).isEmpty());
+    }
+
+    void v9SyncWorkerRejectsSameSeqConflictBeforeUpload()
+    {
+        Database a, b;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-6.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-6.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b);
+        const QStringList active { a.deviceId(), b.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+        const QString row = u"row-sync-conflict"_s;
+        Change x = v9GateChange(a.deviceId(), 7, 9, row);
+        x.fields = { { u"surname"_s, u"X"_s } };
+        Change y = x;
+        y.fields = { { u"surname"_s, u"Y"_s } };
+        QCOMPARE(sa.applyRemote({ x }), 1);
+        QCOMPARE(sb.applyRemote({ y }), 1);
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QCOMPARE(remote.files.size(), 1);
+        const auto conflict = wb.sync();
+        QVERIFY(conflict.status == V9SyncWorker::Status::Conflict);
+        QVERIFY(conflict.reason == V9SyncWorker::Reason::Conflict);
+        QCOMPARE(conflict.uploadedBatches, 0);
+        QCOMPARE(remote.files.size(), 1);
+        QCOMPARE(sb.get(u"student"_s, row).value(u"surname"_s).toString(), u"Y"_s);
+        QCOMPARE(sb.changesOf(a.deviceId(), 0).size(), 1);
+    }
+
+    void v9SyncWorkerHandlesLateVisibilityAndRetryErrors()
+    {
+        Database a, b;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-7.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-7.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b);
+        const QStringList active { a.deviceId(), b.deviceId() };
+        writeV9GroupContext(a, active);
+        writeV9GroupContext(b, active);
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        V9SyncWorker wb(&sb, &remote, key, v9PayloadContext());
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        const QString visiblePath = remote.files.firstKey();
+        remote.hidden.insert(visiblePath);
+        const auto hidden = wb.sync();
+        QVERIFY2(hidden.status == V9SyncWorker::Status::Ok, qPrintable(hidden.error));
+        QCOMPARE(hidden.remoteFiles, 0);
+        QVERIFY(sb.get(u"student"_s, id).isEmpty());
+        remote.hidden.clear();
+        const auto late = wb.sync();
+        QVERIFY2(late.status == V9SyncWorker::Status::Ok, qPrintable(late.error));
+        QCOMPARE(late.remoteFiles, 1);
+        QCOMPARE(sb.get(u"student"_s, id).value(u"surname"_s).toString(), u"Muster"_s);
+
+        QVERIFY(sa.update(u"student"_s, id, { { u"phone"_s, u"111"_s } }));
+        remote.failWrites = true;
+        const auto failedUpload = wa.sync();
+        QVERIFY(failedUpload.status == V9SyncWorker::Status::Error);
+        QVERIFY(failedUpload.reason == V9SyncWorker::Reason::UploadFailed);
+        remote.failWrites = false;
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QVERIFY(wb.sync().status == V9SyncWorker::Status::Ok);
+        QCOMPARE(sb.get(u"student"_s, id).value(u"phone"_s).toString(), u"111"_s);
+
+        remote.failReads = true;
+        const auto failedRead = wb.sync();
+        QVERIFY(failedRead.status == V9SyncWorker::Status::Error);
+        QVERIFY(failedRead.reason == V9SyncWorker::Reason::ReceiveFailed);
+        remote.failReads = false;
+        QCOMPARE(wb.sync().status, V9SyncWorker::Status::Ok);
+    }
+
+    void v9SyncWorkerRejectsClosedOriginAndForeignGroup()
+    {
+        QString error;
+        MemoryFolder remote;
+        const QByteArray key(32, char(0x42));
+
+        // A closed V8 origin with historical log rows must stop the V9 worker.
+        Database closedDb;
+        QVERIFY2(DatabaseTestAccess::openV9(closedDb, file(u"v9-sync-closed-8.db"_s), true, &error),
+                 qPrintable(error));
+        Store closedStore(&closedDb);
+        writeV9GroupContext(closedDb, { closedDb.deviceId() });
+        V9SyncWorker closedWorker(&closedStore, &remote, key, v9PayloadContext());
+        Change closed = v9GateChange(u"v8-old"_s, 1, 9, u"row-closed"_s);
+        QCOMPARE(closedStore.applyRemote({ closed }), 1);
+        const auto rejectedOrigin = closedWorker.sync();
+        QVERIFY(rejectedOrigin.status == V9SyncWorker::Status::Rejected);
+        QVERIFY(rejectedOrigin.reason == V9SyncWorker::Reason::UnexpectedOrigin);
+        QVERIFY(remote.files.isEmpty());
+
+        // A legitimate E1 change for the foreign-group check.
+        Database a;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"v9-sync-a-8.db"_s), true, &error), qPrintable(error));
+        Store sa(&a);
+        writeV9GroupContext(a, { a.deviceId() });
+        V9SyncWorker wa(&sa, &remote, key, v9PayloadContext());
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(wa.sync().status == V9SyncWorker::Status::Ok);
+        QCOMPARE(remote.files.size(), 1);
+
+        Database b;
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"v9-sync-b-8.db"_s), true, &error), qPrintable(error));
+        Store sb(&b);
+        writeV9GroupContext(b, { b.deviceId() }, u"group-e2"_s);
+        V9BatchTransportPayload::ExpectedContext foreign = v9PayloadContext();
+        foreign.groupId = u"group-e2"_s;
+        V9SyncWorker wb(&sb, &remote, key, foreign);
+        const auto rejectedGroup = wb.sync();
+        QVERIFY(rejectedGroup.status == V9SyncWorker::Status::Rejected);
+        QVERIFY(rejectedGroup.reason == V9SyncWorker::Reason::ContextMismatch);
+        QCOMPARE(rejectedGroup.uploadedBatches, 0);
+        QVERIFY(sb.get(u"student"_s, id).isEmpty());
     }
 
     void v9MigrationWithoutApprovalLeavesFileUntouched()

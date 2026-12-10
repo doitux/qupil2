@@ -68,6 +68,8 @@ qt_add_library(qupilcore STATIC
     src/core/V9BatchTransportPayload.cpp
     src/core/V9BatchFileAdapter.h
     src/core/V9BatchFileAdapter.cpp
+    src/core/V9SyncWorker.h
+    src/core/V9SyncWorker.cpp
     src/core/Cutover.h
     src/core/Cutover.cpp
     src/core/CutoverManifestStore.h
