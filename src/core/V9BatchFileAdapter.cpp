@@ -319,6 +319,7 @@ V9BatchFileAdapter::ReceiveResult V9BatchFileAdapter::receiveAll()
             }
 
             entries.append(Entry { path, opened.packet, opened.contentHash });
+            result.verifiedContentHashes.append(opened.contentHash);
             result.files++;
         }
     }

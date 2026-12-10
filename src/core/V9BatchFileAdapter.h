@@ -69,6 +69,8 @@ public:
         int files = 0;
         int packetsAccepted = 0;
         int changesApplied = 0;
+        //! Verified canonical batch hashes of all visible files (read-only for uploaders).
+        QList<QByteArray> verifiedContentHashes;
     };
 
     V9BatchFileAdapter(RemoteFolder *remote, Store *store, QByteArray groupKey,
