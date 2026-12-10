@@ -2187,8 +2187,16 @@ void UiTest::addCases()
     // Metronome: start and stop
     {
         Case &c = add(u"metronome"_s, u"start and stop the metronome"_s);
-        // Without a sound output (some test machines) the metronome cannot start and says so
-        c.steps << tab(u"Schüler"_s) << tab(u"Metronom"_s) << see(u"^Im Takt tippen$"_s) << tap(u"^Start$"_s)
+        // The functional check needs the audio stream, not audible clicks in the test room.
+        // The background metronome phase stays unmuted and keeps testing real playback.
+        c.steps << act(u"silence the metronome for the automated test"_s, [this] {
+                       if (m_metronome)
+                           m_metronome->setProperty("muted", true);
+                   })
+                << check(u"the metronome is silent for the automated test"_s, [this] {
+                       return m_metronome && m_metronome->property("muted").toBool();
+                   })
+                << tab(u"Schüler"_s) << tab(u"Metronom"_s) << see(u"^Im Takt tippen$"_s) << tap(u"^Start$"_s)
                 << check(u"running, or a message that there is no sound output"_s, [this] {
                        return m_metronome && (m_metronome->property("running").toBool()
                                               || !m_metronome->property("error").toString().isEmpty());
@@ -2213,7 +2221,11 @@ void UiTest::addCases()
                        return !m_metronome || !m_metronome->property("running").toBool() || qupilPlaybackAudioSessionSet();
                    })
 #endif
-                << tap(u"^(Stopp|Start)$"_s, u"tap Stopp (or Start again)"_s);
+                << tap(u"^(Stopp|Start)$"_s, u"tap Stopp (or Start again)"_s)
+                << act(u"turn the metronome sound back on after the test"_s, [this] {
+                       if (m_metronome)
+                           m_metronome->setProperty("muted", false);
+                   });
     }
     // Appearance: dark and back to light
     {

@@ -42,6 +42,8 @@ class Metronome : public QObject
     Q_PROPERTY(double toneFrequency READ toneFrequency NOTIFY toneChanged FINAL)
     Q_PROPERTY(bool tonePlaying READ tonePlaying NOTIFY tonePlayingChanged FINAL)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged FINAL)
+    //! Test-only silence: keeps timing and beats, but writes zero samples.
+    Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged FINAL)
 
 public:
     static constexpr int MinBpm = 40;
@@ -65,6 +67,8 @@ public:
     double toneFrequency() const;
     bool tonePlaying() const { return m_tonePlaying; }
     QString error() const { return m_error; }
+    bool muted() const { return m_muted; }
+    void setMuted(bool muted);
 
     Q_INVOKABLE void start();
     Q_INVOKABLE void stop();
@@ -82,6 +86,7 @@ signals:
     void toneChanged();
     void tonePlayingChanged();
     void errorChanged();
+    void mutedChanged();
 
 private:
     bool ensureAudio();
@@ -105,5 +110,6 @@ private:
     QString m_toneNote = QStringLiteral("A");
     int m_pitch = 443;
     bool m_tonePlaying = false;
+    bool m_muted = false;
     QString m_error;
 };

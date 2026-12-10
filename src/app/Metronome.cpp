@@ -230,6 +230,14 @@ void Metronome::setPitch(int pitch)
     emit toneChanged();
 }
 
+void Metronome::setMuted(bool muted)
+{
+    if (muted == m_muted)
+        return;
+    m_muted = muted;
+    emit mutedChanged();
+}
+
 double Metronome::toneFrequency() const
 {
     // B♭ is a semitone above A, B (German "H") a whole tone

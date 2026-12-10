@@ -96,6 +96,33 @@ private slots:
         for (qsizetype n = 1; n < starts.size(); ++n)
             QCOMPARE(starts[n] - starts[n - 1], qint64(48000));
     }
+
+    void mutedKeepsTimingButIsSilent()
+    {
+        ClickGenerator g(format(48000));
+        g.bpm.store(60);
+        g.beatsPerBar.store(4);
+        g.muted.store(true);
+        g.restartClicks();
+
+        QByteArray silent(48000 * 2, Qt::Uninitialized);
+        QCOMPARE(g.read(silent.data(), silent.size()), qint64(silent.size()));
+        const auto *quiet = reinterpret_cast<const qint16 *>(silent.constData());
+        for (qsizetype i = 0; i < silent.size() / 2; ++i)
+            QCOMPARE(quiet[i], qint16(0));
+        // Timing and the beat counter continue while the samples are silent.
+        QCOMPARE(g.beatAt(48000), qint64(1));
+
+        g.muted.store(false);
+        QByteArray audible(48000 * 2, Qt::Uninitialized);
+        QCOMPARE(g.read(audible.data(), audible.size()), qint64(audible.size()));
+        const auto *sound = reinterpret_cast<const qint16 *>(audible.constData());
+        bool heard = false;
+        for (qsizetype i = 0; i < audible.size() / 2; ++i)
+            heard = heard || sound[i] != 0;
+        QVERIFY(heard);
+        QCOMPARE(g.beatAt(96000), qint64(2));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestMetronome)

@@ -15,6 +15,7 @@
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QSqlRecord>
+#include <QStandardPaths>
 #include <QMap>
 #include <QMutex>
 #include <QProcess>
@@ -139,6 +140,14 @@ public:
 
     static qint64 writeLimit() { return V8MigrationArchive::s_writeLimit; }
     static void setWriteLimit(qint64 limit) { V8MigrationArchive::s_writeLimit = limit; }
+    static void setRestoreOpenedHook(std::function<void(const QString &)> hook)
+    {
+        V8MigrationArchive::s_restoreOpenedHook = std::move(hook);
+    }
+    static void removeRestoreTargetFile(const QString &path)
+    {
+        V8MigrationArchive::removeRestoreTargetFile(path);
+    }
 };
 } // namespace Qupil
 
@@ -804,6 +813,9 @@ class TestCore : public QObject
         stream >> length;
         return stream.status() == QDataStream::Ok ? length : 0;
     }
+
+public:
+    TestCore() { QStandardPaths::setTestModeEnabled(true); }
 
 private slots:
     void ids()
@@ -1606,6 +1618,8 @@ private slots:
         QVERIFY(created.header.blockCount >= 3);
         QVERIFY(created.header.createdUtc.isValid());
         QCOMPARE(created.header.archiveId.size(), V8MigrationArchive::ArchiveIdSize);
+        QVERIFY(created.archiveVerified);
+        QVERIFY(created.restoreVerified);
         QVERIFY(!QFileInfo(created.archivePath).fileName().contains(device));
 
         const QRegularExpression namePattern(
@@ -1625,10 +1639,14 @@ private slots:
         QCOMPARE(checked.header.originalLength, created.header.originalLength);
         QCOMPARE(checked.header.sha256, created.header.sha256);
         QCOMPARE(checked.archiveLength, QFileInfo(created.archivePath).size());
+        QVERIFY(checked.archiveVerified);
+        QVERIFY(!checked.restoreVerified);
 
         const QString restored = QDir(dir).filePath(u"restored.db"_s);
         const V8MigrationArchive::Result restoredResult = V8MigrationArchive::restore(created.archivePath, key, restored);
         QVERIFY2(restoredResult.ok, qPrintable(restoredResult.error));
+        QVERIFY(restoredResult.archiveVerified);
+        QVERIFY(restoredResult.restoreVerified);
         QCOMPARE(restoredResult.restoredPath, restored);
         QCOMPARE(QFileInfo(restored).size(), qint64(created.header.originalLength));
         QCOMPARE(QCryptographicHash::hash(contents(restored), QCryptographicHash::Sha256),
@@ -2181,6 +2199,104 @@ private slots:
         QVERIFY(!QFileInfo::exists(target + u"-wal"_s));
         QVERIFY(!QFileInfo::exists(target + u"-shm"_s));
         QVERIFY(!QFileInfo::exists(target + u"-journal"_s));
+    }
+
+    void v8ArchiveRestoreTargetIsPrivateAndLeavesSidecars()
+    {
+        const QString dir = file(u"v8-archive-restore-protection"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('P');
+        Database db;
+        QVERIFY(db.open(QDir(dir).filePath(u"live.db"_s)));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Privat"_s } }).isEmpty());
+        const V8MigrationArchive::Result created = V8MigrationArchive::create(db, dir, key);
+        QVERIFY2(created.ok, qPrintable(created.error));
+
+        const QString target = QDir(dir).filePath(u"private-target.db"_s);
+        bool hookCalled = false;
+        QFileDevice::Permissions openedPermissions;
+        V8MigrationArchiveTestAccess::setRestoreOpenedHook([&](const QString &path) {
+            hookCalled = true;
+            openedPermissions = QFile::permissions(path);
+        });
+        const V8MigrationArchive::Result restored = V8MigrationArchive::restore(created.archivePath, key, target);
+        V8MigrationArchiveTestAccess::setRestoreOpenedHook({});
+        QVERIFY2(restored.ok, qPrintable(restored.error));
+        QVERIFY2(hookCalled, "the restore target was opened before the test hook ran");
+#ifndef Q_OS_WIN
+        const auto privateMask = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                                 | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY((openedPermissions & privateMask) == QFileDevice::Permissions());
+#endif
+
+        // A sidecar created after the target was opened belongs to someone else;
+        // aborting the restore must not delete it.
+        const QByteArray original = contents(created.archivePath);
+        const int dataOffset = V8MigrationArchiveTestAccess::dataOffset(original);
+        QVERIFY(dataOffset > 12);
+        QByteArray tampered = original;
+        tampered[dataOffset + 5] = char(tampered.at(dataOffset + 5) ^ 0x01);
+        const QString tamperedPath = QDir(dir).filePath(u"tampered-sidecar.qv8a"_s);
+        QVERIFY(writeNewFile(tamperedPath, tampered));
+
+        const QString sidecarTarget = QDir(dir).filePath(u"sidecar-abort.db"_s);
+        const QString sidecar = sidecarTarget + u"-wal"_s;
+        hookCalled = false;
+        V8MigrationArchiveTestAccess::setRestoreOpenedHook([&](const QString &path) {
+            hookCalled = true;
+            QVERIFY(writeNewFile(path + u"-wal"_s, QByteArrayLiteral("foreign wal")));
+        });
+        const V8MigrationArchive::Result aborted = V8MigrationArchive::restore(tamperedPath, key, sidecarTarget);
+        V8MigrationArchiveTestAccess::setRestoreOpenedHook({});
+        QVERIFY(!aborted.ok);
+        QVERIFY(hookCalled);
+        QVERIFY(!QFileInfo::exists(sidecarTarget));
+        QCOMPARE(contents(sidecar), QByteArrayLiteral("foreign wal"));
+    }
+
+    void v8ArchiveUsesPrivateWorkDirectory()
+    {
+        const QString dir = file(u"v8-archive-private-work"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QByteArray key = archiveKey('R');
+        Database db;
+        QVERIFY(db.open(QDir(dir).filePath(u"live.db"_s)));
+        Store store(&db);
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Privatbereich"_s } }).isEmpty());
+
+        const QString privateRoot = QDir(dir).filePath(u"private-root"_s);
+        QVERIFY(QDir().mkpath(privateRoot));
+        QVERIFY(writeNewFile(QDir(privateRoot).filePath(u"keep.txt"_s), QByteArrayLiteral("keep")));
+        V8MigrationArchive::CreateOptions options;
+        options.privateDirectory = privateRoot;
+        const QString archiveDir = QDir(dir).filePath(u"archives-ok"_s);
+        QVERIFY(QDir().mkpath(archiveDir));
+        const V8MigrationArchive::Result created = V8MigrationArchive::create(db, archiveDir, key, options);
+        QVERIFY2(created.ok, qPrintable(created.error));
+        QCOMPARE(contents(QDir(privateRoot).filePath(u"keep.txt"_s)), QByteArrayLiteral("keep"));
+        QCOMPARE(QDir(privateRoot).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList { u"keep.txt"_s });
+
+        // If the private work directory cannot be used, creation fails instead of
+        // silently falling back to the system temporary directory.
+        const QString blocked = QDir(dir).filePath(u"private-blocked"_s);
+        QVERIFY(QDir().mkpath(blocked));
+        const QFile::Permissions oldPermissions = QFile::permissions(blocked);
+        QVERIFY(QFile::setPermissions(blocked, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        if (!QFileInfo(blocked).isWritable()) {
+            V8MigrationArchive::CreateOptions blockedOptions;
+            blockedOptions.privateDirectory = blocked;
+            const QString blockedArchives = QDir(dir).filePath(u"archives-blocked"_s);
+            QVERIFY(QDir().mkpath(blockedArchives));
+            const V8MigrationArchive::Result refused = V8MigrationArchive::create(
+                db, blockedArchives, key, blockedOptions);
+            QVERIFY(!refused.ok);
+            QVERIFY(refused.reason == V8MigrationArchive::Reason::TempDirectoryFailed
+                    || refused.reason == V8MigrationArchive::Reason::WriteFailed);
+            QCOMPARE(QDir(blockedArchives).entryList({ u"*.qv8a"_s }, QDir::Files).size(), 0);
+        }
+        QFile::setPermissions(blocked, oldPermissions);
     }
 
     static QByteArray originalPrefix(quint32 sealedLength)

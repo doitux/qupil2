@@ -289,6 +289,12 @@ bool verifySqlite(const QString &path, const V8MigrationArchive::Header &header,
 } // namespace
 
 qint64 V8MigrationArchive::s_writeLimit = -1;
+std::function<void(const QString &)> V8MigrationArchive::s_restoreOpenedHook;
+
+void V8MigrationArchive::removeRestoreTargetFile(const QString &path)
+{
+    QFile::remove(path);
+}
 
 bool V8MigrationArchive::writeExact(QFile &file, const QByteArray &data, QString *error, Reason *reason)
 {

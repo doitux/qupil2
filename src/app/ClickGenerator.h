@@ -22,6 +22,7 @@ public:
     std::atomic<int> bpm { 80 };
     std::atomic<int> beatsPerBar { 4 };
     std::atomic<bool> clicking { false };
+    std::atomic<bool> muted { false };         // test mode: keep timing, emit silence
     std::atomic<double> toneFrequency { 0 };   // 0 = off
 
     //! Clicks start with the next rendered sample

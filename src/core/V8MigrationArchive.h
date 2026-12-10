@@ -6,6 +6,8 @@
 #include <QDateTime>
 #include <QString>
 
+#include <functional>
+
 class QFile;
 
 namespace Qupil {
@@ -104,6 +106,8 @@ public:
         QByteArray archiveId;
         //! Invalid: the current UTC time. Pinned times are for tests and controlled tools.
         QDateTime createdUtc;
+        //! Empty: QStandardPaths::AppDataLocation. The private work directory lives here.
+        QString privateDirectory;
     };
 
     struct Result
@@ -115,6 +119,10 @@ public:
         QString restoredPath;
         Header header;
         qint64 archiveLength = 0;
+        //! Header and every block authenticated, including the total checksum.
+        bool archiveVerified = false;
+        //! An actual restore into a new SQLite file passed the read-only checks.
+        bool restoreVerified = false;
     };
 
     //! Creates a new archive in \a directory. Never replaces an existing file.
@@ -149,9 +157,13 @@ private:
     static QByteArray blockHash(const QByteArray &plainHeader);
     static bool expectedArchiveLength(const Header &header, qint64 plainHeaderSize, quint64 *length,
                                       QString *error, Reason *reason);
+    //! Removes only the target file, never a sidecar that may belong to someone else.
+    static void removeRestoreTargetFile(const QString &path);
 
     //! Test-only write limit; -1 disables it. Production callers never set it.
     static qint64 s_writeLimit;
+    //! Test-only hook after a restore target was created; empty in production.
+    static std::function<void(const QString &)> s_restoreOpenedHook;
 };
 
 } // namespace Qupil
