@@ -42,6 +42,7 @@
 #include "Mdns.h"
 #include "Store.h"
 #include "TakeOver.h"
+#include "V9HistoryContextProvider.h"
 #include "V9HistoryGate.h"
 #include "Wav.h"
 #include "WifiSession.h"
@@ -389,6 +390,27 @@ class TestCore : public QObject
         QVERIFY2(!result.accepted, "gate accepted an invalid packet");
         QVERIFY2(result.reason == reason, qPrintable(result.error));
         QVERIFY2(!result.error.isEmpty(), "gate rejected without a diagnostic");
+    }
+
+    static void writeV9HistoryContext(Database &db, const QString &state = u"v9_active"_s)
+    {
+        QVERIFY(db.setMeta(V9HistoryContextProvider::FormatVersionKey, u"3"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::SchemaVersionKey, u"9"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::GroupIdKey, u"group-e1"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::HistoryIdKey, u"history-1"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::BaselineIdKey, u"baseline-1"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, state));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey,
+                           QStringList { db.deviceId(), u"active-b"_s }.join(u'\n')));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ClosedV8OriginsKey, u"v8-old"_s));
+    }
+
+    static void requireContextRejection(const V9HistoryContextProvider::Result &result,
+                                        V9HistoryContextProvider::Reason reason)
+    {
+        QVERIFY2(!result.loaded, "context provider loaded an invalid context");
+        QVERIFY2(result.reason == reason, qPrintable(result.error));
+        QVERIFY2(!result.error.isEmpty(), "context provider rejected without a diagnostic");
     }
 
 private slots:
@@ -2228,6 +2250,286 @@ private slots:
         QCOMPARE(decoded->size(), 1);
         QCOMPARE(decoded->first().schema, Change::SchemaUnknown);
         QCOMPARE(sb.applyRemote(*decoded), 0);
+    }
+
+    void v9HistoryContextProviderLoadsAndFeedsGate()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-context-valid.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+
+        writeV9HistoryContext(db);
+        const V9HistoryContextProvider::Result loaded = V9HistoryContextProvider::read(db);
+        QVERIFY2(loaded.loaded, qPrintable(loaded.error));
+        QCOMPARE(loaded.context.formatVersion, V9HistoryGate::FormatVersion);
+        QCOMPARE(loaded.context.schemaVersion, V9HistoryGate::SchemaVersion);
+        QCOMPARE(loaded.context.groupId, u"group-e1"_s);
+        QCOMPARE(loaded.context.historyId, u"history-1"_s);
+        QCOMPARE(loaded.context.baselineId, u"baseline-1"_s);
+        QVERIFY(loaded.context.state == V9HistoryGate::State::V9Active);
+        QVERIFY(loaded.context.activeOrigins.contains(db.deviceId()));
+        QVERIFY(loaded.context.activeOrigins.contains(u"active-b"_s));
+        QVERIFY(loaded.context.closedV8Origins.contains(u"v8-old"_s));
+
+        // Loading is read-only.
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+
+        V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+        packet.formatVersion = loaded.context.formatVersion;
+        packet.schemaVersion = loaded.context.schemaVersion;
+        packet.groupId = loaded.context.groupId;
+        packet.historyId = loaded.context.historyId;
+        packet.baselineId = loaded.context.baselineId;
+        const auto gate = V9HistoryGate::check(loaded.context, packet);
+        QVERIFY2(gate.accepted, qPrintable(gate.error));
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), 1);
+        QCOMPARE(store.changesOf(u"active-b"_s, 0).size(), 1);
+        QCOMPARE(store.get(u"student"_s, u"gate-student"_s).value(u"surname"_s).toString(), u"Muster"_s);
+    }
+
+    void v9HistoryContextProviderRejectsIncompleteOrWrongMetadata()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-context-missing.db"_s), true, &error),
+                 qPrintable(error));
+
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingFormatVersion);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::FormatVersionKey, u"3"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingSchemaVersion);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::SchemaVersionKey, u"9"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingGroupId);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::GroupIdKey, u"group-e1"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingHistoryId);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::HistoryIdKey, u"history-1"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingBaselineId);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::BaselineIdKey, u"baseline-1"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::UnknownState);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, u"v9_active"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingActiveOrigins);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey,
+                           QStringList { db.deviceId(), u"active-b"_s }.join(u'\n')));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingClosedOrigins);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ClosedV8OriginsKey, u"v8-old"_s));
+        {
+            const auto loaded = V9HistoryContextProvider::read(db);
+            QVERIFY2(loaded.loaded, qPrintable(loaded.error));
+        }
+
+        QVERIFY(db.setMeta(V9HistoryContextProvider::FormatVersionKey, u"2"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::WrongFormatVersion);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::FormatVersionKey, u"03"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::WrongFormatVersion);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::FormatVersionKey, u"3"_s));
+        QVERIFY(db.setMeta(V9HistoryContextProvider::SchemaVersionKey, u"8"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::WrongSchemaVersion);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::SchemaVersionKey, u"09"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::WrongSchemaVersion);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::SchemaVersionKey, u"9"_s));
+
+        QVERIFY(db.setMeta(u"schema_version"_s, u"8"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::InconsistentSchema);
+        QVERIFY(db.setMeta(u"schema_version"_s, u"9"_s));
+
+        QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, u"paused"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::UnknownState);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::StateKey, u"v9_active"_s));
+
+        QVERIFY(db.setMeta(V9HistoryContextProvider::GroupIdKey, u" group-e1"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::InvalidIdentifier);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::GroupIdKey, u"group-e1"_s));
+
+        Database v8;
+        QVERIFY(v8.open(file(u"v9-context-v8.db"_s)));
+        requireContextRejection(V9HistoryContextProvider::read(v8),
+                                V9HistoryContextProvider::Reason::DatabaseNotV9);
+    }
+
+    void v9HistoryContextProviderRejectsInvalidOrigins()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-context-origins.db"_s), true, &error),
+                 qPrintable(error));
+        writeV9HistoryContext(db);
+
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey, QString()));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::MissingActiveOrigins);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey, u"\n"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::InvalidOrigin);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey, db.deviceId() + u'\n'));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::InvalidOrigin);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey, u" "_s + db.deviceId()));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::InvalidOrigin);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey,
+                           db.deviceId() + u'\n' + db.deviceId()));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::DuplicateOrigin);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ActiveOriginsKey, u"active-b"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::LocalDeviceNotActive);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ClosedV8OriginsKey, u"active-b"_s));
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::OriginBothActiveAndClosed);
+
+        writeV9HistoryContext(db);
+        QVERIFY(db.setMeta(V9HistoryContextProvider::ClosedV8OriginsKey, QString()));
+        const auto emptyClosed = V9HistoryContextProvider::read(db);
+        QVERIFY2(emptyClosed.loaded, qPrintable(emptyClosed.error));
+        QVERIFY(emptyClosed.context.closedV8Origins.isEmpty());
+
+        writeV9HistoryContext(db);
+        const auto valid = V9HistoryContextProvider::read(db);
+        QVERIFY2(valid.loaded, qPrintable(valid.error));
+        QCOMPARE(valid.context.activeOrigins.size(), 2);
+    }
+
+    void v9HistoryContextProviderDoesNotActivateForeignOriginFromLog()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-context-foreign.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+
+        Change foreign = v9GateChange(u"foreign"_s, 1, 9, u"foreign-student"_s);
+        QCOMPARE(store.applyRemote({ foreign }), 1);
+        QVERIFY(store.changesOf(u"foreign"_s, 0).size() == 1);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const QVariantMap rowBefore = store.get(u"student"_s, foreign.rowId);
+
+        const auto loaded = V9HistoryContextProvider::read(db);
+        QVERIFY2(loaded.loaded, qPrintable(loaded.error));
+        QVERIFY(!loaded.context.activeOrigins.contains(u"foreign"_s));
+        QVERIFY(!loaded.context.closedV8Origins.contains(u"foreign"_s));
+
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"foreign"_s, 2) });
+        requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::InactiveOrigin);
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.get(u"student"_s, foreign.rowId), rowBefore);
+    }
+
+    void v9HistoryContextProviderRejectsCopiedActivationAfterReset()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-context-copied.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!localId.isEmpty());
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+
+        QVERIFY(db.resetDeviceId());
+        requireContextRejection(V9HistoryContextProvider::read(db),
+                                V9HistoryContextProvider::Reason::LocalDeviceNotActive);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+    }
+
+    void v9HistoryContextProviderFeedsGateRejections()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-context-gate.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        writeV9HistoryContext(db);
+        const auto loaded = V9HistoryContextProvider::read(db);
+        QVERIFY2(loaded.loaded, qPrintable(loaded.error));
+
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        const V9HistoryGate::Packet valid = v9GatePacket({ v9GateChange(u"active-b"_s, 1) });
+
+        V9HistoryGate::Packet packet = valid;
+        packet.groupId = u"group-e2"_s;
+        requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::WrongGroup);
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+
+        packet = valid;
+        packet.historyId = u"history-2"_s;
+        requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::WrongHistory);
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+
+        packet = valid;
+        packet.baselineId = u"baseline-2"_s;
+        requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::WrongBaseline);
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+
+        packet = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
+        requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::ClosedV8Origin);
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+
+        packet = v9GatePacket({ v9GateChange(u"inactive"_s, 1) });
+        requireGateRejection(loaded.context, packet, V9HistoryGate::Reason::InactiveOrigin);
+        QCOMPARE(applyThroughV9Gate(store, loaded.context, packet), -1);
+
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+
+        writeV9HistoryContext(db, u"migrating"_s);
+        const auto migrating = V9HistoryContextProvider::read(db);
+        QVERIFY2(migrating.loaded, qPrintable(migrating.error));
+        QVERIFY(migrating.context.state == V9HistoryGate::State::Migrating);
+        requireGateRejection(migrating.context, valid, V9HistoryGate::Reason::ReceiveNotAllowed);
+        QCOMPARE(applyThroughV9Gate(store, migrating.context, valid), -1);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
     }
 
     void v9MigrationWithoutApprovalLeavesFileUntouched()
