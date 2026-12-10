@@ -23,6 +23,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 
 #include "Birthday.h"
@@ -41,6 +42,7 @@
 #include "Mdns.h"
 #include "Store.h"
 #include "TakeOver.h"
+#include "V9HistoryGate.h"
 #include "Wav.h"
 #include "WifiSession.h"
 
@@ -327,6 +329,66 @@ class TestCore : public QObject
                          u"FOREIGN KEY(parent_id) REFERENCES commit_parent(id) DEFERRABLE INITIALLY DEFERRED)"_s)
                && q.exec(u"CREATE TRIGGER fail_commit %1 ON %2 BEGIN "
                          u"INSERT INTO commit_guard(parent_id) VALUES (999); END"_s.arg(event, table));
+    }
+
+    static Change v9GateChange(const QString &origin, qint64 seq, int schema = 9,
+                               const QString &row = u"gate-student"_s)
+    {
+        Change c;
+        c.origin = origin;
+        c.seq = seq;
+        c.time = HybridClock::make(1'900'000'000'000 + seq, 0);
+        c.entity = u"student"_s;
+        c.rowId = row;
+        c.fields = { { u"surname"_s, u"Muster"_s } };
+        c.schema = schema;
+        return c;
+    }
+
+    static V9HistoryGate::Context v9GateContext()
+    {
+        V9HistoryGate::Context c;
+        c.formatVersion = 3;
+        c.schemaVersion = 9;
+        c.groupId = u"group-e1"_s;
+        c.historyId = u"history-1"_s;
+        c.baselineId = u"baseline-1"_s;
+        c.state = V9HistoryGate::State::V9Active;
+        c.activeOrigins = { u"active-a"_s, u"active-b"_s };
+        c.closedV8Origins = { u"v8-old"_s };
+        return c;
+    }
+
+    static V9HistoryGate::Packet v9GatePacket(const QList<Change> &changes)
+    {
+        V9HistoryGate::Packet p;
+        p.formatVersion = 3;
+        p.schemaVersion = 9;
+        p.groupId = u"group-e1"_s;
+        p.historyId = u"history-1"_s;
+        p.baselineId = u"baseline-1"_s;
+        p.changes = changes;
+        return p;
+    }
+
+    //! Models the future integration: check first, apply only on acceptance.
+    static int applyThroughV9Gate(Store &store, const V9HistoryGate::Context &context,
+                                  const V9HistoryGate::Packet &packet)
+    {
+        const V9HistoryGate::Result result = V9HistoryGate::check(context, packet);
+        if (!result.accepted)
+            return -1;
+        return store.applyRemote(packet.changes);
+    }
+
+    static void requireGateRejection(const V9HistoryGate::Context &context,
+                                     const V9HistoryGate::Packet &packet,
+                                     V9HistoryGate::Reason reason)
+    {
+        const V9HistoryGate::Result result = V9HistoryGate::check(context, packet);
+        QVERIFY2(!result.accepted, "gate accepted an invalid packet");
+        QVERIFY2(result.reason == reason, qPrintable(result.error));
+        QVERIFY2(!result.error.isEmpty(), "gate rejected without a diagnostic");
     }
 
 private slots:
@@ -1905,6 +1967,255 @@ private slots:
         QCOMPARE(v8Changes.size(), 1);
         QCOMPARE(v8Changes.first().schema, Change::SchemaUnknown);
         QVERIFY(!hasColumn(v8, u"change_log"_s, u"schema"_s));
+    }
+
+    void v9HistoryGateAcceptsActiveChange()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-gate-active.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const V9HistoryGate::Context context = v9GateContext();
+        const Change change = v9GateChange(u"active-a"_s, 1);
+        const V9HistoryGate::Packet packet = v9GatePacket({ change });
+
+        const V9HistoryGate::Result result = V9HistoryGate::check(context, packet);
+        QVERIFY2(result.accepted, qPrintable(result.error));
+        QCOMPARE(applyThroughV9Gate(store, context, packet), 1);
+
+        const QList<Change> log = store.changesOf(u"active-a"_s, 0);
+        QCOMPARE(log.size(), 1);
+        QCOMPARE(log.first().seq, 1);
+        QCOMPARE(log.first().schema, 9);
+        QCOMPARE(store.get(u"student"_s, change.rowId).value(u"surname"_s).toString(), u"Muster"_s);
+        QCOMPARE(store.versionVector().value(u"active-a"_s), 1);
+    }
+
+    void v9HistoryGateRejectsOldFormatsBeforeAnyWrite()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-gate-old-formats.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString localId = store.create(u"student"_s, { { u"surname"_s, u"Lokal"_s } });
+        QVERIFY(!localId.isEmpty());
+        const QVariantMap rowBefore = store.get(u"student"_s, localId);
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        const V9HistoryGate::Context context = v9GateContext();
+
+        for (const int format : { 1, 2 }) {
+            V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+            packet.formatVersion = format;
+            requireGateRejection(context, packet, V9HistoryGate::Reason::WrongFormat);
+            QCOMPARE(applyThroughV9Gate(store, context, packet), -1);
+        }
+
+        QCOMPARE(store.get(u"student"_s, localId), rowBefore);
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+    }
+
+    void v9HistoryGateRejectsClosedV8Origin()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-gate-closed-origin.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const V9HistoryGate::Context context = v9GateContext();
+        const V9HistoryGate::Packet packet = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
+
+        requireGateRejection(context, packet, V9HistoryGate::Reason::ClosedV8Origin);
+        QCOMPARE(applyThroughV9Gate(store, context, packet), -1);
+        QCOMPARE(changeLogSnapshot(db), QStringList());
+        QVERIFY(store.versionVector().isEmpty());
+    }
+
+    void v9HistoryGateRejectsForeignHistoryOrBaseline()
+    {
+        const V9HistoryGate::Context context = v9GateContext();
+        const V9HistoryGate::Packet valid = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+
+        V9HistoryGate::Packet packet = valid;
+        packet.historyId = u"history-2"_s;
+        requireGateRejection(context, packet, V9HistoryGate::Reason::WrongHistory);
+
+        packet = valid;
+        packet.historyId.clear();
+        requireGateRejection(context, packet, V9HistoryGate::Reason::MissingHistory);
+
+        packet = valid;
+        packet.baselineId = u"baseline-2"_s;
+        requireGateRejection(context, packet, V9HistoryGate::Reason::WrongBaseline);
+
+        packet = valid;
+        packet.baselineId.clear();
+        requireGateRejection(context, packet, V9HistoryGate::Reason::MissingBaseline);
+    }
+
+    void v9HistoryGateRejectsForeignGroup()
+    {
+        const V9HistoryGate::Context context = v9GateContext();
+        const V9HistoryGate::Packet valid = v9GatePacket({ v9GateChange(u"active-a"_s, 1) });
+
+        V9HistoryGate::Packet packet = valid;
+        packet.groupId = u"group-e2"_s;
+        requireGateRejection(context, packet, V9HistoryGate::Reason::WrongGroup);
+
+        packet = valid;
+        packet.groupId.clear();
+        requireGateRejection(context, packet, V9HistoryGate::Reason::MissingGroup);
+    }
+
+    void v9HistoryGateRejectsMalformedPackets()
+    {
+        const V9HistoryGate::Context context = v9GateContext();
+        const Change good = v9GateChange(u"active-a"_s, 1);
+        const V9HistoryGate::Packet base = v9GatePacket({ good });
+
+        const auto withChange = [&](const std::function<void(Change &)> &change) {
+            Change copy = good;
+            change(copy);
+            return v9GatePacket({ copy });
+        };
+        const auto withContext = [&](const std::function<void(V9HistoryGate::Context &)> &change) {
+            V9HistoryGate::Context copy = context;
+            change(copy);
+            return copy;
+        };
+        const auto withPacket = [&](const std::function<void(V9HistoryGate::Packet &)> &change) {
+            V9HistoryGate::Packet copy = base;
+            change(copy);
+            return copy;
+        };
+
+        // Format and schema of the packet itself.
+        requireGateRejection(context, withPacket([](auto &p) { p.formatVersion = 0; }),
+                             V9HistoryGate::Reason::WrongFormat);
+        requireGateRejection(context, withPacket([](auto &p) { p.formatVersion = 4; }),
+                             V9HistoryGate::Reason::WrongFormat);
+        requireGateRejection(context, withPacket([](auto &p) { p.schemaVersion = 0; }),
+                             V9HistoryGate::Reason::WrongSchema);
+        requireGateRejection(context, withPacket([](auto &p) { p.schemaVersion = 8; }),
+                             V9HistoryGate::Reason::WrongSchema);
+        requireGateRejection(context, withPacket([](auto &p) { p.schemaVersion = 10; }),
+                             V9HistoryGate::Reason::WrongSchema);
+        requireGateRejection(context, withPacket([](auto &p) { p.changes.clear(); }),
+                             V9HistoryGate::Reason::EmptyPacket);
+
+        // Mandatory change fields.
+        requireGateRejection(context, withChange([](auto &c) { c.origin.clear(); }),
+                             V9HistoryGate::Reason::MissingOrigin);
+        requireGateRejection(context, withChange([](auto &c) { c.origin = u"inactive"_s; }),
+                             V9HistoryGate::Reason::InactiveOrigin);
+        requireGateRejection(context, withChange([](auto &c) { c.seq = 0; }),
+                             V9HistoryGate::Reason::InvalidSequence);
+        requireGateRejection(context, withChange([](auto &c) { c.seq = -1; }),
+                             V9HistoryGate::Reason::InvalidSequence);
+        requireGateRejection(context, withChange([](auto &c) { c.entity.clear(); }),
+                             V9HistoryGate::Reason::MissingEntity);
+        requireGateRejection(context, withChange([](auto &c) { c.rowId.clear(); }),
+                             V9HistoryGate::Reason::MissingRow);
+        requireGateRejection(context, withChange([](auto &c) { c.fields.clear(); }),
+                             V9HistoryGate::Reason::MissingFields);
+        requireGateRejection(context, withChange([](auto &c) { c.time = 0; }),
+                             V9HistoryGate::Reason::InvalidTime);
+
+        // Duplicate identity inside one packet.
+        {
+            V9HistoryGate::Packet packet = base;
+            packet.changes = { good, good };
+            requireGateRejection(context, packet, V9HistoryGate::Reason::DuplicateSequence);
+        }
+
+        // Schema origin: unknown, old, and newer than V9.
+        requireGateRejection(context, withChange([](auto &c) { c.schema = Change::SchemaUnknown; }),
+                             V9HistoryGate::Reason::MissingSchema);
+        requireGateRejection(context, withChange([](auto &c) { c.schema = 0; }),
+                             V9HistoryGate::Reason::UnsupportedSchema);
+        requireGateRejection(context, withChange([](auto &c) { c.schema = 8; }),
+                             V9HistoryGate::Reason::UnsupportedSchema);
+        requireGateRejection(context, withChange([](auto &c) { c.schema = 10; }),
+                             V9HistoryGate::Reason::NewerSchema);
+
+        // A receiving database that is not in the active V9 state.
+        for (const auto state : { V9HistoryGate::State::V8Active, V9HistoryGate::State::Migrating,
+                                  V9HistoryGate::State::Conflict, V9HistoryGate::State::Unknown }) {
+            requireGateRejection(withContext([&](auto &c) { c.state = state; }),
+                                 base, V9HistoryGate::Reason::ReceiveNotAllowed);
+        }
+
+        // Invalid local contexts fail closed.
+        requireGateRejection(withContext([](auto &c) { c.formatVersion = 2; }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.schemaVersion = 8; }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.groupId.clear(); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.historyId.clear(); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.baselineId.clear(); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.activeOrigins.clear(); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.activeOrigins.insert(u"v8-old"_s); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+    }
+
+    void v9HistoryGateRejectsBeforeLegacyCompaction()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(db, file(u"v9-gate-no-compaction.db"_s), true, &error),
+                 qPrintable(error));
+        Store store(&db);
+        const QString id = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(store.update(u"student"_s, id, { { u"phone"_s, u"0123"_s } }));
+        const QStringList logBefore = changeLogSnapshot(db);
+        const QStringList clocksBefore = fieldClockSnapshot(db);
+        const VersionVector versionsBefore = store.versionVector();
+        QCOMPARE(logBefore.size(), 2);
+
+        const V9HistoryGate::Context context = v9GateContext();
+        V9HistoryGate::Packet legacy = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
+        legacy.formatVersion = 1;
+        requireGateRejection(context, legacy, V9HistoryGate::Reason::WrongFormat);
+        QCOMPARE(applyThroughV9Gate(store, context, legacy), -1);
+
+        V9HistoryGate::Packet closed = v9GatePacket({ v9GateChange(u"v8-old"_s, 1) });
+        requireGateRejection(context, closed, V9HistoryGate::Reason::ClosedV8Origin);
+        QCOMPARE(applyThroughV9Gate(store, context, closed), -1);
+
+        QCOMPARE(changeLogSnapshot(db), logBefore);
+        QCOMPARE(fieldClockSnapshot(db), clocksBefore);
+        QCOMPARE(store.versionVector(), versionsBefore);
+        QCOMPARE(store.get(u"student"_s, id).value(u"phone"_s).toString(), u"0123"_s);
+    }
+
+    void v8SyncPathUnchangedByV9Gate()
+    {
+        Database a, b;
+        QVERIFY(a.open(file(u"v9-gate-v8-a.db"_s)) && b.open(file(u"v9-gate-v8-b.db"_s)));
+        QCOMPARE(a.schemaVersion(), 8);
+        QVERIFY(!hasColumn(a, u"change_log"_s, u"schema"_s));
+        Store sa(&a), sb(&b);
+        const QString id = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!id.isEmpty());
+        QCOMPARE(sb.applyRemote(sa.changesOf(a.deviceId(), 0)), 1);
+        QCOMPARE(sb.get(u"student"_s, id).value(u"surname"_s).toString(), u"Muster"_s);
+
+        const QList<Change> changes = sa.changesOf(a.deviceId(), 0);
+        const auto decoded = SyncFormat::decode(SyncFormat::encode(changes));
+        QVERIFY(decoded);
+        QCOMPARE(decoded->size(), 1);
+        QCOMPARE(decoded->first().schema, Change::SchemaUnknown);
+        QCOMPARE(sb.applyRemote(*decoded), 0);
     }
 
     void v9MigrationWithoutApprovalLeavesFileUntouched()

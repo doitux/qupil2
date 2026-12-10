@@ -56,6 +56,8 @@ qt_add_library(qupilcore STATIC
     src/core/Database.cpp
     src/core/Store.h
     src/core/Store.cpp
+    src/core/V9HistoryGate.h
+    src/core/V9HistoryGate.cpp
     src/core/Cutover.h
     src/core/Cutover.cpp
     src/core/CutoverManifestStore.h
