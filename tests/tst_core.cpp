@@ -348,8 +348,8 @@ class TestCore : public QObject
     static V9HistoryGate::Context v9GateContext()
     {
         V9HistoryGate::Context c;
-        c.formatVersion = 3;
-        c.schemaVersion = 9;
+        c.formatVersion = V9HistoryGate::FormatVersion;
+        c.schemaVersion = V9HistoryGate::SchemaVersion;
         c.groupId = u"group-e1"_s;
         c.historyId = u"history-1"_s;
         c.baselineId = u"baseline-1"_s;
@@ -362,8 +362,8 @@ class TestCore : public QObject
     static V9HistoryGate::Packet v9GatePacket(const QList<Change> &changes)
     {
         V9HistoryGate::Packet p;
-        p.formatVersion = 3;
-        p.schemaVersion = 9;
+        p.formatVersion = V9HistoryGate::FormatVersion;
+        p.schemaVersion = V9HistoryGate::SchemaVersion;
         p.groupId = u"group-e1"_s;
         p.historyId = u"history-1"_s;
         p.baselineId = u"baseline-1"_s;
@@ -1978,7 +1978,15 @@ private slots:
         Store store(&db);
         const V9HistoryGate::Context context = v9GateContext();
         const Change change = v9GateChange(u"active-a"_s, 1);
-        const V9HistoryGate::Packet packet = v9GatePacket({ change });
+        V9HistoryGate::Packet packet = v9GatePacket({ change });
+
+        // The gate must work on the real format-3 payload, not only on an
+        // in-memory struct assembled by the test.
+        const auto decoded = SyncFormat::decodeV3(SyncFormat::encodeV3(packet.changes));
+        QVERIFY(decoded);
+        QCOMPARE(decoded->size(), 1);
+        QCOMPARE(decoded->first().schema, 9);
+        packet.changes = *decoded;
 
         const V9HistoryGate::Result result = V9HistoryGate::check(context, packet);
         QVERIFY2(result.accepted, qPrintable(result.error));
@@ -2162,6 +2170,10 @@ private slots:
         requireGateRejection(withContext([](auto &c) { c.baselineId.clear(); }),
                              base, V9HistoryGate::Reason::InvalidContext);
         requireGateRejection(withContext([](auto &c) { c.activeOrigins.clear(); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.activeOrigins.insert(QString()); }),
+                             base, V9HistoryGate::Reason::InvalidContext);
+        requireGateRejection(withContext([](auto &c) { c.closedV8Origins.insert(QString()); }),
                              base, V9HistoryGate::Reason::InvalidContext);
         requireGateRejection(withContext([](auto &c) { c.activeOrigins.insert(u"v8-old"_s); }),
                              base, V9HistoryGate::Reason::InvalidContext);

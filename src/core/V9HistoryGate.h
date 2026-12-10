@@ -25,6 +25,10 @@ namespace Qupil {
 class V9HistoryGate
 {
 public:
+    //! The one V9 history format and schema this gate understands.
+    static constexpr int FormatVersion = 3;
+    static constexpr int SchemaVersion = 9;
+
     enum class State {
         V8Active,   //!< the productive V8 database
         Migrating,  //!< baseline creation or cutover in progress
@@ -62,8 +66,8 @@ public:
 
     struct Context
     {
-        int formatVersion = 3;
-        int schemaVersion = 9;
+        int formatVersion = FormatVersion;
+        int schemaVersion = SchemaVersion;
         QString groupId;
         QString historyId;
         QString baselineId;

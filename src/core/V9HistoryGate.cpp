@@ -14,9 +14,9 @@ V9HistoryGate::Result V9HistoryGate::check(const Context &context, const Packet 
 
     // The local context must describe one active V9 history. Anything incomplete
     // or contradictory fails closed before a packet is looked at.
-    if (context.formatVersion != 3)
+    if (context.formatVersion != FormatVersion)
         return reject(Reason::InvalidContext, u"The local V9 context does not expect format 3."_s);
-    if (context.schemaVersion != 9)
+    if (context.schemaVersion != SchemaVersion)
         return reject(Reason::InvalidContext, u"The local V9 context does not expect schema 9."_s);
     if (context.groupId.isEmpty() || context.historyId.isEmpty() || context.baselineId.isEmpty())
         return reject(Reason::InvalidContext, u"The local V9 context has a missing group, history or baseline id."_s);
