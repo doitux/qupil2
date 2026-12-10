@@ -25,6 +25,16 @@ Die alte Übergabe nennt für den 25.11.2026 den Lehrer-TestFlight-Build 61 (8af
 - `Schema::Version` bleibt 8; keine produktive V9-Aktivierung, keine echte Migration, `Qupil-Sync2` deaktiviert.
 - Der Worker verwendet direkt `WebDavFolder`; eine zusätzliche V9-WebDAV-Adapterklasse fehlt nicht.
 - Offener Aktivierungsvertrag: Aktive V9-Origins müssen nach der Migration frisch beginnen oder die alte lokale V8-`change_log` muss archiviert werden; sonst greift die strenge Prüfung (`SequenceGap`/`UnexpectedSchema`).
+- Prüfnachweis: `tst_core` 115/115, `tst_v9_webdav` 9/9, `tst_webdav_cutover` 26/26, vollständiger CTest 11/11 (1190,70 s). Die Test-vor-Implementierung-Struktur ist in Git belegt; die meisten exakten Rot-Läufe wurden nicht als Log gesichert. Ein konkreter Rotfall ist für die Datei-Origin-Prüfung dokumentiert. Details im Themendokument.
+- Reale Nextcloud-Schreibtests bleiben nach dem ETag-/CAS-Befund vom 09.12.2026 gesperrt; der letzte reale Prüfstand ist rein lesend beziehungsweise sequenziell und nicht als Parallelitätsnachweis geeignet.
+
+### Nächste Reihenfolge (verbindlich, 10.12.2026)
+
+1. **2e.3f.14 – `V8MigrationArchive`:** vollständiges verschlüsseltes V8-Migrationsarchiv je Gerät mit geprüfter Wiederherstellung. Erst danach dürfen historische Datenbestände verändert oder neu initialisiert werden.
+2. **Danach:** Initialisierung frischer aktiver V9-Origins auf einer geschützten Testkopie.
+3. **Danach:** weitere Absicherung des Aktivierungsvertrags einschließlich eines harten V8-Sync-Riegels.
+
+`V8MigrationArchive` ist geplant, aber noch nicht implementiert. Die Implementierung erfolgt erst nach einem separaten Auftrag.
 
 ## Lokale Arbeitsumgebung
 

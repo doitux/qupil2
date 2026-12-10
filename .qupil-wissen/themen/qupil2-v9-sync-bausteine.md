@@ -109,6 +109,111 @@ Testergebnisse am 10.12.2026:
 - Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1190,70 s);
   `ui_test_phone` 590,38 s, `ui_test_wide` 593,12 s.
 
+### Testnachweise je Baustein
+
+Die Zähler sind kumulativ; die vollständigen CTest-Läufe hatten zunächst 10, ab
+dem HTTP-Test 11 Einträge. Die Protokolle liegen nur als lokale, nicht versionierte Prüfprotokolle vor,
+sind nicht versioniert und wurden nicht als dauerhafte Testressource gesichert.
+Die Zuordnung folgt Commit-Zeitfenstern und der Testreihenfolge; die Logs sind
+keine signierten Commit-Artefakte.
+
+| Commit-/Phase | Baustein | Beleg |
+| --- | --- | --- |
+| `7c84f97`, `56c4dca`, `d3517bf` | History Gate | `tst_core` 75/75; CTest 10/10 (1202,44 s) |
+| `39055a1`, `9751ca3` | Context Provider | `tst_core` 81/81; CTest 10/10 (1194,95 s) |
+| `af36441`, `6419058` | Receive Service | `tst_core` 85/85; CTest 10/10 (1195,32 s) |
+| `93a162f`, `4d43be9` | Batch Envelope Codec | `tst_core` 92/92; CTest 10/10 (1205,14 s) |
+| `4193390`, `9972678` | Batch Transport Payload | `tst_core` 99/99; CTest 10/10 (1190,39 s) |
+| `1d8e990`, `d9c6928` | Batch File Adapter | `tst_core` 106/106; CTest 10/10 (1190,59 s) |
+| `c060cc2`, `5e10520` | Sync Worker | `tst_core` 114/114; CTest 10/10 (1190,23 s) |
+| `cda1507`, `1ff28ec`, `8e68ac7` | Sequenzlücke + HTTP/WebDAV | `tst_core` 115/115; `tst_v9_webdav` 9/9; `tst_webdav_cutover` 26/26; CTest 11/11 (1190,70 s) |
+
+Die Test-Commits enthalten bewusst nicht implementierte Stubs; die exakten
+Rot-Läufe der einzelnen Bausteine wurden überwiegend nicht als Log gesichert.
+Ein konkreter Rotfall ist belegt: Am 10.12.2026 um 14:27:32 akzeptierte der
+Datei-Adapter eine Datei unter einer falschen Origin; der Test
+`v9FileAdapterRejectsManipulatedFileNameAndContent` schlug fehl. Nach der
+Korrektur der Origin-Prüfung bestanden `tst-file3-…` und der vollständige
+`tst_core` um 14:28. Der Lückentest wurde zusammen mit der Korrektur eingeführt;
+gegen den alten Stand war er wegen des damals fehlenden Enums
+`Reason::SequenceGap` nicht unverändert kompilierbar.
+
+### Reale Nextcloud-Prüfung
+
+Der reale Prüfstand ist im lokalen Bericht 2e.3e und in der Architekturdatei
+dokumentiert; die Rohausgaben sind nicht versioniert.
+
+- Reale sequenzielle Schreibversuche auf einer lokalen Nextcloud 35.0.3
+  schrieben P0 (`prepared`, 337 Byte) und P1 (`committed`, 338 Byte) in
+  derselben Sekunde. Der ausgelieferte ETag blieb trotz Inhaltsänderung gleich.
+- Ursache ist die ETag-Wiederverwendung des Nextcloud-Scanners bei gleicher
+  sekundengenauer `storage_mtime`, nicht die gzip-Repräsentation.
+- `Accept-Encoding: identity` lieferte den kanonischen 34-stelligen ETag; der
+  Qt-Standard mit gzip lieferte 39 Zeichen mit `-gzip`. Der Adapter sendet
+  seither identity und lehnt unerwartete Content-Encodings sowie `-gzip`-ETags
+  fail-closed ab.
+- Sabre prüft `If-Match` und `If-None-Match` vor der Methode; die spätere
+  Schreibsperre validiert die Precondition nicht erneut. Ein atomares CAS ist
+  damit auf diesem Stack nicht belegt. Parallele reale Schreibzugriffe wurden
+  nicht getestet und bleiben gesperrt.
+- Die sequenziellen Schreibzugriffe A–D wurden nach der identity-Korrektur
+  nicht erneut ausgeführt. Es gibt keinen realen V9-Nextcloud- oder
+  V9-WLAN-Nachweis; die V9-HTTP-Tests laufen ausschließlich gegen
+  `127.0.0.1`.
+
+## Lokale, nicht versionierte Vorarbeiten (10.12.2026)
+
+Die folgenden Untersuchungen liegen nur als lokale, nicht versionierte
+Arbeitsstände vor. Sie sind synthetisch, nicht Teil des Repositories und keine
+versionierten Tests. Sie
+dürfen nicht als implementiertes oder freigegebenes Verhalten gelesen werden.
+
+- **Baseline-Drill:** Eine V8-Datenbank wurde kompaktiert, ihr Change-Log in
+  eine separate `v8_change_archive`-Tabelle kopiert, die aktive Historie geleert,
+  geschlossene Origins und ein Baseline-Hash gespeichert und eine neue
+  Geräte-Origin vergeben. Neue V9-Änderungen begannen bei Sequenz 1/Schema 9;
+  der V8-Archivbestand blieb erhalten. Zwei Geräte von derselben Baseline
+  konvergierten. Ein naives Ersetzen einer abweichenden V8-Sicherung verlor
+  deren zusätzliche Änderung; ein kontrollierter Join mit einer neuen
+  V9-Änderung erhielt sie. Ein späteres V8-`FolderSync`-Ereignis konnte den
+  V9-Wert trotz vorhandenem Gate noch überschreiben, weil `FolderSync` den
+  V9-Gate-Pfad nicht benutzt. Das belegt den fehlenden harten Sync-Riegel.
+- **FolderSync-/RemoteMax-Drill:** Zwei verschiedene V8-Payloads für dieselbe
+  `(origin, seq)` führten zu divergenten lokalen Werten; `remoteMax` und
+  Batch-Grenzen übersprangen spätere oder sparse Änderungen. Das stützt die
+  V9-Entscheidung, tatsächliche Logzeilen zu sammeln, Same-Seq vorher zu prüfen
+  und kein `remoteMax` zu verwenden.
+- **Concurrency-/Crash-Drill:** Gleichzeitige `Store::applyRemote()`-Aufrufe
+  konnten in SQLite-Busy-Fehler laufen; ein Retry war möglich. Ein harter
+  Prozessabbruch hinterließ eine WAL, die Datenbank öffnete danach mit
+  `PRAGMA integrity_check = ok`. Unterschiedliche Same-Seq-Payloads wurden
+  nicht als Konflikt erkannt; eine Seite konnte fehlschlagen, die andere
+  anwenden. Das ist ein V8-Grenzfall, kein V9-Nachweis.
+- **Archiv-/Backup-Drill:** V8-Backup, Kompaktierung und Wiederherstellung
+  ergaben logisch gleiche Tabellen; unterbrochene oder beschädigte Backups
+  wurden abgelehnt. Synthetisch, nicht versioniert.
+- **A4-Gruppenmodell:** Das lokale Python-Modell zeigte für drei Geräte in E1
+  Konvergenz, für E1/E2 eine Gruppentrennung, für `MIGRATING` eine Blockade
+  beider Transporte und für eine wiederhergestellte Sicherung keine
+  automatische Gruppenaufnahme. Es ist nur ein Modell; es gibt keine
+  C++-Implementierung und keinen Test.
+
+## Wissens- und Prüflücken
+
+- Vor der Kontextkomprimierung war der Stand 2e.3f.9–12 nicht in einer eigenen
+  Wissensdatei gesichert; die Architekturdatei enthielt nur Teilaspekte. Die
+  Rekonstruktion stützt sich auf Git, lokale Logs und Gesprächszusammenfassung.
+  Ein vollständiger Verlust einzelner Zwischenentscheidungen ist nicht
+  auszuschließen.
+- Die meisten exakten Rot-Läufe der V9-Bausteine fehlen als Log. Die
+  Test-vor-Implementierung-Struktur und Stub-Kommentare sind vorhanden, aber
+  kein vollständiger TDD-Nachweis für jeden Baustein.
+- Die Zeitmessung für 2e.3f.12 begann mit einer Näherung; 2e.3f.13 wurde exakt
+  erfasst. Nach der Komprimierung wurde die Zeiterfassung für 2e.3f.13
+  weitergeführt (Start 15:24:13, Ende 15:59:57).
+- Es fehlen reale V9-Nextcloud-, V9-WLAN-, Plattform-, Geräte-, Parallel- und
+  Langzeit-Belastungstests. Die Baseline-/A4-Erkenntnisse sind Prototypen.
+
 ## Verbleibende Grenzen
 
 - Ein gewöhnliches WebDAV-PUT ist kein atomisches Create-only. Zufällige
@@ -126,11 +231,36 @@ Testergebnisse am 10.12.2026:
   Nextcloud-/WLAN-Integration, serverseitige Unveränderlichkeit und
   Langzeit-Belastungstests fehlen weiterhin.
 
-## Nächster konkreter Schritt
+## Nächste Reihenfolge (verbindlich)
 
-**Aktive V9-Origins beim Cutover initialisieren und testen.** Dabei muss
-festgelegt und umgesetzt werden, ob nach der Migration frische aktive Origins
-vergeben werden oder die alte lokale V8-`change_log` vor der V9-Aktivierung
-archiviert wird. Der Test muss einen migrierten Bestand mit kontinuierlicher
-neuer V9-Historie, unverändertem V8-Archiv und einem Worker-Lauf ohne
-`SequenceGap` abdecken.
+Die Reihenfolge wurde am 10.12.2026 korrigiert. Vor jeder Veränderung oder
+Neuinitialisierung historischer Datenbestände muss deren vollständige
+Wiederherstellbarkeit nachgewiesen sein.
+
+1. **2e.3f.14 – V8MigrationArchive:** vollständiges verschlüsseltes
+   V8-Migrationsarchiv je Gerät mit geprüfter Wiederherstellung.
+2. **Danach:** Initialisierung frischer aktiver V9-Origins auf einer
+   geschützten Testkopie.
+3. **Danach:** weitere Absicherung des Aktivierungsvertrags einschließlich
+   eines harten V8-Sync-Riegels.
+
+### V8MigrationArchive – geplant, nicht implementiert
+
+Für Schritt 2e.3f.14 ist ein kleiner Core-Baustein `V8MigrationArchive`
+vorgesehen. Die Implementierung erfolgt erst nach einem separaten Auftrag.
+Es gibt derzeit keinen Code und keinen Test dafür.
+
+Anforderungen:
+
+- vollständige, konsistente V8-Datenbanksicherung je Gerät,
+- einschließlich WAL-Änderungen, `change_log`, `field_clock`, `origin`, `meta`,
+  Tombstones und unbekannter zurückgehaltener Änderungen,
+- Verschlüsselung und Integritätsprüfung,
+- eindeutige Archivdateien ohne Überschreiben vorhandener Sicherungen,
+- geprüfte Wiederherstellung in eine separate neue Testdatei,
+- keine automatische Wiederaufnahme einer alten Synchronisierungsidentität,
+- keine Veränderung der ursprünglichen Datenbank,
+- keine produktive Aktivierung.
+
+Die V9-Origins und der harte V8-Sync-Riegel bleiben spätere Schritte. Sie sind
+keine Alternative zum zuerst nachzuweisenden V8-Migrationsarchiv.

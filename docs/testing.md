@@ -13,6 +13,10 @@ Everything runs with invented sample data (the demo generator), never with real 
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
 
+The `v9_webdav` target is a protected test path. It does not activate
+`Qupil-Sync2`, does not migrate production data and does not change
+`Schema::Version` (8).
+
 Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`.
 
 ## The UI test (`--ui-test`)

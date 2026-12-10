@@ -60,7 +60,7 @@ Installierte ECC-Skills liegen unter `~/.config/opencode/skills/`.
 Bei Entwicklungsaufträgen die relevanten verfügbaren Skills vor der jeweiligen
 Arbeitsphase ausdrücklich über das OpenCode-Tool `skill` laden (z. B.
 `{"id": "change-impact"}`). Nur ausgewählte Skills laden, nicht alle
-installierten.
+installierten. Skills nicht erst am Abschluss laden.
 Nicht erneut laden, solange deren Anweisungen im Kontext verfügbar sind.
 
 | Aufgabe / Phase | Skill-IDs |
@@ -128,6 +128,14 @@ Historie bei jeder Anfrage.
   ist; keine großen Dateien wiederholt vollständig einlesen.
 - Vor einer Kontextkomprimierung aktuelle Aufgabe, Entscheidungen, geänderte
   Dateien, Testergebnisse, offene Punkte und Freigabegrenzen sichern.
+- Bei größeren Aufträgen neue dauerhafte Erkenntnisse und Prüfnachweise
+  bereits während der Arbeit sichern, nicht ausschließlich am Abschluss.
+- Nach einer Kontextkomprimierung die Projektanweisungen,
+  `.qupil-wissen/README.md`, `.qupil-wissen/uebergabe.md` und die relevanten
+  Themendateien erneut lesen, die Freigabegrenzen prüfen und die
+  erforderlichen ECC-Skills vor der nächsten Arbeitsphase laden.
+- Die Wissenspflege nicht ausschließlich am Ende eines Auftrags erledigen;
+  unbestätigte Zwischenergebnisse weiterhin als solche kennzeichnen.
 - Unbestätigte Zwischenergebnisse nicht als gesicherte Projekterkenntnisse
   festhalten.
 
