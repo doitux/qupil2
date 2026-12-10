@@ -19,22 +19,23 @@ Die alte Übergabe nennt für den 25.11.2026 den Lehrer-TestFlight-Build 61 (8af
 - Ein neuer Ordner ist nur logische Trennung. Produktkompatibel für die Altgeräte-Grenze ist der Widerruf der alten gerätespezifischen App-Passwörter aus Login Flow v2 und die erneute Verbindung nur der aktualisierten Geräte; das ist eine gewöhnliche Nextcloud-Selbstbedienungsfunktion ohne Zusatzkonto. Ob das für alle Zielgeräte und Wiederherstellungsfälle reicht, ist zu prüfen.
 - **Status:** keine produktive Integration; `Schema::Version = 8`, keine V9-Migration, `Qupil-Sync2` deaktiviert. Für eine produktive Integration bleibt eine Architektur-/Protokollentscheidung mit Nachweis der Sicherheitsgarantien erforderlich; der geschützte Testpfad ist davon getrennt.
 
-## V9-Sync-Teststand (10.12.2026)
+## V9-Sync- und V8-Archiv-Teststand (10.12.2026)
 
 - Der netzwerkfreie `V9SyncWorker` und der verschlüsselte Datei-/HTTP-Pfad sind im geschützten Testpfad implementiert und synthetisch geprüft. Details: [V9-Synchronisation: Bausteine, Sequenzschutz und HTTP-Teststand](themen/qupil2-v9-sync-bausteine.md).
-- `Schema::Version` bleibt 8; keine produktive V9-Aktivierung, keine echte Migration, `Qupil-Sync2` deaktiviert.
+- `V8MigrationArchive` ist als Core-Baustein implementiert und synthetisch geprüft: vollständiges verschlüsseltes V8-Archiv je Gerät, unabhängige Prüfung und Wiederherstellung in eine neue Testdatei mit unveränderter Geräteidentität. Details und Grenzen: [V8-Migrationsarchiv](themen/qupil2-v8-migrationsarchiv.md).
+- `Schema::Version` bleibt 8; keine produktive V9-Aktivierung, keine echte Migration, `Qupil-Sync2` deaktiviert. Das Archiv ist nicht produktiv verdrahtet; es gibt keine UI-, Restore- oder V9-Origin-Aktivierung.
 - Der Worker verwendet direkt `WebDavFolder`; eine zusätzliche V9-WebDAV-Adapterklasse fehlt nicht.
 - Offener Aktivierungsvertrag: Aktive V9-Origins müssen nach der Migration frisch beginnen oder die alte lokale V8-`change_log` muss archiviert werden; sonst greift die strenge Prüfung (`SequenceGap`/`UnexpectedSchema`).
-- Prüfnachweis: `tst_core` 115/115, `tst_v9_webdav` 9/9, `tst_webdav_cutover` 26/26, vollständiger CTest 11/11 (1190,70 s). Die Test-vor-Implementierung-Struktur ist in Git belegt; die meisten exakten Rot-Läufe wurden nicht als Log gesichert. Ein konkreter Rotfall ist für die Datei-Origin-Prüfung dokumentiert. Details im Themendokument.
+- Prüfnachweis: `tst_core` 123/123 (davon acht neue Archivtests), `tst_v9_webdav` 9/9, `tst_webdav_cutover` 26/26, gezielter CTest 4/4 und vollständiger CTest 11/11 (1199,56 s; `ui_test_phone` 593,32 s, `ui_test_wide` 596,93 s). Die Test-vor-Implementierung-Struktur ist in Git belegt; die meisten exakten Rot-Läufe wurden nicht als Log gesichert. Ein konkreter Rotfall ist für die Datei-Origin-Prüfung dokumentiert. Die neuen Archivtests scheiterten vor der Implementierung geschlossen am Stub. Details in den Themendokumenten.
 - Reale Nextcloud-Schreibtests bleiben nach dem ETag-/CAS-Befund vom 09.12.2026 gesperrt; der letzte reale Prüfstand ist rein lesend beziehungsweise sequenziell und nicht als Parallelitätsnachweis geeignet.
 
 ### Nächste Reihenfolge (verbindlich, 10.12.2026)
 
-1. **2e.3f.14 – `V8MigrationArchive`:** vollständiges verschlüsseltes V8-Migrationsarchiv je Gerät mit geprüfter Wiederherstellung. Erst danach dürfen historische Datenbestände verändert oder neu initialisiert werden.
-2. **Danach:** Initialisierung frischer aktiver V9-Origins auf einer geschützten Testkopie.
+1. **2e.3f.14 – `V8MigrationArchive`:** am 10.12.2026 implementiert und synthetisch geprüft. Offen bleiben unabhängige Prüfung, produktive Verdrahtung, Gerätetests und der Nachweis der Verfügbarkeit außerhalb des Geräts. Erst danach dürfen historische Datenbestände produktiv verändert oder neu initialisiert werden.
+2. **Als Nächstes:** Initialisierung frischer aktiver V9-Origins auf einer geschützten Testkopie.
 3. **Danach:** weitere Absicherung des Aktivierungsvertrags einschließlich eines harten V8-Sync-Riegels.
 
-`V8MigrationArchive` ist geplant, aber noch nicht implementiert. Die Implementierung erfolgt erst nach einem separaten Auftrag.
+Die synthetische Wiederherstellbarkeit ist belegt. Für den späteren produktiven Übergang müssen die Archive zusätzlich nachweislich außerhalb des gefährdeten Geräts verfügbar und überprüfbar sein; eine Sicherung von Gerät A ersetzt niemals die von Gerät B.
 
 ## Lokale Arbeitsumgebung
 

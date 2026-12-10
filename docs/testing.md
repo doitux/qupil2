@@ -17,6 +17,13 @@ The `v9_webdav` target is a protected test path. It does not activate
 `Qupil-Sync2`, does not migrate production data and does not change
 `Schema::Version` (8).
 
+The `core` target also covers the protected `V8MigrationArchive`: a complete
+encrypted V8 database archive with `VACUUM INTO`, block-wise
+XChaCha20-Poly1305, exclusive archive/restore files and a read-only SQLite
+check after restoring into a new test file. It does not activate a productive
+restore, does not reset the device id and does not start a sync. Details:
+`src/core/V8MigrationArchive.h` and `.qupil-wissen/themen/qupil2-v8-migrationsarchiv.md`.
+
 Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`.
 
 ## The UI test (`--ui-test`)

@@ -16,6 +16,7 @@ V9-Aktivierung, keine echte Migration und keinen aktiven `Qupil-Sync2`-Bereich.
 | `V9BatchFileAdapter` | Dateien unter `<root>/changes/<origin>/<first>_<last>_<contentHash>_<uploadId>.bin`; prüft alle sichtbaren Dateien vor der Anwendung, vergleicht Same-Seq-Inhalte und liest jeden Upload zurück. |
 | `V9ReceiveService` | Prüf-vor-Anwenden-Pfad für empfangene Pakete. |
 | `V9SyncWorker` | Lokale Voraussetzungen, Empfang vor Upload, vollständiges Sammeln der aktiven Historie, Batch-Hash-Deduplizierung, Upload fehlender Batches, typisiertes Ergebnis. |
+| `V8MigrationArchive` | Vollständiges verschlüsseltes V8-Archiv je Gerät, unabhängige Archivprüfung und geprüfte Wiederherstellung in eine neue Testdatei. Noch nicht produktiv verdrahtet. |
 
 `V9SyncWorker` nimmt einen vorhandenen `RemoteFolder *`. Der lokale HTTP-Test
 verwendet deshalb direkt `WebDavFolder`; eine zusätzliche
@@ -102,12 +103,12 @@ Geprüfte V9-Fälle:
 Testergebnisse am 10.12.2026:
 
 - `tst_v9_webdav`: 9 bestanden (7 Testfälle plus `initTestCase`/`cleanupTestCase`).
-- `tst_core`: 115 bestanden, 0 fehlgeschlagen.
+- `tst_core`: 123 bestanden, 0 fehlgeschlagen (acht neue Archivtests).
 - Gezielter CTest `core`, `cutover`, `webdav_cutover`, `v9_webdav`: 4/4 bestanden.
 - `tst_webdav_cutover`: 26 bestanden, 0 fehlgeschlagen (nach Auslagerung der
   gemeinsamen Testhilfe).
-- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1190,70 s);
-  `ui_test_phone` 590,38 s, `ui_test_wide` 593,12 s.
+- Vollständiger CTest: 11/11 bestanden, 0 fehlgeschlagen (1199,56 s);
+  `ui_test_phone` 593,32 s, `ui_test_wide` 596,93 s.
 
 ### Testnachweise je Baustein
 
@@ -127,6 +128,7 @@ keine signierten Commit-Artefakte.
 | `1d8e990`, `d9c6928` | Batch File Adapter | `tst_core` 106/106; CTest 10/10 (1190,59 s) |
 | `c060cc2`, `5e10520` | Sync Worker | `tst_core` 114/114; CTest 10/10 (1190,23 s) |
 | `cda1507`, `1ff28ec`, `8e68ac7` | Sequenzlücke + HTTP/WebDAV | `tst_core` 115/115; `tst_v9_webdav` 9/9; `tst_webdav_cutover` 26/26; CTest 11/11 (1190,70 s) |
+| `db3b2c8`, `28f4a27` | V8-Migrationsarchiv | `tst_core` 123/123; gezielter CTest 4/4; CTest 11/11 (1199,56 s) |
 
 Die Test-Commits enthalten bewusst nicht implementierte Stubs; die exakten
 Rot-Läufe der einzelnen Bausteine wurden überwiegend nicht als Log gesichert.
@@ -226,9 +228,11 @@ dürfen nicht als implementiertes oder freigegebenes Verhalten gelesen werden.
 - Empfangsprüfung und lokale Anwendung sind keine gemeinsame
   prozessübergreifende Transaktion. Eine atomare beziehungsweise serialisierte
   Konfliktsicherung bei parallelen Schreibern bleibt offen.
-- A4-Gruppenbeitritt, persistentes Migrations-Gate, geprüfte gemeinsame
-  V8-Ausgangsbasis, vollständige V8-Sicherung/Wiederherstellung, echte
-  Nextcloud-/WLAN-Integration, serverseitige Unveränderlichkeit und
+- A4-Gruppenbeitritt, persistentes Migrations-Gate und eine geprüfte
+  gemeinsame V8-Ausgangsbasis fehlen weiterhin. Die vollständige
+  V8-Sicherung/Wiederherstellung ist als Core-Baustein vorhanden, aber noch
+  nicht produktiv verdrahtet und nicht unabhängig geprüft.
+- Echte Nextcloud-/WLAN-Integration, serverseitige Unveränderlichkeit und
   Langzeit-Belastungstests fehlen weiterhin.
 
 ## Nächste Reihenfolge (verbindlich)
@@ -238,29 +242,24 @@ Neuinitialisierung historischer Datenbestände muss deren vollständige
 Wiederherstellbarkeit nachgewiesen sein.
 
 1. **2e.3f.14 – V8MigrationArchive:** vollständiges verschlüsseltes
-   V8-Migrationsarchiv je Gerät mit geprüfter Wiederherstellung.
+   V8-Migrationsarchiv je Gerät mit geprüfter Wiederherstellung. Am
+   10.12.2026 implementiert und synthetisch geprüft; produktive Verdrahtung und
+   unabhängige Prüfung stehen noch aus. Details:
+   [V8-Migrationsarchiv](qupil2-v8-migrationsarchiv.md).
 2. **Danach:** Initialisierung frischer aktiver V9-Origins auf einer
    geschützten Testkopie.
 3. **Danach:** weitere Absicherung des Aktivierungsvertrags einschließlich
    eines harten V8-Sync-Riegels.
 
-### V8MigrationArchive – geplant, nicht implementiert
+### V8MigrationArchive – implementiert, nicht produktiv
 
-Für Schritt 2e.3f.14 ist ein kleiner Core-Baustein `V8MigrationArchive`
-vorgesehen. Die Implementierung erfolgt erst nach einem separaten Auftrag.
-Es gibt derzeit keinen Code und keinen Test dafür.
-
-Anforderungen:
-
-- vollständige, konsistente V8-Datenbanksicherung je Gerät,
-- einschließlich WAL-Änderungen, `change_log`, `field_clock`, `origin`, `meta`,
-  Tombstones und unbekannter zurückgehaltener Änderungen,
-- Verschlüsselung und Integritätsprüfung,
-- eindeutige Archivdateien ohne Überschreiben vorhandener Sicherungen,
-- geprüfte Wiederherstellung in eine separate neue Testdatei,
-- keine automatische Wiederaufnahme einer alten Synchronisierungsidentität,
-- keine Veränderung der ursprünglichen Datenbank,
-- keine produktive Aktivierung.
+Der Core-Baustein ist vorhanden. Er erstellt je Gerät ein vollständiges,
+verschlüsseltes V8-Archiv, prüft es unabhängig und stellt es in eine neue
+Testdatei wieder her, ohne die Geräteidentität zu ändern. Die
+Wiederherstellbarkeit ist synthetisch nachgewiesen. Es gibt weiterhin keine
+produktive UI-/Aktivierungsintegration, keine unabhängige Prüfung, keine
+Gerätetests und keinen Nachweis der Crash-Durabilität. Das Format und die
+Grenzen stehen im Themendokument.
 
 Die V9-Origins und der harte V8-Sync-Riegel bleiben spätere Schritte. Sie sind
 keine Alternative zum zuerst nachzuweisenden V8-Migrationsarchiv.

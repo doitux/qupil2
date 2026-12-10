@@ -51,6 +51,7 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 - [Qupil 2 – Übeheft (Schüler-App und Lehrer-Seite): Stand](themen/qupil2-schueler-app.md)
 - [Qupil 2 – Stand November 2026 (Sync und Funktionen, zuletzt 05.11.2026)](themen/qupil2-stand-sync-und-funktionen.md)
 - [Qupil 2 – V9-Synchronisation: Bausteine, Sequenzschutz und HTTP-Teststand (Teststand 10.12.2026)](themen/qupil2-v9-sync-bausteine.md)
+- [Qupil 2 – V8-Migrationsarchiv: Format, Wiederherstellung und Grenzen (10.12.2026)](themen/qupil2-v8-migrationsarchiv.md)
 - [Qupil 2 – Zurücksetzen auf einem Gerät; Mac-App und iPad-App auf dem Mac (Stand 19.11.2026)](themen/qupil2-zuruecksetzen.md)
 - [Qupil – Übergabe Schüler-App „Qupil – Musik üben“ (Stand 25.11.2026, mittags)](themen/uebergabe-schueler-app.md)
 - [Qupil 2 – Ältere Kopie auf neueren Daten (Stand 03.11.2026)](themen/qupil2-aeltere-kopie.md)
