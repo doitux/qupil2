@@ -51,6 +51,9 @@ Eine Epoch gilt nur als aktiv, wenn alle aktiven Geräte sie bestätigt haben. D
 - **append-only und content-addressed** Dateien, keine überschreibbare Einzeldatei,
 - eine **erwartete aktive Gerätemenge**; fehlende Geräte blockieren die Aktivierung,
 - **dieselbe Baseline** (Daten-Hash und Versionsvektor) auf allen bestätigenden Geräten,
+- **genau einen Vorschlag je Gerät und Epoch** sowie **eine einmalige,
+  persistierte Zusage je Gerät und Übergang**; ein Gerät wechselt seinen
+  bestätigten Vorschlag nicht nachträglich,
 - fail-closed bei unvollständiger Liste, ungültiger Signatur, widersprüchlichen Epochs oder abweichender Baseline,
 - dieselbe Regel für Nextcloud und WLAN; bei Abweichung wird nicht aktiviert.
 
@@ -74,6 +77,9 @@ Ein gemeinsamer Koordinator ersetzt die bisher unabhängigen Zeitgeber und Worke
 - Zustände mindestens: `Idle`, `SyncingNextcloud`, `SyncingWifi`, `Migrating`, `EpochSwitch`, `Conflict`.
 - Alle Einstiegspunkte (`SyncController`, `WifiController`, `FolderSync`, `WifiSync`) prüfen denselben Zustand.
 - Während `Migrating`/`EpochSwitch` werden neue Syncs abgelehnt und laufende abgewartet; lokale kritische Schreibvorgänge sind blockiert.
+- Eine kritische Operation startet nur, wenn ihr Schutzstatus transaktional
+  persistiert wurde; Lease-Freigaben sind an die erzeugende Instanz gebunden,
+  und höchstens eine kritische Lease ist gleichzeitig aktiv.
 - Der Zustand ist crash-sicher; nach einem Neustart wird fortgesetzt oder fail-closed gestoppt.
 - `LegacySyncGuard` bleibt als lokale Prüfung erhalten und wird von „nur unverändertes V8“ auf „erlaubter Epoch-/Migrationszustand“ erweitert. Er wird nicht umgangen.
 
@@ -129,8 +135,18 @@ folgenden Punkte bleiben offen:
   **nicht implementiert**.
 - Die Aktivierungs- und Konfliktsicherheit ohne Nextcloud-CAS ist synthetisch
   belegt (Content-Addressing, Read-back, vollständige Gerätemenge,
-  Fail-closed-Konflikte); ein realer Nextcloud-Schreibnachweis und die
-  unabhängige Prüfung stehen aus.
+  Ein-Vorschlag-/Ein-Zusage-Regel, Fail-closed-Konflikte); ein realer
+  Nextcloud-Schreibnachweis und die unabhängige Prüfung stehen aus.
+- **Ausdrückliche Annahme:** Die erwarteten Geräte sind ehrlich und signieren
+  höchstens eine Zusage pro Epoch. Ein verändertes Gerät kann zwei Claims
+  signieren; ohne globalen Konsens kann M1 das nicht verhindern. Sichtbare
+  Doppel-Claims werden als Konflikt erkannt. Mehrere aktive Zertifikate
+  derselben Epoch müssen beim Laden verglichen werden; unterschiedlicher Inhalt
+  ist Konflikt, kein stilles Ignorieren.
+- Der Nextcloud-Bestand trägt seit M1 `store.json` und Unterordner-Marker. Ein
+  nach der Einrichtung fehlender `changes`-/`devices`-Ordner wird als
+  `Damaged` erkannt. Für Altbestände vor der Markierung wird eine frühere
+  Teil-Löschung nicht rückwirkend behauptet.
 - Die additive Übernahme der V9-Archivfelder benötigt Anpassungen an `addedFields()`/`catchUp()` und eine zusätzliche Konsistenzprüfung.
 - Die bisherigen V9-Sicherheitsregeln bleiben bis zu einer ausdrücklich geprüften Anpassung wirksam.
 - `V9OldDeviceBoundary`, `V9BaselineInitializer`, `V9SyncWorker`/Format 3/Cutover bleiben als geschützte Test-/Zukunftsbausteine erhalten. Sie sind **kein** produktiver Aktivierungsweg.

@@ -3,12 +3,13 @@
 Stand: 11.12.2026. Arbeitsbranch `feature/m1-epoch-foundation`, Basis
 `feature/entwicklung` bei `3c159ea`.
 
-Status: **M1-Grundlage implementiert und synthetisch geprüft; nicht produktiv
-aktiviert.** `Schema::Version` bleibt 8, die produktive V9-Migration bleibt
-gesperrt, `Qupil-Sync2` bleibt aus. Es gibt keinen Produktpfad, der einen Epoch
-aktiviert oder echte Nutzerdaten in einen neuen Strom schreibt.
+Status: **M1-Grundlage einschließlich Korrekturrunde implementiert und
+synthetisch geprüft; nicht produktiv aktiviert.** `Schema::Version` bleibt 8,
+die produktive V9-Migration bleibt gesperrt, `Qupil-Sync2` bleibt aus. Es gibt
+keinen Produktpfad, der einen Epoch aktiviert oder echte Nutzerdaten in einen
+neuen Strom schreibt.
 
-## 1. Was M1 jetzt bereitstellt
+## 1. Was M1 bereitstellt
 
 ### Geräteidentität und signierte Dokumente
 
@@ -19,30 +20,36 @@ aktiviert oder echte Nutzerdaten in einen neuen Strom schreibt.
   still überschrieben.
 - Signierte Dokumente sind kanonisches JSON:
   `{ "v": 1, "body": { "kind", "device", "publicKey", … }, "signature": … }`.
-  Die Signatur deckt exakt die kanonischen Bytes des Bodys. Dadurch prüfen
-  Nextcloud, WLAN und Tests dieselben Bytes.
+  Die Signatur deckt exakt die kanonischen Bytes des Bodys. Nextcloud, WLAN und
+  Tests prüfen dieselben Bytes.
 
-### Vorschlag, Bestätigung und Aktivierung
+### Vorschlag, verbindliche Zusage und Aktivierung
 
 - Ein `EpochProposal` nennt Ziel-Epoch, Vorgänger-Epoch, die vollständige
   erwartete Gerätemenge (ID + Public Key), Baseline (Daten-Hash,
-  Versionsvektor-Hash, Schema), erforderliche Capabilities und eine
-  Vorschlagssequenz.
-- Jedes erwartete Gerät veröffentlicht zuerst einen eigenen Vorschlag. Erst
-  wenn alle erwarteten Vorschläge sichtbar sind, wählt jedes Gerät
-  deterministisch den Vorschlag mit dem kleinsten Content-Hash. Damit können
-  unterschiedlich schnell sichtbare Vorschläge nicht zu unterschiedlichen
-  Signaturen führen.
-- Ein Gerät ersetzt einen veralteten eigenen Vorschlag durch eine höhere
-  `proposalSeq`. Nur der höchste Vorschlag je Gerät zählt. Zwei verschiedene
-  Vorschläge derselben Sequenz sind ein Konflikt.
-- Ein `EpochClaim` bestätigt genau einen Vorschlag mit derselben Baseline und
-  mindestens den geforderten Capabilities. Ein Claim mit abweichender Baseline,
-  fehlender Capability oder fremdem Gerät wird abgelehnt.
-- Aktiviert wird nur, wenn **jedes** erwartete Gerät denselben Vorschlag
-  bestätigt. Mehr als ein vollständig bestätigter Vorschlag ist ein Konflikt.
-  Fehlende Geräte, abweichende Baselines oder beschädigte Dokumente führen zu
-  Warten bzw. `Conflict`, nie zu einer Teilaktivierung.
+  Versionsvektor-Hash, Schema) und erforderliche Capabilities.
+- **Genau ein Vorschlag pro erwartetem Gerät und Epoch.** Ein zweiter,
+  abweichender Vorschlag desselben Geräts wird abgelehnt und führt nicht zu
+  einer stillen Ersetzung. Dadurch ist die Vorschlagsmenge nach Sichtbarkeit
+  aller erwarteten Geräte stabil.
+- Erst wenn alle erwarteten Vorschläge sichtbar sind, wählt jedes Gerät
+  deterministisch den Vorschlag mit dem kleinsten Content-Hash.
+- Ein `EpochClaim` bestätigt genau diesen Vorschlag mit derselben Baseline und
+  mindestens den geforderten Capabilities.
+- **Einmalige, persistente Zusage:** Der erste erfolgreiche Claim eines Geräts
+  wird in `epoch_own_claims` (Snapshot und Datenbank-Metadaten) festgehalten.
+  Ein späterer Claim für einen anderen Vorschlag derselben Epoch wird
+  verweigert. Ein bereits aktives Zertifikat, das nicht zur lokalen Zusage
+  passt, wird beim Laden als Konflikt behandelt.
+- Ein Doppel-Claim desselben Geräts für zwei verschiedene Vorschläge wird,
+  sobald sichtbar, als Konflikt erkannt. Zwei vollständig bestätigte
+  Vorschläge bleiben ein Konflikt.
+- Historische Dokumente einer bereits aktiven Epoch sowie Dokumente für eine
+  spätere Übergangsrunde werden beim Import **ignoriert**, nicht als neuer
+  Konflikt behandelt. Beschädigte Signaturen bleiben ein Fehler. Ein
+  tatsächlich widersprüchliches aktives Zertifikat wird nicht ignoriert; die
+  Produktanbindung muss beim Laden mehrerer Zertifikate für dieselbe Epoch
+  deren Inhalt vergleichen und bei Abweichung `Conflict` setzen.
 - Das Zertifikat enthält den signierten Gewinner-Vorschlag und alle signierten
   Claims. `verifyCertificate()` prüft Signatur, Gerätemenge, Baseline und
   Vollständigkeit erneut.
@@ -67,8 +74,10 @@ aktiviert oder echte Nutzerdaten in einen neuen Strom schreibt.
 - `EpochStreamRouter` klassifiziert Änderungen: aktiver Strom wird angewendet,
   ältere Ströme werden quarantänisiert, zukünftige Ströme abgelehnt.
 - `EpochQuarantine` speichert späte Altänderungen unverändert und atomar in
-  einer lokalen Datei. Sie wendet nichts an und geht beim Schreiben nicht
-  verloren. Der eigentliche Import/Konfliktweg bleibt M3.
+  einer lokalen Datei. Erkannte Sequenzkonflikte werden mit **beiden**
+  Änderungsdatensätzen, Quellepoche, Zeitpunkt und Grund dauerhaft gespeichert
+  (Format 2). Ein Neustart verliert den Konfliktstatus nicht. Der eigentliche
+  Import/Konfliktoberfläche bleibt M3.
 
 ### Gemeinsame Sync-Steuerung
 
@@ -76,11 +85,18 @@ aktiviert oder echte Nutzerdaten in einen neuen Strom schreibt.
   Sync hält gleichzeitig eine Lease.
 - Eine kritische Operation (`Migrating`, `EpochSwitch`) blockiert sofort neue
   Syncs, wartet auf laufende und läuft erst danach. Bei Zeitüberschreitung wird
-  die Anfrage zurückgenommen.
-- Der Zustand wird additiv in `sync/coordinator_*` gespeichert. Nach einem
-  Neustart wird ein abgebrochener normaler Sync auf `Idle` gesetzt; ein
-  abgebrochener kritischer Vorgang wird `Conflict` und bleibt gesperrt, bis er
-  ausdrücklich geklärt wird.
+  die Anfrage zurückgenommen. Eine zweite gleichzeitig wartende kritische
+  Anforderung erhält `Busy`; es gibt höchstens eine aktive kritische Lease.
+- Der Zustand wird additiv in `sync/coordinator_*` gespeichert. Die
+  Zustandsänderung läuft in einer Datenbanktransaktion; ein Fehlschlag verhindert
+  den Start. Eine kritische Operation startet nur mit offener Datenbank und
+  erfolgreich persistiertem Schutzstatus.
+- Jede Lease trägt eine Eigentümerkennung. `end()` und `endCritical()` geben nur
+  die eigene, noch aktive Lease frei; eine falsche, verspätete oder fremde
+  Freigabe wird abgelehnt.
+- Nach einem Neustart wird ein abgebrochener normaler Sync auf `Idle` gesetzt;
+  ein abgebrochener kritischer Vorgang wird `Conflict` und bleibt gesperrt, bis
+  er ausdrücklich geklärt wird.
 - `SyncController`, `WifiController` und `setPassword()` nehmen vor dem Start
   eine Lease. `LegacySyncGuard` blockiert den alten V8-Transport zusätzlich bei
   `migrating`, `epoch_switch` und `conflict`.
@@ -90,11 +106,19 @@ aktiviert oder echte Nutzerdaten in einen neuen Strom schreibt.
 - `FolderSync::Status::StoreMissing` ersetzt den früheren `NoPassword`-Fall,
   wenn `key.json` eines bekannten Bestands fehlt. Der Schlüssel und die lokalen
   Daten bleiben; es wird kein neuer leerer Austauschbereich angelegt.
-- `Status::Damaged` gilt für unlesbares/incomplete `key.json` oder einen
-  nichtleeren Ordner ohne `key.json`. `unlock()` legt nur in einem vollständig
-  leeren Ordner einen neuen Bestand an.
+- Neue Bestände erhalten `store.json` und je eine Markierungsdatei
+  `.qupil-store` in `changes/` und `devices/`. Fehlt nach der Einrichtung eine
+  dieser Markierungen oder ein Ordner, liefert `run()` `Damaged` und baut
+  nichts nach. Der Schlüssel und die lokalen Daten bleiben erhalten.
+- Bestände aus der Zeit vor dieser Markierung werden beim ersten erfolgreichen
+  Lauf einmalig nachgerüstet und danach gleich geschützt. Für diese Altbestände
+  lässt sich eine bereits vorher erfolgte Teil-Löschung nicht rückwirkend
+  beweisen; das wird nicht behauptet.
+- `Status::Damaged` gilt außerdem für unlesbares/incompletes `key.json` oder
+  einen nichtleeren Ordner ohne `key.json`. `unlock()` legt nur in einem
+  vollständig leeren Ordner einen neuen Bestand an.
 - `SyncController` behält bei beiden Zuständen den Schlüssel und zeigt den
-  neuen Text `sync.error.store_missing`.
+  Text `sync.error.store_missing`.
 
 ### Capability- und Versionsinformationen in beiden Transporten
 
@@ -107,86 +131,122 @@ aktiviert oder echte Nutzerdaten in einen neuen Strom schreibt.
   einen späteren Nachrichtenrahmen übertragen. Ein WLAN-Claim-Austausch ist
   **noch nicht** in das bestehende WLAN-Protokoll eingebaut.
 
-## 2. Wichtige technische Entscheidungen
+## 2. Wichtige technische Entscheidungen der Korrekturrunde
 
-1. **Zwei Runden statt sofortiger Signatur.** Erst alle Vorschläge sichtbar,
-   dann deterministisch den kleinsten Hash wählen. Das verhindert, dass zwei
-   Geräte wegen unterschiedlicher Sichtreihenfolge verschiedene Kandidaten
-   signieren.
-2. **Höchste Vorschlagssequenz je Gerät.** Ein Gerät kann nach einem
-   erforderlichen Nachsync seinen veralteten Vorschlag überholen, ohne dass ein
-   alter Kandidat den Epoch dauerhaft blockiert. Gleiche Sequenz mit anderem
-   Inhalt bleibt ein Konflikt.
-3. **Vollständige Gerätemenge statt Mehrheit.** Eine Aktivierung ohne ein
-   erwartetes Gerät wäre eine Teilwahrheit. Fehlende Geräte warten; Ausschluss
-   und Ersatz gehören zu M3.
-4. **Signierte Metadaten, keine Schülerdaten.** Die Aktivierungsdateien
-   enthalten Geräte-IDs, Public Keys, Hashes und Capabilities, aber keine
-   Fachdaten. Sie liegen im selben Nextcloud-Bereich `Qupil/epochs/...`.
-5. **Kein automatisches Weiterlaufen nach kritischem Absturz.** Ein
-   unterbrochener Epoch-Wechsel wird `Conflict`. Ein blindes Wiederaufnehmen
-   könnte einen halb migrierten Bestand als aktiv behandeln.
-6. **Bestandslöschung ist kein neuer Bestand.** Ein fehlendes `key.json` wird
-   als fehlender Bestand behandelt, nicht als Einladung, einen neuen leeren
-   Ordner anzulegen.
+1. **Ein Vorschlag pro Gerät und Epoch statt nachträglicher Ersetzung.** Die
+   frühere Vorschlagssequenz konnte bei verzögerter Sichtbarkeit unterschiedliche
+   Vorschlagsmengen und damit unterschiedliche Zusagen erzeugen. Die stabile
+   Menge ist die einfachere und belastbarere Grundlage.
+2. **Einmalige Zusage pro Gerät und Epoch.** Sie wird lokal persistiert und vor
+   jedem neuen Claim geprüft. Damit kann ein ehrliches Gerät nicht nacheinander
+   zwei verschiedene Vorschläge bestätigen.
+3. **Historische Dokumente sind Historie, keine Konflikte.** Alte Vorschläge und
+   Claims werden beim Import ignoriert; beschädigte Signaturen und
+   widersprüchliche aktive Zertifikate bleiben Fehler.
+4. **Persistenz vor kritischer Ausführung.** Der Koordinator schreibt seinen
+   Schutzstatus transaktional und startet ohne erfolgreiche Persistenz keine
+   kritische Operation.
+5. **Lease-Eigentümerschaft statt globaler Freigabe.** Freigeben darf nur die
+   Instanz, die die Lease erzeugt hat; verspätete Freigaben sind wirkungslos.
+6. **Bestandslayout als explizite Markierung.** `store.json` plus Marker in
+   beiden Unterordnern macht eine Teil-Löschung nach der Einrichtung erkennbar.
+7. **Quarantäne-Konflikte bleiben sichtbar.** Beide Datensätze und der Grund
+   werden gespeichert; M3 kann den Konflikt später ohne Serverzufall anzeigen.
 
-## 3. Tests (tatsächlich ausgeführt)
+## 3. Reproduktion der alten Befunde
 
-Neues Ziel `epoch` (`tests/tst_epoch.cpp`, 16 Fälle) und die bestehenden
-Core-Tests:
+Gegen den alten Stand `f2544b9` in einem separaten temporären Worktree
+(temporäres Prüfprogramm, nicht im Repository) ergaben sich:
 
-- Geräteidentität: Signatur, Manipulation, lokale Schlüsseldatei, fremde
-  Geräte-ID, beschädigte Datei ohne stilles Überschreiben.
+- **A:** Zwei getrennte Sichten mit unterschiedlichen Baselines konnten beide
+  ein vollständiges Zertifikat erhalten und aktivieren (`true true`,
+  unterschiedliche Daten-Hashes).
+- **B/G:** Zwei gleichzeitig wartende `beginCritical()`-Aufrufe wurden nach dem
+  Ende des normalen Syncs beide `Started` (`started count 2`).
+- **C:** Nach dem Entfernen des `changes`-Ordners lieferte der alte `run()`
+  wieder `Ok` und legte den Ordner neu an.
+- **D:** Der alte Quarantäne-Datensatz meldete `hasConflict`, enthielt aber
+  keine Konfliktdetails (`conflicts` fehlte im kodierten Zustand).
+- **F:** Ein historischer Vorschlag nach der Aktivierung wurde abgelehnt
+  (`accepted=false`) und hätte in der Produktanbindung als Fehler/Konflikt
+  gewirkt.
+- **E:** Kein Fehler, sondern eine fehlende direkte Save/Load-Testabdeckung.
+
+## 4. Tests (tatsächlich ausgeführt)
+
+Ziel `epoch` (`tests/tst_epoch.cpp`, 25 Qt-Einträge = 23 eigentliche Fälle plus
+Init/Cleanup) und die bestehenden Core-Tests:
+
+- Geräteidentität, Signatur, lokale Schlüsseldatei, fremde Geräte-ID,
+  beschädigte Datei ohne stilles Überschreiben.
 - Vollständige Gerätemenge, gleiche Baseline, erforderliche Capabilities.
-- Unterschiedlich sichtbare Vorschläge/Claims; späte Sichtbarkeit; langes
-  Offline-Gerät; normaler Abschluss ohne technische Benutzerschritte.
-- Konkurrierende Vorschläge, abweichende Baseline, zwei vollständig bestätigte
-  Vorschläge (Konflikt), Vorschlag für eine falsche Ziel-Epoch.
-- Veralteter Vorschlag wird durch höhere Sequenz ersetzt.
+- Unterschiedlich sichtbare Vorschläge/Claims; ehrliche getrennte Sichten;
+  späte Sichtbarkeit; langes Offline-Gerät; normaler Abschluss.
+- Genau ein Vorschlag pro Gerät; eine einmalige Zusage pro Gerät und Epoch;
+  persistente Zusage über Datenbank-Reload; widersprüchliche Zusage wird
+  Konflikt.
+- Historische Dokumente nach der Aktivierung werden ignoriert; beschädigte
+  Dokumente bleiben Fehler.
+- Konkurrierende Vorschläge, abweichende Baseline, Doppel-Claim,
+  vollständig bestätigte konkurrierende Vorschläge.
 - Content-addressed Repository: idempotentes Schreiben, beschädigte Datei,
   fehlender Claim.
-- Getrennte alte/neue Ströme, Quarantäne später Altänderungen.
-- Fehlendes/beschädigtes `key.json`; lokale Daten bleiben unverändert.
+- Getrennte alte/neue Ströme, Quarantäne später Altänderungen, persistente
+  Konfliktdetails mit beiden Datensätzen.
+- Fehlendes/beschädigtes `key.json`; fehlender `changes`-Ordner mit erhaltener
+  `key.json`; lokale Daten bleiben unverändert; Altbestand wird einmalig
+  nachgerüstet.
 - Gemischte alte/neue Geräte in Nextcloud-Gerätedateien und WLAN-`about`/Sync.
-- Koordinator: Busy, Warten auf laufenden Sync, Blockade neuer Syncs,
-  Crash-Recovery, kritischer Abbruch wird Konflikt.
+- Koordinator: Busy, Warten auf laufenden Sync, zwei gleichzeitige kritische
+  Anforderungen (genau eine startet), falsche/fremde/verspätete Lease-Freigabe,
+  Persistenzfehler verhindert Start, Crash-Recovery, kritischer Abbruch wird
+  Konflikt.
 - `LegacySyncGuard`: unverändertes V8 erlaubt, Epoch 0 mit Fundament erlaubt,
   aktiver Epoch/kritischer Koordinator/malformed blockiert.
 
 Ergebnis am 11.12.2026:
 
-- `tst_epoch` 16/16
+- `tst_epoch` 25/25 Qt-Einträge (23 Fälle), wiederholt 5× stabil
 - `tst_core` 133/133
 - gezielter CTest `languagemanager, core, epoch, cutover, webdav_cutover,
-  v9_webdav, metronome, notes, tasks, archive, qml_smoke` 11/11 (12,08 s)
-- `qupil` baut erfolgreich.
+  v9_webdav, metronome, notes, tasks, archive, qml_smoke` 11/11
+- `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Test-Suite (kein UI-Verhalten geändert),
 Android/iOS-Builds und echte Geräte-/Nextcloud-Schreibtests. Die
 Aktivierungsdateien wurden nur über den simulierten `RemoteFolder` geschrieben.
 
-## 4. Bewusste Grenzen / offene Nachweise
+## 5. Bewusste Grenzen / offene Nachweise
 
 - **Keine produktive Aktivierung.** Es gibt noch keinen App-Pfad, der
   `EpochIdentity::loadOrCreate`, `EpochRepository` oder `EpochActivation`
-  aufruft. Die Funktion ist damit technisch vorhanden, aber für echte
-  Nutzerdaten nicht erreichbar. Das ist die M1-Schutzgrenze.
+  aufruft. Die Funktion ist für echte Nutzerdaten nicht erreichbar.
+- **Ehrliche Geräte vorausgesetzt.** Ein verändertes oder byzantinisches Gerät
+  kann weiterhin zwei Claims signieren. Ohne globalen Konsens/Log kann M1 einen
+  solchen Signierer nicht hindern; der lokale Evaluator erkennt sichtbare
+  Doppel-Claims als Konflikt. Diese Annahme ist ausdrücklich unbewiesen und
+  bleibt eine Grenze der Aktivierungsarchitektur.
 - **Bootstrap der erwarteten Gerätemenge** ist noch nicht aus der bestehenden
   Geräteliste abgeleitet und nicht signiert. M1-Tests übergeben sie explizit.
-  M2/M3 müssen den Bootstrap und den Geräteausschluss festlegen.
+  M2/M3 müssen Bootstrap und Geräteausschluss festlegen.
 - **Daten-Hash der Baseline** wird von M1 nur verglichen. Die kanonische
   Berechnung aus dem lokalen V8-Bestand und die Migration gehören zu M2.
 - **WLAN-Claim-Austausch** ist nicht in das bestehende WLAN-Protokoll
   eingebaut. Die gemeinsame Prüfregel ist transportneutral; der Rahmen folgt
   mit der Aktivierungs-UI in M3/M4.
-- **Quarantäne-Import** ist nur die Ablage. Konfliktoberfläche, Zusammenführung
-  und Spätgeräte-Übernahme bleiben M3.
+- **Quarantäne-Import** ist nur die persistente Ablage. Konfliktoberfläche,
+  Zusammenführung und Spätgeräte-Übernahme bleiben M3.
+- **Mehrere aktive Zertifikate für dieselbe Epoch** müssen in der
+  Produktanbindung verglichen werden; M3-Vertrag: gleiche Epoch mit
+  unterschiedlichem Zertifikatsinhalt ist ein Konflikt, niemals stilles
+  Ignorieren.
 - **Reale Nextcloud-Schreibversuche** bleiben nach dem ETag-/CAS-Befund
   gesperrt. Die Content-Addressing-Logik ist synthetisch geprüft, nicht gegen
   einen echten Sabre-Server.
-- **Unabhängige Codeprüfung** steht aus. Kein Merge nach `main`.
+- **Unabhängige Codeprüfung** der Korrekturrunde steht aus. Kein Merge nach
+  `main`.
 
-## 5. Verweise
+## 6. Verweise
 
 - [Verbindliche Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md)
 - [Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md)
