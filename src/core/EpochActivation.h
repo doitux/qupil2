@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QJsonObject>
 #include <QList>
+#include <QMap>
 #include <QString>
 #include <QStringList>
 
@@ -48,19 +49,16 @@ struct EpochBaseline
 
     The proposal is content-addressed by the hash of its canonical body. It
     lists the complete expected device set, the baseline and the capabilities
-    the epoch requires. Several devices may propose; every device publishes its
-    own proposal first, then all devices deterministically choose the proposal
-    with the smallest content hash. This two-round rule avoids different
-    devices signing different candidates just because they saw them in a
-    different order.
+    the epoch requires. Each expected device publishes exactly one proposal for
+    an epoch; a second, different proposal from the same device is rejected.
+    Once all expected proposals are visible, every device deterministically
+    chooses the proposal with the smallest content hash and confirms exactly
+    that proposal once.
 */
 struct EpochProposal
 {
     int epoch = 0;
     int previousEpoch = 0;
-    //! Increases when the same device replaces a proposal after a local sync.
-    //! Only the highest sequence of each device takes part in the decision.
-    int proposalSeq = 1;
     QList<EpochDevice> devices;
     EpochBaseline baseline;
     QStringList requiredCapabilities;
@@ -136,6 +134,7 @@ public:
     static const QString ExpectedKey;       //!< "epoch_expected_devices"
     static const QString DocumentsKey;      //!< "epoch_documents"
     static const QString CertificateKey;    //!< "epoch_certificate"
+    static const QString OwnClaimsKey;      //!< "epoch_own_claims"
 
     EpochActivation() = default;
     explicit EpochActivation(const QList<EpochDevice> &expectedDevices, int currentEpoch = 0);
@@ -160,9 +159,13 @@ public:
         Creates the deterministic claim for the current winner when the local
         baseline and capabilities match. Empty on a mismatch; the epoch then
         stays un-activated instead of accepting different data.
+
+        The first successful call commits this device to that proposal for the
+        epoch. A later call with a different winner is refused, and the
+        commitment is stored in the local snapshot/database state.
     */
     QByteArray claimDocument(const EpochIdentity &identity, const EpochBaseline &baseline,
-                             const QStringList &capabilities, QString *error = nullptr) const;
+                             const QStringList &capabilities, QString *error = nullptr);
 
     /*!
         Activates the ready epoch and returns a certificate containing the signed
@@ -192,6 +195,8 @@ private:
     int m_currentEpoch = 0;
     QList<QByteArray> m_documents;
     QByteArray m_certificate;
+    //! epoch -> proposal hash this device has committed to
+    QMap<int, QByteArray> m_ownClaims;
 };
 
 /*!

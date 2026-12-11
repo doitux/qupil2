@@ -50,14 +50,16 @@ public:
         Blocked,    //!< a critical operation is requested or running
         Conflict,   //!< the persisted state needs an explicit decision
         Invalid,
+        PersistenceFailed, //!< the protection state could not be stored durably
     };
 
     struct Lease
     {
         quint64 id = 0;
+        quint64 owner = 0;   //!< coordinator instance that created the lease
         Activity activity = Activity::Nextcloud;
         bool critical = false;
-        bool valid() const { return id != 0; }
+        bool valid() const { return id != 0 && owner != 0; }
     };
 
     struct Status
@@ -84,7 +86,8 @@ public:
     */
     BeginResult tryBegin(Activity activity, Lease *lease, QString *error = nullptr, Database *db = nullptr,
                          int waitMs = 0);
-    void end(const Lease &lease, Database *db = nullptr);
+    //! Releases the lease only for its actual owner; false otherwise.
+    bool end(const Lease &lease, Database *db = nullptr);
 
     /*!
         Requests exclusive access for a critical operation. New syncs are
@@ -93,7 +96,8 @@ public:
     */
     BeginResult beginCritical(State criticalState, Lease *lease, int waitMs = 30000,
                               QString *error = nullptr, Database *db = nullptr);
-    void endCritical(const Lease &lease, Database *db = nullptr);
+    //! Releases only the one active critical lease of this coordinator instance.
+    bool endCritical(const Lease &lease, Database *db = nullptr);
 
     Status status() const;
 
@@ -110,16 +114,19 @@ public:
     static std::optional<State> stateFromName(const QString &name);
 
 private:
-    void persist(Database *db, State state, const QString &error) const;
+    bool persist(Database *db, State state, const QString &error) const;
+    QString noPersistenceError() const;
 
     mutable QMutex m_mutex;
     QWaitCondition m_idle;
     State m_state = State::Idle;
     quint64 m_nextLease = 1;
     QSet<quint64> m_leases;
+    quint64 m_criticalLease = 0;
     bool m_exclusiveRequested = false;
     QString m_error;
     QString m_sessionId;
+    quint64 m_instanceToken = 0;
 };
 
 } // namespace Qupil

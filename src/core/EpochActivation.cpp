@@ -24,6 +24,7 @@ const QString EpochActivation::CurrentKey = u"epoch_current"_s;
 const QString EpochActivation::ExpectedKey = u"epoch_expected_devices"_s;
 const QString EpochActivation::DocumentsKey = u"epoch_documents"_s;
 const QString EpochActivation::CertificateKey = u"epoch_certificate"_s;
+const QString EpochActivation::OwnClaimsKey = u"epoch_own_claims"_s;
 
 namespace {
 
@@ -41,6 +42,26 @@ QByteArray bytes(const QJsonValue &value)
     if (!value.isString())
         return {};
     return QByteArray::fromBase64(value.toString().toLatin1());
+}
+
+std::optional<QByteArray> certificateProposalHash(const QByteArray &certificate, QString *error)
+{
+    QJsonParseError parseError;
+    const QJsonDocument parsed = QJsonDocument::fromJson(certificate, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !parsed.isObject()
+        || parsed.object().value(u"v"_s).toInt() != DocumentVersion) {
+        if (error)
+            *error = u"the epoch certificate is malformed"_s;
+        return std::nullopt;
+    }
+    const QByteArray proposalDocument = bytes(parsed.object().value(u"proposal"_s));
+    const auto body = EpochIdentity::verifyDocument(proposalDocument, error);
+    if (!body)
+        return std::nullopt;
+    const auto proposal = EpochProposal::fromBody(*body, error);
+    if (!proposal)
+        return std::nullopt;
+    return proposal->contentHash();
 }
 
 QJsonArray stringsToJson(const QStringList &values)
@@ -178,7 +199,7 @@ QByteArray EpochBaseline::hashVersionVector(const VersionVector &versions)
 
 bool EpochProposal::isValid() const
 {
-    if (epoch < 1 || previousEpoch < 0 || epoch != previousEpoch + 1 || proposalSeq < 1 || devices.isEmpty()
+    if (epoch < 1 || previousEpoch < 0 || epoch != previousEpoch + 1 || devices.isEmpty()
         || proposer.isEmpty() || proposerPublicKey.size() != Crypto::KeySize || createdAt.isEmpty()
         || nonce.isEmpty() || !baseline.isValid())
         return false;
@@ -207,7 +228,6 @@ QJsonObject EpochProposal::body() const
         { u"publicKey"_s, text(proposerPublicKey) },
         { u"epoch"_s, epoch },
         { u"previousEpoch"_s, previousEpoch },
-        { u"proposalSeq"_s, proposalSeq },
         { u"devices"_s, devicesToJson(devices) },
         { u"baseline"_s, baseline.toJson() },
         { u"requiredCapabilities"_s, stringsToJson(EpochIdentity::normalizedCapabilities(requiredCapabilities)) },
@@ -230,7 +250,6 @@ std::optional<EpochProposal> EpochProposal::fromBody(const QJsonObject &body, QS
     EpochProposal proposal;
     proposal.epoch = body.value(u"epoch"_s).toInt();
     proposal.previousEpoch = body.value(u"previousEpoch"_s).toInt();
-    proposal.proposalSeq = body.value(u"proposalSeq"_s).toInt(1);
     const auto devices = devicesFromJson(body.value(u"devices"_s), error);
     if (!devices)
         return std::nullopt;
@@ -364,14 +383,10 @@ void EpochActivation::setCurrentEpoch(int epoch)
 
 QList<EpochProposal> EpochActivation::parsedProposals(QString *error) const
 {
-    // Only the highest proposal sequence of each device takes part in the
-    // decision. A device that had to sync its data again can therefore replace
-    // an earlier proposal without leaving a stale candidate that blocks the
-    // whole epoch forever. Two different proposals with the same sequence are
-    // contradictory and fail closed.
-    QMap<QString, EpochProposal> latest;
-    QMap<QString, int> latestSequence;
-    QMap<QString, QByteArray> latestHash;
+    // Exactly one proposal per expected device and epoch. Once all expected
+    // proposals are visible, the set is stable and no later replacement can
+    // change the deterministic winner under a device that already confirmed it.
+    QMap<QString, EpochProposal> byDevice;
     for (const QByteArray &document : m_documents) {
         const auto body = EpochIdentity::verifyDocument(document, error);
         if (!body)
@@ -391,19 +406,14 @@ QList<EpochProposal> EpochActivation::parsedProposals(QString *error) const
                 *error = u"the epoch proposal has a different expected device set"_s;
             return {};
         }
-        const QByteArray hash = proposal->contentHash();
-        if (!latest.contains(proposal->proposer) || proposal->proposalSeq > latestSequence.value(proposal->proposer)) {
-            latest.insert(proposal->proposer, *proposal);
-            latestSequence.insert(proposal->proposer, proposal->proposalSeq);
-            latestHash.insert(proposal->proposer, hash);
-        } else if (proposal->proposalSeq == latestSequence.value(proposal->proposer)
-                   && hash != latestHash.value(proposal->proposer)) {
+        if (byDevice.contains(proposal->proposer)) {
             if (error)
-                *error = u"two different epoch proposals use the same sequence number"_s;
+                *error = u"a device published more than one proposal for this epoch"_s;
             return {};
         }
+        byDevice.insert(proposal->proposer, *proposal);
     }
-    QList<EpochProposal> out = latest.values();
+    QList<EpochProposal> out = byDevice.values();
     std::sort(out.begin(), out.end(),
               [](const EpochProposal &a, const EpochProposal &b) { return a.contentHash() < b.contentHash(); });
     return out;
@@ -445,6 +455,16 @@ QList<EpochClaim> EpochActivation::parsedClaims(QString *error) const
         }
         out << *claim;
     }
+    QMap<QString, QByteArray> committed;
+    for (const EpochClaim &claim : std::as_const(out)) {
+        const auto existing = committed.constFind(claim.deviceId);
+        if (existing != committed.cend() && *existing != claim.proposalHash) {
+            if (error)
+                *error = u"a device confirmed two different epoch proposals"_s;
+            return {};
+        }
+        committed.insert(claim.deviceId, claim.proposalHash);
+    }
     return out;
 }
 
@@ -479,6 +499,13 @@ bool EpochActivation::hasConflict(QString *error) const
     if (!m_certificate.isEmpty()) {
         if (!verifyCertificate(m_certificate, m_expected, m_currentEpoch, error))
             return true;
+        const auto certificateHash = certificateProposalHash(m_certificate, error);
+        const auto own = m_ownClaims.constFind(m_currentEpoch);
+        if (!certificateHash || (own != m_ownClaims.cend() && *own != *certificateHash)) {
+            if (error && error->isEmpty())
+                *error = u"the active epoch certificate does not match the local commitment"_s;
+            return true;
+        }
     } else if (m_currentEpoch > 0) {
         if (error)
             *error = u"the active epoch has no certificate"_s;
@@ -632,10 +659,11 @@ bool EpochActivation::addProposalDocument(const QByteArray &document, QString *e
     const auto proposal = EpochProposal::fromBody(*body, error);
     if (!proposal)
         return false;
-    if (proposal->epoch != m_currentEpoch + 1 || proposal->previousEpoch != m_currentEpoch) {
-        if (error)
-            *error = u"the epoch proposal is not for the next epoch"_s;
-        return false;
+    if (proposal->epoch <= m_currentEpoch || proposal->epoch > m_currentEpoch + 1) {
+        // Historical documents of an already active epoch and documents for a
+        // later transition are kept out of the current decision. They are not
+        // a conflict; a later product path can load them for their own epoch.
+        return true;
     }
     if (!sameDevices(proposal->devices, m_expected)) {
         if (error)
@@ -644,6 +672,17 @@ bool EpochActivation::addProposalDocument(const QByteArray &document, QString *e
     }
     if (m_documents.contains(document))
         return true;
+    for (const QByteArray &existingDocument : std::as_const(m_documents)) {
+        const auto existingBody = EpochIdentity::verifyDocument(existingDocument, nullptr);
+        if (!existingBody || existingBody->value(u"kind"_s).toString() != QString::fromLatin1(kProposalKind))
+            continue;
+        const auto existing = EpochProposal::fromBody(*existingBody, nullptr);
+        if (existing && existing->proposer == proposal->proposer && existing->epoch == proposal->epoch) {
+            if (error)
+                *error = u"this device already published a proposal for this epoch"_s;
+            return false;
+        }
+    }
     m_documents << document;
     return true;
 }
@@ -661,11 +700,8 @@ bool EpochActivation::addClaimDocument(const QByteArray &document, QString *erro
     const auto claim = EpochClaim::fromBody(*body, error);
     if (!claim)
         return false;
-    if (claim->epoch != m_currentEpoch + 1) {
-        if (error)
-            *error = u"the epoch claim is not for the next epoch"_s;
-        return false;
-    }
+    if (claim->epoch <= m_currentEpoch || claim->epoch > m_currentEpoch + 1)
+        return true;   // historical or later transition: not part of this decision
     bool known = false;
     for (const EpochDevice &device : std::as_const(m_expected)) {
         if (device.id == claim->deviceId) {
@@ -714,7 +750,7 @@ int EpochActivation::importDocuments(const QList<QByteArray> &documents, QString
 }
 
 QByteArray EpochActivation::claimDocument(const EpochIdentity &identity, const EpochBaseline &baseline,
-                                          const QStringList &capabilities, QString *error) const
+                                          const QStringList &capabilities, QString *error)
 {
     bool expected = false;
     for (const EpochDevice &device : std::as_const(m_expected)) {
@@ -731,6 +767,37 @@ QByteArray EpochActivation::claimDocument(const EpochIdentity &identity, const E
     const auto winner = winningProposal(error);
     if (!winner)
         return {};
+    const QByteArray winnerHash = winner->contentHash();
+
+    const auto committed = m_ownClaims.constFind(winner->epoch);
+    if (committed != m_ownClaims.cend() && *committed != winnerHash) {
+        if (error)
+            *error = u"this device already committed to another proposal for this epoch"_s;
+        return {};
+    }
+
+    // Also inspect claims that arrived from remote storage but belong to this
+    // device. A different proposal is the same forbidden switch.
+    QByteArray existingOwnClaim;
+    for (const QByteArray &document : std::as_const(m_documents)) {
+        const auto body = EpochIdentity::verifyDocument(document, nullptr);
+        if (!body || body->value(u"kind"_s).toString() != QString::fromLatin1(kClaimKind))
+            continue;
+        const auto claim = EpochClaim::fromBody(*body, nullptr);
+        if (!claim || claim->deviceId != identity.deviceId || claim->epoch != winner->epoch)
+            continue;
+        if (claim->proposalHash != winnerHash) {
+            if (error)
+                *error = u"this device already committed to another proposal for this epoch"_s;
+            return {};
+        }
+        existingOwnClaim = document;
+    }
+    if (!existingOwnClaim.isEmpty()) {
+        m_ownClaims.insert(winner->epoch, winnerHash);
+        return existingOwnClaim;
+    }
+
     if (winner->baseline.dataHash != baseline.dataHash
         || winner->baseline.versionVectorHash != baseline.versionVectorHash
         || winner->baseline.schemaVersion != baseline.schemaVersion) {
@@ -748,13 +815,19 @@ QByteArray EpochActivation::claimDocument(const EpochIdentity &identity, const E
     }
     EpochClaim claim;
     claim.epoch = winner->epoch;
-    claim.proposalHash = winner->contentHash();
+    claim.proposalHash = winnerHash;
     claim.baseline = winner->baseline;
     claim.capabilities = supported;
     claim.deviceId = identity.deviceId;
     claim.publicKey = identity.publicKey;
     claim.createdAt = winner->createdAt;   // deterministic: repeated claims are byte-identical
-    return claim.signedDocument(identity, error);
+    const QByteArray document = claim.signedDocument(identity, error);
+    if (document.isEmpty())
+        return {};
+    m_ownClaims.insert(winner->epoch, winnerHash);
+    if (!m_documents.contains(document))
+        m_documents << document;
+    return document;
 }
 
 bool EpochActivation::activate(QByteArray *certificate, QString *error)
@@ -908,12 +981,20 @@ QByteArray EpochActivation::snapshot() const
     QJsonArray documents;
     for (const QByteArray &document : m_documents)
         documents.append(text(document));
+    QJsonArray ownClaims;
+    for (auto it = m_ownClaims.cbegin(); it != m_ownClaims.cend(); ++it) {
+        ownClaims.append(QJsonObject {
+            { u"epoch"_s, it.key() },
+            { u"proposalHash"_s, text(it.value()) },
+        });
+    }
     const QJsonObject object {
         { u"v"_s, SnapshotVersion },
         { u"current"_s, m_currentEpoch },
         { u"expected"_s, devicesToJson(m_expected) },
         { u"documents"_s, documents },
         { u"certificate"_s, m_certificate.isEmpty() ? QString() : text(m_certificate) },
+        { u"ownClaims"_s, ownClaims },
     };
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
@@ -985,6 +1066,17 @@ std::optional<EpochActivation> EpochActivation::fromSnapshot(const QByteArray &s
             return std::nullopt;
         }
     }
+    for (const QJsonValue &value : object.value(u"ownClaims"_s).toArray()) {
+        const QJsonObject entry = value.toObject();
+        const int epoch = entry.value(u"epoch"_s).toInt(-1);
+        const QByteArray hash = bytes(entry.value(u"proposalHash"_s));
+        if (epoch < 0 || hash.size() != 32 || activation.m_ownClaims.contains(epoch)) {
+            if (error)
+                *error = u"the local epoch snapshot contains an invalid own claim"_s;
+            return std::nullopt;
+        }
+        activation.m_ownClaims.insert(epoch, hash);
+    }
     if (activation.status().phase == Phase::Conflict) {
         if (error)
             *error = activation.status().error;
@@ -998,6 +1090,13 @@ bool EpochActivation::save(Database &db, QString *error) const
     QJsonArray documents;
     for (const QByteArray &document : m_documents)
         documents.append(text(document));
+    QJsonArray ownClaims;
+    for (auto it = m_ownClaims.cbegin(); it != m_ownClaims.cend(); ++it) {
+        ownClaims.append(QJsonObject {
+            { u"epoch"_s, it.key() },
+            { u"proposalHash"_s, text(it.value()) },
+        });
+    }
     if (!db.transaction()) {
         if (error)
             *error = u"the local epoch state could not be written"_s;
@@ -1007,7 +1106,8 @@ bool EpochActivation::save(Database &db, QString *error) const
               && db.setMeta(CurrentKey, QString::number(m_currentEpoch))
               && db.setMeta(ExpectedKey, QString::fromUtf8(QJsonDocument(devicesToJson(m_expected)).toJson(QJsonDocument::Compact)))
               && db.setMeta(DocumentsKey, QString::fromUtf8(QJsonDocument(documents).toJson(QJsonDocument::Compact)))
-              && db.setMeta(CertificateKey, m_certificate.isEmpty() ? QString() : text(m_certificate));
+              && db.setMeta(CertificateKey, m_certificate.isEmpty() ? QString() : text(m_certificate))
+              && db.setMeta(OwnClaimsKey, QString::fromUtf8(QJsonDocument(ownClaims).toJson(QJsonDocument::Compact)));
     if (!ok) {
         db.rollback();
         if (error)
@@ -1064,12 +1164,24 @@ std::optional<EpochActivation> EpochActivation::load(Database &db, QString *erro
             *error = u"the local epoch documents are malformed"_s;
         return std::nullopt;
     }
+    const QString ownClaimsText = db.meta(OwnClaimsKey);
+    QJsonArray ownClaims;
+    if (!ownClaimsText.isEmpty()) {
+        const QJsonDocument ownDocument = QJsonDocument::fromJson(ownClaimsText.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !ownDocument.isArray()) {
+            if (error)
+                *error = u"the local epoch commitments are malformed"_s;
+            return std::nullopt;
+        }
+        ownClaims = ownDocument.array();
+    }
     QJsonObject snapshot {
         { u"v"_s, SnapshotVersion },
         { u"current"_s, current },
         { u"expected"_s, expectedDocument.array() },
         { u"documents"_s, documentsDocument.array() },
         { u"certificate"_s, db.meta(CertificateKey) },
+        { u"ownClaims"_s, ownClaims },
     };
     return fromSnapshot(QJsonDocument(snapshot).toJson(QJsonDocument::Compact), error);
 }

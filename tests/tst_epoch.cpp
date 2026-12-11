@@ -12,6 +12,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 #include "Crypto.h"
@@ -63,13 +64,11 @@ EpochBaseline baselineFor(const QString &tag)
 
 QByteArray proposalDocument(const EpochIdentity &identity, int epoch, int previousEpoch,
                             const QList<EpochDevice> &devices, const EpochBaseline &baseline,
-                            const QStringList &required, const QString &nonce, QString *error = nullptr,
-                            int proposalSeq = 1)
+                            const QStringList &required, const QString &nonce, QString *error = nullptr)
 {
     EpochProposal proposal;
     proposal.epoch = epoch;
     proposal.previousEpoch = previousEpoch;
-    proposal.proposalSeq = proposalSeq;
     proposal.devices = devices;
     proposal.baseline = baseline;
     proposal.requiredCapabilities = required;
@@ -94,14 +93,48 @@ QByteArray claimDocument(const EpochIdentity &identity, const EpochProposal &pro
     return claim.signedDocument(identity, error);
 }
 
+QList<QByteArray> proposalsOf(const EpochActivation &activation)
+{
+    QList<QByteArray> proposals;
+    for (const QByteArray &document : activation.documents()) {
+        const auto body = EpochIdentity::verifyDocument(document, nullptr);
+        if (body && body->value(u"kind"_s).toString() == u"epoch-proposal"_s)
+            proposals << document;
+    }
+    return proposals;
+}
+
+//! Each identity is a separate device with its own one-time commitment.
+QList<QByteArray> claimsFromDevices(const QList<EpochIdentity> &identities,
+                                    const QList<QByteArray> &proposals,
+                                    const QList<EpochDevice> &devices,
+                                    const EpochBaseline &baseline,
+                                    const QStringList &capabilities, QString *error)
+{
+    QList<QByteArray> claims;
+    for (const EpochIdentity &identity : identities) {
+        EpochActivation device(devices);
+        for (const QByteArray &proposal : proposals) {
+            if (!device.addProposalDocument(proposal, error))
+                return {};
+        }
+        const QByteArray claim = device.claimDocument(identity, baseline, capabilities, error);
+        if (claim.isEmpty())
+            return {};
+        claims << claim;
+    }
+    return claims;
+}
+
 bool addClaimsForAll(EpochActivation &activation, const QList<EpochIdentity> &identities,
                      const EpochBaseline &baseline, const QStringList &capabilities, QString *error)
 {
-    for (const EpochIdentity &identity : identities) {
-        const QByteArray document = activation.claimDocument(identity, baseline, capabilities, error);
-        if (document.isEmpty())
-            return false;
-        if (!activation.addClaimDocument(document, error))
+    const QList<QByteArray> claims = claimsFromDevices(
+        identities, proposalsOf(activation), activation.expectedDevices(), baseline, capabilities, error);
+    if (claims.size() != identities.size())
+        return false;
+    for (const QByteArray &claim : claims) {
+        if (!activation.addClaimDocument(claim, error))
             return false;
     }
     return true;
@@ -223,6 +256,122 @@ private slots:
         QVERIFY(activation.claimDocument(ids[0], otherBaseline, required, &error).isEmpty());
     }
 
+    void epochHistoricalDocumentsDoNotBecomeConflicts()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline baseline = baselineFor(u"historical"_s);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        QList<QByteArray> proposals;
+        for (const EpochIdentity &identity : ids)
+            proposals << proposalDocument(identity, 1, 0, devices, baseline, required, identity.deviceId, &error);
+        const QList<QByteArray> claims =
+            claimsFromDevices(ids, proposals, devices, baseline, required, &error);
+        QCOMPARE(claims.size(), ids.size());
+
+        EpochActivation activation(devices);
+        for (const QByteArray &document : proposals)
+            QVERIFY(activation.addProposalDocument(document, &error));
+        for (const QByteArray &document : claims)
+            QVERIFY(activation.addClaimDocument(document, &error));
+        QCOMPARE(activation.status().phase, EpochActivation::Phase::Ready);
+        QByteArray certificate;
+        QVERIFY2(activation.activate(&certificate, &error), qPrintable(error));
+
+        // Loading the same historical proposal/claim files after the switch
+        // must be idempotent, not a new conflict.
+        auto loadedActive = EpochActivation::fromSnapshot(activation.snapshot(), &error);
+        QVERIFY2(loadedActive.has_value(), qPrintable(error));
+        EpochActivation historical = *loadedActive;
+        for (const QByteArray &document : proposals)
+            QVERIFY(historical.addProposalDocument(document, &error));
+        for (const QByteArray &document : claims)
+            QVERIFY(historical.addClaimDocument(document, &error));
+        QCOMPARE(historical.status().phase, EpochActivation::Phase::Active);
+        QCOMPARE(historical.documents().size(), 0);
+
+        QJsonObject snapshot = QJsonDocument::fromJson(activation.snapshot()).object();
+        QJsonArray oldDocuments;
+        for (const QByteArray &document : proposals + claims)
+            oldDocuments.append(QString::fromLatin1(document.toBase64()));
+        snapshot.insert(u"documents"_s, oldDocuments);
+        const auto restored = EpochActivation::fromSnapshot(
+            QJsonDocument(snapshot).toJson(QJsonDocument::Compact), &error);
+        QVERIFY2(restored.has_value(), qPrintable(error));
+        QCOMPARE(restored->status().phase, EpochActivation::Phase::Active);
+        QCOMPARE(restored->documents().size(), 0);
+
+        QByteArray damaged = proposals[0];
+        damaged[damaged.size() - 1] = char(damaged[damaged.size() - 1] ^ 0x01);
+        QVERIFY(!historical.addProposalDocument(damaged, &error));
+    }
+
+    void epochStateDatabaseRoundTrip()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(db.open(dbPath(u"epoch-state"_s), &error), qPrintable(error));
+        const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline baseline = baselineFor(u"db-roundtrip"_s);
+        const QStringList required { u"epoch-core"_s };
+
+        QList<QByteArray> proposals;
+        for (const EpochIdentity &identity : ids)
+            proposals << proposalDocument(identity, 1, 0, devices, baseline, required, identity.deviceId, &error);
+        const QList<QByteArray> claims =
+            claimsFromDevices(ids, proposals, devices, baseline, required, &error);
+        QCOMPARE(claims.size(), ids.size());
+
+        EpochActivation pending(devices);
+        for (const QByteArray &document : proposals)
+            QVERIFY(pending.addProposalDocument(document, &error));
+        for (const QByteArray &document : claims)
+            QVERIFY(pending.addClaimDocument(document, &error));
+        QCOMPARE(pending.status().phase, EpochActivation::Phase::Ready);
+        QVERIFY2(pending.save(db, &error), qPrintable(error));
+
+        const auto loaded = EpochActivation::load(db, &error);
+        QVERIFY2(loaded.has_value(), qPrintable(error));
+        QCOMPARE(loaded->status().phase, EpochActivation::Phase::Ready);
+        QCOMPARE(loaded->expectedDevices().size(), devices.size());
+        QCOMPARE(loaded->documents().size(), pending.documents().size());
+
+        QByteArray certificate;
+        EpochActivation ready = *loaded;
+        QVERIFY2(ready.activate(&certificate, &error), qPrintable(error));
+        QVERIFY2(ready.save(db, &error), qPrintable(error));
+        const auto active = EpochActivation::load(db, &error);
+        QVERIFY2(active.has_value(), qPrintable(error));
+        QCOMPARE(active->status().phase, EpochActivation::Phase::Active);
+        QCOMPARE(active->currentEpoch(), 1);
+        QCOMPARE(active->certificate(), certificate);
+        QVERIFY(EpochActivation::verifyCertificate(active->certificate(), devices, 1, &error));
+
+        // A stored certificate that contradicts this device's own commitment
+        // is not silently accepted.
+        QJsonArray wrongCommitment;
+        wrongCommitment.append(QJsonObject {
+            { u"epoch"_s, 1 },
+            { u"proposalHash"_s, QString::fromLatin1(Crypto::hash("other", 32).toBase64()) },
+        });
+        QVERIFY(db.setMeta(EpochActivation::OwnClaimsKey,
+                           QString::fromUtf8(QJsonDocument(wrongCommitment).toJson(QJsonDocument::Compact))));
+        QVERIFY(!EpochActivation::load(db, &error).has_value());
+        QVERIFY2(active->save(db, &error), qPrintable(error));
+
+        QVERIFY(db.setMeta(EpochActivation::CurrentKey, u"abc"_s));
+        QVERIFY(!EpochActivation::load(db, &error).has_value());
+        QVERIFY(db.setMeta(EpochActivation::CurrentKey, u"1"_s));
+        QVERIFY(db.setMeta(EpochActivation::DocumentsKey, u"not-json"_s));
+        QVERIFY(!EpochActivation::load(db, &error).has_value());
+        QVERIFY(db.setMeta(EpochActivation::DocumentsKey, u"[]"_s));
+        QVERIFY(db.setMeta(EpochActivation::CertificateKey, QString()));
+        QVERIFY(!EpochActivation::load(db, &error).has_value());
+    }
+
     void epochCapabilitiesAreRequired()
     {
         const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s) };
@@ -264,7 +413,11 @@ private slots:
             // Each device uses its own local baseline: A and C have baseline 1,
             // B has baseline 2. Only the group matching the winner may confirm.
             const EpochBaseline &local = i == 1 ? baseline2 : baseline1;
-            const QByteArray claim = activation.claimDocument(ids[i], local, required, &error);
+            EpochActivation device(devices);
+            QVERIFY(device.addProposalDocument(p1, &error));
+            QVERIFY(device.addProposalDocument(p2, &error));
+            QVERIFY(device.addProposalDocument(p3, &error));
+            const QByteArray claim = device.claimDocument(ids[i], local, required, &error);
             if (!claim.isEmpty()) {
                 ++matchingClaims;
                 QVERIFY(activation.addClaimDocument(claim, &error));
@@ -291,40 +444,129 @@ private slots:
         QCOMPARE(conflict.status().phase, EpochActivation::Phase::Conflict);
         QVERIFY(!conflict.activate(&certificate, &error));
 
-        // A proposal for anything but the next epoch is ignored.
+        // Documents for an epoch that is not the next transition are held back
+        // without turning the current state into a conflict.
         EpochActivation wrongEpoch(devices);
-        QVERIFY(!wrongEpoch.addProposalDocument(
+        QVERIFY(wrongEpoch.addProposalDocument(
             proposalDocument(ids[0], 2, 1, devices, baseline1, required, u"future"_s, &error), &error));
+        QCOMPARE(wrongEpoch.status().phase, EpochActivation::Phase::Legacy);
+        QCOMPARE(wrongEpoch.documents().size(), 0);
     }
 
-    void epochSupersedesAStaleProposal()
+    void epochRejectsSecondProposalAndKeepsCommitment()
     {
         const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s), identityFor(u"c"_s) };
         const auto devices = devicesOf(ids);
-        const EpochBaseline staleBaseline = baselineFor(u"stale"_s);
-        const EpochBaseline currentBaseline = baselineFor(u"current"_s);
+        const EpochBaseline baseline1 = baselineFor(u"commitment-1"_s);
+        const EpochBaseline baseline2 = baselineFor(u"commitment-2"_s);
         const QStringList required { u"epoch-core"_s };
         QString error;
 
-        EpochActivation activation(devices);
-        QVERIFY(activation.addProposalDocument(
-            proposalDocument(ids[0], 1, 0, devices, staleBaseline, required, u"stale"_s, &error, 1), &error));
-        QVERIFY(activation.addProposalDocument(
-            proposalDocument(ids[0], 1, 0, devices, currentBaseline, required, u"fresh"_s, &error, 2), &error));
-        QVERIFY(activation.addProposalDocument(
-            proposalDocument(ids[1], 1, 0, devices, currentBaseline, required, u"b"_s, &error, 1), &error));
-        QVERIFY(activation.addProposalDocument(
-            proposalDocument(ids[2], 1, 0, devices, currentBaseline, required, u"c"_s, &error, 1), &error));
+        QList<QByteArray> proposals;
+        for (const EpochIdentity &identity : ids)
+            proposals << proposalDocument(identity, 1, 0, devices, baseline1, required, identity.deviceId, &error);
+        EpochActivation device(devices);
+        for (const QByteArray &document : proposals)
+            QVERIFY(device.addProposalDocument(document, &error));
+        const QByteArray firstClaim = device.claimDocument(ids[0], baseline1, required, &error);
+        QVERIFY2(!firstClaim.isEmpty(), qPrintable(error));
 
-        const auto winner = activation.winningProposal(&error);
-        QVERIFY2(winner.has_value(), qPrintable(error));
-        QCOMPARE(winner->baseline.dataHash, currentBaseline.dataHash);
-        QCOMPARE(winner->proposalSeq, 2);
-        QVERIFY(addClaimsForAll(activation, ids, currentBaseline, required, &error));
-        QCOMPARE(activation.status().phase, EpochActivation::Phase::Ready);
+        // The same device cannot replace its proposal after seeing another
+        // candidate; that would be the invitation for divergent certificates.
+        const QByteArray secondProposal =
+            proposalDocument(ids[0], 1, 0, devices, baseline2, required, u"second"_s, &error);
+        QVERIFY(!device.addProposalDocument(secondProposal, &error));
+
+        // A second, different claim for the same device and epoch is a conflict,
+        // not a silent switch.
+        const auto firstBody = EpochIdentity::verifyDocument(proposals[0], &error);
+        QVERIFY(firstBody.has_value());
+        const auto firstProposal = EpochProposal::fromBody(*firstBody, &error);
+        QVERIFY(firstProposal.has_value());
+        const auto otherBody = EpochIdentity::verifyDocument(proposals[1], &error);
+        QVERIFY(otherBody.has_value());
+        const auto otherProposal = EpochProposal::fromBody(*otherBody, &error);
+        QVERIFY(otherProposal.has_value());
+        QVERIFY(device.addClaimDocument(claimDocument(ids[0], *otherProposal, required, &error), &error));
+        QCOMPARE(device.status().phase, EpochActivation::Phase::Conflict);
+    }
+
+    void epochHonestDelayedViewsCannotActivateBoth()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s), identityFor(u"c"_s) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline baseline1 = baselineFor(u"view-one"_s);
+        const EpochBaseline baseline2 = baselineFor(u"view-two"_s);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        QList<QByteArray> s1;
+        for (const EpochIdentity &identity : ids)
+            s1 << proposalDocument(identity, 1, 0, devices, baseline1, required, u"one-"_s + identity.deviceId, &error);
+        // The second view only changes C's proposal; A and B are unchanged.
+        const QByteArray c2 =
+            proposalDocument(ids[2], 1, 0, devices, baseline2, required, u"two-"_s + ids[2].deviceId, &error);
+
+        QList<EpochActivation> devices_view;
+        for (qsizetype i = 0; i < ids.size(); ++i) {
+            EpochActivation device(devices);
+            for (const QByteArray &document : s1)
+                QVERIFY(device.addProposalDocument(document, &error));
+            const QByteArray claim = device.claimDocument(ids[i], baseline1, required, &error);
+            QVERIFY2(!claim.isEmpty(), qPrintable(error));
+            devices_view << device;
+        }
+
+        // The late competing proposal cannot be added to any honest device:
+        // A/B already know C1, C itself already published C1.
+        for (EpochActivation &device : devices_view)
+            QVERIFY(!device.addProposalDocument(c2, &error));
+
+        // The old view (C1) is still capable of completion; the competing
+        // view (C2) has no claims from the honest devices and cannot activate.
+        EpochActivation secondView(devices);
+        for (qsizetype i = 0; i < s1.size(); ++i)
+            QVERIFY(secondView.addProposalDocument(i == 2 ? c2 : s1[i], &error));
+        for (const EpochActivation &device : devices_view) {
+            for (const QByteArray &document : device.documents()) {
+                const auto body = EpochIdentity::verifyDocument(document, nullptr);
+                if (body && body->value(u"kind"_s).toString() == u"epoch-claim"_s)
+                    QVERIFY(secondView.addClaimDocument(document, &error));
+            }
+        }
         QByteArray certificate;
-        QVERIFY(activation.activate(&certificate, &error));
-        QCOMPARE(activation.currentEpoch(), 1);
+        QVERIFY(!secondView.activate(&certificate, &error));
+    }
+
+    void epochOneTimeClaimSurvivesDatabaseReload()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline baseline = baselineFor(u"persisted-claim"_s);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        QList<QByteArray> proposals;
+        for (const EpochIdentity &identity : ids)
+            proposals << proposalDocument(identity, 1, 0, devices, baseline, required, identity.deviceId, &error);
+        EpochActivation activation(devices);
+        for (const QByteArray &document : proposals)
+            QVERIFY(activation.addProposalDocument(document, &error));
+        const QByteArray first = activation.claimDocument(ids[0], baseline, required, &error);
+        QVERIFY2(!first.isEmpty(), qPrintable(error));
+        const QByteArray again = activation.claimDocument(ids[0], baseline, required, &error);
+        QCOMPARE(again, first);
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"persisted-claim"_s), &error), qPrintable(error));
+        QVERIFY2(activation.save(db, &error), qPrintable(error));
+        const auto loaded = EpochActivation::load(db, &error);
+        QVERIFY2(loaded.has_value(), qPrintable(error));
+        EpochActivation restored = *loaded;
+        QCOMPARE(restored.claimDocument(ids[0], baseline, required, &error), first);
+
+        QVERIFY(db.setMeta(EpochActivation::OwnClaimsKey, u"not-json"_s));
+        QVERIFY(!EpochActivation::load(db, &error).has_value());
     }
 
     void epochDelayedVisibilityAndLateLegacyChanges()
@@ -338,14 +580,9 @@ private slots:
         QList<QByteArray> proposals;
         for (const EpochIdentity &identity : ids)
             proposals << proposalDocument(identity, 1, 0, devices, baseline, required, identity.deviceId, &error);
-        QList<QByteArray> claims;
-        {
-            EpochActivation scratch(devices);
-            for (const QByteArray &document : proposals)
-                QVERIFY(scratch.addProposalDocument(document, &error));
-            for (const EpochIdentity &identity : ids)
-                claims << scratch.claimDocument(identity, baseline, required, &error);
-        }
+        const QList<QByteArray> claims =
+            claimsFromDevices(ids, proposals, devices, baseline, required, &error);
+        QCOMPARE(claims.size(), ids.size());
 
         EpochActivation early(devices);
         early.addProposalDocument(proposals[0], &error);
@@ -393,6 +630,52 @@ private slots:
         QVERIFY2(reloaded.has_value(), qPrintable(error));
         QCOMPARE(reloaded->storedChanges(), 1);
         QCOMPARE(reloaded->batches().first().changes.first().rowId, u"old-student"_s);
+    }
+
+    void quarantineConflictSurvivesReload()
+    {
+        Change first;
+        first.origin = u"old-device"_s;
+        first.seq = 7;
+        first.time = 1000;
+        first.entity = u"student"_s;
+        first.rowId = u"student-first"_s;
+        first.fields = { { u"surname"_s, u"First"_s } };
+        Change conflicting = first;
+        conflicting.time = 1001;
+        conflicting.rowId = u"student-second"_s;
+        conflicting.fields = { { u"surname"_s, u"Second"_s } };
+
+        QString error;
+        EpochQuarantine quarantine;
+        QVERIFY(quarantine.append(0, { first }, &error));
+        QVERIFY(!quarantine.append(0, { conflicting }, &error));
+        QVERIFY(quarantine.hasConflict());
+        QCOMPARE(quarantine.storedChanges(), 1);
+        QCOMPARE(quarantine.conflicts().size(), 1);
+        QCOMPARE(quarantine.conflicts().first().existing.rowId, u"student-first"_s);
+        QCOMPARE(quarantine.conflicts().first().incoming.rowId, u"student-second"_s);
+
+        // Repeating the same conflict does not grow the record.
+        QVERIFY(!quarantine.append(0, { conflicting }, &error));
+        QCOMPARE(quarantine.conflicts().size(), 1);
+
+        // The same conflict inside one input batch is found before the batch is
+        // stored; the valid first change is still kept.
+        EpochQuarantine sameBatch;
+        QVERIFY(!sameBatch.append(0, { first, conflicting }, &error));
+        QCOMPARE(sameBatch.conflicts().size(), 1);
+        QCOMPARE(sameBatch.storedChanges(), 1);
+        QCOMPARE(sameBatch.batches().first().changes.first().rowId, u"student-first"_s);
+
+        const QString path = m_dir.filePath(u"quarantine-conflict.json"_s);
+        QVERIFY2(quarantine.save(path, &error), qPrintable(error));
+        const auto reloaded = EpochQuarantine::load(path, &error);
+        QVERIFY2(reloaded.has_value(), qPrintable(error));
+        QVERIFY(reloaded->hasConflict());
+        QCOMPARE(reloaded->storedChanges(), 1);
+        QCOMPARE(reloaded->conflicts().size(), 1);
+        QCOMPARE(reloaded->conflicts().first().incoming.rowId, u"student-second"_s);
     }
 
     void epochLongOfflineDeviceCompletes()
@@ -495,6 +778,50 @@ private slots:
         QCOMPARE(status, FolderSync::Status::Ok);
         fresh.files[u"Qupil/key.json"_s] = "not json";
         QCOMPARE(empty.run(key, u"Laptop"_s, &stats), FolderSync::Status::Damaged);
+    }
+
+    void folderSyncDetectsMissingChangesLayout()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(db.open(dbPath(u"store-layout"_s), &error), qPrintable(error));
+        Store store(&db);
+        MemoryFolder cloud;
+        FolderSync sync(&store, &cloud);
+        FolderSync::Status status = FolderSync::Status::Failed;
+        const QByteArray key = sync.unlock(u"layout-password"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        const QString studentId = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(!studentId.isEmpty());
+        FolderSync::Stats stats;
+        QCOMPARE(sync.run(key, u"Laptop"_s, &stats), FolderSync::Status::Ok);
+        QVERIFY(cloud.files.contains(u"Qupil/store.json"_s));
+        QVERIFY(cloud.files.contains(u"Qupil/changes/.qupil-store"_s));
+        QVERIFY(cloud.files.contains(u"Qupil/devices/.qupil-store"_s));
+
+        // A store created before the layout marker is upgraded once and then
+        // protected by the same rule.
+        cloud.files.remove(u"Qupil/store.json"_s);
+        cloud.files.remove(u"Qupil/changes/.qupil-store"_s);
+        cloud.files.remove(u"Qupil/devices/.qupil-store"_s);
+        QCOMPARE(sync.run(key, u"Laptop"_s, &stats), FolderSync::Status::Ok);
+        QVERIFY(cloud.files.contains(u"Qupil/store.json"_s));
+        QVERIFY(cloud.files.contains(u"Qupil/changes/.qupil-store"_s));
+
+        // Simulate a partially deleted, previously used store: key.json stays,
+        // the changes folder disappears.
+        for (auto it = cloud.files.begin(); it != cloud.files.end();) {
+            if (it.key().startsWith(u"Qupil/changes/"_s))
+                it = cloud.files.erase(it);
+            else
+                ++it;
+        }
+        cloud.folders.remove(u"Qupil/changes"_s);
+        QCOMPARE(sync.run(key, u"Laptop"_s, &stats), FolderSync::Status::Damaged);
+        QVERIFY(cloud.files.contains(u"Qupil/key.json"_s));
+        QVERIFY(cloud.files.contains(u"Qupil/store.json"_s));
+        QVERIFY(!cloud.files.contains(u"Qupil/changes/.qupil-store"_s));
+        QCOMPARE(store.select(u"student"_s).size(), 1);
     }
 
     void folderSyncSeparatesEpochStreamAndAdvertisesCaps()
@@ -642,23 +969,24 @@ private slots:
 
         SyncCoordinator::BeginResult criticalResult = SyncCoordinator::BeginResult::Invalid;
         SyncCoordinator::Lease critical;
-        QThread *thread = QThread::create([&] {
-            // The worker must not use the main thread's QSqlDatabase connection.
-            criticalResult = coordinator.beginCritical(SyncCoordinator::State::EpochSwitch, &critical, 3000, &error);
+        const QString coordinatorPath = dbPath(u"coordinator"_s);
+        // The normal sync is released from a worker with its own connection;
+        // beginCritical itself stays on this thread and uses this connection.
+        QThread *thread = QThread::create([&, coordinatorPath] {
+            Database workerDb;
+            workerDb.open(coordinatorPath);
+            QTest::qWait(100);
+            coordinator.end(normal, &workerDb);
         });
         thread->start();
-        QTest::qWait(100);
-        QVERIFY(coordinator.status().exclusiveRequested);
-        QCOMPARE(coordinator.tryBegin(SyncCoordinator::Activity::Wifi, &second, &error, &db),
-                 SyncCoordinator::BeginResult::Blocked);
-        coordinator.end(normal, &db);
+        criticalResult = coordinator.beginCritical(SyncCoordinator::State::EpochSwitch, &critical, 3000, &error, &db);
         thread->wait();
         delete thread;
         QCOMPARE(criticalResult, SyncCoordinator::BeginResult::Started);
         QCOMPARE(coordinator.status().state, SyncCoordinator::State::EpochSwitch);
         QCOMPARE(coordinator.tryBegin(SyncCoordinator::Activity::Nextcloud, &second, &error, &db),
                  SyncCoordinator::BeginResult::Blocked);
-        coordinator.endCritical(critical, &db);
+        QVERIFY(coordinator.endCritical(critical, &db));
         QCOMPARE(coordinator.tryBegin(SyncCoordinator::Activity::Nextcloud, &second, &error, &db),
                  SyncCoordinator::BeginResult::Started);
         coordinator.end(second, &db);
@@ -682,7 +1010,106 @@ private slots:
         QCOMPARE(recovered.status().state, SyncCoordinator::State::Conflict);
         QVERIFY(recovered.clearConflict(&db, &error));
         QCOMPARE(recovered.status().state, SyncCoordinator::State::Idle);
-        criticalWriter.endCritical(interrupted, &db);
+        QVERIFY(criticalWriter.endCritical(interrupted, &db));
+    }
+
+    void syncCoordinatorRejectsUnpersistedCriticalStart()
+    {
+        Database closed;
+        SyncCoordinator coordinator;
+        SyncCoordinator::Lease lease;
+        QString error;
+        QCOMPARE(coordinator.beginCritical(SyncCoordinator::State::Migrating, &lease, 0, &error, &closed),
+                 SyncCoordinator::BeginResult::PersistenceFailed);
+        QVERIFY(!lease.valid());
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::Idle);
+        QVERIFY(!error.isEmpty());
+
+        QCOMPARE(coordinator.tryBegin(SyncCoordinator::Activity::Nextcloud, &lease, &error, &closed),
+                 SyncCoordinator::BeginResult::PersistenceFailed);
+        QVERIFY(!lease.valid());
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::Idle);
+    }
+
+    void syncCoordinatorCriticalLeaseOwnership()
+    {
+        Database db;
+        QString error;
+        QVERIFY2(db.open(dbPath(u"coordinator-owner"_s), &error), qPrintable(error));
+        SyncCoordinator coordinator;
+        SyncCoordinator::Lease lease;
+        QCOMPARE(coordinator.beginCritical(SyncCoordinator::State::EpochSwitch, &lease, 0, &error, &db),
+                 SyncCoordinator::BeginResult::Started);
+
+        SyncCoordinator::Lease forged = lease;
+        forged.owner++;
+        QVERIFY(!coordinator.endCritical(forged, &db));
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::EpochSwitch);
+
+        SyncCoordinator other;
+        QVERIFY(!other.endCritical(lease, &db));
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::EpochSwitch);
+
+        QVERIFY(coordinator.endCritical(lease, &db));
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::Idle);
+
+        // A normal lease is also owned by its creator.
+        SyncCoordinator::Lease normal;
+        QCOMPARE(coordinator.tryBegin(SyncCoordinator::Activity::Wifi, &normal, &error, &db),
+                 SyncCoordinator::BeginResult::Started);
+        SyncCoordinator::Lease stolen = normal;
+        stolen.owner++;
+        QVERIFY(!coordinator.end(stolen, &db));
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::SyncingWifi);
+        QVERIFY(coordinator.end(normal, &db));
+    }
+
+    void syncCoordinatorConcurrentCriticalRequests()
+    {
+        Database db;
+        QString error;
+        const QString path = dbPath(u"coordinator-concurrent"_s);
+        QVERIFY2(db.open(path, &error), qPrintable(error));
+        SyncCoordinator coordinator;
+        SyncCoordinator::Lease normal;
+        QCOMPARE(coordinator.tryBegin(SyncCoordinator::Activity::Nextcloud, &normal, &error, &db),
+                 SyncCoordinator::BeginResult::Started);
+
+        std::array<SyncCoordinator::BeginResult, 2> results {
+            SyncCoordinator::BeginResult::Invalid, SyncCoordinator::BeginResult::Invalid };
+        std::array<SyncCoordinator::Lease, 2> leases;
+        std::array<QString, 2> errors;
+        auto startCritical = [&](int index) {
+            QThread *thread = QThread::create([&, index, path] {
+                Database workerDb;
+                workerDb.open(path);
+                results[index] = coordinator.beginCritical(SyncCoordinator::State::EpochSwitch, &leases[index],
+                                                           3000, &errors[index], &workerDb);
+            });
+            thread->start();
+            return thread;
+        };
+        QThread *first = startCritical(0);
+        QThread *second = startCritical(1);
+        QTest::qWait(150);
+        coordinator.end(normal, &db);
+        first->wait();
+        second->wait();
+        delete first;
+        delete second;
+
+        int started = 0;
+        for (const auto &result : results)
+            if (result == SyncCoordinator::BeginResult::Started)
+                ++started;
+        QCOMPARE(started, 1);
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::EpochSwitch);
+        for (int i = 0; i < 2; ++i) {
+            if (results[i] == SyncCoordinator::BeginResult::Started) {
+                QVERIFY(coordinator.endCritical(leases[i], &db));
+            }
+        }
+        QCOMPARE(coordinator.status().state, SyncCoordinator::State::Idle);
     }
 
     void legacyGuardRecognizesEpochStates()

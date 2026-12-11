@@ -150,6 +150,9 @@ namespace {
 const QByteArray kCheckText = "qupil-sync-key";
 const QByteArray kCheckAd = "qupil-key-check";
 const QByteArray kDeviceAd = "qupil-device";
+const QString kStoreFile = QStringLiteral("store.json");
+const QString kDirMarker = QStringLiteral(".qupil-store");
+constexpr int kStoreLayoutVersion = 1;
 
 struct Batch
 {
@@ -213,6 +216,92 @@ bool FolderSync::setStreamPrefix(const QString &prefix)
             return false;
     m_streamPrefix = clean;
     return true;
+}
+
+bool FolderSync::ensureFolder(const QString &relative)
+{
+    QString current = m_root;
+    if (!m_remote->makeFolder(current))
+        return fail(m_remote->lastError());
+    for (const QString &part : relative.split(u'/', Qt::SkipEmptyParts)) {
+        current += u'/' + part;
+        if (!m_remote->makeFolder(current))
+            return fail(m_remote->lastError());
+    }
+    return true;
+}
+
+bool FolderSync::createStoreLayout(QString *error)
+{
+    if (!ensureFolder(u"changes"_s) || !ensureFolder(u"devices"_s)) {
+        if (error)
+            *error = m_error;
+        return false;
+    }
+    const auto writeMarker = [this](const QString &dir) {
+        const QJsonObject marker { { u"v"_s, kStoreLayoutVersion }, { u"dir"_s, dir } };
+        return m_remote->write(path(dir + u'/' + kDirMarker),
+                               QJsonDocument(marker).toJson(QJsonDocument::Compact));
+    };
+    if (!writeMarker(u"changes"_s) || !writeMarker(u"devices"_s)) {
+        if (error)
+            *error = m_remote->lastError();
+        return false;
+    }
+    const QJsonObject store {
+        { u"v"_s, kStoreLayoutVersion },
+        { u"layout"_s, kStoreLayoutVersion },
+        { u"created"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate) },
+    };
+    if (!m_remote->write(path(kStoreFile), QJsonDocument(store).toJson(QJsonDocument::Compact))) {
+        if (error)
+            *error = m_remote->lastError();
+        return false;
+    }
+    return true;
+}
+
+FolderSync::StoreLayoutState FolderSync::checkStoreLayout(QString *error)
+{
+    const auto storeBytes = m_remote->read(path(kStoreFile));
+    if (!storeBytes) {
+        if (m_remote->lastErrorWasNotFound())
+            return StoreLayoutState::Missing;
+        if (error)
+            *error = m_remote->lastError();
+        return StoreLayoutState::Error;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument store = QJsonDocument::fromJson(*storeBytes, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !store.isObject()
+        || store.object().value(u"v"_s).toInt() != kStoreLayoutVersion
+        || store.object().value(u"layout"_s).toInt() != kStoreLayoutVersion) {
+        if (error)
+            *error = u"The sync folder layout marker is unreadable"_s;
+        return StoreLayoutState::Damaged;
+    }
+    for (const QString &dir : { u"changes"_s, u"devices"_s }) {
+        const auto markerBytes = m_remote->read(path(dir + u'/' + kDirMarker));
+        if (!markerBytes) {
+            if (m_remote->lastErrorWasNotFound()) {
+                if (error)
+                    *error = u"The sync folder is incomplete: %1 is missing"_s.arg(dir);
+                return StoreLayoutState::Damaged;
+            }
+            if (error)
+                *error = m_remote->lastError();
+            return StoreLayoutState::Error;
+        }
+        const QJsonDocument marker = QJsonDocument::fromJson(*markerBytes, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !marker.isObject()
+            || marker.object().value(u"v"_s).toInt() != kStoreLayoutVersion
+            || marker.object().value(u"dir"_s).toString() != dir) {
+            if (error)
+                *error = u"The sync folder layout marker for %1 is unreadable"_s.arg(dir);
+            return StoreLayoutState::Damaged;
+        }
+    }
+    return StoreLayoutState::Present;
 }
 
 std::optional<bool> FolderSync::isSetUp()
@@ -307,6 +396,12 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
         return {};
     }
 
+    QString layoutError;
+    if (!createStoreLayout(&layoutError)) {
+        fail(layoutError);
+        return {};
+    }
+
     // First device: set up the folder for this password
     const QByteArray salt = Crypto::randomBytes(Crypto::SaltSize);
     const Crypto::KdfParams params;
@@ -397,17 +492,25 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     if (const Status keyStatus = checkKey(key); keyStatus != Status::Ok)
         return keyStatus;
 
-    const auto ensureFolder = [this](const QString &relative) {
-        QString current = m_root;
-        if (!m_remote->makeFolder(current))
-            return fail(m_remote->lastError());
-        for (const QString &part : relative.split(u'/', Qt::SkipEmptyParts)) {
-            current += u'/' + part;
-            if (!m_remote->makeFolder(current))
-                return fail(m_remote->lastError());
-        }
-        return true;
-    };
+    // A new store carries store.json and a marker in both subfolders. A
+    // previously known store with a missing marker is damaged and is never
+    // silently rebuilt. Stores created before this marker are upgraded once;
+    // after that the same check protects them.
+    QString layoutError;
+    const StoreLayoutState layout = checkStoreLayout(&layoutError);
+    if (layout == StoreLayoutState::Damaged) {
+        fail(layoutError);
+        return Status::Damaged;
+    }
+    if (layout == StoreLayoutState::Error) {
+        fail(layoutError);
+        return Status::Failed;
+    }
+    if (layout == StoreLayoutState::Missing && !createStoreLayout(&layoutError)) {
+        fail(layoutError);
+        return Status::Failed;
+    }
+
     for (const QString &folder : { u"devices"_s, u"changes"_s }) {
         if (!ensureFolder(m_streamPrefix.isEmpty() ? folder : m_streamPrefix + u'/' + folder))
             return Status::Failed;

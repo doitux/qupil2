@@ -66,14 +66,25 @@ public:
         QList<Change> changes;
     };
 
-    static constexpr int FormatVersion = 1;
+    //! A rejected duplicate sequence number, kept with both payloads for M3.
+    struct Conflict
+    {
+        int sourceEpoch = 0;
+        QString receivedAt;
+        Change existing;
+        Change incoming;
+        QString reason;
+    };
+
+    static constexpr int FormatVersion = 2;
 
     //! Adds changes; duplicate (origin, seq) pairs are ignored. A different
-    //! payload for the same pair is a conflict and is not stored.
+    //! payload for the same pair is a conflict and is not stored as a change.
     bool append(int sourceEpoch, const QList<Change> &changes, QString *error = nullptr);
     QList<Batch> batches() const { return m_batches; }
+    QList<Conflict> conflicts() const { return m_conflicts; }
     int storedChanges() const;
-    bool hasConflict() const { return m_conflict; }
+    bool hasConflict() const { return !m_conflicts.isEmpty(); }
     QString conflictText() const { return m_conflictText; }
 
     QByteArray encode() const;
@@ -84,7 +95,7 @@ public:
 
 private:
     QList<Batch> m_batches;
-    bool m_conflict = false;
+    QList<Conflict> m_conflicts;
     QString m_conflictText;
 };
 

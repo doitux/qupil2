@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QMutexLocker>
+#include <QRandomGenerator>
 #include <QUuid>
 
 #include "Database.h"
@@ -19,7 +20,10 @@ const QString SyncCoordinator::SinceKey = u"sync/coordinator_since"_s;
 
 SyncCoordinator::SyncCoordinator()
     : m_sessionId(QUuid::createUuid().toString(QUuid::WithoutBraces))
+    , m_instanceToken(QRandomGenerator::system()->generate64())
 {
+    if (m_instanceToken == 0)
+        m_instanceToken = 1;
 }
 
 SyncCoordinator::~SyncCoordinator() = default;
@@ -30,17 +34,32 @@ SyncCoordinator &SyncCoordinator::instance()
     return coordinator;
 }
 
-void SyncCoordinator::persist(Database *db, State state, const QString &error) const
+QString SyncCoordinator::noPersistenceError() const
+{
+    return u"the sync coordinator state could not be stored durably"_s;
+}
+
+bool SyncCoordinator::persist(Database *db, State state, const QString &error) const
 {
     if (!db || !db->isOpen())
-        return;
-    db->setMeta(StateKey, stateName(state));
-    db->setMeta(SessionKey, m_sessionId);
-    db->setMeta(SinceKey, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
-    if (!error.isEmpty())
-        db->setMeta(u"sync/coordinator_error"_s, error);
-    else
-        db->setMeta(u"sync/coordinator_error"_s, QString());
+        return false;
+    // The protection state and the lease session belong together. A partial
+    // write must not leave a state that looks valid but belongs to no lease.
+    if (!db->transaction())
+        return false;
+    const bool ok = db->setMeta(StateKey, stateName(state))
+                    && db->setMeta(SessionKey, m_sessionId)
+                    && db->setMeta(SinceKey, QDateTime::currentDateTimeUtc().toString(Qt::ISODate))
+                    && db->setMeta(u"sync/coordinator_error"_s, error);
+    if (!ok) {
+        db->rollback();
+        return false;
+    }
+    if (!db->commit()) {
+        db->rollback();
+        return false;
+    }
+    return true;
 }
 
 SyncCoordinator::BeginResult SyncCoordinator::tryBegin(Activity activity, Lease *lease, QString *error,
@@ -48,6 +67,11 @@ SyncCoordinator::BeginResult SyncCoordinator::tryBegin(Activity activity, Lease 
 {
     if (lease)
         *lease = {};
+    if (db && !db->isOpen()) {
+        if (error)
+            *error = noPersistenceError();
+        return BeginResult::PersistenceFailed;
+    }
     QMutexLocker locker(&m_mutex);
     if (m_state == State::Conflict) {
         if (error)
@@ -86,27 +110,42 @@ SyncCoordinator::BeginResult SyncCoordinator::tryBegin(Activity activity, Lease 
 
     Lease next;
     next.id = m_nextLease++;
+    next.owner = m_instanceToken;
     next.activity = activity;
     next.critical = false;
     m_leases.insert(next.id);
     m_state = activity == Activity::Nextcloud ? State::SyncingNextcloud : State::SyncingWifi;
     m_error.clear();
-    persist(db, m_state, QString());
+    if (db && !persist(db, m_state, QString())) {
+        m_leases.remove(next.id);
+        m_state = State::Idle;
+        m_error = noPersistenceError();
+        if (error)
+            *error = m_error;
+        return BeginResult::PersistenceFailed;
+    }
     if (lease)
         *lease = next;
     return BeginResult::Started;
 }
 
-void SyncCoordinator::end(const Lease &lease, Database *db)
+bool SyncCoordinator::end(const Lease &lease, Database *db)
 {
     QMutexLocker locker(&m_mutex);
-    if (!lease.valid() || !m_leases.remove(lease.id))
-        return;
-    if (m_leases.isEmpty()) {
-        m_state = State::Idle;
-        persist(db, m_state, QString());
+    if (!lease.valid() || lease.owner != m_instanceToken || lease.critical
+        || !m_leases.remove(lease.id))
+        return false;
+    if (!m_leases.isEmpty())
+        return true;
+    m_state = State::Idle;
+    if (db && !persist(db, m_state, QString())) {
+        m_state = State::Conflict;
+        m_error = noPersistenceError();
         m_idle.wakeAll();
+        return false;
     }
+    m_idle.wakeAll();
+    return true;
 }
 
 SyncCoordinator::BeginResult SyncCoordinator::beginCritical(State criticalState, Lease *lease, int waitMs,
@@ -119,6 +158,11 @@ SyncCoordinator::BeginResult SyncCoordinator::beginCritical(State criticalState,
             *error = u"the requested state is not a critical sync state"_s;
         return BeginResult::Invalid;
     }
+    if (!db || !db->isOpen()) {
+        if (error)
+            *error = noPersistenceError();
+        return BeginResult::PersistenceFailed;
+    }
     QMutexLocker locker(&m_mutex);
     if (m_state == State::Conflict) {
         if (error)
@@ -130,11 +174,22 @@ SyncCoordinator::BeginResult SyncCoordinator::beginCritical(State criticalState,
             *error = u"another critical operation is already running"_s;
         return BeginResult::Blocked;
     }
+    if (m_exclusiveRequested) {
+        if (error)
+            *error = u"another critical operation is already waiting"_s;
+        return BeginResult::Busy;
+    }
 
     m_exclusiveRequested = true;
     QElapsedTimer timer;
     timer.start();
     while (!m_leases.isEmpty()) {
+        if (m_state == State::Conflict) {
+            m_exclusiveRequested = false;
+            if (error)
+                *error = m_error;
+            return BeginResult::Conflict;
+        }
         const int remaining = waitMs - int(timer.elapsed());
         if (remaining <= 0) {
             m_exclusiveRequested = false;
@@ -149,22 +204,42 @@ SyncCoordinator::BeginResult SyncCoordinator::beginCritical(State criticalState,
     m_error.clear();
     Lease next;
     next.id = m_nextLease++;
+    next.owner = m_instanceToken;
     next.critical = true;
     next.activity = Activity::Nextcloud;
-    persist(db, m_state, QString());
+    if (!persist(db, m_state, QString())) {
+        m_state = State::Conflict;
+        m_error = noPersistenceError();
+        if (error)
+            *error = m_error;
+        m_idle.wakeAll();
+        return BeginResult::PersistenceFailed;
+    }
+    m_criticalLease = next.id;
     if (lease)
         *lease = next;
     return BeginResult::Started;
 }
 
-void SyncCoordinator::endCritical(const Lease &lease, Database *db)
+bool SyncCoordinator::endCritical(const Lease &lease, Database *db)
 {
+    if (!db || !db->isOpen())
+        return false;
     QMutexLocker locker(&m_mutex);
-    if (!lease.valid() || !lease.critical || m_state == State::Idle)
-        return;
+    if (!lease.valid() || !lease.critical || lease.owner != m_instanceToken
+        || m_criticalLease != lease.id
+        || (m_state != State::Migrating && m_state != State::EpochSwitch))
+        return false;
+    m_criticalLease = 0;
     m_state = State::Idle;
-    persist(db, m_state, QString());
+    if (db && !persist(db, m_state, QString())) {
+        m_state = State::Conflict;
+        m_error = noPersistenceError();
+        m_idle.wakeAll();
+        return false;
+    }
     m_idle.wakeAll();
+    return true;
 }
 
 SyncCoordinator::Status SyncCoordinator::status() const
@@ -180,13 +255,18 @@ SyncCoordinator::Status SyncCoordinator::status() const
 
 bool SyncCoordinator::recover(Database *db, QString *error)
 {
+    if (!db || !db->isOpen()) {
+        if (error)
+            *error = noPersistenceError();
+        return false;
+    }
     QMutexLocker locker(&m_mutex);
     if (!m_leases.isEmpty() || m_state == State::Migrating || m_state == State::EpochSwitch) {
         if (error)
             *error = u"the sync coordinator is still in use"_s;
         return false;
     }
-    const QString stored = db ? db->meta(StateKey) : QString();
+    const QString stored = db->meta(StateKey);
     if (stored.isEmpty()) {
         m_state = State::Idle;
         return true;
@@ -211,7 +291,13 @@ bool SyncCoordinator::recover(Database *db, QString *error)
         // cleared; no local data was changed by starting the sync alone.
         m_state = State::Idle;
         m_error.clear();
-        persist(db, m_state, QString());
+        if (!persist(db, m_state, QString())) {
+            m_state = State::Conflict;
+            m_error = noPersistenceError();
+            if (error)
+                *error = m_error;
+            return false;
+        }
         return true;
     case State::Migrating:
     case State::EpochSwitch:
@@ -223,7 +309,7 @@ bool SyncCoordinator::recover(Database *db, QString *error)
         return false;
     case State::Conflict:
         m_state = State::Conflict;
-        m_error = db && !db->meta(u"sync/coordinator_error"_s).isEmpty()
+        m_error = !db->meta(u"sync/coordinator_error"_s).isEmpty()
                       ? db->meta(u"sync/coordinator_error"_s)
                       : u"the sync coordinator is in a conflict state"_s;
         if (error)
@@ -235,15 +321,27 @@ bool SyncCoordinator::recover(Database *db, QString *error)
 
 bool SyncCoordinator::clearConflict(Database *db, QString *error)
 {
+    if (!db || !db->isOpen()) {
+        if (error)
+            *error = noPersistenceError();
+        return false;
+    }
     QMutexLocker locker(&m_mutex);
-    if (!m_leases.isEmpty() || m_state == State::Migrating || m_state == State::EpochSwitch) {
+    if (!m_leases.isEmpty() || m_criticalLease != 0 || m_state == State::Migrating
+        || m_state == State::EpochSwitch) {
         if (error)
             *error = u"the sync coordinator is still in use"_s;
         return false;
     }
     m_state = State::Idle;
     m_error.clear();
-    persist(db, m_state, QString());
+    if (!persist(db, m_state, QString())) {
+        m_state = State::Conflict;
+        m_error = noPersistenceError();
+        if (error)
+            *error = m_error;
+        return false;
+    }
     if (error)
         error->clear();
     return true;

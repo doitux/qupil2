@@ -137,6 +137,10 @@ private:
     bool fail(const QString &message);
     QString path(const QString &relative) const;
     QString dataPath(const QString &relative) const;
+    bool ensureFolder(const QString &relative);
+    bool createStoreLayout(QString *error);
+    enum class StoreLayoutState { Missing, Present, Damaged, Error };
+    StoreLayoutState checkStoreLayout(QString *error);
     //! Does the key still belong to key.json?
     Status checkKey(const QByteArray &key);
 

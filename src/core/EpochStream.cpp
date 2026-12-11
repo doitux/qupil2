@@ -50,6 +50,26 @@ QString EpochStreamRouter::decisionText(EpochStreamDecision decision)
     return u"unknown"_s;
 }
 
+namespace {
+
+QString changePayload(const Change &change)
+{
+    return QString::fromLatin1(SyncFormat::encode({ change }).toBase64());
+}
+
+std::optional<Change> changeFromPayload(const QJsonValue &value)
+{
+    if (!value.isString())
+        return std::nullopt;
+    const QByteArray payload = QByteArray::fromBase64(value.toString().toLatin1());
+    const auto changes = SyncFormat::decode(payload);
+    if (!changes || changes->size() != 1)
+        return std::nullopt;
+    return changes->first();
+}
+
+} // namespace
+
 bool EpochQuarantine::append(int sourceEpoch, const QList<Change> &changes, QString *error)
 {
     if (sourceEpoch < 0) {
@@ -57,10 +77,10 @@ bool EpochQuarantine::append(int sourceEpoch, const QList<Change> &changes, QStr
             *error = u"the quarantined stream number is invalid"_s;
         return false;
     }
-    QSet<QString> known;
+    QMap<QString, Change> known;
     for (const Batch &entry : std::as_const(m_batches)) {
         for (const Change &change : entry.changes)
-            known.insert(change.origin + u'#' + QString::number(change.seq));
+            known.insert(change.origin + u'#' + QString::number(change.seq), change);
     }
 
     Batch added;
@@ -73,26 +93,37 @@ bool EpochQuarantine::append(int sourceEpoch, const QList<Change> &changes, QStr
             return false;
         }
         const QString key = change.origin + u'#' + QString::number(change.seq);
-        if (known.contains(key)) {
-            // A repeated change is harmless. The same sequence number with
-            // different content is a conflict and must stay visible.
-            for (const Batch &entry : std::as_const(m_batches)) {
-                for (const Change &existing : entry.changes) {
-                    if (existing.origin != change.origin || existing.seq != change.seq)
-                        continue;
-                    if (existing.time != change.time || existing.entity != change.entity
-                        || existing.rowId != change.rowId || existing.fields != change.fields) {
-                        m_conflict = true;
-                        m_conflictText = u"the old stream contains two different changes with the same sequence number"_s;
-                        if (error)
-                            *error = m_conflictText;
-                        return false;
-                    }
+        const auto existing = known.constFind(key);
+        if (existing != known.cend()) {
+            if (existing->time == change.time && existing->entity == change.entity
+                && existing->rowId == change.rowId && existing->fields == change.fields)
+                continue;   // the same change was already seen
+            m_conflictText = u"the old stream contains two different changes with the same sequence number"_s;
+            bool alreadyRecorded = false;
+            for (const Conflict &recorded : std::as_const(m_conflicts)) {
+                if (recorded.existing.origin == existing->origin && recorded.existing.seq == existing->seq
+                    && recorded.incoming.time == change.time && recorded.incoming.entity == change.entity
+                    && recorded.incoming.rowId == change.rowId && recorded.incoming.fields == change.fields) {
+                    alreadyRecorded = true;
+                    break;
                 }
             }
-            continue;
+            if (!alreadyRecorded) {
+                m_conflicts << Conflict {
+                    sourceEpoch,
+                    QDateTime::currentDateTimeUtc().toString(Qt::ISODate),
+                    *existing,
+                    change,
+                    m_conflictText,
+                };
+            }
+            if (!added.changes.isEmpty())
+                m_batches << added;
+            if (error)
+                *error = m_conflictText;
+            return false;
         }
-        known.insert(key);
+        known.insert(key, change);
         added.changes << change;
     }
     if (!added.changes.isEmpty())
@@ -118,7 +149,18 @@ QByteArray EpochQuarantine::encode() const
             { u"payload"_s, QString::fromLatin1(SyncFormat::encode(entry.changes).toBase64()) },
         });
     }
-    return QJsonDocument(QJsonObject { { u"v"_s, FormatVersion }, { u"batches"_s, batches } })
+    QJsonArray conflicts;
+    for (const Conflict &conflict : m_conflicts) {
+        conflicts.append(QJsonObject {
+            { u"epoch"_s, conflict.sourceEpoch },
+            { u"receivedAt"_s, conflict.receivedAt },
+            { u"existing"_s, changePayload(conflict.existing) },
+            { u"incoming"_s, changePayload(conflict.incoming) },
+            { u"reason"_s, conflict.reason },
+        });
+    }
+    return QJsonDocument(QJsonObject { { u"v"_s, FormatVersion }, { u"batches"_s, batches },
+                                       { u"conflicts"_s, conflicts } })
         .toJson(QJsonDocument::Compact);
 }
 
@@ -126,8 +168,9 @@ std::optional<EpochQuarantine> EpochQuarantine::decode(const QByteArray &data, Q
 {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(data, &parseError);
+    const int version = document.object().value(u"v"_s).toInt();
     if (parseError.error != QJsonParseError::NoError || !document.isObject()
-        || document.object().value(u"v"_s).toInt() != FormatVersion) {
+        || (version != 1 && version != FormatVersion)) {
         if (error)
             *error = u"the epoch quarantine is malformed"_s;
         return std::nullopt;
@@ -148,6 +191,24 @@ std::optional<EpochQuarantine> EpochQuarantine::decode(const QByteArray &data, Q
         entry.receivedAt = object.value(u"receivedAt"_s).toString();
         entry.changes = *changes;
         quarantine.m_batches << entry;
+    }
+    for (const QJsonValue &value : document.object().value(u"conflicts"_s).toArray()) {
+        const QJsonObject object = value.toObject();
+        const auto existing = changeFromPayload(object.value(u"existing"_s));
+        const auto incoming = changeFromPayload(object.value(u"incoming"_s));
+        if (!existing || !incoming || object.value(u"epoch"_s).toInt(-1) < 0) {
+            if (error)
+                *error = u"the epoch quarantine contains an unreadable conflict"_s;
+            return std::nullopt;
+        }
+        Conflict conflict;
+        conflict.sourceEpoch = object.value(u"epoch"_s).toInt();
+        conflict.receivedAt = object.value(u"receivedAt"_s).toString();
+        conflict.existing = *existing;
+        conflict.incoming = *incoming;
+        conflict.reason = object.value(u"reason"_s).toString();
+        quarantine.m_conflicts << conflict;
+        quarantine.m_conflictText = conflict.reason;
     }
     return quarantine;
 }
