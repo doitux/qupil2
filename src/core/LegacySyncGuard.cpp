@@ -62,7 +62,7 @@ bool hasV9Column(Qupil::Database &db, const QStringList &tables, bool *present, 
 
 namespace Qupil {
 
-LegacySyncGuard::Result LegacySyncGuard::check(Database &db)
+LegacySyncGuard::Result LegacySyncGuard::check(Database &db, const SyncCoordinator::Lease *selfLease)
 {
     const auto reject = [](Status status, Reason reason) {
         Result result;
@@ -163,9 +163,17 @@ LegacySyncGuard::Result LegacySyncGuard::check(Database &db)
         const auto state = SyncCoordinator::stateFromName(coordinatorState);
         if (!state)
             return reject(Status::Protected, Reason::SyncCoordinatorInvalid);
-        if (*state == SyncCoordinator::State::Migrating || *state == SyncCoordinator::State::EpochSwitch
-            || *state == SyncCoordinator::State::Conflict)
+        if (*state == SyncCoordinator::State::Migrating) {
+            // Only the migration that owns the critical lease may pass its own
+            // guard. A normal sync never holds such a lease and stays blocked.
+            if (!selfLease || !selfLease->critical
+                || !SyncCoordinator::instance().holdsCriticalLease(
+                    *selfLease, SyncCoordinator::State::Migrating))
+                return reject(Status::Protected, Reason::SyncCoordinatorCritical);
+        } else if (*state == SyncCoordinator::State::EpochSwitch
+                   || *state == SyncCoordinator::State::Conflict) {
             return reject(Status::Protected, Reason::SyncCoordinatorCritical);
+        }
     }
 
     Result result;

@@ -99,6 +99,17 @@ public:
     //! Releases only the one active critical lease of this coordinator instance.
     bool endCritical(const Lease &lease, Database *db = nullptr);
 
+    //! True only while \a lease is this process's current critical lease.
+    bool holdsCriticalLease(const Lease &lease, State expected) const;
+
+    /*!
+        Clears a persisted Migrating state that belongs to an interrupted
+        migration with exactly \a expectedSession. It also ends this process's
+        own matching critical lease, but never a different operation.
+    */
+    bool clearInterruptedMigration(Database *db, const QString &expectedSession,
+                                   QString *error = nullptr);
+
     Status status() const;
 
     /*!

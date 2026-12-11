@@ -375,16 +375,18 @@ QUrl DocumentService::archiveEntry(const QString &entity, const QString &id)
                                    + listName(entry.value(u"forename"_s).toString(), entry.value(u"surname"_s).toString())
                              : entry.value(u"title"_s).toString();
     // New separated student archives export the standard version. Old archives
-    // keep the previous path (including the legacy conversion).
-    if (entity == u"student_archive"_s
-        && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion) {
-        // A mixed standard/internal pair is not exported as a complete archive.
-        if (Qupil::StudentArchiveConsistency::check(entry).status != Qupil::StudentArchiveConsistency::Status::Complete)
+    // keep the previous path (including the legacy conversion). Every other
+    // format is unsupported and is neither shown nor exported.
+    if (entity == u"student_archive"_s) {
+        const auto consistency = Qupil::StudentArchiveConsistency::check(entry);
+        if (consistency.status == Qupil::StudentArchiveConsistency::Status::Complete) {
+            const QString standard = TextPack::unpack(entry.value(u"content"_s).toString());
+            if (standard.isEmpty())
+                return {};
+            return writeAndOpen(standard, name, false);
+        }
+        if (consistency.status != Qupil::StudentArchiveConsistency::Status::Legacy)
             return {};
-        const QString standard = TextPack::unpack(entry.value(u"content"_s).toString());
-        if (standard.isEmpty())
-            return {};
-        return writeAndOpen(standard, name, false);
     }
     return writeAndOpen(archiveHtml(entity, id), name, entity == u"event_archive"_s);
 }
@@ -402,12 +404,14 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
         return {};
     const QVariantMap entry = m_data->get(entity, id);
     QString stored;
-    if (entity == u"student_archive"_s
-        && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion) {
-        // Never show a mixed pair as if both versions were archived together.
-        if (Qupil::StudentArchiveConsistency::check(entry).status != Qupil::StudentArchiveConsistency::Status::Complete)
+    if (entity == u"student_archive"_s) {
+        const auto consistency = Qupil::StudentArchiveConsistency::check(entry);
+        if (consistency.status == Qupil::StudentArchiveConsistency::Status::Complete) {
+            stored = entry.value(u"internal_content"_s).toString();
+        } else if (consistency.status != Qupil::StudentArchiveConsistency::Status::Legacy) {
+            // Never show an unsupported or mixed pair as a complete archive.
             return {};
-        stored = entry.value(u"internal_content"_s).toString();
+        }
     }
     if (stored.isEmpty())
         stored = entry.value(u"content"_s).toString();
@@ -999,9 +1003,20 @@ QString DocumentService::archiveStudent(const QString &studentId)
 
     // Old archives stay untouched: a new separated archive is only written after
     // an explicit new archive action, and the old content must be secured first.
-    if (!existing.isEmpty() && existing.value(u"format_version"_s).toInt() < StudentArchiveFormatVersion
-        && !existing.value(u"content"_s).toString().isEmpty())
-        return {};
+    // Unsupported formats are never overwritten. A format-2 pair with damaged
+    // metadata may be repaired by a deliberate new archive action.
+    const auto existingConsistency = Qupil::StudentArchiveConsistency::check(existing);
+    if (!existing.isEmpty()) {
+        if (existingConsistency.status == Qupil::StudentArchiveConsistency::Status::Legacy) {
+            if (!existing.value(u"content"_s).toString().isEmpty())
+                return {};
+        } else if (existingConsistency.status
+                   != Qupil::StudentArchiveConsistency::Status::Complete
+                   && existingConsistency.status
+                          != Qupil::StudentArchiveConsistency::Status::Inconsistent) {
+            return {};
+        }
+    }
 
     const QString standard = studentArchiveHtmlStandard(studentId);
     const QString internal = studentArchiveHtmlInternal(studentId);
@@ -1010,7 +1025,10 @@ QString DocumentService::archiveStudent(const QString &studentId)
 
     const QString packedStandard = TextPack::pack(standard);
     const QString packedInternal = TextPack::pack(internal);
-    const int revision = existing.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion
+    const bool isFormat2 =
+        existingConsistency.status == Qupil::StudentArchiveConsistency::Status::Complete
+        || existingConsistency.status == Qupil::StudentArchiveConsistency::Status::Inconsistent;
+    const int revision = isFormat2
                              ? existing.value(u"archive_revision"_s).toInt() + 1
                              : 1;
     const Qupil::StudentArchiveConsistency::Pair pair =

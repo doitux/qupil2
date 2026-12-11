@@ -8,6 +8,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
 #include <optional>
 
 #include "EpochActivation.h"
@@ -74,6 +75,10 @@ public:
                                 const QStringList &expectedDevices);
 
     static QString statusText(Status status);
+
+    //! Test-only hook after the snapshot transaction started and the version
+    //! vector was read. Production code leaves it empty.
+    static void setCaptureHookForTest(std::function<void()> hook);
 };
 
 } // namespace Qupil

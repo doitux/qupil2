@@ -242,6 +242,64 @@ bool SyncCoordinator::endCritical(const Lease &lease, Database *db)
     return true;
 }
 
+bool SyncCoordinator::holdsCriticalLease(const Lease &lease, State expected) const
+{
+    QMutexLocker locker(&m_mutex);
+    return lease.valid() && lease.critical && lease.owner == m_instanceToken
+           && m_criticalLease == lease.id && m_state == expected;
+}
+
+bool SyncCoordinator::clearInterruptedMigration(Database *db, const QString &expectedSession,
+                                               QString *error)
+{
+    if (!db || !db->isOpen() || expectedSession.isEmpty()) {
+        if (error)
+            *error = noPersistenceError();
+        return false;
+    }
+    QMutexLocker locker(&m_mutex);
+    const QString stored = db->meta(StateKey);
+    if (stored.isEmpty() || stored == stateName(State::Idle)) {
+        if (m_criticalLease != 0) {
+            if (error)
+                *error = u"the sync coordinator still holds a critical lease"_s;
+            return false;
+        }
+        m_state = State::Idle;
+        m_error.clear();
+        return true;
+    }
+    if (stored != stateName(State::Migrating) || db->meta(SessionKey) != expectedSession) {
+        if (error)
+            *error = u"the persisted sync coordinator state belongs to another operation"_s;
+        return false;
+    }
+    if (m_criticalLease != 0) {
+        if (m_state != State::Migrating) {
+            if (error)
+                *error = u"the sync coordinator holds another critical operation"_s;
+            return false;
+        }
+        m_criticalLease = 0;
+    } else if (!m_leases.isEmpty() || m_state == State::Migrating
+               || m_state == State::EpochSwitch || m_exclusiveRequested) {
+        if (error)
+            *error = u"the sync coordinator is still in use"_s;
+        return false;
+    }
+    m_state = State::Idle;
+    m_error.clear();
+    if (!persist(db, m_state, QString())) {
+        m_state = State::Conflict;
+        m_error = noPersistenceError();
+        if (error)
+            *error = m_error;
+        return false;
+    }
+    m_idle.wakeAll();
+    return true;
+}
+
 SyncCoordinator::Status SyncCoordinator::status() const
 {
     QMutexLocker locker(&m_mutex);

@@ -4,6 +4,8 @@
 
 #include <QString>
 
+#include "SyncCoordinator.h"
+
 namespace Qupil {
 
 class Database;
@@ -56,7 +58,9 @@ public:
     };
 
     //! Reads and validates the local state; no writes and no repair.
-    static Result check(Database &db);
+    //! A persisted Migrating state is accepted only together with the caller's
+    //! own valid critical migration lease; normal V8 syncs never pass one.
+    static Result check(Database &db, const SyncCoordinator::Lease *selfLease = nullptr);
 
     //! Short, stable text for diagnostics.
     static QString reasonText(Reason reason);

@@ -306,6 +306,38 @@ private slots:
         QVERIFY(archive(fresh).isEmpty());
     }
 
+    void unsupportedArchiveFormatsAreNotShown()
+    {
+        const QString student = makeStudent(u"FORMAT"_s, false);
+        QVERIFY(!student.isEmpty());
+        const auto addArchive = [&](qlonglong format, const QString &marker) {
+            return m_store->create(u"student_archive"_s, {
+                { u"id"_s, student + u'-' + QString::number(format) },
+                { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s },
+                { u"content"_s, TextPack::pack(u"<p>"_s + marker + u"</p>"_s) },
+                { u"format_version"_s, format },
+            });
+        };
+        const QString legacy = addArchive(0, u"FORMAT_ZERO_MARKER"_s);
+        const QString one = addArchive(1, u"FORMAT_ONE_MARKER"_s);
+        const QString negative = addArchive(-1, u"FORMAT_NEGATIVE_MARKER"_s);
+        const QString huge = addArchive(999999999999LL, u"FORMAT_HUGE_MARKER"_s);
+        QVERIFY(!legacy.isEmpty());
+        QVERIFY(!one.isEmpty());
+        QVERIFY(!negative.isEmpty());
+        QVERIFY(!huge.isEmpty());
+
+        // 0 is the only legacy format and stays readable.
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, legacy).contains(u"FORMAT_ZERO_MARKER"_s));
+        // 1 and negative values are not legacy and must not be shown or exported.
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, one).isEmpty());
+        QVERIFY(m_docs->archiveEntry(u"student_archive"_s, one).isEmpty());
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, negative).isEmpty());
+        QVERIFY(m_docs->archiveEntry(u"student_archive"_s, negative).isEmpty());
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, huge).isEmpty());
+        QVERIFY(m_docs->archiveEntry(u"student_archive"_s, huge).isEmpty());
+    }
+
     void mixedArchivePairIsNotShownOrExported()
     {
         const QString student = makeStudent(u"PAIR"_s, true);

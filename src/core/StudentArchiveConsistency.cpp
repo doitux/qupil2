@@ -43,8 +43,15 @@ QString StudentArchiveConsistency::contentHash(const QString &packedText)
 
 StudentArchiveConsistency::Result StudentArchiveConsistency::check(const QVariantMap &row)
 {
-    const int format = row.value(u"format_version"_s).toInt(0);
-    if (format <= 0)
+    const QVariant formatValue = row.value(u"format_version"_s);
+    if (!formatValue.isValid() || formatValue.isNull())
+        return { Status::Legacy, {} };
+    const QString formatText = formatValue.toString();
+    bool formatOk = false;
+    const qlonglong format = formatText.toLongLong(&formatOk);
+    if (!formatOk || QString::number(format) != formatText)
+        return { Status::Unsupported, u"unsupported student archive format %1"_s.arg(formatText) };
+    if (format == 0)
         return { Status::Legacy, {} };
     if (format != 2)
         return { Status::Unsupported, u"unsupported student archive format %1"_s.arg(format) };

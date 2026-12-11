@@ -26,6 +26,8 @@ namespace Qupil {
 
 namespace {
 
+std::function<void()> s_captureHook;
+
 bool addBlock(QCryptographicHash &hash, const QByteArray &data)
 {
     QByteArray length;
@@ -120,53 +122,57 @@ std::optional<V9Baseline::Snapshot> V9Baseline::capture(Store &store, QString *e
         return std::nullopt;
     }
 
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!addBlock(hash, QByteArrayLiteral("qupil-v9-baseline-v1"))
-        || !addInt(hash, schema)
-        || !addInt(hash, schema >= 9 ? 3 : 2)) {
+    // A read transaction gives every SELECT the same SQLite snapshot. Without
+    // it, a concurrent writer could produce a mixture of two states.
+    if (!db->transaction()) {
         if (error)
-            *error = u"the baseline digest could not be built"_s;
+            *error = u"the baseline read transaction could not start"_s;
         return std::nullopt;
     }
+    const auto fail = [&](const QString &message) -> std::optional<V9Baseline::Snapshot> {
+        db->rollback();
+        if (error)
+            *error = message;
+        return std::nullopt;
+    };
+
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!addBlock(hash, QByteArrayLiteral("qupil-v9-baseline-v2"))
+        || !addInt(hash, schema)
+        || !addInt(hash, schema >= 9 ? 3 : 2))
+        return fail(u"the baseline digest could not be built"_s);
     // V9 devices also bind the archived V8 history that produced their active
     // origins. Two devices with the same visible rows but different old
     // histories must not look identical.
     if (schema >= 9 && !db->meta(V9BaselineInitializer::BaselineHashKey).isEmpty()) {
         if (!addBlock(hash, QByteArrayLiteral("v8-baseline"))
-            || !addBlock(hash, db->meta(V9BaselineInitializer::BaselineHashKey).toUtf8())) {
-            if (error)
-                *error = u"the baseline digest could not be built"_s;
-            return std::nullopt;
-        }
+            || !addBlock(hash, db->meta(V9BaselineInitializer::BaselineHashKey).toUtf8()))
+            return fail(u"the baseline digest could not be built"_s);
     }
+
+    Snapshot snapshot;
+    snapshot.schemaVersion = schema;
+    snapshot.syncFormat = schema >= 9 ? 3 : 2;
+    snapshot.versions = store.versionVector();
+    if (s_captureHook)
+        s_captureHook();
 
     const QList<EntityDef> entities = Schema::entitiesForVersion(schema);
     for (const EntityDef &entity : entities) {
-        if (!addBlock(hash, QByteArrayLiteral("entity")) || !addBlock(hash, entity.name.toUtf8())) {
-            if (error)
-                *error = u"the baseline digest could not be built"_s;
-            return std::nullopt;
-        }
-        QStringList columns = entity.fieldNames();
+        if (!addBlock(hash, QByteArrayLiteral("entity")) || !addBlock(hash, entity.name.toUtf8()))
+            return fail(u"the baseline digest could not be built"_s);
+        QStringList columns { u"id"_s };
+        columns += entity.fieldNames();
         columns << u"deleted"_s;
         QSqlQuery q(db->connection());
-        if (!q.exec(u"SELECT %1 FROM %2 ORDER BY id"_s.arg(columns.join(u", "_s), entity.name))) {
-            if (error)
-                *error = q.lastError().text();
-            return std::nullopt;
-        }
+        if (!q.exec(u"SELECT %1 FROM %2 ORDER BY id"_s.arg(columns.join(u", "_s), entity.name)))
+            return fail(q.lastError().text());
         while (q.next()) {
-            if (!addBlock(hash, QByteArrayLiteral("row"))) {
-                if (error)
-                    *error = u"the baseline digest could not be built"_s;
-                return std::nullopt;
-            }
+            if (!addBlock(hash, QByteArrayLiteral("row")))
+                return fail(u"the baseline digest could not be built"_s);
             for (int i = 0; i < columns.size(); ++i) {
-                if (!addBlock(hash, columns.at(i).toUtf8()) || !addValue(hash, q.value(i))) {
-                    if (error)
-                        *error = u"the baseline digest could not be built"_s;
-                    return std::nullopt;
-                }
+                if (!addBlock(hash, columns.at(i).toUtf8()) || !addValue(hash, q.value(i)))
+                    return fail(u"the baseline digest could not be built"_s);
             }
         }
     }
@@ -181,11 +187,8 @@ std::optional<V9Baseline::Snapshot> V9Baseline::capture(Store &store, QString *e
               "FROM change_log c ORDER BY c.origin, c.seq"_s
             : u"SELECT c.origin, c.seq, c.time, c.entity, c.row_id, c.data "
               "FROM change_log c ORDER BY c.origin, c.seq"_s;
-        if (!q.exec(sql)) {
-            if (error)
-                *error = q.lastError().text();
-            return std::nullopt;
-        }
+        if (!q.exec(sql))
+            return fail(q.lastError().text());
         int held = 0;
         while (q.next()) {
             Change change;
@@ -198,33 +201,22 @@ std::optional<V9Baseline::Snapshot> V9Baseline::capture(Store &store, QString *e
             change.schema = v9 ? q.value(6).toInt() : Change::SchemaUnknown;
             if (!isHeldBack(change, schema))
                 continue;
-            if (!addChange(hash, change, change.schema)) {
-                if (error)
-                    *error = u"the baseline digest could not be built"_s;
-                return std::nullopt;
-            }
+            if (!addChange(hash, change, change.schema))
+                return fail(u"the baseline digest could not be built"_s);
             ++held;
         }
-        if (!addInt(hash, held)) {
-            if (error)
-                *error = u"the baseline digest could not be built"_s;
-            return std::nullopt;
-        }
+        if (!addInt(hash, held))
+            return fail(u"the baseline digest could not be built"_s);
     }
 
-    Snapshot snapshot;
-    snapshot.schemaVersion = schema;
-    snapshot.syncFormat = schema >= 9 ? 3 : 2;
-    snapshot.versions = store.versionVector();
     snapshot.dataDigest = hash.result();
     snapshot.value.dataHash = snapshot.dataDigest;
     snapshot.value.versionVectorHash = EpochBaseline::hashVersionVector(snapshot.versions);
     snapshot.value.schemaVersion = schema;
-    if (!snapshot.valid()) {
-        if (error)
-            *error = u"the baseline snapshot is incomplete"_s;
-        return std::nullopt;
-    }
+    if (!snapshot.valid())
+        return fail(u"the baseline snapshot is incomplete"_s);
+    if (!db->commit())
+        return fail(u"the baseline read transaction could not be committed"_s);
     return snapshot;
 }
 
@@ -274,6 +266,11 @@ V9Baseline::Comparison V9Baseline::preflight(const QString &localDevice, const S
         result.status = Status::Equal;
     }
     return result;
+}
+
+void V9Baseline::setCaptureHookForTest(std::function<void()> hook)
+{
+    s_captureHook = std::move(hook);
 }
 
 QString V9Baseline::statusText(Status status)

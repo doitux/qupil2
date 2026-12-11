@@ -16,6 +16,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QSqlQuery>
+#include <QUuid>
 
 #include <algorithm>
 
@@ -34,21 +35,44 @@ namespace Qupil {
 
 const QString V9Migration::JournalFile = u"v9-migration.json"_s;
 const QString V9Migration::KeyFile = u"v8-migration.key"_s;
+const QString V9Migration::MigrationIdKey = u"migration/v9_id"_s;
 
 namespace {
+
+std::function<void(const SyncCoordinator::Lease &)> s_testHook;
 
 struct Journal
 {
     V9Migration::Stage stage = V9Migration::Stage::Prepared;
+    QString migrationId;
+    QString coordinatorSession;
     QString livePath;
     QString archivePath;
     QString restorePath;
+    QString replacedPath;
     QString oldDeviceId;
     QString newDeviceId;
     QString baselineHash;
     QString baselineId;
+    QByteArray schemaFingerprint;
     QByteArray postFingerprint;
+    QByteArray rollbackFingerprint;
     V9BaselineInitializer::Options baseline;
+    QString error;
+};
+
+enum class LiveKind {
+    Missing,
+    MissingWithSidecars,
+    ValidV8,
+    V9Active,
+    V9Incomplete,
+    Unreadable,
+};
+
+struct LiveState
+{
+    LiveKind kind = LiveKind::Unreadable;
     QString error;
 };
 
@@ -103,6 +127,34 @@ QStringList sortedList(const QSet<QString> &values)
     return list;
 }
 
+QString absolutePath(const QString &path)
+{
+    return path.isEmpty() ? QString() : QFileInfo(path).absoluteFilePath();
+}
+
+bool pathInside(const QString &path, const QString &directory)
+{
+    if (path.isEmpty() || directory.isEmpty())
+        return false;
+    const QString p = QDir::cleanPath(absolutePath(path));
+    const QString d = QDir::cleanPath(absolutePath(directory));
+    return p == d || p.startsWith(d + u'/');
+}
+
+bool samePath(const QString &a, const QString &b)
+{
+    return !a.isEmpty() && !b.isEmpty()
+           && QDir::cleanPath(absolutePath(a)) == QDir::cleanPath(absolutePath(b));
+}
+
+bool hasSidecars(const QString &livePath)
+{
+    for (const QString &suffix : { u"-wal"_s, u"-shm"_s, u"-journal"_s })
+        if (QFileInfo::exists(livePath + suffix))
+            return true;
+    return false;
+}
+
 bool writeJournal(const QString &path, const Journal &journal, QString *error)
 {
     const QJsonObject options {
@@ -115,14 +167,19 @@ bool writeJournal(const QString &path, const Journal &journal, QString *error)
     const QJsonObject object {
         { u"v"_s, V9Migration::JournalVersion },
         { u"stage"_s, journalStageName(journal.stage) },
+        { u"migrationId"_s, journal.migrationId },
+        { u"coordinatorSession"_s, journal.coordinatorSession },
         { u"live"_s, journal.livePath },
         { u"archive"_s, journal.archivePath },
         { u"restore"_s, journal.restorePath },
+        { u"replaced"_s, journal.replacedPath },
         { u"oldDevice"_s, journal.oldDeviceId },
         { u"newDevice"_s, journal.newDeviceId },
         { u"baselineHash"_s, journal.baselineHash },
         { u"baselineId"_s, journal.baselineId },
+        { u"schemaFingerprint"_s, QString::fromLatin1(journal.schemaFingerprint.toBase64()) },
         { u"postFingerprint"_s, QString::fromLatin1(journal.postFingerprint.toBase64()) },
+        { u"rollbackFingerprint"_s, QString::fromLatin1(journal.rollbackFingerprint.toBase64()) },
         { u"options"_s, options },
         { u"error"_s, journal.error },
         { u"updated"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate) },
@@ -157,7 +214,7 @@ std::optional<Journal> readJournal(const QString &path, QString *error)
     if (parseError.error != QJsonParseError::NoError || !document.isObject()
         || document.object().value(u"v"_s).toInt() != V9Migration::JournalVersion) {
         if (error)
-            *error = u"the V9 migration journal is malformed"_s;
+            *error = u"the V9 migration journal is malformed or has an unsupported version"_s;
         return std::nullopt;
     }
     const QJsonObject object = document.object();
@@ -169,15 +226,22 @@ std::optional<Journal> readJournal(const QString &path, QString *error)
     }
     Journal journal;
     journal.stage = *stage;
+    journal.migrationId = object.value(u"migrationId"_s).toString();
+    journal.coordinatorSession = object.value(u"coordinatorSession"_s).toString();
     journal.livePath = object.value(u"live"_s).toString();
     journal.archivePath = object.value(u"archive"_s).toString();
     journal.restorePath = object.value(u"restore"_s).toString();
+    journal.replacedPath = object.value(u"replaced"_s).toString();
     journal.oldDeviceId = object.value(u"oldDevice"_s).toString();
     journal.newDeviceId = object.value(u"newDevice"_s).toString();
     journal.baselineHash = object.value(u"baselineHash"_s).toString();
     journal.baselineId = object.value(u"baselineId"_s).toString();
+    journal.schemaFingerprint = QByteArray::fromBase64(
+        object.value(u"schemaFingerprint"_s).toString().toLatin1());
     journal.postFingerprint = QByteArray::fromBase64(
         object.value(u"postFingerprint"_s).toString().toLatin1());
+    journal.rollbackFingerprint = QByteArray::fromBase64(
+        object.value(u"rollbackFingerprint"_s).toString().toLatin1());
     journal.error = object.value(u"error"_s).toString();
     const QJsonObject options = object.value(u"options"_s).toObject();
     journal.baseline.groupId = options.value(u"groupId"_s).toString();
@@ -187,9 +251,15 @@ std::optional<Journal> readJournal(const QString &path, QString *error)
     for (const QJsonValue &value : options.value(u"activeOrigins"_s).toArray())
         if (value.isString())
             journal.baseline.activeOrigins << value.toString();
-    if (journal.livePath.isEmpty()) {
+    if (journal.livePath.isEmpty() || !QFileInfo(journal.livePath).isAbsolute()) {
         if (error)
-            *error = u"the V9 migration journal has no live database path"_s;
+            *error = u"the V9 migration journal has no absolute live database path"_s;
+        return std::nullopt;
+    }
+    if (journal.migrationId.isEmpty() || journal.coordinatorSession.isEmpty()
+        || journal.oldDeviceId.isEmpty()) {
+        if (error)
+            *error = u"the V9 migration journal is incomplete"_s;
         return std::nullopt;
     }
     return journal;
@@ -203,72 +273,488 @@ V9Migration::Result failure(V9Migration::Reason reason, const QString &error)
     return result;
 }
 
-bool removeSidecars(const QString &livePath, QString *error)
+bool removeFile(const QString &path, QString *error)
 {
-    for (const QString &suffix : { u"-wal"_s, u"-shm"_s, u"-journal"_s }) {
-        const QString path = livePath + suffix;
-        if (QFileInfo::exists(path) && !QFile::remove(path)) {
-            if (error)
-                *error = u"could not remove %1"_s.arg(path);
-            return false;
-        }
+    if (!QFileInfo::exists(path))
+        return true;
+    if (!QFile::remove(path)) {
+        if (error)
+            *error = u"could not remove %1"_s.arg(path);
+        return false;
     }
     return true;
 }
 
-V9Migration::Result restoreFromArchive(const Journal &journal, const QByteArray &key,
-                                       const QString &journalFile, bool removeJournalOnSuccess)
+bool validateJournalPaths(const Journal &journal, const QString &livePath, const QString &dataDir,
+                          QString *error)
 {
-    const QString restorePath =
-        journal.restorePath.isEmpty() ? journal.livePath + u".v9-rollback"_s : journal.restorePath;
-    Journal rolling = journal;
-    rolling.stage = V9Migration::Stage::RollingBack;
-    rolling.restorePath = restorePath;
-    QString error;
-    if (!writeJournal(journalFile, rolling, &error))
-        return failure(V9Migration::Reason::JournalFailed, error);
+    const QString journalLive = absolutePath(journal.livePath);
+    if (!samePath(journalLive, livePath)) {
+        if (error)
+            *error = u"the journal belongs to another live database path"_s;
+        return false;
+    }
+    const QString data = absolutePath(dataDir);
+    if (data.isEmpty() || !QDir(data).isAbsolute()) {
+        if (error)
+            *error = u"the migration directory is invalid"_s;
+        return false;
+    }
+    const QString archive = absolutePath(journal.archivePath);
+    if (!journal.archivePath.isEmpty() && !pathInside(archive, data)) {
+        if (error)
+            *error = u"the journal archive path is outside the migration directory"_s;
+        return false;
+    }
+    const QString liveDir = QFileInfo(journalLive).absolutePath();
+    const auto acceptable = [&](const QString &path) {
+        return path.isEmpty() || pathInside(path, data) || pathInside(path, liveDir);
+    };
+    if (!acceptable(journal.restorePath) || !acceptable(journal.replacedPath)
+        || samePath(journal.restorePath, journalLive) || samePath(journal.replacedPath, journalLive)
+        || samePath(journal.restorePath, journal.archivePath)
+        || samePath(journal.replacedPath, journal.archivePath)
+        || samePath(journal.restorePath, journal.replacedPath)) {
+        if (error)
+            *error = u"the journal contains an unsafe restore or backup path"_s;
+        return false;
+    }
+    return true;
+}
 
-    if (QFileInfo::exists(restorePath) && !QFile::remove(restorePath))
-        return failure(V9Migration::Reason::RollbackFailed, u"the old rollback target exists"_s);
+bool archiveVerified(const QString &archivePath, const QByteArray &key, QString *error)
+{
+    if (archivePath.isEmpty() || !QFileInfo::exists(archivePath)) {
+        if (error)
+            *error = u"the V8 archive is missing"_s;
+        return false;
+    }
+    const V8MigrationArchive::Result proof = V8MigrationArchive::verify(archivePath, key);
+    if (!proof.ok || !proof.archiveVerified) {
+        if (error)
+            *error = proof.error.isEmpty() ? u"the V8 archive is damaged"_s : proof.error;
+        return false;
+    }
+    return true;
+}
 
-    const V8MigrationArchive::Result restored =
-        V8MigrationArchive::restore(journal.archivePath, key, restorePath);
-    if (!restored.ok || !restored.restoreVerified)
-        return failure(V9Migration::Reason::RollbackFailed,
-                       restored.error.isEmpty() ? u"the V8 archive could not be restored"_s : restored.error);
+bool restoreFileUsable(const QString &path, const QString &oldDevice)
+{
+    if (path.isEmpty() || !QFileInfo::exists(path) || QFileInfo(path).size() == 0)
+        return false;
+    Database db;
+    if (!db.open(path))
+        return false;
+    const bool usable = db.schemaVersion() == 8 && db.deviceId() == oldDevice;
+    db.close();
+    return usable;
+}
 
-    if (!removeSidecars(journal.livePath, &error))
-        return failure(V9Migration::Reason::RollbackFailed, error);
-    if (QFileInfo::exists(journal.livePath) && !QFile::remove(journal.livePath))
-        return failure(V9Migration::Reason::RollbackFailed, u"the live database could not be replaced"_s);
-    if (!QFile::rename(restorePath, journal.livePath))
-        return failure(V9Migration::Reason::RollbackFailed, u"the restored database could not be moved into place"_s);
+LiveState inspectLive(const QString &livePath, const QString &oldDevice)
+{
+    LiveState state;
+    if (!QFileInfo::exists(livePath) || QFileInfo(livePath).size() == 0) {
+        state.kind = hasSidecars(livePath) ? LiveKind::MissingWithSidecars : LiveKind::Missing;
+        state.error = state.kind == LiveKind::MissingWithSidecars
+                          ? u"the main database is missing but SQLite side files exist"_s
+                          : u"the live database is missing"_s;
+        return state;
+    }
+    const int schema = Database::schemaVersionOf(livePath);
+    if (schema == 8) {
+        Database db;
+        QString error;
+        if (!db.open(livePath, &error)) {
+            state.kind = LiveKind::Unreadable;
+            state.error = error;
+            return state;
+        }
+        if (db.deviceId() != oldDevice) {
+            state.kind = LiveKind::Unreadable;
+            state.error = u"the live V8 database belongs to another device id"_s;
+        } else {
+            state.kind = LiveKind::ValidV8;
+        }
+        db.close();
+        return state;
+    }
+    if (schema == 9) {
+        Database db;
+        QString error;
+        if (!V9Migration::openProtectedV9(db, livePath, &error)) {
+            state.kind = LiveKind::Unreadable;
+            state.error = error;
+            return state;
+        }
+        const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+        const bool active = context.loaded && context.context.state == V9HistoryGate::State::V9Active;
+        if (active && !db.deviceId().isEmpty())
+            state.kind = LiveKind::V9Active;
+        else
+            state.kind = LiveKind::V9Incomplete;
+        db.close();
+        return state;
+    }
+    state.kind = LiveKind::Unreadable;
+    state.error = u"the live database has an unknown or unreadable schema"_s;
+    return state;
+}
 
-    Database check;
-    if (!check.open(journal.livePath, &error))
-        return failure(V9Migration::Reason::RollbackFailed, error);
-    if (check.schemaVersion() != 8 || check.deviceId().isEmpty())
-        return failure(V9Migration::Reason::RollbackFailed, u"the restored database is not a valid V8 database"_s);
-    check.close();
+std::optional<QByteArray> databaseFingerprint(Database &db, QString *error)
+{
+    Store store(&db);
+    const auto baseline = V9Baseline::capture(store, error);
+    if (!baseline)
+        return std::nullopt;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!addBlock(hash, QByteArrayLiteral("qupil-v9-database-v1"))
+        || !addBlock(hash, db.deviceId().toUtf8())
+        || !addBlock(hash, baseline->dataDigest)
+        || !addBlock(hash, baseline->value.versionVectorHash)
+        || !addBlock(hash, QString::number(db.schemaVersion()).toUtf8())) {
+        if (error)
+            *error = u"the V9 database fingerprint could not be built"_s;
+        return std::nullopt;
+    }
+    return hash.result();
+}
 
-    Journal rolled = rolling;
-    rolled.stage = V9Migration::Stage::RolledBack;
-    rolled.restorePath.clear();
-    if (removeJournalOnSuccess)
-        QFile::remove(journalFile);
-    else
-        writeJournal(journalFile, rolled, nullptr);
+QString uniquePath(const QString &directory, const QString &prefix)
+{
+    for (int i = 0; i < 32; ++i) {
+        const QString path = QDir(directory).filePath(
+            u"%1-%2.db"_s.arg(prefix, QUuid::createUuid().toString(QUuid::WithoutBraces)));
+        if (!QFileInfo::exists(path))
+            return path;
+    }
+    return {};
+}
 
+bool moveWithSidecars(const QString &from, const QString &to, QString *error)
+{
+    QStringList moved;
+    for (const QString &suffix : { QString(), u"-wal"_s, u"-shm"_s, u"-journal"_s }) {
+        const QString source = from + suffix;
+        if (!QFileInfo::exists(source))
+            continue;
+        const QString target = to + suffix;
+        if (QFileInfo::exists(target) || !QFile::rename(source, target)) {
+            for (const QString &already : std::as_const(moved))
+                QFile::rename(to + already, from + already);
+            if (error)
+                *error = u"could not move %1 aside"_s.arg(source);
+            return false;
+        }
+        moved << suffix;
+    }
+    return true;
+}
+
+bool markerMatches(Database &db, const Journal &journal)
+{
+    return !journal.migrationId.isEmpty()
+           && db.meta(V9Migration::MigrationIdKey) == journal.migrationId;
+}
+
+bool clearMarker(Database &db, const Journal &journal, QString *error)
+{
+    const QString marker = db.meta(V9Migration::MigrationIdKey);
+    if (marker.isEmpty())
+        return true;
+    if (journal.migrationId.isEmpty() || marker != journal.migrationId) {
+        if (error)
+            *error = u"the database carries a different migration marker"_s;
+        return false;
+    }
+    if (!db.setMeta(V9Migration::MigrationIdKey, QString())) {
+        if (error)
+            *error = u"the migration marker could not be cleared"_s;
+        return false;
+    }
+    return true;
+}
+
+bool clearMigrationCoordinator(Database &db, const Journal &journal, QString *error)
+{
+    const QString state = db.meta(SyncCoordinator::StateKey);
+    if (state.isEmpty() || state == SyncCoordinator::stateName(SyncCoordinator::State::Idle))
+        return true;
+    if (state != SyncCoordinator::stateName(SyncCoordinator::State::Migrating)
+        || journal.coordinatorSession.isEmpty()
+        || db.meta(SyncCoordinator::SessionKey) != journal.coordinatorSession) {
+        if (error)
+            *error = u"the sync coordinator still owns a different operation"_s;
+        return false;
+    }
+    return SyncCoordinator::instance().clearInterruptedMigration(
+        &db, journal.coordinatorSession, error);
+}
+
+//! Cleans coordinator/marker state on a V8 database that recovery has accepted.
+bool cleanupRecoveredV8(Database &db, const Journal &journal, QString *error)
+{
+    if (!clearMigrationCoordinator(db, journal, error))
+        return false;
+    return clearMarker(db, journal, error);
+}
+
+V9Migration::Result successFromJournal(const Journal &journal, const QString &journalFile)
+{
     V9Migration::Result result;
     result.ok = true;
-    result.reason = V9Migration::Reason::None;
     result.archivePath = journal.archivePath;
     result.journalPath = journalFile;
     result.oldDeviceId = journal.oldDeviceId;
+    result.newDeviceId = journal.newDeviceId;
+    result.baselineHash = journal.baselineHash;
+    result.baselineId = journal.baselineId;
+    result.postFingerprint = journal.postFingerprint;
+    result.schemaFingerprint = journal.schemaFingerprint;
+    result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+    result.replacedPath = journal.replacedPath;
+    return result;
+}
+
+V9Migration::Result finishAsV8(const Journal &journal, const QString &journalFile, QString *error)
+{
+    Database db;
+    QString openError;
+    if (!db.open(journal.livePath, &openError))
+        return failure(V9Migration::Reason::LiveUnreadable, openError);
+    if (!cleanupRecoveredV8(db, journal, error)) {
+        db.close();
+        return failure(V9Migration::Reason::RecoveryUnsafe,
+                       error && !error->isEmpty()
+                           ? *error
+                           : u"the recovery state could not be cleared safely"_s);
+    }
+    db.close();
+    if (!removeFile(journalFile, error))
+        return failure(V9Migration::Reason::JournalFailed,
+                       error && !error->isEmpty() ? *error : u"the journal could not be removed"_s);
+    return successFromJournal(journal, journalFile);
+}
+
+//! Prepares a verified V8 restore copy without replacing an existing file.
+bool prepareRestore(Journal &journal, const QByteArray &key, const QString &journalFile,
+                    QString *restorePath, bool *archiveAvailable,
+                    V9Migration::Result *failureResult)
+{
+    QString error;
+    QString target = journal.restorePath;
+    bool targetExists = !target.isEmpty() && QFileInfo::exists(target);
+    bool targetUsable = targetExists && restoreFileUsable(target, journal.oldDeviceId);
+    if (!targetUsable && (target.isEmpty() || targetExists)) {
+        target = uniquePath(QFileInfo(journal.livePath).absolutePath(), u"v9-restore"_s);
+        if (target.isEmpty()) {
+            *failureResult = failure(V9Migration::Reason::RestoreInvalid,
+                                     u"no safe restore path could be created"_s);
+            return false;
+        }
+    }
+
+    const bool archiveOk = archiveVerified(journal.archivePath, key, nullptr);
+    if (archiveAvailable)
+        *archiveAvailable = archiveOk;
+    if (!targetUsable) {
+        if (!archiveOk) {
+            *failureResult = failure(V9Migration::Reason::ArchiveUnavailable,
+                                     u"the V8 archive is unavailable and no usable restore copy exists"_s);
+            return false;
+        }
+        // Bind the target before writing it so a crash can reuse the same path.
+        journal.restorePath = target;
+        if (!writeJournal(journalFile, journal, &error)) {
+            *failureResult = failure(V9Migration::Reason::JournalFailed, error);
+            return false;
+        }
+        const V8MigrationArchive::Result restored =
+            V8MigrationArchive::restore(journal.archivePath, key, target);
+        if (!restored.ok || !restored.restoreVerified) {
+            *failureResult = failure(V9Migration::Reason::RestoreInvalid,
+                                     restored.error.isEmpty() ? u"the V8 archive could not be restored"_s
+                                                              : restored.error);
+            return false;
+        }
+    }
+    journal.restorePath = target;
+    if (!writeJournal(journalFile, journal, &error)) {
+        *failureResult = failure(V9Migration::Reason::JournalFailed, error);
+        return false;
+    }
+    *restorePath = target;
+    return true;
+}
+
+//! Installs \a restorePath at the live path without losing an existing database.
+V9Migration::Result exchangeLive(Journal &journal, const QString &restorePath,
+                                 const QString &journalFile, bool requireMissingLive,
+                                 bool removeJournal, QString *error)
+{
+    const QString live = journal.livePath;
+    const QString liveDir = QFileInfo(live).absolutePath();
+    if (!restoreFileUsable(restorePath, journal.oldDeviceId))
+        return failure(V9Migration::Reason::RestoreInvalid,
+                       u"the restore copy is not a valid V8 database"_s);
+    if (requireMissingLive && QFileInfo::exists(live))
+        return failure(V9Migration::Reason::RecoveryUnsafe,
+                       u"the live database reappeared while no fingerprint authorized replacing it"_s);
+
+    QString backup = journal.replacedPath;
+    if (!backup.isEmpty() && !QFileInfo::exists(backup))
+        backup.clear();
+    if (QFileInfo::exists(live)) {
+        // Never reuse a preserved backup path for a second move.
+        if (!backup.isEmpty() && QFileInfo::exists(backup))
+            backup.clear();
+        if (backup.isEmpty())
+            backup = uniquePath(liveDir, u"v9-before-rollback"_s);
+        if (backup.isEmpty())
+            return failure(V9Migration::Reason::RestoreInvalid,
+                           u"no safe backup path could be created"_s);
+        // Persist the planned backup before moving anything. A crash can then
+        // find the old database instead of an unexplained missing live file.
+        journal.replacedPath = backup;
+        journal.stage = V9Migration::Stage::RollingBack;
+        if (!writeJournal(journalFile, journal, error))
+            return failure(V9Migration::Reason::JournalFailed,
+                           error && !error->isEmpty() ? *error : u"journal write failed"_s);
+        if (!moveWithSidecars(live, backup, error))
+            return failure(V9Migration::Reason::RollbackFailed,
+                           error && !error->isEmpty() ? *error
+                                                      : u"the live database could not be moved aside"_s);
+    } else if (backup.isEmpty() || !QFileInfo::exists(backup)) {
+        return failure(V9Migration::Reason::LiveMissing,
+                       u"the live database and its backup are missing; nothing was overwritten"_s);
+    }
+
+    if (!moveWithSidecars(restorePath, live, error)) {
+        if (!QFileInfo::exists(live) && !backup.isEmpty() && QFileInfo::exists(backup))
+            moveWithSidecars(backup, live, nullptr);
+        return failure(V9Migration::Reason::RollbackFailed,
+                       error && !error->isEmpty() ? *error
+                                                  : u"the restore copy could not be moved into place"_s);
+    }
+
+    // A rejected restore target is moved back so the preserved backup can
+    // return to the live path. Both files stay available for a later retry.
+    const auto putBackupBack = [&]() {
+        if (!QFileInfo::exists(live)) {
+            if (!backup.isEmpty() && QFileInfo::exists(backup))
+                moveWithSidecars(backup, live, nullptr);
+            return;
+        }
+        QString rejected = restorePath;
+        if (rejected.isEmpty() || QFileInfo::exists(rejected))
+            rejected = uniquePath(liveDir, u"v9-rejected"_s);
+        if (!rejected.isEmpty() && moveWithSidecars(live, rejected, nullptr)
+            && !QFileInfo::exists(live) && !backup.isEmpty() && QFileInfo::exists(backup))
+            moveWithSidecars(backup, live, nullptr);
+    };
+
+    Database check;
+    QString openError;
+    if (!check.open(live, &openError)) {
+        putBackupBack();
+        return failure(V9Migration::Reason::RollbackFailed,
+                       u"the restored database is unreadable; the old state remains as backup"_s);
+    }
+    const bool valid = check.schemaVersion() == 8 && check.deviceId() == journal.oldDeviceId;
+    if (!valid) {
+        check.close();
+        putBackupBack();
+        return failure(V9Migration::Reason::RollbackFailed,
+                       u"the restored database is not the expected V8 state; the old state remains as backup"_s);
+    }
+    if (!cleanupRecoveredV8(check, journal, error)) {
+        check.close();
+        return failure(V9Migration::Reason::RecoveryFailed,
+                       error && !error->isEmpty() ? *error
+                                                  : u"the V8 state could not be released safely"_s);
+    }
+    check.close();
+
+    journal.stage = V9Migration::Stage::RolledBack;
+    journal.restorePath.clear();
+    if (removeJournal) {
+        if (!removeFile(journalFile, error))
+            return failure(V9Migration::Reason::JournalFailed, *error);
+    } else if (!writeJournal(journalFile, journal, error)) {
+        return failure(V9Migration::Reason::JournalFailed, *error);
+    }
+
+    V9Migration::Result result = successFromJournal(journal, journalFile);
+    result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+    return result;
+}
+
+V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
+                                       const QString &journalFile, const QByteArray &expectedFingerprint)
+{
+    QString error;
+    const LiveState live = inspectLive(journal.livePath, journal.oldDeviceId);
+    if (live.kind == LiveKind::MissingWithSidecars)
+        return failure(V9Migration::Reason::LiveUnreadable, live.error);
+    if (live.kind == LiveKind::ValidV8)
+        return finishAsV8(journal, journalFile, &error);
+    if (live.kind == LiveKind::Unreadable)
+        return failure(V9Migration::Reason::LiveUnreadable, live.error);
+
+    if (live.kind == LiveKind::V9Active) {
+        if (expectedFingerprint.isEmpty())
+            return failure(V9Migration::Reason::RecoveryUnsafe,
+                           u"no fingerprint authorizes replacing the active V9 database"_s);
+        Database db;
+        if (!V9Migration::openProtectedV9(db, journal.livePath, &error))
+            return failure(V9Migration::Reason::LiveUnreadable, error);
+        const auto current = V9Migration::fingerprint(db, &error);
+        db.close();
+        if (!current)
+            return failure(V9Migration::Reason::FingerprintFailed, error);
+        if (*current != expectedFingerprint)
+            return failure(V9Migration::Reason::NewDataPresent,
+                           u"the live V9 database changed; the archive was not applied"_s);
+    } else if (live.kind == LiveKind::V9Incomplete) {
+        Database db;
+        if (!V9Migration::openProtectedV9(db, journal.livePath, &error))
+            return failure(V9Migration::Reason::LiveUnreadable, error);
+        if (!markerMatches(db, journal)) {
+            db.close();
+            return failure(V9Migration::Reason::RecoveryUnsafe,
+                           u"the incomplete V9 database belongs to another migration"_s);
+        }
+        if (!expectedFingerprint.isEmpty()) {
+            const auto current = databaseFingerprint(db, &error);
+            db.close();
+            if (!current)
+                return failure(V9Migration::Reason::FingerprintFailed, error);
+            if (*current != expectedFingerprint)
+                return failure(V9Migration::Reason::NewDataPresent,
+                               u"the live V9 schema changed; the archive was not applied"_s);
+        } else {
+            db.close();
+        }
+    }
+
+    QString restorePath;
+    bool archiveAvailable = false;
+    V9Migration::Result preparedFailure;
+    if (!prepareRestore(journal, key, journalFile, &restorePath, &archiveAvailable, &preparedFailure))
+        return preparedFailure;
+    const bool requireMissing = live.kind == LiveKind::Missing;
+    V9Migration::Result result =
+        exchangeLive(journal, restorePath, journalFile, requireMissing, true, &error);
+    if (result.ok)
+        result.archiveAvailable = archiveAvailable;
     return result;
 }
 
 } // namespace
+
+void V9Migration::setTestHookForTest(std::function<void(const SyncCoordinator::Lease &)> hook)
+{
+    s_testHook = std::move(hook);
+}
 
 QString V9Migration::journalPath(const QString &dataDirectory)
 {
@@ -329,6 +815,11 @@ QByteArray V9Migration::loadArchiveKey(const QString &dataDirectory, QString *er
     return file.readAll();
 }
 
+bool V9Migration::openProtectedV9(Database &db, const QString &path, QString *error)
+{
+    return db.openInternal(path, 9, true, error);
+}
+
 std::optional<QByteArray> V9Migration::fingerprint(Database &db, QString *error)
 {
     if (db.schemaVersion() != 9) {
@@ -372,102 +863,278 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
         return failure(Reason::WrongSchema, u"the database is not an open V8 database"_s);
     if (db.path().isEmpty() || options.dataDirectory.isEmpty())
         return failure(Reason::InvalidArgument, u"the database or migration directory is missing"_s);
-    if (QFileInfo::exists(journalPath(options.dataDirectory)))
+    const QString journalFile = journalPath(options.dataDirectory);
+    if (QFileInfo::exists(journalFile))
         return failure(Reason::JournalExists, u"an unfinished V9 migration journal exists"_s);
 
+    const QString storedCoordinator = db.meta(SyncCoordinator::StateKey);
+    if (!storedCoordinator.isEmpty()
+        && storedCoordinator != SyncCoordinator::stateName(SyncCoordinator::State::Idle))
+        return failure(Reason::ProtectedState, u"a sync or maintenance operation is still active"_s);
     const LegacySyncGuard::Result guard = LegacySyncGuard::check(db);
     if (!guard.allowed())
         return failure(Reason::ProtectedState, guard.error);
-    const QString coordinatorState = db.meta(SyncCoordinator::StateKey);
-    if (!coordinatorState.isEmpty() && coordinatorState != SyncCoordinator::stateName(SyncCoordinator::State::Idle))
-        return failure(Reason::ProtectedState, u"a sync or maintenance operation is still active"_s);
 
+    SyncCoordinator &coordinator = SyncCoordinator::instance();
+    SyncCoordinator::Lease lease;
     QString error;
+    const SyncCoordinator::BeginResult began =
+        coordinator.beginCritical(SyncCoordinator::State::Migrating, &lease, 0, &error, &db);
+    if (began != SyncCoordinator::BeginResult::Started)
+        return failure(Reason::ProtectedState,
+                       error.isEmpty() ? u"the critical migration lease was refused"_s : error);
+
+    bool leaseHeld = true;
+    const QString livePath = absolutePath(db.path());
+    const auto releaseWithDb = [&]() -> bool {
+        if (!leaseHeld)
+            return true;
+        if (!db.isOpen())
+            return false;
+        if (!coordinator.endCritical(lease, &db))
+            return false;
+        leaseHeld = false;
+        return true;
+    };
+    const auto releaseAtPath = [&]() -> bool {
+        if (!leaseHeld)
+            return true;
+        Database temp;
+        QString openError;
+        bool opened = false;
+        const int schema = Database::schemaVersionOf(livePath);
+        if (schema == 8)
+            opened = temp.open(livePath, &openError);
+        else if (schema == 9)
+            opened = V9Migration::openProtectedV9(temp, livePath, &openError);
+        if (!opened)
+            return false;
+        const bool ended = coordinator.endCritical(lease, &temp);
+        temp.close();
+        if (ended)
+            leaseHeld = false;
+        return ended;
+    };
+
+    const LegacySyncGuard::Result selfGuard = LegacySyncGuard::check(db, &lease);
+    if (!selfGuard.allowed()) {
+        releaseWithDb();
+        return failure(Reason::ProtectedState, selfGuard.error);
+    }
+    if (s_testHook)
+        s_testHook(lease);
+
     const QByteArray key = loadOrCreateArchiveKey(options.dataDirectory, &error);
-    if (key.size() != KeySize)
+    if (key.size() != KeySize) {
+        releaseWithDb();
         return failure(Reason::KeyFailed, error);
+    }
 
     const QString archiveDir = QDir(options.dataDirectory).filePath(u"v9-archive"_s);
-    if (!QDir().mkpath(archiveDir))
+    if (!QDir().mkpath(archiveDir)) {
+        releaseWithDb();
         return failure(Reason::ArchiveFailed, u"the archive directory could not be created"_s);
+    }
+
+    Journal journal;
+    journal.stage = Stage::Prepared;
+    journal.migrationId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    journal.coordinatorSession = db.meta(SyncCoordinator::SessionKey);
+    journal.livePath = livePath;
+    journal.oldDeviceId = db.deviceId();
+    journal.baseline = options.baseline;
+    if (journal.coordinatorSession.isEmpty() || !writeJournal(journalFile, journal, &error)) {
+        releaseWithDb();
+        return failure(Reason::JournalFailed,
+                       error.isEmpty() ? u"the migration journal could not be written"_s : error);
+    }
+
     V8MigrationArchive::CreateOptions archiveOptions;
     archiveOptions.privateDirectory = options.dataDirectory;
     const V8MigrationArchive::Result archive =
         V8MigrationArchive::create(db, archiveDir, key, archiveOptions);
-    if (!archive.ok || !archive.archiveVerified || !archive.restoreVerified)
+    if (!archive.ok || !archive.archiveVerified || !archive.restoreVerified) {
+        releaseWithDb();
         return failure(Reason::ArchiveFailed,
                        archive.error.isEmpty() ? u"the V8 archive could not be verified"_s : archive.error);
-
-    Journal journal;
-    journal.stage = Stage::Prepared;
-    journal.livePath = db.path();
+    }
     journal.archivePath = archive.archivePath;
-    journal.oldDeviceId = db.deviceId();
-    journal.baseline = options.baseline;
-    const QString journalFile = journalPath(options.dataDirectory);
-    if (!writeJournal(journalFile, journal, &error))
-        return failure(Reason::JournalFailed, error);
-
-    if (options.failPoint == FailPoint::AfterArchive)
-        return failure(Reason::InjectedFailure, u"injected failure after archive"_s);
-
-    db.close();
-    if (!db.openInternal(db.path(), 9, true, &error))
-        return failure(Reason::V9OpenFailed, error);
-
-    journal.stage = Stage::V9Schema;
     if (!writeJournal(journalFile, journal, &error)) {
-        db.close();
+        releaseWithDb();
         return failure(Reason::JournalFailed, error);
     }
-    if (options.failPoint == FailPoint::AfterV9Open)
-        return failure(Reason::InjectedFailure, u"injected failure after V9 open"_s);
+    if (options.failPoint == FailPoint::AfterArchive) {
+        releaseWithDb();
+        Result result = failure(Reason::InjectedFailure, u"injected failure after archive"_s);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
 
-    // A real failure after the schema change must not leave an unmarked V9
-    // database behind. Injected test failures intentionally stop here so that
-    // recover() can prove the restart path.
-    const auto failAfterSchema = [&](Reason reason, const QString &text) {
+    // The marker is written before the V9 open and therefore survives into the
+    // V9 file. It binds an unfinished V9 state to this exact journal.
+    if (!db.setMeta(MigrationIdKey, journal.migrationId)) {
+        releaseWithDb();
+        return failure(Reason::JournalFailed, u"the migration marker could not be written"_s);
+    }
+
+    db.close();
+    if (!V9Migration::openProtectedV9(db, livePath, &error)) {
+        const Result rolled = restoreFromArchive(journal, key, journalFile, {});
+        releaseAtPath();
+        if (!rolled.ok)
+            return failure(Reason::V9OpenFailed,
+                           error + u" / rollback: "_s + rolled.error);
+        return failure(Reason::V9OpenFailed, error + u" / rolled back to V8"_s);
+    }
+
+    const auto schemaFingerprint = databaseFingerprint(db, &error);
+    if (!schemaFingerprint) {
         db.close();
-        if (options.failPoint == FailPoint::None) {
-            const Result rolled = restoreFromArchive(journal, key, journalFile, true);
-            if (!rolled.ok)
-                return failure(Reason::RollbackFailed,
-                               text + u" / rollback: "_s + rolled.error);
-        }
-        return failure(reason, text);
-    };
+        const Result rolled = restoreFromArchive(journal, key, journalFile, {});
+        releaseAtPath();
+        return failure(Reason::FingerprintFailed,
+                       rolled.ok ? error + u" / rolled back to V8"_s
+                                 : error + u" / rollback: "_s + rolled.error);
+    }
+    journal.stage = Stage::V9Schema;
+    journal.schemaFingerprint = *schemaFingerprint;
+    if (!writeJournal(journalFile, journal, &error)) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::JournalFailed,
+                       rolled.ok ? error + u" / rolled back to V8"_s
+                                 : error + u" / rollback: "_s + rolled.error);
+    }
+    if (options.failPoint == FailPoint::AfterV9Open) {
+        releaseWithDb();
+        Result result = failure(Reason::InjectedFailure, u"injected failure after V9 open"_s);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.schemaFingerprint = journal.schemaFingerprint;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
+    if (options.failPoint == FailPoint::RollbackAfterV9Open) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        Result result = failure(Reason::InjectedFailure,
+                                rolled.ok ? u"injected rollback after V9 open / rolled back to V8"_s
+                                          : u"injected rollback after V9 open / rollback: "_s
+                                                + rolled.error);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
 
     Store store(&db);
-    if (store.catchUp() < 0)
-        return failAfterSchema(Reason::CatchUpFailed, store.lastError());
-    if (options.failPoint == FailPoint::AfterCatchUp)
-        return failure(Reason::InjectedFailure, u"injected failure after catch-up"_s);
+    if (store.catchUp() < 0) {
+        const QString catchUpError = store.lastError();
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::CatchUpFailed,
+                       rolled.ok ? catchUpError + u" / rolled back to V8"_s
+                                 : catchUpError + u" / rollback: "_s + rolled.error);
+    }
+    const auto afterCatchUp = databaseFingerprint(db, &error);
+    if (!afterCatchUp) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::FingerprintFailed,
+                       rolled.ok ? error + u" / rolled back to V8"_s
+                                 : error + u" / rollback: "_s + rolled.error);
+    }
+    journal.schemaFingerprint = *afterCatchUp;
+    if (!writeJournal(journalFile, journal, &error)) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::JournalFailed,
+                       rolled.ok ? error + u" / rolled back to V8"_s
+                                 : error + u" / rollback: "_s + rolled.error);
+    }
+    if (options.failPoint == FailPoint::AfterCatchUp) {
+        releaseWithDb();
+        Result result = failure(Reason::InjectedFailure, u"injected failure after catch-up"_s);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.schemaFingerprint = journal.schemaFingerprint;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
 
     const V9BaselineInitializer::Result init =
         V9BaselineInitializer::initialize(db, archive, options.baseline);
-    if (!init.ok)
-        return failAfterSchema(Reason::BaselineFailed, init.error);
+    if (!init.ok) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::BaselineFailed,
+                       rolled.ok ? init.error + u" / rolled back to V8"_s
+                                 : init.error + u" / rollback: "_s + rolled.error);
+    }
 
     const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
     if (!context.loaded || context.context.state != V9HistoryGate::State::V9Active
-        || context.context.baselineId != init.baselineId)
-        return failAfterSchema(Reason::VerifyFailed,
-                               context.loaded ? u"the V9 context is not active after migration"_s : context.error);
+        || context.context.baselineId != init.baselineId
+        || db.deviceId() != init.newDeviceId) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::VerifyFailed,
+                       rolled.ok ? u"the V9 context is not active after migration / rolled back to V8"_s
+                                 : u"the V9 context is not active after migration / rollback: "_s
+                                       + rolled.error);
+    }
 
     const auto postFingerprint = fingerprint(db, &error);
-    if (!postFingerprint)
-        return failAfterSchema(Reason::FingerprintFailed, error);
-
-    if (options.failPoint == FailPoint::AfterInitializer)
-        return failure(Reason::InjectedFailure, u"injected failure before active journal"_s);
+    if (!postFingerprint) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, journal.schemaFingerprint);
+        releaseAtPath();
+        return failure(Reason::FingerprintFailed,
+                       rolled.ok ? error + u" / rolled back to V8"_s
+                                 : error + u" / rollback: "_s + rolled.error);
+    }
+    if (options.failPoint == FailPoint::AfterInitializer) {
+        releaseWithDb();
+        Result result = failure(Reason::InjectedFailure, u"injected failure before active journal"_s);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.schemaFingerprint = journal.schemaFingerprint;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
 
     journal.stage = Stage::Active;
     journal.newDeviceId = init.newDeviceId;
     journal.baselineHash = init.v8BaselineHash;
     journal.baselineId = init.baselineId;
     journal.postFingerprint = *postFingerprint;
-    if (!writeJournal(journalFile, journal, &error))
-        return failAfterSchema(Reason::JournalFailed, error);
+    if (!writeJournal(journalFile, journal, &error)) {
+        db.close();
+        const Result rolled = restoreFromArchive(journal, key, journalFile, *postFingerprint);
+        releaseAtPath();
+        return failure(Reason::JournalFailed,
+                       rolled.ok ? error + u" / rolled back to V8"_s
+                                 : error + u" / rollback: "_s + rolled.error);
+    }
+
+    // The active journal is authoritative; the marker is no longer needed.
+    clearMarker(db, journal, nullptr);
+    if (!releaseWithDb())
+        return failure(Reason::LeaseFailed, u"the migration lease could not be released"_s);
 
     Result result;
     result.ok = true;
@@ -479,125 +1146,269 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
     result.baselineId = init.baselineId;
     result.archivedRows = init.archivedRows;
     result.postFingerprint = *postFingerprint;
+    result.schemaFingerprint = *afterCatchUp;
+    result.archiveAvailable = true;
     return result;
 }
 
-V9Migration::Result V9Migration::recover(const QString &livePath, const QString &dataDirectory, QString *error)
+V9Migration::Result V9Migration::recover(const QString &livePath, const QString &dataDirectory,
+                                         QString *error)
 {
     const QString journalFile = journalPath(dataDirectory);
-    const auto journal = readJournal(journalFile, error);
+    auto journal = readJournal(journalFile, error);
     if (!journal)
         return failure(Reason::NoJournal, error ? *error : u"no migration journal exists"_s);
+    if (!validateJournalPaths(*journal, livePath, dataDirectory, error))
+        return failure(Reason::WrongPath, error ? *error : u"the journal path does not match"_s);
     const QByteArray key = loadArchiveKey(dataDirectory, error);
     if (key.size() != KeySize)
         return failure(Reason::KeyFailed, error ? *error : u"the migration key is unavailable"_s);
 
-    const int liveSchema = Database::schemaVersionOf(livePath);
-    if (journal->stage == Stage::Prepared && liveSchema <= 8) {
-        QFile::remove(journalFile);
-        Result result;
-        result.ok = true;
-        result.archivePath = journal->archivePath;
-        result.journalPath = journalFile;
-        result.oldDeviceId = journal->oldDeviceId;
-        return result;
-    }
-    if (journal->stage == Stage::Active) {
-        Database db;
-        QString openError;
-        if (db.openInternal(livePath, 9, true, &openError)) {
-            const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
-            if (context.loaded && context.context.state == V9HistoryGate::State::V9Active
-                && context.context.baselineId == journal->baselineId) {
-                // Keep the active journal: it documents the migration and keeps
-                // a guarded rollback available after a restart.
-                Result result;
-                result.ok = true;
-                result.archivePath = journal->archivePath;
-                result.journalPath = journalFile;
-                result.oldDeviceId = journal->oldDeviceId;
-                result.newDeviceId = journal->newDeviceId;
-                result.postFingerprint = journal->postFingerprint;
-                return result;
-            }
+    const LiveState live = inspectLive(livePath, journal->oldDeviceId);
+
+    if (journal->stage == Stage::Prepared) {
+        switch (live.kind) {
+        case LiveKind::ValidV8:
+            return finishAsV8(*journal, journalFile, error);
+        case LiveKind::Missing:
+        case LiveKind::MissingWithSidecars:
+            return failure(Reason::LiveMissing, live.error);
+        case LiveKind::Unreadable:
+            return failure(Reason::LiveUnreadable, live.error);
+        case LiveKind::V9Active:
+            return failure(Reason::RecoveryUnsafe,
+                           u"an active V9 state has no matching migration journal stage"_s);
+        case LiveKind::V9Incomplete:
+            break;
         }
-        db.close();
-    } else if (journal->stage == Stage::V9Schema || liveSchema == 9) {
-        Database db;
-        QString openError;
-        if (db.openInternal(livePath, 9, true, &openError)) {
-            const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
-            const V8MigrationArchive::Result proof = V8MigrationArchive::verify(journal->archivePath, key);
-            if (context.loaded && context.context.state == V9HistoryGate::State::V9Active
-                && proof.ok && proof.header.deviceId == journal->oldDeviceId) {
-                Journal active = *journal;
-                active.stage = Stage::Active;
-                active.newDeviceId = db.deviceId();
-                active.baselineId = context.context.baselineId;
-                active.baselineHash = db.meta(V9BaselineInitializer::BaselineHashKey);
-                QString fingerprintError;
-                const auto current = fingerprint(db, &fingerprintError);
-                if (!current) {
-                    db.close();
-                    return failure(Reason::FingerprintFailed,
-                                   fingerprintError.isEmpty() ? u"the active V9 state is unreadable"_s
-                                                              : fingerprintError);
-                }
-                active.postFingerprint = *current;
-                if (!writeJournal(journalFile, active, error)) {
-                    db.close();
-                    return failure(Reason::JournalFailed, error ? *error : u"journal write failed"_s);
-                }
-                db.close();
-                Result result;
-                result.ok = true;
-                result.archivePath = journal->archivePath;
-                result.journalPath = journalFile;
-                result.oldDeviceId = journal->oldDeviceId;
-                result.newDeviceId = active.newDeviceId;
-                result.baselineHash = active.baselineHash;
-                result.baselineId = active.baselineId;
-                result.postFingerprint = active.postFingerprint;
-                return result;
-            }
-        }
-        db.close();
     }
 
-    // Everything else is an unfinished V9 state or a rollback interrupted by a
-    // crash. The verified V8 archive is the only safe source.
-    return restoreFromArchive(*journal, key, journalFile, true);
+    if (journal->stage == Stage::Active) {
+        if (live.kind != LiveKind::V9Active)
+            return failure(Reason::RecoveryUnsafe,
+                           u"the active journal does not match a valid active V9 database"_s);
+        Database db;
+        QString openError;
+        if (!V9Migration::openProtectedV9(db, livePath, &openError))
+            return failure(Reason::LiveUnreadable, openError);
+        const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+        const bool matching = context.loaded && context.context.state == V9HistoryGate::State::V9Active
+                              && context.context.baselineId == journal->baselineId
+                              && db.deviceId() == journal->newDeviceId;
+        if (!matching) {
+            db.close();
+            return failure(Reason::RecoveryUnsafe,
+                           u"the active V9 context is damaged or belongs to another state"_s);
+        }
+        const auto current = fingerprint(db, &openError);
+        if (!current || journal->postFingerprint.isEmpty()
+            || *current != journal->postFingerprint) {
+            db.close();
+            return failure(Reason::NewDataPresent,
+                           u"the active V9 database changed; the archive was not applied"_s);
+        }
+        if (!clearMigrationCoordinator(db, *journal, &openError)) {
+            db.close();
+            return failure(Reason::RecoveryUnsafe, openError);
+        }
+        clearMarker(db, *journal, nullptr);
+        db.close();
+        return successFromJournal(*journal, journalFile);
+    }
+
+    if (journal->stage == Stage::V9Schema || journal->stage == Stage::Prepared) {
+        if (live.kind == LiveKind::ValidV8)
+            return finishAsV8(*journal, journalFile, error);
+        if (live.kind == LiveKind::V9Active) {
+            Database db;
+            QString openError;
+            if (!V9Migration::openProtectedV9(db, livePath, &openError))
+                return failure(Reason::LiveUnreadable, openError);
+            if (!markerMatches(db, *journal)) {
+                db.close();
+                return failure(Reason::RecoveryUnsafe,
+                               u"the active V9 database carries no matching migration marker"_s);
+            }
+            const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+            const auto current = fingerprint(db, &openError);
+            if (!context.loaded || context.context.state != V9HistoryGate::State::V9Active
+                || !current) {
+                db.close();
+                return failure(Reason::RecoveryUnsafe,
+                               u"the unfinished V9 baseline is not valid"_s);
+            }
+            Journal active = *journal;
+            active.stage = Stage::Active;
+            active.baselineId = context.context.baselineId;
+            active.newDeviceId = db.deviceId();
+            active.baselineHash = db.meta(V9BaselineInitializer::BaselineHashKey);
+            active.postFingerprint = *current;
+            if (!writeJournal(journalFile, active, &openError)) {
+                db.close();
+                return failure(Reason::JournalFailed, openError);
+            }
+            if (!clearMigrationCoordinator(db, active, &openError)) {
+                db.close();
+                return failure(Reason::RecoveryUnsafe, openError);
+            }
+            clearMarker(db, active, nullptr);
+            db.close();
+            return successFromJournal(active, journalFile);
+        }
+        if (live.kind == LiveKind::V9Incomplete) {
+            Database db;
+            QString openError;
+            if (!V9Migration::openProtectedV9(db, livePath, &openError))
+                return failure(Reason::LiveUnreadable, openError);
+            if (!markerMatches(db, *journal)) {
+                db.close();
+                return failure(Reason::RecoveryUnsafe,
+                               u"the incomplete V9 database belongs to another migration"_s);
+            }
+            if (!journal->schemaFingerprint.isEmpty()) {
+                const auto current = databaseFingerprint(db, &openError);
+                if (!current || *current != journal->schemaFingerprint) {
+                    db.close();
+                    return failure(Reason::RecoveryUnsafe,
+                                   u"the incomplete V9 state does not match its recorded schema fingerprint"_s);
+                }
+            }
+            db.close();
+            Journal rolling = *journal;
+            rolling.stage = Stage::RollingBack;
+            rolling.rollbackFingerprint = journal->schemaFingerprint;
+            if (!writeJournal(journalFile, rolling, &openError))
+                return failure(Reason::JournalFailed, openError);
+            return restoreFromArchive(rolling, key, journalFile, journal->schemaFingerprint);
+        }
+        return failure(live.kind == LiveKind::Unreadable ? Reason::LiveUnreadable
+                                                          : Reason::LiveMissing,
+                       live.error);
+    }
+
+    if (journal->stage == Stage::RollingBack) {
+        if (live.kind == LiveKind::ValidV8)
+            return finishAsV8(*journal, journalFile, error);
+        if (live.kind == LiveKind::Missing) {
+            if (journal->replacedPath.isEmpty() || !QFileInfo::exists(journal->replacedPath))
+                return failure(Reason::LiveMissing,
+                               u"the live database and its preserved backup are missing"_s);
+            return restoreFromArchive(*journal, key, journalFile, {});
+        }
+        if (live.kind == LiveKind::MissingWithSidecars)
+            return failure(Reason::LiveUnreadable, live.error);
+        if (live.kind == LiveKind::Unreadable)
+            return failure(Reason::LiveUnreadable, live.error);
+        const QByteArray expected = journal->rollbackFingerprint.isEmpty()
+                                        ? journal->schemaFingerprint
+                                        : journal->rollbackFingerprint;
+        if (expected.isEmpty())
+            return failure(Reason::RecoveryUnsafe,
+                           u"no fingerprint authorizes completing the rollback"_s);
+        return restoreFromArchive(*journal, key, journalFile, expected);
+    }
+
+    if (journal->stage == Stage::RolledBack) {
+        if (live.kind == LiveKind::ValidV8)
+            return finishAsV8(*journal, journalFile, error);
+        return failure(Reason::RecoveryUnsafe,
+                       u"a rolled-back journal does not match a valid V8 database"_s);
+    }
+
+    if (live.kind == LiveKind::ValidV8)
+        return finishAsV8(*journal, journalFile, error);
+    return failure(Reason::RecoveryUnsafe,
+                   u"the failed migration state is not safe to repair automatically"_s);
 }
 
 V9Migration::Result V9Migration::rollback(const QString &livePath, const QString &dataDirectory,
                                           const QByteArray &expectedFingerprint, QString *error)
 {
     const QString journalFile = journalPath(dataDirectory);
-    const auto journal = readJournal(journalFile, error);
+    auto journal = readJournal(journalFile, error);
     if (!journal)
         return failure(Reason::NoJournal, error ? *error : u"no migration journal exists"_s);
+    if (!validateJournalPaths(*journal, livePath, dataDirectory, error))
+        return failure(Reason::WrongPath, error ? *error : u"the journal path does not match"_s);
     if (journal->stage != Stage::Active)
         return failure(Reason::NoJournal, u"the migration is not active"_s);
     const QByteArray key = loadArchiveKey(dataDirectory, error);
     if (key.size() != KeySize)
         return failure(Reason::KeyFailed, error ? *error : u"the migration key is unavailable"_s);
-    if (!QFileInfo::exists(livePath) || QFileInfo(livePath).size() == 0)
-        return failure(Reason::V9OpenFailed, u"the live database is missing; use recover()"_s);
+
+    const LiveState live = inspectLive(livePath, journal->oldDeviceId);
+    if (live.kind != LiveKind::V9Active)
+        return failure(Reason::V9OpenFailed, u"the live database is not a valid active V9 database"_s);
 
     Database db;
     QString openError;
-    if (!db.openInternal(livePath, 9, true, &openError))
+    if (!V9Migration::openProtectedV9(db, livePath, &openError))
         return failure(Reason::V9OpenFailed, openError);
+    SyncCoordinator &coordinator = SyncCoordinator::instance();
+    SyncCoordinator::Lease lease;
+    QString leaseError;
+    if (coordinator.beginCritical(SyncCoordinator::State::Migrating, &lease, 0, &leaseError, &db)
+        != SyncCoordinator::BeginResult::Started) {
+        db.close();
+        return failure(Reason::ProtectedState,
+                       leaseError.isEmpty() ? u"the rollback lease was refused"_s : leaseError);
+    }
+    bool leaseHeld = true;
+    const auto releaseLease = [&]() {
+        if (!leaseHeld)
+            return;
+        if (db.isOpen() && coordinator.endCritical(lease, &db)) {
+            leaseHeld = false;
+            return;
+        }
+        Database temp;
+        QString tempError;
+        const int schema = Database::schemaVersionOf(livePath);
+        bool opened = false;
+        if (schema == 8)
+            opened = temp.open(livePath, &tempError);
+        else if (schema == 9)
+            opened = V9Migration::openProtectedV9(temp, livePath, &tempError);
+        if (opened && coordinator.endCritical(lease, &temp))
+            leaseHeld = false;
+    };
+
+    const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+    if (!context.loaded || context.context.state != V9HistoryGate::State::V9Active
+        || context.context.baselineId != journal->baselineId
+        || db.deviceId() != journal->newDeviceId) {
+        releaseLease();
+        db.close();
+        return failure(Reason::V9OpenFailed,
+                       u"the live database is not the expected active V9 state"_s);
+    }
     const auto current = fingerprint(db, error);
-    db.close();
-    if (!current)
-        return failure(Reason::FingerprintFailed, error ? *error : u"the current V9 state is unreadable"_s);
+    if (!current) {
+        releaseLease();
+        db.close();
+        return failure(Reason::FingerprintFailed,
+                       error ? *error : u"the current V9 state is unreadable"_s);
+    }
     if (*current != expectedFingerprint || (!journal->postFingerprint.isEmpty()
                                             && *current != journal->postFingerprint)) {
+        releaseLease();
+        db.close();
         return failure(Reason::NewDataPresent,
                        u"new V9 data exists; rollback would overwrite it"_s);
     }
-    return restoreFromArchive(*journal, key, journalFile, true);
+    Journal rolling = *journal;
+    rolling.stage = Stage::RollingBack;
+    rolling.rollbackFingerprint = *current;
+    if (!writeJournal(journalFile, rolling, error)) {
+        releaseLease();
+        db.close();
+        return failure(Reason::JournalFailed, error ? *error : u"journal write failed"_s);
+    }
+    db.close();
+    const Result result = restoreFromArchive(rolling, key, journalFile, *current);
+    if (!result.ok)
+        releaseLease();
+    return result;
 }
 
 QString V9Migration::reasonText(Reason reason)
@@ -621,9 +1432,16 @@ QString V9Migration::reasonText(Reason reason)
     case Reason::FingerprintFailed: return u"V9 fingerprint failed"_s;
     case Reason::RollbackFailed: return u"V8 archive rollback failed"_s;
     case Reason::NewDataPresent: return u"new V9 data prevents rollback"_s;
+    case Reason::WrongPath: return u"journal path does not match the live database"_s;
+    case Reason::LiveMissing: return u"live database is missing"_s;
+    case Reason::LiveUnreadable: return u"live database is unreadable or has side files"_s;
+    case Reason::ArchiveUnavailable: return u"V8 archive is unavailable"_s;
+    case Reason::RecoveryUnsafe: return u"the migration state is not safe to repair automatically"_s;
+    case Reason::RestoreInvalid: return u"the V8 restore copy is invalid"_s;
     case Reason::RecoveryFailed: return u"migration recovery failed"_s;
     case Reason::NoJournal: return u"no migration journal"_s;
     case Reason::InjectedFailure: return u"injected test failure"_s;
+    case Reason::LeaseFailed: return u"the critical migration lease failed"_s;
     }
     return u"unknown migration failure"_s;
 }

@@ -5,8 +5,10 @@
 #include <QByteArray>
 #include <QString>
 
+#include <functional>
 #include <optional>
 
+#include "SyncCoordinator.h"
 #include "V9BaselineInitializer.h"
 
 namespace Qupil {
@@ -19,30 +21,31 @@ class Database;
     The workflow is intentionally not wired to the app UI. It is the tested
     technical path a later product connection can use:
 
-      1. create and verify a complete encrypted V8 archive,
+      1. acquire the critical SyncCoordinator migration lease,
       2. write an atomic migration journal,
-      3. reopen the live database as protected V9 (SQLite transaction),
-      4. run Store::catchUp() for V9 fields received from newer devices,
-      5. initialize fresh active V9 origins with V9BaselineInitializer,
-      6. verify the V9 context and record a post-migration fingerprint.
+      3. create and verify a complete encrypted V8 archive,
+      4. reopen the live database as protected V9 (SQLite transaction),
+      5. run Store::catchUp() for V9 fields received from newer devices,
+      6. initialize fresh active V9 origins with V9BaselineInitializer,
+      7. verify the V9 context and record a post-migration fingerprint.
 
     The archive and journal are the recovery sources. A failed step rolls back
     to the archived V8 database before the caller uses the database again.
-    rollback() additionally refuses if new V9 changes appeared after migration,
-    so it cannot silently overwrite new user data.
-
-    The archive key is a local, owner-only key file created by this class. It is
-    never written into the journal. The class requires that no sync is active;
-    callers use SyncCoordinator for that in the later product connection.
+    recover() and rollback() refuse to overwrite a V9 database whose data or
+    context does not match the recorded fingerprints. The archive key is a
+    local, owner-only key file created by this class. It is never written into
+    the journal.
 */
 class V9Migration
 {
 public:
-    static constexpr int JournalVersion = 1;
+    static constexpr int JournalVersion = 2;
     static constexpr int KeySize = 32;
 
     static const QString JournalFile;
     static const QString KeyFile;
+    //! Additive meta marker that binds a visible V9 state to its journal.
+    static const QString MigrationIdKey;
 
     enum class Reason {
         None,
@@ -63,9 +66,16 @@ public:
         FingerprintFailed,
         RollbackFailed,
         NewDataPresent,
+        WrongPath,
+        LiveMissing,
+        LiveUnreadable,
+        ArchiveUnavailable,
+        RecoveryUnsafe,
+        RestoreInvalid,
         RecoveryFailed,
         NoJournal,
         InjectedFailure,
+        LeaseFailed,
     };
 
     enum class Stage {
@@ -83,6 +93,8 @@ public:
         AfterV9Open,
         AfterCatchUp,
         AfterInitializer,
+        //! Test-only: exercise the automatic rollback while the lease is held.
+        RollbackAfterV9Open,
     };
 
     struct Options
@@ -106,6 +118,9 @@ public:
         QString baselineId;
         qint64 archivedRows = 0;
         QByteArray postFingerprint;
+        QByteArray schemaFingerprint;
+        bool archiveAvailable = false;
+        QString replacedPath;
     };
 
     static Result migrate(Database &db, const Options &options);
@@ -127,6 +142,9 @@ public:
     //! Canonical post-migration fingerprint (context + data + version vector).
     static std::optional<QByteArray> fingerprint(Database &db, QString *error = nullptr);
 
+    //! Internal protected open used by migration/recovery; not a product path.
+    static bool openProtectedV9(Database &db, const QString &path, QString *error = nullptr);
+
     //! Creates the local archive key once; a damaged key file is never replaced.
     static QByteArray loadOrCreateArchiveKey(const QString &dataDirectory, QString *error = nullptr);
     static QByteArray loadArchiveKey(const QString &dataDirectory, QString *error = nullptr);
@@ -135,6 +153,10 @@ public:
     static QString keyPath(const QString &dataDirectory);
     static QString reasonText(Reason reason);
     static QString stageName(Stage stage);
+
+    //! Test-only hook after the migration lease was acquired and re-checked.
+    //! Production code leaves it empty.
+    static void setTestHookForTest(std::function<void(const SyncCoordinator::Lease &)> hook);
 };
 
 } // namespace Qupil
