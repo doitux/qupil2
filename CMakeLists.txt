@@ -76,6 +76,14 @@ qt_add_library(qupilcore STATIC
     src/core/V8MigrationArchive.cpp
     src/core/LegacySyncGuard.h
     src/core/LegacySyncGuard.cpp
+    src/core/EpochIdentity.h
+    src/core/EpochIdentity.cpp
+    src/core/EpochActivation.h
+    src/core/EpochActivation.cpp
+    src/core/EpochStream.h
+    src/core/EpochStream.cpp
+    src/core/SyncCoordinator.h
+    src/core/SyncCoordinator.cpp
     src/core/V9OldDeviceBoundary.h
     src/core/V9OldDeviceBoundary.cpp
     src/core/Cutover.h
@@ -624,6 +632,12 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     target_link_libraries(tst_core PRIVATE qupilcore Qt6::Test)
     set_target_properties(tst_core PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME core COMMAND tst_core)
+
+    # Epoch/capability foundation and the shared sync coordinator
+    qt_add_executable(tst_epoch tests/tst_epoch.cpp)
+    target_link_libraries(tst_epoch PRIVATE qupilcore Qt6::Test)
+    set_target_properties(tst_epoch PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME epoch COMMAND tst_epoch)
 
     # Reusable, isolated cutover manifest and state machine
     qt_add_executable(tst_cutover tests/tst_cutover.cpp)

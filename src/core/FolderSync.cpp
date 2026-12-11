@@ -193,6 +193,28 @@ QString FolderSync::path(const QString &relative) const
     return relative.isEmpty() ? m_root : m_root + u'/' + relative;
 }
 
+QString FolderSync::dataPath(const QString &relative) const
+{
+    return m_streamPrefix.isEmpty() ? path(relative) : path(m_streamPrefix + u'/' + relative);
+}
+
+bool FolderSync::setStreamPrefix(const QString &prefix)
+{
+    QString clean = prefix;
+    while (clean.endsWith(u'/'))
+        clean.chop(1);
+    if (clean.isEmpty() || clean.startsWith(u'/') || clean.contains(u".."_s) || clean.contains(u'\\')
+        || clean.contains(u"//"_s)) {
+        m_streamPrefix.clear();
+        return prefix.isEmpty();
+    }
+    for (const QString &part : clean.split(u'/'))
+        if (part.isEmpty() || part == u"."_s)
+            return false;
+    m_streamPrefix = clean;
+    return true;
+}
+
 std::optional<bool> FolderSync::isSetUp()
 {
     const auto files = m_remote->list(m_root);
@@ -205,7 +227,7 @@ std::optional<bool> FolderSync::isSetUp()
 
 std::optional<QStringList> FolderSync::origins()
 {
-    const auto entries = m_remote->list(path(u"changes"_s));
+    const auto entries = m_remote->list(dataPath(u"changes"_s));
     if (!entries) {
         m_error = m_remote->lastError();
         return std::nullopt;
@@ -238,13 +260,26 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
     }
     const auto existing = m_remote->read(path(u"key.json"_s));
     if (existing) {
-        const QJsonObject info = QJsonDocument::fromJson(*existing).object();
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(*existing, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            fail(u"The sync folder key.json is unreadable"_s);
+            *status = Status::Damaged;
+            return {};
+        }
+        const QJsonObject info = document.object();
         const QByteArray salt = QByteArray::fromBase64(info.value(u"salt"_s).toString().toLatin1());
+        const QByteArray sealedCheck = QByteArray::fromBase64(info.value(u"check"_s).toString().toLatin1());
+        if (salt.size() != Crypto::SaltSize || sealedCheck.size() < 24 + 16) {
+            fail(u"The sync folder key.json is incomplete"_s);
+            *status = Status::Damaged;
+            return {};
+        }
         Crypto::KdfParams params;
         params.memoryKiB = info.value(u"memoryKiB"_s).toInt(params.memoryKiB);
         params.passes = info.value(u"passes"_s).toInt(params.passes);
         QByteArray key = Crypto::deriveKey(password, salt, params);
-        const auto check = Crypto::open(key, QByteArray::fromBase64(info.value(u"check"_s).toString().toLatin1()), kCheckAd);
+        const auto check = Crypto::open(key, sealedCheck, kCheckAd);
         if (!check || *check != kCheckText) {
             Crypto::wipe(key);
             *status = Status::WrongPassword;
@@ -255,6 +290,20 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
     }
     if (!m_remote->lastErrorWasNotFound()) {
         fail(m_remote->lastError());
+        return {};
+    }
+
+    // A folder without key.json is only a new store when it is completely
+    // empty. Anything else is an incomplete or damaged store; creating a new
+    // key here would silently turn it into a fresh, empty exchange area.
+    const auto entries = m_remote->list(m_root);
+    if (!entries) {
+        fail(m_remote->lastError());
+        return {};
+    }
+    if (!entries->isEmpty()) {
+        fail(u"The sync folder has data but no key.json"_s);
+        *status = Status::Damaged;
         return {};
     }
 
@@ -307,12 +356,22 @@ FolderSync::Status FolderSync::checkKey(const QByteArray &key)
 {
     const auto info = m_remote->read(path(u"key.json"_s));
     if (!info) {
+        // A previously known store must never look like a fresh empty folder.
+        // The caller keeps its key and local data; only an explicit startOver
+        // may replace the store.
         if (m_remote->lastErrorWasNotFound())
-            return fail(u"key.json missing"_s), Status::NoPassword;
+            return fail(u"key.json of the sync folder is missing"_s), Status::StoreMissing;
         return fail(m_remote->lastError()), Status::Failed;
     }
-    const QJsonObject o = QJsonDocument::fromJson(*info).object();
-    const auto check = Crypto::open(key, QByteArray::fromBase64(o.value(u"check"_s).toString().toLatin1()), kCheckAd);
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(*info, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject())
+        return fail(u"The sync folder key.json is unreadable"_s), Status::Damaged;
+    const QJsonObject o = document.object();
+    const QByteArray sealedCheck = QByteArray::fromBase64(o.value(u"check"_s).toString().toLatin1());
+    if (sealedCheck.size() < 24 + 16)
+        return fail(u"The sync folder key.json is incomplete"_s), Status::Damaged;
+    const auto check = Crypto::open(key, sealedCheck, kCheckAd);
     if (!check || *check != kCheckText)
         return fail(u"The sync password was changed"_s), Status::WrongPassword;
     return Status::Ok;
@@ -338,13 +397,24 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     if (const Status keyStatus = checkKey(key); keyStatus != Status::Ok)
         return keyStatus;
 
+    const auto ensureFolder = [this](const QString &relative) {
+        QString current = m_root;
+        if (!m_remote->makeFolder(current))
+            return fail(m_remote->lastError());
+        for (const QString &part : relative.split(u'/', Qt::SkipEmptyParts)) {
+            current += u'/' + part;
+            if (!m_remote->makeFolder(current))
+                return fail(m_remote->lastError());
+        }
+        return true;
+    };
     for (const QString &folder : { u"devices"_s, u"changes"_s }) {
-        if (!m_remote->makeFolder(path(folder)))
-            return fail(m_remote->lastError()), Status::Failed;
+        if (!ensureFolder(m_streamPrefix.isEmpty() ? folder : m_streamPrefix + u'/' + folder))
+            return Status::Failed;
     }
 
     // What is in the folder: per device (origin) the covered sequence range
-    const auto origins = m_remote->list(path(u"changes"_s));
+    const auto origins = m_remote->list(dataPath(u"changes"_s));
     if (!origins)
         return fail(m_remote->lastError()), Status::Failed;
     QHash<QString, QList<Batch>> remote;
@@ -352,7 +422,7 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
         if (!entry.endsWith(u'/'))
             continue;
         const QString origin = entry.chopped(1);
-        const auto files = m_remote->list(path(u"changes/"_s + origin));
+        const auto files = m_remote->list(dataPath(u"changes/"_s + origin));
         if (!files)
             return fail(m_remote->lastError()), Status::Failed;
         QList<Batch> batches;
@@ -378,7 +448,7 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
             if (b.last <= have)
                 continue;
             const QString file = u"changes/"_s + it.key() + u'/' + b.name;
-            const auto sealed = m_remote->read(path(file));
+            const auto sealed = m_remote->read(dataPath(file));
             if (!sealed)
                 return fail(m_remote->lastError()), Status::Failed;
             const auto plain = Crypto::open(key, *sealed, (it.key() + u'/' + b.name).toUtf8());
@@ -413,15 +483,15 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
         qint64 covered = remoteMax(origin);
         if (it.value() <= covered)
             continue;
-        if (!m_remote->makeFolder(path(u"changes/"_s + origin)))
-            return fail(m_remote->lastError()), Status::Failed;
+        if (!ensureFolder((m_streamPrefix.isEmpty() ? QString() : m_streamPrefix + u'/') + u"changes/"_s + origin))
+            return Status::Failed;
         while (true) {
             const QList<Change> batch = m_store->changesOf(origin, covered, BatchSize);
             if (batch.isEmpty())
                 break;
             const QString name = batchName(batch.first().seq, batch.last().seq);
             const QByteArray sealed = Crypto::seal(key, SyncFormat::encode(batch), (origin + u'/' + name).toUtf8());
-            if (!m_remote->write(path(u"changes/"_s + origin + u'/' + name), sealed))
+            if (!m_remote->write(dataPath(u"changes/"_s + origin + u'/' + name), sealed))
                 return fail(m_remote->lastError()), Status::Failed;
             s.uploaded += int(batch.size());
             covered = batch.last().seq;
@@ -429,32 +499,41 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     }
 
     // 3. Who else syncs here, with which Qupil (a device that is behind shows less: tell it)
+    QStringList capabilities = m_capabilities;
+    capabilities.removeDuplicates();
+    std::sort(capabilities.begin(), capabilities.end());
     const QJsonObject device {
         { u"id"_s, me }, { u"name"_s, deviceName }, { u"platform"_s, QSysInfo::prettyProductName() },
         { u"lastSync"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate) },
         { u"app"_s, m_app }, { u"schema"_s, Schema::Version }, { u"format"_s, SyncFormat::Version },
+        { u"caps"_s, QJsonArray::fromStringList(capabilities) }, { u"epoch"_s, double(m_epoch) },
     };
-    if (!m_remote->write(path(u"devices/"_s + me + u".bin"_s),
+    if (!m_remote->write(dataPath(u"devices/"_s + me + u".bin"_s),
                          Crypto::seal(key, QJsonDocument(device).toJson(QJsonDocument::Compact), kDeviceAd)))
         return fail(m_remote->lastError()), Status::Failed;
     // Device files of ids no longer in use (this device's earlier ones, removed by hand)
     for (const QString &id : std::as_const(m_removeDevices)) {
         if (id.isEmpty() || id == me || id.contains(u'/'))
             continue;
-        if (m_remote->remove(path(u"devices/"_s + id + u".bin"_s)))
+        if (m_remote->remove(dataPath(u"devices/"_s + id + u".bin"_s)))
             s.removedDevices << id;
     }
-    if (const auto devices = m_remote->list(path(u"devices"_s))) {
+    if (const auto devices = m_remote->list(dataPath(u"devices"_s))) {
         for (const QString &f : *devices) {
             if (!f.endsWith(u".bin"_s) || f == me + u".bin"_s)
                 continue;
-            if (const auto sealed = m_remote->read(path(u"devices/"_s + f))) {
+            if (const auto sealed = m_remote->read(dataPath(u"devices/"_s + f))) {
                 if (const auto plain = Crypto::open(key, *sealed, kDeviceAd)) {
                     const QJsonObject o = QJsonDocument::fromJson(*plain).object();
+                    QStringList caps;
+                    for (const QJsonValue &value : o.value(u"caps"_s).toArray())
+                        if (value.isString())
+                            caps << value.toString();
                     s.devices << Device { o.value(u"id"_s).toString(f.chopped(4)), o.value(u"name"_s).toString(),
                                           o.value(u"platform"_s).toString(), o.value(u"app"_s).toString(),
                                           o.value(u"lastSync"_s).toString(),
-                                          o.contains(u"schema"_s) ? o.value(u"schema"_s).toInt() : -1 };
+                                          o.contains(u"schema"_s) ? o.value(u"schema"_s).toInt() : -1,
+                                          caps, qint64(o.value(u"epoch"_s).toDouble(0)) };
                 }
             }
         }

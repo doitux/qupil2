@@ -42,6 +42,22 @@ struct KeyPair
     QByteArray publicKey;
 };
 KeyPair x25519KeyPair();
+
+//! Long-term EdDSA key pair for signed epoch documents (64/32 bytes).
+struct SigningKeyPair
+{
+    QByteArray secretKey;
+    QByteArray publicKey;
+};
+SigningKeyPair signingKeyPair();
+//! Deterministic test key pair; \a seed is wiped like Monocypher does.
+SigningKeyPair signingKeyPairFromSeed(QByteArray seed);
+//! Public key of a 64-byte EdDSA secret key; empty for an invalid key
+QByteArray signingPublicKey(const QByteArray &secretKey);
+//! EdDSA signature (64 bytes) over \a message; empty for an invalid key
+QByteArray sign(const QByteArray &secretKey, const QByteArray &message);
+//! True only for a valid signature by \a publicKey over exactly \a message
+bool verify(const QByteArray &publicKey, const QByteArray &message, const QByteArray &signature);
 QByteArray x25519PublicKey(const QByteArray &secretKey);
 //! Shared key from our secret and their public key (hashed, ready to use); empty for a bad key
 QByteArray x25519Shared(const QByteArray &secretKey, const QByteArray &theirPublicKey);

@@ -3640,13 +3640,17 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>Another device synchronises with a newer version of Qupil. Please update Qupil on this device too.</source>
         <translation>Ein anderes Gerät synchronisiert mit einer neueren Qupil-Version. Bitte aktualisieren Sie Qupil auch auf diesem Gerät.</translation>
     </message>
-    <message id="sync.error.protected">
-        <source>This device uses the protected V9 test database. The old V8 sync is disabled.</source>
-        <translation>Dieses Gerät verwendet die geschützte V9-Testdatenbank. Die alte V8-Synchronisierung ist deaktiviert.</translation>
-    </message>
     <message id="sync.error.replace">
         <source>The data on this device could not be replaced.</source>
         <translation>Die Daten auf diesem Gerät konnten nicht ersetzt werden.</translation>
+    </message>
+    <message id="sync.error.store_missing">
+        <source>The Qupil folder in Nextcloud is incomplete or was deleted. Sync is paused; the data on this device stays unchanged.</source>
+        <translation>Der Qupil-Ordner in der Nextcloud ist unvollständig oder wurde gelöscht. Die Synchronisation ist angehalten; die Daten auf diesem Gerät bleiben unverändert.</translation>
+    </message>
+    <message id="sync.error.protected">
+        <source>This device uses the protected V9 test database. The old V8 sync is disabled.</source>
+        <translation>Dieses Gerät verwendet die geschützte V9-Testdatenbank. Die alte V8-Synchronisierung ist deaktiviert.</translation>
     </message>
     <message id="sync.wrong_password">
         <source>The sync password is wrong.</source>

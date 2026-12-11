@@ -39,6 +39,10 @@ public:
         V8ArchiveTable,
         V9Table,
         V9Column,
+        EpochActive,
+        EpochStateInvalid,
+        SyncCoordinatorCritical,
+        SyncCoordinatorInvalid,
         SchemaReadFailed
     };
 

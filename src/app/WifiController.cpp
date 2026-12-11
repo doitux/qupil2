@@ -25,6 +25,7 @@
 #include "SocketChannel.h"
 #include "Store.h"
 #include "SyncController.h"
+#include "SyncCoordinator.h"
 
 using namespace Qt::StringLiterals;
 namespace Wifi = Qupil::WifiSync;
@@ -623,6 +624,12 @@ void WifiController::syncWith(const QString &peerId)
         return;
     if (p->host.isEmpty() || p->port == 0)
         return;
+    Qupil::SyncCoordinator::Lease lease;
+    QString coordinatorError;
+    if (Qupil::SyncCoordinator::instance().tryBegin(Qupil::SyncCoordinator::Activity::Wifi, &lease,
+                                                    &coordinatorError, m_app->database())
+        != Qupil::SyncCoordinator::BeginResult::Started)
+        return;
     ensureIdentity();
     p->syncing = true;
     emit peersChanged();
@@ -653,7 +660,8 @@ void WifiController::syncWith(const QString &peerId)
             socket.waitForDisconnected(1000);
         db.close();
         return r;
-    }, [this, peerId](const Result &r) {
+    }, [this, peerId, lease](const Result &r) {
+        Qupil::SyncCoordinator::instance().end(lease, m_app->database());
         if (PeerInfo *p = peer(peerId)) {
             p->syncing = false;
             if (r.status == Wifi::Status::Ok) {
@@ -679,7 +687,12 @@ void WifiController::syncWith(const QString &peerId)
 
 void WifiController::accept(qintptr socketDescriptor)
 {
-    if (m_app->phase() != AppController::Ready || m_app->busy() || m_app->testMode()) {
+    Qupil::SyncCoordinator::Lease lease;
+    QString coordinatorError;
+    if (m_app->phase() != AppController::Ready || m_app->busy() || m_app->testMode()
+        || Qupil::SyncCoordinator::instance().tryBegin(Qupil::SyncCoordinator::Activity::Wifi, &lease,
+                                                       &coordinatorError, m_app->database())
+               != Qupil::SyncCoordinator::BeginResult::Started) {
         QTcpSocket socket;
         socket.setSocketDescriptor(socketDescriptor);
         socket.abort();
@@ -719,7 +732,8 @@ void WifiController::accept(qintptr socketDescriptor)
             socket.waitForDisconnected(1000);
         db.close();
         return r;
-    }, [this](const Result &r) {
+    }, [this, lease](const Result &r) {
+        Qupil::SyncCoordinator::instance().end(lease, m_app->database());
         const Wifi::ServeResult &s = r.serve;
         if (s.kind == Wifi::ServeResult::Paired) {
             if (s.status == Wifi::Status::Ok) {

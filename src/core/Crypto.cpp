@@ -106,6 +106,47 @@ KeyPair x25519KeyPair()
     return pair;
 }
 
+SigningKeyPair signingKeyPair()
+{
+    return signingKeyPairFromSeed(randomBytes(32));
+}
+
+SigningKeyPair signingKeyPairFromSeed(QByteArray seed)
+{
+    if (seed.size() != 32) {
+        wipe(seed);
+        return {};
+    }
+    SigningKeyPair pair;
+    pair.secretKey = QByteArray(64, Qt::Uninitialized);
+    pair.publicKey = QByteArray(32, Qt::Uninitialized);
+    crypto_eddsa_key_pair(bytes(pair.secretKey), bytes(pair.publicKey), bytes(seed));
+    return pair;
+}
+
+QByteArray signingPublicKey(const QByteArray &secretKey)
+{
+    if (secretKey.size() != 64)
+        return {};
+    return secretKey.mid(32);
+}
+
+QByteArray sign(const QByteArray &secretKey, const QByteArray &message)
+{
+    if (secretKey.size() != 64)
+        return {};
+    QByteArray signature(64, Qt::Uninitialized);
+    crypto_eddsa_sign(bytes(signature), bytes(secretKey), bytes(message), size_t(message.size()));
+    return signature;
+}
+
+bool verify(const QByteArray &publicKey, const QByteArray &message, const QByteArray &signature)
+{
+    if (publicKey.size() != 32 || signature.size() != 64)
+        return false;
+    return crypto_eddsa_check(bytes(signature), bytes(publicKey), bytes(message), size_t(message.size())) == 0;
+}
+
 QByteArray x25519PublicKey(const QByteArray &secretKey)
 {
     if (secretKey.size() != 32)

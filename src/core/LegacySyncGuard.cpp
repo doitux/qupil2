@@ -8,7 +8,9 @@
 #include <QStringList>
 
 #include "Database.h"
+#include "EpochActivation.h"
 #include "Schema.h"
+#include "SyncCoordinator.h"
 
 using namespace Qt::StringLiterals;
 
@@ -128,6 +130,44 @@ LegacySyncGuard::Result LegacySyncGuard::check(Database &db)
     if (v9Column)
         return reject(Status::Protected, Reason::V9Column);
 
+    // The epoch foundation is additive: an unchanged V8 stream may continue
+    // while epoch 0 is active and proposals are being collected. A locally
+    // active epoch, a contradictory certificate or an unknown epoch number
+    // must not be mixed with the legacy transport.
+    const QString epochStateVersion = db.meta(EpochActivation::StateVersionKey);
+    const QString epochCurrent = db.meta(EpochActivation::CurrentKey);
+    const QString epochCertificate = db.meta(EpochActivation::CertificateKey);
+    if (!epochStateVersion.isEmpty()
+        && epochStateVersion != QString::number(EpochActivation::SnapshotVersion))
+        return reject(Status::Protected, Reason::EpochStateInvalid);
+    if (epochCurrent.isEmpty()) {
+        if (!epochStateVersion.isEmpty() || !epochCertificate.isEmpty())
+            return reject(Status::Protected, Reason::EpochStateInvalid);
+    } else {
+        for (const QChar c : epochCurrent) {
+            if (!c.isDigit())
+                return reject(Status::Protected, Reason::EpochStateInvalid);
+        }
+        bool ok = false;
+        const int current = epochCurrent.toInt(&ok);
+        if (!ok || current < 0)
+            return reject(Status::Protected, Reason::EpochStateInvalid);
+        if (current > 0)
+            return reject(Status::Protected, Reason::EpochActive);
+        if (!epochCertificate.isEmpty())
+            return reject(Status::Protected, Reason::EpochStateInvalid);
+    }
+
+    const QString coordinatorState = db.meta(SyncCoordinator::StateKey);
+    if (!coordinatorState.isEmpty()) {
+        const auto state = SyncCoordinator::stateFromName(coordinatorState);
+        if (!state)
+            return reject(Status::Protected, Reason::SyncCoordinatorInvalid);
+        if (*state == SyncCoordinator::State::Migrating || *state == SyncCoordinator::State::EpochSwitch
+            || *state == SyncCoordinator::State::Conflict)
+            return reject(Status::Protected, Reason::SyncCoordinatorCritical);
+    }
+
     Result result;
     result.status = Status::Allowed;
     result.reason = Reason::None;
@@ -148,6 +188,10 @@ QString LegacySyncGuard::reasonText(Reason reason)
     case Reason::V8ArchiveTable: return u"V8 migration archive table is present"_s;
     case Reason::V9Table: return u"V9 table is present"_s;
     case Reason::V9Column: return u"V9 schema column is present"_s;
+    case Reason::EpochActive: return u"a newer sync epoch is active"_s;
+    case Reason::EpochStateInvalid: return u"the local epoch state is invalid"_s;
+    case Reason::SyncCoordinatorCritical: return u"a critical sync operation owns the coordinator"_s;
+    case Reason::SyncCoordinatorInvalid: return u"the sync coordinator state is invalid"_s;
     case Reason::SchemaReadFailed: return u"database schema could not be inspected"_s;
     }
     return u"unknown"_s;

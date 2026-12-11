@@ -62,14 +62,27 @@ std::optional<QJsonObject> parseClear(const std::optional<QByteArray> &frame)
 //! What this Qupil is: the other device tells its user when one of the two is behind
 QJsonObject about(const Identity &me)
 {
-    return { { u"app"_s, me.app }, { u"schema"_s, Schema::Version } };
+    QStringList capabilities = me.capabilities;
+    capabilities.removeDuplicates();
+    std::sort(capabilities.begin(), capabilities.end());
+    return { { u"app"_s, me.app }, { u"schema"_s, Schema::Version },
+             { u"caps"_s, QJsonArray::fromStringList(capabilities) }, { u"epoch"_s, double(me.epoch) } };
 }
 //! The other device's: schema -1 when it did not tell (an older Qupil)
-void readAbout(const QJsonObject &o, QString *app, int *schema)
+void readAbout(const QJsonObject &o, QString *app, int *schema, QStringList *capabilities = nullptr,
+               qint64 *epoch = nullptr)
 {
     const QJsonObject a = o.value(u"about"_s).toObject();
     *app = a.value(u"app"_s).toString();
     *schema = a.contains(u"schema"_s) ? a.value(u"schema"_s).toInt() : -1;
+    if (capabilities) {
+        capabilities->clear();
+        for (const QJsonValue &value : a.value(u"caps"_s).toArray())
+            if (value.isString())
+                *capabilities << value.toString();
+    }
+    if (epoch)
+        *epoch = qint64(a.value(u"epoch"_s).toDouble(0));
 }
 
 QStringList historyOf(const QJsonObject &o)
@@ -333,7 +346,7 @@ Status pair(FrameChannel *channel, const Identity &me, const QString &code, bool
     peer->publicKey = pub;
     peer->history = historyOf(*theirs);
     peer->hasData = theirs->value(u"hasData"_s).toBool();
-    readAbout(*theirs, &peer->app, &peer->schema);
+    readAbout(*theirs, &peer->app, &peer->schema, &peer->capabilities, &peer->epoch);
     return Status::Ok;
 }
 
@@ -381,7 +394,7 @@ Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer 
     const auto theirs = secure.receiveJson();
     if (!theirs)
         return setError(error, u"not authentic"_s), Status::AuthFailed;
-    readAbout(*theirs, &s.peerApp, &s.peerSchema);
+    readAbout(*theirs, &s.peerApp, &s.peerSchema, &s.peerCapabilities, &s.peerEpoch);
     QString problem;
     if (!sendChanges(secure, store, fromJson(theirs->value(u"vv"_s).toObject()), &s))
         return setError(error, u"connection lost"_s), Status::Failed;
@@ -466,7 +479,7 @@ ServeResult serve(FrameChannel *channel, Store *store, const Identity &me, const
         }
         r.peer = { clientId, theirs->value(u"name"_s).toString(), pub, theirs->value(u"hasData"_s).toBool(),
                    historyOf(*theirs) };
-        readAbout(*theirs, &r.peer.app, &r.peer.schema);
+        readAbout(*theirs, &r.peer.app, &r.peer.schema, &r.peer.capabilities, &r.peer.epoch);
         r.status = Status::Ok;
         return r;
     }
@@ -511,7 +524,7 @@ ServeResult serve(FrameChannel *channel, Store *store, const Identity &me, const
             return r;
         }
         const VersionVector theirVersions = fromJson(theirs->value(u"vv"_s).toObject());
-        readAbout(*theirs, &r.stats.peerApp, &r.stats.peerSchema);
+        readAbout(*theirs, &r.stats.peerApp, &r.stats.peerSchema, &r.stats.peerCapabilities, &r.stats.peerEpoch);
         if (!secure.sendJson({ { u"vv"_s, toJson(store->versionVector()) }, { u"about"_s, about(me) } })) {
             r.error = u"connection lost"_s;
             return r;

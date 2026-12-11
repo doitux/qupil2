@@ -43,6 +43,7 @@
 #include "LegacyImporter.h"
 #include "NoteFormat.h"
 #include "Schema.h"
+#include "SyncCoordinator.h"
 #include "Store.h"
 #include "TakeOver.h"
 #include "TextPack.h"
@@ -212,6 +213,13 @@ bool AppController::openDatabase(QString *error)
     if (!backup.isEmpty() && QFileInfo::exists(backup))
         rotate(u"before-update-"_s, kKeepSafetyBackups);
     if (opened) {
+        // An interrupted normal sync is stale after a restart. An interrupted
+        // migration or epoch switch must stay blocked instead of being resumed.
+        if (!m_testMode) {
+            QString coordinatorError;
+            if (!Qupil::SyncCoordinator::instance().recover(m_db.get(), &coordinatorError))
+                qWarning("Sync coordinator recovery: %s", qPrintable(coordinatorError));
+        }
         // Changes for data this device did not know before the update (e.g. lesson plans)
         m_store->catchUp();
         // What came from a newer Qupil and is not shown here (counted again after an update)

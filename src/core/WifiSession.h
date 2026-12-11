@@ -57,6 +57,8 @@ struct Identity
     QByteArray secretKey;
     QByteArray publicKey;
     QString app;   //!< this Qupil, e.g. "2.0.0 (0c34f48)": told to the other device with Schema::Version
+    QStringList capabilities;   //!< additive epoch/capability advertisement; empty for older clients
+    qint64 epoch = 0;           //!< active sync epoch; 0: the unchanged V8 stream
 };
 
 //! A paired device
@@ -73,6 +75,8 @@ struct Peer
     //! schema 0: not known yet; -1: an older Qupil that does not tell
     QString app;
     int schema = 0;
+    QStringList capabilities;   //!< empty for an older Qupil that does not tell
+    qint64 epoch = 0;           //!< 0: the unchanged V8 stream
 };
 
 enum class Status {
@@ -95,6 +99,8 @@ struct Stats
     qint64 maxTime = 0;  //!< latest received time (for our clock)
     QString peerApp;     //!< the other device's Qupil (see Peer::app)
     int peerSchema = -1; //!< the other device's database layout; -1: an older Qupil that does not tell
+    QStringList peerCapabilities;   //!< empty for an older Qupil that does not tell
+    qint64 peerEpoch = 0;           //!< 0: the unchanged V8 stream
 };
 
 //! Client: pairs with the device that shows code. On success, *peer is that device.

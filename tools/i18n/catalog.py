@@ -440,6 +440,17 @@ E("archive.doc.lessons_taken", old="The student took part in the following lesso
   es="El alumno ha asistido a las siguientes clases")
 E("archive.doc.activities", old="Activities of the student", en="Student’s activities",
   fr="Activités de l’élève", es="Actividades del alumno")
+E("archive.doc.tasks", en="Tasks", de="Aufgaben", fr="Devoirs", es="Tareas")
+E("archive.doc.task_details", en="Internal task details", de="Interne Aufgabendetails",
+  fr="Détails internes des devoirs", es="Detalles internos de las tareas")
+E("archive.doc.feedback", en="Feedback", de="Rückmeldung", fr="Retour", es="Comentarios")
+E("archive.doc.group", en="Group", de="Gruppe", fr="Groupe", es="Grupo")
+E("archive.doc.events", en="Recitals", de="Vorspiele", fr="Auditions", es="Audiciones")
+E("archive.doc.preparations", en="Preparations", de="Vorbereitungen", fr="Préparations", es="Preparaciones")
+E("archive.doc.questions", en="Student questions", de="Schülerfragen", fr="Questions de l’élève",
+  es="Preguntas del alumno")
+E("archive.doc.loans", en="Borrowed music", de="Ausgeliehene Noten", fr="Partitions empruntées",
+  es="Partituras prestadas")
 
 # ---------------------------------------------------------------- notes
 E("note.add", old="&Add new note", en="Add new note", fr="Ajouter une note", es="Añadir nota")
@@ -2080,6 +2091,19 @@ E("sync.error.replace", en="The data on this device could not be replaced.",
   de="Die Daten auf diesem Gerät konnten nicht ersetzt werden.",
   fr="Les données de cet appareil n’ont pas pu être remplacées.",
   es="No se pudieron reemplazar los datos de este dispositivo.")
+E("sync.error.store_missing",
+  en="The Qupil folder in Nextcloud is incomplete or was deleted. Sync is paused; the data on this device stays unchanged.",
+  de="Der Qupil-Ordner in der Nextcloud ist unvollständig oder wurde gelöscht. Die Synchronisation ist angehalten; "
+     "die Daten auf diesem Gerät bleiben unverändert.",
+  fr="Le dossier Qupil dans Nextcloud est incomplet ou a été supprimé. La synchronisation est en pause ; les "
+     "données de cet appareil restent inchangées.",
+  es="La carpeta Qupil en Nextcloud está incompleta o se ha eliminado. La sincronización está en pausa; los datos "
+     "de este dispositivo no cambian.")
+E("sync.error.protected",
+  en="This device uses the protected V9 test database. The old V8 sync is disabled.",
+  de="Dieses Gerät verwendet die geschützte V9-Testdatenbank. Die alte V8-Synchronisierung ist deaktiviert.",
+  fr="Cet appareil utilise la base de données de test V9 protégée. L’ancienne synchronisation V8 est désactivée.",
+  es="Este dispositivo utiliza la base de datos de prueba V9 protegida. La antigua sincronización V8 está desactivada.")
 E("sync.wrong_password", en="The sync password is wrong.", de="Das Sync-Passwort ist falsch.",
   fr="Le mot de passe de synchronisation est incorrect.", es="La contraseña de sincronización es incorrecta.")
 E("sync.password_changed", en="The sync password was changed on another device. Please enter the new one.",

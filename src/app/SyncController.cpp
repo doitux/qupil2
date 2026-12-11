@@ -25,6 +25,7 @@
 #include "Database.h"
 #include "FolderSync.h"
 #include "Store.h"
+#include "SyncCoordinator.h"
 #include "WebDavFolder.h"
 
 using namespace Qt::StringLiterals;
@@ -464,6 +465,12 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
 {
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
+    Qupil::SyncCoordinator::Lease lease;
+    QString coordinatorError;
+    if (Qupil::SyncCoordinator::instance().tryBegin(Qupil::SyncCoordinator::Activity::Nextcloud, &lease,
+                                                    &coordinatorError, m_app->database())
+        != Qupil::SyncCoordinator::BeginResult::Started)
+        return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
     const QString databasePath = m_app->databasePath();
     struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; };
@@ -486,7 +493,8 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         r.http = folder.lastStatus();
         db.close();
         return r;
-    }, [this, joinMode](const Result &r) {
+    }, [this, joinMode, lease](const Result &r) {
+        Qupil::SyncCoordinator::instance().end(lease, m_app->database());
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -495,6 +503,11 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (r.status == FolderSync::Status::V9Protected) {
             setError(qtTrId("sync.error.protected"));
             emit message(qtTrId("sync.error.protected"));
+            return;
+        }
+        if (r.status == FolderSync::Status::StoreMissing || r.status == FolderSync::Status::Damaged) {
+            setError(qtTrId("sync.error.store_missing"));
+            emit message(qtTrId("sync.error.store_missing"));
             return;
         }
         if (r.key.isEmpty()) {
@@ -532,6 +545,15 @@ void SyncController::syncNow()
         m_syncAgain = true;   // after the running sync or the import
         return;
     }
+    Qupil::SyncCoordinator::Lease lease;
+    QString coordinatorError;
+    const auto begin = Qupil::SyncCoordinator::instance().tryBegin(
+        Qupil::SyncCoordinator::Activity::Nextcloud, &lease, &coordinatorError, m_app->database());
+    if (begin != Qupil::SyncCoordinator::BeginResult::Started) {
+        if (begin == Qupil::SyncCoordinator::BeginResult::Busy)
+            m_syncAgain = true;   // the running sync releases the gate shortly
+        return;
+    }
     m_soon.stop();
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
     const QByteArray key = m_key;
@@ -563,7 +585,8 @@ void SyncController::syncNow()
         r.http = folder.lastStatus();
         db.close();
         return r;
-    }, [this](const Result &r) {
+    }, [this, lease](const Result &r) {
+        Qupil::SyncCoordinator::instance().end(lease, m_app->database());
         setBusy(false);
         if (r.status == FolderSync::Status::Ok) {
             m_lastSync = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
@@ -609,6 +632,11 @@ void SyncController::syncNow()
             setError(qtTrId("sync.error.newer_version"));
         } else if (r.status == FolderSync::Status::V9Protected) {
             setError(qtTrId("sync.error.protected"));
+        } else if (r.status == FolderSync::Status::StoreMissing || r.status == FolderSync::Status::Damaged) {
+            // Keep the key and the local data: a transient/incomplete remote
+            // store must never turn into a new empty exchange area.
+            m_syncAgain = false;
+            setError(qtTrId("sync.error.store_missing"));
         } else {
             setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
         }

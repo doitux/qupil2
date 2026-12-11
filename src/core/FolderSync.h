@@ -7,6 +7,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <algorithm>
 #include <optional>
 
 #include "Store.h"
@@ -56,6 +57,8 @@ public:
         WrongPassword,
         Outdated,         //!< another device wrote with a newer version of Qupil
         V9Protected,      //!< a V9 or transition database: the legacy transport is blocked
+        StoreMissing,     //!< key.json of a known store is gone: never treat as a new empty store
+        Damaged,          //!< the store exists but is incomplete, unreadable or contradictory
         Failed            //!< network or server problem, see error()
     };
 
@@ -68,6 +71,8 @@ public:
         QString app;        //!< its Qupil, e.g. "2.0.0 (0c34f48)"; empty: an older Qupil
         QString lastSync;   //!< ISO, UTC
         int schema = -1;    //!< its database layout (Schema::Version); -1: an older Qupil that does not tell
+        QStringList capabilities;   //!< additive epoch/capability advertisement; empty for older clients
+        qint64 epoch = 0;           //!< its active sync epoch; 0: the unchanged V8 stream
     };
 
     struct Stats
@@ -108,6 +113,16 @@ public:
     //! What this Qupil is, for the other devices (in this device's file): e.g. "2.0.0 (0c34f48)"
     void setAppVersion(const QString &app) { m_app = app; }
     /*!
+        Where this instance reads and writes changes and devices. Empty keeps
+        the unchanged V8 layout. "epochs/1" separates an epoch stream inside the
+        same folder while key.json stays shared at the root.
+    */
+    bool setStreamPrefix(const QString &prefix);
+    QString streamPrefix() const { return m_streamPrefix; }
+    //! Additive advertisement for the other devices; older clients ignore it.
+    void setCapabilities(const QStringList &capabilities) { m_capabilities = capabilities; }
+    void setEpoch(qint64 epoch) { m_epoch = std::max<qint64>(0, epoch); }
+    /*!
         Device files to delete at the next run: ids this device had before (a new database
         gets a new id) and devices taken out of the list by hand. Only the small file with
         name and version goes; their changes stay for the others. A device still in use
@@ -121,14 +136,18 @@ public:
 private:
     bool fail(const QString &message);
     QString path(const QString &relative) const;
+    QString dataPath(const QString &relative) const;
     //! Does the key still belong to key.json?
     Status checkKey(const QByteArray &key);
 
     Store *m_store;
     RemoteFolder *m_remote;
     QString m_root;
+    QString m_streamPrefix;
     QString m_error;
     QString m_app;
+    QStringList m_capabilities;
+    qint64 m_epoch = 0;
     QStringList m_removeDevices;
 };
 
