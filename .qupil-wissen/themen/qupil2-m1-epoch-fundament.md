@@ -102,7 +102,9 @@ Abschnitt 5 dürfen nicht als durch die M1-Integration erledigt gelten.
   er ausdrücklich geklärt wird.
 - `SyncController`, `WifiController` und `setPassword()` nehmen vor dem Start
   eine Lease. `LegacySyncGuard` blockiert den alten V8-Transport zusätzlich bei
-  `migrating`, `epoch_switch` und `conflict`.
+  `migrating`, `epoch_switch` und `conflict`. Einzige Ausnahme: Die eigene,
+  gültige kritische Migrations-Lease darf den Guard während `migrating`
+  passieren; eine normale V8-Sync-Lease kann das nie.
 
 ### Fehlende oder beschädigte Cloud-Bestände
 
@@ -205,7 +207,8 @@ Init/Cleanup) und die bestehenden Core-Tests:
   Persistenzfehler verhindert Start, Crash-Recovery, kritischer Abbruch wird
   Konflikt.
 - `LegacySyncGuard`: unverändertes V8 erlaubt, Epoch 0 mit Fundament erlaubt,
-  aktiver Epoch/kritischer Koordinator/malformed blockiert.
+  aktiver Epoch/kritischer Koordinator/malformed blockiert; die eigene gültige
+  Migrations-Lease passiert `migrating`, fremde/normale Leases nicht.
 
 Ergebnis am 11.12.2026:
 

@@ -1,7 +1,9 @@
 # Qupil 2 – M2: Additive V9-Integration und automatische Migration
 
 Stand: 11.12.2026, Arbeitsbranch `feature/m2-v9-migration` auf Basis von
-`feature/entwicklung` bei `8db672e`; Implementierungsstand `2df1884`.
+`feature/entwicklung` bei `8db672e`; Basisimplementierung `2df1884`,
+anschließende Sicherheitskorrektur auf demselben Branch (Baseline-IDs und
+Snapshot, Recovery/Rollback, Sync-Lease, Archivformat).
 
 Status: **M2 als geschütztes technisches Fundament implementiert und synthetisch
 geprüft; nicht produktiv aktiviert.** `Schema::Version` bleibt 8. Die
@@ -41,36 +43,61 @@ Migrationsablauf. Er ist noch nicht an AppController/UI angeschlossen.
 
 Ablauf:
 
-1. Voraussetzungen: offene V8-Datenbank, kein aktiver Sync/Koordinatorzustand,
-   keine V9-Spalten/-Metadaten.
-2. Lokalen Migration Archive Key laden oder einmalig erzeugen
-   (`v8-migration.key`, nur Eigentümerrechte). Der Schlüssel steht nie im
-   Journal.
-3. Vollständiges, verschlüsseltes V8-Archiv mit `V8MigrationArchive::create()`
+1. Offene V8-Datenbank, freie Migration und sauberen V8-Zustand prüfen
+   (`LegacySyncGuard` ohne Lease).
+2. Eigene kritische `Migrating`-Lease über
+   `SyncCoordinator::beginCritical()` erwerben und persistent setzen. Danach
+   prüft `LegacySyncGuard` mit genau dieser Lease erneut. Normale V8-Syncs
+   bleiben blockiert; nur eine gültige, selbst gehaltene Migrations-Lease
+   passiert den Guard.
+3. Lokalen Archive Key laden oder einmalig erzeugen (`v8-migration.key`, nur
+   Eigentümerrechte). Der Schlüssel steht nie im Journal.
+4. Journal `v9-migration.json` (Version 2) mit Stufe `prepared`,
+   `migrationId`, Koordinator-Session, Live-Pfad und alter Geräte-ID schreiben.
+5. Vollständiges, verschlüsseltes V8-Archiv mit `V8MigrationArchive::create()`
    erstellen; `archiveVerified` und `restoreVerified` müssen beide gesetzt sein.
-4. Atomares Journal `v9-migration.json` mit Stufe `prepared` schreiben.
-5. Datenbank schließen und als geschützte V9-Datenbank öffnen (SQLite-
-   Transaktion; vorhandene WAL-/Neben-Dateien werden von SQLite berücksichtigt).
-6. `Store::catchUp()` für empfangene V9-Felder ausführen.
-7. `V9BaselineInitializer::initialize()` mit dem Archivnachweis ausführen.
-8. V9-Kontext und Fingerabdruck prüfen; Journal auf `active` setzen.
+   Archivpfad im Journal ergänzen.
+6. Additiven Marker `migration/v9_id` in die V8-Datenbank schreiben. Er bindet
+   einen späteren unfertigen V9-Zustand an genau dieses Journal. Danach die
+   Datenbank als geschützte V9-Datenbank öffnen.
+7. V9-Schema-Fingerabdruck bilden, Journal auf `v9_schema` setzen und
+   `Store::catchUp()` ausführen. Danach den Fingerabdruck aktualisieren.
+8. `V9BaselineInitializer::initialize()` mit dem Archivnachweis ausführen.
+9. V9-Kontext, Baseline-ID, neue Geräte-ID und Post-Fingerabdruck prüfen;
+   Journal auf `active` setzen, Marker entfernen und die Lease freigeben.
 
-Sicherheit:
+Sicherheit und Wiederanlauf:
 
-- Der echte V8-Bestand bleibt im geprüften Archiv erhalten.
-- Bei einem Fehler nach dem V9-Schema wird der V8-Bestand aus dem Archiv
-  wiederhergestellt, sofern kein Test-Failpoint den Zwischenzustand absichtlich
-  stehen lässt.
-- `recover()` löst `prepared`, `v9_schema`, `active` und unterbrochene
-  Rollbacks auf. Ein aktiver V9-Kontext wird nur akzeptiert, wenn das Archiv
-  authentifiziert ist und zur alten Geräte-ID gehört; sonst wird V8
-  wiederhergestellt.
-- `rollback()` prüft vor der Wiederherstellung einen kanonischen
-  Post-Migrations-Fingerabdruck. Neue V9-Nutzerdaten führen zu
-  `NewDataPresent`; es wird nichts überschrieben.
+- `recover()` löst `prepared`, `v9_schema`, `active`, `rolling_back` und
+  `rolled_back` auf. Journal v2 verlangt absolute Live-Pfade, Migration-ID und
+  Koordinator-Session; unbekannte oder unvollständige Journale werden nicht
+  stillschweigend interpretiert.
+- Ein vorhandener Live-Bestand wird nur ersetzt, wenn sein Fingerabdruck zum
+  Journal passt. Eine aktive V9-Datenbank ohne passenden
+  Post-Migrations-Fingerabdruck wird nie automatisch auf V8 zurückgerollt.
+- Eine fehlende Live-Datenbank wird nur wiederhergestellt, wenn ein im Journal
+  gebundener, erhaltener V8-Backup-Bestand existiert. Fehlende Hauptdatei mit
+  vorhandenen SQLite-Nebendateien, unlesbare Zustände und fremde Geräte-IDs
+  gelten als unsicher.
+- Der geplante Backup-Pfad wird vor dem Verschieben der Live-Datenbank ins
+  Journal geschrieben; der Restore-Pfad wird vor dem Schreiben gebunden. Ein
+  unterbrochener Dateitausch kann deshalb fortgesetzt werden, ohne den alten
+  V9-Bestand oder einen vorhandenen Restore-Bestand zu überschreiben.
+- Ein vorhandener Restore-Bestand wird nur wiederverwendet, wenn er eine
+  gültige V8-Datenbank der alten Geräte-ID ist. Ein unbekannter oder
+  unbrauchbarer Bestand am gebundenen Pfad wird nicht gelöscht; stattdessen
+  wird ein neuer eindeutiger Pfad verwendet.
+- `rollback()` erwirbt ebenfalls eine eigene kritische Migrations-Lease und
+  verlangt den erwarteten Fingerabdruck sowie den im Journal gespeicherten
+  Post-Fingerabdruck. Neue V9-Nutzerdaten führen zu `NewDataPresent`; es wird
+  nichts überschrieben.
+- Nach einer Wiederherstellung wird der im Archiv gespeicherte
+  `migrating`-Koordinatorzustand nur dann auf `Idle` gesetzt, wenn seine
+  Session exakt zur Journal-Session gehört. Eine noch im selben Prozess
+  gehaltene, passende Migrations-Lease wird dabei beendet; fremde oder
+  widersprüchliche Zustände bleiben gesperrt.
 - SQLite-WAL-Änderungen werden über `VACUUM INTO` im Archiv gesichert; die
-  Wiederherstellung entfernt erst nach dem Schließen die zugehörigen
-  Seitendateien.
+  Wiederherstellung berücksichtigt die zugehörigen Seitendateien.
 - Die Migration erzeugt eine neue aktive V9-Origin; der alte V8-Ursprung bleibt
   als geschlossener Origin und im `v8_change_archive` erhalten. Die lokale
   Geräteakte/der Datenbestand bleibt erhalten; die aktive Sync-Identität wird
@@ -80,13 +107,20 @@ Sicherheit:
 
 `V9Baseline::capture()` berechnet einen reproduzierbaren Snapshot:
 
-- alle synchronisierten Entitätszeilen einschließlich `deleted`-Tombstones und
-  aller Felder,
+- alle synchronisierten Entitätszeilen einschließlich `id`,
+  `deleted`-Tombstones und aller Felder,
 - den vollständigen Versionsvektor,
 - Schema- und Sync-Format,
 - Änderungen unbekannter Entitäten/Felder, die noch im `change_log` gehalten
   werden,
 - bei V9 zusätzlich den `v8_baseline_hash` des Archivs.
+
+Die Aufnahme läuft in einer einzigen SQLite-Lesetransaktion. Versionsvektor,
+Entitätszeilen und gehaltene Änderungen stammen deshalb aus demselben
+Snapshots; ein paralleler Schreiber kann keinen gemischten Zustand erzeugen.
+Der Digest trägt den versionierten Marker `qupil-v9-baseline-v2`. Die
+Aufnahme der Datensatz-IDs ist Teil des Vertrags; zwei ansonsten gleiche
+Bestände mit vertauschten IDs ergeben verschiedene Digests.
 
 Gerätelokale Metadaten, Geräte-ID, Uhr, Origin-Nummerierung, `field_clock` und
 die lokale `device`-Tabelle werden nicht gehasht. Zwei Geräte mit gleichem
@@ -112,8 +146,15 @@ vollständige Gerätekoordination und Produktanbindung bleiben M3.
 `DocumentService::archiveStudent()` schreibt alle Paar-Felder in derselben
 Transaktion, liest sie zurück und prüft die Konsistenz. `archiveHtml()` und
 `archiveEntry()` geben eine unvollständige oder gemischte Paarung nicht als
-vollständiges Archiv aus und exportieren sie nicht. Alte Archive mit
-`format_version = 0` bleiben auf dem bisherigen Pfad lesbar.
+vollständiges Archiv aus und exportieren sie nicht.
+
+Nur `format_version = 0` gilt als Altarchiv und bleibt auf dem bisherigen Pfad
+lesbar. Format 2 wird nur mit vollständig gültigem Paar angezeigt oder
+exportiert. Negative Werte, Format 1 und alle anderen Formate sind
+`Unsupported` und werden weder angezeigt noch exportiert. `archiveStudent()`
+überschreibt Altarchive mit Inhalt und unbekannte Formate nicht; ein
+beschädigtes Format-2-Paar kann durch eine bewusste neue Archivierung repariert
+werden. `event_archive` bleibt unverändert.
 
 `internal_content` bleibt ausschließlich in der Lehrkraft-Datenbank. M2 baut
 keinen Schülertransport dafür; die spätere Trennung über Gate/eigenen
@@ -138,14 +179,38 @@ Neu bzw. erweitert in `tst_core` und `tst_archive`:
 - Archivpaar nach V9-Sync und Catch-up; gemischte Fassung wird erkannt.
 - V8-Pfad, alte Archive und bestehende M1-/V9-Schutztests bleiben erhalten.
 
-Ergebnis am 11.12.2026:
+Korrekturrunde:
 
-- `tst_core` 141/141
-- `tst_archive` 8/8
+- Baseline-Digest enthält Datensatz-IDs; zwei gleiche Bestände mit anderen IDs
+  sind verschieden (Rot vor der Korrektur, Grün danach).
+- Konsistenter Baseline-Snapshot: Ein paralleler Schreiber während der Aufnahme
+  ändert den laufenden Snapshot nicht. Der Test wurde mit vorübergehend
+  entfernter Lesetransaktion als Rot nachgewiesen.
+- Recovery verweigert fehlende Live-Datenbank, fremden Live-Pfad und eine
+  aktive V9-Datenbank mit neuen Daten und beschädigtem Kontext; die Daten
+  bleiben erhalten.
+- Unterbrochener Dateitausch: gebundener Backup- und Restore-Pfad, erhaltener
+  V9-Backup-Bestand und ein vorhandener gültiger Restore-Bestand werden
+  wiederverwendet; ein unbekannter Bestand am Restore-Pfad bleibt unverändert.
+- Automatischer Rollback während gehaltener Migrations-Lease räumt Journal und
+  Koordinatorzustand auf. Der Test war mit der alten, nicht
+  lease-fähigen Aufräumroutine Rot.
+- Migrations-Lease: Während der Migration ist der Koordinator persistent
+  `migrating`; die eigene Lease passiert `LegacySyncGuard`, eine zweite
+  kritische Anfrage, ein normaler Sync und der Guard ohne Lease werden
+  blockiert. Nach Erfolg und nach Fehlern ist die Lease freigegeben.
+- Archivformate: 0 bleibt lesbar, 1 und negative Werte werden weder angezeigt
+  noch exportiert (Rot vor der Korrektur, Grün danach); Format 2 bleibt nur
+  mit gültigem Paar sichtbar.
+
+Ergebnis am 11.12.2026 (Korrekturstand):
+
+- `tst_core` 151/151
+- `tst_archive` 9/9
 - `tst_epoch` 25/25
 - gezielter CTest `languagemanager`, `core`, `epoch`, `cutover`,
   `webdav_cutover`, `v9_webdav`, `metronome`, `notes`, `tasks`, `archive`,
-  `qml_smoke`: 11/11 in 10,49 s
+  `qml_smoke`: 11/11 in 11,29 s
 - `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Suite, Android/iOS-Builds, echte
@@ -155,6 +220,13 @@ Nextcloud-/WLAN-Schreibversuche und Gerätetests.
 
 - Keine produktive Aktivierung; `V9Migration` ist nicht an AppController/UI
   angeschlossen.
+- Ein Absturz im sehr kleinen Fenster nach dem persistenten Setzen der
+  `Migrating`-Lease, aber vor dem Schreiben des Journals, wird bewusst nicht
+  automatisch geraten: Der nächste Start behandelt den Zustand als Konflikt.
+  Es gehen keine Daten verloren; eine spätere Produktanbindung muss diesen
+  Fall über den Koordinator sichtbar machen.
+- Journalversion 1 wird nicht mehr akzeptiert. Es gibt keine produktiven
+  v1-Journale; der geschützte Prüfstand wird bewusst auf v2 umgestellt.
 - **A – Claim-Persistenz vor Veröffentlichung:** M2 liefert keine
   Produktveröffentlichung. Die Core-Schnittstelle verlangt weiterhin
   `EpochActivation::save()` vor dem Veröffentlichen; Crash-/Wiederanlauftests

@@ -42,8 +42,12 @@ remains 8; productive V9 migration and epoch activation remain locked.
 
 M2 adds the protected V9 archive fields, `V9Migration`, `V9Baseline` and
 `StudentArchiveConsistency`. `core` and `archive` exercise the migration on
-synthetic V8 copies, archive restore, failure/recovery, WAL changes, rollback
-guards, canonical baselines, held-back changes and mixed archive pairs.
+synthetic V8 copies, archive restore, WAL changes, rollback guards, canonical
+baselines and held-back changes. The correction tests additionally cover
+record IDs and a consistent baseline snapshot, a persisted migration lease
+that is the only way past `LegacySyncGuard` while `migrating`, recovery with
+bound journal paths and preserved restore copies, interrupted file swaps, and
+the archive-format rule that only 0 is legacy and 2 needs a valid pair.
 `V9Migration` is not connected to AppController or the UI; no real user data is
 migrated. Details: `.qupil-wissen/themen/qupil2-m2-v9-migration.md`.
 
