@@ -145,7 +145,7 @@ Ergebnis am 11.12.2026:
 - `tst_epoch` 25/25
 - gezielter CTest `languagemanager`, `core`, `epoch`, `cutover`,
   `webdav_cutover`, `v9_webdav`, `metronome`, `notes`, `tasks`, `archive`,
-  `qml_smoke`: 11/11 in 10,77 s
+  `qml_smoke`: 11/11 in 10,49 s
 - `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Suite, Android/iOS-Builds, echte
