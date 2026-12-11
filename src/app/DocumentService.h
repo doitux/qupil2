@@ -82,7 +82,15 @@ public:
     QString timetableHtml() const;
     QString rentalListHtml() const;
     QString programmeHtml(const QString &eventId) const;
+    //! The old V8 archive text (contact data, notes and pieces; no V9 split)
     QString studentArchiveHtml(const QString &studentId) const;
+    //! V9 standard text for the PDF (without explicitly private content)
+    QString studentArchiveHtmlStandard(const QString &studentId) const;
+    //! V9 complete internal text for the teacher
+    QString studentArchiveHtmlInternal(const QString &studentId) const;
+
+    //! Format marker of separated standard/internal archives (old entries: 0)
+    static constexpr int StudentArchiveFormatVersion = 2;
 
     //! Writes the HTML as PDF (into the documents folder unless one is given); empty URL on failure
     QUrl writePdf(const QString &html, const QString &baseName, bool landscape, const QString &folder = {}) const;
@@ -103,6 +111,13 @@ signals:
     void saveRequested(const QUrl &file, const QString &name);
 
 private:
+    enum class StudentArchiveMode
+    {
+        Legacy,
+        Standard,
+        Internal,
+    };
+    QString studentArchiveHtmlFor(const QString &studentId, StudentArchiveMode mode) const;
     QUrl writeAndOpen(const QString &html, const QString &baseName, bool landscape);
     void convertNext();
 

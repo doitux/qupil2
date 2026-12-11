@@ -175,6 +175,32 @@ const EntityDef *entity(const QString &name)
     return nullptr;
 }
 
+const QList<EntityDef> &entitiesForVersion(int version)
+{
+    static const QList<EntityDef> v8 = entities();
+    static const QList<EntityDef> v9 = [] {
+        QList<EntityDef> list = entities();
+        for (const V9Column &column : v9Columns()) {
+            for (EntityDef &entity : list) {
+                if (entity.name != column.table)
+                    continue;
+                entity.fields << FieldDef { column.name, column.type, column.defaultValue };
+                break;
+            }
+        }
+        return list;
+    }();
+    return version >= 9 ? v9 : v8;
+}
+
+const EntityDef *entityForVersion(const QString &name, int version)
+{
+    for (const EntityDef &entity : entitiesForVersion(version))
+        if (entity.name == name)
+            return &entity;
+    return nullptr;
+}
+
 const QList<RenamedField> &renamedFields()
 {
     // The occupation of the parents sounded too much like collecting data: a note

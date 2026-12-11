@@ -19,6 +19,15 @@ using namespace Qt::StringLiterals;
 
 namespace Qupil {
 
+namespace {
+
+const EntityDef *entityDef(const Database *db, const QString &name)
+{
+    return Schema::entityForVersion(name, db ? db->schemaVersion() : Schema::Version);
+}
+
+} // namespace
+
 Store::Store(Database *db, QObject *parent)
     : QObject(parent)
     , m_db(db)
@@ -255,7 +264,7 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
 
 QString Store::create(const QString &entity, const QVariantMap &fields)
 {
-    const EntityDef *def = Schema::entity(entity);
+    const EntityDef *def = entityDef(m_db, entity);
     if (!def) {
         fail(u"unknown entity "_s + entity);
         return {};
@@ -289,7 +298,7 @@ QString Store::create(const QString &entity, const QVariantMap &fields)
 
 bool Store::update(const QString &entity, const QString &id, const QVariantMap &fields)
 {
-    const EntityDef *def = Schema::entity(entity);
+    const EntityDef *def = entityDef(m_db, entity);
     if (!def)
         return fail(u"unknown entity "_s + entity);
     const QVariantMap current = get(entity, id);
@@ -325,7 +334,7 @@ bool Store::remove(const QString &entity, const QString &id)
 bool Store::rewrite(const QString &entity, const QString &id, const QString &field, const QString &from,
                     const QString &to)
 {
-    const EntityDef *def = Schema::entity(entity);
+    const EntityDef *def = entityDef(m_db, entity);
     if (!def || !def->hasField(field) || field == u"deleted"_s)
         return fail(u"cannot rewrite %1.%2"_s.arg(entity, field));
     beginBatch();
@@ -383,7 +392,7 @@ static QVariantMap recordToMap(const QSqlQuery &q)
 
 QVariantMap Store::get(const QString &entity, const QString &id) const
 {
-    if (!Schema::entity(entity))
+    if (!entityDef(m_db, entity))
         return {};
     QSqlQuery q(m_db->connection());
     q.prepare(u"SELECT * FROM %1 WHERE id = ?"_s.arg(entity));
@@ -397,7 +406,7 @@ QList<QVariantMap> Store::select(const QString &entity, const QString &where, co
                                  const QString &orderBy) const
 {
     QList<QVariantMap> rows;
-    if (!Schema::entity(entity))
+    if (!entityDef(m_db, entity))
         return rows;
     QString sql = u"SELECT * FROM %1 WHERE deleted = 0"_s.arg(entity);
     if (!where.isEmpty())
@@ -518,7 +527,7 @@ int Store::catchUp()
         // "plan": a whole entity; "membership.shared_key": one field of it
         const QString entity = entry.section(u'.', 0, 0);
         const QString field = entry.section(u'.', 1);
-        const EntityDef *def = Schema::entity(entity);
+        const EntityDef *def = entityDef(m_db, entity);
         if (!def || (!field.isEmpty() && !def->hasField(field)))
             continue;
         QSqlQuery q(m_db->connection());
@@ -563,7 +572,7 @@ void Store::recountHeldBack()
     QSqlQuery q(m_db->connection());
     if (q.exec(u"SELECT entity, COUNT(*) FROM change_log GROUP BY entity"_s)) {
         while (q.next())
-            if (!Schema::entity(q.value(0).toString()))
+            if (!entityDef(m_db, q.value(0).toString()))
                 count += q.value(1).toInt();
     }
     m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(count));
@@ -601,7 +610,7 @@ int Store::applyRemote(const QList<Change> &changes)
         m_db->clock().observe(c.time);
         if (!(ok = logChange(origin, c)))
             break;
-        const EntityDef *def = Schema::entity(c.entity);
+        const EntityDef *def = entityDef(m_db, c.entity);
         if (!def || c.rowId.isEmpty()) {
             if (!def)
                 ++held;

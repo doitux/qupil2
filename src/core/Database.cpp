@@ -967,7 +967,7 @@ bool Database::compactChangeLog(QString *error)
         if (rowId.isEmpty())
             return true;
         QHash<QString, Stamp> rows = clocks;
-        if (const EntityDef *def = Schema::entity(entity)) {
+        if (const EntityDef *def = Schema::entityForVersion(entity, m_schemaVersion)) {
             QStringList fields = def->fieldNames();
             fields << u"deleted"_s;
             const bool hasRecord = rows.contains(QString());

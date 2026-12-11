@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QJSEngine>
 #include <QLocale>
 #include <QPageLayout>
@@ -122,6 +124,34 @@ QString pieceState(int state)
     case 4: return qtTrId("piece.status.finished");
     default: return qtTrId("piece.status.planned");
     }
+}
+
+QString taskFeedbackSummary(const QVariantMap &feedback, int kind)
+{
+    QStringList parts;
+    if (kind == 1) {
+        if (feedback.value(u"done"_s).toBool())
+            parts << label("task.feedback.done");
+        return parts.join(u" · "_s);
+    }
+    const auto level = [](const char *prefix, int value) {
+        const QByteArray id = QByteArray(prefix) + QByteArray::number(std::clamp(value, 1, 3));
+        return label(id.constData());
+    };
+    const int practiced = feedback.value(u"practiced"_s).toInt();
+    const int works = feedback.value(u"works"_s).toInt();
+    if (practiced > 0)
+        parts << label("task.feedback.practiced").arg(level("task.practiced.", practiced));
+    if (works > 0)
+        parts << label("task.feedback.works").arg(level("task.works.", works));
+    return parts.join(u" · "_s);
+}
+
+QString taskFeedbackDetails(const QVariantMap &feedback)
+{
+    if (feedback.isEmpty())
+        return {};
+    return QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(feedback)).toJson(QJsonDocument::Compact));
 }
 
 QString fileSafe(const QString &name)
@@ -343,6 +373,15 @@ QUrl DocumentService::archiveEntry(const QString &entity, const QString &id)
                              ? qtTrId("archive.entry") + u' '
                                    + listName(entry.value(u"forename"_s).toString(), entry.value(u"surname"_s).toString())
                              : entry.value(u"title"_s).toString();
+    // New separated student archives export the standard version. Old archives
+    // keep the previous path (including the legacy conversion).
+    if (entity == u"student_archive"_s
+        && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion) {
+        const QString standard = TextPack::unpack(entry.value(u"content"_s).toString());
+        if (standard.isEmpty())
+            return {};
+        return writeAndOpen(standard, name, false);
+    }
     return writeAndOpen(archiveHtml(entity, id), name, entity == u"event_archive"_s);
 }
 
@@ -357,7 +396,13 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
 {
     if (entity != u"student_archive"_s && entity != u"event_archive"_s)
         return {};
-    const QString stored = m_data->get(entity, id).value(u"content"_s).toString();
+    const QVariantMap entry = m_data->get(entity, id);
+    QString stored;
+    if (entity == u"student_archive"_s
+        && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion)
+        stored = entry.value(u"internal_content"_s).toString();
+    if (stored.isEmpty())
+        stored = entry.value(u"content"_s).toString();
     const QString html = TextPack::unpack(stored);
     if (!ArchiveFormat::isLegacy(html))
         return ArchiveFormat::withoutAuthor(html);
@@ -655,8 +700,11 @@ QString DocumentService::archiveEvent(const QString &eventId)
 
 // ---------------------------------------------------------------------------- student archive
 
-QString DocumentService::studentArchiveHtml(const QString &studentId) const
+QString DocumentService::studentArchiveHtmlFor(const QString &studentId, StudentArchiveMode mode) const
 {
+    const bool legacy = mode == StudentArchiveMode::Legacy;
+    const bool internal = mode == StudentArchiveMode::Internal;
+    const bool standard = mode == StudentArchiveMode::Standard;
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     const QString forename = s.value(u"forename"_s).toString();
     const QString surname = s.value(u"surname"_s).toString();
@@ -664,40 +712,68 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
     QString body = u"<h1>"_s + esc(qtTrId("archive.entry") + u": "_s + name) + u"</h1><p>"_s
                    + esc(label("common.date") + u": "_s + m_data->formatDate(m_data->today())) + u"</p>"_s;
 
-    // Personal data
+    // Personal data: the standard version only carries the documented lesson
+    // identity; contact, parent and free note fields stay internal.
     QList<QStringList> personal;
     auto field = [&personal, &s](const QString &title, const QString &value) {
         if (!value.trimmed().isEmpty())
             personal << QStringList { title, value };
     };
-    field(qtTrId("common.first_name"), forename);
-    field(qtTrId("common.last_name"), surname);
-    field(qtTrId("common.address"), s.value(u"address"_s).toString());
-    field(qtTrId("common.email"), s.value(u"email"_s).toString());
-    field(qtTrId("common.phone"), s.value(u"phone"_s).toString());
-    field(qtTrId("common.mobile"), s.value(u"mobile"_s).toString());
-    field(qtTrId("common.birthday"), m_data->formatDate(s.value(u"birthday"_s).toString()));
-    field(qtTrId("student.mother_name"), s.value(u"mother_name"_s).toString());
-    field(qtTrId("student.mother_phone"), s.value(u"mother_phone"_s).toString());
-    field(qtTrId("student.mother_note"), s.value(u"mother_note"_s).toString());
-    field(qtTrId("student.father_name"), s.value(u"father_name"_s).toString());
-    field(qtTrId("student.father_phone"), s.value(u"father_phone"_s).toString());
-    field(qtTrId("student.father_note"), s.value(u"father_note"_s).toString());
-    const QDate first = QDate::fromString(s.value(u"first_lesson"_s).toString(), Qt::ISODate);
-    if (first.isValid()) {
-        const int years = std::max(0, m_data->ageOn(first.toString(Qt::ISODate)));
-        field(qtTrId("student.lesson_since"),
-              m_data->formatDate(first.toString(Qt::ISODate)) + u" ("_s + qtTrId("doc.total_years", years) + u')');
+    if (standard) {
+        field(qtTrId("common.instrument"), s.value(u"instrument"_s).toString());
+        const QDate first = QDate::fromString(s.value(u"first_lesson"_s).toString(), Qt::ISODate);
+        if (first.isValid()) {
+            const int years = std::max(0, m_data->ageOn(first.toString(Qt::ISODate)));
+            field(qtTrId("student.lesson_since"),
+                  m_data->formatDate(first.toString(Qt::ISODate)) + u" ("_s + qtTrId("doc.total_years", years) + u')');
+        }
+    } else {
+        field(qtTrId("common.first_name"), forename);
+        field(qtTrId("common.last_name"), surname);
+        field(qtTrId("common.address"), s.value(u"address"_s).toString());
+        field(qtTrId("common.email"), s.value(u"email"_s).toString());
+        field(qtTrId("common.phone"), s.value(u"phone"_s).toString());
+        field(qtTrId("common.mobile"), s.value(u"mobile"_s).toString());
+        field(qtTrId("common.birthday"), m_data->formatDate(s.value(u"birthday"_s).toString()));
+        field(qtTrId("student.mother_name"), s.value(u"mother_name"_s).toString());
+        field(qtTrId("student.mother_phone"), s.value(u"mother_phone"_s).toString());
+        field(qtTrId("student.mother_note"), s.value(u"mother_note"_s).toString());
+        field(qtTrId("student.father_name"), s.value(u"father_name"_s).toString());
+        field(qtTrId("student.father_phone"), s.value(u"father_phone"_s).toString());
+        field(qtTrId("student.father_note"), s.value(u"father_note"_s).toString());
+        const QDate first = QDate::fromString(s.value(u"first_lesson"_s).toString(), Qt::ISODate);
+        if (first.isValid()) {
+            const int years = std::max(0, m_data->ageOn(first.toString(Qt::ISODate)));
+            field(qtTrId("student.lesson_since"),
+                  m_data->formatDate(first.toString(Qt::ISODate)) + u" ("_s + qtTrId("doc.total_years", years) + u')');
+        }
+        field(qtTrId("common.instrument"), s.value(u"instrument"_s).toString());
+        field(qtTrId("common.size"), s.value(u"instrument_size"_s).toString());
+        if (s.value(u"rental"_s).toInt() == 1) {
+            field(qtTrId("student.rental_description"), s.value(u"rental_desc"_s).toString());
+            field(qtTrId("student.rented_since"), m_data->formatDate(s.value(u"rental_since"_s).toString()));
+        }
+        field(qtTrId("common.notes"), s.value(u"notes"_s).toString());
     }
-    field(qtTrId("common.instrument"), s.value(u"instrument"_s).toString());
-    field(qtTrId("common.size"), s.value(u"instrument_size"_s).toString());
-    if (s.value(u"rental"_s).toInt() == 1) {
-        field(qtTrId("student.rental_description"), s.value(u"rental_desc"_s).toString());
-        field(qtTrId("student.rented_since"), m_data->formatDate(s.value(u"rental_since"_s).toString()));
+    if (!personal.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("student.tab.personal")) + u"</h2>"_s + table({}, personal);
+
+    if (internal) {
+        const QVariantList loans = m_data->loans(studentId);
+        if (!loans.isEmpty()) {
+            QList<QStringList> rows;
+            for (const QVariant &v : loans) {
+                const QVariantMap loan = v.toMap();
+                rows << QStringList { loan.value(u"author"_s).toString(), loan.value(u"title"_s).toString(),
+                                      loan.value(u"publisher"_s).toString(),
+                                      QString::number(loan.value(u"number"_s).toInt()),
+                                      m_data->formatDate(loan.value(u"lent_since"_s).toString()) };
+            }
+            body += u"<h2>"_s + esc(qtTrId("archive.doc.loans")) + u"</h2>"_s
+                    + table({ qtTrId("library.col.author"), qtTrId("common.title"), qtTrId("library.col.publisher"),
+                              qtTrId("student.label.inventory_number"), qtTrId("library.col.lent_on") }, rows);
+        }
     }
-    field(qtTrId("common.notes"), s.value(u"notes"_s).toString());
-    body += u"<h2>"_s + esc(qtTrId("student.tab.personal")) + u"</h2>"_s
-            + table({}, personal);
 
     // Activities
     const QVariantList activities = m_data->rows(u"SELECT * FROM activity WHERE deleted = 0 AND student_id = ? "
@@ -788,7 +864,102 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
                                   qtTrId("common.start"), qtTrId("common.end"), qtTrId("common.status") }, pieces);
         }
     }
+
+    if (!legacy) {
+        const QVariantList tasks = m_data->studentTasks(studentId);
+        if (!tasks.isEmpty()) {
+            QList<QStringList> rows;
+            QList<QStringList> details;
+            for (const QVariant &v : tasks) {
+                const QVariantMap t = v.toMap();
+                const QVariantMap feedback = t.value(u"feedback"_s).toMap();
+                const int kind = t.value(u"kind"_s).toInt();
+                const QString kindText = kind == 1 ? label("task.kind.todo") : label("task.kind.practice");
+                const QString closed = t.value(u"closed"_s).toString();
+                QStringList hints = t.value(u"hints"_s).toStringList();
+                rows << QStringList { m_data->formatDate(t.value(u"date"_s).toString()), t.value(u"title"_s).toString(),
+                                      kindText, hints.join(u'\n'),
+                                      closed.isEmpty() ? QString() : label("task.done"),
+                                      taskFeedbackSummary(feedback, kind) };
+                if (internal) {
+                    details << QStringList { t.value(u"date"_s).toString(), t.value(u"since"_s).toString(),
+                                             t.value(u"title"_s).toString(), kindText, closed,
+                                             t.value(u"group_key"_s).toString(), taskFeedbackDetails(feedback) };
+                }
+            }
+            body += u"<h2>"_s + esc(qtTrId("archive.doc.tasks")) + u"</h2>"_s
+                    + table({ qtTrId("common.date"), qtTrId("task.title"), qtTrId("common.type"),
+                              qtTrId("task.hint"), qtTrId("common.status"), qtTrId("archive.doc.feedback") }, rows);
+            if (internal)
+                body += u"<h3>"_s + esc(qtTrId("archive.doc.task_details")) + u"</h3>"_s
+                        + table({ qtTrId("common.date"), qtTrId("task.open_since"), qtTrId("task.title"),
+                                  qtTrId("common.type"), qtTrId("common.status"), qtTrId("archive.doc.group"),
+                                  qtTrId("archive.doc.feedback") }, details);
+        }
+
+        const QVariantList events = m_data->rows(
+            u"SELECT DISTINCT e.date, e.time, e.title, e.location, e.state FROM event e "
+            u"JOIN event_item i ON i.event_id = e.id AND i.deleted = 0 "
+            u"JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 "
+            u"JOIN membership m ON m.id = p.membership_id AND m.deleted = 0 "
+            u"WHERE e.deleted = 0 AND m.student_id = ? ORDER BY e.date DESC"_s, { studentId });
+        if (!events.isEmpty()) {
+            QList<QStringList> rows;
+            for (const QVariant &v : events) {
+                const QVariantMap e = v.toMap();
+                rows << QStringList { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"time"_s).toString(),
+                                      e.value(u"title"_s).toString(), e.value(u"location"_s).toString(),
+                                      e.value(u"state"_s).toInt() == 1 ? label("event.state.done")
+                                                                      : label("event.state.planned") };
+            }
+            body += u"<h2>"_s + esc(qtTrId("archive.doc.events")) + u"</h2>"_s
+                    + table({ qtTrId("common.date"), qtTrId("common.time"), qtTrId("common.title"),
+                              qtTrId("common.location"), qtTrId("common.status") }, rows);
+        }
+    }
+
+    if (internal) {
+        const QVariantList plans = m_data->rows(
+            u"SELECT p.date, p.content FROM plan p JOIN membership m ON m.id = p.membership_id "
+            u"WHERE p.deleted = 0 AND m.deleted = 0 AND m.student_id = ? ORDER BY p.date"_s, { studentId });
+        if (!plans.isEmpty()) {
+            body += u"<h2>"_s + esc(qtTrId("archive.doc.preparations")) + u"</h2>"_s;
+            for (const QVariant &v : plans) {
+                const QVariantMap plan = v.toMap();
+                body += u"<h3>"_s + esc(m_data->formatDate(plan.value(u"date"_s).toString())) + u"</h3>"_s
+                        + m_data->noteHtml(plan.value(u"content"_s).toString());
+            }
+        }
+
+        const QVariantList questions = m_data->questions(studentId);
+        if (!questions.isEmpty()) {
+            QList<QStringList> rows;
+            for (const QVariant &v : questions) {
+                const QVariantMap q = v.toMap();
+                rows << QStringList { m_data->formatDate(q.value(u"date"_s).toString()), q.value(u"text"_s).toString(),
+                                      q.value(u"read"_s).toBool() ? label("task.questions_read") : QString() };
+            }
+            body += u"<h2>"_s + esc(qtTrId("archive.doc.questions")) + u"</h2>"_s
+                    + table({ qtTrId("common.date"), qtTrId("task.question_from"), qtTrId("common.status") }, rows);
+        }
+    }
+
     return page(qtTrId("archive.entry") + u": "_s + name, body);
+}
+
+QString DocumentService::studentArchiveHtml(const QString &studentId) const
+{
+    return studentArchiveHtmlFor(studentId, StudentArchiveMode::Legacy);
+}
+
+QString DocumentService::studentArchiveHtmlStandard(const QString &studentId) const
+{
+    return studentArchiveHtmlFor(studentId, StudentArchiveMode::Standard);
+}
+
+QString DocumentService::studentArchiveHtmlInternal(const QString &studentId) const
+{
+    return studentArchiveHtmlFor(studentId, StudentArchiveMode::Internal);
 }
 
 QString DocumentService::archiveStudent(const QString &studentId)
@@ -796,18 +967,66 @@ QString DocumentService::archiveStudent(const QString &studentId)
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     if (s.isEmpty())
         return {};
-    const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
-                               { u"content"_s, TextPack::pack(studentArchiveHtml(studentId)) },
-                               { u"archived_on"_s, m_data->today() } };
-    // The archive entry has the student's id: archiving again replaces it (as in Qupil 1.x),
-    // also an entry that was deleted before
-    if (!m_data->m_store->get(u"student_archive"_s, studentId).isEmpty()) {
-        QVariantMap again = fields;
-        again.insert(u"deleted"_s, 0);
-        m_data->m_store->update(u"student_archive"_s, studentId, again);
-        return studentId;
+
+    const QVariantMap existing = m_data->m_store->get(u"student_archive"_s, studentId);
+    const bool v9 = m_data->m_store->database()->schemaVersion() >= 9;
+
+    // V8 keeps the previous single archive unchanged.
+    if (!v9) {
+        const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
+                                   { u"content"_s, TextPack::pack(studentArchiveHtml(studentId)) },
+                                   { u"archived_on"_s, m_data->today() } };
+        // The archive entry has the student's id: archiving again replaces it (as in Qupil 1.x),
+        // also an entry that was deleted before
+        if (!existing.isEmpty()) {
+            QVariantMap again = fields;
+            again.insert(u"deleted"_s, 0);
+            m_data->m_store->update(u"student_archive"_s, studentId, again);
+            return studentId;
+        }
+        QVariantMap withId = fields;
+        withId.insert(u"id"_s, studentId);
+        return m_data->create(u"student_archive"_s, withId);
     }
-    QVariantMap withId = fields;
-    withId.insert(u"id"_s, studentId);
-    return m_data->create(u"student_archive"_s, withId);
+
+    // Old archives stay untouched: a new separated archive is only written after
+    // an explicit new archive action, and the old content must be secured first.
+    if (!existing.isEmpty() && existing.value(u"format_version"_s).toInt() < StudentArchiveFormatVersion
+        && !existing.value(u"content"_s).toString().isEmpty())
+        return {};
+
+    const QString standard = studentArchiveHtmlStandard(studentId);
+    const QString internal = studentArchiveHtmlInternal(studentId);
+    if (standard.isEmpty() || internal.isEmpty())
+        return {};
+
+    const QString packedStandard = TextPack::pack(standard);
+    const QString packedInternal = TextPack::pack(internal);
+    QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) },
+                         { u"surname"_s, s.value(u"surname"_s) },
+                         { u"content"_s, packedStandard },
+                         { u"internal_content"_s, packedInternal },
+                         { u"format_version"_s, StudentArchiveFormatVersion },
+                         { u"archived_on"_s, m_data->today() } };
+
+    // Both versions and their verification stay in one transaction. A failure
+    // of either write or of the read-back rolls the whole archive back.
+    m_data->m_store->beginBatch();
+    bool ok = true;
+    if (!existing.isEmpty()) {
+        fields.insert(u"deleted"_s, 0);
+        ok = m_data->m_store->update(u"student_archive"_s, studentId, fields);
+    } else {
+        fields.insert(u"id"_s, studentId);
+        ok = !m_data->create(u"student_archive"_s, fields).isEmpty();
+    }
+    if (ok) {
+        const QVariantMap after = m_data->m_store->get(u"student_archive"_s, studentId);
+        ok = !after.isEmpty() && after.value(u"deleted"_s).toInt() == 0
+             && after.value(u"content"_s).toString() == packedStandard
+             && after.value(u"internal_content"_s).toString() == packedInternal
+             && after.value(u"format_version"_s).toInt() == StudentArchiveFormatVersion;
+    }
+    const bool committed = m_data->m_store->endBatch(ok);
+    return ok && committed ? studentId : QString();
 }

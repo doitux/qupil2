@@ -66,6 +66,13 @@ const QList<AddedField> &addedFields();
 const QList<EntityDef> &entities();
 const EntityDef *entity(const QString &name);
 
+/*!
+    Entity definitions including the V9-only columns when \a version is 9 or
+    newer. The productive V8 view stays exactly as entities()/entity().
+*/
+const QList<EntityDef> &entitiesForVersion(int version);
+const EntityDef *entityForVersion(const QString &name, int version);
+
 //! A field that has a new name since a schema version (its values moved there)
 struct RenamedField
 {

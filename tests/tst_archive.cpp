@@ -4,12 +4,14 @@
 // Separated standard/internal student archives on the protected V9 test copy,
 // the unchanged V8 path and the read-only old archive path. Invented data only.
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTranslator>
 
 #include "DataService.h"
 #include "Database.h"
@@ -40,6 +42,7 @@ class TestArchive : public QObject
     Store *m_store = nullptr;
     DataService *m_data = nullptr;
     DocumentService *m_docs = nullptr;
+    QTranslator m_translator;
 
     static bool hasColumn(Database &db, const QString &table, const QString &column)
     {
@@ -148,6 +151,12 @@ class TestArchive : public QObject
     }
 
 private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_translator.load(u":/i18n/qupil_en.qm"_s));
+        QCoreApplication::installTranslator(&m_translator);
+    }
+
     void init()
     {
         const QString path = m_dir.filePath(QString::fromLatin1(QTest::currentTestFunction()) + u".db"_s);

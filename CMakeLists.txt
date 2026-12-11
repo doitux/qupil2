@@ -698,6 +698,10 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     target_include_directories(tst_archive PRIVATE src/app src/core)
     target_link_libraries(tst_archive PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     set_target_properties(tst_archive PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    qt_add_resources(tst_archive "tst_archive_translations"
+        PREFIX "/i18n"
+        BASE "${CMAKE_CURRENT_BINARY_DIR}"
+        FILES ${QUPIL_QM_FILES})
     add_test(NAME archive COMMAND tst_archive)
 
     # Loads the whole QML UI once and fails on any QML warning

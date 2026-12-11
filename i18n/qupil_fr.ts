@@ -839,6 +839,38 @@
         <source>Student’s activities</source>
         <translation>Activités de l’élève</translation>
     </message>
+    <message id="archive.doc.tasks">
+        <source>Tasks</source>
+        <translation>Devoirs</translation>
+    </message>
+    <message id="archive.doc.task_details">
+        <source>Internal task details</source>
+        <translation>Détails internes des devoirs</translation>
+    </message>
+    <message id="archive.doc.feedback">
+        <source>Feedback</source>
+        <translation>Retour</translation>
+    </message>
+    <message id="archive.doc.group">
+        <source>Group</source>
+        <translation>Groupe</translation>
+    </message>
+    <message id="archive.doc.events">
+        <source>Recitals</source>
+        <translation>Auditions</translation>
+    </message>
+    <message id="archive.doc.preparations">
+        <source>Preparations</source>
+        <translation>Préparations</translation>
+    </message>
+    <message id="archive.doc.questions">
+        <source>Student questions</source>
+        <translation>Questions de l’élève</translation>
+    </message>
+    <message id="archive.doc.loans">
+        <source>Borrowed music</source>
+        <translation>Partitions empruntées</translation>
+    </message>
     <message id="note.add">
         <source>Add new note</source>
         <translation>Ajouter une note</translation>

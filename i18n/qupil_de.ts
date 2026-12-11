@@ -840,6 +840,38 @@ Bitte ändern Sie die Schüleranzahl um zu speichern!</translation>
         <source>Student’s activities</source>
         <translation>Aktivitäten des Schülers</translation>
     </message>
+    <message id="archive.doc.tasks">
+        <source>Tasks</source>
+        <translation>Aufgaben</translation>
+    </message>
+    <message id="archive.doc.task_details">
+        <source>Internal task details</source>
+        <translation>Interne Aufgabendetails</translation>
+    </message>
+    <message id="archive.doc.feedback">
+        <source>Feedback</source>
+        <translation>Rückmeldung</translation>
+    </message>
+    <message id="archive.doc.group">
+        <source>Group</source>
+        <translation>Gruppe</translation>
+    </message>
+    <message id="archive.doc.events">
+        <source>Recitals</source>
+        <translation>Vorspiele</translation>
+    </message>
+    <message id="archive.doc.preparations">
+        <source>Preparations</source>
+        <translation>Vorbereitungen</translation>
+    </message>
+    <message id="archive.doc.questions">
+        <source>Student questions</source>
+        <translation>Schülerfragen</translation>
+    </message>
+    <message id="archive.doc.loans">
+        <source>Borrowed music</source>
+        <translation>Ausgeliehene Noten</translation>
+    </message>
     <message id="note.add">
         <source>Add new note</source>
         <translation>Neue Notiz hinzufügen</translation>
