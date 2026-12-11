@@ -48,6 +48,11 @@ record IDs and a consistent baseline snapshot, a persisted migration lease
 that is the only way past `LegacySyncGuard` while `migrating`, recovery with
 bound journal paths and preserved restore copies, interrupted file swaps, and
 the archive-format rule that only 0 is legacy and 2 needs a valid pair.
+Further recovery coverage proves that a healthy active V9 database with new
+user data restarts successfully while rollback stays refused, that an existing
+restore copy is reused only when its bytes match the authenticated archive
+snapshot, and that two independent V8 devices converge to the same canonical
+baseline through the normal FolderSync transport.
 `V9Migration` is not connected to AppController or the UI; no real user data is
 migrated. Details: `.qupil-wissen/themen/qupil2-m2-v9-migration.md`.
 

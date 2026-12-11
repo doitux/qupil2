@@ -3,7 +3,9 @@
 Stand: 11.12.2026, Arbeitsbranch `feature/m2-v9-migration` auf Basis von
 `feature/entwicklung` bei `8db672e`; Basisimplementierung `2df1884`,
 anschließende Sicherheitskorrektur auf demselben Branch (Baseline-IDs und
-Snapshot, Recovery/Rollback, Sync-Lease, Archivformat).
+Snapshot, Recovery/Rollback, Sync-Lease, Archivformat) sowie eine zweite
+gezielte Nachbesserung (Active-Recovery mit neuen Daten, archivgebundene
+Restore-Identität, unabhängiger Zwei-Geräte-Baseline-Test).
 
 Status: **M2 als geschütztes technisches Fundament implementiert und synthetisch
 geprüft; nicht produktiv aktiviert.** `Schema::Version` bleibt 8. Die
@@ -83,10 +85,21 @@ Sicherheit und Wiederanlauf:
   Journal geschrieben; der Restore-Pfad wird vor dem Schreiben gebunden. Ein
   unterbrochener Dateitausch kann deshalb fortgesetzt werden, ohne den alten
   V9-Bestand oder einen vorhandenen Restore-Bestand zu überschreiben.
-- Ein vorhandener Restore-Bestand wird nur wiederverwendet, wenn er eine
-  gültige V8-Datenbank der alten Geräte-ID ist. Ein unbekannter oder
-  unbrauchbarer Bestand am gebundenen Pfad wird nicht gelöscht; stattdessen
-  wird ein neuer eindeutiger Pfad verwendet.
+- Ein vorhandener Restore-Bestand wird nur wiederverwendet, wenn seine
+  Hauptdatei byte-identisch zum authentifizierten Archiv-Snapshot ist
+  (Länge und SHA-256 aus dem Archivkopf) und keine SQLite-Nebendatei daneben
+  liegt. Schema und Geräte-ID allein genügen nicht. Ein unbekannter,
+  veränderter oder mit Sidecar versehener Bestand am gebundenen Pfad wird
+  nicht gelöscht; stattdessen wird eine neue, authentifizierte Restore-Kopie
+  an einem eindeutigen Pfad erzeugt. Ohne prüfbares Archiv wird nicht
+  wiederhergestellt.
+- `recover()` im Journalzustand `active` akzeptiert einen gesunden aktiven
+  V9-Bestand auch mit regulär hinzugekommenen Nutzerdaten. Der aktuelle
+  Fingerabdruck wird weiterhin gebildet und der Kontext geprüft, aber eine
+  Abweichung vom ursprünglichen Post-Fingerabdruck ist kein Migrationsfehler
+  mehr. `Result.newDataSinceMigration` meldet den Unterschied. Der
+  Journalwert selbst bleibt unverändert; `rollback()` verweigert deshalb bei
+  neuen Daten weiterhin `NewDataPresent`.
 - `rollback()` erwirbt ebenfalls eine eigene kritische Migrations-Lease und
   verlangt den erwarteten Fingerabdruck sowie den im Journal gespeicherten
   Post-Fingerabdruck. Neue V9-Nutzerdaten führen zu `NewDataPresent`; es wird
@@ -202,15 +215,30 @@ Korrekturrunde:
 - Archivformate: 0 bleibt lesbar, 1 und negative Werte werden weder angezeigt
   noch exportiert (Rot vor der Korrektur, Grün danach); Format 2 bleibt nur
   mit gültigem Paar sichtbar.
+- Active-Recovery mit neuen V9-Daten: unveränderter Bestand, Bestand mit neuen
+  Daten und beschädigter Kontext werden unterschieden. Der neue Bestand
+  bleibt erhalten, der Wiederanlauf gelingt, `newDataSinceMigration` ist
+  gesetzt und `rollback()` bleibt verweigert. Gegen `fabc721` war der
+  Wiederanlauf rot.
+- Restore-Identität: Eine V8-Kopie mit passender Geräte-ID, aber abweichendem
+  fachlichem Inhalt wird nicht mehr als Restore-Bestand akzeptiert; die Kopie
+  bleibt unverändert, das Live-System wird aus dem Archiv wiederhergestellt.
+  Eine archiv-identische Kopie wird ohne Veränderung wiederverwendet. Ein
+  Sidecar oder ein fehlendes Archiv führt zum sicheren Stopp; alle
+  vorhandenen Dateien bleiben erhalten. Gegen `fabc721` war die
+  Inhaltsprüfung rot.
+- Zwei unabhängige V8-Geräte mit eigenen Geräte-IDs konvergieren über den
+  normalen `FolderSync`-Transport und liefern anschließend dieselbe kanonische
+  Baseline (Digest, Datenhash und Versionsvektor).
 
 Ergebnis am 11.12.2026 (Korrekturstand):
 
-- `tst_core` 151/151
+- `tst_core` 156/156
 - `tst_archive` 9/9
 - `tst_epoch` 25/25
 - gezielter CTest `languagemanager`, `core`, `epoch`, `cutover`,
   `webdav_cutover`, `v9_webdav`, `metronome`, `notes`, `tasks`, `archive`,
-  `qml_smoke`: 11/11 in 11,29 s
+  `qml_smoke`: 11/11 in 13,39 s
 - `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Suite, Android/iOS-Builds, echte
