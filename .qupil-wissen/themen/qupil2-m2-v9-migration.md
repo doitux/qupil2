@@ -227,6 +227,10 @@ Nextcloud-/WLAN-Schreibversuche und Gerätetests.
   Fall über den Koordinator sichtbar machen.
 - Journalversion 1 wird nicht mehr akzeptiert. Es gibt keine produktiven
   v1-Journale; der geschützte Prüfstand wird bewusst auf v2 umgestellt.
+- Eine spätere Produktanbindung muss `V9Migration::recover()` vor dem normalen
+  Öffnen und vor `SyncCoordinator::recover()` aufrufen. Sonst wird der
+  persistente `migrating`-Zustand eines abgebrochenen Laufs als Koordinator-
+  Konflikt behandelt, bevor die Migration ihren Journalzustand auflösen kann.
 - **A – Claim-Persistenz vor Veröffentlichung:** M2 liefert keine
   Produktveröffentlichung. Die Core-Schnittstelle verlangt weiterhin
   `EpochActivation::save()` vor dem Veröffentlichen; Crash-/Wiederanlauftests
