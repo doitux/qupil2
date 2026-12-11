@@ -55,6 +55,7 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 - [Qupil 2 – Geschützte V9-Baseline-Initialisierung (10.12.2026)](themen/qupil2-v9-baseline-initializer.md)
 - [Qupil 2 – Harter V8-Sync-Riegel (10.12.2026)](themen/qupil2-v8-sync-riegel.md)
 - [Qupil 2 – Altgeräte-Grenze beim V8→V9-Übergang (10.12.2026)](themen/qupil2-altgeraete-grenze.md)
+- [Qupil 2 – Getrennte Standard- und Internarchive für Schüler (11.12.2026)](themen/qupil2-schuelerarchive-standard-intern.md)
 - [Qupil 2 – Zurücksetzen auf einem Gerät; Mac-App und iPad-App auf dem Mac (Stand 19.11.2026)](themen/qupil2-zuruecksetzen.md)
 - [Qupil – Übergabe Schüler-App „Qupil – Musik üben“ (Stand 25.11.2026, mittags)](themen/uebergabe-schueler-app.md)
 - [Qupil 2 – Ältere Kopie auf neueren Daten (Stand 03.11.2026)](themen/qupil2-aeltere-kopie.md)

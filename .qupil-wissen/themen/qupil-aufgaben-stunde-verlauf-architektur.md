@@ -796,6 +796,11 @@ Der Adapter liegt in `src/app/WebDavCutoverManifestTransport.h/.cpp`, implementi
 
 **Kleine Schema-Migration V9; kein neues Aufgabenmodell, keine Karten/Stunden, keine Schüler-App.**
 
+**Teil 1a.1 umgesetzt (11.12.2026):** Getrennte Standard-/Internarchive auf
+der geschützten V9-Testkopie, atomare Speicherung und Rückleseprüfung, V8-Pfad
+unverändert. Details und Grenzen:
+[Getrennte Standard- und Internarchive](qupil2-schuelerarchive-standard-intern.md).
+
 #### Was konkret implementiert wird
 
 1. **Schema V9:**
