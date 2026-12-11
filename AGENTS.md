@@ -206,12 +206,14 @@ Keine eigenmächtigen Änderungen an dieser AGENTS.md.
 
 - Verbindliche Architektur seit 11.12.2026: additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs; siehe
   `.qupil-wissen/themen/qupil2-sync-epoch-architektur.md`.
-- Die Architektur ist beschlossen, aber **M1 ist nicht implementiert**. Gerätesignaturen, Epoch-Aktivierung, der gemeinsame Sync-Koordinator, die automatische Spätgeräte-Übernahme und die produktive V9-Migration fehlen noch.
+- Die Architektur ist beschlossen. **M1 ist als geschütztes technisches Fundament implementiert und in `feature/entwicklung` integriert.** `EpochIdentity`, `EpochActivation`, `EpochRepository` und `SyncCoordinator` sind vorhanden und synthetisch geprüft.
+- `LegacySyncGuard` ist auf Epoch- und Koordinatorzustände erweitert; unverändertes V8 und Epoch 0 mit Fundament bleiben erlaubt, aktive Epochs und kritische Zustände sind gesperrt.
 - `Schema::Version` bleibt vorerst 8.
-- Die produktive V9-Migration bleibt gesperrt.
-- `Qupil-Sync2`, Format 3 und der harte Cutover bleiben deaktiviert und sind nur geschützter Test-/Zukunftspfad, nicht der produktive Aktivierungsweg.
-- `LegacySyncGuard` ist noch **V8-only** und nicht auf die Epoch-Architektur angepasst.
-- Eine produktive V9-Aktivierung allein aufgrund der Architekturentscheidung ist nicht zulässig. Vorher sind die offenen Nachweise aus der zentralen Architekturdatei zu erbringen.
+- Die produktive V9-Migration und die produktive Epoch-Aktivierung bleiben gesperrt. Der vollständige produktive Epoch-Wechsel ist **nicht abgenommen**.
+- Die offenen M1-Abnahmekriterien A–D bleiben verbindlich: Claim-Persistenz vor Veröffentlichung, automatischer Fortschritt bei veralteter Baseline, persistente Quarantänekonflikte und Erkennung widersprüchlicher aktiver Zertifikate.
+- **M2 ist als geschützter technischer Prüfstand implementiert:** V9-Archivfelder und Catch-up, `V9Migration` mit geprüftem V8-Archiv/Journal/Rollback, kanonische `V9Baseline` mit Vorabgleich sowie `StudentArchiveConsistency` für Standard-/Internarchive. Die produktive Migration und die Produktanbindung bleiben gesperrt; M3/M4 stehen aus.
+- `Qupil-Sync2`, Format 3 und der harte Cutover bleiben deaktiviert und sind nur geschützter Test-/Zukunftspfad, nicht der produktive Aktivierungsweg. Automatische Spätgeräte-Übernahme, Produktanbindung und Geräte-Bootstrap fehlen noch.
+- Eine produktive V9-Aktivierung allein aufgrund der Architekturentscheidung ist nicht zulässig. Vorher sind die offenen Nachweise aus der zentralen Architekturdatei und die Abnahmekriterien A–D zu erfüllen.
 - Der Archiv-Testworktree `feature/archive-v9-tests` bleibt unverändert.
 
 ## Bauen, testen und ausliefern

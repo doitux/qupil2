@@ -5,14 +5,14 @@ läuft ausschließlich auf einer geschützten V9-Testkopie. `Schema::Version`
 bleibt produktiv 8, es gibt keine produktive V9-Migration, `Qupil-Sync2` bleibt
 deaktiviert. Alle Tests verwenden synthetische Daten.
 
-**Aktuelle Einordnung (11.12.2026):** 1a.1 ist auf der V9-Testkopie
-implementiert und synthetisch geprüft; die drei Commits (`8b13f79`, `c09520e`,
-`9e93476`) sind lokal und noch nicht gepusht. Für die verbindliche additive
-Epoch-Architektur fehlen weiterhin: V9-Felder in `Schema::addedFields()`/
-`catch_up`, ein produktiver V9-Migrationspfad und die geräteübergreifende
-Archivpaar-Revision/Hash. Das Dokument belegt daher **keine** produktive
-V9-Aktivierung. Verbindliche Quelle:
-[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+**Aktuelle Einordnung (11.12.2026, M2):** 1a.1 ist auf der V9-Testkopie
+implementiert und synthetisch geprüft. M2 ergänzt die V9-Felder in
+`Schema::addedFields()`/`catch_up`, die geschützte Migration und die
+geräteübergreifende Archivpaar-Revision/Hash (`StudentArchiveConsistency`).
+Das Dokument belegt **keine** produktive V9-Aktivierung; die Produktanbindung
+und M3 bleiben offen. Verbindliche Quelle:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md),
+Details: [M2: V9-Integration und Migration](qupil2-m2-v9-migration.md).
 
 ## Zweck
 
@@ -24,6 +24,9 @@ Neue Schülerarchive werden als zwei getrennte Fassungen gespeichert:
   Lehrkraft.
 - `student_archive.format_version`: `0` für alte Archive, `2` für die neue
   getrennte Fassung (`DocumentService::StudentArchiveFormatVersion`).
+- `student_archive.archive_revision`, `archive_pair_id`,
+  `archive_content_hash`, `archive_internal_hash`: gemeinsame Revision und
+  überprüfbare Hashes beider Fassungen (M2).
 
 Alte Qupil-1.x-/Qupil-2.0-Archive werden nicht umgeschrieben und nicht
 automatisch in neue Archive eingebettet.
@@ -110,12 +113,10 @@ Nachweise am 11.12.2026:
 - Die ausdrückliche Sicherung/der Export eines Altarchivs vor einer erneuten
   Archivierung ist noch nicht als Oberfläche umgesetzt; der Kern verweigert
   das stille Überschreiben.
-- Die V9-Felder sind noch nicht in `Schema::addedFields()`/`catch_up`; ein
-  V8-Client hält sie im Änderungsprotokoll, wendet sie nach dem Update aber
-  nicht automatisch an. Das ist Teil von M2.
-- Die geräteübergreifende Zusammengehörigkeit von `content` und
-  `internal_content` nach paralleler Synchronisation (gemeinsame
-  Archivstand-ID/Hash) ist noch nicht implementiert; bei Unklarheit darf kein
-  Vollständig-Status und keine Löschung entstehen.
+- V9-Felder und Catch-up sind in M2 umgesetzt; die produktive Migration ist
+  weiterhin gesperrt.
+- Die Archivpaar-Prüfung ist in M2 für Format 2 implementiert. Bei Unklarheit
+  werden Anzeige und Export als unvollständig verweigert; die sichtbare
+  Benutzerführung bleibt M3.
 - Keine produktive V9-Migration, keine echte Nutzerdatenverarbeitung und keine
   Plattform-/Gerätetests.

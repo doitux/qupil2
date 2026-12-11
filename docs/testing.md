@@ -8,7 +8,7 @@ Everything runs with invented sample data (the demo generator), never with real 
 
 | Test | What it checks |
 |---|---|
-| `core`, `notes`, `languagemanager` | unit tests of the data layer |
+| `core`, `notes`, `languagemanager` | unit tests of the data layer; `core` also covers the protected M2 V9 archive-field catch-up, archive-backed migration/recovery/rollback, canonical baseline/preflight and archive-pair checks |
 | `epoch` | protected M1 epoch/capability foundation: signed proposals/claims, deterministic winner, one proposal per device/epoch, one persisted commitment per device/epoch, historical-document handling, full expected device set, baseline/capability checks, content-addressed repository, old/new stream separation and persistent quarantine conflicts, missing/damaged store handling including `store.json` layout markers, coordinator serialisation/ownership/persistence failure/crash recovery, mixed old/new Nextcloud and Wi-Fi advertisements |
 | `cutover` | cutover manifest validation, policy/state transitions, isolated local persistence and network-free conditional coordination (restart, corrupt/duplicate JSON, nesting and size limits, symbolic-link rejection, generation guards, read/write failures, create/commit races, stale revisions, lost responses and read-back failures) |
 | `webdav_cutover` | conditional WebDAV transport against a local synthetic HTTP server (strong ETags, `Accept-Encoding: identity`, gzip/encoding rejection, absolute deadline, numeric-loopback/NoProxy isolation, size limits, `If-None-Match`/`If-Match`, status mapping, redirect/auth isolation, lost responses and coordinator integration) |
@@ -39,6 +39,13 @@ publication, progress with a stale baseline, quarantine conflicts after a
 failed append, contradictory active certificates) are recorded in
 `.qupil-wissen/themen/qupil2-m1-epoch-fundament.md`, section 5. `Schema::Version`
 remains 8; productive V9 migration and epoch activation remain locked.
+
+M2 adds the protected V9 archive fields, `V9Migration`, `V9Baseline` and
+`StudentArchiveConsistency`. `core` and `archive` exercise the migration on
+synthetic V8 copies, archive restore, failure/recovery, WAL changes, rollback
+guards, canonical baselines, held-back changes and mixed archive pairs.
+`V9Migration` is not connected to AppController or the UI; no real user data is
+migrated. Details: `.qupil-wissen/themen/qupil2-m2-v9-migration.md`.
 
 The `core` target also covers the protected `V8MigrationArchive`: a complete
 encrypted V8 database archive with `VACUUM INTO`, block-wise

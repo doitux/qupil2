@@ -13,7 +13,9 @@ Freigabegrundlage und kein Nachweis einer gemeinsamen Geräte-Baseline.
 Verbindliche Quelle:
 [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
 Die produktive Verdrahtung, die unabhängige Prüfung und die Verfügbarkeit
-außerhalb des Geräts bleiben offen.
+außerhalb des Geräts bleiben offen. M2 nutzt das Archiv im geschützten
+Migrationsablauf `V9Migration`; Details:
+[M2: V9-Integration und Migration](qupil2-m2-v9-migration.md).
 
 ## Zweck
 

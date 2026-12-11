@@ -3,8 +3,9 @@
 Stand: 11.12.2026, `feature/entwicklung` nach Fast-Forward auf `af4c90b`
 (plus Dokumentationscommit dieser Integration).
 Status: **Architekturentscheidung beschlossen; M1 als geschütztes technisches
-Fundament integriert. Der vollständige produktive Epoch-Wechsel ist nicht
-abgenommen.**
+Fundament integriert. M2 (additive V9-Felder, Migration, kanonische Baseline
+und Archivpaar-Konsistenz) liegt als geschützter Prüfstand vor; der vollständige
+produktive Epoch-Wechsel ist nicht abgenommen.**
 Produktive V9-Aktivierung und Epoch-Aktivierung: **weiterhin gesperrt.**
 Verbindliche offene Abnahmekriterien A–D:
 [M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md), Abschnitt 5.
@@ -89,7 +90,7 @@ Ein gemeinsamer Koordinator ersetzt die bisher unabhängigen Zeitgeber und Worke
 
 | Stufe | Inhalt | Einordnung | Erforderliche Behandlung |
 |---|---|---|---|
-| **V9** | `student_archive.internal_content`, `format_version`, `change_log.schema` | Additive Felder; 1a.1 auf geschützter V9-Testkopie implementiert und synthetisch geprüft | `addedFields()`/`catch_up` ergänzen; produktive V9-Migration erst nach M1/M2-Nachweisen aktivieren; Archivpaar-Revision/Hash; interne Archive erst nach Gate |
+| **V9** | `student_archive.internal_content`, `format_version`, `archive_revision`, `archive_pair_id`, `archive_content_hash`, `archive_internal_hash`, `change_log.schema` | Additive Felder; 1a.1 auf geschützter V9-Testkopie implementiert, M2 ergänzt `addedFields()`/`catch_up`, Migration, Baseline und Archivpaar-Prüfung synthetisch | Produktive V9-Migration erst nach M1/M2-Nachweisen und Produktanbindung aktivieren; interne Archive erst nach Gate |
 | **V10** | `teaching_area`, `teaching_card`, `card_unit`, `lesson_session`; `note.session_id`, `plan.session_id` | Neue Entitäten/Felder; additiv | Feature-Gate; Datenmigration erst beim Freischalten; alte Notiz-/Plan-UI bleibt bis dahin Quelle |
 | **V11** | `main_task`, `task_recipient`, `task_point`, `point_state`, `publication`, `feedback_round`, `feedback` | Neue Entitäten; alte `task`-Tabelle bleibt unangetastet; kein Dual-Write | Feature-Gate; Migration der Altaufgaben erst beim Freischalten; alte Aufgaben-UI bleibt Fallback |
 | **V12** | `note.visibility`, `private_blocks`, `deletion_job`, `coupling.end_state` | Privatheits-/Löschsemantik, nicht rein additiv | Strengeres Gate: alle aktiven Geräte auf neuem Epoch oder eigener verschlüsselter Bereich/Schlüssel; gesonderte Freigabe |
@@ -116,8 +117,9 @@ folgenden Punkte bleiben offen:
 
 - Produktive App-Anbindung der Geräteidentität, Bootstrap der erwarteten
   Gerätemenge und WLAN-Austausch der signierten Aktivierungsdokumente.
-- Kanonische Baseline-Berechnung aus dem V8-Bestand und produktiver
-  automatischer V9-Migrationspfad (derzeit `allowProtectedMigration` test-only).
+- Produktive Anbindung des M2-Migrationspfads (`V9Migration`), der kanonischen
+  Baseline und der Archivpaar-Prüfung; die Bausteine sind synthetisch geprüft,
+  aber nicht an AppController/UI angeschlossen.
 - `addedFields()`/`catch_up` für V9-Felder und geräteübergreifende
   Archivpaar-Revision/Hash.
 - Automatische Spätgeräte-Übernahme mit Konfliktstatus und Import der
@@ -179,7 +181,7 @@ Details und Abnahmekriterien: [M1: Epoch- und Capability-Fundament](qupil2-m1-ep
    `LegacySyncGuard`, Mixed-Version-Tests. **Als geschütztes Fundament in
    `feature/entwicklung` integriert (`af4c90b`); produktiver Epoch-Wechsel
    nicht abgenommen; A–D offen.**
-2. **M2 – Additive V9-Integration und automatische Migration:** V9-Felder in `addedFields()`/`catch_up`, produktiver Migrationspfad mit Sicherung/Rollback, Archivpaar-Revision/Hash, Tests mit altem Client + neuem Client.
+2. **M2 – Additive V9-Integration und automatische Migration:** V9-Felder in `addedFields()`/`catch_up`, Migrationspfad mit Sicherung/Rollback, kanonische Baseline/Vorabgleich, Archivpaar-Revision/Hash, Tests mit altem Client + neuem Client. **Als geschützter Prüfstand implementiert; produktive Anbindung/Integration offen.**
 3. **M3 – Feature-Gates und Spätgeräte:** UI-Zustände, Geräteübersicht, Wartezustände, Quarantäne/Import später Altänderungen, keine stillen Merges.
 4. **M4 – V9/V10/V11-Aktivierung und Produktionsreife:** V9-Archivfelder, Karten/Stunden, Aufgabenblock hinter Gate; keine sichtbare Freigabe ohne die offenen Nachweise; Gerätetests und unabhängige Prüfung.
 
