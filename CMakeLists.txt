@@ -686,6 +686,20 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_tasks PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME tasks COMMAND tst_tasks)
 
+    # Separated standard/internal student archives on V9, plus the unchanged V8 path
+    qt_add_executable(tst_archive tests/tst_archive.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp
+        src/app/DocumentService.h src/app/DocumentService.cpp
+        src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp
+        src/app/TextFormatting.h src/app/TextFormatting.cpp
+        src/app/FileExport_none.cpp
+        src/core/LanguageManager.h src/core/LanguageManager.cpp)
+    target_include_directories(tst_archive PRIVATE src/app src/core)
+    target_link_libraries(tst_archive PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+    set_target_properties(tst_archive PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME archive COMMAND tst_archive)
+
     # Loads the whole QML UI once and fails on any QML warning
     add_test(NAME qml_smoke COMMAND qupil --smoke-test)
     # Goes through the important flows by tapping and typing, phone and wide layout
