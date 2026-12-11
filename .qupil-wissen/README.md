@@ -8,6 +8,7 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 ## Verbindliche Synchronisierungsarchitektur
 
 - [Qupil 2 – Additive, epochfähige Synchronisierungsarchitektur (verbindlich beschlossen am 11.12.2026)](themen/qupil2-sync-epoch-architektur.md)
+- [Qupil 2 – M1: Epoch- und Capability-Fundament (implementiert und synthetisch geprüft, nicht produktiv aktiviert; 11.12.2026)](themen/qupil2-m1-epoch-fundament.md)
 
 **Kurz:** Additive Erweiterungen sind der Standard. Neue Funktionen warten über Capability-/Feature-Gates, bis die erforderlichen aktiven Geräte kompatibel sind. Inkompatible Änderungen werden über versionierte Sync-Epochs automatisch gesteuert; alte Änderungsströme bleiben erhalten. Nextcloud und WLAN werden gemeinsam koordiniert. Es gibt keinen manuellen Cutover als produktiven Weg. Produktive V9-Aktivierung, `Qupil-Sync2` und Format 3 bleiben bis zu den offenen Nachweisen gesperrt.
 

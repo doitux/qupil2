@@ -1,8 +1,11 @@
 # Qupil 2 – Verbindliche Synchronisierungsarchitektur: additiv, Feature-Gates, Epochs
 
-Stand: 11.12.2026, Branch `docs/epoch-architecture` auf Basis von `9e93476`.
-Status: **Architekturentscheidung beschlossen; Umsetzung noch nicht begonnen.**
-Produktive V9-Aktivierung: **weiterhin gesperrt.**
+Stand: 11.12.2026, Branch `feature/entwicklung` bei `3c159ea`; M1-Grundlage auf
+`feature/m1-epoch-foundation`.
+Status: **Architekturentscheidung beschlossen; M1-Grundlage implementiert und
+synthetisch geprüft, aber nicht produktiv aktiviert.**
+Produktive V9-Aktivierung: **weiterhin gesperrt.** Details:
+[M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md).
 
 ## 1. Entscheidung
 
@@ -91,27 +94,43 @@ Ein gemeinsamer Koordinator ersetzt die bisher unabhängigen Zeitgeber und Worke
 - `Schema::addedEntities()`, `addedFields()`, `renamedFields()` und `currentFields()` sind die vorhandene Migrations-/Leseschicht.
 - `V8MigrationArchive` ist als Core-Baustein implementiert und synthetisch geprüft; nutzbar für automatische Sicherung/Rollback, aber nicht alleinige Freigabe.
 - Die V9-Testbausteine (`V9SyncWorker`, `V9HistoryGate`, `V9ReceiveService`, `V9BatchFileAdapter`, `V9BaselineInitializer`) sind geschützter Testpfad, nicht produktiv aktiviert.
-- `LegacySyncGuard` ist umgesetzt, aber **V8-only**; er blockiert V9 und ist noch nicht auf die Epoch-Architektur angepasst.
+- `LegacySyncGuard` ist umgesetzt und in M1 auf Epoch-/Koordinatorzustände
+  erweitert; die produktive Aktivierung bleibt trotzdem gesperrt.
 - 1a.1 trennt auf der V9-Testkopie Standard- und Internarchiv; `DocumentService::archiveStudent()` schreibt beide transaktional und prüft sie zurück. Alte Archive bleiben `format_version = 0`.
 - Gerätedateien und WLAN-`about` nennen `app`/`schema`; das ist Anzeige/Warnung, keine harte Sperre.
 
 ## 7. Noch zu entwickeln
 
-- Geräteschlüssel und signierte, content-addressed Epoch-Aktivierungsdateien.
-- Erwartete aktive Gerätemenge, Baseline-Vergleich und fail-closed-Aktivierungsregel.
-- Epoch-Ströme in Nextcloud und WLAN, inklusive Quarantäne und Import später Altänderungen.
-- Gemeinsamer Sync-Koordinator und angepasster `LegacySyncGuard`.
-- Produktiver automatischer V9-Migrationspfad (derzeit `allowProtectedMigration` test-only).
-- `addedFields()`/`catch_up` für V9-Felder und geräteübergreifende Archivpaar-Revision/Hash.
-- Automatische Spätgeräte-Übernahme mit Konfliktstatus.
+M1 hat die erste Gruppe umgesetzt (Details in
+[M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md)); die
+folgenden Punkte bleiben offen:
+
+- Produktive App-Anbindung der Geräteidentität, Bootstrap der erwarteten
+  Gerätemenge und WLAN-Austausch der signierten Aktivierungsdokumente.
+- Kanonische Baseline-Berechnung aus dem V8-Bestand und produktiver
+  automatischer V9-Migrationspfad (derzeit `allowProtectedMigration` test-only).
+- `addedFields()`/`catch_up` für V9-Felder und geräteübergreifende
+  Archivpaar-Revision/Hash.
+- Automatische Spätgeräte-Übernahme mit Konfliktstatus und Import der
+  Quarantäne später Altänderungen.
 - Private-Daten-Gate bzw. eigener verschlüsselter Bereich.
+- Reale Geräte- und Nextcloud-Nachweise, unabhängige Prüfung.
 
 ## 8. Sicherheitsstatus
 
 - **Keine produktive V9-Aktivierung allein aufgrund dieser Architekturentscheidung.** `Schema::Version` bleibt 8, die produktive V9-Migration bleibt gesperrt, `Qupil-Sync2` bleibt deaktiviert.
-- `LegacySyncGuard` ist **nicht** auf die Epoch-Architektur angepasst.
-- Gerätesignaturen, Epoch-Aktivierung, transportübergreifender Sync-Koordinator, automatische Spätgeräte-Übernahme und die vollständige produktive V9-Migration sind **nicht implementiert**.
-- Die Aktivierungs- und Konfliktsicherheit ohne Nextcloud-CAS ist **nicht nachgewiesen**.
+- `LegacySyncGuard` ist auf Epoch-/Koordinatorzustände erweitert: unverändertes
+  V8 und Epoch 0 mit Fundament bleiben erlaubt, aktive Epochs und kritische
+  Zustände sind gesperrt. Die produktive Aktivierung bleibt trotzdem aus.
+- Gerätesignaturen, Epoch-Aktivierung und transportübergreifender
+  Sync-Koordinator sind als **M1-Grundlage** implementiert und synthetisch
+  geprüft, aber nicht an den produktiven App-Pfad angeschlossen. Automatische
+  Spätgeräte-Übernahme und die vollständige produktive V9-Migration bleiben
+  **nicht implementiert**.
+- Die Aktivierungs- und Konfliktsicherheit ohne Nextcloud-CAS ist synthetisch
+  belegt (Content-Addressing, Read-back, vollständige Gerätemenge,
+  Fail-closed-Konflikte); ein realer Nextcloud-Schreibnachweis und die
+  unabhängige Prüfung stehen aus.
 - Die additive Übernahme der V9-Archivfelder benötigt Anpassungen an `addedFields()`/`catchUp()` und eine zusätzliche Konsistenzprüfung.
 - Die bisherigen V9-Sicherheitsregeln bleiben bis zu einer ausdrücklich geprüften Anpassung wirksam.
 - `V9OldDeviceBoundary`, `V9BaselineInitializer`, `V9SyncWorker`/Format 3/Cutover bleiben als geschützte Test-/Zukunftsbausteine erhalten. Sie sind **kein** produktiver Aktivierungsweg.
@@ -119,7 +138,11 @@ Ein gemeinsamer Koordinator ersetzt die bisher unabhängigen Zeitgeber und Worke
 
 ## 9. Verbindliche nächste Meilensteine
 
-1. **M1 – Epoch-/Capability-Fundament:** Geräteschlüssel, signierte Aktivierungsdateien, Capability-Felder in Nextcloud und WLAN, fail-closed-Aktivierungsregel, gemeinsamer Sync-Koordinator, angepasster `LegacySyncGuard`, Mixed-Version-Tests.
+1. **M1 – Epoch-/Capability-Fundament:** Geräteschlüssel, signierte
+   Aktivierungsdateien, Capability-Felder in Nextcloud und WLAN,
+   fail-closed-Aktivierungsregel, gemeinsamer Sync-Koordinator, angepasster
+   `LegacySyncGuard`, Mixed-Version-Tests. **Als geschützte Grundlage
+   implementiert und synthetisch geprüft; App-Anbindung/Bootstrap offen.**
 2. **M2 – Additive V9-Integration und automatische Migration:** V9-Felder in `addedFields()`/`catch_up`, produktiver Migrationspfad mit Sicherung/Rollback, Archivpaar-Revision/Hash, Tests mit altem Client + neuem Client.
 3. **M3 – Feature-Gates und Spätgeräte:** UI-Zustände, Geräteübersicht, Wartezustände, Quarantäne/Import später Altänderungen, keine stillen Merges.
 4. **M4 – V9/V10/V11-Aktivierung und Produktionsreife:** V9-Archivfelder, Karten/Stunden, Aufgabenblock hinter Gate; keine sichtbare Freigabe ohne die offenen Nachweise; Gerätetests und unabhängige Prüfung.

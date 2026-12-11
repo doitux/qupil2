@@ -9,6 +9,7 @@ Everything runs with invented sample data (the demo generator), never with real 
 | Test | What it checks |
 |---|---|
 | `core`, `notes`, `languagemanager` | unit tests of the data layer |
+| `epoch` | protected M1 epoch/capability foundation: signed proposals/claims, deterministic winner, full expected device set, baseline/capability checks, content-addressed repository, old/new stream separation and quarantine, missing/damaged store handling, coordinator serialisation/crash recovery, mixed old/new Nextcloud and Wi-Fi advertisements |
 | `cutover` | cutover manifest validation, policy/state transitions, isolated local persistence and network-free conditional coordination (restart, corrupt/duplicate JSON, nesting and size limits, symbolic-link rejection, generation guards, read/write failures, create/commit races, stale revisions, lost responses and read-back failures) |
 | `webdav_cutover` | conditional WebDAV transport against a local synthetic HTTP server (strong ETags, `Accept-Encoding: identity`, gzip/encoding rejection, absolute deadline, numeric-loopback/NoProxy isolation, size limits, `If-None-Match`/`If-Match`, status mapping, redirect/auth isolation, lost responses and coordinator integration) |
 | `v9_webdav` | network-free V9 sync through the existing `WebDavFolder` against a local synthetic HTTP server (MKCOL/PROPFIND/PUT/GET, XML and URL-encoded paths, two-device convergence, repeated syncs, transport errors, tampered data, late visibility, foreign groups and same-sequence conflicts) |
@@ -18,6 +19,12 @@ Everything runs with invented sample data (the demo generator), never with real 
 The `v9_webdav` target is a protected test path. It does not activate
 `Qupil-Sync2`, does not migrate production data and does not change
 `Schema::Version` (8).
+
+The `epoch` target is the protected M1 foundation. It stores no real student
+data, uses only in-memory transports and test databases, and no production code
+path calls its activation or repository classes. The new capability/epoch
+fields in Nextcloud device files and Wi-Fi `about` are additive and default to
+empty/0 for older clients.
 
 The `core` target also covers the protected `V8MigrationArchive`: a complete
 encrypted V8 database archive with `VACUUM INTO`, block-wise
