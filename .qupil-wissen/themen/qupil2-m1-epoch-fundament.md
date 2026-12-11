@@ -158,7 +158,7 @@ Ergebnis am 11.12.2026:
 - `tst_epoch` 16/16
 - `tst_core` 133/133
 - gezielter CTest `languagemanager, core, epoch, cutover, webdav_cutover,
-  v9_webdav, metronome, notes, tasks, archive` 10/10
+  v9_webdav, metronome, notes, tasks, archive, qml_smoke` 11/11 (12,08 s)
 - `qupil` baut erfolgreich.
 
 Nicht ausgeführt: vollständige UI-Test-Suite (kein UI-Verhalten geändert),
