@@ -459,7 +459,7 @@ bool Database::migrate(int from, int to, QString *error)
     // (received while this device was older) are applied by Store::catchUp()
     QStringList catchUp;
     for (const Schema::AddedEntity &added : Schema::addedEntities()) {
-        if (from >= added.version)
+        if (from >= added.version || added.version > to)
             continue;
         for (const QString &sql : Schema::createStatements(to)) {
             if (sql.startsWith(u"CREATE TABLE "_s + added.entity + u" ("_s)
@@ -478,9 +478,16 @@ bool Database::migrate(int from, int to, QString *error)
     // New fields of existing entities: the column, and (entity.field) the values the log
     // already holds for them
     for (const Schema::AddedField &added : Schema::addedFields()) {
-        if (from >= added.version)
+        if (from >= added.version || added.version > to)
             continue;
-        const EntityDef *def = Schema::entity(added.entity);
+        // V9 fields are only in the versioned entity view, not in the
+        // productive V8 view. Use the view of the version that introduced
+        // the field; the later V9 bundle stays idempotent.
+        const EntityDef *def = Schema::entityForVersion(added.entity, added.version);
+        if (!def) {
+            rollback();
+            return false;
+        }
         const auto field = std::find_if(def->fields.cbegin(), def->fields.cend(),
                                         [&](const FieldDef &f) { return f.name == added.field; });
         if (field == def->fields.cend()) {

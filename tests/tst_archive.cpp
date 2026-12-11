@@ -17,6 +17,7 @@
 #include "Database.h"
 #include "DocumentService.h"
 #include "Store.h"
+#include "StudentArchiveConsistency.h"
 #include "TextPack.h"
 
 using namespace Qupil;
@@ -303,6 +304,40 @@ private slots:
         makeMembership(fresh);
         QVERIFY(m_docs->archiveStudent(fresh).isEmpty());
         QVERIFY(archive(fresh).isEmpty());
+    }
+
+    void mixedArchivePairIsNotShownOrExported()
+    {
+        const QString student = makeStudent(u"PAIR"_s, true);
+        QVERIFY(!student.isEmpty());
+        QCOMPARE(m_docs->archiveStudent(student), student);
+        QVariantMap row = archive(student);
+        QCOMPARE(Qupil::StudentArchiveConsistency::check(row).status,
+                 Qupil::StudentArchiveConsistency::Status::Complete);
+        QVERIFY(QFileInfo(m_docs->archiveEntry(u"student_archive"_s, student).toLocalFile()).size() > 0);
+        QVERIFY(!m_docs->archiveHtml(u"student_archive"_s, student).isEmpty());
+
+        // A late/partly synced internal version no longer matches its hash.
+        QSqlQuery corrupt(m_db->connection());
+        corrupt.prepare(u"UPDATE student_archive SET internal_content = ? WHERE id = ?"_s);
+        corrupt.addBindValue(TextPack::pack(u"<p>LATE_INTERNAL_MARKER</p>"_s));
+        corrupt.addBindValue(student);
+        QVERIFY(corrupt.exec());
+        row = archive(student);
+        QCOMPARE(Qupil::StudentArchiveConsistency::check(row).status,
+                 Qupil::StudentArchiveConsistency::Status::Inconsistent);
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, student).isEmpty());
+        QVERIFY(m_docs->archiveEntry(u"student_archive"_s, student).isEmpty());
+
+        // A deliberate new archive repairs the pair and increments its revision.
+        const int revision = row.value(u"archive_revision"_s).toInt();
+        QCOMPARE(m_docs->archiveStudent(student), student);
+        row = archive(student);
+        QCOMPARE(Qupil::StudentArchiveConsistency::check(row).status,
+                 Qupil::StudentArchiveConsistency::Status::Complete);
+        QCOMPARE(row.value(u"archive_revision"_s).toInt(), revision + 1);
+        QVERIFY(!m_docs->archiveHtml(u"student_archive"_s, student).isEmpty());
+        QVERIFY(!m_docs->archiveEntry(u"student_archive"_s, student).isEmpty());
     }
 
     void v8AndOldArchivesRemainCompatible()

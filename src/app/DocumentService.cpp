@@ -33,6 +33,7 @@
 #include "FileExport.h"
 #include "LanguageManager.h"
 #include "Store.h"
+#include "StudentArchiveConsistency.h"
 #include "TextPack.h"
 
 #include <algorithm>
@@ -377,6 +378,9 @@ QUrl DocumentService::archiveEntry(const QString &entity, const QString &id)
     // keep the previous path (including the legacy conversion).
     if (entity == u"student_archive"_s
         && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion) {
+        // A mixed standard/internal pair is not exported as a complete archive.
+        if (Qupil::StudentArchiveConsistency::check(entry).status != Qupil::StudentArchiveConsistency::Status::Complete)
+            return {};
         const QString standard = TextPack::unpack(entry.value(u"content"_s).toString());
         if (standard.isEmpty())
             return {};
@@ -399,8 +403,12 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
     const QVariantMap entry = m_data->get(entity, id);
     QString stored;
     if (entity == u"student_archive"_s
-        && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion)
+        && entry.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion) {
+        // Never show a mixed pair as if both versions were archived together.
+        if (Qupil::StudentArchiveConsistency::check(entry).status != Qupil::StudentArchiveConsistency::Status::Complete)
+            return {};
         stored = entry.value(u"internal_content"_s).toString();
+    }
     if (stored.isEmpty())
         stored = entry.value(u"content"_s).toString();
     const QString html = TextPack::unpack(stored);
@@ -1002,11 +1010,20 @@ QString DocumentService::archiveStudent(const QString &studentId)
 
     const QString packedStandard = TextPack::pack(standard);
     const QString packedInternal = TextPack::pack(internal);
+    const int revision = existing.value(u"format_version"_s).toInt() >= StudentArchiveFormatVersion
+                             ? existing.value(u"archive_revision"_s).toInt() + 1
+                             : 1;
+    const Qupil::StudentArchiveConsistency::Pair pair =
+        Qupil::StudentArchiveConsistency::make(revision, packedStandard, packedInternal);
     QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) },
                          { u"surname"_s, s.value(u"surname"_s) },
                          { u"content"_s, packedStandard },
                          { u"internal_content"_s, packedInternal },
                          { u"format_version"_s, StudentArchiveFormatVersion },
+                         { u"archive_revision"_s, pair.revision },
+                         { u"archive_pair_id"_s, pair.pairId },
+                         { u"archive_content_hash"_s, pair.contentHash },
+                         { u"archive_internal_hash"_s, pair.internalHash },
                          { u"archived_on"_s, m_data->today() } };
 
     // Both versions and their verification stay in one transaction. A failure
@@ -1025,7 +1042,12 @@ QString DocumentService::archiveStudent(const QString &studentId)
         ok = !after.isEmpty() && after.value(u"deleted"_s).toInt() == 0
              && after.value(u"content"_s).toString() == packedStandard
              && after.value(u"internal_content"_s).toString() == packedInternal
-             && after.value(u"format_version"_s).toInt() == StudentArchiveFormatVersion;
+             && after.value(u"format_version"_s).toInt() == StudentArchiveFormatVersion
+             && after.value(u"archive_revision"_s).toInt() == pair.revision
+             && after.value(u"archive_pair_id"_s).toString() == pair.pairId
+             && after.value(u"archive_content_hash"_s).toString() == pair.contentHash
+             && after.value(u"archive_internal_hash"_s).toString() == pair.internalHash
+             && Qupil::StudentArchiveConsistency::check(after).status == Qupil::StudentArchiveConsistency::Status::Complete;
     }
     const bool committed = m_data->m_store->endBatch(ok);
     return ok && committed ? studentId : QString();

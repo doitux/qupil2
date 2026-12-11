@@ -92,6 +92,8 @@ public:
 private:
     //! Test-only access to the protected V9 migration; defined in tests/tst_core.cpp.
     friend class DatabaseTestAccess;
+    //! Protected local V8 -> V9 migration workflow.
+    friend class V9Migration;
 
     bool openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error);
     bool createSchema(int targetVersion, QString *error);

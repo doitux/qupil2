@@ -235,7 +235,13 @@ const QList<AddedEntity> &addedEntities()
 const QList<AddedField> &addedFields()
 {
     static const QList<AddedField> list { { QStringLiteral("membership"), QStringLiteral("shared_key"), 6 },
-                                          { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 } };
+                                          { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("internal_content"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("archive_revision"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("archive_pair_id"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("archive_content_hash"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("archive_internal_hash"), 9 } };
     return list;
 }
 
@@ -246,6 +252,14 @@ const QList<V9Column> &v9Columns()
           QStringLiteral("''"), true },
         { QStringLiteral("student_archive"), QStringLiteral("format_version"), QStringLiteral("INTEGER"),
           QStringLiteral("0"), true },
+        { QStringLiteral("student_archive"), QStringLiteral("archive_revision"), QStringLiteral("INTEGER"),
+          QStringLiteral("0"), true },
+        { QStringLiteral("student_archive"), QStringLiteral("archive_pair_id"), QStringLiteral("TEXT"),
+          QStringLiteral("''"), true },
+        { QStringLiteral("student_archive"), QStringLiteral("archive_content_hash"), QStringLiteral("TEXT"),
+          QStringLiteral("''"), true },
+        { QStringLiteral("student_archive"), QStringLiteral("archive_internal_hash"), QStringLiteral("TEXT"),
+          QStringLiteral("''"), true },
         { QStringLiteral("change_log"), QStringLiteral("schema"), QStringLiteral("INTEGER"),
           QStringLiteral("-1"), true },
     };

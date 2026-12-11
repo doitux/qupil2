@@ -56,6 +56,12 @@ qt_add_library(qupilcore STATIC
     src/core/Database.cpp
     src/core/Store.h
     src/core/Store.cpp
+    src/core/StudentArchiveConsistency.h
+    src/core/StudentArchiveConsistency.cpp
+    src/core/V9Baseline.h
+    src/core/V9Baseline.cpp
+    src/core/V9Migration.h
+    src/core/V9Migration.cpp
     src/core/V9HistoryGate.h
     src/core/V9HistoryGate.cpp
     src/core/V9HistoryContextProvider.h

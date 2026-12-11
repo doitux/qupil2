@@ -49,14 +49,19 @@
 #include "Performers.h"
 #include "Mdns.h"
 #include "Store.h"
+#include "StudentArchiveConsistency.h"
+#include "TextPack.h"
+#include "SyncCoordinator.h"
 #include "SyncTestSupport.h"
 #include "TakeOver.h"
 #include "V9BatchEnvelopeCodec.h"
 #include "V9BatchFileAdapter.h"
 #include "V9BatchTransportPayload.h"
 #include "V8MigrationArchive.h"
+#include "V9Baseline.h"
 #include "V9BaselineInitializer.h"
 #include "V9HistoryContextProvider.h"
+#include "V9Migration.h"
 #include "V9HistoryGate.h"
 #include "V9OldDeviceBoundary.h"
 #include "V9ReceiveService.h"
@@ -1751,6 +1756,289 @@ private slots:
 
         QCOMPARE(contents(fixture->source), sourceBefore);
         QCOMPARE(contents(fixture->archivePath), archiveBefore);
+    }
+
+    void v9MigrationAutomaticArchiveAndRollbackGuard()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-migration-flow"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        QString oldDevice;
+        QString archiveId;
+        QString packedStandard = u"PACKED_STANDARD_M2"_s;
+        QString packedInternal = u"PACKED_INTERNAL_M2"_s;
+        const auto pair = StudentArchiveConsistency::make(1, packedStandard, packedInternal);
+        QStringList oldLog;
+        QStringList oldBusiness;
+        {
+            Database db;
+            QVERIFY2(db.open(live, &error), qPrintable(error));
+            oldDevice = db.deviceId();
+            Store store(&db);
+            archiveId = store.create(u"student_archive"_s, {
+                { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s },
+                { u"content"_s, u"<p>ALT_M2</p>"_s },
+            });
+            QVERIFY(!archiveId.isEmpty());
+            Change v9;
+            v9.origin = u"0190a0b0-0000-7000-8000-0000000000e1"_s;
+            v9.seq = 1;
+            v9.time = HybridClock::make(1'900'000'200'000, 0);
+            v9.entity = u"student_archive"_s;
+            v9.rowId = archiveId;
+            v9.fields = {
+                { u"surname"_s, u"Muster"_s }, { u"content"_s, packedStandard },
+                { u"internal_content"_s, packedInternal }, { u"format_version"_s, 2 },
+                { u"archive_revision"_s, pair.revision }, { u"archive_pair_id"_s, pair.pairId },
+                { u"archive_content_hash"_s, pair.contentHash },
+                { u"archive_internal_hash"_s, pair.internalHash },
+            };
+            v9.schema = Change::SchemaUnknown;
+            QCOMPARE(store.applyRemote({ v9 }), 1);
+            oldLog = v8OriginLogSnapshot(db);
+            oldBusiness = businessSnapshot(db, &error);
+        }
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-migration"_s);
+        options.baseline.groupId = u"group-m2"_s;
+        options.baseline.historyId = u"history-m2"_s;
+        const V9Migration::Result migrated = V9Migration::migrate(db, options);
+        QVERIFY2(migrated.ok, qPrintable(migrated.error));
+        QCOMPARE(migrated.oldDeviceId, oldDevice);
+        QVERIFY(migrated.newDeviceId != oldDevice);
+        QCOMPARE(db.schemaVersion(), 9);
+        QCOMPARE(db.deviceId(), migrated.newDeviceId);
+        QCOMPARE(db.meta(V9BaselineInitializer::BaselineHashKey), migrated.baselineHash);
+        QVERIFY(QFileInfo::exists(migrated.archivePath));
+        QVERIFY(QFileInfo::exists(migrated.journalPath));
+        QVERIFY(QFileInfo::exists(V9Migration::keyPath(options.dataDirectory)));
+
+        const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(db);
+        QVERIFY2(context.loaded, qPrintable(context.error));
+        QCOMPARE(context.context.state, V9HistoryGate::State::V9Active);
+        QVERIFY(context.context.activeOrigins.contains(migrated.newDeviceId));
+        QVERIFY(context.context.closedV8Origins.contains(oldDevice));
+        QVERIFY(migrated.archivedRows > 0);
+        {
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"SELECT COUNT(*) FROM v8_change_archive"_s) && q.next());
+            QCOMPARE(q.value(0).toLongLong(), migrated.archivedRows);
+            QVERIFY(q.exec(u"SELECT COUNT(*) FROM change_log"_s) && q.next());
+            QCOMPARE(q.value(0).toLongLong(), qint64(0));
+        }
+
+        Store store(&db);
+        const auto migratedBaseline = V9Baseline::capture(store, &error);
+        QVERIFY2(migratedBaseline.has_value(), qPrintable(error));
+        QCOMPARE(migratedBaseline->schemaVersion, 9);
+        QCOMPARE(migratedBaseline->syncFormat, 3);
+        const QVariantMap archive = store.get(u"student_archive"_s, archiveId);
+        QCOMPARE(archive.value(u"internal_content"_s).toString(), packedInternal);
+        QCOMPARE(StudentArchiveConsistency::check(archive).status, StudentArchiveConsistency::Status::Complete);
+        const QString fresh = store.create(u"student"_s, { { u"surname"_s, u"Neu"_s } });
+        QVERIFY(!fresh.isEmpty());
+        const QList<Change> freshChanges = store.changesOf(db.deviceId(), 0);
+        QCOMPARE(freshChanges.size(), 1);
+        QCOMPARE(freshChanges.first().seq, qint64(1));
+        QCOMPARE(freshChanges.first().schema, 9);
+
+        // The V8 archive is a real, restorable copy of the pre-migration state.
+        const QByteArray key = V9Migration::loadArchiveKey(options.dataDirectory);
+        QCOMPARE(key.size(), V9Migration::KeySize);
+        const QString restored = QDir(fixture->dir).filePath(u"restored-after-m2.qv8a.db"_s);
+        const auto proof = V8MigrationArchive::restore(migrated.archivePath, key, restored);
+        QVERIFY2(proof.ok && proof.restoreVerified, qPrintable(proof.error));
+        Database restoredDb;
+        QVERIFY2(restoredDb.open(restored, &error), qPrintable(error));
+        QCOMPARE(restoredDb.schemaVersion(), 8);
+        QCOMPARE(restoredDb.deviceId(), oldDevice);
+        QCOMPARE(v8OriginLogSnapshot(restoredDb), oldLog);
+        QCOMPARE(businessSnapshot(restoredDb, &error), oldBusiness);
+
+        db.close();
+        // New V9 data must prevent a rollback from overwriting it.
+        const auto refused = V9Migration::rollback(live, options.dataDirectory, migrated.postFingerprint, &error);
+        QCOMPARE(refused.reason, V9Migration::Reason::NewDataPresent);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+    }
+
+    void v9MigrationSuccessfulRollbackBeforeNewData()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-migration-rollback"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        QString oldDevice;
+        QStringList oldBusiness;
+        QStringList oldLog;
+        {
+            Database db;
+            QVERIFY2(db.open(live, &error), qPrintable(error));
+            oldDevice = db.deviceId();
+            oldLog = v8OriginLogSnapshot(db);
+            oldBusiness = businessSnapshot(db, &error);
+        }
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-rollback"_s);
+        options.baseline.groupId = u"group-m2-rollback"_s;
+        options.baseline.historyId = u"history-m2-rollback"_s;
+        const V9Migration::Result migrated = V9Migration::migrate(db, options);
+        QVERIFY2(migrated.ok, qPrintable(migrated.error));
+        db.close();
+        const auto rolledBack = V9Migration::rollback(live, options.dataDirectory, migrated.postFingerprint, &error);
+        QVERIFY2(rolledBack.ok, qPrintable(rolledBack.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        Database restored;
+        QVERIFY2(restored.open(live, &error), qPrintable(error));
+        QCOMPARE(restored.deviceId(), oldDevice);
+        QCOMPARE(v8OriginLogSnapshot(restored), oldLog);
+        QCOMPARE(businessSnapshot(restored, &error), oldBusiness);
+    }
+
+    void v9MigrationRefusesActiveSyncAndV9Input()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-migration-guard"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        QVERIFY(db.setMeta(SyncCoordinator::StateKey,
+                           SyncCoordinator::stateName(SyncCoordinator::State::SyncingNextcloud)));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-guard"_s);
+        options.baseline.groupId = u"group-guard"_s;
+        options.baseline.historyId = u"history-guard"_s;
+        const auto blocked = V9Migration::migrate(db, options);
+        QCOMPARE(blocked.reason, V9Migration::Reason::ProtectedState);
+        QCOMPARE(db.schemaVersion(), 8);
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        QVERIFY(db.setMeta(SyncCoordinator::StateKey, QString()));
+
+        Database v9;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, QDir(fixture->dir).filePath(u"already-v9.db"_s), true, &error),
+                 qPrintable(error));
+        const auto wrong = V9Migration::migrate(v9, options);
+        QCOMPARE(wrong.reason, V9Migration::Reason::WrongSchema);
+    }
+
+    void v9MigrationKeepsWalChanges()
+    {
+        const QString dir = file(u"m2-migration-wal"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const QString live = QDir(dir).filePath(u"live.db"_s);
+        Database db;
+        QVERIFY(db.open(live));
+        QSqlQuery pragma(db.connection());
+        QVERIFY(pragma.exec(u"PRAGMA wal_autocheckpoint = 0"_s));
+        pragma.finish();
+        Store store(&db);
+        const QString text(200 * 1024, QChar(u'w'));
+        const QString student = store.create(u"student"_s, {
+            { u"surname"_s, u"WAL-M2"_s }, { u"forename"_s, u"Nur im WAL"_s }, { u"notes"_s, text },
+        });
+        QVERIFY(!student.isEmpty());
+        QVERIFY(QFileInfo(live + u"-wal"_s).size() > 0);
+
+        V9Migration::Options options;
+        options.dataDirectory = QDir(dir).filePath(u"migration"_s);
+        options.baseline.groupId = u"group-wal"_s;
+        options.baseline.historyId = u"history-wal"_s;
+        const auto migrated = V9Migration::migrate(db, options);
+        QVERIFY2(migrated.ok, qPrintable(migrated.error));
+        QCOMPARE(db.schemaVersion(), 9);
+        Store v9Store(&db);
+        const QList<QVariantMap> rows = v9Store.select(u"student"_s, u"surname = ?"_s, { u"WAL-M2"_s });
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().value(u"notes"_s).toString().size(), text.size());
+        db.close();
+
+        const auto rolledBack = V9Migration::rollback(live, options.dataDirectory, migrated.postFingerprint, nullptr);
+        QVERIFY2(rolledBack.ok, qPrintable(rolledBack.error));
+        Database restored;
+        QVERIFY(restored.open(live));
+        Store restoredStore(&restored);
+        const QList<QVariantMap> restoredRows =
+            restoredStore.select(u"student"_s, u"surname = ?"_s, { u"WAL-M2"_s });
+        QCOMPARE(restoredRows.size(), 1);
+        QCOMPARE(restoredRows.first().value(u"notes"_s).toString().size(), text.size());
+    }
+
+    void v9MigrationRecoveryAfterInjectedFailures()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-migration-recovery"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+
+        // Failure after the archive: the live V8 database is untouched.
+        const QString live1 = QDir(fixture->dir).filePath(u"live1.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live1, &error), qPrintable(error));
+        Database db1;
+        QVERIFY2(db1.open(live1, &error), qPrintable(error));
+        V9Migration::Options options1;
+        options1.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover1"_s);
+        options1.baseline.groupId = u"group-recover"_s;
+        options1.baseline.historyId = u"history-recover"_s;
+        options1.failPoint = V9Migration::FailPoint::AfterArchive;
+        const auto failed1 = V9Migration::migrate(db1, options1);
+        QCOMPARE(failed1.reason, V9Migration::Reason::InjectedFailure);
+        QCOMPARE(db1.schemaVersion(), 8);
+        db1.close();
+        const auto recovered1 = V9Migration::recover(live1, options1.dataDirectory, &error);
+        QVERIFY2(recovered1.ok, qPrintable(error));
+        QCOMPARE(Database::schemaVersionOf(live1), 8);
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options1.dataDirectory)));
+
+        // Failure after the V9 schema open: recovery restores the verified V8 archive.
+        const QString live2 = QDir(fixture->dir).filePath(u"live2.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live2, &error), qPrintable(error));
+        Database db2;
+        QVERIFY2(db2.open(live2, &error), qPrintable(error));
+        V9Migration::Options options2;
+        options2.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover2"_s);
+        options2.baseline.groupId = u"group-recover"_s;
+        options2.baseline.historyId = u"history-recover"_s;
+        options2.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed2 = V9Migration::migrate(db2, options2);
+        QCOMPARE(failed2.reason, V9Migration::Reason::InjectedFailure);
+        db2.close();
+        const auto recovered2 = V9Migration::recover(live2, options2.dataDirectory, &error);
+        QVERIFY2(recovered2.ok, qPrintable(error));
+        QCOMPARE(Database::schemaVersionOf(live2), 8);
+
+        // Failure after the initializer committed but before the active journal:
+        // recovery recognizes the active V9 context and preserves the migration.
+        const QString live3 = QDir(fixture->dir).filePath(u"live3.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live3, &error), qPrintable(error));
+        Database db3;
+        QVERIFY2(db3.open(live3, &error), qPrintable(error));
+        V9Migration::Options options3;
+        options3.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover3"_s);
+        options3.baseline.groupId = u"group-recover"_s;
+        options3.baseline.historyId = u"history-recover"_s;
+        options3.failPoint = V9Migration::FailPoint::AfterInitializer;
+        const auto failed3 = V9Migration::migrate(db3, options3);
+        QCOMPARE(failed3.reason, V9Migration::Reason::InjectedFailure);
+        db3.close();
+        const auto recovered3 = V9Migration::recover(live3, options3.dataDirectory, &error);
+        QVERIFY2(recovered3.ok, qPrintable(error));
+        QCOMPARE(Database::schemaVersionOf(live3), 9);
+        Database check3;
+        QVERIFY2(DatabaseTestAccess::openV9(check3, live3, true, &error), qPrintable(error));
+        const V9HistoryContextProvider::Result context3 = V9HistoryContextProvider::read(check3);
+        QVERIFY2(context3.loaded, qPrintable(context3.error));
+        QCOMPARE(context3.context.state, V9HistoryGate::State::V9Active);
     }
 
     void v9BaselineRejectsOldOriginsInActiveSync()
@@ -3608,11 +3896,15 @@ private slots:
         QCOMPARE(Schema::createStatements(), Schema::createStatements(8));
         QVERIFY(!v8.contains(u"internal_content"_s));
         QVERIFY(!v8.contains(u"format_version"_s));
+        QVERIFY(!v8.contains(u"archive_revision"_s));
+        QVERIFY(!v8.contains(u"archive_pair_id"_s));
         QVERIFY(!v8.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
 
         const QString v9 = Schema::createStatements(9).join(u'\n');
         QVERIFY(v9.contains(u"internal_content TEXT NOT NULL DEFAULT ''"_s));
         QVERIFY(v9.contains(u"format_version INTEGER NOT NULL DEFAULT 0"_s));
+        QVERIFY(v9.contains(u"archive_revision INTEGER NOT NULL DEFAULT 0"_s));
+        QVERIFY(v9.contains(u"archive_pair_id TEXT NOT NULL DEFAULT ''"_s));
         QVERIFY(v9.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
         QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s));
         QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s));
@@ -3655,6 +3947,10 @@ private slots:
         QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
         QVERIFY(hasColumn(db, u"student_archive"_s, u"internal_content"_s));
         QVERIFY(hasColumn(db, u"student_archive"_s, u"format_version"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"archive_revision"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"archive_pair_id"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"archive_content_hash"_s));
+        QVERIFY(hasColumn(db, u"student_archive"_s, u"archive_internal_hash"_s));
         QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
         db.close();
         QCOMPARE(db.schemaVersion(), 0);
@@ -3708,6 +4004,197 @@ private slots:
         QCOMPARE(q.value(2).toInt(), 0);
         db.close();
         QCOMPARE(Database::schemaVersionOf(path), 9);
+    }
+
+    void v9ArchiveFieldsCatchUpFromV8Log()
+    {
+        const QString path = file(u"m2-v9-archive-fields.db"_s);
+        QString archiveId;
+        QString remoteOrigin = u"0190a0b0-0000-7000-8000-0000000000d1"_s;
+        const QString packedStandard = u"PACKED_STANDARD_MARKER"_s;
+        const QString packedInternal = u"PACKED_INTERNAL_MARKER"_s;
+        const auto pair = StudentArchiveConsistency::make(1, packedStandard, packedInternal);
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            archiveId = store.create(u"student_archive"_s, {
+                { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s },
+                { u"content"_s, u"<p>ALT</p>"_s },
+            });
+            QVERIFY(!archiveId.isEmpty());
+
+            Change v9;
+            v9.origin = remoteOrigin;
+            v9.seq = 1;
+            v9.time = HybridClock::make(1'900'000'100'000, 0);
+            v9.entity = u"student_archive"_s;
+            v9.rowId = archiveId;
+            v9.fields = {
+                { u"surname"_s, u"Muster"_s }, { u"content"_s, packedStandard },
+                { u"internal_content"_s, packedInternal }, { u"format_version"_s, 2 },
+                { u"archive_revision"_s, pair.revision }, { u"archive_pair_id"_s, pair.pairId },
+                { u"archive_content_hash"_s, pair.contentHash },
+                { u"archive_internal_hash"_s, pair.internalHash },
+            };
+            v9.schema = Change::SchemaUnknown;
+            // The existing format 2 wire format carries the unknown fields but
+            // no schema origin. This is exactly what an older client receives.
+            const auto wire = SyncFormat::decode(SyncFormat::encode({ v9 }));
+            QVERIFY(wire.has_value());
+            QCOMPARE(wire->size(), 1);
+            QCOMPARE(wire->first().schema, Change::SchemaUnknown);
+            QCOMPARE(wire->first().fields.value(u"internal_content"_s).toString(), packedInternal);
+            QCOMPARE(store.applyRemote(*wire), 1);
+            const QVariantMap v8Row = store.get(u"student_archive"_s, archiveId);
+            QVERIFY(!v8Row.contains(u"internal_content"_s));
+            // A V8 client keeps the unknown fields and relays them.
+            const QList<Change> relay = store.changesOf(remoteOrigin, 0);
+            QCOMPARE(relay.size(), 1);
+            QCOMPARE(relay.first().fields.value(u"internal_content"_s).toString(), packedInternal);
+            QCOMPARE(relay.first().fields.value(u"archive_pair_id"_s).toString(), pair.pairId);
+        }
+
+        Database v9;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, path, true, &error), qPrintable(error));
+        Store store(&v9);
+        QVERIFY(store.catchUp() > 0);
+        const QVariantMap row = store.get(u"student_archive"_s, archiveId);
+        QCOMPARE(row.value(u"content"_s).toString(), packedStandard);
+        QCOMPARE(row.value(u"internal_content"_s).toString(), packedInternal);
+        QCOMPARE(row.value(u"format_version"_s).toInt(), 2);
+        QCOMPARE(row.value(u"archive_pair_id"_s).toString(), pair.pairId);
+        QCOMPARE(StudentArchiveConsistency::check(row).status, StudentArchiveConsistency::Status::Complete);
+        QCOMPARE(store.catchUp(), 0);   // catch-up runs once
+    }
+
+    void studentArchivePairSurvivesV9Sync()
+    {
+        Database a, b;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openV9(a, file(u"m2-pair-a.db"_s), true, &error), qPrintable(error));
+        QVERIFY2(DatabaseTestAccess::openV9(b, file(u"m2-pair-b.db"_s), true, &error), qPrintable(error));
+        Store sa(&a), sb(&b);
+        const QString content = TextPack::pack(u"<p>STANDARD_PAIR</p>"_s);
+        const QString internal = TextPack::pack(u"<p>INTERNAL_PAIR</p>"_s);
+        const auto pair = StudentArchiveConsistency::make(1, content, internal);
+        const QString id = sa.create(u"student_archive"_s, {
+            { u"surname"_s, u"Paar"_s }, { u"forename"_s, u"Lena"_s },
+            { u"content"_s, content }, { u"internal_content"_s, internal },
+            { u"format_version"_s, 2 }, { u"archive_revision"_s, pair.revision },
+            { u"archive_pair_id"_s, pair.pairId }, { u"archive_content_hash"_s, pair.contentHash },
+            { u"archive_internal_hash"_s, pair.internalHash },
+        });
+        QVERIFY(!id.isEmpty());
+        QVERIFY(sb.applyRemote(sa.changesSince(sb.versionVector())) > 0);
+        const QVariantMap synced = sb.get(u"student_archive"_s, id);
+        QCOMPARE(StudentArchiveConsistency::check(synced).status,
+                 StudentArchiveConsistency::Status::Complete);
+        QCOMPARE(synced.value(u"internal_content"_s).toString(), internal);
+
+        // A delayed internal-only update is visibly incomplete, not a complete pair.
+        QVERIFY(sa.update(u"student_archive"_s, id, { { u"internal_content"_s,
+                                                       TextPack::pack(u"<p>LATE_ONLY</p>"_s) } }));
+        QVERIFY(sb.applyRemote(sa.changesSince(sb.versionVector())) > 0);
+        const QVariantMap mixed = sb.get(u"student_archive"_s, id);
+        QCOMPARE(StudentArchiveConsistency::check(mixed).status,
+                 StudentArchiveConsistency::Status::Inconsistent);
+    }
+
+    void v9BaselineStableAndDifferent()
+    {
+        const QString aPath = file(u"m2-baseline-a.db"_s);
+        const QString bPath = file(u"m2-baseline-b.db"_s);
+        const QString cPath = file(u"m2-baseline-c.db"_s);
+        QString studentId;
+        {
+            Database db;
+            QVERIFY(db.open(aPath));
+            Store store(&db);
+            studentId = store.create(u"student"_s, { { u"surname"_s, u"Muster"_s },
+                                                       { u"forename"_s, u"Lena"_s } });
+            QVERIFY(!studentId.isEmpty());
+            const QString gone = store.create(u"student"_s, { { u"surname"_s, u"Weg"_s } });
+            QVERIFY(!gone.isEmpty());
+            QVERIFY(store.remove(u"student"_s, gone));
+        }
+        QVERIFY(QFile::copy(aPath, bPath));
+        Database a, b;
+        QString error;
+        QVERIFY2(a.open(aPath, &error), qPrintable(error));
+        QVERIFY2(b.open(bPath, &error), qPrintable(error));
+        QVERIFY(b.resetDeviceId());
+        Store sa(&a), sb(&b);
+        const auto baselineA = V9Baseline::capture(sa, &error);
+        const auto baselineB = V9Baseline::capture(sb, &error);
+        QVERIFY2(baselineA.has_value(), qPrintable(error));
+        QVERIFY2(baselineB.has_value(), qPrintable(error));
+        QCOMPARE(baselineA->dataDigest, baselineB->dataDigest);
+        QCOMPARE(baselineA->value.versionVectorHash, baselineB->value.versionVectorHash);
+
+        // Device-local metadata and the local device id do not change the baseline.
+        QVERIFY(b.setMeta(u"local-test-marker"_s, u"ignored"_s));
+        const auto baselineB2 = V9Baseline::capture(sb, &error);
+        QVERIFY(baselineB2.has_value());
+        QCOMPARE(baselineA->dataDigest, baselineB2->dataDigest);
+
+        QMap<QString, V9Baseline::Snapshot> peers;
+        peers.insert(b.deviceId(), *baselineB2);
+        const V9Baseline::Comparison equal = V9Baseline::preflight(
+            a.deviceId(), *baselineA, peers, { a.deviceId(), b.deviceId() });
+        QCOMPARE(equal.status, V9Baseline::Status::Equal);
+        QVERIFY(equal.canPublishProposal());
+
+        QSqlQuery change(b.connection());
+        change.prepare(u"UPDATE student SET notes = 'changed' WHERE id = ?"_s);
+        change.addBindValue(studentId);
+        QVERIFY(change.exec());
+        const auto changedB = V9Baseline::capture(sb, &error);
+        QVERIFY(changedB.has_value());
+        QVERIFY(changedB->dataDigest != baselineA->dataDigest);
+        QMap<QString, V9Baseline::Snapshot> changedPeers;
+        changedPeers.insert(b.deviceId(), *changedB);
+        const auto different = V9Baseline::preflight(
+            a.deviceId(), *baselineA, changedPeers, { a.deviceId(), b.deviceId() });
+        QCOMPARE(different.status, V9Baseline::Status::Different);
+        QVERIFY(!different.canPublishProposal());
+
+        const auto missing = V9Baseline::preflight(
+            a.deviceId(), *baselineA, {}, { a.deviceId(), b.deviceId() });
+        QCOMPARE(missing.status, V9Baseline::Status::Missing);
+        QCOMPARE(missing.missing, QStringList { b.deviceId() });
+
+        // A non-binding attempt waits for ordinary synchronization, then retries.
+        change.prepare(u"UPDATE student SET notes = '' WHERE id = ?"_s);
+        change.addBindValue(studentId);
+        QVERIFY(change.exec());
+        const auto convergedB = V9Baseline::capture(sb, &error);
+        QVERIFY(convergedB.has_value());
+        QMap<QString, V9Baseline::Snapshot> convergedPeers;
+        convergedPeers.insert(b.deviceId(), *convergedB);
+        const auto converged = V9Baseline::preflight(
+            a.deviceId(), *baselineA, convergedPeers, { a.deviceId(), b.deviceId() });
+        QCOMPARE(converged.status, V9Baseline::Status::Equal);
+        QVERIFY(converged.canPublishProposal());
+
+        // Held-back changes of a newer schema are part of the synchronized state.
+        QVERIFY(QFile::copy(aPath, cPath));
+        Database c;
+        QVERIFY2(c.open(cPath, &error), qPrintable(error));
+        Store sc(&c);
+        Change future;
+        future.origin = u"0190a0b0-0000-7000-8000-0000000000f1"_s;
+        future.seq = 1;
+        future.time = HybridClock::make(1'900'000'300'000, 0);
+        future.entity = u"future_entity"_s;
+        future.rowId = newId();
+        future.fields = { { u"payload"_s, u"future data"_s } };
+        future.schema = Change::SchemaUnknown;
+        QCOMPARE(sc.applyRemote({ future }), 0);
+        const auto withHeldBack = V9Baseline::capture(sc, &error);
+        QVERIFY(withHeldBack.has_value());
+        QVERIFY(withHeldBack->dataDigest != baselineA->dataDigest);
     }
 
     void v9SchemaOriginStorage()

@@ -558,15 +558,17 @@ static const QString kHeldBack = QStringLiteral("held_back");
 
 int Store::heldBack() const
 {
+    const int schema = m_db->schemaVersion();
     const QString value = m_db->meta(kHeldBack);
-    if (value.section(u':', 0, 0).toInt() != Schema::Version)
+    if (value.section(u':', 0, 0).toInt() != schema)
         return 0;
     return value.section(u':', 1, 1).toInt();
 }
 
 void Store::recountHeldBack()
 {
-    if (m_db->meta(kHeldBack).section(u':', 0, 0).toInt() == Schema::Version)
+    const int schema = m_db->schemaVersion();
+    if (m_db->meta(kHeldBack).section(u':', 0, 0).toInt() == schema)
         return;
     int count = 0;
     QSqlQuery q(m_db->connection());
@@ -575,7 +577,7 @@ void Store::recountHeldBack()
             if (!entityDef(m_db, q.value(0).toString()))
                 count += q.value(1).toInt();
     }
-    m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(count));
+    m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(schema).arg(count));
 }
 
 int Store::applyRemote(const QList<Change> &changes)
@@ -628,7 +630,7 @@ int Store::applyRemote(const QList<Change> &changes)
         applied += result;
     }
     if (ok && held > 0)
-        ok = m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(heldBack() + held));
+        ok = m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(m_db->schemaVersion()).arg(heldBack() + held));
     const bool committed = endBatch(ok);
     return ok && committed ? applied : -1;
 }
