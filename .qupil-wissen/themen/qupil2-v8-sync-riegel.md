@@ -5,6 +5,15 @@ geschützten Testpfads. `Schema::Version` bleibt 8, `Qupil-Sync2` bleibt
 deaktiviert, es gibt keine produktive V9-Migration und keine echte
 Geräteaktivierung. Alle Tests verwenden ausschließlich synthetische Daten.
 
+**Aktuelle Einordnung (11.12.2026):** Der `LegacySyncGuard` ist derzeit
+**V8-only** und blockiert jede V9-/Übergangsdatenbank. Er ist noch **nicht**
+auf die verbindliche additive Epoch-Architektur angepasst. Diese Anpassung ist
+Teil von M1 und darf den Guard nicht umgehen, sondern muss seine Schutzfunktion
+auf „erlaubter Epoch-/Migrationszustand“ erweitern. Verbindliche Quelle:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+Die hier dokumentierten V8-Schutzregeln bleiben bis zur geprüften Anpassung
+wirksam.
+
 ## Zweck
 
 Eine geschützte V9-Testdatenbank darf nicht mehr über die alten
@@ -102,11 +111,14 @@ Ergebnisse am 10.12.2026:
 
 - Der Riegel schützt nur die lokale Datenbank. Ein altes, noch nicht
   aktualisiertes Gerät kann weiterhin seine eigene V8-Datenbank
-  synchronisieren. Die geräteübergreifende Sperre – insbesondere der Widerruf
-  alter App-Passwörter und die erneute Verbindung nur aktualisierter Geräte –
-  bleibt eine separate Freigabevoraussetzung. Der lokale Freigabevertrag
-  `V9OldDeviceBoundary` dokumentiert diese Grenze und bleibt ohne technisch
-  verifizierten Widerruf gesperrt:
+  synchronisieren. In der verbindlichen Epoch-Architektur werden solche
+  Altänderungen nicht durch neuen Code am Schreiben gehindert; sie bleiben im
+  alten Strom und werden nach dem Epoch-Wechsel nicht unkontrolliert
+  angewendet. Der Widerruf aller alten App-Passwörter ist unter dem
+  präzisierten Schutzmodell **kein allgemeiner Produktblocker** mehr, sondern
+  eine optionale Strong-Mode-Maßnahme. Der lokale Freigabevertrag
+  `V9OldDeviceBoundary` bleibt für den historischen Cutover-Testpfad ohne
+  technisch verifizierten Widerruf gesperrt:
   [Altgeräte-Grenze](qupil2-altgeraete-grenze.md).
 - Der Riegel ist keine Sandbox gegen direkte SQLite-Manipulation oder andere
   Code pfade außerhalb von `FolderSync` und `WifiSync`.

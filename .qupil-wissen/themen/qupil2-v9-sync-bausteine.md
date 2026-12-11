@@ -5,6 +5,13 @@ ein geschützter Testpfad. `Schema::Version` bleibt 8; es gibt keine produktive
 V9-Aktivierung, keine echte Migration und keinen aktiven `Qupil-Sync2`-Bereich.
 `Qupil-Sync2` bleibt deaktiviert.
 
+**Aktuelle Einordnung (11.12.2026):** Diese Bausteine sind ein **geschützter
+Test-/Zukunftspfad** für einen harten Cutover, nicht der produktive
+Entwicklungsweg. Verbindlich ist die additive, epochfähige Architektur:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+Die Testbefunde und Grenzen bleiben als Untersuchung erhalten; eine
+Aktivierung von `Qupil-Sync2` oder Format 3 folgt daraus nicht.
+
 ## Bausteine
 
 | Baustein | Aufgabe |
@@ -264,11 +271,15 @@ dürfen nicht als implementiertes oder freigegebenes Verhalten gelesen werden.
 - Echte Nextcloud-/WLAN-Integration, serverseitige Unveränderlichkeit und
   Langzeit-Belastungstests fehlen weiterhin.
 
-## Nächste Reihenfolge (verbindlich)
+## Historische Reihenfolge des V9-Testpfads (nicht mehr verbindlich)
 
-Die Reihenfolge wurde am 10.12.2026 korrigiert. Vor jeder Veränderung oder
-Neuinitialisierung historischer Datenbestände muss deren vollständige
-Wiederherstellbarkeit nachgewiesen sein.
+Diese Reihenfolge galt für den geschützten V8→V9-Cutover-Testpfad bis
+10.12.2026. Sie ist durch die Architekturentscheidung vom 11.12.2026 **als
+produktiver Entwicklungsweg ersetzt**. Verbindlich sind jetzt M1–M4 aus
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+Die folgenden Punkte bleiben als Test-/Zukunftspfad dokumentiert. Vor jeder
+Veränderung oder Neuinitialisierung historischer Datenbestände muss deren
+vollständige Wiederherstellbarkeit nachgewiesen sein.
 
 1. **2e.3f.14 – V8MigrationArchive:** vollständiges verschlüsseltes
    V8-Migrationsarchiv je Gerät mit geprüfter Wiederherstellung. Am
@@ -307,5 +318,8 @@ Gerätearchiv muss vor dem produktiven Übergang einen erfolgreichen
 verfügbar und überprüfbar sein. Das Format und die Grenzen stehen im
 Themendokument.
 
-Die V9-Origins und der harte V8-Sync-Riegel bleiben spätere Schritte. Sie sind
-keine Alternative zum zuerst nachzuweisenden V8-Migrationsarchiv.
+Im historischen Cutover-Testpfad bleiben die V9-Origins und der harte
+V8-Sync-Riegel spätere Schritte. Für die verbindliche produktive Architektur
+sind sie nicht der Weg; dort gelten additive Erweiterungen, Feature-Gates und
+Epochs. Das V8-Migrationsarchiv kann als automatische Sicherung/Rollback
+genutzt werden, ist aber keine alleinige Freigabegrundlage.

@@ -6,6 +6,16 @@ deaktiviert, es gibt keine produktive Migration oder Aktivierung. Alle Tests
 verwenden ausschließlich synthetische Daten; es gibt keine echten
 Nextcloud-Zugriffe und keine Passwortwiderrufe auf realen Konten.
 
+**Aktuelle Einordnung (11.12.2026):** Dieser Text beschreibt den **harten
+V8→V9-Cutover-Test-/Zukunftspfad**, nicht den produktiven Entwicklungsweg.
+Verbindlich ist die additive, epochfähige Architektur:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+`releaseAllowed = false` gilt weiterhin für diesen Cutover-Pfad. Unter dem
+präzisierten Schutzmodell ist der Widerruf aller alten App-Passwörter **kein
+allgemeiner Produktblocker** mehr, sondern eine optionale Strong-Mode-Maßnahme.
+Die V9-Sicherheitsregeln bleiben bis zu einer ausdrücklich geprüften Anpassung
+wirksam.
+
 ## Ausgangsbefund
 
 - `Cutover`/`CutoverManifest*` prüfen eine Cutover-Generation, ihre Policy und
@@ -112,14 +122,25 @@ Ergebnisse am 10.12.2026:
   eine Freigabe vor.
 - Offline-Geräte werden ohne ausdrückliche Entscheidung nicht aufgenommen.
 
-## Verbleibende Freigabeblocker
+## Verbleibende Freigabeblocker des historischen Cutover-Pfads
 
-- Der Widerruf der alten gerätespezifischen Nextcloud-App-Passwörter ist
-  weiterhin eine externe, manuelle Nextcloud-Aktion und nicht durch Qupil
-  verifizierbar.
+**Einordnung (11.12.2026):** Diese Blocker gelten für den harten
+V8→V9-Cutover. In der verbindlichen additiven Epoch-Architektur ist der
+Widerruf aller alten App-Passwörter **kein allgemeiner Produktblocker** mehr;
+alte Clients schreiben in den alten Strom, der nach dem Epoch-Wechsel nicht
+unkontrolliert in den aktiven Bestand einfließt. Für private Inhalte bleibt
+ein Feature-Gate oder ein eigener verschlüsselter Bereich erforderlich.
+Siehe [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+
+- Im Cutover-Pfad ist der Widerruf der alten gerätespezifischen
+  Nextcloud-App-Passwörter weiterhin eine externe, manuelle Nextcloud-Aktion
+  und nicht durch Qupil verifizierbar.
 - Ein altes Gerät kann bis zum tatsächlichen Widerruf weiterhin auf den alten
-  `Qupil/`-Bereich zugreifen. Das ist die zentrale verbleibende
-  geräteübergreifende Lücke.
+  `Qupil/`-Bereich zugreifen. Im Cutover-Pfad ist das die zentrale
+  geräteübergreifende Lücke. In der Epoch-Architektur schreibt es nur in den
+  alten Strom; dieser fließt nach dem Epoch-Wechsel nicht unkontrolliert in
+  den aktiven Bestand ein. Für private Daten bleibt ein Gate oder ein eigener
+  Bereich erforderlich.
 - Getrennte V9-Ordner und -Schlüssel sind logische Trennung, keine
   serverseitige Credential-Grenze.
 - Archivverfügbarkeit außerhalb des Geräts ist eine Aufrufer-Erklärung und wird

@@ -2,6 +2,8 @@
 
 # Qupil 2 – Automatische Tests (Stand 07.11.2026)
 
+**Aktuelle Einordnung (11.12.2026):** Die späteren Abschnitte zu Cutover-Koordinator und WebDAV-Cutover dokumentieren den **geschützten Test-/Zukunftspfad**. Verbindlich ist die additive, epochfähige Synchronisierungsarchitektur; die Cutover-Tests sind kein produktiver Aktivierungsweg. Siehe [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+
 Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattformen automatisch durchgetippt, damit bei neuen Funktionen nichts kaputtgeht. Claude wertet die Screenshots selbst aus. Immer nur Testdaten (Beispieldaten-Generator), nie echte Daten.
 
 ## Regeln

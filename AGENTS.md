@@ -103,6 +103,13 @@ Für „Aufgaben, Stunde, Verlauf“ ist
 `.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md` die
 fachlich maßgebliche Quelle.
 
+Für die Synchronisierungs- und Update-Architektur ist
+`.qupil-wissen/themen/qupil2-sync-epoch-architektur.md` die verbindliche
+Quelle: additive Erweiterungen, Capability-/Feature-Gates, versionierte
+Sync-Epochs, automatische lokale Migrationen und gemeinsame Steuerung von
+Nextcloud und WLAN. Ein neuer Postkasten oder ein manueller Cutover ist nicht
+der produktive Standard.
+
 Verwende den tatsächlich ausgecheckten Code als Quelle für implementiertes
 Verhalten. Prüfe zu Beginn Branch, Commit und Arbeitsbaum. Alte Übergabedateien
 beschreiben den Stand vom 25.11.2026; prüfe Abweichungen anhand der Git-Historie.
@@ -197,9 +204,14 @@ Keine eigenmächtigen Änderungen an dieser AGENTS.md.
 
 ## Aktuelle Qupil-Sicherheitsvorgaben
 
+- Verbindliche Architektur seit 11.12.2026: additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs; siehe
+  `.qupil-wissen/themen/qupil2-sync-epoch-architektur.md`.
+- Die Architektur ist beschlossen, aber **M1 ist nicht implementiert**. Gerätesignaturen, Epoch-Aktivierung, der gemeinsame Sync-Koordinator, die automatische Spätgeräte-Übernahme und die produktive V9-Migration fehlen noch.
 - `Schema::Version` bleibt vorerst 8.
 - Die produktive V9-Migration bleibt gesperrt.
-- `Qupil-Sync2` bleibt deaktiviert.
+- `Qupil-Sync2`, Format 3 und der harte Cutover bleiben deaktiviert und sind nur geschützter Test-/Zukunftspfad, nicht der produktive Aktivierungsweg.
+- `LegacySyncGuard` ist noch **V8-only** und nicht auf die Epoch-Architektur angepasst.
+- Eine produktive V9-Aktivierung allein aufgrund der Architekturentscheidung ist nicht zulässig. Vorher sind die offenen Nachweise aus der zentralen Architekturdatei zu erbringen.
 - Der Archiv-Testworktree `feature/archive-v9-tests` bleibt unverändert.
 
 ## Bauen, testen und ausliefern

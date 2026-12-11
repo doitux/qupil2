@@ -5,6 +5,15 @@ läuft ausschließlich auf einer geschützten V9-Testkopie. `Schema::Version`
 bleibt produktiv 8, es gibt keine produktive V9-Migration, `Qupil-Sync2` bleibt
 deaktiviert. Alle Tests verwenden synthetische Daten.
 
+**Aktuelle Einordnung (11.12.2026):** 1a.1 ist auf der V9-Testkopie
+implementiert und synthetisch geprüft; die drei Commits (`8b13f79`, `c09520e`,
+`9e93476`) sind lokal und noch nicht gepusht. Für die verbindliche additive
+Epoch-Architektur fehlen weiterhin: V9-Felder in `Schema::addedFields()`/
+`catch_up`, ein produktiver V9-Migrationspfad und die geräteübergreifende
+Archivpaar-Revision/Hash. Das Dokument belegt daher **keine** produktive
+V9-Aktivierung. Verbindliche Quelle:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+
 ## Zweck
 
 Neue Schülerarchive werden als zwei getrennte Fassungen gespeichert:
@@ -101,6 +110,9 @@ Nachweise am 11.12.2026:
 - Die ausdrückliche Sicherung/der Export eines Altarchivs vor einer erneuten
   Archivierung ist noch nicht als Oberfläche umgesetzt; der Kern verweigert
   das stille Überschreiben.
+- Die V9-Felder sind noch nicht in `Schema::addedFields()`/`catch_up`; ein
+  V8-Client hält sie im Änderungsprotokoll, wendet sie nach dem Update aber
+  nicht automatisch an. Das ist Teil von M2.
 - Die geräteübergreifende Zusammengehörigkeit von `content` und
   `internal_content` nach paralleler Synchronisation (gemeinsame
   Archivstand-ID/Hash) ist noch nicht implementiert; bei Unklarheit darf kein

@@ -6,6 +6,15 @@ Migration bleibt gesperrt, `Qupil-Sync2` bleibt deaktiviert. Es gibt keine UI,
 keine produktive Wiederherstellungsaktivierung und keine echte Migration.
 Alle Tests verwenden ausschließlich synthetische Daten.
 
+**Aktuelle Einordnung (11.12.2026):** Das `V8MigrationArchive` ist für die
+verbindliche additive Epoch-Architektur als **automatische lokale
+Sicherung/Rollback** weiterhin nutzbar. Es ist aber keine alleinige
+Freigabegrundlage und kein Nachweis einer gemeinsamen Geräte-Baseline.
+Verbindliche Quelle:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+Die produktive Verdrahtung, die unabhängige Prüfung und die Verfügbarkeit
+außerhalb des Geräts bleiben offen.
+
 ## Zweck
 
 `V8MigrationArchive` erstellt je Gerät ein vollständiges, verschlüsseltes
@@ -263,7 +272,8 @@ gemeldet und `verify()` lehnt sie ab.
 - Eine geräteübergreifende Migration ist nicht implementiert. Jedes Archiv
   bleibt einer Geräte-Datenbank zugeordnet.
 - `Qupil-Sync2`, V9-Origins und der harte V8-Sync-Riegel bleiben unverändert
-  gesperrt bzw. spätere Schritte.
+  gesperrt bzw. spätere Schritte des historischen Cutover-Testpfads. Sie sind
+  nicht der produktive Epoch-Weg.
 
 ## Testzuordnung A–K
 

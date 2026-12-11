@@ -5,6 +5,14 @@ geschützter Core-Testpfad. `Schema::Version` bleibt 8, `Qupil-Sync2` bleibt
 deaktiviert, es gibt keine produktive V9-Migration und keine echte
 Geräteaufnahme. Alle Tests verwenden ausschließlich synthetische Daten.
 
+**Aktuelle Einordnung (11.12.2026):** Der `V9BaselineInitializer` gehört zum
+**harten Cutover-Test-/Zukunftspfad**, nicht zum produktiven Epoch-Weg. Die
+verbindliche Architektur sind additive Erweiterungen mit Feature-Gates und
+versionierten Sync-Epochs:
+[Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+Der Baustein bleibt als geschützter Test-/Zukunftsbaustein erhalten und ist
+keine produktive Aktivierungsfreigabe.
+
 ## Zweck
 
 `V9BaselineInitializer` initialisiert auf einer **separaten V9-Testkopie** nach
@@ -192,6 +200,9 @@ daher gibt es für ihn keinen separaten Kompilier-RED-Stand.
 
 ## Nächster Schritt
 
-Der lokale harte V8-Sync-Riegel ist umgesetzt
-([Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md)). Die weitere Absicherung
-des Aktivierungsvertrags und die geräteübergreifende Sperre bleiben offen.
+Im historischen Cutover-Testpfad ist der lokale harte V8-Sync-Riegel umgesetzt
+([Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md)); die weitere Absicherung
+des Aktivierungsvertrags und die geräteübergreifende Sperre bleiben dort offen.
+Für den produktiven Weg gelten die Meilensteine M1–M4 der
+[Additiven, epochfähigen Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md);
+dieser Baseline-Initializer ist dafür nicht erforderlich.

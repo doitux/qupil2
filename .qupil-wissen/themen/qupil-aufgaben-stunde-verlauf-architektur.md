@@ -10,6 +10,8 @@
 **Grenze (ursprünglicher Dokumentationsstand 08.12.2026):** Keine Implementierung, keine Migration, keine Quellcodeänderung. Der Dokumentationsstand wird separat gepflegt. Es wurden keine Builds oder Tests ausgeführt; alle Testaussagen waren zu diesem Zeitpunkt Planung. Fachkonzept und Architekturentwurf wurden am 08.12.2026 dokumentarisch konsolidiert; die historischen Quelldateien bleiben unverändert.\
 **Nachtrag 09.12.2026:** Die isolierten Bausteine 2e.1 (Cutover-Steuerungskern) und 2e.2 (lokale Manifest-Persistenz) sind implementiert, automatisiert getestet und unabhängig geprüft. Mit 2e.3a ist zusätzlich die netzwerkfreie Koordinationslogik für konkurrierende Geräte hinter einem bedingten Transportvertrag umgesetzt. 2e.3b ergänzt den isolierten WebDAV-Adapter und seine synthetischen HTTP-Tests; eine reale Nextcloud-Prüfung, die eigentliche Sync-Sperre, die produktive Mehrgerätekoordination und die produktive Migration stehen weiterhin aus. Das Gesamtmodell bleibt ein nicht normativer Architekturentwurf ohne produktive Implementierungsfreigabe. Die historischen Angaben zum Stand 08.12.2026 bleiben als damaliger Dokumentationsstand erhalten.
 
+> **Verbindliche Architekturentscheidung (11.12.2026):** Die technische Synchronisierungs- und Update-Architektur ist neu festgelegt: additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs mit automatischen lokalen Migrationen. Der frühere harte V8→V9-Cutover mit `Qupil-Sync2`, Format 3 und Token-Widerruf ist **nicht mehr der produktive Entwicklungsweg**. Die Abschnitte 2d/2e, die alte „zwingende technische Anforderung vor V9“, die alten Cutover-Gefahrenfälle und die frühere „Nächste Reihenfolge“ bleiben als historische Untersuchung/Testpfad erhalten. Maßgeblich sind die fachlichen Entscheidungen D-01–D-36 und die zentrale Architekturdatei [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+
 ---
 
 ## 1. Kurzfazit
@@ -27,10 +29,10 @@ Die Zielarchitektur bleibt im Kern richtig:
 Angesichts der kleinen Beta-Gruppe empfehle ich aber deutliche Vereinfachungen:
 
 1. **Historische Lehrerdaten sind unverzichtbar.** Beta-Schülerrückmeldungen und alte Beta-Apps sind verhandelbar.
-2. **Keine dauerhafte Unterstützung alter Schüler-App-Versionen.** Ein koordiniertes Update und neue Kopplungen für die wenigen Testschüler sind einfacher und sicherer.
+2. **Keine dauerhafte Unterstützung alter Schüler-App-Versionen.** App-Updates erfolgen nacheinander; neue Funktionen warten über Capability-/Feature-Gates. Kein manueller Cutover und keine koordinierte Geräteaktion.
 3. **Kein additiv erweitertes Booklet-Format 1.** Neue Schüler-App mit Format 2, alte App wird bewusst nicht mehr unterstützt.
 4. **Keine Übernahme alter Beta-Rückmeldungsrunden.** Aufgaben und Punkte werden übernommen, die alten Rückmeldungen bleiben als Rohdaten im Archiv, die neuen Runden starten kontrolliert neu.
-5. **Keine Quarantäne für alte Lehreränderungen.** Erforderlich ist eine harte, noch umzusetzende Sync-Sperre; alle drei Lehrergeräte werden vor der Umstellung koordiniert aktualisiert. Alte Geräte dürfen danach nicht mehr mitschreiben.
+5. **Alte Lehreränderungen bleiben erhalten.** Verbindlich sind additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs. Alte Clients dürfen in ihrem alten Strom weiterschreiben; neue Clients wenden diese Änderungen nach dem Epoch-Wechsel nicht unkontrolliert auf den aktiven Bestand an und importieren sie beim Update kontrolliert. Es gibt keinen manuellen Cutover als produktiven Weg. Siehe [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
 6. **Gruppenmodell von Anfang an tragfähig.** Gemeinsame Aufgabe mit Empfängern, individuellen Häkchen/Rückmeldungen und gezielten Varianten für einzelne Schüler. Die Varianten-UI darf klein bleiben; die Datenmodell-Unterstützung darf nicht fehlen.
 7. **Veröffentlichungen pro Schüler, nicht pro Gruppe.** Das ist Datenschutz- und Konfliktsicherheit in einem und macht das Archiv einfacher.
 8. **Zwei getrennte Snapshots:** ein öffentlicher Snapshot für das Schülerheft und ein interner Snapshot mit privaten Aufgaben/Punkten. Keine Laufzeitfilterung, keine versehentliche Übertragung.
@@ -151,14 +153,14 @@ Deshalb lautet die Devise: **kopieren statt verschieben, alte Tabellen stehen la
 - Komplexe Quarantäne alter Lehreränderungen.
 - Parallele Unterstützung alter Beta-Apps.
 
-**Begründung:** Drei Lehrkräfte, wenige Testschüler, kein regulärer Produktivbetrieb. Ein koordiniertes Update ist zumutbar. Historische Lehrerdaten sind dagegen nicht verhandelbar.
+**Begründung:** Drei Lehrkräfte, wenige Testschüler, kein regulärer Produktivbetrieb. Für den damaligen Beta-Rahmen war ein koordiniertes Update zumutbar; für die öffentliche Architektur gilt diese Annahme nicht mehr. Dort sind App-Updates nacheinander, Feature-Gates und Epochs verbindlich. Historische Lehrerdaten bleiben nicht verhandelbar.
 
 ### 3.4 Beta-Rahmenbedingungen
 
 - Qupil 2.0 ist noch nicht regulär veröffentlicht. Es gibt derzeit drei Lehrkräfte in der Beta, davon zwei mit bisherigen Aufgaben; die Schüler-App wird nur testweise verwendet.
 - Die bisherigen Beta-Schülerrückmeldungen müssen nicht aufwendig kompatibel gehalten werden. Sie bleiben als Rohdaten im Archiv, werden aber nicht in neue Übephasen übernommen.
 - Sämtliche noch vorhandenen historischen Unterrichtsdaten, teilweise aus über zehn Jahren Qupil-1.x-Nutzung, müssen erhalten bleiben und auch in neu erstellten Schülerarchiven erscheinen.
-- Alte Lehrer- und Schüler-App-Versionen müssen nicht dauerhaft parallel unterstützt werden. Ein koordiniertes Update ist möglich.
+- Alte Lehrer- und Schüler-App-Versionen müssen nicht dauerhaft parallel unterstützt werden. Updates erfolgen nacheinander; neue Funktionen warten über Gates. Ein manueller Cutover ist nicht erforderlich.
 - In dieser Planung werden keine echten Daten umgestellt. Jede spätere Migration beginnt mit Sicherung, Trockenlauf und ausdrücklicher Freigabe.
 
 ---
@@ -279,9 +281,9 @@ Damit gibt es genau **eine gespeicherte Kartenpräferenz** und **zwei getrennte 
 
 | Bisheriger Vorschlag | Neue Empfehlung | Grund |
 |---|---|---|
-| Booklet-Format 1 additiv erweitern | **Format 2**, koordiniertes Update | Weniger Code, keine alten Fehlerpfade, Testschüler können neu koppeln |
+| Booklet-Format 1 additiv erweitern | **Format 2**, App-Updates nacheinander, kein manueller Cutover | Weniger Code, keine alten Fehlerpfade, Testschüler können neu koppeln |
 | Alte Schüler-Rückmeldungen migrieren | **Rohdaten erhalten, Runden neu starten** | Ausdrücklich verhandelbar; spart komplexe Übergangsphasen |
-| Quarantäne alter Lehreränderungen | **Erforderliche harte Sync-Sperre, keine Quarantäne; noch nicht implementiert** | Drei Geräte, koordiniertes Update; alte Geräte dürfen nach der Umstellung nicht mehr mitschreiben |
+| Quarantäne alter Lehreränderungen | **Alter Strom bleibt als Quarantäne/Import erhalten; produktiv sind additive Gates und Epochs** | Kein manueller Cutover; alte Clients schreiben nur in ihren Strom; neue Clients importieren kontrolliert |
 | Gruppenmodell mit gemeinsamen Aufgaben, Empfängern und Varianten | **Gemeinsame Aufgabe + Empfänger + individuelle Zustände; Varianten im Datenmodell von Anfang an, UI zunächst klein** | D-12/D-26 dürfen nicht stillschweigend gestrichen werden |
 | Kanonisches Werk sofort einführen | **`piece` bleibt in frühen Schritten unverändert**, Werk-Verknüpfung später | Historische Werke werden nicht angefasst |
 | Ein Snapshot mit `private`-Flags | **Öffentlicher und interner Snapshot getrennt** | Kein Filterfehler-Risiko im Schülerpfad |
@@ -619,7 +621,7 @@ Damit ergibt sich folgende Schemafolge:
 **Warum diese Aufteilung?**\
 Vier kleine, klar abgrenzbare Schema-Schritte sind bei drei Lehrergeräten kontrollierbarer als ein großes Gerüst. Jeder Schritt hat eigene Sicherung, eigenen Trockenlauf und eigenen Rückfallweg. Die Koordination ist aufwendiger, aber die Abnahme und Fehlersuche bleiben überschaubar.
 
-**Zwingende technische Anforderung vor V9:** Eine harte Sync-Sperre für ältere Lehrergeräte (z. B. neue Sync-Formatversion und/oder Geräte-Schema-Prüfung) muss **umgesetzt und getestet** sein. Sie ist im aktuellen Code **nicht vorhanden** und darf nicht als bereits funktionierende Schutzmaßnahme dargestellt werden. Ohne diese Sperre darf keine echte V9-Migration auf Produktivdaten erfolgen, weil alte Geräte sonst neue Archivdaten überschreiben könnten.
+**Zwingende technische Anforderung vor einer produktiven V9-Aktivierung:** Die verbindliche additive, epochfähige Architektur muss umgesetzt und getestet sein. Dazu gehören mindestens: Capability-/Feature-Gates, signierte Epoch-Aktivierung mit erwarteter aktiver Gerätemenge und Baseline-Vergleich, ein gemeinsamer Sync-Koordinator für Nextcloud und WLAN, ein angepasster `LegacySyncGuard`, automatische lokale Migrationen mit Sicherung sowie die additive V9-Übernahme über `addedFields()`/`catch_up` und eine Archivpaar-Revision. Alte Clients werden nicht durch neuen Code am Schreiben gehindert; sie schreiben in den alten Strom, der nach dem Epoch-Wechsel nicht unkontrolliert in den aktiven Bestand einfließt. Ein harter Sync-Riegel oder manueller Cutover ist **nicht** der produktive Weg. Details: [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
 
 ### Technischer Umsetzungsstand der Schutzprüfung (07.12.2026)
 
@@ -633,11 +635,11 @@ Im Arbeitszweig `feature/v9-protected-migration` ist die V9-Migration weiterhin 
 - Eine fehlende oder leere Hauptdatenbankdatei mit vorhandenen WAL-/SHM-/Journal-Begleitdateien wird nicht als neuer Bestand behandelt, sondern abgelehnt.
 - Im geschützten V9-Testpfad speichert `Store` die tatsächlich geöffnete Schema-Version in `change_log.schema`. Empfangene und weitergeleitete Änderungen behalten ihre Herkunft, einschließlich `-1` für unbekannt. Die V8-Datenbank bleibt ohne diese Spalte und liefert `SchemaUnknown`; Format 3 ist weiterhin nicht produktiv aktiviert.
 - Die V8-Crash-Simulation nutzt ein Bereitschaftssignal des Helferprozesses und beendet ihn mit `QProcess::kill()`; `exitStatus()`/`exitCode()` werden wegen `TerminateProcess` auf Windows nicht ausgewertet. Die WAL-Datei wird vor und nach dem Beenden geprüft.
-- Eine prozessübergreifende Cutover-Sperre ist weiterhin **nicht** umgesetzt; das verbleibende Race-Fenster zwischen Vorprüfung und schreibbarem Öffnen ist dokumentiert und durch die zweite Versionsprüfung abgemildert.
+- Eine prozessübergreifende Cutover-Sperre ist weiterhin **nicht** umgesetzt; das verbleibende Race-Fenster zwischen Vorprüfung und schreibbarem Öffnen ist dokumentiert und durch die zweite Versionsprüfung abgemildert. Für die verbindliche Epoch-Architektur ist ein gemeinsamer Sync-Koordinator (M1) erforderlich; die fehlende Cutover-Sperre ist dafür kein Ersatz.
 
 ### Verbindliche Querschnittsanforderung – Benutzerführung bei Synchronisationssperren (Phase 0b)
 
-**Status: verbindlich. Die Benutzerführung einschließlich geeigneter automatisierter und manueller Tests ist Freigabevoraussetzung für die produktive Aktivierung von `Qupil-Sync2`.**
+**Status: verbindlich für Synchronisationssperren. Die frühere Bindung an `Qupil-Sync2` ist historisch; die Regeln gelten sinngemäß für Epoch- und Feature-Gates. Benutzerführung und Tests bleiben Freigabevoraussetzung.**
 
 Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-Verfahren gelöst. Die folgenden Regeln gelten ausschließlich für Sperren wegen inkompatibler Programm-, Sync-Format- oder Datenbankversionen.
 
@@ -649,9 +651,11 @@ Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-
 - **Sichere Hilfe auch ohne einfaches App-Update:** Wenn ein Update eines Geräts nicht genügt oder nicht möglich ist, bleibt die Synchronisation kontrolliert angehalten. Die Oberfläche bietet dann sichere Eskalation an: lokale Daten sichern oder exportieren, technische Angaben für den Support bereitstellen, die Änderungen für eine gesonderte Prüfung aufbewahren. Es gibt keinen gefährlichen „Reparatur“-Weg, der Daten zusammenführt, ersetzt oder löscht.
 - **Tests sind Freigabevoraussetzung:** Automatisierte und manuelle Tests prüfen verständliche Texte, sichere Handlungsoptionen, das Fehlen destruktiver Aktionen, den Erhalt und Status zurückgehaltener Änderungen nach Neustart, die Hilfeansicht sowie das Verhalten, wenn ein einfaches Update nicht ausreicht. Normale Feldkonflikte müssen weiterhin automatisch nach Last Writer Wins gelöst werden.
 
-### Schritt 2d – Harte Sync-Sperre für den Übergang zu Qupil-Sync2 (Konzept, nicht aktiviert)
+### Schritt 2d – Historischer Cutover-Entwurf: harte Sync-Sperre für Qupil-Sync2 (als produktiver Weg ersetzt)
 
-**Status: Sicherheitsanalyse und technisches Zielbild. Keine produktive Sync-Änderung, keine Cutover-Aktivierung.**
+**Status: Sicherheitsanalyse und technisches Zielbild des früheren Cutover-Wegs. Keine produktive Sync-Änderung, keine Cutover-Aktivierung. Durch die Architekturentscheidung vom 11.12.2026 ist dieser Weg als produktiver Entwicklungsweg ersetzt.**
+
+**Historische Einordnung:** Die folgenden Abschnitte 2d/2e dokumentieren den früheren harten V8→V9-Cutover mit `Qupil-Sync2`, Format 3, Credential-Grenze und Manifest. Sie bleiben als Untersuchung, Test- und Zukunftspfad erhalten. Für die verbindliche produktive Architektur gelten additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs; siehe [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md). Insbesondere sind die Aussagen „alle drei Geräte koordiniert aktualisieren“, „alte Tokens widerrufen“ und „Cutover-Manifest atomar“ **keine aktuellen Entwicklungsanweisungen**.
 
 #### Befund
 
@@ -672,9 +676,11 @@ Normale Feldkonflikte bleiben automatisch nach dem bestehenden Last-Writer-Wins-
 7. **Wiederherstellung und Neuinstallation.** Ein aus einer älteren Sicherung wiederhergestelltes V8-Gerät oder eine alte Geräte-ID wird nicht automatisch in den neuen Bereich aufgenommen. Es braucht eine bewusste Wiederaufnahme mit neuer Geräte-ID, Abgleich und Freigabe; der alte Bereich bleibt dabei unangetastet.
 8. **Keine zwei Cutover.** Der Manifest-Status und die atomare Erzeugung sollen zwei konkurrierende neue Bereiche verhindern. Ein unterbrochener Cutover wird über `prepared` erkannt, kann wiederaufgenommen oder verworfen werden; vor `committed` schreibt kein neuer Client in den neuen Bereich. **Nachtrag 09.12.2026:** Die atomare Erzeugung ist derzeit nicht nachgewiesen; der ETag-basierte Weg ist auf der geprüften Nextcloud-Konfiguration keine belastbare CAS-Garantie. Die Aussage bleibt daher Zielanforderung, keine bereits erfüllte Schutzwirkung.
 
-#### Wiederverwendung für V9 bis V12 und später
+#### Wiederverwendung des Cutover-Mechanismus für V9 bis V12 (historische Option)
 
-**Bestätigt am 08.12.2026 als technisches Architekturprinzip.**
+**Historische Einordnung (11.12.2026):** Die folgenden Aussagen beschreiben die frühere Cutover-Option. Sie ist **nicht** der produktive Standard; die produktive Architektur nutzt additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs. Die Sicherheitsprinzipien bleiben als Zukunftspfad dokumentiert.
+
+**Bestätigt am 08.12.2026 als technisches Architekturprinzip der damaligen Cutover-Option.**
 
 - Der Cutover-Mechanismus ist von Anfang an als **wiederverwendbares System** zu entwerfen, nicht als V9-Einmalcode. Manifest, Generation, Quell- und Ziel-Schema, Sync-Format, erlaubte Clients, Freigabe, Abbruch und Rollback werden je Übergang parametrisiert.
 - Die Wiederverwendung eines bereits geprüften Mechanismus ist ausdrücklich erlaubt, wenn sie technisch sinnvoll ist. Sie ist nicht verpflichtend; nicht jede kompatible Schemaänderung benötigt einen Cutover. Additive oder für ältere Clients sicher ignorierbare Änderungen können den bestehenden Weg nutzen.
@@ -875,7 +881,7 @@ unverändert. Details und Grenzen:
 
 #### Wann echte Datenmigration erforderlich?
 
-**Ja, kleine Schema-Migration V9 – aber erst nach der Sicherungs- und Kopie-Reihenfolge aus §7.2:** V8-Sicherung, Integritätsprüfung, Wiederherstellungstest; V9 auf einer isolierten Kopie; dort Standard- und Internarchive erzeugen und inhaltlich prüfen; funktionierende Sync-Sperre; koordiniertes Update aller drei Lehrergeräte. Erst danach die echte V9-Migration.
+**Ja, kleine Schema-Migration V9 – aber erst nach der Sicherungs- und Kopie-Reihenfolge aus §7.2:** V8-Sicherung, Integritätsprüfung, Wiederherstellungstest; V9 auf einer isolierten Kopie; dort Standard- und Internarchive erzeugen und inhaltlich prüfen; additive V9-Übernahme über `addedFields()`/`catch_up`; Capability-Gate und automatische lokale Migration nach der zentralen Epoch-Architektur. Kein manueller Cutover. Erst danach die produktive V9-Migration.
 
 #### Rückfall
 
@@ -1030,7 +1036,7 @@ unverändert. Details und Grenzen:
 
 #### Wann echte Datenmigration erforderlich?
 
-**Ja, Schema V10 und Datenmigration.** Vorher: Schritt 1a/1b abgeschlossen, vollständige Archive, Sicherung, Trockenlauf, alle Lehrergeräte aktualisiert, funktionierende Sync-Sperre.
+**Ja, Schema V10 und Datenmigration.** Vorher: Schritt 1a/1b abgeschlossen, additive V9-Übernahme und automatische lokale Migration nach der zentralen Epoch-Architektur, Capability-/Feature-Gate und Sicherung. Kein manueller Cutover und keine koordinierte Geräteaktion.
 
 #### Rückfall
 
@@ -1242,7 +1248,7 @@ unverändert. Details und Grenzen:
    - neuer Ordner/neuer Link/neuer Schlüssel,
    - alte App kann nicht mehr auf das neue Heft zugreifen.
 4. **Alte Feedback-Dateien werden ignoriert.** Keine Übernahme in neue Runden.
-5. **Mindestversion:** neue Schüler-App mit Format 2. Koordiniertes Update der Testgeräte.
+5. **Mindestversion:** neue Schüler-App mit Format 2. App-Updates nacheinander; Feature-Gate für die neue Oberfläche, kein manueller Cutover.
 6. **D-36 beim Kopplungswechsel:** Eine neue Kopplung schaltet die abgeleitete Aufgabenverfügbarkeit und Aufgabenführung ein. Sie darf keine Veröffentlichung erzeugen, keine bestehende Aufgabe neu veröffentlichen und keine Übephase starten. Ein bei der Kopplung geschriebenes Heft enthält ausschließlich den letzten bereits veröffentlichten Stand; ohne solchen Stand bleibt es aufgabenfrei. Die erste neue Runde entsteht erst durch den nächsten ausdrücklichen Stundenabschluss. Bei gespeichertem Kartenwert Aus bleibt die Aufgabenführung für den gekoppelten Schüler aktiv; der Kartenwert wird nicht überschrieben. Nach sicherer Entkopplung ruht sie bei Karte Aus.
 
 #### Was danach getestet und ausprobiert werden kann
@@ -1498,7 +1504,7 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 
 | Nr. | Entscheidung | Empfehlung |
 |---|---|---|
-| E-01 | Schüler-App-Format 2 und koordiniertes Update | Ja; alte App nicht mehr unterstützen; alle drei Lehrergeräte vor V9 aktualisieren |
+| E-01 | Schüler-App-Format 2 und Updateweg | Ja, Format 2; **kein manueller Cutover**. Vor der öffentlichen Veröffentlichung epochfähigen Bootstrap aller tatsächlich verwendeten Pilotgeräte durchführen; danach nur App-Updates und Feature-Gates. |
 | E-02 | Neue Kopplungen für Testschüler | Ja; alte Kopplung beenden, neuer Link/Key |
 | E-03 | Beta-Rückmeldungen nur als Rohdaten erhalten | Ja; neue Runden starten neu |
 | E-04 | Cutover-Veröffentlichung für bestehende Beta-Aufgaben | **Keine automatische Cutover-Veröffentlichung.** Ohne nachweislich veröffentlichten Stand keine Publikation; kontrollierte Neueinrichtung ist der Standard. Optionaler manueller Cutover nur mit letztem Heft/Abgleich, ohne Runde |
@@ -1531,27 +1537,19 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 - Die fachliche Änderung ist im Gesamtkonzept dokumentiert; dieser Entwurf ändert sie nicht.
 - Die historischen Quelldateien und ihre Prüfsummen bleiben unverändert.
 - Der Architekturentwurf bleibt nicht normativ und ohne Implementierungsfreigabe.
-- Die Sync-Sperre für ältere Lehrergeräte ist eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
+- Die verbindliche Epoch-/Gate-Architektur ist beschlossen, aber noch nicht implementiert; sie ist keine bereits funktionierende Schutzmaßnahme. Der frühere harte Sync-Riegel bleibt V8-only und Test-/Zukunftspfad.
 
 ---
 
 ## 13. Empfohlener nächster Schritt
 
-1. **Diesen Architekturentwurf freigeben**, insbesondere E-01 bis E-05 sowie E-15 bis E-20.
-2. **V8-Sicherung vorbereiten:** Datenbank inklusive WAL/SHM und vorhandener Qupil-1.x-Backups vollständig sichern; `PRAGMA integrity_check`; Wiederherstellung in einem separaten Profil testen.
-3. **Schema V9 / Schritt 1a auf einer isolierten Datenbankkopie erproben:** Standard- und Internarchiv dort erzeugen, zurücklesen und inhaltlich gegen die Quelldaten prüfen.
-4. **Sync-Sperre für ältere Lehrergeräte umsetzen und testen.** Ohne diese Sperre keine echte V9-Migration.
-5. **Erst danach echte V9-Migration freigeben.** Alte Archive weder überschreiben noch als datenschutzgeprüft behandeln.
-6. **Schritt 1b umsetzen:** Löschschutz, Kopplung, Kaskaden; vor jeder Löschung interne Vollständigkeit gegen die Quelldaten prüfen.
-7. **Testwege A und B** auf der Kopie bzw. mit synthetischen Daten prüfen:
-   - vollständige Archive aus Qupil-1.x- und Qupil-2-Beta-Daten,
-   - Altarchiv lesbar und unzugeordnet,
-   - Löschablauf bricht bei Fehlern ab,
-   - interne Fassung nachweislich gespeichert.
-8. Erst wenn 1a/1b abgenommen sind, **V10 / Schritt 2** beginnen.
-9. In **Schritt 2** die kartenbezogene Speicherung und Migration abnehmen; in **Schritt 3** die Einstellung mit der neuen Aufgabenoberfläche abnehmen; den sichtbaren produktiven Schalter aber erst nach **Schritt 4** freigeben. Vor dieser Freigabe muss `E-19` (Mehrgerätefall Karteneinstellung/Veröffentlichung) geklärt oder durch eine ausdrücklich sichere Übergangsregel abgedeckt sein. Ohne diese technische Klärung darf der Schalter nicht als produktiv sicher gelten. Abnahme: nicht gekoppelt/Aus blendet vollständig aus und setzt die Aufgabenführung aus; gekoppelt bleibt zwingend verfügbar und wird fortgeschrieben; ausstehende Entkopplung bleibt sichtbar; zwei Karten desselben Schülers bleiben unabhängig; Umschalten und Koppeln verändern keine Daten, keine Veröffentlichung und keine Übephase; Wiedereinschalten holt keine Phase nach. Die Einstellung ist kein Vertraulichkeitsfilter.
-10. Vor jeder weiteren echten Schema-Migration: Sicherung, Trockenlauf, koordiniertes Update aller drei Lehrergeräte.
-11. Vor der produktiven Aktivierung von `Qupil-Sync2` die Benutzerführung bei Synchronisationssperren gemäß der verbindlichen Querschnittsanforderung in §8 einschließlich automatisierter und manueller Tests abnehmen. Ohne diese Abnahme keine Aktivierung.
+Verbindlich ist jetzt die additive, epochfähige Synchronisierungsarchitektur in [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md). Der frühere Cutover-Ablauf ist historisch und kein produktiver Entwicklungsweg.
+
+1. **M1 – Epoch-/Capability-Fundament:** Geräteschlüssel, signierte/content-addressed Epoch-Aktivierungsdateien, erwartete aktive Gerätemenge, Baseline-Vergleich, fail-closed-Aktivierung, `caps` in Nextcloud und WLAN, gemeinsamer Sync-Koordinator, angepasster `LegacySyncGuard`, Mixed-Version-Tests.
+2. **M2 – Additive V9-Integration und automatische Migration:** V9-Felder in `addedFields()`/`catch_up`, produktiver V9-Migrationspfad mit Sicherung/Rollback, geräteübergreifende Archivpaar-Revision/Hash, Tests mit altem Client + neuem Client.
+3. **M3 – Feature-Gates und Spätgeräte:** UI-Zustände, Geräteübersicht, Wartezustände, Quarantäne/Import später Altänderungen, keine stillen Merges.
+4. **M4 – V9/V10/V11-Aktivierung und Produktionsreife:** V9-Archivfelder, Karten/Stunden und Aufgabenblock hinter Gate; sichtbare Freigabe erst nach den offenen Nachweisen; Gerätetests und unabhängige Prüfung.
+5. **Vor jeder produktiven Freigabe:** Mixed-Version-Nachweise für Nextcloud und WLAN, Epoch-Aktivierung ohne CAS, automatische Migration/Rollback, Schutz lokaler Fachdaten, private Daten nur mit erfülltem Gate oder eigenem Bereich. `E-19` (Mehrgerätefall Karteneinstellung/Veröffentlichung) bleibt vor dem sichtbaren Schalter zu klären.
 
 **Leitsatz:**  
-Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Internes Archiv und PDF-Standardfassung bleiben getrennt. Beta-Kompatibilität wird bewusst reduziert. Jeder Schritt muss für sich testbar, verständlich und rückfallfähig sein.
+Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Internes Archiv und PDF-Standardfassung bleiben getrennt. Additive Erweiterungen sind der Standard; inkompatible Änderungen laufen über Epochs, nicht über manuelle Cutover. Jeder Schritt muss für sich testbar, verständlich und rückfallfähig sein.

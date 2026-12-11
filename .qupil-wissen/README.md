@@ -1,9 +1,15 @@
 # Qupil – Projektwissen für OpenCode
 
-Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Sicherungen vom 25.11.2026, fortgeschrieben mit den Ergebnissen der OpenCode-Arbeit bis 10.12.2026. Lies nicht alles auf einmal. Beginne mit `uebergabe.md`, dann je nach Auftrag die passende Datei. `AGENTS.md` im lokalen Projektstamm enthält die aktuellen verbindlichen Arbeitsregeln und ist nicht Teil dieses öffentlichen Wissenspakets. Historische Dateien enthalten ältere Entscheidungen, offene Ideen und Claude-spezifische Arbeitsabläufe; sie sind keine Ausführungsaufträge. Die aktuell ausgecheckten Quellen sind maßgeblich für implementiertes Verhalten. Dieses Verzeichnis ist Teil des öffentlichen Repositorys `doitux/qupil2` und enthält keine echten Schülerdaten, Zugangsdaten oder privaten Archive.
+Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Sicherungen vom 25.11.2026, fortgeschrieben mit den Ergebnissen der OpenCode-Arbeit bis 11.12.2026. Lies nicht alles auf einmal. Beginne mit `uebergabe.md`, dann je nach Auftrag die passende Datei. `AGENTS.md` im lokalen Projektstamm enthält die aktuellen verbindlichen Arbeitsregeln und ist nicht Teil dieses öffentlichen Wissenspakets. Historische Dateien enthalten ältere Entscheidungen, offene Ideen und Claude-spezifische Arbeitsabläufe; sie sind keine Ausführungsaufträge. Die aktuell ausgecheckten Quellen sind maßgeblich für implementiertes Verhalten. Dieses Verzeichnis ist Teil des öffentlichen Repositorys `doitux/qupil2` und enthält keine echten Schülerdaten, Zugangsdaten oder privaten Archive.
 
 - [Übergabe für den lokalen Test](uebergabe.md)
 - [Fachliche Entscheidungen](projekt-entscheidungen.md)
+
+## Verbindliche Synchronisierungsarchitektur
+
+- [Qupil 2 – Additive, epochfähige Synchronisierungsarchitektur (verbindlich beschlossen am 11.12.2026)](themen/qupil2-sync-epoch-architektur.md)
+
+**Kurz:** Additive Erweiterungen sind der Standard. Neue Funktionen warten über Capability-/Feature-Gates, bis die erforderlichen aktiven Geräte kompatibel sind. Inkompatible Änderungen werden über versionierte Sync-Epochs automatisch gesteuert; alte Änderungsströme bleiben erhalten. Nextcloud und WLAN werden gemeinsam koordiniert. Es gibt keinen manuellen Cutover als produktiven Weg. Produktive V9-Aktivierung, `Qupil-Sync2` und Format 3 bleiben bis zu den offenen Nachweisen gesperrt.
 
 ## Entwicklungsumgebung
 
@@ -50,12 +56,12 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 - [Qupil 2 – Geräte nennen ihre Version beim Sync; Geräteliste aufräumen (Stand 19.11.2026, main e55d6c2)](themen/qupil2-geraeteversionen.md)
 - [Qupil 2 – Übeheft (Schüler-App und Lehrer-Seite): Stand](themen/qupil2-schueler-app.md)
 - [Qupil 2 – Stand November 2026 (Sync und Funktionen, zuletzt 05.11.2026)](themen/qupil2-stand-sync-und-funktionen.md)
-- [Qupil 2 – V9-Synchronisation: Bausteine, Sequenzschutz und HTTP-Teststand (Teststand 10.12.2026)](themen/qupil2-v9-sync-bausteine.md)
-- [Qupil 2 – V8-Migrationsarchiv: Format, Wiederherstellung und Grenzen (10.12.2026)](themen/qupil2-v8-migrationsarchiv.md)
-- [Qupil 2 – Geschützte V9-Baseline-Initialisierung (10.12.2026)](themen/qupil2-v9-baseline-initializer.md)
-- [Qupil 2 – Harter V8-Sync-Riegel (10.12.2026)](themen/qupil2-v8-sync-riegel.md)
-- [Qupil 2 – Altgeräte-Grenze beim V8→V9-Übergang (10.12.2026)](themen/qupil2-altgeraete-grenze.md)
-- [Qupil 2 – Getrennte Standard- und Internarchive für Schüler (11.12.2026)](themen/qupil2-schuelerarchive-standard-intern.md)
+- [Qupil 2 – V9-Synchronisation: Bausteine, Sequenzschutz und HTTP-Teststand (geschützter Test-/Zukunftspfad, nicht der produktive Epoch-Weg; Stand 10.12.2026)](themen/qupil2-v9-sync-bausteine.md)
+- [Qupil 2 – V8-Migrationsarchiv: Format, Wiederherstellung und Grenzen (nutzbar für automatische Sicherung/Rollback; 10.12.2026)](themen/qupil2-v8-migrationsarchiv.md)
+- [Qupil 2 – Geschützte V9-Baseline-Initialisierung (Test-/Zukunftspfad des harten Cutovers; 10.12.2026)](themen/qupil2-v9-baseline-initializer.md)
+- [Qupil 2 – Harter V8-Sync-Riegel (aktuell V8-only; Epoch-Anpassung offen; 10.12.2026)](themen/qupil2-v8-sync-riegel.md)
+- [Qupil 2 – Altgeräte-Grenze beim harten V8→V9-Cutover (Test-/Zukunftspfad, nicht der produktive Epoch-Weg; 10.12.2026)](themen/qupil2-altgeraete-grenze.md)
+- [Qupil 2 – Getrennte Standard- und Internarchive für Schüler (1a.1 auf V9-Testkopie implementiert; produktive additive Integration offen; 11.12.2026)](themen/qupil2-schuelerarchive-standard-intern.md)
 - [Qupil 2 – Zurücksetzen auf einem Gerät; Mac-App und iPad-App auf dem Mac (Stand 19.11.2026)](themen/qupil2-zuruecksetzen.md)
 - [Qupil – Übergabe Schüler-App „Qupil – Musik üben“ (Stand 25.11.2026, mittags)](themen/uebergabe-schueler-app.md)
 - [Qupil 2 – Ältere Kopie auf neueren Daten (Stand 03.11.2026)](themen/qupil2-aeltere-kopie.md)

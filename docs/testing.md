@@ -2,6 +2,8 @@
 
 Everything runs with invented sample data (the demo generator), never with real data.
 
+**Current architecture (2026-12-11):** Qupil follows additive extensions, capability/feature gates and versioned sync epochs; see `.qupil-wissen/themen/qupil2-sync-epoch-architektur.md`. The `cutover`, `webdav_cutover` and `v9_webdav` targets below are protected test/future paths. They do not activate `Qupil-Sync2`, do not migrate production data and are not the productive update path.
+
 ## On every push (CI "Desktop", ctest)
 
 | Test | What it checks |
@@ -188,8 +190,13 @@ Each branch holds only the latest run (screenshots, screen dumps, a summary). St
 ## Security and migration changes
 
 Schema, migration, sync-format, cutover, encryption and other data-loss-prone changes
-are security changes even when the diff is small. The reusable-cutover principle below
-was confirmed on 2026-12-08.
+are security changes even when the diff is small.
+
+The productive default is additive: unknown fields/entities are held and relayed, features
+wait behind capability gates, and incompatible changes use a versioned epoch. The
+hard-cutover mechanism below is a protected future option, not the normal update path.
+A review of a cutover does not approve the epoch architecture, and an epoch review does
+not approve a later cutover.
 
 - Reuse an existing, carefully developed and independently reviewed mechanism when it
   fits technically. Reuse is allowed, not mandatory; not every compatible change needs

@@ -5,6 +5,8 @@
 **Geltung:** Einzige aktuelle fachliche Quelle für dieses Thema. Die vier bisherigen Konzeptdateien sind historische Quellen. Der technische Ist-Zustand steht gesondert in `qupil-aufgaben-stunde-verlauf-bestand-technik.md` und ist nicht normativ.\
 **Grenze:** Fachliches Zielmodell, keine Datenbank-, Migrations-, Sync-, Architektur- oder Implementierungsfreigabe.
 
+**Technische Einordnung (11.12.2026):** Die fachlichen Entscheidungen D-01 bis D-36 bleiben maßgeblich. Die technische Synchronisierungs- und Update-Architektur ist separat verbindlich geregelt: additive Erweiterungen, Capability-/Feature-Gates und versionierte Sync-Epochs mit automatischen lokalen Migrationen. Der frühere harte V8→V9-Cutover ist kein produktiver Entwicklungsweg mehr. Siehe [Additive, epochfähige Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md).
+
 ## 1. Kernentscheidungen im Überblick
 
 Diese Übersicht ist nur ein Leseeinstieg. Maßgeblich sind ausschließlich die verlinkten Anforderungen in Abschnitt 5.

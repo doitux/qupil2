@@ -5,6 +5,12 @@ Qupil keeps the same data on all devices of one teacher. Two ways, usable togeth
 * **Nextcloud**: through a folder in the user's own Nextcloud, end-to-end encrypted.
 * **Wi-Fi**: devices in the same network sync directly, without any server.
 
+> **Current implementation (V8, format 2).** The binding future architecture is
+> additive with capability/feature gates and versioned sync epochs; see
+> `.qupil-wissen/themen/qupil2-sync-epoch-architektur.md`. It is not implemented yet:
+> `Schema::Version` remains 8, productive V9 migration remains locked and
+> `Qupil-Sync2` remains disabled. The behaviour below describes the current V8 code.
+
 Both can be used together, and either can be added or removed at any time.
 Changes travel in both ways and are relayed: a phone that only uses Wi-Fi gets
 what the laptop received from Nextcloud, and the other way round. A change that
