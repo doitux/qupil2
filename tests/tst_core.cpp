@@ -2170,6 +2170,77 @@ private slots:
         }
     }
 
+    void v8BaselineTwoIndependentDevicesConverge()
+    {
+        MemoryFolder cloud;
+        Database a;
+        Database b;
+        QString error;
+        QVERIFY2(a.open(file(u"v8-baseline-independent-a.db"_s), &error), qPrintable(error));
+        QVERIFY2(b.open(file(u"v8-baseline-independent-b.db"_s), &error), qPrintable(error));
+        QVERIFY(a.deviceId() != b.deviceId());
+        a.clock().setWallClock(&TestCore::fakeWall);
+        b.clock().setWallClock(&TestCore::fakeWall);
+        Store sa(&a);
+        Store sb(&b);
+
+        const QString studentA = sa.create(u"student"_s, {
+            { u"surname"_s, u"Unabhaengig A"_s }, { u"forename"_s, u"Anna"_s },
+        });
+        QVERIFY(!studentA.isEmpty());
+
+        // Both databases are independent V8 applications; FolderSync is the
+        // normal legacy transport they use to reach one shared state.
+        FolderSync fa(&sa, &cloud);
+        FolderSync fb(&sb, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fa.unlock(u"Kontrabass 3/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QVERIFY(!key.isEmpty());
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(fb.unlock(u"Kontrabass 3/4"_s, &status), key);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QCOMPARE(fb.run(key, u"Tablet"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(sb.get(u"student"_s, studentA).value(u"surname"_s).toString(),
+                 u"Unabhaengig A"_s);
+
+        const QString studentB = sb.create(u"student"_s, {
+            { u"surname"_s, u"Unabhaengig B"_s }, { u"forename"_s, u"Bruno"_s },
+        });
+        QVERIFY(!studentB.isEmpty());
+        QCOMPARE(fb.run(key, u"Tablet"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(sa.get(u"student"_s, studentB).value(u"surname"_s).toString(),
+                 u"Unabhaengig B"_s);
+
+        // Changes from both origins travel in both directions.
+        QVERIFY(sa.update(u"student"_s, studentB, { { u"phone"_s, u"01234"_s } }));
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(fb.run(key, u"Tablet"_s, nullptr), FolderSync::Status::Ok);
+        QVERIFY(sb.update(u"student"_s, studentA, { { u"email"_s, u"anna@example.org"_s } }));
+        QCOMPARE(fb.run(key, u"Tablet"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        QCOMPARE(fb.run(key, u"Tablet"_s, nullptr), FolderSync::Status::Ok);
+
+        QCOMPARE(sa.versionVector(), sb.versionVector());
+        QVERIFY(sa.versionVector().contains(a.deviceId()));
+        QVERIFY(sa.versionVector().contains(b.deviceId()));
+        QCOMPARE(businessSnapshot(a, &error), businessSnapshot(b, &error));
+
+        const auto baselineA = V9Baseline::capture(sa, &error);
+        const auto baselineB = V9Baseline::capture(sb, &error);
+        QVERIFY2(baselineA.has_value(), qPrintable(error));
+        QVERIFY2(baselineB.has_value(), qPrintable(error));
+        QCOMPARE(baselineA->schemaVersion, 8);
+        QCOMPARE(baselineB->schemaVersion, 8);
+        QCOMPARE(baselineA->syncFormat, 2);
+        QCOMPARE(baselineB->syncFormat, 2);
+        QCOMPARE(baselineA->dataDigest, baselineB->dataDigest);
+        QCOMPARE(baselineA->value.dataHash, baselineB->value.dataHash);
+        QCOMPARE(baselineA->value.versionVectorHash, baselineB->value.versionVectorHash);
+    }
+
     void v9BaselineRejectsInvalidProofAndStates()
     {
         QString error;
@@ -4407,6 +4478,72 @@ private slots:
         QCOMPARE(businessSnapshot(restored, &error), fixture->oldBusiness);
     }
 
+    void v9RecoveryActiveWithNewDataSucceedsButRollbackRefused()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recover-active-data"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover-active-data-dir"_s);
+        options.baseline.groupId = u"group-recover-active-data"_s;
+        options.baseline.historyId = u"history-recover-active-data"_s;
+        const auto migrated = V9Migration::migrate(db, options);
+        QVERIFY2(migrated.ok, qPrintable(migrated.error));
+        db.close();
+
+        // An unchanged active V9 state is a normal successful restart.
+        const auto unchanged = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(unchanged.ok, qPrintable(unchanged.error));
+        QVERIFY(!unchanged.newDataSinceMigration);
+
+        Database v9;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, live, true, &error), qPrintable(error));
+        Store store(&v9);
+        const QString fresh = store.create(u"student"_s, { { u"surname"_s, u"NEU_BEIM_NEUSTART"_s } });
+        QVERIFY(!fresh.isEmpty());
+        const auto current = V9Migration::fingerprint(v9, &error);
+        QVERIFY2(current.has_value(), qPrintable(error));
+        const V9HistoryContextProvider::Result context = V9HistoryContextProvider::read(v9);
+        QVERIFY2(context.loaded, qPrintable(context.error));
+        QCOMPARE(context.context.state, V9HistoryGate::State::V9Active);
+        v9.close();
+
+        // New user data is healthy. Recovery reports it but still succeeds and
+        // keeps the original journal fingerprint untouched.
+        const auto changed = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(changed.ok, qPrintable(changed.error));
+        QVERIFY(changed.newDataSinceMigration);
+        Database check;
+        QVERIFY2(DatabaseTestAccess::openV9(check, live, true, &error), qPrintable(error));
+        Store checkStore(&check);
+        QCOMPARE(checkStore.select(u"student"_s, u"surname = ?"_s,
+                                   { u"NEU_BEIM_NEUSTART"_s }).size(), 1);
+        check.close();
+
+        // New data must still block a rollback to the old V8 archive.
+        const auto refused = V9Migration::rollback(live, options.dataDirectory, *current, &error);
+        QCOMPARE(refused.reason, V9Migration::Reason::NewDataPresent);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+
+        // A damaged context remains a hard recovery failure and keeps the data.
+        Database damaged;
+        QVERIFY2(DatabaseTestAccess::openV9(damaged, live, true, &error), qPrintable(error));
+        QVERIFY(damaged.setMeta(V9HistoryContextProvider::StateKey, u"conflict"_s));
+        damaged.close();
+        const auto rejected = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!rejected.ok);
+        QCOMPARE(rejected.reason, V9Migration::Reason::RecoveryUnsafe);
+        Database preserved;
+        QVERIFY2(DatabaseTestAccess::openV9(preserved, live, true, &error), qPrintable(error));
+        Store preservedStore(&preserved);
+        QCOMPARE(preservedStore.select(u"student"_s, u"surname = ?"_s,
+                                       { u"NEU_BEIM_NEUSTART"_s }).size(), 1);
+    }
+
     void v9RecoveryInterruptedSwapPreservesBackupAndRestoreCopy()
     {
         QString error;
@@ -4432,16 +4569,15 @@ private slots:
         const QByteArray key = V9Migration::loadArchiveKey(options.dataDirectory, &error);
         QCOMPARE(key.size(), V9Migration::KeySize);
 
-        // A verified copy that recovery should reuse instead of deleting it.
+        // An unmodified copy that provably belongs to the archive and may be reused.
         const QString restorePath = QDir(fixture->dir).filePath(u"v9-restore-preserved.db"_s);
         const auto restored = V8MigrationArchive::restore(failed.archivePath, key, restorePath);
         QVERIFY2(restored.ok && restored.restoreVerified, qPrintable(restored.error));
-        {
-            Database restoreCopy;
-            QVERIFY2(restoreCopy.open(restorePath, &error), qPrintable(error));
-            QCOMPARE(restoreCopy.deviceId(), oldDevice);
-            QVERIFY(restoreCopy.setMeta(u"test/restore_marker"_s, u"kept"_s));
-        }
+        const auto archiveProof = V8MigrationArchive::verify(failed.archivePath, key);
+        QVERIFY2(archiveProof.ok && archiveProof.archiveVerified, qPrintable(archiveProof.error));
+        const QByteArray restoreBytes = contents(restorePath);
+        QVERIFY(V8MigrationArchive::matchesSnapshot(restorePath, archiveProof.header, &error));
+        QCOMPARE(contents(restorePath), restoreBytes);
 
         // Simulate the crash after the live V9 file was moved aside.
         const QString backup = QDir(fixture->dir).filePath(u"v9-before-rollback-crash.db"_s);
@@ -4475,10 +4611,221 @@ private slots:
             Database check;
             QVERIFY2(check.open(live, &error), qPrintable(error));
             QCOMPARE(check.deviceId(), oldDevice);
-            QCOMPARE(check.meta(u"test/restore_marker"_s), u"kept"_s);
+            QCOMPARE(businessSnapshot(check, &error), fixture->oldBusiness);
         }
+        // Reuse means the existing copy was moved to the live path, not left behind
+        // while a second archive restore was created next to it.
+        QVERIFY(!QFileInfo::exists(restorePath));
         QVERIFY(QFileInfo::exists(backup));
         QCOMPARE(Database::schemaVersionOf(backup), 9);
+    }
+
+    void v9RecoveryRejectsRestoreCopyWithWrongContent()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recover-wrong-restore"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover-wrong-restore-data"_s);
+        options.baseline.groupId = u"group-recover-wrong-restore"_s;
+        options.baseline.historyId = u"history-recover-wrong-restore"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        const QByteArray key = V9Migration::loadArchiveKey(options.dataDirectory, &error);
+        QCOMPARE(key.size(), V9Migration::KeySize);
+        const auto archiveProof = V8MigrationArchive::verify(failed.archivePath, key);
+        QVERIFY2(archiveProof.ok && archiveProof.archiveVerified, qPrintable(archiveProof.error));
+
+        // Same schema and device id, but different business content.
+        const QString wrongRestore = QDir(fixture->dir).filePath(u"wrong-restore.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, wrongRestore, &error), qPrintable(error));
+        {
+            Database wrongDb;
+            QVERIFY2(wrongDb.open(wrongRestore, &error), qPrintable(error));
+            QCOMPARE(wrongDb.deviceId(), fixture->oldDevice);
+            Store wrongStore(&wrongDb);
+            QVERIFY(!wrongStore.create(u"student"_s, {
+                { u"surname"_s, u"FALSCHE_RESTORE_KOPIE"_s },
+                { u"forename"_s, u"Falsch"_s },
+            }).isEmpty());
+        }
+        QVERIFY(!V8MigrationArchive::matchesSnapshot(wrongRestore, archiveProof.header));
+        const QByteArray wrongBytes = contents(wrongRestore);
+
+        // Simulate an interrupted swap whose journal points at that wrong copy.
+        const QString backup = QDir(fixture->dir).filePath(u"v9-before-wrong-restore.db"_s);
+        QVERIFY(QFile::rename(live, backup));
+        for (const QString &suffix : { u"-wal"_s, u"-shm"_s, u"-journal"_s }) {
+            if (QFileInfo::exists(live + suffix))
+                QVERIFY(QFile::rename(live + suffix, backup + suffix));
+        }
+        const QString journalFile = V9Migration::journalPath(options.dataDirectory);
+        QFile journalInput(journalFile);
+        QVERIFY(journalInput.open(QIODevice::ReadOnly));
+        QJsonDocument document = QJsonDocument::fromJson(journalInput.readAll());
+        journalInput.close();
+        QJsonObject object = document.object();
+        object.insert(u"stage"_s, u"rolling_back"_s);
+        object.insert(u"restore"_s, wrongRestore);
+        object.insert(u"replaced"_s, backup);
+        QSaveFile journalOutput(journalFile);
+        QVERIFY(journalOutput.open(QIODevice::WriteOnly));
+        const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+        QCOMPARE(journalOutput.write(data), data.size());
+        QVERIFY(journalOutput.commit());
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+        Database check;
+        QVERIFY2(check.open(live, &error), qPrintable(error));
+        QCOMPARE(check.deviceId(), fixture->oldDevice);
+        QCOMPARE(businessSnapshot(check, &error), fixture->oldBusiness);
+        Store checkStore(&check);
+        QCOMPARE(checkStore.select(u"student"_s, u"surname = ?"_s,
+                                   { u"FALSCHE_RESTORE_KOPIE"_s }).size(), 0);
+        // The rejected file is neither deleted nor overwritten.
+        QVERIFY(QFileInfo::exists(wrongRestore));
+        QCOMPARE(contents(wrongRestore), wrongBytes);
+        QVERIFY(QFileInfo::exists(backup));
+        QCOMPARE(Database::schemaVersionOf(backup), 9);
+    }
+
+    void v9RecoveryRejectsRestoreCopyWithSidecar()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recover-restore-sidecar"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover-restore-sidecar-data"_s);
+        options.baseline.groupId = u"group-recover-restore-sidecar"_s;
+        options.baseline.historyId = u"history-recover-restore-sidecar"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        const QByteArray key = V9Migration::loadArchiveKey(options.dataDirectory, &error);
+        QCOMPARE(key.size(), V9Migration::KeySize);
+        const QString restorePath = QDir(fixture->dir).filePath(u"restore-with-sidecar.db"_s);
+        const auto restored = V8MigrationArchive::restore(failed.archivePath, key, restorePath);
+        QVERIFY2(restored.ok && restored.restoreVerified, qPrintable(restored.error));
+        const QString sidecar = restorePath + u"-wal"_s;
+        QVERIFY(!QFileInfo::exists(sidecar));
+        QFile sidecarFile(sidecar);
+        QVERIFY(sidecarFile.open(QIODevice::WriteOnly));
+        QCOMPARE(sidecarFile.write("SIDECAR_SENTINEL"), qint64(16));
+        sidecarFile.close();
+        const QByteArray restoreBytes = contents(restorePath);
+        const QByteArray sidecarBytes = contents(sidecar);
+
+        const QString backup = QDir(fixture->dir).filePath(u"v9-before-sidecar-restore.db"_s);
+        QVERIFY(QFile::rename(live, backup));
+        for (const QString &suffix : { u"-wal"_s, u"-shm"_s, u"-journal"_s }) {
+            if (QFileInfo::exists(live + suffix))
+                QVERIFY(QFile::rename(live + suffix, backup + suffix));
+        }
+        const QString journalFile = V9Migration::journalPath(options.dataDirectory);
+        QFile journalInput(journalFile);
+        QVERIFY(journalInput.open(QIODevice::ReadOnly));
+        QJsonDocument document = QJsonDocument::fromJson(journalInput.readAll());
+        journalInput.close();
+        QJsonObject object = document.object();
+        object.insert(u"stage"_s, u"rolling_back"_s);
+        object.insert(u"restore"_s, restorePath);
+        object.insert(u"replaced"_s, backup);
+        QSaveFile journalOutput(journalFile);
+        QVERIFY(journalOutput.open(QIODevice::WriteOnly));
+        const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+        QCOMPARE(journalOutput.write(data), data.size());
+        QVERIFY(journalOutput.commit());
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+        Database check;
+        QVERIFY2(check.open(live, &error), qPrintable(error));
+        QCOMPARE(businessSnapshot(check, &error), fixture->oldBusiness);
+        QVERIFY(QFileInfo::exists(restorePath));
+        QCOMPARE(contents(restorePath), restoreBytes);
+        QVERIFY(QFileInfo::exists(sidecar));
+        QCOMPARE(contents(sidecar), sidecarBytes);
+        QVERIFY(QFileInfo::exists(backup));
+        QCOMPARE(Database::schemaVersionOf(backup), 9);
+    }
+
+    void v9RecoveryWithoutArchiveKeepsRestoreAndBackup()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recover-no-archive"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover-no-archive-data"_s);
+        options.baseline.groupId = u"group-recover-no-archive"_s;
+        options.baseline.historyId = u"history-recover-no-archive"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        const QByteArray key = V9Migration::loadArchiveKey(options.dataDirectory, &error);
+        QCOMPARE(key.size(), V9Migration::KeySize);
+        const QString restorePath = QDir(fixture->dir).filePath(u"restore-without-archive.db"_s);
+        const auto restored = V8MigrationArchive::restore(failed.archivePath, key, restorePath);
+        QVERIFY2(restored.ok && restored.restoreVerified, qPrintable(restored.error));
+        const auto archiveProof = V8MigrationArchive::verify(failed.archivePath, key);
+        QVERIFY2(archiveProof.ok, qPrintable(archiveProof.error));
+        QVERIFY(V8MigrationArchive::matchesSnapshot(restorePath, archiveProof.header, &error));
+        const QByteArray restoreBytes = contents(restorePath);
+
+        // Keep every file but remove the archive proof from its journal path.
+        const QString movedArchive = failed.archivePath + u".preserved"_s;
+        QVERIFY(QFile::rename(failed.archivePath, movedArchive));
+        const QString backup = QDir(fixture->dir).filePath(u"v9-before-no-archive.db"_s);
+        QVERIFY(QFile::rename(live, backup));
+        for (const QString &suffix : { u"-wal"_s, u"-shm"_s, u"-journal"_s }) {
+            if (QFileInfo::exists(live + suffix))
+                QVERIFY(QFile::rename(live + suffix, backup + suffix));
+        }
+        const QString journalFile = V9Migration::journalPath(options.dataDirectory);
+        QFile journalInput(journalFile);
+        QVERIFY(journalInput.open(QIODevice::ReadOnly));
+        QJsonDocument document = QJsonDocument::fromJson(journalInput.readAll());
+        journalInput.close();
+        QJsonObject object = document.object();
+        object.insert(u"stage"_s, u"rolling_back"_s);
+        object.insert(u"restore"_s, restorePath);
+        object.insert(u"replaced"_s, backup);
+        QSaveFile journalOutput(journalFile);
+        QVERIFY(journalOutput.open(QIODevice::WriteOnly));
+        const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+        QCOMPARE(journalOutput.write(data), data.size());
+        QVERIFY(journalOutput.commit());
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!recovered.ok);
+        QCOMPARE(recovered.reason, V9Migration::Reason::ArchiveUnavailable);
+        QVERIFY(!QFileInfo::exists(live));
+        QVERIFY(QFileInfo::exists(restorePath));
+        QCOMPARE(contents(restorePath), restoreBytes);
+        QVERIFY(QFileInfo::exists(backup));
+        QCOMPARE(Database::schemaVersionOf(backup), 9);
+        QVERIFY(QFileInfo::exists(movedArchive));
     }
 
     void v9RecoveryDoesNotOverwriteUnknownRestoreFile()

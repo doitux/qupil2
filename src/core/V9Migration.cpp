@@ -322,32 +322,34 @@ bool validateJournalPaths(const Journal &journal, const QString &livePath, const
     return true;
 }
 
-bool archiveVerified(const QString &archivePath, const QByteArray &key, QString *error)
+struct ArchiveProof
 {
-    if (archivePath.isEmpty() || !QFileInfo::exists(archivePath)) {
-        if (error)
-            *error = u"the V8 archive is missing"_s;
-        return false;
-    }
-    const V8MigrationArchive::Result proof = V8MigrationArchive::verify(archivePath, key);
-    if (!proof.ok || !proof.archiveVerified) {
-        if (error)
-            *error = proof.error.isEmpty() ? u"the V8 archive is damaged"_s : proof.error;
-        return false;
-    }
-    return true;
-}
+    bool ok = false;
+    V8MigrationArchive::Header header;
+    QString error;
+};
 
-bool restoreFileUsable(const QString &path, const QString &oldDevice)
+ArchiveProof verifyArchive(const QString &archivePath, const QByteArray &key,
+                           const QString &oldDevice)
 {
-    if (path.isEmpty() || !QFileInfo::exists(path) || QFileInfo(path).size() == 0)
-        return false;
-    Database db;
-    if (!db.open(path))
-        return false;
-    const bool usable = db.schemaVersion() == 8 && db.deviceId() == oldDevice;
-    db.close();
-    return usable;
+    ArchiveProof proof;
+    if (archivePath.isEmpty() || !QFileInfo::exists(archivePath)) {
+        proof.error = u"the V8 archive is missing"_s;
+        return proof;
+    }
+    const V8MigrationArchive::Result result = V8MigrationArchive::verify(archivePath, key);
+    if (!result.ok || !result.archiveVerified) {
+        proof.error = result.error.isEmpty() ? u"the V8 archive is damaged"_s : result.error;
+        return proof;
+    }
+    if (result.header.schemaVersion != 8 || result.header.syncFormat != 2
+        || result.header.deviceId != oldDevice || result.header.sha256.size() != 32) {
+        proof.error = u"the V8 archive does not belong to the expected device and schema"_s;
+        return proof;
+    }
+    proof.ok = true;
+    proof.header = result.header;
+    return proof;
 }
 
 LiveState inspectLive(const QString &livePath, const QString &oldDevice)
@@ -535,16 +537,34 @@ V9Migration::Result finishAsV8(const Journal &journal, const QString &journalFil
     return successFromJournal(journal, journalFile);
 }
 
+bool restoreCopyMatchesArchive(const QString &path, const V8MigrationArchive::Header &header)
+{
+    // A stray SQLite sidecar could change the logical content after moving the
+    // main file into place. Only an untouched archive snapshot is accepted.
+    return !hasSidecars(path) && V8MigrationArchive::matchesSnapshot(path, header, nullptr);
+}
+
 //! Prepares a verified V8 restore copy without replacing an existing file.
 bool prepareRestore(Journal &journal, const QByteArray &key, const QString &journalFile,
                     QString *restorePath, bool *archiveAvailable,
+                    V8MigrationArchive::Header *archiveHeader,
                     V9Migration::Result *failureResult)
 {
     QString error;
+    const ArchiveProof proof = verifyArchive(journal.archivePath, key, journal.oldDeviceId);
+    if (!proof.ok) {
+        *failureResult = failure(V9Migration::Reason::ArchiveUnavailable, proof.error);
+        return false;
+    }
+    if (archiveAvailable)
+        *archiveAvailable = true;
+    if (archiveHeader)
+        *archiveHeader = proof.header;
+
     QString target = journal.restorePath;
-    bool targetExists = !target.isEmpty() && QFileInfo::exists(target);
-    bool targetUsable = targetExists && restoreFileUsable(target, journal.oldDeviceId);
-    if (!targetUsable && (target.isEmpty() || targetExists)) {
+    const bool targetExists = !target.isEmpty() && QFileInfo::exists(target);
+    const bool targetMatches = targetExists && restoreCopyMatchesArchive(target, proof.header);
+    if (!targetMatches && (target.isEmpty() || targetExists)) {
         target = uniquePath(QFileInfo(journal.livePath).absolutePath(), u"v9-restore"_s);
         if (target.isEmpty()) {
             *failureResult = failure(V9Migration::Reason::RestoreInvalid,
@@ -552,16 +572,7 @@ bool prepareRestore(Journal &journal, const QByteArray &key, const QString &jour
             return false;
         }
     }
-
-    const bool archiveOk = archiveVerified(journal.archivePath, key, nullptr);
-    if (archiveAvailable)
-        *archiveAvailable = archiveOk;
-    if (!targetUsable) {
-        if (!archiveOk) {
-            *failureResult = failure(V9Migration::Reason::ArchiveUnavailable,
-                                     u"the V8 archive is unavailable and no usable restore copy exists"_s);
-            return false;
-        }
+    if (!targetMatches) {
         // Bind the target before writing it so a crash can reuse the same path.
         journal.restorePath = target;
         if (!writeJournal(journalFile, journal, &error)) {
@@ -570,10 +581,14 @@ bool prepareRestore(Journal &journal, const QByteArray &key, const QString &jour
         }
         const V8MigrationArchive::Result restored =
             V8MigrationArchive::restore(journal.archivePath, key, target);
-        if (!restored.ok || !restored.restoreVerified) {
+        if (!restored.ok || !restored.restoreVerified
+            || !restoreCopyMatchesArchive(target, proof.header)) {
             *failureResult = failure(V9Migration::Reason::RestoreInvalid,
-                                     restored.error.isEmpty() ? u"the V8 archive could not be restored"_s
-                                                              : restored.error);
+                                     restored.error.isEmpty()
+                                         ? (error.isEmpty()
+                                                ? u"the V8 archive could not be restored"_s
+                                                : error)
+                                         : restored.error);
             return false;
         }
     }
@@ -588,14 +603,18 @@ bool prepareRestore(Journal &journal, const QByteArray &key, const QString &jour
 
 //! Installs \a restorePath at the live path without losing an existing database.
 V9Migration::Result exchangeLive(Journal &journal, const QString &restorePath,
+                                 const V8MigrationArchive::Header &archiveHeader,
                                  const QString &journalFile, bool requireMissingLive,
                                  bool removeJournal, QString *error)
 {
     const QString live = journal.livePath;
     const QString liveDir = QFileInfo(live).absolutePath();
-    if (!restoreFileUsable(restorePath, journal.oldDeviceId))
+    if (hasSidecars(restorePath)
+        || !V8MigrationArchive::matchesSnapshot(restorePath, archiveHeader, error))
         return failure(V9Migration::Reason::RestoreInvalid,
-                       u"the restore copy is not a valid V8 database"_s);
+                       error && !error->isEmpty()
+                           ? *error
+                           : u"the restore copy does not belong to the V8 archive"_s);
     if (requireMissingLive && QFileInfo::exists(live))
         return failure(V9Migration::Reason::RecoveryUnsafe,
                        u"the live database reappeared while no fingerprint authorized replacing it"_s);
@@ -738,12 +757,14 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
 
     QString restorePath;
     bool archiveAvailable = false;
+    V8MigrationArchive::Header archiveHeader;
     V9Migration::Result preparedFailure;
-    if (!prepareRestore(journal, key, journalFile, &restorePath, &archiveAvailable, &preparedFailure))
+    if (!prepareRestore(journal, key, journalFile, &restorePath, &archiveAvailable,
+                        &archiveHeader, &preparedFailure))
         return preparedFailure;
     const bool requireMissing = live.kind == LiveKind::Missing;
     V9Migration::Result result =
-        exchangeLive(journal, restorePath, journalFile, requireMissing, true, &error);
+        exchangeLive(journal, restorePath, archiveHeader, journalFile, requireMissing, true, &error);
     if (result.ok)
         result.archiveAvailable = archiveAvailable;
     return result;
@@ -1201,19 +1222,24 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
                            u"the active V9 context is damaged or belongs to another state"_s);
         }
         const auto current = fingerprint(db, &openError);
-        if (!current || journal->postFingerprint.isEmpty()
-            || *current != journal->postFingerprint) {
+        if (!current || journal->postFingerprint.isEmpty()) {
             db.close();
-            return failure(Reason::NewDataPresent,
-                           u"the active V9 database changed; the archive was not applied"_s);
+            return failure(Reason::RecoveryUnsafe,
+                           u"the active V9 database has no valid post-migration fingerprint"_s);
         }
+        // A healthy active context with a valid fingerprint is usable. New
+        // user data changes the fingerprint but is not a migration failure.
+        // The journal keeps the original value, so rollback() still refuses.
+        const bool sameAsMigration = *current == journal->postFingerprint;
         if (!clearMigrationCoordinator(db, *journal, &openError)) {
             db.close();
             return failure(Reason::RecoveryUnsafe, openError);
         }
         clearMarker(db, *journal, nullptr);
         db.close();
-        return successFromJournal(*journal, journalFile);
+        Result result = successFromJournal(*journal, journalFile);
+        result.newDataSinceMigration = !sameAsMigration;
+        return result;
     }
 
     if (journal->stage == Stage::V9Schema || journal->stage == Stage::Prepared) {

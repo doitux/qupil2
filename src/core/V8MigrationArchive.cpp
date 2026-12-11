@@ -910,6 +910,37 @@ V8MigrationArchive::Result V8MigrationArchive::verify(const QString &archivePath
     return result;
 }
 
+bool V8MigrationArchive::matchesSnapshot(const QString &path, const Header &header, QString *error)
+{
+    if (path.isEmpty() || header.sha256.size() != 32 || header.originalLength == 0) {
+        if (error)
+            *error = u"The restore copy or archive header is incomplete."_s;
+        return false;
+    }
+    const QFileInfo info(path);
+    if (!info.exists() || !info.isFile() || info.isSymLink()
+        || quint64(info.size()) != header.originalLength) {
+        if (error)
+            *error = u"The restore copy is missing, not a regular file or has the wrong length."_s;
+        return false;
+    }
+    QByteArray sha256;
+    quint64 size = 0;
+    QString hashError;
+    Reason reason = Reason::None;
+    if (!hashFile(path, &sha256, &size, &hashError, &reason)) {
+        if (error)
+            *error = hashError;
+        return false;
+    }
+    if (size != header.originalLength || sha256 != header.sha256) {
+        if (error)
+            *error = u"The restore copy does not match the archived snapshot hash."_s;
+        return false;
+    }
+    return true;
+}
+
 V8MigrationArchive::Result V8MigrationArchive::restore(const QString &archivePath, const QByteArray &key,
                                                        const QString &targetPath)
 {

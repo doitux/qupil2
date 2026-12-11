@@ -132,6 +132,14 @@ public:
     //! Independently reads and authenticates the complete archive.
     static Result verify(const QString &archivePath, const QByteArray &key);
 
+    /*!
+        Read-only check that \a path is byte-identical to the SQLite snapshot
+        described by \a header (length and SHA-256). The file is not opened as
+        a database and is not modified.
+    */
+    static bool matchesSnapshot(const QString &path, const Header &header,
+                                QString *error = nullptr);
+
     //! Restores into a new file and verifies the SQLite database read-only.
     static Result restore(const QString &archivePath, const QByteArray &key,
                           const QString &targetPath);

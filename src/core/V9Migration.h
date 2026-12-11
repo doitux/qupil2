@@ -121,6 +121,10 @@ public:
         QByteArray schemaFingerprint;
         bool archiveAvailable = false;
         QString replacedPath;
+        //! recover() only: the active V9 database is healthy but contains data
+        //! beyond the original post-migration fingerprint. Recovery succeeds;
+        //! rollback remains refused because the journal keeps the original hash.
+        bool newDataSinceMigration = false;
     };
 
     static Result migrate(Database &db, const Options &options);
