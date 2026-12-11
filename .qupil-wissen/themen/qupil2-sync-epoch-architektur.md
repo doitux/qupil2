@@ -1,11 +1,13 @@
 # Qupil 2 – Verbindliche Synchronisierungsarchitektur: additiv, Feature-Gates, Epochs
 
-Stand: 11.12.2026, Branch `feature/entwicklung` bei `3c159ea`; M1-Grundlage auf
-`feature/m1-epoch-foundation`.
-Status: **Architekturentscheidung beschlossen; M1-Grundlage implementiert und
-synthetisch geprüft, aber nicht produktiv aktiviert.**
-Produktive V9-Aktivierung: **weiterhin gesperrt.** Details:
-[M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md).
+Stand: 11.12.2026, `feature/entwicklung` nach Fast-Forward auf `af4c90b`
+(plus Dokumentationscommit dieser Integration).
+Status: **Architekturentscheidung beschlossen; M1 als geschütztes technisches
+Fundament integriert. Der vollständige produktive Epoch-Wechsel ist nicht
+abgenommen.**
+Produktive V9-Aktivierung und Epoch-Aktivierung: **weiterhin gesperrt.**
+Verbindliche offene Abnahmekriterien A–D:
+[M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md), Abschnitt 5.
 
 ## 1. Entscheidung
 
@@ -107,8 +109,9 @@ Ein gemeinsamer Koordinator ersetzt die bisher unabhängigen Zeitgeber und Worke
 
 ## 7. Noch zu entwickeln
 
-M1 hat die erste Gruppe umgesetzt (Details in
-[M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md)); die
+M1 ist als geschütztes Fundament integriert (Details und offene
+Abnahmekriterien A–D in
+[M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md)). Die
 folgenden Punkte bleiben offen:
 
 - Produktive App-Anbindung der Geräteidentität, Bootstrap der erwarteten
@@ -152,13 +155,30 @@ folgenden Punkte bleiben offen:
 - `V9OldDeviceBoundary`, `V9BaselineInitializer`, `V9SyncWorker`/Format 3/Cutover bleiben als geschützte Test-/Zukunftsbausteine erhalten. Sie sind **kein** produktiver Aktivierungsweg.
 - Nach dem präzisierten Schutzmodell ist der Widerruf aller alten Nextcloud-App-Passwörter **kein allgemeiner Produktblocker** mehr; er bleibt eine optionale Strong-Mode-Maßnahme für den Pilotbetrieb oder besondere Sicherheitsanforderungen. Das ist eine ausdrückliche Sicherheitsentscheidung, keine stille Lockerung.
 
+### 8.1 Verbindliche offene Abnahmekriterien
+
+Die Integration von M1 erledigt ausdrücklich **nicht**:
+
+- **A:** Claim erst nach dauerhafter lokaler Zusage veröffentlichen; Crash- und
+  Wiederanlauftests (M3, ggf. Core-Anpassung in M2).
+- **B:** Automatischer Fortschritt bei veralteter Baseline und zeitversetzter
+  Synchronisierung ohne dauerhafte Sackgasse; sichere Blockade nur bei echten
+  Widersprüchen (M2/M3).
+- **C:** Quarantänekonflikt auch bei fehlgeschlagenem `append()` dauerhaft
+  sichern; nach Neustart Grund, Quell-Epoch und beide Fassungen (M3).
+- **D:** Mehrere aktive Zertifikate derselben Epoch vergleichen; unterschiedliche
+  gültige Zertifikate sind Konflikt, kein stilles Akzeptieren (M3).
+
+Details und Abnahmekriterien: [M1: Epoch- und Capability-Fundament](qupil2-m1-epoch-fundament.md).
+
 ## 9. Verbindliche nächste Meilensteine
 
 1. **M1 – Epoch-/Capability-Fundament:** Geräteschlüssel, signierte
    Aktivierungsdateien, Capability-Felder in Nextcloud und WLAN,
    fail-closed-Aktivierungsregel, gemeinsamer Sync-Koordinator, angepasster
-   `LegacySyncGuard`, Mixed-Version-Tests. **Als geschützte Grundlage
-   implementiert und synthetisch geprüft; App-Anbindung/Bootstrap offen.**
+   `LegacySyncGuard`, Mixed-Version-Tests. **Als geschütztes Fundament in
+   `feature/entwicklung` integriert (`af4c90b`); produktiver Epoch-Wechsel
+   nicht abgenommen; A–D offen.**
 2. **M2 – Additive V9-Integration und automatische Migration:** V9-Felder in `addedFields()`/`catch_up`, produktiver Migrationspfad mit Sicherung/Rollback, Archivpaar-Revision/Hash, Tests mit altem Client + neuem Client.
 3. **M3 – Feature-Gates und Spätgeräte:** UI-Zustände, Geräteübersicht, Wartezustände, Quarantäne/Import später Altänderungen, keine stillen Merges.
 4. **M4 – V9/V10/V11-Aktivierung und Produktionsreife:** V9-Archivfelder, Karten/Stunden, Aufgabenblock hinter Gate; keine sichtbare Freigabe ohne die offenen Nachweise; Gerätetests und unabhängige Prüfung.

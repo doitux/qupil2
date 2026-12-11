@@ -1,13 +1,16 @@
 # Qupil 2 – M1: Epoch- und Capability-Fundament
 
-Stand: 11.12.2026. Arbeitsbranch `feature/m1-epoch-foundation`, Basis
-`feature/entwicklung` bei `3c159ea`.
+Stand: 11.12.2026. **M1 ist als geschütztes technisches Fundament in
+`feature/entwicklung` integriert** (Fast-Forward auf `af4c90b`, anschließender
+Dokumentationscommit). Der frühere Prüfbranch `feature/m1-epoch-foundation`
+bleibt erhalten.
 
-Status: **M1-Grundlage einschließlich Korrekturrunde implementiert und
-synthetisch geprüft; nicht produktiv aktiviert.** `Schema::Version` bleibt 8,
-die produktive V9-Migration bleibt gesperrt, `Qupil-Sync2` bleibt aus. Es gibt
+Status: **M1 integriert: geschütztes technisches Fundament. Nicht abgenommen:
+der vollständige produktive Epoch-Wechsel.** `Schema::Version` bleibt 8, die
+produktive V9-Migration bleibt gesperrt, `Qupil-Sync2` bleibt aus. Es gibt
 keinen Produktpfad, der einen Epoch aktiviert oder echte Nutzerdaten in einen
-neuen Strom schreibt.
+neuen Strom schreibt. Die vier verbindlichen offenen Abnahmekriterien A–D in
+Abschnitt 5 dürfen nicht als durch die M1-Integration erledigt gelten.
 
 ## 1. Was M1 bereitstellt
 
@@ -216,11 +219,75 @@ Nicht ausgeführt: vollständige UI-Test-Suite (kein UI-Verhalten geändert),
 Android/iOS-Builds und echte Geräte-/Nextcloud-Schreibtests. Die
 Aktivierungsdateien wurden nur über den simulierten `RemoteFolder` geschrieben.
 
-## 5. Bewusste Grenzen / offene Nachweise
+## 5. Verbindliche offene Abnahmekriterien A–D
 
-- **Keine produktive Aktivierung.** Es gibt noch keinen App-Pfad, der
-  `EpochIdentity::loadOrCreate`, `EpochRepository` oder `EpochActivation`
-  aufruft. Die Funktion ist für echte Nutzerdaten nicht erreichbar.
+Diese Punkte sind **nicht durch die M1-Integration abgenommen**. Sie sind
+verbindliche Anforderungen für die folgenden Meilensteine und dürfen weder als
+Hinweis noch als bereits erledigt behandelt werden.
+
+### A – Zusage vor Veröffentlichung dauerhaft speichern
+
+- **Stand:** `EpochActivation::claimDocument()` erzeugt ein signiertes,
+  veröffentlichbares Dokument; das Speichern des lokalen Zustands erfolgt
+  separat.
+- **Anforderung:** Ein Claim darf die App beziehungsweise den lokalen
+  geschützten Ablauf erst verlassen, nachdem die zugehörige einmalige Zusage
+  nachweislich dauerhaft gespeichert wurde. Ein Absturz zwischen Erzeugung,
+  Speicherung und Veröffentlichung darf niemals dazu führen, dass dasselbe
+  Gerät später einen widersprüchlichen Claim für dieselbe Übergangsrunde
+  erzeugt.
+- **Zuordnung:** Technische Voraussetzung der späteren Aktivierungsanbindung in
+  M3; eine Anpassung der Core-Schnittstelle kann in M2 erfolgen.
+- **Abnahme:** Gezielte Crash-/Wiederanlauftests vor und nach Persistenz
+  beziehungsweise Veröffentlichung.
+
+### B – Automatischer Fortschritt bei veralteter Baseline
+
+- **Stand:** Ein Gerät darf nur einen Vorschlag pro Epoch veröffentlichen. Das
+  verhindert widersprüchliche Zusagen, könnte aber blockieren, wenn der
+  Vorschlag auf einem später veralteten Datenstand erzeugt wurde.
+- **Anforderung:** Ein normaler App-Updatevorgang muss trotz zeitversetzter
+  Synchronisierung, Offline-Geräten und zunächst unterschiedlichen Datenständen
+  sicher fortschreiten können. Ein zu früh erzeugter Vorschlag darf keine
+  dauerhafte Sackgasse erzeugen, die nur durch Datenbankeingriffe,
+  Passwortrotation, Sync-Reset oder koordinierte technische Bedienung mehrerer
+  Geräte auflösbar ist.
+- **Zuordnung:** M2 schafft mit kanonischer Baseline und Abgleich vor dem
+  Epoch-Wechsel die technische Grundlage; M3 vervollständigt den automatischen
+  Ablauf mit Gerätebeteiligung.
+- **Abnahme:** Tests für sichere Blockaden bei echten Widersprüchen **und**
+  erfolgreiche gewöhnliche Update-/Wiederholungsabläufe.
+
+### C – Quarantänekonflikte auch bei fehlgeschlagenem Import sichern
+
+- **Stand:** Die Quarantäne kann Konflikte einschließlich beider
+  Änderungsfassungen darstellen und serialisieren.
+- **Anforderung:** Die spätere Produktanbindung muss den erkannten Konflikt auch
+  dann dauerhaft speichern, wenn `append()` einen Fehler zurückgibt. Die
+  abgelehnte Änderung darf nicht darauf angewiesen sein, später noch auf
+  Nextcloud verfügbar zu sein.
+- **Zuordnung:** M3, gemeinsam mit dem tatsächlichen Quarantäne-Import und der
+  Konfliktbehandlung.
+- **Abnahme:** Nach Neustart sind Konfliktgrund, Quell-Epoch und beide
+  betroffenen Änderungsfassungen noch vorhanden.
+
+### D – Widersprüchliche aktive Zertifikate erkennen
+
+- **Stand:** M1 prüft ein Zertifikat und die lokale Zusage; die Produktanbindung
+  zum Vergleich mehrerer sichtbar werdender Zertifikate fehlt.
+- **Anforderung:** Die spätere Produktanbindung muss mehrere sichtbar werdende
+  Zertifikate derselben Epoch vergleichen. Unterschiedliche gültig signierte
+  Zertifikate dürfen nicht stillschweigend als gleichwertig akzeptiert werden.
+- **Zuordnung:** M3, vor jeder Aktivierung.
+- **Abnahme:** Konflikttest mit unterschiedlichen Sichtständen und später
+  auftauchenden Zertifikaten.
+
+## 6. Bewusste Grenzen / offene Nachweise
+
+- **Keine produktive Aktivierung.** M1 ist integriert, aber es gibt noch keinen
+  App-Pfad, der `EpochIdentity::loadOrCreate`, `EpochRepository` oder
+  `EpochActivation` aufruft. Die Funktion ist für echte Nutzerdaten nicht
+  erreichbar. Der vollständige produktive Epoch-Wechsel ist nicht abgenommen.
 - **Ehrliche Geräte vorausgesetzt.** Ein verändertes oder byzantinisches Gerät
   kann weiterhin zwei Claims signieren. Ohne globalen Konsens/Log kann M1 einen
   solchen Signierer nicht hindern; der lokale Evaluator erkennt sichtbare
@@ -246,7 +313,7 @@ Aktivierungsdateien wurden nur über den simulierten `RemoteFolder` geschrieben.
 - **Unabhängige Codeprüfung** der Korrekturrunde steht aus. Kein Merge nach
   `main`.
 
-## 6. Verweise
+## 7. Verweise
 
 - [Verbindliche Synchronisierungsarchitektur](qupil2-sync-epoch-architektur.md)
 - [Harter V8-Sync-Riegel](qupil2-v8-sync-riegel.md)

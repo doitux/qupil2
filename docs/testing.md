@@ -32,6 +32,14 @@ commitments across a database reload, historical documents after activation,
 and the coordinator's persisted/owned critical leases. A real Nextcloud write
 is still not part of this target.
 
+M1 is integrated as a protected technical foundation in `feature/entwicklung`
+(`af4c90b` plus integration documentation). This is **not** an approval of the
+productive epoch switch. The binding open acceptance criteria A–D (claim before
+publication, progress with a stale baseline, quarantine conflicts after a
+failed append, contradictory active certificates) are recorded in
+`.qupil-wissen/themen/qupil2-m1-epoch-fundament.md`, section 5. `Schema::Version`
+remains 8; productive V9 migration and epoch activation remain locked.
+
 The `core` target also covers the protected `V8MigrationArchive`: a complete
 encrypted V8 database archive with `VACUUM INTO`, block-wise
 XChaCha20-Poly1305, exclusive archive/restore files and a read-only SQLite
