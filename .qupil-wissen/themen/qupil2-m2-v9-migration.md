@@ -308,3 +308,78 @@ Nextcloud-/WLAN-Schreibversuche und Gerätetests.
 - Die Migration verändert die aktive Sync-Origin bewusst; der alte V8-Bestand
   bleibt archiviert/geschlossen. Eine spätere Produktanbindung muss den
   Geräte-Bootstrap und die Mitgliedschaft aus M3 berücksichtigen.
+
+## 8. Recovery-Exklusivität (12.12.2026)
+
+**Status: implementiert, synthetisch geprüft, nicht produktiv aktiviert**
+(Code/Tests: `295b91d`).
+
+Das bisherige `recover()` konnte einen V9-Bestand zwischen der semantischen
+Prüfung und dem Dateiaustausch ersetzen, obwohl lokale `Store`-/Sync-Schreiber
+unabhängig vom Migrationsablauf weiterlaufen konnten. Die Prüfungen waren
+außerdem mehrere getrennte Abfragen ohne gemeinsame Transaktion. Diese Lücke
+ist geschlossen:
+
+- **Ein konsistenter Lesevorgang:** `semanticV8Digest()` und
+  `v9ExtrasAreDefault()` laufen in einer gemeinsamen
+  `BEGIN IMMEDIATE`-Transaktion. Damit sind Nutzdaten, Tombstones, Origins,
+  `change_log`, Versionvektor, Field-Clocks und V9-only-Felder aus demselben
+  SQLite-Snapshot. `PRAGMA data_version` wird auf derselben Verbindung vor und
+  nach dem Digest gelesen und ist ein zusätzlicher Indikator, kein alleiniger
+  Exklusivitätsnachweis.
+- **Prozessweite Sperre:** `V9RecoveryLock` hält eine `QLockFile`-Sperre neben
+  der Live-Datenbank (`<db>.recovery-lock`) vom ersten Journalzugriff bis nach
+  dem endgültigen Dateiaustausch. Sie gilt auch für `migrate()` und
+  `rollback()`. Eine Sperre eines beendeten lokalen Prozesses wird von
+  `QLockFile` als veraltet erkannt und nach einem Absturz wieder aufgeräumt.
+- **Schutz der eigenen Zugriffspfade:** `Database::open()` verweigert eine
+  Datenbank, deren Recovery-Sperre ein anderer Thread/Prozess hält.
+  `Database::transaction()` verweigert `Store`- und Sync-Schreibvorgänge
+  während einer fremden Recovery. Zusätzlich registriert `Database` offene
+  lokale Verbindungen und aktive Transaktionen; `recover()`/`rollback()`
+  verweigern den Start, solange eine lokale Verbindung zur Live-Datei offen ist.
+- **Finale Revalidierung:** Unmittelbar vor dem Verschieben der Live-Datei wird
+  der Nachweis erneut geprüft: bei aktiven V9-Daten über den Fingerabdruck, bei
+  unfertigen V9-Daten mit Fingerabdruck über denselben Wert und im
+  Fingerabdruck-freien Absturzfenster über den vollständigen semantischen
+  Digest. Abweichungen führen zu `NewDataPresent`; Live-Datei, Backup, Archiv
+  und Journal bleiben erhalten.
+- **Grenzen:** `QLockFile` wirkt nur gegen kooperative Qupil-Prozesse. Eine
+  fremde SQLite-Verbindung, die `Database`/`Store` umgeht, wird durch die
+  Schreibsperre während des Digests und die finale Revalidierung erkannt,
+  solange sie vor der Revalidierung committet. Das verbleibende Zeitfenster
+  zwischen letzter Revalidierung und Dateiumbenennung ist ohne plattformweit
+  erzwungene Einzelinstanz nicht vollständig ausschließbar. Die produktive
+  Anbindung muss `recover()` deshalb vor jedem `Database::open()` und vor
+  `SyncCoordinator::recover()` aufrufen und den Einzelinstanz-/Startup-Vertrag
+  sicherstellen. `Schema::Version` bleibt 8.
+
+Neue Tests in `tst_core`:
+
+- offene lokale Datenbankverbindung blockiert Recovery; nach dem Schließen
+  gelingt derselbe Lauf;
+- ein zweiter Qupil-Prozess kann die Live-Datenbank während Recovery weder
+  öffnen noch über einen normalen `Store` beschreiben;
+- ein roher SQLite-Schreibversuch während des Digests wird durch die
+  `BEGIN IMMEDIATE`-Sperre abgewiesen;
+- ein roher Schreibvorgang nach dem Digest, aber vor dem Austausch, wird durch
+  die finale Revalidierung erkannt; der V9-Bestand bleibt erhalten;
+- eine nach einem simulierten Prozessabsturz zurückbleibende Recovery-Sperre
+  wird als veraltet entfernt und der Wiederanlauf gelingt.
+
+Rot/Grün-Nachweis: Mit vorübergehend deaktivierter Verbindungsprüfung,
+deaktivierter finaler Revalidierung und `BEGIN` statt `BEGIN IMMEDIATE` waren
+die drei neuen Schutzprüfungen rot (Recovery lief trotz offener Verbindung,
+trotz rohem Schreibvorgang bzw. ließ den Schreibvorgang während des Digests zu).
+Mit der endgültigen Implementierung sind sie grün.
+
+Ergebnis am 12.12.2026:
+
+- `tst_core` 165/165
+- `tst_epoch` 36/36
+- `tst_archive` 9/9
+- gezielter CTest 11/11 in 16,18 s
+- `qupil` baut erfolgreich
+
+Nicht ausgeführt: vollständige UI-Suite, Android-/iOS-Builds, echte
+Nextcloud-/WLAN-Schreibversuche und Gerätetests.

@@ -290,7 +290,53 @@ leisten:
 - Ohne diese Nachweise bleibt der Zustand `Conflict`/`CertificateConflict` und
   blockiert jede weitere Aktivierung.
 
-## 6. Verweise
+## 6. Common-Base v2: offene Freigabeliste (12.12.2026)
+
+Die Common-Base-Richtung bleibt die bevorzugte Lösung für spätere öffentliche
+Updates. Sie ist **nicht zur Implementierung freigegeben**, solange die
+folgenden Punkte nicht ausdrücklich entschieden sind. Keine automatische
+Ableitung aus dieser Liste.
+
+- **B1 – Gemeinsame Basis verfügbar machen:** Ein signierter Snapshot-Hash
+  genügt nicht, wenn die Daten fehlen. Festlegen, wie Geräte B authentifiziert
+  erhalten oder rekonstruieren (lokaler Snapshot, verschlüsselte Übertragung,
+  gewöhnliche Offline-Rückkehr, bestehender Nextcloud-/WLAN-Vertrag). Kein
+  zweiter Nextcloud-Ordner und kein zusätzliches Benutzerpasswort als normaler
+  Weg.
+- **B2 – `historyRoot` und Kompaktierung:** Erzeugung, Signatur, Speicherung
+  und Prüfung des historischen Nachweises festlegen. Bereits kompaktierte
+  Daten dürfen nicht als vollständig rekonstruierbar gelten; eine geprüfte
+  Basis muss von einer nur behaupteten Wurzel unterscheidbar bleiben.
+- **B3 – Re-Origining und Duplikatschutz:** Eine bereits auf mehreren Geräten
+  vorhandene Änderung `(origin=A, seq=17)` darf nach dem Übergang nicht
+  unbemerkt dreimal als unabhängige V9-Änderung entstehen. Historische
+  Änderungsidentität, idempotente Zuordnung, ursprüngliche Zeit-/Kausalität,
+  Field-Clock-Tie-Breaker und die Unterscheidung selbst erzeugter von
+  empfangenen Änderungen definieren; ein bloßes Audit-Mapping genügt nicht.
+- **B4 – v1/v2-Capability-Gate:** Erforderliche Capabilities, signierte und
+  persistierte Bestätigung, Behandlung vorhandener v1-Proposals/Claims,
+  fail-closed bei Mischbetrieb und Wiederanlauf nach verzögerten Updates
+  festlegen. Keine automatische Umdeutung alter Signaturen.
+- **B5 – Dreiseitiger Merge und Tombstones:** Konkurrierende Änderungen
+  desselben Feldes, Änderung gegen Löschung, Löschung gegen Neuerstellung,
+  Erhalt historischer Werte, eindeutige Auflösung und Wiederholung nach
+  Neustart präzisieren. Zeitstempel allein beweisen keine Kausalität; ein
+  konservativer Konflikt ist keine präzise nachgewiesene Gleichzeitigkeit.
+- **B6 – Umfang und Pilotstrategie:** Kurzen, tatsächlich begrenzten globalen
+  Lock für die geschützte Pilotphase mit vollständiger Common-Base-v2 vor einer
+  öffentlichen Freigabe vergleichen. Gemessene Sperrdauern von Schätzungen
+  trennen; ein unter Fehlerbedingungen unbegrenzter Lock ist nicht garantiert
+  kurz.
+
+**Empfohlene Reihenfolge:** B4 (Gate) → B1 (Basis verfügbar) → B2
+(Historiennachweis) → B3 (Re-Origining) → B5 (Merge/Tombstones) → B6
+(Pilot-/Release-Entscheidung). Für die drei Pilotnutzer sind mindestens B1,
+B4 und ein gemessener, abbrechbarer B6-Lock erforderlich; B2/B3/B5 sind vor
+der öffentlichen Freigabe zwingend, sobald Geräte nach B offline ändern oder
+ältere Branches importiert werden. Ohne B3/B5 darf kein öffentlicher
+Common-Base-Übergang erfolgen.
+
+## 7. Verweise
 
 - UI-Konzept: `docs/m3-ui-concept.md`
 - M1: `themen/qupil2-m1-epoch-fundament.md`
