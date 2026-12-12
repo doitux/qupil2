@@ -52,7 +52,10 @@ Further recovery coverage proves that a healthy active V9 database with new
 user data restarts successfully while rollback stays refused, that an existing
 restore copy is reused only when its bytes match the authenticated archive
 snapshot, and that two independent V8 devices converge to the same canonical
-baseline through the normal FolderSync transport.
+baseline through the normal FolderSync transport. Rollback additionally
+requires a present, canonical 32-byte post-migration fingerprint in the active
+journal; missing or malformed values fail closed and are never replaced by the
+current fingerprint.
 `V9Migration` is not connected to AppController or the UI; no real user data is
 migrated. Details: `.qupil-wissen/themen/qupil2-m2-v9-migration.md`.
 

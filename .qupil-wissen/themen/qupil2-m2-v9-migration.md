@@ -1,11 +1,12 @@
 # Qupil 2 – M2: Additive V9-Integration und automatische Migration
 
-Stand: 11.12.2026, Arbeitsbranch `feature/m2-v9-migration` auf Basis von
+Stand: 12.12.2026, Arbeitsbranch `feature/m2-v9-migration` auf Basis von
 `feature/entwicklung` bei `8db672e`; Basisimplementierung `2df1884`,
 anschließende Sicherheitskorrektur auf demselben Branch (Baseline-IDs und
-Snapshot, Recovery/Rollback, Sync-Lease, Archivformat) sowie eine zweite
-gezielte Nachbesserung (Active-Recovery mit neuen Daten, archivgebundene
-Restore-Identität, unabhängiger Zwei-Geräte-Baseline-Test).
+Snapshot, Recovery/Rollback, Sync-Lease, Archivformat), eine zweite gezielte
+Nachbesserung (Active-Recovery mit neuen Daten, archivgebundene
+Restore-Identität, unabhängiger Zwei-Geräte-Baseline-Test) sowie eine
+abschließende Rollback-Härtung für den ursprünglichen Post-Fingerabdruck.
 
 Status: **M2 als geschütztes technisches Fundament implementiert und synthetisch
 geprüft; nicht produktiv aktiviert.** `Schema::Version` bleibt 8. Die
@@ -102,8 +103,14 @@ Sicherheit und Wiederanlauf:
   neuen Daten weiterhin `NewDataPresent`.
 - `rollback()` erwirbt ebenfalls eine eigene kritische Migrations-Lease und
   verlangt den erwarteten Fingerabdruck sowie den im Journal gespeicherten
-  Post-Fingerabdruck. Neue V9-Nutzerdaten führen zu `NewDataPresent`; es wird
-  nichts überschrieben.
+  Post-Fingerabdruck. Beide müssen formal gültige SHA-256-Werte (32 Byte)
+  sein. Ein fehlender, nicht kanonisch kodierter oder falsch langer
+  Journal-Fingerabdruck führt zu `JournalUnreadable`; ein fehlender oder
+  ungültiger erwarteter Fingerabdruck zu `InvalidArgument`. Der Rollback
+  verlangt aktuellen = erwarteten = ursprünglichen Fingerabdruck. Neue
+  V9-Nutzerdaten führen zu `NewDataPresent`; es wird nichts überschrieben.
+  Der ursprüngliche Post-Fingerabdruck wird bei Recovery und Rollback nie
+  aktualisiert oder durch einen aktuellen Wert ersetzt.
 - Nach einer Wiederherstellung wird der im Archiv gespeicherte
   `migrating`-Koordinatorzustand nur dann auf `Idle` gesetzt, wenn seine
   Session exakt zur Journal-Session gehört. Eine noch im selben Prozess
@@ -230,15 +237,23 @@ Korrekturrunde:
 - Zwei unabhängige V8-Geräte mit eigenen Geräte-IDs konvergieren über den
   normalen `FolderSync`-Transport und liefern anschließend dieselbe kanonische
   Baseline (Digest, Datenhash und Versionsvektor).
+- Rollback-Fingerabdruck: Nach einer Migration mit neuen V9-Daten wird der
+  `postFingerprint` im `active`-Journal kontrolliert entfernt. `recover()`
+  verweigert danach `RecoveryUnsafe`, `rollback()` mit dem aktuellen
+  Fingerabdruck `JournalUnreadable`; V9 und alle neuen Daten bleiben erhalten.
+  Auch nicht kanonisches Base64 und ein 31-Byte-Wert werden abgelehnt; ein
+  formal gültiger, aber abweichender 32-Byte-Wert führt zu `NewDataPresent`.
+  Gegen `8f7af43` war der fehlende Fingerabdruck rot: `rollback()` führte den
+  Rollback aus.
 
-Ergebnis am 11.12.2026 (Korrekturstand):
+Ergebnis am 12.12.2026 (abschließender Korrekturstand):
 
-- `tst_core` 156/156
+- `tst_core` 157/157
 - `tst_archive` 9/9
 - `tst_epoch` 25/25
 - gezielter CTest `languagemanager`, `core`, `epoch`, `cutover`,
   `webdav_cutover`, `v9_webdav`, `metronome`, `notes`, `tasks`, `archive`,
-  `qml_smoke`: 11/11 in 13,39 s
+  `qml_smoke`: 11/11 in 13,14 s
 - `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Suite, Android/iOS-Builds, echte
