@@ -312,7 +312,8 @@ Nextcloud-/WLAN-Schreibversuche und Gerätetests.
 ## 8. Recovery-Exklusivität (12.12.2026)
 
 **Status: implementiert, synthetisch geprüft, nicht produktiv aktiviert**
-(Code/Tests: `295b91d`).
+(Code/Tests: `295b91d`; plattformgerechte Testkorrektur: `949fd02` und
+Windows-Fail-closed-Nachweis).
 
 Das bisherige `recover()` konnte einen V9-Bestand zwischen der semantischen
 Prüfung und dem Dateiaustausch ersetzen, obwohl lokale `Store`-/Sync-Schreiber
@@ -349,10 +350,14 @@ ist geschlossen:
   Schreibsperre während des Digests und die finale Revalidierung erkannt,
   solange sie vor der Revalidierung committet. Das verbleibende Zeitfenster
   zwischen letzter Revalidierung und Dateiumbenennung ist ohne plattformweit
-  erzwungene Einzelinstanz nicht vollständig ausschließbar. Die produktive
-  Anbindung muss `recover()` deshalb vor jedem `Database::open()` und vor
-  `SyncCoordinator::recover()` aufrufen und den Einzelinstanz-/Startup-Vertrag
-  sicherstellen. `Schema::Version` bleibt 8.
+  erzwungene Einzelinstanz nicht vollständig ausschließbar. Auf Windows kann
+  eine bereits vor Recovery geöffnete fremde SQLite-Verbindung das Umbenennen
+  der Live-Datei blockieren; Recovery bricht dann fail-closed mit
+  `RollbackFailed` ab, Live-DB, Journal und Restore-Kopie bleiben erhalten, und
+  ein erneuter Lauf nach dem Schließen der Verbindung setzt fort. Die
+  produktive Anbindung muss `recover()` deshalb vor jedem `Database::open()`
+  und vor `SyncCoordinator::recover()` aufrufen und den
+  Einzelinstanz-/Startup-Vertrag sicherstellen. `Schema::Version` bleibt 8.
 
 Neue Tests in `tst_core`:
 

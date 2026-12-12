@@ -4744,11 +4744,21 @@ private slots:
         });
 
         const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
-        QVERIFY2(recovered.ok, qPrintable(recovered.error));
         QVERIFY(hookRan);
         QVERIFY2(storeWriteBlocked, helperTail(helper));
         QVERIFY(secondOpenBlocked);
-        stopHelper(helper);
+        if (!recovered.ok) {
+            // Windows cannot rename a database file that another process still
+            // has open. Recovery must fail closed and remain repeatable.
+            QCOMPARE(recovered.reason, V9Migration::Reason::RollbackFailed);
+            QCOMPARE(Database::schemaVersionOf(live), 9);
+            QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+            stopHelper(helper);
+            const auto retried = V9Migration::recover(live, options.dataDirectory, &error);
+            QVERIFY2(retried.ok, qPrintable(retried.error));
+        } else {
+            stopHelper(helper);
+        }
         QCOMPARE(Database::schemaVersionOf(live), 8);
     }
 
@@ -4789,10 +4799,20 @@ private slots:
         });
 
         const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
-        QVERIFY2(recovered.ok, qPrintable(recovered.error));
         QVERIFY(writeAttempted);
         QVERIFY2(rawWriteBlocked, helperTail(helper));
-        stopHelper(helper);
+        if (!recovered.ok) {
+            // Windows cannot rename a database file that another process still
+            // has open. Recovery must fail closed and remain repeatable.
+            QCOMPARE(recovered.reason, V9Migration::Reason::RollbackFailed);
+            QCOMPARE(Database::schemaVersionOf(live), 9);
+            QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+            stopHelper(helper);
+            const auto retried = V9Migration::recover(live, options.dataDirectory, &error);
+            QVERIFY2(retried.ok, qPrintable(retried.error));
+        } else {
+            stopHelper(helper);
+        }
         QCOMPARE(Database::schemaVersionOf(live), 8);
     }
 
