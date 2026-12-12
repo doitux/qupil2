@@ -31,6 +31,16 @@ public:
     bool open(const QString &path, QString *error = nullptr);
     void close();
     bool isOpen() const;
+
+    /*!
+        True while any other Database instance in this process has \a path
+        open. Recovery uses this to refuse replacing a database that a local
+        Store/sync path can still write through. \a except ignores one
+        instance (the migration's own database).
+    */
+    static bool hasOpenConnection(const QString &path, const Database *except = nullptr);
+    //! True while another open Database instance has a write transaction.
+    static bool hasActiveTransaction(const QString &path, const Database *except = nullptr);
     //! Schema version of the successfully opened database; 0 when closed
     int schemaVersion() const { return m_schemaVersion; }
 

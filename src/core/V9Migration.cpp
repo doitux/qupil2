@@ -30,6 +30,7 @@
 #include "V8MigrationArchive.h"
 #include "V9Baseline.h"
 #include "V9HistoryContextProvider.h"
+#include "V9RecoveryLock.h"
 
 using namespace Qt::StringLiterals;
 
@@ -43,6 +44,8 @@ namespace {
 
 std::function<void(const SyncCoordinator::Lease &)> s_testHook;
 std::function<bool()> s_markerHook;
+std::function<void()> s_digestHook;
+std::function<void()> s_comparisonHook;
 
 struct Journal
 {
@@ -194,6 +197,9 @@ std::optional<QByteArray> semanticV8Digest(Database &db, QString *error)
         }
     }
 
+    if (s_digestHook)
+        s_digestHook();
+
     {
         QSqlQuery origins(db.connection());
         if (!origins.exec(u"SELECT id FROM origin ORDER BY id"_s)) {
@@ -279,6 +285,83 @@ bool v9ExtrasAreDefault(Database &db, QString *error)
             return false;
     }
     return true;
+}
+
+struct SemanticSnapshot
+{
+    QByteArray digest;
+    bool extrasDefault = true;
+};
+
+std::optional<qint64> readDataVersion(Database &db, QString *error)
+{
+    QSqlQuery q(db.connection());
+    if (!q.exec(u"PRAGMA data_version"_s) || !q.next()) {
+        if (error)
+            *error = q.lastError().text();
+        return std::nullopt;
+    }
+    return q.value(0).toLongLong();
+}
+
+/*!
+    Reads the complete V8 projection and (optionally) the V9 default state in one
+    SQLite write-locked snapshot. BEGIN IMMEDIATE excludes concurrent writers
+    while all digest queries run; PRAGMA data_version is an additional check
+    against a commit that slipped in before the lock was acquired.
+*/
+std::optional<SemanticSnapshot> readSemanticSnapshot(Database &db, bool withV9Extras, QString *error)
+{
+    const auto before = readDataVersion(db, error);
+    if (!before)
+        return std::nullopt;
+    const auto execRaw = [&db](const QString &sql, QString *sqlError) {
+        QSqlQuery q(db.connection());
+        if (!q.exec(sql)) {
+            if (sqlError)
+                *sqlError = q.lastError().text();
+            return false;
+        }
+        return true;
+    };
+    if (!execRaw(u"BEGIN IMMEDIATE"_s, error))
+        return std::nullopt;
+
+    const auto rollback = [&execRaw] {
+        QString ignored;
+        execRaw(u"ROLLBACK"_s, &ignored);
+    };
+
+    const auto digest = semanticV8Digest(db, error);
+    if (!digest) {
+        rollback();
+        return std::nullopt;
+    }
+
+    bool extrasDefault = true;
+    if (withV9Extras) {
+        extrasDefault = v9ExtrasAreDefault(db, error);
+        if (!extrasDefault && error && !error->isEmpty()) {
+            rollback();
+            return std::nullopt;
+        }
+    }
+
+    const auto after = readDataVersion(db, error);
+    if (!after) {
+        rollback();
+        return std::nullopt;
+    }
+    if (!execRaw(u"COMMIT"_s, error)) {
+        rollback();
+        return std::nullopt;
+    }
+    if (*before != *after) {
+        if (error)
+            *error = u"the database changed during the semantic comparison"_s;
+        return std::nullopt;
+    }
+    return SemanticSnapshot { *digest, extrasDefault };
 }
 
 QStringList sortedList(const QSet<QString> &values)
@@ -776,7 +859,9 @@ bool prepareRestore(Journal &journal, const QByteArray &key, const QString &jour
 V9Migration::Result exchangeLive(Journal &journal, const QString &restorePath,
                                  const V8MigrationArchive::Header &archiveHeader,
                                  const QString &journalFile, bool requireMissingLive,
-                                 bool removeJournal, QString *error)
+                                 bool removeJournal,
+                                 const std::function<bool(QString *)> &finalCheck,
+                                 QString *error)
 {
     const QString live = journal.livePath;
     const QString liveDir = QFileInfo(live).absolutePath();
@@ -809,6 +894,15 @@ V9Migration::Result exchangeLive(Journal &journal, const QString &restorePath,
         if (!writeJournal(journalFile, journal, error))
             return failure(V9Migration::Reason::JournalFailed,
                            error && !error->isEmpty() ? *error : u"journal write failed"_s);
+        // Revalidate after the journal is durable and immediately before the
+        // live file moves. The recovery lock already blocks cooperating
+        // Database/Store writers; this check catches foreign SQLite writers
+        // and every change that slipped in before the lock was acquired.
+        if (finalCheck && !finalCheck(error))
+            return failure(V9Migration::Reason::NewDataPresent,
+                           error && !error->isEmpty()
+                               ? *error
+                               : u"the live database changed before the final exchange"_s);
         if (!moveWithSidecars(live, backup, error))
             return failure(V9Migration::Reason::RollbackFailed,
                            error && !error->isEmpty() ? *error
@@ -895,6 +989,7 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
     V8MigrationArchive::Header archiveHeader;
     V9Migration::Result preparedFailure;
     bool prepared = false;
+    std::function<bool(QString *)> finalCheck;
 
     if (live.kind == LiveKind::V9Active) {
         if (expectedFingerprint.isEmpty())
@@ -910,6 +1005,14 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
         if (*current != expectedFingerprint)
             return failure(V9Migration::Reason::NewDataPresent,
                            u"the live V9 database changed; the archive was not applied"_s);
+        finalCheck = [&journal, expectedFingerprint](QString *checkError) {
+            Database check;
+            if (!V9Migration::openProtectedV9(check, journal.livePath, checkError))
+                return false;
+            const auto current = V9Migration::fingerprint(check, checkError);
+            check.close();
+            return current && *current == expectedFingerprint;
+        };
     } else if (live.kind == LiveKind::V9Incomplete) {
         Database db;
         if (!V9Migration::openProtectedV9(db, journal.livePath, &error))
@@ -927,23 +1030,33 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
             if (*current != expectedFingerprint)
                 return failure(V9Migration::Reason::NewDataPresent,
                                u"the live V9 schema changed; the archive was not applied"_s);
+            finalCheck = [&journal, expectedFingerprint](QString *checkError) {
+                Database check;
+                if (!V9Migration::openProtectedV9(check, journal.livePath, checkError))
+                    return false;
+                if (!markerMatches(check, journal)) {
+                    if (checkError)
+                        *checkError = u"the incomplete V9 database belongs to another migration"_s;
+                    check.close();
+                    return false;
+                }
+                const auto current = databaseFingerprint(check, checkError);
+                check.close();
+                return current && *current == expectedFingerprint;
+            };
         } else {
             // The crash happened after opening the V9 schema but before its
             // first fingerprint was stored. Do not restore just because the
             // marker matches: prove that the V8 projection and the sync
             // metadata are still exactly the archived state, and that no
             // V9-only field contains data yet.
-            const auto liveDigest = semanticV8Digest(db, &error);
-            if (!liveDigest) {
+            const auto liveSnapshot = readSemanticSnapshot(db, true, &error);
+            if (!liveSnapshot) {
                 db.close();
                 return failure(V9Migration::Reason::FingerprintFailed, error);
             }
-            QString extrasError;
-            const bool extrasDefault = v9ExtrasAreDefault(db, &extrasError);
-            if (!extrasDefault) {
+            if (!liveSnapshot->extrasDefault) {
                 db.close();
-                if (!extrasError.isEmpty())
-                    return failure(V9Migration::Reason::FingerprintFailed, extrasError);
                 return failure(V9Migration::Reason::RecoveryUnsafe,
                                u"the incomplete V9 schema already contains V9 data; the archive was not applied"_s);
             }
@@ -971,14 +1084,29 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
                 removeComparison();
                 return failure(V9Migration::Reason::LiveUnreadable, error);
             }
-            const auto archivedDigest = semanticV8Digest(archived, &error);
+            const auto archivedSnapshot = readSemanticSnapshot(archived, false, &error);
             archived.close();
             removeComparison();
-            if (!archivedDigest)
+            if (!archivedSnapshot)
                 return failure(V9Migration::Reason::FingerprintFailed, error);
-            if (*archivedDigest != *liveDigest)
+            if (archivedSnapshot->digest != liveSnapshot->digest)
                 return failure(V9Migration::Reason::RecoveryUnsafe,
                                u"the incomplete V9 data differs from the authenticated V8 archive; nothing was replaced"_s);
+            finalCheck = [&journal, liveSnapshot](QString *checkError) {
+                Database check;
+                if (!V9Migration::openProtectedV9(check, journal.livePath, checkError))
+                    return false;
+                if (!markerMatches(check, journal)) {
+                    if (checkError)
+                        *checkError = u"the incomplete V9 database belongs to another migration"_s;
+                    check.close();
+                    return false;
+                }
+                const auto current = readSemanticSnapshot(check, true, checkError);
+                check.close();
+                return current && current->extrasDefault
+                       && current->digest == liveSnapshot->digest;
+            };
         }
     }
 
@@ -987,9 +1115,11 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
                             &archiveHeader, &preparedFailure))
             return preparedFailure;
     }
+    if (s_comparisonHook)
+        s_comparisonHook();
     const bool requireMissing = live.kind == LiveKind::Missing;
-    V9Migration::Result result =
-        exchangeLive(journal, restorePath, archiveHeader, journalFile, requireMissing, true, &error);
+    V9Migration::Result result = exchangeLive(journal, restorePath, archiveHeader, journalFile,
+                                              requireMissing, true, finalCheck, &error);
     if (result.ok)
         result.archiveAvailable = archiveAvailable;
     return result;
@@ -1005,6 +1135,16 @@ void V9Migration::setTestHookForTest(std::function<void(const SyncCoordinator::L
 void V9Migration::setMarkerHookForTest(std::function<bool()> hook)
 {
     s_markerHook = std::move(hook);
+}
+
+void V9Migration::setDigestHookForTest(std::function<void()> hook)
+{
+    s_digestHook = std::move(hook);
+}
+
+void V9Migration::setComparisonHookForTest(std::function<void()> hook)
+{
+    s_comparisonHook = std::move(hook);
 }
 
 QString V9Migration::journalPath(const QString &dataDirectory)
@@ -1118,6 +1258,17 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
     if (QFileInfo::exists(journalFile))
         return failure(Reason::JournalExists, u"an unfinished V9 migration journal exists"_s);
 
+    const QString livePath = absolutePath(db.path());
+    V9RecoveryLock recoveryLock(livePath);
+    QString lockError;
+    if (!recoveryLock.acquire(&lockError))
+        return failure(Reason::LockFailed,
+                       lockError.isEmpty() ? u"the recovery lock is owned by another process"_s
+                                           : lockError);
+    if (Database::hasOpenConnection(livePath, &db) || Database::hasActiveTransaction(livePath, &db))
+        return failure(Reason::ProtectedState,
+                       u"another local database connection is still open"_s);
+
     const QString storedCoordinator = db.meta(SyncCoordinator::StateKey);
     if (!storedCoordinator.isEmpty()
         && storedCoordinator != SyncCoordinator::stateName(SyncCoordinator::State::Idle))
@@ -1136,7 +1287,6 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
                        error.isEmpty() ? u"the critical migration lease was refused"_s : error);
 
     bool leaseHeld = true;
-    const QString livePath = absolutePath(db.path());
     const auto releaseWithDb = [&]() -> bool {
         if (!leaseHeld)
             return true;
@@ -1430,6 +1580,15 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
 V9Migration::Result V9Migration::recover(const QString &livePath, const QString &dataDirectory,
                                          QString *error)
 {
+    V9RecoveryLock recoveryLock(livePath);
+    if (!recoveryLock.acquire(error))
+        return failure(Reason::LockFailed,
+                       error && !error->isEmpty() ? *error
+                                                   : u"the recovery lock is owned by another process"_s);
+    if (Database::hasOpenConnection(livePath) || Database::hasActiveTransaction(livePath))
+        return failure(Reason::RecoveryUnsafe,
+                       u"a local database connection or write transaction is still open"_s);
+
     const QString journalFile = journalPath(dataDirectory);
     auto journal = readJournal(journalFile, error);
     if (!journal)
@@ -1617,6 +1776,15 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
 V9Migration::Result V9Migration::rollback(const QString &livePath, const QString &dataDirectory,
                                           const QByteArray &expectedFingerprint, QString *error)
 {
+    V9RecoveryLock recoveryLock(livePath);
+    if (!recoveryLock.acquire(error))
+        return failure(Reason::LockFailed,
+                       error && !error->isEmpty() ? *error
+                                                   : u"the rollback lock is owned by another process"_s);
+    if (Database::hasOpenConnection(livePath) || Database::hasActiveTransaction(livePath))
+        return failure(Reason::RecoveryUnsafe,
+                       u"a local database connection or write transaction is still open"_s);
+
     const QString journalFile = journalPath(dataDirectory);
     auto journal = readJournal(journalFile, error);
     if (!journal) {
@@ -1745,6 +1913,7 @@ QString V9Migration::reasonText(Reason reason)
     case Reason::NoJournal: return u"no migration journal"_s;
     case Reason::InjectedFailure: return u"injected test failure"_s;
     case Reason::LeaseFailed: return u"the critical migration lease failed"_s;
+    case Reason::LockFailed: return u"the recovery lock is unavailable"_s;
     }
     return u"unknown migration failure"_s;
 }

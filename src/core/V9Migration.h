@@ -77,6 +77,7 @@ public:
         NoJournal,
         InjectedFailure,
         LeaseFailed,
+        LockFailed,
     };
 
     enum class Stage {
@@ -135,7 +136,11 @@ public:
     /*!
         Resolves an interrupted migration before the live database is opened.
         \a livePath and \a dataDirectory must identify the database and its
-        migration files. The caller must not have the database open.
+        migration files. The caller must not have the database open. The call
+        holds an exclusive recovery lock next to the live database from the
+        first journal read until the final exchange. Database::open() and
+        Database::transaction() refuse another thread/process while that lock
+        is held.
     */
     static Result recover(const QString &livePath, const QString &dataDirectory, QString *error = nullptr);
 
@@ -166,6 +171,11 @@ public:
     static void setTestHookForTest(std::function<void(const SyncCoordinator::Lease &)> hook);
     //! Test-only hook to simulate a failing marker write. Empty in production.
     static void setMarkerHookForTest(std::function<bool()> hook);
+    //! Test-only hook inside the consistent semantic read transaction.
+    static void setDigestHookForTest(std::function<void()> hook);
+    //! Test-only hook after the initial comparison and restore preparation,
+    //! immediately before the final revalidation and the file exchange.
+    static void setComparisonHookForTest(std::function<void()> hook);
 };
 
 } // namespace Qupil

@@ -63,6 +63,7 @@
 #include "V9BaselineInitializer.h"
 #include "V9HistoryContextProvider.h"
 #include "V9Migration.h"
+#include "V9RecoveryLock.h"
 #include "V9HistoryGate.h"
 #include "V9OldDeviceBoundary.h"
 #include "V9ReceiveService.h"
@@ -784,6 +785,50 @@ class TestCore : public QObject
 #endif
         return path;
     }
+
+    static bool waitForProcessLine(QProcess &process, const QByteArray &line, int timeoutMs = 10000)
+    {
+        QElapsedTimer timer;
+        timer.start();
+        QByteArray output;
+        while (timer.elapsed() < timeoutMs) {
+            const int remaining = timeoutMs - int(timer.elapsed());
+            if (process.waitForReadyRead(std::max(1, remaining)))
+                output += process.readAllStandardOutput();
+            else if (process.state() == QProcess::NotRunning)
+                break;
+            if (output.contains(line))
+                return true;
+        }
+        output += process.readAllStandardOutput();
+        return output.contains(line);
+    }
+
+    static void stopHelper(QProcess &process)
+    {
+        if (process.state() == QProcess::NotRunning)
+            return;
+        process.write("QUIT\n");
+        process.waitForBytesWritten(1000);
+        if (!process.waitForFinished(3000)) {
+            process.kill();
+            process.waitForFinished(3000);
+        }
+    }
+
+    static QByteArray helperTail(QProcess &process)
+    {
+        return process.readAllStandardOutput() + process.readAllStandardError();
+    }
+
+    struct RecoveryHooksReset
+    {
+        ~RecoveryHooksReset()
+        {
+            V9Migration::setDigestHookForTest({});
+            V9Migration::setComparisonHookForTest({});
+        }
+    };
 
     static qint64 fakeWall()
     {
@@ -4621,6 +4666,214 @@ private slots:
         Database restored;
         QVERIFY2(restored.open(live, &error), qPrintable(error));
         QCOMPARE(businessSnapshot(restored, &error), fixture->oldBusiness);
+    }
+
+    void v9RecoveryRefusesOpenLocalConnection()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-open-connection"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-open-connection-data"_s);
+        options.baseline.groupId = u"group-recovery-open-connection"_s;
+        options.baseline.historyId = u"history-recovery-open-connection"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        Database held;
+        QVERIFY2(DatabaseTestAccess::openV9(held, live, true, &error), qPrintable(error));
+        const auto refused = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::RecoveryUnsafe);
+        QVERIFY(refused.error.contains(u"still open"_s));
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        held.close();
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoveryBlocksSecondProcessAndStoreWrite()
+    {
+        RecoveryHooksReset hooksReset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-second-process"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-second-process-data"_s);
+        options.baseline.groupId = u"group-recovery-second-process"_s;
+        options.baseline.historyId = u"history-recovery-second-process"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QProcess helper;
+        helper.start(walWriterPath(), { live, u"--hold"_s });
+        QVERIFY(helper.waitForStarted());
+        QVERIFY2(waitForProcessLine(helper, "QUPIL_HOLD_READY"), helperTail(helper));
+
+        bool hookRan = false;
+        bool storeWriteBlocked = false;
+        bool secondOpenBlocked = false;
+        V9Migration::setComparisonHookForTest([&] {
+            hookRan = true;
+            helper.write("STORE_WRITE\n");
+            helper.waitForBytesWritten(1000);
+            storeWriteBlocked = waitForProcessLine(helper, "QUPIL_STORE_WRITE_FAILED");
+
+            QProcess second;
+            second.start(walWriterPath(), { live, u"--hold"_s });
+            secondOpenBlocked = second.waitForStarted() && second.waitForFinished(10000)
+                                && second.exitStatus() == QProcess::NormalExit
+                                && second.exitCode() == 3;
+        });
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QVERIFY(hookRan);
+        QVERIFY2(storeWriteBlocked, helperTail(helper));
+        QVERIFY(secondOpenBlocked);
+        stopHelper(helper);
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoveryBlocksRawWriteDuringDigest()
+    {
+        RecoveryHooksReset hooksReset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-digest-writer"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-digest-writer-data"_s);
+        options.baseline.groupId = u"group-recovery-digest-writer"_s;
+        options.baseline.historyId = u"history-recovery-digest-writer"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9SchemaBeforeFingerprint;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QProcess helper;
+        helper.start(walWriterPath(), { live, u"--hold"_s });
+        QVERIFY(helper.waitForStarted());
+        QVERIFY2(waitForProcessLine(helper, "QUPIL_HOLD_READY"), helperTail(helper));
+
+        bool writeAttempted = false;
+        bool rawWriteBlocked = false;
+        V9Migration::setDigestHookForTest([&] {
+            if (writeAttempted)
+                return;
+            writeAttempted = true;
+            helper.write("RAW_WRITE\n");
+            helper.waitForBytesWritten(1000);
+            rawWriteBlocked = waitForProcessLine(helper, "QUPIL_RAW_WRITE_FAILED");
+        });
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QVERIFY(writeAttempted);
+        QVERIFY2(rawWriteBlocked, helperTail(helper));
+        stopHelper(helper);
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoveryRemovesStaleLockAfterCrash()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-stale-lock"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-stale-lock-data"_s);
+        options.baseline.groupId = u"group-recovery-stale-lock"_s;
+        options.baseline.historyId = u"history-recovery-stale-lock"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QProcess helper;
+        helper.start(walWriterPath(), { live, u"--lock-only"_s });
+        QVERIFY(helper.waitForStarted());
+        QVERIFY2(waitForProcessLine(helper, "QUPIL_LOCK_READY"), helperTail(helper));
+        helper.kill();
+        QVERIFY(helper.waitForFinished(10000));
+        QVERIFY(QFileInfo::exists(V9RecoveryLock::lockPathForDatabase(live)));
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoveryDetectsRawWriteBeforeExchange()
+    {
+        RecoveryHooksReset hooksReset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-before-exchange"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-before-exchange-data"_s);
+        options.baseline.groupId = u"group-recovery-before-exchange"_s;
+        options.baseline.historyId = u"history-recovery-before-exchange"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QProcess helper;
+        helper.start(walWriterPath(), { live, u"--hold"_s });
+        QVERIFY(helper.waitForStarted());
+        QVERIFY2(waitForProcessLine(helper, "QUPIL_HOLD_READY"), helperTail(helper));
+
+        bool rawWriteCommitted = false;
+        V9Migration::setComparisonHookForTest([&] {
+            helper.write("RAW_WRITE\n");
+            helper.waitForBytesWritten(1000);
+            rawWriteCommitted = waitForProcessLine(helper, "QUPIL_RAW_WRITE_OK");
+        });
+
+        const auto refused = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(rawWriteCommitted);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::NewDataPresent);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        QVERIFY(QFileInfo::exists(failed.archivePath));
+        Database check;
+        QVERIFY2(DatabaseTestAccess::openV9(check, live, true, &error), qPrintable(error));
+        Store store(&check);
+        const QList<QVariantMap> rows = store.select(u"student"_s, u"notes = ?"_s, { u"HELPER_RAW"_s });
+        QCOMPARE(rows.size(), 1);
+        check.close();
+        stopHelper(helper);
     }
 
     void v9MigrationAndRecoveryHandleMarkerFailures()

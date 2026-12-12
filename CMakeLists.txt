@@ -62,6 +62,8 @@ qt_add_library(qupilcore STATIC
     src/core/V9Baseline.cpp
     src/core/V9Migration.h
     src/core/V9Migration.cpp
+    src/core/V9RecoveryLock.h
+    src/core/V9RecoveryLock.cpp
     src/core/V9HistoryGate.h
     src/core/V9HistoryGate.cpp
     src/core/V9HistoryContextProvider.h

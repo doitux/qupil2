@@ -10,6 +10,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QSysInfo>
@@ -17,10 +19,58 @@
 
 #include "Schema.h"
 #include "Store.h"
+#include "V9RecoveryLock.h"
 
 using namespace Qt::StringLiterals;
 
 namespace {
+
+struct OpenDatabaseState
+{
+    QString path;
+    bool inTransaction = false;
+};
+
+QMutex s_openMutex;
+QHash<const Qupil::Database *, OpenDatabaseState> s_openDatabases;
+
+QString normalizedDatabasePath(const QString &path)
+{
+    return path.isEmpty() ? QString() : QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+}
+
+void registerOpenDatabase(const Qupil::Database *db, const QString &path)
+{
+    QMutexLocker locker(&s_openMutex);
+    s_openDatabases.insert(db, { normalizedDatabasePath(path), false });
+}
+
+void unregisterOpenDatabase(const Qupil::Database *db)
+{
+    QMutexLocker locker(&s_openMutex);
+    s_openDatabases.remove(db);
+}
+
+void setOpenDatabaseTransaction(const Qupil::Database *db, bool active)
+{
+    QMutexLocker locker(&s_openMutex);
+    const auto it = s_openDatabases.find(db);
+    if (it != s_openDatabases.end())
+        it->inTransaction = active;
+}
+
+bool anyOpenDatabase(const QString &path, const Qupil::Database *except, bool requireTransaction)
+{
+    const QString normalized = normalizedDatabasePath(path);
+    QMutexLocker locker(&s_openMutex);
+    for (auto it = s_openDatabases.cbegin(); it != s_openDatabases.cend(); ++it) {
+        if (it.key() == except || it.value().path != normalized)
+            continue;
+        if (!requireTransaction || it.value().inTransaction)
+            return true;
+    }
+    return false;
+}
 
 bool columnExists(const QSqlDatabase &db, const QString &table, const QString &column, QString *error = nullptr)
 {
@@ -237,6 +287,11 @@ bool Database::open(const QString &path, QString *error)
 
 bool Database::openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error)
 {
+    if (V9RecoveryLock::blocksDatabaseOpen(path)) {
+        if (error)
+            *error = QStringLiteral("A V9 recovery owns this database until its final exchange.");
+        return false;
+    }
     close();
     m_path = path;
     m_schemaVersion = 0;
@@ -379,11 +434,13 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
         m_clock.observe(q.value(1).toLongLong());
     }
     m_schemaVersion = version;
+    registerOpenDatabase(this, path);
     return true;
 }
 
 void Database::close()
 {
+    unregisterOpenDatabase(this);
     if (QSqlDatabase::contains(m_connectionName)) {
         {
             QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
@@ -1084,6 +1141,8 @@ qint64 Database::nextLocalSeq()
 
 bool Database::transaction()
 {
+    if (V9RecoveryLock::blocksWrites(m_path))
+        return false;
     if (m_txDepth > 0) {
         ++m_txDepth;
         return true;
@@ -1091,6 +1150,7 @@ bool Database::transaction()
     if (!connection().transaction())
         return false;
     m_txDepth = 1;
+    setOpenDatabaseTransaction(this, true);
     return true;
 }
 
@@ -1100,9 +1160,12 @@ bool Database::commit()
         return false;
     if (--m_txDepth > 0)
         return true;
-    if (connection().commit())
+    const bool ok = connection().commit();
+    if (!ok)
+        connection().rollback();
+    setOpenDatabaseTransaction(this, false);
+    if (ok)
         return true;
-    connection().rollback();
     // Numbers given out in the failed transaction are gone again
     m_originNumbers.clear();
     m_originIds.clear();
@@ -1114,10 +1177,21 @@ void Database::rollback()
     if (m_txDepth > 0) {
         m_txDepth = 0;
         connection().rollback();
+        setOpenDatabaseTransaction(this, false);
         // Numbers given out in the transaction are gone again
         m_originNumbers.clear();
         m_originIds.clear();
     }
+}
+
+bool Database::hasOpenConnection(const QString &path, const Database *except)
+{
+    return anyOpenDatabase(path, except, false);
+}
+
+bool Database::hasActiveTransaction(const QString &path, const Database *except)
+{
+    return anyOpenDatabase(path, except, true);
 }
 
 bool Database::backupTo(const QString &file, QString *error) const
