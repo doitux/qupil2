@@ -58,6 +58,16 @@ baseline through the normal FolderSync transport. Rollback additionally
 requires a present, canonical 32-byte post-migration fingerprint in the active
 journal; missing or malformed values fail closed and are never replaced by the
 current fingerprint.
+
+M3 adds the protected `EpochProductOrchestrator` and its transport-neutral
+building blocks: signed device bootstrap, baseline/capability observations,
+baseline-gated proposals, locally persisted claims before publication, durable
+certificate-conflict auditing, durable quarantine conflicts and a
+hard-disabled product mode. The `epoch` target covers the new synthetic
+multi-device, replay, restart and conflict paths, including the shared
+`SyncCoordinator` lease around every orchestration write. The visible M3 UI is not
+implemented; `docs/m3-ui-concept.md` is the concept awaiting approval. M3 does
+not enable productive V9 migration or epoch activation.
 `V9Migration` is not connected to AppController or the UI; no real user data is
 migrated. Details: `.qupil-wissen/themen/qupil2-m2-v9-migration.md`.
 
