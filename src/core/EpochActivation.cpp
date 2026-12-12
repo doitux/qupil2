@@ -830,6 +830,24 @@ QByteArray EpochActivation::claimDocument(const EpochIdentity &identity, const E
     return document;
 }
 
+QByteArray EpochActivation::claimDocumentPersisted(Database &db, const EpochIdentity &identity,
+                                                    const EpochBaseline &baseline,
+                                                    const QStringList &capabilities,
+                                                    QString *error)
+{
+    EpochActivation next = *this;
+    const QByteArray claim = next.claimDocument(identity, baseline, capabilities, error);
+    if (claim.isEmpty())
+        return {};
+    if (!next.save(db, error)) {
+        if (error && error->isEmpty())
+            *error = u"the epoch claim was not persisted and must not be published"_s;
+        return {};
+    }
+    *this = next;
+    return claim;
+}
+
 bool EpochActivation::activate(QByteArray *certificate, QString *error)
 {
     const Status current = status();
@@ -1085,6 +1103,23 @@ std::optional<EpochActivation> EpochActivation::fromSnapshot(const QByteArray &s
     return activation;
 }
 
+bool EpochActivation::activatePersisted(Database &db, QByteArray *certificate, QString *error)
+{
+    EpochActivation next = *this;
+    QByteArray localCertificate;
+    if (!next.activate(&localCertificate, error))
+        return false;
+    if (!next.save(db, error)) {
+        if (error && error->isEmpty())
+            *error = u"the epoch certificate was not persisted and must not be published"_s;
+        return false;
+    }
+    *this = next;
+    if (certificate)
+        *certificate = localCertificate;
+    return true;
+}
+
 bool EpochActivation::save(Database &db, QString *error) const
 {
     QJsonArray documents;
@@ -1205,6 +1240,10 @@ QString EpochRepository::relativePath(const QJsonObject &body)
         return u"epochs/%1/activation/proposals/%2.json"_s.arg(epoch).arg(QString::fromLatin1(hash.toHex()));
     if (kind == QString::fromLatin1(kClaimKind))
         return u"epochs/%1/activation/claims/%2.json"_s.arg(epoch).arg(QString::fromLatin1(hash.toHex()));
+    if (kind == u"epoch-baseline"_s)
+        return u"epochs/%1/observations/%2.json"_s.arg(epoch).arg(QString::fromLatin1(hash.toHex()));
+    if (kind == u"epoch-certificate"_s)
+        return u"epochs/%1/activation/certificates/%2.json"_s.arg(epoch).arg(QString::fromLatin1(hash.toHex()));
     return {};
 }
 
@@ -1337,6 +1376,26 @@ std::optional<QList<QByteArray>> EpochRepository::loadEpoch(int epoch, QString *
     if (!claims)
         return std::nullopt;
     return *proposals + *claims;
+}
+
+std::optional<QList<QByteArray>> EpochRepository::loadObservations(int epoch, QString *error)
+{
+    if (!m_remote || epoch < 1) {
+        if (error)
+            *error = u"the epoch repository is not available"_s;
+        return std::nullopt;
+    }
+    return loadFolder(u"epochs/%1/observations"_s.arg(epoch), epoch, error);
+}
+
+std::optional<QList<QByteArray>> EpochRepository::loadCertificates(int epoch, QString *error)
+{
+    if (!m_remote || epoch < 1) {
+        if (error)
+            *error = u"the epoch repository is not available"_s;
+        return std::nullopt;
+    }
+    return loadFolder(u"epochs/%1/activation/certificates"_s.arg(epoch), epoch, error);
 }
 
 } // namespace Qupil

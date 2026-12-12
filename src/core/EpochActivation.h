@@ -168,10 +168,24 @@ public:
                              const QStringList &capabilities, QString *error = nullptr);
 
     /*!
+        Same as claimDocument(), but persists the local one-time commitment
+        before returning the claim. If persistence fails, no claim is returned
+        and the caller must not publish anything. This is the safe product path.
+    */
+    QByteArray claimDocumentPersisted(Database &db, const EpochIdentity &identity,
+                                      const EpochBaseline &baseline,
+                                      const QStringList &capabilities,
+                                      QString *error = nullptr);
+
+    /*!
         Activates the ready epoch and returns a certificate containing the signed
         proposal and all signed claims. Nothing is activated in any other phase.
     */
     bool activate(QByteArray *certificate = nullptr, QString *error = nullptr);
+
+    //! Activates and persists the certificate before returning success.
+    bool activatePersisted(Database &db, QByteArray *certificate = nullptr,
+                           QString *error = nullptr);
 
     QByteArray certificate() const { return m_certificate; }
     QList<QByteArray> documents() const { return m_documents; }
@@ -218,6 +232,10 @@ public:
     bool publish(const QByteArray &document, QString *path = nullptr, QString *error = nullptr);
     //! Reads every proposal and claim of one epoch; any unreadable file fails closed.
     std::optional<QList<QByteArray>> loadEpoch(int epoch, QString *error = nullptr);
+    //! Reads the signed baseline/capability observations of one epoch.
+    std::optional<QList<QByteArray>> loadObservations(int epoch, QString *error = nullptr);
+    //! Reads the signed certificate envelopes of one epoch.
+    std::optional<QList<QByteArray>> loadCertificates(int epoch, QString *error = nullptr);
     static QString relativePath(const QJsonObject &body);
 
 private:

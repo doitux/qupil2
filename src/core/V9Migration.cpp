@@ -15,6 +15,7 @@
 #include <QJsonParseError>
 #include <QSaveFile>
 #include <QSet>
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QUuid>
 
@@ -23,6 +24,7 @@
 #include "Crypto.h"
 #include "Database.h"
 #include "LegacySyncGuard.h"
+#include "Schema.h"
 #include "Store.h"
 #include "SyncCoordinator.h"
 #include "V8MigrationArchive.h"
@@ -40,6 +42,7 @@ const QString V9Migration::MigrationIdKey = u"migration/v9_id"_s;
 namespace {
 
 std::function<void(const SyncCoordinator::Lease &)> s_testHook;
+std::function<bool()> s_markerHook;
 
 struct Journal
 {
@@ -141,6 +144,141 @@ std::optional<QByteArray> decodeFingerprint(const QJsonValue &value, const QStri
         return std::nullopt;
     }
     return decoded;
+}
+
+bool addInt64(QCryptographicHash &hash, qint64 value)
+{
+    QByteArray bytes;
+    QDataStream stream(&bytes, QIODevice::WriteOnly);
+    stream.setVersion(QDataStream::Qt_6_0);
+    stream.setByteOrder(QDataStream::BigEndian);
+    stream << value;
+    return stream.status() == QDataStream::Ok && addBlock(hash, bytes);
+}
+
+bool addVariant(QCryptographicHash &hash, const QVariant &value)
+{
+    if (value.isNull())
+        return addBlock(hash, QByteArrayLiteral("null"));
+    return addBlock(hash, value.toString().toUtf8());
+}
+
+//! Schema-8 projection of a database, used to prove that an opened V9 schema
+//! still contains exactly the archived V8 user data.
+std::optional<QByteArray> semanticV8Digest(Database &db, QString *error)
+{
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!addBlock(hash, QByteArrayLiteral("qupil-v8-semantic-v1")))
+        return std::nullopt;
+
+    const QList<EntityDef> entities = Schema::entitiesForVersion(8);
+    for (const EntityDef &entity : entities) {
+        if (!addBlock(hash, QByteArrayLiteral("entity")) || !addBlock(hash, entity.name.toUtf8()))
+            return std::nullopt;
+        QStringList columns { u"id"_s };
+        columns += entity.fieldNames();
+        columns << u"deleted"_s;
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT %1 FROM %2 ORDER BY id"_s.arg(columns.join(u", "_s), entity.name))) {
+            if (error)
+                *error = q.lastError().text();
+            return std::nullopt;
+        }
+        while (q.next()) {
+            if (!addBlock(hash, QByteArrayLiteral("row")))
+                return std::nullopt;
+            for (int i = 0; i < columns.size(); ++i) {
+                if (!addBlock(hash, columns.at(i).toUtf8()) || !addVariant(hash, q.value(i)))
+                    return std::nullopt;
+            }
+        }
+    }
+
+    {
+        QSqlQuery origins(db.connection());
+        if (!origins.exec(u"SELECT id FROM origin ORDER BY id"_s)) {
+            if (error)
+                *error = origins.lastError().text();
+            return std::nullopt;
+        }
+        while (origins.next()) {
+            if (!addBlock(hash, QByteArrayLiteral("origin"))
+                || !addBlock(hash, origins.value(0).toString().toUtf8()))
+                return std::nullopt;
+        }
+    }
+
+    {
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT o.id, c.seq, c.time, c.entity, c.row_id, c.data "
+                    "FROM change_log c JOIN origin o ON o.num = c.origin "
+                    "ORDER BY o.id, c.seq"_s)) {
+            if (error)
+                *error = q.lastError().text();
+            return std::nullopt;
+        }
+        while (q.next()) {
+            if (!addBlock(hash, QByteArrayLiteral("change"))
+                || !addBlock(hash, q.value(0).toString().toUtf8())
+                || !addInt64(hash, q.value(1).toLongLong())
+                || !addInt64(hash, q.value(2).toLongLong())
+                || !addBlock(hash, q.value(3).toString().toUtf8())
+                || !addBlock(hash, q.value(4).toString().toUtf8())
+                || !addBlock(hash, q.value(5).toString().toUtf8()))
+                return std::nullopt;
+        }
+    }
+
+    {
+        Store store(&db);
+        const VersionVector versions = store.versionVector();
+        QStringList origins = versions.keys();
+        std::sort(origins.begin(), origins.end());
+        for (const QString &origin : std::as_const(origins)) {
+            if (!addBlock(hash, QByteArrayLiteral("version"))
+                || !addBlock(hash, origin.toUtf8())
+                || !addInt64(hash, versions.value(origin)))
+                return std::nullopt;
+        }
+    }
+
+    {
+        QSqlQuery q(db.connection());
+        if (!q.exec(u"SELECT o.id, f.entity, f.row_id, f.field, f.time "
+                    "FROM field_clock f JOIN origin o ON o.num = f.origin "
+                    "ORDER BY o.id, f.entity, f.row_id, f.field"_s)) {
+            if (error)
+                *error = q.lastError().text();
+            return std::nullopt;
+        }
+        while (q.next()) {
+            if (!addBlock(hash, QByteArrayLiteral("clock"))
+                || !addBlock(hash, q.value(0).toString().toUtf8())
+                || !addBlock(hash, q.value(1).toString().toUtf8())
+                || !addBlock(hash, q.value(2).toString().toUtf8())
+                || !addBlock(hash, q.value(3).toString().toUtf8())
+                || !addInt64(hash, q.value(4).toLongLong()))
+                return std::nullopt;
+        }
+    }
+    return hash.result();
+}
+
+bool v9ExtrasAreDefault(Database &db, QString *error)
+{
+    for (const Schema::V9Column &column : Schema::v9Columns()) {
+        QSqlQuery q(db.connection());
+        const QString sql = u"SELECT COUNT(*) FROM %1 WHERE %2 IS NOT NULL AND %2 <> %3"_s
+                                .arg(column.table, column.name, column.defaultValue);
+        if (!q.exec(sql) || !q.next()) {
+            if (error)
+                *error = q.lastError().text();
+            return false;
+        }
+        if (q.value(0).toLongLong() > 0)
+            return false;
+    }
+    return true;
 }
 
 QStringList sortedList(const QSet<QString> &values)
@@ -496,6 +634,11 @@ bool clearMarker(Database &db, const Journal &journal, QString *error)
             *error = u"the database carries a different migration marker"_s;
         return false;
     }
+    if (s_markerHook && !s_markerHook()) {
+        if (error)
+            *error = u"the migration marker could not be cleared"_s;
+        return false;
+    }
     if (!db.setMeta(V9Migration::MigrationIdKey, QString())) {
         if (error)
             *error = u"the migration marker could not be cleared"_s;
@@ -747,6 +890,12 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
     if (live.kind == LiveKind::Unreadable)
         return failure(V9Migration::Reason::LiveUnreadable, live.error);
 
+    QString restorePath;
+    bool archiveAvailable = false;
+    V8MigrationArchive::Header archiveHeader;
+    V9Migration::Result preparedFailure;
+    bool prepared = false;
+
     if (live.kind == LiveKind::V9Active) {
         if (expectedFingerprint.isEmpty())
             return failure(V9Migration::Reason::RecoveryUnsafe,
@@ -779,17 +928,65 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
                 return failure(V9Migration::Reason::NewDataPresent,
                                u"the live V9 schema changed; the archive was not applied"_s);
         } else {
+            // The crash happened after opening the V9 schema but before its
+            // first fingerprint was stored. Do not restore just because the
+            // marker matches: prove that the V8 projection and the sync
+            // metadata are still exactly the archived state, and that no
+            // V9-only field contains data yet.
+            const auto liveDigest = semanticV8Digest(db, &error);
+            if (!liveDigest) {
+                db.close();
+                return failure(V9Migration::Reason::FingerprintFailed, error);
+            }
+            QString extrasError;
+            const bool extrasDefault = v9ExtrasAreDefault(db, &extrasError);
+            if (!extrasDefault) {
+                db.close();
+                if (!extrasError.isEmpty())
+                    return failure(V9Migration::Reason::FingerprintFailed, extrasError);
+                return failure(V9Migration::Reason::RecoveryUnsafe,
+                               u"the incomplete V9 schema already contains V9 data; the archive was not applied"_s);
+            }
             db.close();
+
+            if (!prepareRestore(journal, key, journalFile, &restorePath, &archiveAvailable,
+                                &archiveHeader, &preparedFailure))
+                return preparedFailure;
+            prepared = true;
+
+            // Open a scratch copy for the semantic read. Opening the bound
+            // restore copy itself would change its SQLite journal mode and
+            // destroy the byte identity to the authenticated archive.
+            const QString comparisonPath =
+                uniquePath(QFileInfo(journal.livePath).absolutePath(), u"v9-compare"_s);
+            if (comparisonPath.isEmpty() || !QFile::copy(restorePath, comparisonPath))
+                return failure(V9Migration::Reason::RestoreInvalid,
+                               u"the archive comparison copy could not be created"_s);
+            const auto removeComparison = [&] {
+                for (const QString &suffix : { QString(), u"-wal"_s, u"-shm"_s, u"-journal"_s })
+                    QFile::remove(comparisonPath + suffix);
+            };
+            Database archived;
+            if (!archived.open(comparisonPath, &error)) {
+                removeComparison();
+                return failure(V9Migration::Reason::LiveUnreadable, error);
+            }
+            const auto archivedDigest = semanticV8Digest(archived, &error);
+            archived.close();
+            removeComparison();
+            if (!archivedDigest)
+                return failure(V9Migration::Reason::FingerprintFailed, error);
+            if (*archivedDigest != *liveDigest)
+                return failure(V9Migration::Reason::RecoveryUnsafe,
+                               u"the incomplete V9 data differs from the authenticated V8 archive; nothing was replaced"_s);
         }
     }
 
-    QString restorePath;
-    bool archiveAvailable = false;
-    V8MigrationArchive::Header archiveHeader;
-    V9Migration::Result preparedFailure;
-    if (!prepareRestore(journal, key, journalFile, &restorePath, &archiveAvailable,
-                        &archiveHeader, &preparedFailure))
-        return preparedFailure;
+    if (!prepared) {
+        if (!prepareRestore(journal, key, journalFile, &restorePath, &archiveAvailable,
+                            &archiveHeader, &preparedFailure))
+            return preparedFailure;
+    }
     const bool requireMissing = live.kind == LiveKind::Missing;
     V9Migration::Result result =
         exchangeLive(journal, restorePath, archiveHeader, journalFile, requireMissing, true, &error);
@@ -803,6 +1000,11 @@ V9Migration::Result restoreFromArchive(Journal &journal, const QByteArray &key,
 void V9Migration::setTestHookForTest(std::function<void(const SyncCoordinator::Lease &)> hook)
 {
     s_testHook = std::move(hook);
+}
+
+void V9Migration::setMarkerHookForTest(std::function<bool()> hook)
+{
+    s_markerHook = std::move(hook);
 }
 
 QString V9Migration::journalPath(const QString &dataDirectory)
@@ -1039,6 +1241,17 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
         return failure(Reason::V9OpenFailed, error + u" / rolled back to V8"_s);
     }
 
+    if (options.failPoint == FailPoint::AfterV9SchemaBeforeFingerprint) {
+        releaseWithDb();
+        Result result = failure(Reason::InjectedFailure,
+                                u"injected failure before the V9 schema fingerprint"_s);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
+
     const auto schemaFingerprint = databaseFingerprint(db, &error);
     if (!schemaFingerprint) {
         db.close();
@@ -1181,7 +1394,21 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
     }
 
     // The active journal is authoritative; the marker is no longer needed.
-    clearMarker(db, journal, nullptr);
+    // A foreign marker or a failed removal means the migration must not be
+    // reported as a complete success.
+    QString markerError;
+    if (!clearMarker(db, journal, &markerError)) {
+        releaseWithDb();
+        Result result = failure(Reason::RecoveryUnsafe,
+                                markerError.isEmpty()
+                                    ? u"the migration marker could not be cleared"_s
+                                    : markerError);
+        result.archivePath = journal.archivePath;
+        result.journalPath = journalFile;
+        result.oldDeviceId = journal.oldDeviceId;
+        result.archiveAvailable = QFileInfo::exists(journal.archivePath);
+        return result;
+    }
     if (!releaseWithDb())
         return failure(Reason::LeaseFailed, u"the migration lease could not be released"_s);
 
@@ -1263,7 +1490,10 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
             db.close();
             return failure(Reason::RecoveryUnsafe, openError);
         }
-        clearMarker(db, *journal, nullptr);
+        if (!clearMarker(db, *journal, &openError)) {
+            db.close();
+            return failure(Reason::RecoveryUnsafe, openError);
+        }
         db.close();
         Result result = successFromJournal(*journal, journalFile);
         result.newDataSinceMigration = !sameAsMigration;
@@ -1305,7 +1535,10 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
                 db.close();
                 return failure(Reason::RecoveryUnsafe, openError);
             }
-            clearMarker(db, active, nullptr);
+            if (!clearMarker(db, active, &openError)) {
+                db.close();
+                return failure(Reason::RecoveryUnsafe, openError);
+            }
             db.close();
             return successFromJournal(active, journalFile);
         }

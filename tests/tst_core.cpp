@@ -4478,6 +4478,166 @@ private slots:
         QCOMPARE(businessSnapshot(restored, &error), fixture->oldBusiness);
     }
 
+    void v9RecoveryV9SchemaWithoutFingerprint()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recover-no-fingerprint"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover-no-fingerprint-data"_s);
+        options.baseline.groupId = u"group-recover-no-fingerprint"_s;
+        options.baseline.historyId = u"history-recover-no-fingerprint"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9SchemaBeforeFingerprint;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        QVERIFY(!failed.archivePath.isEmpty());
+        db.close();
+
+        // The regular crash without new V9 data is recovered automatically
+        // after a semantic comparison with the authenticated archive.
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        Database restored;
+        QVERIFY2(restored.open(live, &error), qPrintable(error));
+        QCOMPARE(businessSnapshot(restored, &error), fixture->oldBusiness);
+        restored.close();
+
+        // The same window with a changed V9 database must not be overwritten.
+        const QString changedLive = QDir(fixture->dir).filePath(u"live-changed.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, changedLive, &error), qPrintable(error));
+        Database changed;
+        QVERIFY2(changed.open(changedLive, &error), qPrintable(error));
+        V9Migration::Options changedOptions = options;
+        changedOptions.dataDirectory =
+            QDir(fixture->dir).filePath(u"m2-recover-no-fingerprint-changed-data"_s);
+        changedOptions.baseline.groupId = u"group-recover-no-fingerprint-changed"_s;
+        const auto changedFailure = V9Migration::migrate(changed, changedOptions);
+        QCOMPARE(changedFailure.reason, V9Migration::Reason::InjectedFailure);
+        changed.close();
+
+        Database v9;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, changedLive, true, &error), qPrintable(error));
+        Store store(&v9);
+        QVERIFY(!store.create(u"student"_s, {
+            { u"surname"_s, u"NEU_VOR_SCHEMA_FINGERPRINT"_s },
+            { u"forename"_s, u"Neu"_s },
+        }).isEmpty());
+        v9.close();
+
+        const auto refused = V9Migration::recover(changedLive, changedOptions.dataDirectory, &error);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::RecoveryUnsafe);
+        QCOMPARE(Database::schemaVersionOf(changedLive), 9);
+        QVERIFY(QFileInfo::exists(V9Migration::journalPath(changedOptions.dataDirectory)));
+        QVERIFY(QFileInfo::exists(changedFailure.archivePath));
+        Database preserved;
+        QVERIFY2(DatabaseTestAccess::openV9(preserved, changedLive, true, &error), qPrintable(error));
+        Store preservedStore(&preserved);
+        QCOMPARE(preservedStore.select(u"student"_s, u"surname = ?"_s,
+                                       { u"NEU_VOR_SCHEMA_FINGERPRINT"_s }).size(), 1);
+        preserved.close();
+
+        // A change in a V9-only field is not visible in the V8 projection but
+        // still prevents the automatic replacement.
+        const QString privateLive = QDir(fixture->dir).filePath(u"live-private.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, privateLive, &error), qPrintable(error));
+        Database privateDb;
+        QVERIFY2(privateDb.open(privateLive, &error), qPrintable(error));
+        V9Migration::Options privateOptions = options;
+        privateOptions.dataDirectory =
+            QDir(fixture->dir).filePath(u"m2-recover-no-fingerprint-private-data"_s);
+        privateOptions.baseline.groupId = u"group-recover-no-fingerprint-private"_s;
+        const auto privateFailure = V9Migration::migrate(privateDb, privateOptions);
+        QCOMPARE(privateFailure.reason, V9Migration::Reason::InjectedFailure);
+        privateDb.close();
+
+        Database privateV9;
+        QVERIFY2(DatabaseTestAccess::openV9(privateV9, privateLive, true, &error), qPrintable(error));
+        QSqlQuery privatePick(privateV9.connection());
+        QVERIFY(privatePick.exec(u"SELECT origin, seq FROM change_log LIMIT 1"_s));
+        QVERIFY(privatePick.next());
+        QSqlQuery privateUpdate(privateV9.connection());
+        privateUpdate.prepare(u"UPDATE change_log SET schema = 9 WHERE origin = ? AND seq = ?"_s);
+        privateUpdate.addBindValue(privatePick.value(0));
+        privateUpdate.addBindValue(privatePick.value(1));
+        QVERIFY(privateUpdate.exec());
+        QSqlQuery privateVerify(privateV9.connection());
+        QVERIFY(privateVerify.exec(
+            u"SELECT COUNT(*) FROM change_log WHERE schema = 9"_s));
+        QVERIFY(privateVerify.next());
+        QCOMPARE(privateVerify.value(0).toLongLong(), qint64(1));
+        privateV9.close();
+
+        const auto privateRefused = V9Migration::recover(privateLive, privateOptions.dataDirectory, &error);
+        QVERIFY(!privateRefused.ok);
+        QCOMPARE(privateRefused.reason, V9Migration::Reason::RecoveryUnsafe);
+        QCOMPARE(Database::schemaVersionOf(privateLive), 9);
+        Database privatePreserved;
+        QVERIFY2(DatabaseTestAccess::openV9(privatePreserved, privateLive, true, &error), qPrintable(error));
+        QSqlQuery privateCheck(privatePreserved.connection());
+        QVERIFY(privateCheck.exec(u"SELECT COUNT(*) FROM change_log WHERE schema = 9"_s));
+        QVERIFY(privateCheck.next());
+        QCOMPARE(privateCheck.value(0).toLongLong(), qint64(1));
+    }
+
+    void v9MigrationAndRecoveryHandleMarkerFailures()
+    {
+        struct MarkerReset {
+            ~MarkerReset() { V9Migration::setMarkerHookForTest({}); }
+        } reset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-marker-failures"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+
+        // A completed migration must not look successful when its marker
+        // cannot be cleared.
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-marker-failures-data"_s);
+        options.baseline.groupId = u"group-marker-failures"_s;
+        options.baseline.historyId = u"history-marker-failures"_s;
+        bool markerHookCalled = false;
+        V9Migration::setMarkerHookForTest([&] {
+            markerHookCalled = true;
+            return false;
+        });
+        const auto incomplete = V9Migration::migrate(db, options);
+        QVERIFY(markerHookCalled);
+        QVERIFY(!incomplete.ok);
+        QCOMPARE(incomplete.reason, V9Migration::Reason::RecoveryUnsafe);
+        db.close();
+
+        // Clearing the hook lets the same active migration complete normally.
+        V9Migration::setMarkerHookForTest({});
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        Database check;
+        QVERIFY2(DatabaseTestAccess::openV9(check, live, true, &error), qPrintable(error));
+        QVERIFY(check.meta(V9Migration::MigrationIdKey).isEmpty());
+        check.close();
+
+        // A foreign marker is a contradiction, not a successful completion.
+        Database v9;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, live, true, &error), qPrintable(error));
+        QVERIFY(v9.setMeta(V9Migration::MigrationIdKey, u"foreign-marker"_s));
+        v9.close();
+        const auto foreign = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!foreign.ok);
+        QCOMPARE(foreign.reason, V9Migration::Reason::RecoveryUnsafe);
+        Database stillV9;
+        QVERIFY2(DatabaseTestAccess::openV9(stillV9, live, true, &error), qPrintable(error));
+        QCOMPARE(stillV9.meta(V9Migration::MigrationIdKey), u"foreign-marker"_s);
+    }
+
     void v9RecoveryActiveWithNewDataSucceedsButRollbackRefused()
     {
         QString error;

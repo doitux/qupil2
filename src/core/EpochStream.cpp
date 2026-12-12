@@ -131,6 +131,28 @@ bool EpochQuarantine::append(int sourceEpoch, const QList<Change> &changes, QStr
     return true;
 }
 
+bool EpochQuarantine::appendAndSave(const QString &path, int sourceEpoch,
+                                     const QList<Change> &changes, QString *error)
+{
+    QString appendError;
+    const bool appended = append(sourceEpoch, changes, &appendError);
+    QString saveError;
+    const bool saved = save(path, &saveError);
+    if (!saved) {
+        if (error)
+            *error = saveError.isEmpty() ? u"the epoch quarantine could not be saved"_s
+                                         : saveError;
+        return false;
+    }
+    if (!appended) {
+        if (error)
+            *error = appendError.isEmpty() ? u"the epoch quarantine rejected a change"_s
+                                            : appendError;
+        return false;
+    }
+    return true;
+}
+
 int EpochQuarantine::storedChanges() const
 {
     int count = 0;

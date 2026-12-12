@@ -88,6 +88,8 @@ qt_add_library(qupilcore STATIC
     src/core/EpochActivation.cpp
     src/core/EpochStream.h
     src/core/EpochStream.cpp
+    src/core/EpochM3.h
+    src/core/EpochM3.cpp
     src/core/SyncCoordinator.h
     src/core/SyncCoordinator.cpp
     src/core/V9OldDeviceBoundary.h

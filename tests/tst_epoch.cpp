@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTest>
@@ -18,6 +19,7 @@
 #include "Crypto.h"
 #include "Database.h"
 #include "EpochActivation.h"
+#include "EpochM3.h"
 #include "EpochIdentity.h"
 #include "EpochStream.h"
 #include "FolderSync.h"
@@ -138,6 +140,34 @@ bool addClaimsForAll(EpochActivation &activation, const QList<EpochIdentity> &id
             return false;
     }
     return true;
+}
+
+QByteArray announcementDocument(const EpochIdentity &identity, QString *error = nullptr)
+{
+    EpochDeviceAnnouncement announcement;
+    announcement.deviceId = identity.deviceId;
+    announcement.publicKey = identity.publicKey;
+    announcement.schemaVersion = identity.schemaVersion;
+    announcement.appVersion = identity.appVersion;
+    announcement.capabilities = identity.normalizedCapabilities();
+    announcement.createdAt = u"2026-12-12T09:00:00Z"_s;
+    return announcement.signedDocument(identity, error);
+}
+
+QByteArray observationDocument(const EpochIdentity &identity, int epoch, qint64 sequence,
+                               const EpochBaseline &baseline, const QStringList &capabilities,
+                               QString *error = nullptr)
+{
+    EpochBaselineObservation observation;
+    observation.epoch = epoch;
+    observation.sequence = sequence;
+    observation.baseline = baseline;
+    observation.capabilities = EpochIdentity::normalizedCapabilities(capabilities);
+    observation.deviceId = identity.deviceId;
+    observation.publicKey = identity.publicKey;
+    observation.createdAt = u"2026-12-12T09:00:00Z"_s;
+    observation.nonce = identity.deviceId + u"-"_s + QString::number(sequence);
+    return observation.signedDocument(identity, error);
 }
 
 QJsonObject readDeviceFile(MemoryFolder &folder, const QByteArray &key, const QString &path)
@@ -569,6 +599,407 @@ private slots:
         QVERIFY(!EpochActivation::load(db, &error).has_value());
     }
 
+    void epochClaimMustBePersistedBeforePublishing()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline baseline = baselineFor(u"persisted-before-publish"_s);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        QList<QByteArray> proposals;
+        for (const EpochIdentity &identity : ids)
+            proposals << proposalDocument(identity, 1, 0, devices, baseline, required, identity.deviceId, &error);
+        EpochActivation activation(devices);
+        for (const QByteArray &document : proposals)
+            QVERIFY(activation.addProposalDocument(document, &error));
+        const QByteArray before = activation.snapshot();
+
+        Database broken;
+        QVERIFY2(broken.open(dbPath(u"claim-persist-broken"_s), &error), qPrintable(error));
+        QSqlQuery drop(broken.connection());
+        QVERIFY(drop.exec(u"DROP TABLE meta"_s));
+        const QByteArray notPersisted =
+            activation.claimDocumentPersisted(broken, ids[0], baseline, required, &error);
+        QVERIFY(notPersisted.isEmpty());
+        QCOMPARE(activation.snapshot(), before);
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"claim-persist-good"_s), &error), qPrintable(error));
+        const QByteArray claim =
+            activation.claimDocumentPersisted(db, ids[0], baseline, required, &error);
+        QVERIFY2(!claim.isEmpty(), qPrintable(error));
+        const auto loaded = EpochActivation::load(db, &error);
+        QVERIFY2(loaded.has_value(), qPrintable(error));
+        EpochActivation restored = *loaded;
+        QCOMPARE(restored.claimDocument(ids[0], baseline, required, &error), claim);
+
+        // A certificate is also persisted before it may leave the device.
+        QVERIFY(addClaimsForAll(activation, ids, baseline, required, &error));
+        QCOMPARE(activation.status().phase, EpochActivation::Phase::Ready);
+        QByteArray certificate;
+        QVERIFY2(activation.activatePersisted(db, &certificate, &error), qPrintable(error));
+        QVERIFY(!certificate.isEmpty());
+        const auto active = EpochActivation::load(db, &error);
+        QVERIFY2(active.has_value(), qPrintable(error));
+        QCOMPARE(active->status().phase, EpochActivation::Phase::Active);
+        QCOMPARE(active->certificate(), certificate);
+
+        Database brokenActivation;
+        QVERIFY2(brokenActivation.open(dbPath(u"activate-persist-broken"_s), &error), qPrintable(error));
+        QSqlQuery dropActivation(brokenActivation.connection());
+        QVERIFY(dropActivation.exec(u"DROP TABLE meta"_s));
+        EpochActivation ready(devices);
+        for (const QByteArray &document : proposals)
+            QVERIFY(ready.addProposalDocument(document, &error));
+        QVERIFY(addClaimsForAll(ready, ids, baseline, required, &error));
+        const QByteArray readyBefore = ready.snapshot();
+        QByteArray refusedCertificate;
+        QVERIFY(!ready.activatePersisted(brokenActivation, &refusedCertificate, &error));
+        QVERIFY(refusedCertificate.isEmpty());
+        QCOMPARE(ready.snapshot(), readyBefore);
+    }
+
+    void epochM3BootstrapRequiresExplicitApproval()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"boot-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"boot-b"_s, { u"epoch-core"_s }),
+                                        identityFor(u"boot-c"_s, { u"epoch-core"_s }) };
+        QString error;
+        EpochBootstrap bootstrap;
+        QVERIFY2(bootstrap.addLocal(ids[0], &error), qPrintable(error));
+        QCOMPARE(bootstrap.approvedDevices().size(), 1);
+        QVERIFY(bootstrap.pendingDevices().isEmpty());
+
+        const QByteArray bDocument = announcementDocument(ids[1], &error);
+        QVERIFY(!bDocument.isEmpty());
+        QVERIFY2(bootstrap.addAnnouncement(bDocument, false, &error), qPrintable(error));
+        QCOMPARE(bootstrap.approvedDevices().size(), 1);
+        QCOMPARE(bootstrap.pendingDevices().size(), 1);
+
+        QVERIFY2(bootstrap.approve(ids[1].deviceId, ids[1].publicKey, &error), qPrintable(error));
+        QCOMPARE(bootstrap.approvedDevices().size(), 2);
+        QVERIFY(bootstrap.pendingDevices().isEmpty());
+
+        QVERIFY2(bootstrap.addAnnouncement(announcementDocument(ids[2], &error), true, &error),
+                 qPrintable(error));
+        QCOMPARE(bootstrap.approvedDevices().size(), 3);
+        QVERIFY(bootstrap.capabilities(ids[2].deviceId).contains(u"epoch-core"_s));
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"bootstrap"_s), &error), qPrintable(error));
+        QVERIFY2(bootstrap.save(db, &error), qPrintable(error));
+        const auto reloaded = EpochBootstrap::load(db, &error);
+        QVERIFY2(reloaded.has_value(), qPrintable(error));
+        QCOMPARE(reloaded->approvedDevices().size(), 3);
+
+        const QByteArray otherSeed = Crypto::hash("different-bootstrap-key", 32);
+        const EpochIdentity foreign =
+            EpochIdentity::fromSecret(ids[1].deviceId, Crypto::signingKeyPairFromSeed(otherSeed).secretKey);
+        QVERIFY(!bootstrap.addAnnouncement(announcementDocument(foreign, &error), true, &error));
+
+        QByteArray damaged = bDocument;
+        damaged[damaged.size() - 1] = char(damaged.at(damaged.size() - 1) ^ 0x01);
+        QVERIFY(!bootstrap.addAnnouncement(damaged, false, &error));
+    }
+
+    void epochM3BaselineAndCapabilityGate()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"gate-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"gate-b"_s, { u"epoch-core"_s }),
+                                        identityFor(u"gate-c"_s, { u"epoch-core"_s }) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline first = baselineFor(u"gate-first"_s);
+        const EpochBaseline second = baselineFor(u"gate-second"_s);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        EpochProgress progress(devices, required);
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[0], 1, 1, first, { u"epoch-core"_s }, &error), 1, &error));
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[1], 1, 1, first, { u"epoch-core"_s }, &error), 1, &error));
+        auto status = progress.status(first);
+        QCOMPARE(status.phase, EpochProgress::Phase::WaitingForDevices);
+        QCOMPARE(status.missingDevices, QStringList { ids[2].deviceId });
+
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[2], 1, 1, first, {}, &error), 1, &error));
+        status = progress.status(first);
+        QCOMPARE(status.phase, EpochProgress::Phase::WaitingForCapabilities);
+        QCOMPARE(status.missingCapabilities, QStringList { ids[2].deviceId });
+
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[2], 1, 2, first, { u"epoch-core"_s }, &error), 1, &error));
+        QCOMPARE(progress.status(first).phase, EpochProgress::Phase::Ready);
+
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[1], 1, 2, second, { u"epoch-core"_s }, &error), 1, &error));
+        status = progress.status(first);
+        QCOMPARE(status.phase, EpochProgress::Phase::WaitingForBaseline);
+        QCOMPARE(status.baselineMismatch, QStringList { ids[1].deviceId });
+
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[0], 1, 3, second, { u"epoch-core"_s }, &error), 1, &error));
+        QVERIFY(progress.addObservation(
+            observationDocument(ids[2], 1, 3, second, { u"epoch-core"_s }, &error), 1, &error));
+        QCOMPARE(progress.status(second).phase, EpochProgress::Phase::Ready);
+        QCOMPARE(progress.latest(ids[1].deviceId)->sequence, qint64(2));
+
+        // Two different observations with the same sequence are contradictory.
+        EpochProgress conflict(devices, required);
+        QVERIFY(conflict.addObservation(
+            observationDocument(ids[0], 1, 1, first, { u"epoch-core"_s }, &error), 1, &error));
+        QVERIFY(!conflict.addObservation(
+            observationDocument(ids[0], 1, 1, second, { u"epoch-core"_s }, &error), 1, &error));
+        QVERIFY(conflict.hasConflict());
+        QCOMPARE(conflict.status(first).phase, EpochProgress::Phase::Conflict);
+
+        // The same gate keeps private archive features behind a capability
+        // that every expected device must advertise.
+        const QStringList privateGate { u"epoch-core"_s, u"private-data"_s };
+        EpochProgress privateProgress(devices, privateGate);
+        for (const EpochIdentity &identity : ids)
+            QVERIFY(privateProgress.addObservation(
+                observationDocument(identity, 1, 1, first, { u"epoch-core"_s }, &error), 1, &error));
+        QCOMPARE(privateProgress.status(first).phase, EpochProgress::Phase::WaitingForCapabilities);
+        for (const EpochIdentity &identity : ids)
+            QVERIFY(privateProgress.addObservation(
+                observationDocument(identity, 1, 2, first, privateGate, &error), 1, &error));
+        QCOMPARE(privateProgress.status(first).phase, EpochProgress::Phase::Ready);
+    }
+
+    void epochM3CertificateAuditDetectsConflictingCertificates()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"cert-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"cert-b"_s, { u"epoch-core"_s }) };
+        const auto devices = devicesOf(ids);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        const auto certificateFor = [&](const EpochBaseline &baseline, const QString &tag) {
+            QList<QByteArray> proposals;
+            for (const EpochIdentity &identity : ids)
+                proposals << proposalDocument(identity, 1, 0, devices, baseline, required,
+                                               tag + identity.deviceId, &error);
+            const QList<QByteArray> claims =
+                claimsFromDevices(ids, proposals, devices, baseline, required, &error);
+            if (claims.size() != ids.size())
+                return QByteArray();
+            EpochActivation activation(devices);
+            for (const QByteArray &document : proposals)
+                if (!activation.addProposalDocument(document, &error))
+                    return QByteArray();
+            for (const QByteArray &document : claims)
+                if (!activation.addClaimDocument(document, &error))
+                    return QByteArray();
+            QByteArray certificate;
+            if (!activation.activate(&certificate, &error))
+                return QByteArray();
+            return certificate;
+        };
+
+        const QByteArray first = certificateFor(baselineFor(u"cert-first"_s), u"one-"_s);
+        const QByteArray second = certificateFor(baselineFor(u"cert-second"_s), u"two-"_s);
+        QVERIFY(!first.isEmpty());
+        QVERIFY(!second.isEmpty());
+        QVERIFY(first != second);
+
+        EpochCertificateAudit audit;
+        QVERIFY2(audit.observe(1, first, devices, &error), qPrintable(error));
+        QVERIFY2(audit.observe(1, first, devices, &error), qPrintable(error));
+        QVERIFY(!audit.hasConflict());
+        QVERIFY(!audit.observe(1, second, devices, &error));
+        QVERIFY(audit.hasConflict());
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"certificate-audit"_s), &error), qPrintable(error));
+        QVERIFY2(audit.save(db, &error), qPrintable(error));
+        auto reloaded = EpochCertificateAudit::load(db, &error);
+        QVERIFY2(reloaded.has_value(), qPrintable(error));
+        QVERIFY(reloaded->hasConflict());
+        QCOMPARE(reloaded->epoch(), 1);
+        QVERIFY(!reloaded->observe(1, first, devices, &error));
+
+        // Delayed visibility in the opposite order is still a conflict.
+        EpochCertificateAudit reverse;
+        QVERIFY(reverse.observe(1, second, devices, &error));
+        QVERIFY(!reverse.observe(1, first, devices, &error));
+        QVERIFY(reverse.hasConflict());
+    }
+
+    void epochM3OrchestratorIsDisabledByDefaultAndPublishesSafely()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"m3-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"m3-b"_s, { u"epoch-core"_s }) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline baseline = baselineFor(u"m3-baseline"_s);
+        const QStringList required { u"epoch-core"_s };
+        MemoryFolder remote;
+        QString error;
+
+        Database disabledDb;
+        QVERIFY2(disabledDb.open(dbPath(u"m3-disabled"_s), &error), qPrintable(error));
+        EpochProductOrchestrator::Options disabled;
+        disabled.db = &disabledDb;
+        disabled.identity = ids[0];
+        disabled.expectedDevices = devices;
+        disabled.requiredCapabilities = required;
+        disabled.remote = &remote;
+        EpochProductOrchestrator disabledOrchestration(disabled);
+        QCOMPARE(disabledOrchestration.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Disabled);
+        QVERIFY(!disabledOrchestration.publishObservation(baseline, required, &error));
+
+        Database dbA;
+        Database dbB;
+        QVERIFY2(dbA.open(dbPath(u"m3-a"_s), &error), qPrintable(error));
+        QVERIFY2(dbB.open(dbPath(u"m3-b"_s), &error), qPrintable(error));
+        EpochProductOrchestrator::Options optionsA;
+        optionsA.mode = EpochProductOrchestrator::Mode::ProtectedTest;
+        optionsA.db = &dbA;
+        optionsA.identity = ids[0];
+        optionsA.expectedDevices = devices;
+        optionsA.requiredCapabilities = required;
+        optionsA.remote = &remote;
+        EpochProductOrchestrator::Options optionsB = optionsA;
+        optionsB.db = &dbB;
+        optionsB.identity = ids[1];
+        EpochProductOrchestrator a(optionsA);
+        EpochProductOrchestrator b(optionsB);
+
+        QCOMPARE(a.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::WaitingForDevices);
+        QVERIFY(!a.publishProposal(&error));
+        QVERIFY2(a.publishObservation(baseline, required, &error), qPrintable(error));
+        QVERIFY2(b.publishObservation(baseline, required, &error), qPrintable(error));
+        const auto readyA = a.refresh(baseline, required, &error);
+        QVERIFY2(readyA.phase == EpochProductOrchestrator::Phase::BaselineReady,
+                 qPrintable(readyA.error));
+        const auto readyB = b.refresh(baseline, required, &error);
+        QVERIFY2(readyB.phase == EpochProductOrchestrator::Phase::BaselineReady,
+                 qPrintable(readyB.error));
+
+        QVERIFY2(a.publishProposal(&error), qPrintable(error));
+        QCOMPARE(b.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::CollectingProposals);
+        QVERIFY2(b.publishProposal(&error), qPrintable(error));
+        QCOMPARE(a.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::CollectingClaims);
+
+        // A stale local baseline is visible and never produces a claim.
+        const auto stale = a.refresh(baselineFor(u"m3-stale-baseline"_s), required, &error);
+        QCOMPARE(stale.phase, EpochProductOrchestrator::Phase::WaitingForBaseline);
+        QVERIFY(!a.publishClaim(baselineFor(u"m3-stale-baseline"_s), required).ok);
+        QCOMPARE(a.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::CollectingClaims);
+
+        // The claim is persisted before publishing. A failed publish is
+        // retried with exactly the same bytes and never with a second claim.
+        remote.failWrites = true;
+        const auto pending = a.publishClaim(baseline, required);
+        QVERIFY(pending.persisted);
+        QVERIFY(!pending.published);
+        QVERIFY(!pending.claim.isEmpty());
+        remote.failWrites = false;
+        // A restart before publishing loads the same durable commitment and
+        // retries exactly the same signed claim.
+        EpochProductOrchestrator restarted(optionsA);
+        QVERIFY2(restarted.refresh(baseline, required, &error).phase
+                     == EpochProductOrchestrator::Phase::CollectingClaims,
+                 qPrintable(error));
+        const auto published = restarted.publishClaim(baseline, required);
+        QVERIFY(published.persisted);
+        QVERIFY(published.published);
+        QCOMPARE(published.claim, pending.claim);
+
+        QVERIFY2(b.refresh(baseline, required, &error).phase
+                     == EpochProductOrchestrator::Phase::CollectingClaims,
+                 qPrintable(error));
+        const auto otherClaim = b.publishClaim(baseline, required);
+        QVERIFY(otherClaim.persisted);
+        QVERIFY(otherClaim.published);
+
+        QCOMPARE(a.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Ready);
+        QVERIFY2(a.activateAndPublish(&error), qPrintable(error));
+        QCOMPARE(a.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Active);
+
+        QCOMPARE(b.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Ready);
+        QVERIFY2(b.activateAndPublish(&error), qPrintable(error));
+        QCOMPARE(b.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Active);
+        QVERIFY(!b.certificateAudit().hasConflict());
+
+        // A late, valid but different certificate for the active epoch is a
+        // persistent conflict, not a silent second truth.
+        const EpochBaseline otherBaseline = baselineFor(u"m3-late-certificate"_s);
+        QList<QByteArray> otherProposals;
+        for (const EpochIdentity &identity : ids)
+            otherProposals << proposalDocument(identity, 1, 0, devices, otherBaseline, required,
+                                               u"late-"_s + identity.deviceId, &error);
+        const QList<QByteArray> otherClaims =
+            claimsFromDevices(ids, otherProposals, devices, otherBaseline, required, &error);
+        QCOMPARE(otherClaims.size(), ids.size());
+        EpochActivation otherActivation(devices);
+        for (const QByteArray &document : otherProposals)
+            QVERIFY(otherActivation.addProposalDocument(document, &error));
+        for (const QByteArray &document : otherClaims)
+            QVERIFY(otherActivation.addClaimDocument(document, &error));
+        QByteArray otherCertificate;
+        QVERIFY2(otherActivation.activate(&otherCertificate, &error), qPrintable(error));
+        const QJsonObject otherEnvelopeBody {
+            { u"v"_s, EpochActivation::SnapshotVersion },
+            { u"kind"_s, u"epoch-certificate"_s },
+            { u"device"_s, ids[0].deviceId },
+            { u"publicKey"_s, QString::fromLatin1(ids[0].publicKey.toBase64()) },
+            { u"epoch"_s, 1 },
+            { u"certificate"_s, QString::fromLatin1(otherCertificate.toBase64()) },
+            { u"createdAt"_s, u"2026-12-12T09:10:00Z"_s },
+        };
+        const QByteArray otherEnvelope = ids[0].signBody(otherEnvelopeBody, &error);
+        QVERIFY2(!otherEnvelope.isEmpty(), qPrintable(error));
+        EpochRepository repository(&remote);
+        QVERIFY2(repository.publish(otherEnvelope, nullptr, &error), qPrintable(error));
+        const auto late = b.refresh(baseline, required, &error);
+        QCOMPARE(late.phase, EpochProductOrchestrator::Phase::CertificateConflict);
+        QVERIFY(b.certificateAudit().hasConflict());
+
+        const auto certificates = repository.loadCertificates(1, &error);
+        QVERIFY2(certificates.has_value(), qPrintable(error));
+        QCOMPARE(certificates->size(), 3);   // two envelopes with the same certificate, one competing
+        QSet<QByteArray> innerCertificates;
+        for (const QByteArray &envelope : *certificates) {
+            const auto body = EpochIdentity::verifyDocument(envelope, &error);
+            QVERIFY2(body.has_value(), qPrintable(error));
+            innerCertificates.insert(QByteArray::fromBase64(
+                body->value(u"certificate"_s).toString().toLatin1()));
+        }
+        QCOMPARE(innerCertificates.size(), 2);
+
+        Change legacy;
+        legacy.origin = u"late-v8-device"_s;
+        legacy.seq = 1;
+        legacy.time = 3000;
+        legacy.entity = u"student"_s;
+        legacy.rowId = u"legacy-a"_s;
+        legacy.fields = { { u"surname"_s, u"Legacy A"_s } };
+        Change legacyConflict = legacy;
+        legacyConflict.time = 3001;
+        legacyConflict.rowId = u"legacy-b"_s;
+        legacyConflict.fields = { { u"surname"_s, u"Legacy B"_s } };
+        const QString quarantinePath = m_dir.filePath(u"m3-quarantine.json"_s);
+        QVERIFY2(a.importLegacyChanges(quarantinePath, 0, { legacy }, &error), qPrintable(error));
+        QVERIFY(!a.importLegacyChanges(quarantinePath, 0, { legacyConflict }, &error));
+        const auto quarantine = EpochQuarantine::load(quarantinePath, &error);
+        QVERIFY2(quarantine.has_value(), qPrintable(error));
+        QVERIFY(quarantine->hasConflict());
+        QCOMPARE(quarantine->conflicts().first().incoming.rowId, u"legacy-b"_s);
+        QCOMPARE(SyncCoordinator::instance().status().state, SyncCoordinator::State::Idle);
+    }
+
     void epochDelayedVisibilityAndLateLegacyChanges()
     {
         const QList<EpochIdentity> ids { identityFor(u"a"_s), identityFor(u"b"_s), identityFor(u"c"_s) };
@@ -676,6 +1107,42 @@ private slots:
         QCOMPARE(reloaded->storedChanges(), 1);
         QCOMPARE(reloaded->conflicts().size(), 1);
         QCOMPARE(reloaded->conflicts().first().incoming.rowId, u"student-second"_s);
+    }
+
+    void quarantineConflictIsDurableWhenAppendFails()
+    {
+        Change first;
+        first.origin = u"old-device"_s;
+        first.seq = 11;
+        first.time = 2000;
+        first.entity = u"student"_s;
+        first.rowId = u"student-a"_s;
+        first.fields = { { u"surname"_s, u"First"_s } };
+        Change conflicting = first;
+        conflicting.time = 2001;
+        conflicting.rowId = u"student-b"_s;
+        conflicting.fields = { { u"surname"_s, u"Second"_s } };
+
+        QString error;
+        const QString path = m_dir.filePath(u"quarantine-durable-conflict.json"_s);
+        EpochQuarantine quarantine;
+        QVERIFY2(quarantine.appendAndSave(path, 0, { first }, &error), qPrintable(error));
+
+        const auto before = EpochQuarantine::load(path, &error);
+        QVERIFY2(before.has_value(), qPrintable(error));
+        EpochQuarantine next = *before;
+        QVERIFY(!next.appendAndSave(path, 0, { conflicting }, &error));
+
+        // append() failed, but the conflict has already been persisted.
+        const auto reloaded = EpochQuarantine::load(path, &error);
+        QVERIFY2(reloaded.has_value(), qPrintable(error));
+        QVERIFY(reloaded->hasConflict());
+        QCOMPARE(reloaded->storedChanges(), 1);
+        QCOMPARE(reloaded->conflicts().size(), 1);
+        QCOMPARE(reloaded->conflicts().first().sourceEpoch, 0);
+        QCOMPARE(reloaded->conflicts().first().existing.rowId, u"student-a"_s);
+        QCOMPARE(reloaded->conflicts().first().incoming.rowId, u"student-b"_s);
+        QVERIFY(!reloaded->conflicts().first().reason.isEmpty());
     }
 
     void epochLongOfflineDeviceCompletes()

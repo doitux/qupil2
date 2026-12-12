@@ -92,6 +92,8 @@ public:
         None,
         AfterArchive,
         AfterV9Open,
+        //! Test-only: crash after opening V9 but before the schema fingerprint.
+        AfterV9SchemaBeforeFingerprint,
         AfterCatchUp,
         AfterInitializer,
         //! Test-only: exercise the automatic rollback while the lease is held.
@@ -162,6 +164,8 @@ public:
     //! Test-only hook after the migration lease was acquired and re-checked.
     //! Production code leaves it empty.
     static void setTestHookForTest(std::function<void(const SyncCoordinator::Lease &)> hook);
+    //! Test-only hook to simulate a failing marker write. Empty in production.
+    static void setMarkerHookForTest(std::function<bool()> hook);
 };
 
 } // namespace Qupil

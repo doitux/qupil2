@@ -81,6 +81,14 @@ public:
     //! Adds changes; duplicate (origin, seq) pairs are ignored. A different
     //! payload for the same pair is a conflict and is not stored as a change.
     bool append(int sourceEpoch, const QList<Change> &changes, QString *error = nullptr);
+
+    /*!
+        Adds changes and persists the quarantine (including a detected conflict)
+        before returning. If saving fails, the caller gets false and the
+        conflict is not claimed to be durable.
+    */
+    bool appendAndSave(const QString &path, int sourceEpoch, const QList<Change> &changes,
+                       QString *error = nullptr);
     QList<Batch> batches() const { return m_batches; }
     QList<Conflict> conflicts() const { return m_conflicts; }
     int storedChanges() const;
