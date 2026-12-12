@@ -4869,9 +4869,10 @@ private slots:
         QVERIFY(QFileInfo::exists(failed.archivePath));
         Database check;
         QVERIFY2(DatabaseTestAccess::openV9(check, live, true, &error), qPrintable(error));
-        Store store(&check);
-        const QList<QVariantMap> rows = store.select(u"student"_s, u"notes = ?"_s, { u"HELPER_RAW"_s });
-        QCOMPARE(rows.size(), 1);
+        QSqlQuery preserved(check.connection());
+        QVERIFY(preserved.exec(u"SELECT COUNT(*) FROM student WHERE notes = 'HELPER_RAW'"_s));
+        QVERIFY(preserved.next());
+        QCOMPARE(preserved.value(0).toLongLong(), qint64(1));
         check.close();
         stopHelper(helper);
     }

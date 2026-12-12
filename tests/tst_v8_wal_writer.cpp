@@ -58,7 +58,9 @@ int holdMode(Database &db)
         } else if (command == "RAW_WRITE") {
             QSqlQuery q(db.connection());
             const bool ok = q.exec(u"UPDATE student SET notes = 'HELPER_RAW' "
-                                   "WHERE id = (SELECT id FROM student ORDER BY id LIMIT 1)"_s);
+                                   "WHERE id = (SELECT id FROM student WHERE deleted = 0 "
+                                   "ORDER BY id LIMIT 1)"_s)
+                            && q.numRowsAffected() > 0;
             printLine(ok ? "QUPIL_RAW_WRITE_OK" : "QUPIL_RAW_WRITE_FAILED");
         } else if (command == "QUIT") {
             return 0;
