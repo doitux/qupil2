@@ -62,8 +62,10 @@ current fingerprint.
 M3 adds the protected `EpochProductOrchestrator` and its transport-neutral
 building blocks: signed device bootstrap, baseline/capability observations,
 baseline-gated proposals, locally persisted claims before publication, durable
-certificate-conflict auditing, durable quarantine conflicts and a
-hard-disabled product mode. The `epoch` target covers the new synthetic
+certificate-conflict auditing with the locally active certificate as anchor,
+durable observation and quarantine conflicts, strict content-addressed path
+checks, bounded observation sequences, baseline revalidation before writes and
+a hard-disabled product mode. The `epoch` target covers the new synthetic
 multi-device, replay, restart and conflict paths, including the shared
 `SyncCoordinator` lease around every orchestration write. The visible M3 UI is not
 implemented; `docs/m3-ui-concept.md` is the concept awaiting approval. M3 does

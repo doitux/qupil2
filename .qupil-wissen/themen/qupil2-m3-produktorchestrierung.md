@@ -99,8 +99,15 @@ Implementiert:
 - Bei abweichender lokaler Baseline wird kein Claim erzeugt.
 - Späte Geräte können durch eine höhere Beobachtungssequenz fortschreiten;
   gleiche Sequenz mit anderem Inhalt ist ein Konflikt.
+- **Unmittelbare Baseline-Härtung:** `refresh()`, `publishObservation()`,
+  `publishProposal()`, `publishClaim()` und `activateAndPublish()` prüfen die
+  übergebene Baseline gegen eine aktuelle `V9Baseline::capture()` aus der
+  lokalen Datenbank. Eine offensichtlich veraltete oder nicht belegte Baseline
+  wird abgelehnt; `refresh()` geht in `Conflict`.
 - Tests: Offline-Gerät fehlt zunächst, später konvergiert die Baseline;
-  Capability-Lücke; abweichende Baseline; kein Claim bei veralteter Baseline.
+  Capability-Lücke; abweichende Baseline; kein Claim bei veralteter Baseline;
+  Baseline-Änderung nach `refresh()` blockiert Observation/Proposal/Claim/
+  Aktivierung.
 
 Offen und vor produktiver Aktivierung zu entscheiden:
 
@@ -113,6 +120,11 @@ Offen und vor produktiver Aktivierung zu entscheiden:
   Proposal-Rückzug vor der ersten Zusage oder eine verpflichtende
   Schreibsperre ab dem Baseline-Lock. Beides ist eine eigene
   Architekturentscheidung.
+- Auch mit der neuen Prüfung bleibt ein kleines Zeitfenster zwischen der
+  Baseline-Aufnahme und dem tatsächlichen Schreiben, weil lokale
+  `Store`-Schreibvorgänge nicht durch den `SyncCoordinator` gesperrt werden.
+  Eine vollständige Bindung der Baseline an den tatsächlichen Schreibvorgang
+  ist vor produktiver Aktivierung nachzuweisen.
 
 ### C – Quarantänekonflikte dauerhaft sichern
 
@@ -134,12 +146,42 @@ Offen und vor produktiver Aktivierung zu entscheiden:
   veröffentlicht.
 - `EpochCertificateAudit` verifiziert jedes Zertifikat gegen die erwartete
   Gerätemenge und vergleicht die inneren Zertifikatsbytes.
+- **Lokaler Anker:** Ist lokal eine Epoch aktiv, wird das persistierte lokale
+  Zertifikat X vor jeder Remote-Prüfung als erster Auditwert gespeichert.
+  Ein Remote-Speicher, der X verbirgt und nur Y zeigt, erzeugt deshalb einen
+  persistenten Konflikt statt Y als ersten Nachweis zu akzeptieren.
 - Gleiche Zertifikate sind idempotent. Unterschiedliche gültige Zertifikate
   derselben Epoch werden mit beiden Hashes persistent als Konflikt gespeichert.
 - Der Orchestrator lädt aktive Zertifikate auch nach einem Neustart und beim
   späten Auftauchen; ein Konflikt bleibt sichtbar und blockiert die Aktivierung.
+  Direkte `publishProposal()`-/`publishClaim()`-/`activateAndPublish()`-Aufrufe
+  laden den gespeicherten Audit und den lokalen Anker erneut.
 - Tests: gleiche/abweichende Zertifikate, umgekehrte Sichtbarkeitsreihenfolge,
-  Persistenz über Reload, späteres konkurrierendes Zertifikat.
+  Persistenz über Reload, späteres konkurrierendes Zertifikat, lokal aktives X
+  bei remote verborgenem X und nur sichtbarem Y.
+
+### Weitere Sicherheitsnachbesserungen
+
+- **Content-addressed Ablage:** `EpochRepository::loadFolder()` vergleicht den
+  vollständigen relativen Pfad einschließlich Hash-Dateiname. Ein gültig
+  signiertes Dokument unter einem falschen `.json`-Namen wird als inkonsistent
+  abgelehnt (ROT/GRÜN).
+- **Sequenzgrenzen:** `EpochBaselineObservation::fromBody()` akzeptiert nur
+  endliche, ganzzahlige, nichtnegative und exakt darstellbare Werte bis
+  `2^53 - 1`. `2^53`, `2^63`, Brüche, negative Werte, Strings und Bool werden
+  abgelehnt; der lokale Sequenzzähler wird vor der Erhöhung geprüft.
+- **Bootstrap fail-closed:** Ein beschädigter persistierter Bootstrap wird im
+  Konstruktor erkannt und blockiert auch direkte Operationen ohne vorheriges
+  `refresh()`. Ein regulär leerer Bootstrap bleibt eine gültige
+  Erstinitialisierung. Nach Reparatur ist ein neuer Orchestrator/Refresh nötig.
+- **Beobachtungskonflikte persistent:** Widersprüchliche signierte
+  Beobachtungen derselben Geräte-ID/Epoch/Sequenz werden mit beiden
+  Dokumenten und dem Grund unter `epoch/observation_conflicts` gespeichert.
+  Ein entferntes Remote-Dokument oder Neustart beseitigt den Konflikt nicht;
+  ein fehlgeschlagenes Speichern führt zu `Conflict`, nicht zu `Ready`.
+- **Zertifikatskonflikte nicht zurücksetzen:** Ein persistierter
+  Zertifikatskonflikt bleibt fail-closed. Die kontrollierte Auflösung ist eine
+  offene UI-/Produktanforderung (siehe Abschnitt 5).
 
 ### E – `V9Incomplete` ohne `schemaFingerprint`
 
@@ -155,9 +197,16 @@ Offen und vor produktiver Aktivierung zu entscheiden:
 - Nur bei nachgewiesener Gleichwertigkeit wird automatisch auf V8
   zurückgegangen. Sonst bleiben Live-DB, Journal, Archiv und Restore-Kopien
   erhalten und der Zustand wird blockiert.
+- Der Journalzustand bleibt bei einem vorübergehenden Archiv-/Dateifehler
+  zunächst `prepared`/`v9_schema`; erst der tatsächliche Austausch setzt
+  `rolling_back`. Ein `rolling_back` ohne Fingerabdruck wird bei
+  `V9Incomplete` erneut über den semantischen Vergleich geführt.
 - Tests: unverändertes Absturzfenster wird automatisch wiederhergestellt;
-  verändertes V9 wird mit `RecoveryUnsafe` abgelehnt und bleibt erhalten.
-- Der Test war mit der alten, vergleichsfreien Wiederherstellung rot.
+  verändertes V9 wird mit `RecoveryUnsafe` abgelehnt und bleibt erhalten;
+  vorübergehend entferntes Archiv blockiert, nach Rückkehr des Archivs gelingt
+  derselbe Recovery-Lauf ohne manuelle Eingriffe.
+- Der Test war mit der alten, vergleichsfreien Wiederherstellung rot; der
+  Wiederholungstest war mit dem alten `rolling_back`-Zustand rot.
 
 ### F – Fehler von `clearMarker()`
 
@@ -178,10 +227,10 @@ Offen und vor produktiver Aktivierung zu entscheiden:
 
 Ausgeführt am 12.12.2026 auf `feature/entwicklung` (M3-Arbeitsstand):
 
-- `tst_core`: 159/159
-- `tst_epoch`: 31/31
+- `tst_core`: 160/160
+- `tst_epoch`: 36/36
 - `tst_archive`: 9/9
-- gezielter CTest: 11/11 in 12,37 s
+- gezielter CTest: 11/11 in 12,69 s
 - `qupil` baut erfolgreich
 
 Neue M3-Tests:
@@ -196,7 +245,12 @@ Neue M3-Tests:
   Retry nach Neustart; spätes konkurrierendes Zertifikat wird Konflikt;
   der gemeinsame `SyncCoordinator` ist nach jeder Operation wieder `Idle`.
 - Quarantäne: Konflikt überlebt `append()`-Fehler und Reload.
-- V9-Recovery E/F: siehe oben.
+- V9-Recovery E/F: siehe oben, einschließlich wiederholbarem Recovery nach
+  vorübergehend fehlendem Archiv.
+- Sicherheitsnachbesserung: lokaler Zertifikatsanker, vollständiger
+  Content-Addressing-Pfad, Sequenzgrenzen und lokaler Zähler, beschädigter
+  Bootstrap bei direkten Operationen, persistente Beobachtungskonflikte,
+  Baseline-Neubewertung nach `refresh()`.
 
 ## 5. Verbleibende Grenzen
 
@@ -207,10 +261,34 @@ Neue M3-Tests:
   `EpochRepository`. Ein WLAN-Adapter und die produktive Verdrahtung bleiben
   vor einer Aktivierung erforderlich.
 - Keine echten Nextcloud-Schreibversuche, keine Geräte-/Plattformtests.
-- B-Restfall nach veröffentlichtem Proposal (siehe oben).
+- B-Restfall nach veröffentlichtem Proposal (siehe oben) und das verbleibende
+  Zeitfenster zwischen Baseline-Prüfung und lokalem Schreibvorgang.
+- Kontrollierte Auflösung von Zertifikats- und Beobachtungskonflikten ist noch
+  nicht implementiert. Erforderlich sind eine sichtbare Prüfung beider
+  Nachweise durch eine berechtigte Lehrkraft, die Bestätigung der erwarteten
+  Geräte und ein neuer, signierter Übergang mit vollständigen Nachweisen.
+  Keine automatische Löschung, kein stiller Epoch-Reset.
 - Keine produktive V9-Migration, keine Epoch-Aktivierung, keine
   `main`-Integration.
-- Eine unabhängige Prüfung dieses M3-Stands steht aus.
+- Eine unabhängige Prüfung dieses korrigierten M3-Stands steht aus.
+
+### Offene kontrollierte Konfliktauflösung
+
+Ein späterer, ausdrücklich freizugebender UI-/Produktablauf muss mindestens
+leisten:
+
+- Eine berechtigte Lehrkraft sieht die betroffenen Geräte, Epoch, Zeitpunkt,
+  Konfliktgrund und beide Nachweise; interne Schülerarchivinhalte werden dabei
+  nicht in einen Schüler-Stream oder eine unberechtigte Ansicht übernommen.
+- Die Auflösung ist eine ausdrückliche, nachvollziehbare Entscheidung; sie
+  löscht weder Zertifikat noch Beobachtung still.
+- Ein neuer sicherer Übergang setzt eine unveränderte oder erneut bestätigte
+  erwartete Gerätemenge, frische signierte Beobachtungen und einen vollständigen
+  neuen Proposal-/Claim-/Zertifikatsnachweis voraus.
+- Der alte Konflikt bleibt als historischer Nachweis erhalten; ein bloßes
+  Überschreiben des Konflikt-Metafelds ist kein gültiger Reset.
+- Ohne diese Nachweise bleibt der Zustand `Conflict`/`CertificateConflict` und
+  blockiert jede weitere Aktivierung.
 
 ## 6. Verweise
 
