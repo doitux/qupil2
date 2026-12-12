@@ -41,6 +41,7 @@ class V9Migration
 public:
     static constexpr int JournalVersion = 2;
     static constexpr int KeySize = 32;
+    static constexpr int FingerprintSize = 32;
 
     static const QString JournalFile;
     static const QString KeyFile;

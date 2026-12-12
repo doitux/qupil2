@@ -4544,6 +4544,117 @@ private slots:
                                        { u"NEU_BEIM_NEUSTART"_s }).size(), 1);
     }
 
+    void v9RollbackRequiresOriginalPostFingerprint()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-rollback-post-fingerprint"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-rollback-post-fingerprint-data"_s);
+        options.baseline.groupId = u"group-rollback-post-fingerprint"_s;
+        options.baseline.historyId = u"history-rollback-post-fingerprint"_s;
+        const auto migrated = V9Migration::migrate(db, options);
+        QVERIFY2(migrated.ok, qPrintable(migrated.error));
+        db.close();
+
+        Database v9;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, live, true, &error), qPrintable(error));
+        Store store(&v9);
+        QVERIFY(!store.create(u"student"_s, {
+            { u"surname"_s, u"NEU_ROLLBACK_FINGERPRINT"_s },
+            { u"forename"_s, u"Neu"_s },
+        }).isEmpty());
+        const auto current = V9Migration::fingerprint(v9, &error);
+        QVERIFY2(current.has_value(), qPrintable(error));
+        v9.close();
+
+        const QString journalFile = V9Migration::journalPath(options.dataDirectory);
+        const auto rewritePost = [&](const QString &value) {
+            QFile input(journalFile);
+            if (!input.open(QIODevice::ReadOnly))
+                return false;
+            QJsonDocument document = QJsonDocument::fromJson(input.readAll());
+            input.close();
+            if (!document.isObject())
+                return false;
+            QJsonObject object = document.object();
+            object.insert(u"postFingerprint"_s, value);
+            QSaveFile output(journalFile);
+            if (!output.open(QIODevice::WriteOnly))
+                return false;
+            const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+            return output.write(data) == data.size() && output.commit();
+        };
+        const auto storedPost = [&]() {
+            QFile input(journalFile);
+            if (!input.open(QIODevice::ReadOnly))
+                return QString();
+            return QJsonDocument::fromJson(input.readAll())
+                .object()
+                .value(u"postFingerprint"_s)
+                .toString();
+        };
+        const auto dataStillPresent = [&]() {
+            Database check;
+            QString openError;
+            if (!DatabaseTestAccess::openV9(check, live, true, &openError))
+                return false;
+            Store checkStore(&check);
+            return checkStore.select(u"student"_s, u"surname = ?"_s,
+                                     { u"NEU_ROLLBACK_FINGERPRINT"_s }).size() == 1;
+        };
+
+        // Missing post-migration fingerprint: rollback and recovery must fail closed.
+        QVERIFY(rewritePost(QString()));
+        const auto missingRecovery = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!missingRecovery.ok);
+        QCOMPARE(missingRecovery.reason, V9Migration::Reason::RecoveryUnsafe);
+        auto refused = V9Migration::rollback(live, options.dataDirectory, *current, &error);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::JournalUnreadable);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QCOMPARE(storedPost(), QString());
+        QVERIFY(dataStillPresent());
+
+        // Non-canonical base64 and a formally valid but wrongly sized value.
+        const QString malformed = u"not-base64!!!"_s;
+        QVERIFY(rewritePost(malformed));
+        refused = V9Migration::rollback(live, options.dataDirectory, *current, &error);
+        QCOMPARE(refused.reason, V9Migration::Reason::JournalUnreadable);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QCOMPARE(storedPost(), malformed);
+        QVERIFY(dataStillPresent());
+
+        const QString shortPost = QString::fromLatin1(QByteArray(31, 'x').toBase64());
+        QVERIFY(rewritePost(shortPost));
+        refused = V9Migration::rollback(live, options.dataDirectory, *current, &error);
+        QCOMPARE(refused.reason, V9Migration::Reason::JournalUnreadable);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QCOMPARE(storedPost(), shortPost);
+        QVERIFY(dataStillPresent());
+
+        // A formally valid but different post fingerprint must still block new data.
+        const QString differentPost = QString::fromLatin1(QByteArray(32, 'y').toBase64());
+        QVERIFY(rewritePost(differentPost));
+        refused = V9Migration::rollback(live, options.dataDirectory, *current, &error);
+        QCOMPARE(refused.reason, V9Migration::Reason::NewDataPresent);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QCOMPARE(storedPost(), differentPost);
+        QVERIFY(dataStillPresent());
+
+        // A missing expected fingerprint is refused before touching the database.
+        QVERIFY(rewritePost(QString::fromLatin1(migrated.postFingerprint.toBase64())));
+        refused = V9Migration::rollback(live, options.dataDirectory, {}, &error);
+        QCOMPARE(refused.reason, V9Migration::Reason::InvalidArgument);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QCOMPARE(storedPost(), QString::fromLatin1(migrated.postFingerprint.toBase64()));
+        QVERIFY(dataStillPresent());
+    }
+
     void v9RecoveryInterruptedSwapPreservesBackupAndRestoreCopy()
     {
         QString error;

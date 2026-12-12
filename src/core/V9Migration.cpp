@@ -120,6 +120,29 @@ bool addBlock(QCryptographicHash &hash, const QByteArray &data)
     return true;
 }
 
+std::optional<QByteArray> decodeFingerprint(const QJsonValue &value, const QString &name,
+                                            QString *error)
+{
+    if (value.isUndefined() || value.isNull())
+        return QByteArray();
+    if (!value.isString()) {
+        if (error)
+            *error = u"the V9 migration journal has a non-string %1 fingerprint"_s.arg(name);
+        return std::nullopt;
+    }
+    const QString text = value.toString();
+    if (text.isEmpty())
+        return QByteArray();
+    const QByteArray encoded = text.toLatin1();
+    const QByteArray decoded = QByteArray::fromBase64(encoded);
+    if (decoded.size() != V9Migration::FingerprintSize || decoded.toBase64() != encoded) {
+        if (error)
+            *error = u"the V9 migration journal has an invalid %1 fingerprint"_s.arg(name);
+        return std::nullopt;
+    }
+    return decoded;
+}
+
 QStringList sortedList(const QSet<QString> &values)
 {
     QStringList list = values.values();
@@ -236,12 +259,17 @@ std::optional<Journal> readJournal(const QString &path, QString *error)
     journal.newDeviceId = object.value(u"newDevice"_s).toString();
     journal.baselineHash = object.value(u"baselineHash"_s).toString();
     journal.baselineId = object.value(u"baselineId"_s).toString();
-    journal.schemaFingerprint = QByteArray::fromBase64(
-        object.value(u"schemaFingerprint"_s).toString().toLatin1());
-    journal.postFingerprint = QByteArray::fromBase64(
-        object.value(u"postFingerprint"_s).toString().toLatin1());
-    journal.rollbackFingerprint = QByteArray::fromBase64(
-        object.value(u"rollbackFingerprint"_s).toString().toLatin1());
+    const auto schemaFingerprint =
+        decodeFingerprint(object.value(u"schemaFingerprint"_s), u"schema"_s, error);
+    const auto postFingerprint =
+        decodeFingerprint(object.value(u"postFingerprint"_s), u"post-migration"_s, error);
+    const auto rollbackFingerprint =
+        decodeFingerprint(object.value(u"rollbackFingerprint"_s), u"rollback"_s, error);
+    if (!schemaFingerprint || !postFingerprint || !rollbackFingerprint)
+        return std::nullopt;
+    journal.schemaFingerprint = *schemaFingerprint;
+    journal.postFingerprint = *postFingerprint;
+    journal.rollbackFingerprint = *rollbackFingerprint;
     journal.error = object.value(u"error"_s).toString();
     const QJsonObject options = object.value(u"options"_s).toObject();
     journal.baseline.groupId = options.value(u"groupId"_s).toString();
@@ -1222,7 +1250,7 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
                            u"the active V9 context is damaged or belongs to another state"_s);
         }
         const auto current = fingerprint(db, &openError);
-        if (!current || journal->postFingerprint.isEmpty()) {
+        if (!current || journal->postFingerprint.size() != FingerprintSize) {
             db.close();
             return failure(Reason::RecoveryUnsafe,
                            u"the active V9 database has no valid post-migration fingerprint"_s);
@@ -1328,9 +1356,9 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
         const QByteArray expected = journal->rollbackFingerprint.isEmpty()
                                         ? journal->schemaFingerprint
                                         : journal->rollbackFingerprint;
-        if (expected.isEmpty())
+        if (expected.size() != FingerprintSize)
             return failure(Reason::RecoveryUnsafe,
-                           u"no fingerprint authorizes completing the rollback"_s);
+                           u"no valid fingerprint authorizes completing the rollback"_s);
         return restoreFromArchive(*journal, key, journalFile, expected);
     }
 
@@ -1352,12 +1380,23 @@ V9Migration::Result V9Migration::rollback(const QString &livePath, const QString
 {
     const QString journalFile = journalPath(dataDirectory);
     auto journal = readJournal(journalFile, error);
-    if (!journal)
+    if (!journal) {
+        if (QFileInfo::exists(journalFile))
+            return failure(Reason::JournalUnreadable,
+                           error && !error->isEmpty() ? *error
+                                                      : u"the migration journal is unreadable"_s);
         return failure(Reason::NoJournal, error ? *error : u"no migration journal exists"_s);
+    }
     if (!validateJournalPaths(*journal, livePath, dataDirectory, error))
         return failure(Reason::WrongPath, error ? *error : u"the journal path does not match"_s);
     if (journal->stage != Stage::Active)
         return failure(Reason::NoJournal, u"the migration is not active"_s);
+    if (expectedFingerprint.size() != FingerprintSize)
+        return failure(Reason::InvalidArgument,
+                       u"the expected V9 migration fingerprint is missing or invalid"_s);
+    if (journal->postFingerprint.size() != FingerprintSize)
+        return failure(Reason::JournalUnreadable,
+                       u"the original post-migration fingerprint is missing or invalid"_s);
     const QByteArray key = loadArchiveKey(dataDirectory, error);
     if (key.size() != KeySize)
         return failure(Reason::KeyFailed, error ? *error : u"the migration key is unavailable"_s);
@@ -1415,8 +1454,7 @@ V9Migration::Result V9Migration::rollback(const QString &livePath, const QString
         return failure(Reason::FingerprintFailed,
                        error ? *error : u"the current V9 state is unreadable"_s);
     }
-    if (*current != expectedFingerprint || (!journal->postFingerprint.isEmpty()
-                                            && *current != journal->postFingerprint)) {
+    if (*current != expectedFingerprint || *current != journal->postFingerprint) {
         releaseLease();
         db.close();
         return failure(Reason::NewDataPresent,
