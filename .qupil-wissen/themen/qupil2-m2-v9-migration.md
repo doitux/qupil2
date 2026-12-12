@@ -1,18 +1,18 @@
 # Qupil 2 – M2: Additive V9-Integration und automatische Migration
 
-Stand: 12.12.2026, Arbeitsbranch `feature/m2-v9-migration` auf Basis von
-`feature/entwicklung` bei `8db672e`; Basisimplementierung `2df1884`,
-anschließende Sicherheitskorrektur auf demselben Branch (Baseline-IDs und
-Snapshot, Recovery/Rollback, Sync-Lease, Archivformat), eine zweite gezielte
+Stand: 12.12.2026, `feature/entwicklung`; M2 per Fast-Forward von
+`8db672e` auf `adc4942` integriert, anschließend reiner Dokumentationscommit.
+Basisimplementierung `2df1884`, Sicherheitskorrekturen (Baseline-IDs und
+Snapshot, Recovery/Rollback, Sync-Lease, Archivformat), zweite gezielte
 Nachbesserung (Active-Recovery mit neuen Daten, archivgebundene
-Restore-Identität, unabhängiger Zwei-Geräte-Baseline-Test) sowie eine
-abschließende Rollback-Härtung für den ursprünglichen Post-Fingerabdruck.
+Restore-Identität, unabhängiger Zwei-Geräte-Baseline-Test) und abschließende
+Rollback-Härtung für den ursprünglichen Post-Fingerabdruck.
 
-Status: **M2 als geschütztes technisches Fundament implementiert und synthetisch
-geprüft; nicht produktiv aktiviert.** `Schema::Version` bleibt 8. Die
-produktive V9-Migration, die produktive Epoch-Aktivierung, `Qupil-Sync2`,
-Format 3 und der harte Cutover bleiben gesperrt. M2 ist noch nicht nach
-`feature/entwicklung` integriert.
+Status: **M2 als geschütztes technisches Fundament in `feature/entwicklung`
+integriert und synthetisch geprüft; nicht produktiv aktiviert.**
+`Schema::Version` bleibt 8. Die produktive V9-Migration, die produktive
+Epoch-Aktivierung, `Qupil-Sync2`, Format 3 und der harte Cutover bleiben
+gesperrt. Der Branch `feature/m2-v9-migration` bleibt auf `adc4942` erhalten.
 
 ## 1. Additive V9-Felder und Catch-up
 
@@ -259,7 +259,26 @@ Ergebnis am 12.12.2026 (abschließender Korrekturstand):
 Nicht ausgeführt: vollständige UI-Suite, Android/iOS-Builds, echte
 Nextcloud-/WLAN-Schreibversuche und Gerätetests.
 
-## 6. Grenzen und offene Anforderungen
+## 6. Geschützte Integration in `feature/entwicklung`
+
+- Ausgangspunkt: `feature/entwicklung` bei `8db672e` (M1 integriert).
+- Freigegebener M2-Stand: `feature/m2-v9-migration` bei `adc4942`.
+- Integration: Fast-Forward ohne Merge-Commit auf `adc4942`; keine Force-Pushes,
+  keine Änderung an `main` oder geschützten Testbranches.
+- GitHub Actions für `adc4942`: **Desktop erfolgreich** (Linux, macOS, Windows,
+  TestFlight-Textlänge) und **Mobile erfolgreich** (iOS-Buildcheck, Android
+  arm64-v8a); Nightly-Publish wurde erwartungsgemäß übersprungen.
+- Regressionen auf dem integrierten `feature/entwicklung`: `tst_core` 157/157,
+  `tst_archive` 9/9, `tst_epoch` 25/25, gezielter CTest 11/11 in 12,31 s;
+  `qupil` baut.
+- Schutzgrenzen bleiben: keine Produktanbindung von `V9Migration`, keine
+  automatische Migration echter Nutzerdaten, keine produktive
+  Epoch-Aktivierung, keine Aktivierung von `Qupil-Sync2`/Format 3, keine
+  Änderung an `Schema::Version` (8), V8-Schutzmechanismen unverändert.
+- Der M2-Branch und die vorhandenen geschützten Testbranches bleiben erhalten;
+  fremde Worktrees wurden nicht verändert.
+
+## 7. Grenzen und offene Anforderungen
 
 - Keine produktive Aktivierung; `V9Migration` ist nicht an AppController/UI
   angeschlossen.

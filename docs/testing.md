@@ -41,9 +41,11 @@ failed append, contradictory active certificates) are recorded in
 remains 8; productive V9 migration and epoch activation remain locked.
 
 M2 adds the protected V9 archive fields, `V9Migration`, `V9Baseline` and
-`StudentArchiveConsistency`. `core` and `archive` exercise the migration on
-synthetic V8 copies, archive restore, WAL changes, rollback guards, canonical
-baselines and held-back changes. The correction tests additionally cover
+`StudentArchiveConsistency`. M2 is integrated as a protected foundation in
+`feature/entwicklung` (`adc4942`); this is not a productive activation.
+`core` and `archive` exercise the migration on synthetic V8 copies, archive
+restore, WAL changes, rollback guards, canonical baselines and held-back
+changes. The correction tests additionally cover
 record IDs and a consistent baseline snapshot, a persisted migration lease
 that is the only way past `LegacySyncGuard` while `migrating`, recovery with
 bound journal paths and preserved restore copies, interrupted file swaps, and
