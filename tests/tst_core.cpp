@@ -4586,6 +4586,43 @@ private slots:
         QCOMPARE(privateCheck.value(0).toLongLong(), qint64(1));
     }
 
+    void v9RecoveryWithoutFingerprintIsRepeatable()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recover-repeatable"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recover-repeatable-data"_s);
+        options.baseline.groupId = u"group-recover-repeatable"_s;
+        options.baseline.historyId = u"history-recover-repeatable"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9SchemaBeforeFingerprint;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        const QString hiddenArchive = failed.archivePath + u".hidden"_s;
+        QVERIFY(QFile::rename(failed.archivePath, hiddenArchive));
+        const auto interrupted = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!interrupted.ok);
+        QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+
+        // After fixing the temporary archive problem, the same recovery must
+        // still be able to perform the semantic comparison and finish.
+        QVERIFY(QFile::rename(hiddenArchive, failed.archivePath));
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        Database restored;
+        QVERIFY2(restored.open(live, &error), qPrintable(error));
+        QCOMPARE(businessSnapshot(restored, &error), fixture->oldBusiness);
+    }
+
     void v9MigrationAndRecoveryHandleMarkerFailures()
     {
         struct MarkerReset {

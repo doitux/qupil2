@@ -20,6 +20,7 @@
 #include "Database.h"
 #include "EpochActivation.h"
 #include "EpochM3.h"
+#include "V9Baseline.h"
 #include "EpochIdentity.h"
 #include "EpochStream.h"
 #include "FolderSync.h"
@@ -769,6 +770,212 @@ private slots:
         QCOMPARE(privateProgress.status(first).phase, EpochProgress::Phase::Ready);
     }
 
+    void epochM3ObservationConflictSurvivesRemoteReset()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"obs-conflict-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"obs-conflict-b"_s, { u"epoch-core"_s }) };
+        const auto devices = devicesOf(ids);
+        const EpochBaseline first = baselineFor(u"obs-conflict-first"_s);
+        const EpochBaseline second = baselineFor(u"obs-conflict-second"_s);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+
+        MemoryFolder remote;
+        EpochRepository repository(&remote);
+        const QByteArray aFirst =
+            observationDocument(ids[0], 1, 1, first, required, &error);
+        const QByteArray aSecond =
+            observationDocument(ids[0], 1, 1, second, required, &error);
+        const QByteArray bFirst =
+            observationDocument(ids[1], 1, 1, first, required, &error);
+        QString aSecondPath;
+        QVERIFY2(repository.publish(bFirst, nullptr, &error), qPrintable(error));
+        QVERIFY2(repository.publish(aFirst, nullptr, &error), qPrintable(error));
+        QVERIFY2(repository.publish(aSecond, &aSecondPath, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"observation-conflict"_s), &error), qPrintable(error));
+        Store actualStore(&db);
+        const auto actualBaseline = V9Baseline::capture(actualStore, &error);
+        QVERIFY2(actualBaseline.has_value(), qPrintable(error));
+        const EpochBaseline baseline = actualBaseline->value;
+        EpochProductOrchestrator::Options options;
+        options.mode = EpochProductOrchestrator::Mode::ProtectedTest;
+        options.db = &db;
+        options.identity = ids[0];
+        options.expectedDevices = devices;
+        options.requiredCapabilities = required;
+        options.remote = &remote;
+        EpochProductOrchestrator orchestration(options);
+        const auto detected = orchestration.refresh(baseline, required, &error);
+        QCOMPARE(detected.phase, EpochProductOrchestrator::Phase::Conflict);
+        QVERIFY(!db.meta(u"epoch/observation_conflicts"_s).isEmpty());
+        QVERIFY(!orchestration.publishProposal(&error));
+
+        // The remote store loses one side of the contradiction. The locally
+        // persisted conflict still blocks a fresh instance.
+        QVERIFY(remote.files.remove(aSecondPath));
+        EpochProductOrchestrator restarted(options);
+        const auto persisted = restarted.refresh(baseline, required, &error);
+        QCOMPARE(persisted.phase, EpochProductOrchestrator::Phase::Conflict);
+        const auto claim = restarted.publishClaim(baseline, required);
+        QVERIFY(!claim.ok);
+
+        // A malformed persisted conflict is itself fail-closed.
+        QVERIFY(db.setMeta(u"epoch/observation_conflicts"_s, u"{bad"_s));
+        EpochProductOrchestrator broken(options);
+        QCOMPARE(broken.refresh(baseline, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Conflict);
+    }
+
+    void epochM3RejectsBaselineChangedAfterRefresh()
+    {
+        const EpochIdentity identity = identityFor(u"baseline-change"_s, { u"epoch-core"_s });
+        const QList<EpochDevice> devices { { identity.deviceId, identity.publicKey } };
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+        Database db;
+        QVERIFY2(db.open(dbPath(u"baseline-change"_s), &error), qPrintable(error));
+        Store store(&db);
+        const auto initial = V9Baseline::capture(store, &error);
+        QVERIFY2(initial.has_value(), qPrintable(error));
+
+        MemoryFolder remote;
+        EpochProductOrchestrator::Options options;
+        options.mode = EpochProductOrchestrator::Mode::ProtectedTest;
+        options.db = &db;
+        options.identity = identity;
+        options.expectedDevices = devices;
+        options.requiredCapabilities = required;
+        options.remote = &remote;
+        EpochProductOrchestrator orchestration(options);
+        QCOMPARE(orchestration.refresh(initial->value, required, &error).phase,
+                 EpochProductOrchestrator::Phase::WaitingForDevices);
+
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Neu"_s } }).isEmpty());
+        QVERIFY(!orchestration.publishObservation(initial->value, required, &error));
+        QVERIFY(!orchestration.publishProposal(&error));
+        QVERIFY(!orchestration.publishClaim(initial->value, required).ok);
+
+        Store changedStore(&db);
+        const auto changed = V9Baseline::capture(changedStore, &error);
+        QVERIFY2(changed.has_value(), qPrintable(error));
+        QVERIFY2(orchestration.publishObservation(changed->value, required, &error),
+                 qPrintable(error));
+        QCOMPARE(orchestration.refresh(changed->value, required, &error).phase,
+                 EpochProductOrchestrator::Phase::BaselineReady);
+        QVERIFY2(orchestration.publishProposal(&error), qPrintable(error));
+
+        QVERIFY(!store.create(u"student"_s, { { u"surname"_s, u"Noch neu"_s } }).isEmpty());
+        QVERIFY(!orchestration.publishProposal(&error));
+        QVERIFY(!orchestration.publishClaim(changed->value, required).ok);
+        QVERIFY(!orchestration.activateAndPublish(&error));
+    }
+
+    void epochM3CorruptBootstrapBlocksDirectOperations()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"bootstrap-corrupt-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"bootstrap-corrupt-b"_s, { u"epoch-core"_s }) };
+        const auto devices = devicesOf(ids);
+        const QStringList required { u"epoch-core"_s };
+        QString error;
+        Database db;
+        QVERIFY2(db.open(dbPath(u"bootstrap-corrupt"_s), &error), qPrintable(error));
+        Store store(&db);
+        const auto actualBaseline = V9Baseline::capture(store, &error);
+        QVERIFY2(actualBaseline.has_value(), qPrintable(error));
+        QVERIFY(db.setMeta(EpochBootstrap::MetaKey, u"{not-valid-json"_s));
+
+        MemoryFolder remote;
+        EpochProductOrchestrator::Options options;
+        options.mode = EpochProductOrchestrator::Mode::ProtectedTest;
+        options.db = &db;
+        options.identity = ids[0];
+        options.expectedDevices = devices;
+        options.requiredCapabilities = required;
+        options.remote = &remote;
+        EpochProductOrchestrator orchestration(options);
+
+        // No operation may use the caller-supplied expected set while the
+        // persisted bootstrap is unreadable, even without a prior refresh().
+        QVERIFY(!orchestration.publishObservation(actualBaseline->value, required, &error));
+        QVERIFY(!orchestration.publishProposal(&error));
+        const auto claim = orchestration.publishClaim(actualBaseline->value, required);
+        QVERIFY(!claim.ok);
+        QVERIFY(!claim.persisted);
+        QVERIFY(!orchestration.activateAndPublish(&error));
+        QVERIFY(!orchestration.importLegacyChanges(m_dir.filePath(u"corrupt-quarantine.json"_s),
+                                                   0, {}, &error));
+        QCOMPARE(orchestration.refresh(actualBaseline->value, required, &error).phase,
+                 EpochProductOrchestrator::Phase::Conflict);
+        for (auto it = remote.files.cbegin(); it != remote.files.cend(); ++it)
+            QVERIFY(!it.key().contains(u"epochs/"_s));
+
+        QVERIFY(db.setMeta(EpochBootstrap::MetaKey, QString()));
+        EpochProductOrchestrator recovered(options);
+        QCOMPARE(recovered.refresh(actualBaseline->value, required, &error).phase,
+                 EpochProductOrchestrator::Phase::WaitingForDevices);
+    }
+
+    void epochM3ObservationSequenceBounds()
+    {
+        const EpochIdentity identity = identityFor(u"sequence-bounds"_s, { u"epoch-core"_s });
+        const EpochBaseline baseline = baselineFor(u"sequence-bounds"_s);
+        QString error;
+        EpochBaselineObservation valid;
+        valid.epoch = 1;
+        valid.sequence = 1;
+        valid.baseline = baseline;
+        valid.capabilities = { u"epoch-core"_s };
+        valid.deviceId = identity.deviceId;
+        valid.publicKey = identity.publicKey;
+        valid.createdAt = u"2026-12-12T09:00:00Z"_s;
+        valid.nonce = u"sequence-bounds"_s;
+        QJsonObject body = valid.body();
+
+        const auto rejects = [&](const QJsonValue &value) {
+            body.insert(u"sequence"_s, value);
+            QString parseError;
+            return !EpochBaselineObservation::fromBody(body, &parseError).has_value();
+        };
+        QVERIFY(rejects(9007199254740992.0));    // 2^53, just above the safe range
+        QVERIFY(rejects(9223372036854775808.0)); // 2^63
+        QVERIFY(rejects(-1.0));
+        QVERIFY(rejects(1.5));
+        QVERIFY(rejects(QString(u"1"_s)));
+        QVERIFY(rejects(true));
+
+        body.insert(u"sequence"_s, 9007199254740991.0);   // 2^53 - 1
+        const auto maximum = EpochBaselineObservation::fromBody(body, &error);
+        QVERIFY2(maximum.has_value(), qPrintable(error));
+        QCOMPARE(maximum->sequence, qint64(9007199254740991LL));
+        QCOMPARE(maximum->epoch, 1);
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"sequence-counter"_s), &error), qPrintable(error));
+        Store store(&db);
+        const auto actualBaseline = V9Baseline::capture(store, &error);
+        QVERIFY2(actualBaseline.has_value(), qPrintable(error));
+        MemoryFolder remote;
+        EpochProductOrchestrator::Options options;
+        options.mode = EpochProductOrchestrator::Mode::ProtectedTest;
+        options.db = &db;
+        options.identity = identity;
+        options.expectedDevices = { { identity.deviceId, identity.publicKey } };
+        options.requiredCapabilities = { u"epoch-core"_s };
+        options.remote = &remote;
+        EpochProductOrchestrator orchestration(options);
+
+        QVERIFY(db.setMeta(u"epoch/observation_sequence"_s, u"9007199254740992"_s));
+        QVERIFY(!orchestration.publishObservation(actualBaseline->value,
+                                                   { u"epoch-core"_s }, &error));
+        QVERIFY(db.setMeta(u"epoch/observation_sequence"_s, u"not-a-number"_s));
+        QVERIFY(!orchestration.publishObservation(actualBaseline->value,
+                                                   { u"epoch-core"_s }, &error));
+        for (auto it = remote.files.cbegin(); it != remote.files.cend(); ++it)
+            QVERIFY(!it.key().contains(u"observations/"_s));
+    }
+
     void epochM3CertificateAuditDetectsConflictingCertificates()
     {
         const QList<EpochIdentity> ids { identityFor(u"cert-a"_s, { u"epoch-core"_s }),
@@ -828,12 +1035,110 @@ private slots:
         QVERIFY(reverse.hasConflict());
     }
 
+    void epochM3LocalActiveCertificateAnchorsAudit()
+    {
+        const QList<EpochIdentity> ids { identityFor(u"anchor-a"_s, { u"epoch-core"_s }),
+                                        identityFor(u"anchor-b"_s, { u"epoch-core"_s }) };
+        const auto devices = devicesOf(ids);
+        const QStringList required { u"epoch-core"_s };
+        const EpochBaseline localBaseline = baselineFor(u"anchor-local"_s);
+        const EpochBaseline remoteBaseline = baselineFor(u"anchor-remote"_s);
+        QString error;
+
+        const auto certificateFor = [&](const EpochBaseline &baseline, const QString &tag) {
+            QList<QByteArray> proposals;
+            for (const EpochIdentity &identity : ids)
+                proposals << proposalDocument(identity, 1, 0, devices, baseline, required,
+                                               tag + identity.deviceId, &error);
+            const QList<QByteArray> claims =
+                claimsFromDevices(ids, proposals, devices, baseline, required, &error);
+            if (claims.size() != ids.size())
+                return QByteArray();
+            EpochActivation activation(devices);
+            for (const QByteArray &document : proposals)
+                if (!activation.addProposalDocument(document, &error))
+                    return QByteArray();
+            for (const QByteArray &document : claims)
+                if (!activation.addClaimDocument(document, &error))
+                    return QByteArray();
+            QByteArray certificate;
+            if (!activation.activate(&certificate, &error))
+                return QByteArray();
+            return certificate;
+        };
+
+        const QByteArray localCertificate = certificateFor(localBaseline, u"local-"_s);
+        const QByteArray remoteCertificate = certificateFor(remoteBaseline, u"remote-"_s);
+        QVERIFY(!localCertificate.isEmpty());
+        QVERIFY(!remoteCertificate.isEmpty());
+        QVERIFY(localCertificate != remoteCertificate);
+
+        Database db;
+        QVERIFY2(db.open(dbPath(u"local-anchor"_s), &error), qPrintable(error));
+        {
+            QList<QByteArray> proposals;
+            for (const EpochIdentity &identity : ids)
+                proposals << proposalDocument(identity, 1, 0, devices, localBaseline, required,
+                                               u"local-"_s + identity.deviceId, &error);
+            const QList<QByteArray> claims =
+                claimsFromDevices(ids, proposals, devices, localBaseline, required, &error);
+            QCOMPARE(claims.size(), ids.size());
+            EpochActivation activation(devices);
+            for (const QByteArray &document : proposals)
+                QVERIFY(activation.addProposalDocument(document, &error));
+            for (const QByteArray &document : claims)
+                QVERIFY(activation.addClaimDocument(document, &error));
+            QByteArray certificate;
+            QVERIFY2(activation.activate(&certificate, &error), qPrintable(error));
+            QCOMPARE(certificate, localCertificate);
+            QVERIFY2(activation.save(db, &error), qPrintable(error));
+        }
+
+        MemoryFolder remote;
+        EpochRepository repository(&remote);
+        const QJsonObject envelopeBody {
+            { u"v"_s, EpochActivation::SnapshotVersion },
+            { u"kind"_s, u"epoch-certificate"_s },
+            { u"device"_s, ids[0].deviceId },
+            { u"publicKey"_s, QString::fromLatin1(ids[0].publicKey.toBase64()) },
+            { u"epoch"_s, 1 },
+            { u"certificate"_s, QString::fromLatin1(remoteCertificate.toBase64()) },
+        };
+        const QByteArray envelope = ids[0].signBody(envelopeBody, &error);
+        QVERIFY2(repository.publish(envelope, nullptr, &error), qPrintable(error));
+
+        EpochProductOrchestrator::Options options;
+        options.mode = EpochProductOrchestrator::Mode::ProtectedTest;
+        options.db = &db;
+        options.identity = ids[0];
+        options.expectedDevices = devices;
+        options.requiredCapabilities = required;
+        options.remote = &remote;
+        Store actualStore(&db);
+        const auto actualBaseline = V9Baseline::capture(actualStore, &error);
+        QVERIFY2(actualBaseline.has_value(), qPrintable(error));
+        EpochProductOrchestrator orchestration(options);
+        const auto status = orchestration.refresh(actualBaseline->value, required, &error);
+        QCOMPARE(status.phase, EpochProductOrchestrator::Phase::CertificateConflict);
+        QVERIFY(orchestration.certificateAudit().hasConflict());
+
+        const auto persisted = EpochCertificateAudit::load(db, &error);
+        QVERIFY2(persisted.has_value(), qPrintable(error));
+        QVERIFY(persisted->hasConflict());
+
+        // Restart: the local certificate is still the anchor even though the
+        // remote store only exposes the competing certificate.
+        EpochProductOrchestrator restarted(options);
+        QCOMPARE(restarted.refresh(actualBaseline->value, required, &error).phase,
+                 EpochProductOrchestrator::Phase::CertificateConflict);
+    }
+
     void epochM3OrchestratorIsDisabledByDefaultAndPublishesSafely()
     {
         const QList<EpochIdentity> ids { identityFor(u"m3-a"_s, { u"epoch-core"_s }),
                                         identityFor(u"m3-b"_s, { u"epoch-core"_s }) };
         const auto devices = devicesOf(ids);
-        const EpochBaseline baseline = baselineFor(u"m3-baseline"_s);
+        EpochBaseline baseline;
         const QStringList required { u"epoch-core"_s };
         MemoryFolder remote;
         QString error;
@@ -855,6 +1160,16 @@ private slots:
         Database dbB;
         QVERIFY2(dbA.open(dbPath(u"m3-a"_s), &error), qPrintable(error));
         QVERIFY2(dbB.open(dbPath(u"m3-b"_s), &error), qPrintable(error));
+        Store baselineStoreA(&dbA);
+        Store baselineStoreB(&dbB);
+        const auto baselineA = V9Baseline::capture(baselineStoreA, &error);
+        const auto baselineB = V9Baseline::capture(baselineStoreB, &error);
+        QVERIFY2(baselineA.has_value(), qPrintable(error));
+        QVERIFY2(baselineB.has_value(), qPrintable(error));
+        QCOMPARE(baselineA->value.dataHash, baselineB->value.dataHash);
+        QCOMPARE(baselineA->value.versionVectorHash, baselineB->value.versionVectorHash);
+        QCOMPARE(baselineA->value.schemaVersion, baselineB->value.schemaVersion);
+        baseline = baselineA->value;
         EpochProductOrchestrator::Options optionsA;
         optionsA.mode = EpochProductOrchestrator::Mode::ProtectedTest;
         optionsA.db = &dbA;
@@ -887,9 +1202,10 @@ private slots:
         QCOMPARE(a.refresh(baseline, required, &error).phase,
                  EpochProductOrchestrator::Phase::CollectingClaims);
 
-        // A stale local baseline is visible and never produces a claim.
+        // A caller-supplied baseline that does not match the actual local
+        // database state is rejected before any claim.
         const auto stale = a.refresh(baselineFor(u"m3-stale-baseline"_s), required, &error);
-        QCOMPARE(stale.phase, EpochProductOrchestrator::Phase::WaitingForBaseline);
+        QCOMPARE(stale.phase, EpochProductOrchestrator::Phase::Conflict);
         QVERIFY(!a.publishClaim(baselineFor(u"m3-stale-baseline"_s), required).ok);
         QCOMPARE(a.refresh(baseline, required, &error).phase,
                  EpochProductOrchestrator::Phase::CollectingClaims);
@@ -1209,6 +1525,13 @@ private slots:
         const auto withoutClaim = repository.loadEpoch(1, &error);
         QVERIFY(withoutClaim.has_value());
         QCOMPARE(withoutClaim->size(), 1);
+
+        // A valid signed document under the wrong content-addressed filename
+        // is an inconsistent store, not an acceptable document.
+        MemoryFolder wrongName;
+        wrongName.files[u"Qupil/epochs/1/activation/proposals/wrong-name.json"_s] = proposal;
+        EpochRepository wrongRepository(&wrongName);
+        QVERIFY(!wrongRepository.loadEpoch(1, &error).has_value());
     }
 
     void folderSyncKeepsMissingOrDamagedStoreClosed()

@@ -1561,12 +1561,11 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
                 }
             }
             db.close();
-            Journal rolling = *journal;
-            rolling.stage = Stage::RollingBack;
-            rolling.rollbackFingerprint = journal->schemaFingerprint;
-            if (!writeJournal(journalFile, rolling, &openError))
-                return failure(Reason::JournalFailed, openError);
-            return restoreFromArchive(rolling, key, journalFile, journal->schemaFingerprint);
+            // Keep the journal at prepared/v9_schema until the semantic
+            // comparison and the archive preparation have actually succeeded.
+            // A temporary archive/file error must be repeatable on the next
+            // recovery attempt, even when no schema fingerprint exists yet.
+            return restoreFromArchive(*journal, key, journalFile, journal->schemaFingerprint);
         }
         return failure(live.kind == LiveKind::Unreadable ? Reason::LiveUnreadable
                                                           : Reason::LiveMissing,
@@ -1589,9 +1588,16 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
         const QByteArray expected = journal->rollbackFingerprint.isEmpty()
                                         ? journal->schemaFingerprint
                                         : journal->rollbackFingerprint;
-        if (expected.size() != FingerprintSize)
+        if (expected.size() != FingerprintSize) {
+            // A crash after the V9 open but before the schema fingerprint can
+            // leave rolling_back with no fingerprint. The incomplete V9 state
+            // may still be semantically compared with the archive; do not
+            // replace this proof with an unverified current value.
+            if (live.kind == LiveKind::V9Incomplete)
+                return restoreFromArchive(*journal, key, journalFile, {});
             return failure(Reason::RecoveryUnsafe,
                            u"no valid fingerprint authorizes completing the rollback"_s);
+        }
         return restoreFromArchive(*journal, key, journalFile, expected);
     }
 

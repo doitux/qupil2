@@ -8,13 +8,16 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 #include "Crypto.h"
 #include "Database.h"
 #include "EpochStream.h"
 #include "FolderSync.h"
+#include "Store.h"
 #include "SyncCoordinator.h"
+#include "V9Baseline.h"
 
 using namespace Qt::StringLiterals;
 
@@ -25,6 +28,10 @@ namespace {
 const QByteArray kDeviceKind = QByteArrayLiteral("epoch-device");
 const QByteArray kObservationKind = QByteArrayLiteral("epoch-baseline");
 const QByteArray kCertificateKind = QByteArrayLiteral("epoch-certificate");
+//! JSON numbers are doubles. This is the largest exactly representable
+//! non-negative integer we accept for sequencing.
+constexpr double kMaxSafeSequence = 9007199254740991.0;   // 2^53 - 1
+const QString kObservationConflictKey = u"epoch/observation_conflicts"_s;
 
 QString text(const QByteArray &bytes)
 {
@@ -57,6 +64,31 @@ bool sameBaseline(const EpochBaseline &a, const EpochBaseline &b)
 {
     return a.dataHash == b.dataHash && a.versionVectorHash == b.versionVectorHash
            && a.schemaVersion == b.schemaVersion;
+}
+
+bool parseSequenceCounter(const QString &text, qint64 *value, QString *error)
+{
+    if (text.isEmpty()) {
+        if (error)
+            *error = u"the local observation sequence is empty"_s;
+        return false;
+    }
+    for (const QChar character : text) {
+        if (!character.isDigit()) {
+            if (error)
+                *error = u"the local observation sequence is not a non-negative integer"_s;
+            return false;
+        }
+    }
+    bool ok = false;
+    const qint64 parsed = text.toLongLong(&ok);
+    if (!ok || parsed < 0 || parsed > qint64(kMaxSafeSequence)) {
+        if (error)
+            *error = u"the local observation sequence is out of range"_s;
+        return false;
+    }
+    *value = parsed;
+    return true;
 }
 
 QString timestamp()
@@ -397,10 +429,14 @@ std::optional<EpochBaselineObservation> EpochBaselineObservation::fromBody(const
     observation.deviceId = body.value(u"device"_s).toString();
     observation.publicKey = bytes(body.value(u"publicKey"_s));
     observation.epoch = body.value(u"epoch"_s).toInt();
-    const double rawSequence = body.value(u"sequence"_s).toVariant().toDouble();
-    if (rawSequence < 0 || rawSequence > double(std::numeric_limits<qint64>::max()))
+    const QJsonValue sequenceValue = body.value(u"sequence"_s);
+    if (!sequenceValue.isDouble())
+        return reject(u"the baseline observation sequence is not a number"_s);
+    const double rawSequence = sequenceValue.toDouble();
+    if (!std::isfinite(rawSequence) || rawSequence < 0
+        || rawSequence > kMaxSafeSequence || std::floor(rawSequence) != rawSequence)
         return reject(u"the baseline observation sequence is invalid"_s);
-    observation.sequence = qint64(rawSequence);
+    observation.sequence = static_cast<qint64>(rawSequence);
     const auto baseline = EpochBaseline::fromJson(body.value(u"baseline"_s).toObject());
     if (!baseline)
         return reject(u"the baseline observation has no valid baseline"_s);
@@ -474,6 +510,7 @@ bool EpochProgress::addObservation(const QByteArray &document, int epoch, QStrin
     const auto existing = m_latest.constFind(observation->deviceId);
     if (existing == m_latest.cend() || observation->sequence > existing->sequence) {
         m_latest.insert(observation->deviceId, *observation);
+        m_latestDocument.insert(observation->deviceId, document);
         return true;
     }
     if (observation->sequence < existing->sequence)
@@ -485,6 +522,26 @@ bool EpochProgress::addObservation(const QByteArray &document, int epoch, QStrin
                != EpochIdentity::normalizedCapabilities(observation->capabilities)) {
         m_conflict = true;
         m_conflictText = u"a device published two different observations with the same sequence"_s;
+        bool recorded = false;
+        for (const ObservationConflict &conflict : std::as_const(m_conflicts)) {
+            if (conflict.epoch == epoch && conflict.deviceId == observation->deviceId
+                && conflict.sequence == observation->sequence
+                && conflict.firstDocument == m_latestDocument.value(observation->deviceId)
+                && conflict.secondDocument == document) {
+                recorded = true;
+                break;
+            }
+        }
+        if (!recorded) {
+            ObservationConflict conflict;
+            conflict.epoch = epoch;
+            conflict.deviceId = observation->deviceId;
+            conflict.sequence = observation->sequence;
+            conflict.firstDocument = m_latestDocument.value(observation->deviceId);
+            conflict.secondDocument = document;
+            conflict.reason = m_conflictText;
+            m_conflicts << conflict;
+        }
         if (error)
             *error = m_conflictText;
         return false;
@@ -659,13 +716,104 @@ std::optional<EpochCertificateAudit> EpochCertificateAudit::load(Database &db, Q
 
 // ---------------------------------------------------------------------------- orchestrator
 
+bool EpochProductOrchestrator::loadObservationConflict(int epoch, QString *error)
+{
+    const QString stored = m_options.db->meta(kObservationConflictKey);
+    if (stored.isEmpty())
+        return true;
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(stored.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()
+        || document.object().value(u"v"_s).toInt() != EpochActivation::SnapshotVersion) {
+        if (error)
+            *error = u"the persisted observation conflicts are malformed"_s;
+        return false;
+    }
+    for (const QJsonValue &value : document.object().value(u"conflicts"_s).toArray()) {
+        const QJsonObject object = value.toObject();
+        const int conflictEpoch = object.value(u"epoch"_s).toInt(-1);
+        const QString device = object.value(u"device"_s).toString();
+        const qint64 sequence = object.value(u"sequence"_s).toVariant().toLongLong();
+        const QByteArray first = bytes(object.value(u"first"_s));
+        const QByteArray second = bytes(object.value(u"second"_s));
+        if (conflictEpoch < 0 || device.isEmpty() || sequence < 0 || first.isEmpty()
+            || second.isEmpty()) {
+            if (error)
+                *error = u"the persisted observation conflicts are invalid"_s;
+            return false;
+        }
+        if (conflictEpoch == epoch) {
+            m_observationConflict = true;
+            m_observationConflictText =
+                u"a previously observed baseline conflict for this transition remains unresolved"_s;
+        }
+    }
+    return true;
+}
+
+bool EpochProductOrchestrator::saveObservationConflicts(
+    int epoch, const QList<EpochProgress::ObservationConflict> &conflicts, QString *error)
+{
+    QJsonArray stored;
+    const QString existing = m_options.db->meta(kObservationConflictKey);
+    if (!existing.isEmpty()) {
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(existing.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            if (error)
+                *error = u"the persisted observation conflicts are malformed"_s;
+            return false;
+        }
+        stored = document.object().value(u"conflicts"_s).toArray();
+    }
+    QSet<QString> known;
+    for (const QJsonValue &value : std::as_const(stored)) {
+        const QJsonObject object = value.toObject();
+        known.insert(QString::number(object.value(u"epoch"_s).toInt(-1)) + u'|'
+                     + object.value(u"device"_s).toString() + u'|'
+                     + object.value(u"sequence"_s).toVariant().toString() + u'|'
+                     + object.value(u"first"_s).toString() + u'|'
+                     + object.value(u"second"_s).toString());
+    }
+    for (const EpochProgress::ObservationConflict &conflict : conflicts) {
+        const QString key = QString::number(epoch) + u'|' + conflict.deviceId + u'|'
+                            + QString::number(conflict.sequence) + u'|'
+                            + text(conflict.firstDocument) + u'|' + text(conflict.secondDocument);
+        if (known.contains(key))
+            continue;
+        known.insert(key);
+        stored.append(QJsonObject {
+            { u"epoch"_s, epoch },
+            { u"device"_s, conflict.deviceId },
+            { u"sequence"_s, double(conflict.sequence) },
+            { u"first"_s, text(conflict.firstDocument) },
+            { u"second"_s, text(conflict.secondDocument) },
+            { u"reason"_s, conflict.reason },
+        });
+    }
+    const QJsonObject object {
+        { u"v"_s, EpochActivation::SnapshotVersion },
+        { u"conflicts"_s, stored },
+    };
+    if (!m_options.db->setMeta(kObservationConflictKey,
+                               QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)))) {
+        if (error)
+            *error = u"the observation conflict could not be persisted"_s;
+        return false;
+    }
+    return true;
+}
+
 EpochProductOrchestrator::EpochProductOrchestrator(const Options &options)
     : m_options(options)
 {
     if (m_options.db && m_options.db->isOpen()) {
-        const auto bootstrap = EpochBootstrap::load(*m_options.db);
+        QString bootstrapError;
+        const auto bootstrap = EpochBootstrap::load(*m_options.db, &bootstrapError);
         if (bootstrap)
             m_bootstrap = *bootstrap;
+        else
+            m_stateError = bootstrapError;
     }
     if (m_options.expectedDevices.isEmpty() && !m_bootstrap.approvedDevices().isEmpty())
         m_options.expectedDevices = m_bootstrap.approvedDevices();
@@ -679,6 +827,57 @@ EpochProductOrchestrator::~EpochProductOrchestrator() = default;
 bool EpochProductOrchestrator::enabled() const
 {
     return m_options.mode == Mode::ProtectedTest && m_options.db && m_options.db->isOpen();
+}
+
+bool EpochProductOrchestrator::stateReady(QString *error) const
+{
+    if (m_stateError.isEmpty())
+        return true;
+    if (error)
+        *error = m_stateError;
+    return false;
+}
+
+std::optional<EpochBaseline> EpochProductOrchestrator::currentLocalBaseline(QString *error) const
+{
+    if (!m_options.db || !m_options.db->isOpen()) {
+        if (error)
+            *error = u"the local database is not open"_s;
+        return std::nullopt;
+    }
+    Store store(m_options.db);
+    const auto snapshot = V9Baseline::capture(store, error);
+    if (!snapshot)
+        return std::nullopt;
+    return snapshot->value;
+}
+
+bool EpochProductOrchestrator::baselineIsCurrent(const EpochBaseline &provided,
+                                                 QString *error) const
+{
+    const auto current = currentLocalBaseline(error);
+    if (!current)
+        return false;
+    if (provided.dataHash != current->dataHash
+        || provided.versionVectorHash != current->versionVectorHash
+        || provided.schemaVersion != current->schemaVersion) {
+        if (error)
+            *error = u"the supplied baseline no longer matches the current local database state"_s;
+        return false;
+    }
+    return true;
+}
+
+bool EpochProductOrchestrator::loadCertificateAudit(QString *error)
+{
+    const auto audit = EpochCertificateAudit::load(*m_options.db, error);
+    if (!audit) {
+        if (error && error->isEmpty())
+            *error = u"the certificate audit state is unreadable"_s;
+        return false;
+    }
+    m_audit = *audit;
+    return true;
 }
 
 bool EpochProductOrchestrator::loadActivation(QString *error)
@@ -798,6 +997,8 @@ bool EpochProductOrchestrator::publishObservation(const EpochBaseline &baseline,
             *error = u"the protected epoch orchestration is disabled"_s;
         return false;
     }
+    if (!stateReady(error))
+        return false;
     if (!baseline.isValid()) {
         if (error)
             *error = u"the local epoch baseline is invalid"_s;
@@ -811,6 +1012,8 @@ bool EpochProductOrchestrator::publishObservation(const EpochBaseline &baseline,
     }
     if (!loadActivation(error))
         return false;
+    if (!baselineIsCurrent(baseline, error))
+        return false;
     if (!expectedDevice(m_activation.expectedDevices(), m_options.identity.deviceId,
                         m_options.identity.publicKey)) {
         if (error)
@@ -818,8 +1021,16 @@ bool EpochProductOrchestrator::publishObservation(const EpochBaseline &baseline,
         return false;
     }
     const int epoch = m_activation.currentEpoch() + 1;
-    const qint64 sequence =
-        m_options.db->meta(u"epoch/observation_sequence"_s, u"0"_s).toLongLong() + 1;
+    qint64 previousSequence = 0;
+    if (!parseSequenceCounter(m_options.db->meta(u"epoch/observation_sequence"_s, u"0"_s),
+                              &previousSequence, error))
+        return false;
+    if (previousSequence >= qint64(kMaxSafeSequence)) {
+        if (error)
+            *error = u"the local observation sequence is exhausted"_s;
+        return false;
+    }
+    const qint64 sequence = previousSequence + 1;
     if (!m_options.db->setMeta(u"epoch/observation_sequence"_s, QString::number(sequence))) {
         if (error)
             *error = u"the observation sequence could not be persisted"_s;
@@ -846,9 +1057,16 @@ EpochProductOrchestrator::Status EpochProductOrchestrator::refresh(
 {
     m_localBaseline = localBaseline;
     m_localCapabilities = EpochIdentity::normalizedCapabilities(localCapabilities);
+    m_baselineReady = false;
     if (!enabled()) {
         m_status = Status();
         m_status.phase = Phase::Disabled;
+        return m_status;
+    }
+    if (!stateReady(error)) {
+        m_status = Status();
+        m_status.phase = Phase::Conflict;
+        m_status.error = error ? *error : m_stateError;
         return m_status;
     }
     if (!localBaseline.isValid()) {
@@ -866,6 +1084,12 @@ EpochProductOrchestrator::Status EpochProductOrchestrator::refresh(
         m_status.error = error && !error->isEmpty() ? *error : lease.error();
         return m_status;
     }
+    if (!baselineIsCurrent(localBaseline, error)) {
+        m_status = Status();
+        m_status.phase = Phase::Conflict;
+        m_status.error = error ? *error : u"the supplied baseline is stale"_s;
+        return m_status;
+    }
     if (!loadActivation(error)) {
         m_status = Status();
         m_status.phase = Phase::Conflict;
@@ -875,6 +1099,7 @@ EpochProductOrchestrator::Status EpochProductOrchestrator::refresh(
     QString bootstrapError;
     const auto bootstrap = EpochBootstrap::load(*m_options.db, &bootstrapError);
     if (!bootstrap) {
+        m_stateError = bootstrapError;
         m_status = Status();
         m_status.phase = Phase::Conflict;
         m_status.error = bootstrapError;
@@ -883,6 +1108,7 @@ EpochProductOrchestrator::Status EpochProductOrchestrator::refresh(
         return m_status;
     }
     m_bootstrap = *bootstrap;
+    m_stateError.clear();
     if (m_activation.expectedDevices().isEmpty() && !m_bootstrap.approvedDevices().isEmpty())
         m_activation.setExpectedDevices(m_bootstrap.approvedDevices());
 
@@ -896,12 +1122,60 @@ EpochProductOrchestrator::Status EpochProductOrchestrator::refresh(
         return m_status;
     }
     m_audit = *audit;
+    const int activeEpoch = m_activation.currentEpoch();
+    if (activeEpoch > 0) {
+        // The locally persisted active certificate is the primary anchor.
+        // A manipulable remote store may hide it; that must not turn a
+        // competing certificate into the first trusted value.
+        const QByteArray localCertificate = m_activation.certificate();
+        if (localCertificate.isEmpty()) {
+            m_status = Status();
+            m_status.phase = Phase::CertificateConflict;
+            m_status.error = u"the locally active epoch has no persisted certificate"_s;
+            if (error)
+                *error = m_status.error;
+            return m_status;
+        }
+        if (!m_audit.observe(activeEpoch, localCertificate,
+                             m_activation.expectedDevices(), error)) {
+            QString persistError;
+            if (!m_audit.save(*m_options.db, &persistError)) {
+                m_status = Status();
+                m_status.phase = Phase::Conflict;
+                m_status.error = persistError;
+                if (error)
+                    *error = persistError;
+                return m_status;
+            }
+            m_status = Status();
+            m_status.phase = Phase::CertificateConflict;
+            m_status.error = error ? *error : m_audit.conflictText();
+            return m_status;
+        }
+        if (!m_audit.save(*m_options.db, error)) {
+            m_status = Status();
+            m_status.phase = Phase::Conflict;
+            return m_status;
+        }
+    }
     // Observations belong to one transition only. Rebuild the gate so a new
     // epoch cannot inherit the previous epoch's baseline readiness.
     m_progress = EpochProgress(m_activation.expectedDevices(),
                                m_options.requiredCapabilities);
 
     const int targetEpoch = m_activation.currentEpoch() + 1;
+    if (!loadObservationConflict(targetEpoch, error)) {
+        m_status = Status();
+        m_status.phase = Phase::Conflict;
+        m_status.error = error ? *error : u"the observation conflict state is unreadable"_s;
+        return m_status;
+    }
+    if (m_observationConflict) {
+        m_status = Status();
+        m_status.phase = Phase::Conflict;
+        m_status.error = m_observationConflictText;
+        return m_status;
+    }
     EpochRepository repository(m_options.remote, m_options.root);
     if (m_options.remote) {
         const auto documents = repository.loadEpoch(targetEpoch, error);
@@ -925,9 +1199,20 @@ EpochProductOrchestrator::Status EpochProductOrchestrator::refresh(
             return m_status;
         }
         if (m_progress.addObservations(*observations, targetEpoch, error) < 0) {
+            m_observationConflict = true;
+            m_observationConflictText = error && !error->isEmpty()
+                                            ? *error
+                                            : u"the epoch observations contradict each other"_s;
+            if (!m_progress.conflicts().isEmpty()
+                && !saveObservationConflicts(targetEpoch, m_progress.conflicts(), error)) {
+                m_status = Status();
+                m_status.phase = Phase::Conflict;
+                m_status.error = error ? *error : u"the observation conflict could not be persisted"_s;
+                return m_status;
+            }
             m_status = Status();
             m_status.phase = Phase::Conflict;
-            m_status.error = error ? *error : u"the epoch observations are invalid"_s;
+            m_status.error = m_observationConflictText;
             return m_status;
         }
         const int certificateEpoch =
@@ -1005,6 +1290,8 @@ bool EpochProductOrchestrator::publishProposal(QString *error)
             *error = u"the protected epoch orchestration is disabled"_s;
         return false;
     }
+    if (!stateReady(error))
+        return false;
     CriticalEpochLease lease(m_options.db, error);
     if (!lease.held()) {
         if (error && error->isEmpty())
@@ -1013,6 +1300,22 @@ bool EpochProductOrchestrator::publishProposal(QString *error)
     }
     if (!loadActivation(error))
         return false;
+    if (!loadCertificateAudit(error))
+        return false;
+    if (m_audit.hasConflict()) {
+        if (error)
+            *error = m_audit.conflictText();
+        return false;
+    }
+    if (!baselineIsCurrent(m_localBaseline, error))
+        return false;
+    if (!loadObservationConflict(m_activation.currentEpoch() + 1, error))
+        return false;
+    if (m_observationConflict) {
+        if (error)
+            *error = m_observationConflictText;
+        return false;
+    }
     if (!expectedDevice(m_activation.expectedDevices(), m_options.identity.deviceId,
                         m_options.identity.publicKey)) {
         if (error)
@@ -1060,6 +1363,8 @@ EpochProductOrchestrator::ClaimResult EpochProductOrchestrator::publishClaim(
         result.error = u"the protected epoch orchestration is disabled"_s;
         return result;
     }
+    if (!stateReady(&result.error))
+        return result;
     if (m_status.phase != Phase::Ready && m_status.phase != Phase::CollectingClaims) {
         result.error = u"the epoch is not collecting claims"_s;
         return result;
@@ -1070,6 +1375,14 @@ EpochProductOrchestrator::ClaimResult EpochProductOrchestrator::publishClaim(
             result.error = lease.error();
         return result;
     }
+    if (!loadCertificateAudit(&result.error))
+        return result;
+    if (m_audit.hasConflict()) {
+        result.error = m_audit.conflictText();
+        return result;
+    }
+    if (!baselineIsCurrent(baseline, &result.error))
+        return result;
     result.claim = m_activation.claimDocumentPersisted(
         *m_options.db, m_options.identity, baseline,
         EpochIdentity::normalizedCapabilities(capabilities), &result.error);
@@ -1106,6 +1419,8 @@ bool EpochProductOrchestrator::activateAndPublish(QString *error)
             *error = u"the protected epoch orchestration is disabled"_s;
         return false;
     }
+    if (!stateReady(error))
+        return false;
     if (m_audit.hasConflict()) {
         if (error)
             *error = m_audit.conflictText();
@@ -1117,6 +1432,24 @@ bool EpochProductOrchestrator::activateAndPublish(QString *error)
             *error = lease.error();
         return false;
     }
+    if (!loadActivation(error))
+        return false;
+    if (!loadCertificateAudit(error))
+        return false;
+    if (m_audit.hasConflict()) {
+        if (error)
+            *error = m_audit.conflictText();
+        return false;
+    }
+    if (!loadObservationConflict(m_activation.currentEpoch() + 1, error))
+        return false;
+    if (m_observationConflict) {
+        if (error)
+            *error = m_observationConflictText;
+        return false;
+    }
+    if (!baselineIsCurrent(m_localBaseline, error))
+        return false;
     QByteArray certificate;
     if (m_activation.status().phase == EpochActivation::Phase::Active) {
         certificate = m_activation.certificate();
@@ -1128,6 +1461,18 @@ bool EpochProductOrchestrator::activateAndPublish(QString *error)
         }
         if (!m_activation.activatePersisted(*m_options.db, &certificate, error))
             return false;
+    }
+    // The locally persisted certificate is the audit anchor even if the
+    // remote store already showed another certificate or a publish fails.
+    const int activeEpoch = m_activation.currentEpoch();
+    if (!m_audit.observe(activeEpoch, certificate, m_activation.expectedDevices(), error)) {
+        m_audit.save(*m_options.db, nullptr);
+        return false;
+    }
+    if (!m_audit.save(*m_options.db, error)) {
+        if (error && error->isEmpty())
+            *error = u"the active certificate could not be anchored in the audit"_s;
+        return false;
     }
     const QByteArray envelope = certificateEnvelope(certificate, error);
     if (envelope.isEmpty())
@@ -1148,6 +1493,8 @@ bool EpochProductOrchestrator::importLegacyChanges(const QString &quarantinePath
             *error = u"the protected epoch orchestration is disabled"_s;
         return false;
     }
+    if (!stateReady(error))
+        return false;
     CriticalEpochLease lease(m_options.db, error);
     if (!lease.held()) {
         if (error && error->isEmpty())

@@ -1351,9 +1351,10 @@ std::optional<QList<QByteArray>> EpochRepository::loadFolder(const QString &fold
             return std::nullopt;
         }
         const QString expected = relativePath(*body);
-        if (expected.isEmpty() || !folder.endsWith(expected.section(u'/', 0, -2))) {
+        const QString actual = folder + u'/' + entry;
+        if (expected.isEmpty() || actual != expected) {
             if (error)
-                *error = u"an epoch document does not match its folder"_s;
+                *error = u"an epoch document does not match its content-addressed path"_s;
             return std::nullopt;
         }
         if (!documents.contains(*document))

@@ -129,6 +129,16 @@ public:
         QString error;
     };
 
+    struct ObservationConflict
+    {
+        int epoch = 0;
+        QString deviceId;
+        qint64 sequence = 0;
+        QByteArray firstDocument;
+        QByteArray secondDocument;
+        QString reason;
+    };
+
     EpochProgress() = default;
     EpochProgress(const QList<EpochDevice> &expectedDevices,
                   const QStringList &requiredCapabilities);
@@ -143,11 +153,14 @@ public:
     std::optional<EpochBaselineObservation> latest(const QString &deviceId) const;
     bool hasConflict() const { return m_conflict; }
     QString conflictText() const { return m_conflictText; }
+    QList<ObservationConflict> conflicts() const { return m_conflicts; }
 
 private:
     QList<EpochDevice> m_expected;
     QStringList m_required;
     QMap<QString, EpochBaselineObservation> m_latest;
+    QMap<QString, QByteArray> m_latestDocument;
+    QList<ObservationConflict> m_conflicts;
     bool m_conflict = false;
     QString m_conflictText;
 };
@@ -277,7 +290,15 @@ public:
 
 private:
     bool enabled() const;
+    bool stateReady(QString *error) const;
     bool loadActivation(QString *error);
+    bool loadCertificateAudit(QString *error);
+    std::optional<EpochBaseline> currentLocalBaseline(QString *error) const;
+    bool baselineIsCurrent(const EpochBaseline &provided, QString *error) const;
+    bool loadObservationConflict(int epoch, QString *error);
+    bool saveObservationConflicts(int epoch,
+                                  const QList<EpochProgress::ObservationConflict> &conflicts,
+                                  QString *error);
     bool publishDocument(const QByteArray &document, QString *error);
     QByteArray certificateEnvelope(const QByteArray &certificate, QString *error) const;
     void updateStatus(const EpochProgress::Status &progress,
@@ -289,6 +310,9 @@ private:
     EpochCertificateAudit m_audit;
     EpochActivation m_activation;
     bool m_activationLoaded = false;
+    bool m_observationConflict = false;
+    QString m_observationConflictText;
+    QString m_stateError;
     EpochBaseline m_localBaseline;
     QStringList m_localCapabilities;
     bool m_baselineReady = false;
