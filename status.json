@@ -1,9 +1,29 @@
 {
   "mode": "schedule",
-  "started_at": "2026-12-13T04:59:47+01:00",
-  "slot": "2026-12-12 13:05",
+  "started_at": "2026-12-13T10:03:48+01:00",
+  "slot": "2026-12-12 22:05",
+  "tests": {
+    "android-test.yml": {
+      "name": "Android",
+      "since": "739550a",
+      "last": "success",
+      "result": "no_change"
+    },
+    "ui-test.yml": {
+      "name": "Desktop",
+      "since": "739550a",
+      "last": "success",
+      "result": "no_change"
+    },
+    "ios-test.yml": {
+      "name": "iOS",
+      "since": "739550a",
+      "last": "success",
+      "result": "no_change"
+    }
+  },
   "result": "late",
-  "note": "GitHub hat den Lauf erst um 04:59 gestartet (geplant 13:05); die Änderungen kommen in den nächsten Sammel-Lauf.",
-  "written": "2026-12-13T04:59:47+01:00",
+  "note": "GitHub hat den Lauf erst um 10:03 gestartet (geplant 22:05); die Änderungen kommen in den nächsten Sammel-Lauf.",
+  "written": "2026-12-13T10:03:51+01:00",
   "headline": "Verspätet gestartet, kein Build"
 }
