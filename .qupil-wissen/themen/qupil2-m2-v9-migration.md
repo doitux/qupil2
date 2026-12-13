@@ -313,7 +313,8 @@ Nextcloud-/WLAN-Schreibversuche und Gerätetests.
 
 **Status: implementiert, synthetisch geprüft, nicht produktiv aktiviert**
 (Code/Tests: `295b91d`; plattformgerechte Testkorrektur: `949fd02` und
-Windows-Fail-closed-Nachweis; Open/Close-Handshake: `dc63fbf`).
+Windows-Fail-closed-Nachweis; Open/Close-Handshake: `dc63fbf`; Cleanup
+fehlgeschlagener Öffnungen: `a13871d`).
 
 Das bisherige `recover()` konnte einen V9-Bestand zwischen der semantischen
 Prüfung und dem Dateiaustausch ersetzen, obwohl lokale `Store`-/Sync-Schreiber
@@ -430,12 +431,33 @@ Post-Registrierungsprüfung des Öffnens entfernt, kann der Öffner die laufende
 Recovery überholen; der Test läuft in die Überlappung. Mit dem
 Zustandsvertrag sind diese Tests grün.
 
+### 8.2 Cleanup fehlgeschlagener Öffnungen (13.12.2026, `a13871d`)
+
+Nach der `Opening`-Registrierung konnten zwei erreichbare frühe Fehlerpfade
+die Registrierung stehen lassen: eine nicht lesbare Bestandsversion
+(`schemaVersionForProtectedOpen() < 0`) und eine neuere Datenbankversion als
+die Zielversion. Der dritte genannte Pfad (nicht freigegebene geschützte
+Migration) liegt bereits vor `beginOpenAccess()` und ist nach der
+Registrierung nicht erreichbar.
+
+Ein kleiner RAII-Cleanup nach `beginOpenAccess()` schließt bei jedem
+`openInternal() == false` über den vorhandenen `close()`-Pfad. Damit wird eine
+tatsächlich offene SQLite-Verbindung vor dem Entfernen der Registrierung
+geschlossen; alle späteren Fehlerpfade bleiben unverändert. Tests:
+
+- neuere Datenbankversion: Öffnen schlägt fehl, `hasOpenConnection()` ist
+  false, das Recovery-Gate ist frei, dasselbe `Database`-Objekt öffnet
+  anschließend eine gültige V8-Datei;
+- unlesbare/nicht-Qupil-Version: gleiches Verhalten;
+- ROT vor der Korrektur: beide Tests scheiterten an einem zurückbleibenden
+  `Opening`-Eintrag.
+
 Ergebnis am 13.12.2026:
 
-- `tst_core` 172/172
+- `tst_core` 174/174
 - `tst_epoch` 36/36
 - `tst_archive` 9/9
-- gezielter CTest 11/11 in 44,92 s (inklusive 31-Sekunden-Lock-Lebensdauertest)
+- gezielter CTest 11/11 in 45,12 s (inklusive 31-Sekunden-Lock-Lebensdauertest)
 - `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Suite, Android-/iOS-Builds, echte
