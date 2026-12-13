@@ -97,6 +97,10 @@ public:
     {
         Database::setAccessHookForTest(std::move(hook));
     }
+    static bool recoveryGate(const QString &path, QString *error)
+    {
+        return Database::beginRecoveryAccess(path, nullptr, error);
+    }
 };
 
 //! Test-only access to the canonical archive header and block layout.
@@ -4972,6 +4976,49 @@ private slots:
         allowOpen.release();
         QVERIFY(openThread->wait(10000));
         QVERIFY2(opened, qPrintable(openError));
+    }
+
+    void v9OpenFailureClearsOpeningForNewerDatabase()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-open-newer-version"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString newer = QDir(fixture->dir).filePath(u"newer.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, newer, &error), qPrintable(error));
+        Database v9;
+        QVERIFY2(DatabaseTestAccess::openV9(v9, newer, true, &error), qPrintable(error));
+        v9.close();
+
+        Database db;
+        QVERIFY(!db.open(newer, &error));
+        QVERIFY(error.contains(u"newer version"_s));
+        QVERIFY(!Database::hasOpenConnection(newer));
+        QString gateError;
+        QVERIFY2(DatabaseTestAccess::recoveryGate(newer, &gateError), qPrintable(gateError));
+
+        QVERIFY2(db.open(fixture->source, &error), qPrintable(error));
+        QVERIFY(db.isOpen());
+        db.close();
+    }
+
+    void v9OpenFailureClearsOpeningForUnreadableVersion()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-open-unreadable-version"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString broken = QDir(fixture->dir).filePath(u"broken.db"_s);
+        QVERIFY(writeNewFile(broken, QByteArrayLiteral("not a Qupil database")));
+
+        Database db;
+        QVERIFY(!db.open(broken, &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!Database::hasOpenConnection(broken));
+        QString gateError;
+        QVERIFY2(DatabaseTestAccess::recoveryGate(broken, &gateError), qPrintable(gateError));
+
+        QVERIFY2(db.open(fixture->source, &error), qPrintable(error));
+        QVERIFY(db.isOpen());
+        db.close();
     }
 
     void v9RecoveryRejectsOpenDuringActiveLock()

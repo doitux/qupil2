@@ -346,6 +346,21 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
     if (!beginOpenAccess(path, error))
         return false;
 
+    // Every return after the Opening registration must leave no access state
+    // behind. Existing explicit close() calls stay; this guard covers early
+    // version/parse failures without duplicating cleanup in each branch.
+    bool openSucceeded = false;
+    struct OpenFailureCleanup
+    {
+        Database *db = nullptr;
+        bool *succeeded = nullptr;
+        ~OpenFailureCleanup()
+        {
+            if (!*succeeded)
+                db->close();
+        }
+    } cleanup { this, &openSucceeded };
+
     const bool existed = hasDatabaseFile;
     if (existed) {
         const int existingVersion = schemaVersionForProtectedOpen(path, error);
@@ -474,6 +489,7 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
     }
     m_schemaVersion = version;
     promoteOpenAccess();
+    openSucceeded = true;
     return true;
 }
 
