@@ -336,7 +336,49 @@ der öffentlichen Freigabe zwingend, sobald Geräte nach B offline ändern oder
 ältere Branches importiert werden. Ohne B3/B5 darf kein öffentlicher
 Common-Base-Übergang erfolgen.
 
-## 7. Verweise
+## 7. Produktentscheidung: Blockierender Aktualisierungsbildschirm beim App-Start (13.12.2026)
+
+Diese Entscheidung ist eine verbindliche Produkt- und Integrationsvorgabe, aber
+**kein Auftrag zur Implementierung** des Aktualisierungsbildschirms. Sie gilt
+für die spätere Produktanbindung von Recovery und lokaler Migration.
+
+- **Warten auf andere Geräte blockiert Qupil nicht.** Fehlt für einen
+  geräteübergreifenden Epoch-Wechsel noch ein Gerät, bleibt die normale
+  Unterrichtsarbeit möglich; die neue Funktion beziehungsweise der
+  Epoch-Wechsel wartet sichtbar. Ein zwei Wochen alter Laptop darf nicht zwei
+  Wochen lang einen blockierenden Aktualisierungsbildschirm zeigen.
+- **Die tatsächliche lokale Datenbankmigration darf Qupil vorübergehend
+  vollständig sperren.** Sobald der Übergang sicher freigegeben ist und die
+  lokale Migration tatsächlich läuft, ist eine kurze lokale Nutzungssperre
+  ausdrücklich erlaubt. Sie umfasst nur die lokalen Arbeiten: Exklusivität,
+  Sicherung/Archivprüfung, Migration, Erhalt von Änderungen und Metadaten,
+  Validierung und geschützten Abschluss. Ihre Dauer hängt nicht von einem
+  längeren Offline-Zustand anderer Geräte ab.
+- **Startreihenfolge:** 1. App-Start und Basisinitialisierung, 2. Prüfung des
+  geschützten Recovery-/Migrationszustands, 3. lokale Exklusivität, 4. Recovery
+  oder freigegebene Migration, 5. vollständige Validierung und Abschluss, 6.
+  Öffnen des normalen GUI-`Store`, 7. Start der regulären Nextcloud-/WLAN-
+  Synchronisierung, 8. Freigabe der Benutzeroberfläche. Vor Schritt 6 und 7
+  darf keine normale Datenbank- oder Sync-Nutzung beginnen.
+- **Verständliche Darstellung:** „Qupil wird aktualisiert. Deine Datenbank wird
+  für die neue Version vorbereitet. Deine bisherigen Daten bleiben erhalten.“
+  Dazu eine Ladeanzeige und die aktuelle Phase, zum Beispiel „Sicherung
+  erstellen“, „Datenbank aktualisieren“, „Ergebnis überprüfen“. Ein echter
+  Prozentbalken nur bei technisch berechenbarem Fortschritt; keine
+  vorgetäuschten Prozentwerte.
+- **Fehler bleiben geschützt.** Bei einem Fehler wird keine möglicherweise
+  beschädigte Datenbank zur normalen Bearbeitung freigegeben. Die Oberfläche
+  erklärt den sicheren Wiederanlauf; die technische Exklusivität bleibt
+  unabhängig von der UI bestehen.
+- **Zweite Instanz:** Die grafische Sperre genügt nicht. Die spätere
+  Produktanbindung muss eine zweite gleichzeitig gestartete Qupil-Instanz
+  technisch berücksichtigen; `recover()`/die lokale Migration laufen vor jedem
+  normalen `Database::open()` und vor `SyncCoordinator::recover()`.
+- **Absturz während der Migration:** Journal, Archiv, Backup und Restore-Kopie
+  bleiben die Wiederanlaufquelle. Ein Neustart setzt den geschützten Ablauf fort
+  oder bleibt fail-closed; er gibt keine ungeprüfte Datenbank frei.
+
+## 8. Verweise
 
 - UI-Konzept: `docs/m3-ui-concept.md`
 - M1: `themen/qupil2-m1-epoch-fundament.md`

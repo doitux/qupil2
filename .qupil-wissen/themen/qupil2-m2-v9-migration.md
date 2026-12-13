@@ -313,7 +313,7 @@ Nextcloud-/WLAN-Schreibversuche und Gerätetests.
 
 **Status: implementiert, synthetisch geprüft, nicht produktiv aktiviert**
 (Code/Tests: `295b91d`; plattformgerechte Testkorrektur: `949fd02` und
-Windows-Fail-closed-Nachweis).
+Windows-Fail-closed-Nachweis; Open/Close-Handshake: `dc63fbf`).
 
 Das bisherige `recover()` konnte einen V9-Bestand zwischen der semantischen
 Prüfung und dem Dateiaustausch ersetzen, obwohl lokale `Store`-/Sync-Schreiber
@@ -378,12 +378,64 @@ die drei neuen Schutzprüfungen rot (Recovery lief trotz offener Verbindung,
 trotz rohem Schreibvorgang bzw. ließ den Schreibvorgang während des Digests zu).
 Mit der endgültigen Implementierung sind sie grün.
 
-Ergebnis am 12.12.2026:
+### 8.1 Open/Close-Handshake und Lock-Lebensdauer (13.12.2026)
 
-- `tst_core` 165/165
+Die Registrierung einer Datenbank war bisher erst am Ende des Öffnens
+abgeschlossen; `close()` entfernte sie vor dem eigentlichen SQLite-Schließen
+und der Clock-Persistenz. Beide Fenster sind durch einen gemeinsamen
+Zustandsvertrag geschlossen:
+
+- `Database` führt die Phasen `Opening`, `Open` und `Closing` unter einem
+  gemeinsamen Mutex. Die `Opening`-Registrierung erfolgt vor dem ersten
+  Datenbankzugriff. Nach der Registrierung prüft der Öffner die
+  Recovery-Sperre erneut; ein bereits laufendes Recovery lässt ihn abbrechen.
+  Ein Recovery prüft die Registrierung erst nach dem Erwerb seiner Sperre und
+  verweigert jede öffnende, offene oder schließende Verbindung.
+- Nach dem SQLite-`open()` und nochmals vor der Freigabe als `Open` wird die
+  Recovery-Sperre erneut geprüft. Akquiriert Recovery währenddessen, schließt
+  der Öffner vor Schema-/Metadatenschreibvorgängen.
+- `close()` markiert die Verbindung als `Closing`, persistiert die Clock,
+  schließt SQLite und entfernt die Registrierung erst danach. Recovery sieht
+  eine laufende Schließung nicht als frei.
+- `Database::transaction()`, `setMeta()` und `exec()` prüfen die
+  Recovery-Sperre. Ein abgewiesener Schreibbeginn wird mit Pfad geloggt.
+  `migrate()` verweigert zusätzlich eine bereits aktive eigene Transaktion und
+  eine Datenbank, die sich noch im Öffnen/Schließen befindet. Fremde offene
+  Verbindungen und Transaktionen werden über das Recovery-Gate abgewiesen.
+- `V9RecoveryLock` verwendet `setStaleLockTime(0)`. Eine laufende Recovery wird
+  nicht allein durch Dateialter entwertet. `QLockFile` erkennt einen beendeten
+  lokalen Prozess weiterhin über PID/Hostname; auf einem fremden Host oder
+  einem nicht kooperativen Netzwerkdateisystem bleibt eine manuelle
+  Bereinigung als dokumentierte Grenze.
+
+Neue deterministische Tests:
+
+- Öffnung, die vor der Registrierung pausiert und während einer laufenden
+  Recovery fortgesetzt wird, muss abbrechen;
+- Recovery erkennt eine bereits registrierte, noch nicht vollständig geöffnete
+  Verbindung;
+- Öffnung während einer aktiven Recovery-Sperre wird abgewiesen;
+- Schließung bleibt bis nach Clock-Persistenz und SQLite-Schließen sichtbar;
+  Recovery wird währenddessen abgewiesen, danach gelingt der Lauf;
+- `migrate()` verweigert eine eigene aktive Transaktion, ohne Journal/Archiv
+  anzulegen und ohne Nutzdaten zu verändern;
+- `migrate()` verweigert eine fremde aktive Transaktion;
+- eine länger als 31 Sekunden gehaltene aktive Recovery-Sperre wird nicht
+  überholt; nach dem Beenden des Halters gelingt der Wiederanlauf.
+
+Rot/Grün: Wird die Schließung vorzeitig aus der Registry entfernt, schlägt der
+Schließungstest rot fehl. Wird die Eigen-Transaktionsprüfung entfernt, beginnt
+`migrate()` trotz offener Transaktion und der Test wird rot. Wird die
+Post-Registrierungsprüfung des Öffnens entfernt, kann der Öffner die laufende
+Recovery überholen; der Test läuft in die Überlappung. Mit dem
+Zustandsvertrag sind diese Tests grün.
+
+Ergebnis am 13.12.2026:
+
+- `tst_core` 172/172
 - `tst_epoch` 36/36
 - `tst_archive` 9/9
-- gezielter CTest 11/11 in 16,18 s
+- gezielter CTest 11/11 in 44,92 s (inklusive 31-Sekunden-Lock-Lebensdauertest)
 - `qupil` baut erfolgreich
 
 Nicht ausgeführt: vollständige UI-Suite, Android-/iOS-Builds, echte
