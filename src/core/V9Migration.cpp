@@ -1254,6 +1254,10 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
         return failure(Reason::WrongSchema, u"the database is not an open V8 database"_s);
     if (db.path().isEmpty() || options.dataDirectory.isEmpty())
         return failure(Reason::InvalidArgument, u"the database or migration directory is missing"_s);
+    if (db.inTransaction())
+        return failure(Reason::ProtectedState, u"the database already has an active write transaction"_s);
+    if (!Database::isOpenAccess(&db))
+        return failure(Reason::ProtectedState, u"the database is still opening or closing"_s);
     const QString journalFile = journalPath(options.dataDirectory);
     if (QFileInfo::exists(journalFile))
         return failure(Reason::JournalExists, u"an unfinished V9 migration journal exists"_s);
@@ -1265,9 +1269,11 @@ V9Migration::Result V9Migration::migrate(Database &db, const Options &options)
         return failure(Reason::LockFailed,
                        lockError.isEmpty() ? u"the recovery lock is owned by another process"_s
                                            : lockError);
-    if (Database::hasOpenConnection(livePath, &db) || Database::hasActiveTransaction(livePath, &db))
+    QString accessError;
+    if (!Database::beginRecoveryAccess(livePath, &db, &accessError))
         return failure(Reason::ProtectedState,
-                       u"another local database connection is still open"_s);
+                       accessError.isEmpty() ? u"another local database access is still active"_s
+                                             : accessError);
 
     const QString storedCoordinator = db.meta(SyncCoordinator::StateKey);
     if (!storedCoordinator.isEmpty()
@@ -1585,9 +1591,11 @@ V9Migration::Result V9Migration::recover(const QString &livePath, const QString 
         return failure(Reason::LockFailed,
                        error && !error->isEmpty() ? *error
                                                    : u"the recovery lock is owned by another process"_s);
-    if (Database::hasOpenConnection(livePath) || Database::hasActiveTransaction(livePath))
+    QString accessError;
+    if (!Database::beginRecoveryAccess(livePath, nullptr, &accessError))
         return failure(Reason::RecoveryUnsafe,
-                       u"a local database connection or write transaction is still open"_s);
+                       accessError.isEmpty() ? u"a local database access is still active"_s
+                                             : accessError);
 
     const QString journalFile = journalPath(dataDirectory);
     auto journal = readJournal(journalFile, error);
@@ -1781,9 +1789,11 @@ V9Migration::Result V9Migration::rollback(const QString &livePath, const QString
         return failure(Reason::LockFailed,
                        error && !error->isEmpty() ? *error
                                                    : u"the rollback lock is owned by another process"_s);
-    if (Database::hasOpenConnection(livePath) || Database::hasActiveTransaction(livePath))
+    QString accessError;
+    if (!Database::beginRecoveryAccess(livePath, nullptr, &accessError))
         return failure(Reason::RecoveryUnsafe,
-                       u"a local database connection or write transaction is still open"_s);
+                       accessError.isEmpty() ? u"a local database access is still active"_s
+                                             : accessError);
 
     const QString journalFile = journalPath(dataDirectory);
     auto journal = readJournal(journalFile, error);

@@ -38,7 +38,9 @@ public:
     void release();
     bool isHeld() const { return m_held; }
 
-    //! Stale locks of dead local processes are removed by QLockFile.
+    //! Locks of dead local processes are removed by QLockFile's PID check.
+    //! The lock is intentionally never aged out by elapsed time, because a
+    //! live recovery or archive creation may take minutes.
     static QString lockPathForDatabase(const QString &databasePath);
     //! True when another thread or process owns the recovery lock.
     static bool blocksDatabaseOpen(const QString &databasePath);

@@ -43,7 +43,9 @@ bool lockedByAnotherProcess(const QString &lockPath)
     if (!QFileInfo::exists(lockPath))
         return false;
     QLockFile probe(lockPath);
-    probe.setStaleLockTime(30000);
+    // Age alone must never end a live recovery. QLockFile still detects a
+    // dead local process via its PID/hostname lock information.
+    probe.setStaleLockTime(0);
     if (probe.tryLock(0)) {
         probe.unlock();
         return false;
@@ -69,7 +71,10 @@ V9RecoveryLock::V9RecoveryLock(const QString &databasePath)
     , m_lockPath(lockPathForDatabase(databasePath))
     , m_lock(std::make_unique<QLockFile>(m_lockPath))
 {
-    m_lock->setStaleLockTime(30000);
+    // A migration/archive may legitimately take minutes. Keep the lock valid
+    // for the lifetime of this process; dead local processes are still
+    // detected by QLockFile's PID/hostname check.
+    m_lock->setStaleLockTime(0);
 }
 
 V9RecoveryLock::~V9RecoveryLock()

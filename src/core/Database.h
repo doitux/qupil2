@@ -33,14 +33,26 @@ public:
     bool isOpen() const;
 
     /*!
-        True while any other Database instance in this process has \a path
-        open. Recovery uses this to refuse replacing a database that a local
-        Store/sync path can still write through. \a except ignores one
-        instance (the migration's own database).
+        True while any Database instance in this process has \a path in the
+        opening, open or closing phase. Recovery refuses to start in all three
+        phases; an opening connection can therefore not overtake recovery
+        unnoticed. \a except ignores one instance (the migration's own
+        database).
     */
     static bool hasOpenConnection(const QString &path, const Database *except = nullptr);
-    //! True while another open Database instance has a write transaction.
+    //! True while an opening/open/closing Database instance has a write transaction.
     static bool hasActiveTransaction(const QString &path, const Database *except = nullptr);
+    bool inTransaction() const { return m_txDepth > 0; }
+
+    //! Test-only observation of the open/close handshake. Empty in production.
+    enum class AccessTestPoint {
+        BeforeOpenRegistration,
+        AfterOpenRegistration,
+        AfterSqliteOpen,
+        AfterCloseMarked,
+    };
+    static void setAccessHookForTest(std::function<void(AccessTestPoint, const QString &)> hook);
+
     //! Schema version of the successfully opened database; 0 when closed
     int schemaVersion() const { return m_schemaVersion; }
 
@@ -104,6 +116,21 @@ private:
     friend class DatabaseTestAccess;
     //! Protected local V8 -> V9 migration workflow.
     friend class V9Migration;
+
+    /*!
+        Recovery gate. Returns false while any other instance is opening,
+        open, closing or has an active transaction. Called after the recovery
+        lock was acquired, so an opening instance that registers afterwards
+        observes the lock and aborts.
+    */
+    static bool beginRecoveryAccess(const QString &path, const Database *except, QString *error);
+    //! True only when \a db is fully open (not opening or closing).
+    static bool isOpenAccess(const Database *db);
+
+    bool beginOpenAccess(const QString &path, QString *error);
+    void promoteOpenAccess();
+    static bool markClosingAccess(const Database *db);
+    static void removeOpenAccess(const Database *db);
 
     bool openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error);
     bool createSchema(int targetVersion, QString *error);

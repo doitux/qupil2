@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -25,30 +26,42 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
+enum class DatabaseAccessPhase {
+    Opening,
+    Open,
+    Closing,
+};
+
 struct OpenDatabaseState
 {
     QString path;
+    DatabaseAccessPhase phase = DatabaseAccessPhase::Opening;
     bool inTransaction = false;
 };
 
 QMutex s_openMutex;
 QHash<const Qupil::Database *, OpenDatabaseState> s_openDatabases;
+std::function<void(Qupil::Database::AccessTestPoint, const QString &)> s_accessHook;
 
 QString normalizedDatabasePath(const QString &path)
 {
     return path.isEmpty() ? QString() : QDir::cleanPath(QFileInfo(path).absoluteFilePath());
 }
 
-void registerOpenDatabase(const Qupil::Database *db, const QString &path)
+QString phaseText(DatabaseAccessPhase phase)
 {
-    QMutexLocker locker(&s_openMutex);
-    s_openDatabases.insert(db, { normalizedDatabasePath(path), false });
+    switch (phase) {
+    case DatabaseAccessPhase::Opening: return u"is still opening"_s;
+    case DatabaseAccessPhase::Open: return u"is open"_s;
+    case DatabaseAccessPhase::Closing: return u"is still closing"_s;
+    }
+    return u"is in an unknown access state"_s;
 }
 
-void unregisterOpenDatabase(const Qupil::Database *db)
+void runAccessHook(Qupil::Database::AccessTestPoint point, const QString &path)
 {
-    QMutexLocker locker(&s_openMutex);
-    s_openDatabases.remove(db);
+    if (s_accessHook)
+        s_accessHook(point, path);
 }
 
 void setOpenDatabaseTransaction(const Qupil::Database *db, bool active)
@@ -271,6 +284,11 @@ bool Database::isOpen() const
 
 bool Database::exec(const QString &sql, QString *error)
 {
+    if (!m_path.isEmpty() && V9RecoveryLock::blocksWrites(m_path)) {
+        if (error)
+            *error = QStringLiteral("A V9 recovery owns this database; no SQL was executed.");
+        return false;
+    }
     QSqlQuery q(connection());
     if (!q.exec(sql)) {
         if (error)
@@ -322,6 +340,12 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
             *error = QStringLiteral("The database file is missing or empty, but SQLite sidecar files exist.");
         return false;
     }
+    // Register the opening phase before the first database access. A recovery
+    // that acquires its lock after this point sees the registration and
+    // refuses; a recovery that already owns the lock makes this open abort.
+    if (!beginOpenAccess(path, error))
+        return false;
+
     const bool existed = hasDatabaseFile;
     if (existed) {
         const int existingVersion = schemaVersionForProtectedOpen(path, error);
@@ -352,6 +376,15 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
             *error = db.lastError().text();
     }
     if (!opened) {
+        close();
+        return false;
+    }
+    runAccessHook(AccessTestPoint::AfterSqliteOpen, path);
+    // A recovery may have acquired the lock while SQLite was opening. Close
+    // before any schema or metadata write and let recovery proceed alone.
+    if (V9RecoveryLock::blocksDatabaseOpen(path)) {
+        if (error)
+            *error = QStringLiteral("A V9 recovery took ownership while this database was opening.");
         close();
         return false;
     }
@@ -433,14 +466,25 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
         m_localSeq = q.value(0).toLongLong();
         m_clock.observe(q.value(1).toLongLong());
     }
+    if (V9RecoveryLock::blocksDatabaseOpen(path)) {
+        if (error)
+            *error = QStringLiteral("A V9 recovery took ownership while this database was opening.");
+        close();
+        return false;
+    }
     m_schemaVersion = version;
-    registerOpenDatabase(this, path);
+    promoteOpenAccess();
     return true;
 }
 
 void Database::close()
 {
-    unregisterOpenDatabase(this);
+    // Keep the connection registered as closing until SQLite is really closed
+    // and the clock metadata was persisted. Recovery therefore cannot see a
+    // half-closed connection as free.
+    const bool wasRegistered = markClosingAccess(this);
+    if (wasRegistered)
+        runAccessHook(AccessTestPoint::AfterCloseMarked, m_path);
     if (QSqlDatabase::contains(m_connectionName)) {
         {
             QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
@@ -458,6 +502,80 @@ void Database::close()
     m_schemaVersion = 0;
     m_originNumbers.clear();
     m_originIds.clear();
+    removeOpenAccess(this);
+}
+
+bool Database::beginOpenAccess(const QString &path, QString *error)
+{
+    runAccessHook(AccessTestPoint::BeforeOpenRegistration, path);
+    {
+        QMutexLocker locker(&s_openMutex);
+        s_openDatabases.insert(this, { normalizedDatabasePath(path), DatabaseAccessPhase::Opening, false });
+    }
+    runAccessHook(AccessTestPoint::AfterOpenRegistration, path);
+    if (V9RecoveryLock::blocksDatabaseOpen(path)) {
+        removeOpenAccess(this);
+        if (error)
+            *error = QStringLiteral("A V9 recovery owns this database until its final exchange.");
+        return false;
+    }
+    return true;
+}
+
+void Database::promoteOpenAccess()
+{
+    QMutexLocker locker(&s_openMutex);
+    const auto it = s_openDatabases.find(this);
+    if (it != s_openDatabases.end())
+        it->phase = DatabaseAccessPhase::Open;
+}
+
+bool Database::markClosingAccess(const Database *db)
+{
+    if (!db)
+        return false;
+    QMutexLocker locker(&s_openMutex);
+    const auto it = s_openDatabases.find(db);
+    if (it == s_openDatabases.end())
+        return false;
+    it->phase = DatabaseAccessPhase::Closing;
+    it->inTransaction = false;
+    return true;
+}
+
+void Database::removeOpenAccess(const Database *db)
+{
+    QMutexLocker locker(&s_openMutex);
+    s_openDatabases.remove(db);
+}
+
+void Database::setAccessHookForTest(std::function<void(AccessTestPoint, const QString &)> hook)
+{
+    s_accessHook = std::move(hook);
+}
+
+bool Database::beginRecoveryAccess(const QString &path, const Database *except, QString *error)
+{
+    const QString normalized = normalizedDatabasePath(path);
+    QMutexLocker locker(&s_openMutex);
+    for (auto it = s_openDatabases.cbegin(); it != s_openDatabases.cend(); ++it) {
+        if (it.key() == except || it.value().path != normalized)
+            continue;
+        if (error) {
+            *error = it.value().inTransaction
+                         ? u"another local database write transaction is still active"_s
+                         : u"another local database connection %1"_s.arg(phaseText(it.value().phase));
+        }
+        return false;
+    }
+    return true;
+}
+
+bool Database::isOpenAccess(const Database *db)
+{
+    QMutexLocker locker(&s_openMutex);
+    const auto it = s_openDatabases.constFind(db);
+    return it != s_openDatabases.cend() && it->phase == DatabaseAccessPhase::Open;
 }
 
 bool Database::createSchema(int targetVersion, QString *error)
@@ -1119,6 +1237,8 @@ QString Database::meta(const QString &key, const QString &fallback) const
 
 bool Database::setMeta(const QString &key, const QString &value)
 {
+    if (!m_path.isEmpty() && V9RecoveryLock::blocksWrites(m_path))
+        return false;
     QSqlQuery q(connection());
     q.prepare(u"INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"_s);
     q.addBindValue(key);
@@ -1141,8 +1261,10 @@ qint64 Database::nextLocalSeq()
 
 bool Database::transaction()
 {
-    if (V9RecoveryLock::blocksWrites(m_path))
+    if (V9RecoveryLock::blocksWrites(m_path)) {
+        qWarning("Database: write transaction refused while V9 recovery owns %s", qPrintable(m_path));
         return false;
+    }
     if (m_txDepth > 0) {
         ++m_txDepth;
         return true;

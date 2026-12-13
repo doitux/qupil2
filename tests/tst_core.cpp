@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QSqlRecord>
@@ -29,6 +30,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -90,6 +92,10 @@ public:
     static void setCompactCheckHook(Database &db, std::function<bool()> hook)
     {
         db.m_compactCheckHook = hook;
+    }
+    static void setAccessHook(std::function<void(Database::AccessTestPoint, const QString &)> hook)
+    {
+        Database::setAccessHookForTest(std::move(hook));
     }
 };
 
@@ -828,6 +834,11 @@ class TestCore : public QObject
             V9Migration::setDigestHookForTest({});
             V9Migration::setComparisonHookForTest({});
         }
+    };
+
+    struct DatabaseAccessHooksReset
+    {
+        ~DatabaseAccessHooksReset() { DatabaseTestAccess::setAccessHook({}); }
     };
 
     static qint64 fakeWall()
@@ -4692,7 +4703,7 @@ private slots:
         const auto refused = V9Migration::recover(live, options.dataDirectory, &error);
         QVERIFY(!refused.ok);
         QCOMPARE(refused.reason, V9Migration::Reason::RecoveryUnsafe);
-        QVERIFY(refused.error.contains(u"still open"_s));
+        QVERIFY(refused.error.contains(u"open"_s));
         QCOMPARE(Database::schemaVersionOf(live), 9);
         QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
         held.close();
@@ -4843,6 +4854,338 @@ private slots:
         QVERIFY(helper.waitForFinished(10000));
         QVERIFY(QFileInfo::exists(V9RecoveryLock::lockPathForDatabase(live)));
 
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoveryRejectsOpenThatStartedBeforeLock()
+    {
+        RecoveryHooksReset v9Reset;
+        DatabaseAccessHooksReset dbReset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-open-race"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-open-race-data"_s);
+        options.baseline.groupId = u"group-recovery-open-race"_s;
+        options.baseline.historyId = u"history-recovery-open-race"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9SchemaBeforeFingerprint;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QSemaphore openPaused;
+        QSemaphore allowOpen;
+        QSemaphore recoveryPaused;
+        QSemaphore allowRecovery;
+        std::atomic_bool openPausedOnce { false };
+        std::atomic_bool recoveryPausedOnce { false };
+        bool opened = false;
+        QString openError;
+        V9Migration::Result recovered;
+        QString recoveryError;
+
+        Database::setAccessHookForTest([&](Database::AccessTestPoint point, const QString &path) {
+            if (path == live && point == Database::AccessTestPoint::BeforeOpenRegistration
+                && !openPausedOnce.exchange(true)) {
+                openPaused.release();
+                allowOpen.acquire();
+            }
+        });
+        auto openThread = std::unique_ptr<QThread>(QThread::create([&] {
+            Database openedDb;
+            opened = openedDb.open(live, &openError);
+            if (opened)
+                openedDb.close();
+        }));
+        openThread->start();
+        QVERIFY(openPaused.tryAcquire(1, 10000));
+
+        V9Migration::setDigestHookForTest([&] {
+            if (!recoveryPausedOnce.exchange(true)) {
+                recoveryPaused.release();
+                allowRecovery.acquire();
+            }
+        });
+        auto recoveryThread = std::unique_ptr<QThread>(QThread::create([&] {
+            recovered = V9Migration::recover(live, options.dataDirectory, &recoveryError);
+        }));
+        recoveryThread->start();
+        QVERIFY(recoveryPaused.tryAcquire(1, 10000));
+
+        // The opener continues while recovery owns the lock. Its registration
+        // must observe the lock and abort before any SQLite write.
+        allowOpen.release();
+        QVERIFY(openThread->wait(10000));
+        QVERIFY(!opened);
+        QVERIFY2(openError.contains(u"recovery"_s, Qt::CaseInsensitive), qPrintable(openError));
+
+        allowRecovery.release();
+        QVERIFY(recoveryThread->wait(30000));
+        QVERIFY2(recovered.ok, qPrintable(recoveryError));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoverySeesRegisteredOpening()
+    {
+        DatabaseAccessHooksReset dbReset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-registered-open"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        QSemaphore registered;
+        QSemaphore allowOpen;
+        std::atomic_bool registeredOnce { false };
+        bool opened = false;
+        QString openError;
+        Database::setAccessHookForTest([&](Database::AccessTestPoint point, const QString &path) {
+            if (path == live && point == Database::AccessTestPoint::AfterOpenRegistration
+                && !registeredOnce.exchange(true)) {
+                registered.release();
+                allowOpen.acquire();
+            }
+        });
+        auto openThread = std::unique_ptr<QThread>(QThread::create([&] {
+            Database openingDb;
+            opened = openingDb.open(live, &openError);
+            if (opened)
+                openingDb.close();
+        }));
+        openThread->start();
+        QVERIFY(registered.tryAcquire(1, 10000));
+        QVERIFY(Database::hasOpenConnection(live));
+
+        const auto refused = V9Migration::recover(
+            live, QDir(fixture->dir).filePath(u"m2-recovery-registered-open-data"_s), &error);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::RecoveryUnsafe);
+        QVERIFY(refused.error.contains(u"opening"_s));
+
+        allowOpen.release();
+        QVERIFY(openThread->wait(10000));
+        QVERIFY2(opened, qPrintable(openError));
+    }
+
+    void v9RecoveryRejectsOpenDuringActiveLock()
+    {
+        RecoveryHooksReset v9Reset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-open-active"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-open-active-data"_s);
+        options.baseline.groupId = u"group-recovery-open-active"_s;
+        options.baseline.historyId = u"history-recovery-open-active"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9SchemaBeforeFingerprint;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QSemaphore recoveryPaused;
+        QSemaphore allowRecovery;
+        std::atomic_bool recoveryPausedOnce { false };
+        V9Migration::Result recovered;
+        QString recoveryError;
+        V9Migration::setDigestHookForTest([&] {
+            if (!recoveryPausedOnce.exchange(true)) {
+                recoveryPaused.release();
+                allowRecovery.acquire();
+            }
+        });
+        auto recoveryThread = std::unique_ptr<QThread>(QThread::create([&] {
+            recovered = V9Migration::recover(live, options.dataDirectory, &recoveryError);
+        }));
+        recoveryThread->start();
+        QVERIFY(recoveryPaused.tryAcquire(1, 10000));
+
+        Database competing;
+        QString openError;
+        QVERIFY(!competing.open(live, &openError));
+        QVERIFY2(openError.contains(u"recovery"_s, Qt::CaseInsensitive), qPrintable(openError));
+
+        allowRecovery.release();
+        QVERIFY(recoveryThread->wait(30000));
+        QVERIFY2(recovered.ok, qPrintable(recoveryError));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9RecoveryTreatsClosingDatabaseAsOpen()
+    {
+        RecoveryHooksReset v9Reset;
+        DatabaseAccessHooksReset dbReset;
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-close-race"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-close-race-data"_s);
+        options.baseline.groupId = u"group-recovery-close-race"_s;
+        options.baseline.historyId = u"history-recovery-close-race"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9SchemaBeforeFingerprint;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QSemaphore closeMarked;
+        QSemaphore allowClose;
+        std::atomic_bool closePausedOnce { false };
+        bool closeDone = false;
+        QString closeError;
+        qint64 expectedClock = 0;
+        Database::setAccessHookForTest([&](Database::AccessTestPoint point, const QString &path) {
+            if (path == live && point == Database::AccessTestPoint::AfterCloseMarked
+                && !closePausedOnce.exchange(true)) {
+                closeMarked.release();
+                allowClose.acquire();
+            }
+        });
+        auto closer = std::unique_ptr<QThread>(QThread::create([&] {
+            Database closingDb;
+            if (!DatabaseTestAccess::openV9(closingDb, live, true, &closeError)) {
+                closeDone = true;
+                return;
+            }
+            closingDb.clock().now();
+            closingDb.clock().now();
+            expectedClock = closingDb.clock().lastMs();
+            closingDb.close();
+            closeDone = true;
+        }));
+        closer->start();
+        QVERIFY(closeMarked.tryAcquire(1, 10000));
+        QVERIFY(Database::hasOpenConnection(live));
+
+        const auto refused = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::RecoveryUnsafe);
+        QVERIFY(refused.error.contains(u"closing"_s));
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+
+        allowClose.release();
+        QVERIFY(closer->wait(10000));
+        QVERIFY2(closeDone, qPrintable(closeError));
+        QVERIFY(!Database::hasOpenConnection(live));
+
+        Database check;
+        QVERIFY2(DatabaseTestAccess::openV9(check, live, true, &error), qPrintable(error));
+        QCOMPARE(check.meta(u"hlc_ms"_s).toLongLong(), expectedClock);
+        check.close();
+
+        const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY2(recovered.ok, qPrintable(recovered.error));
+        QCOMPARE(Database::schemaVersionOf(live), 8);
+    }
+
+    void v9MigrationRefusesOwnActiveTransaction()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-migrate-own-transaction"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        const QStringList before = businessSnapshot(db, &error);
+        QVERIFY2(!before.isEmpty(), qPrintable(error));
+        QVERIFY(db.transaction());
+
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-migrate-own-transaction-data"_s);
+        options.baseline.groupId = u"group-migrate-own-transaction"_s;
+        options.baseline.historyId = u"history-migrate-own-transaction"_s;
+        const auto result = V9Migration::migrate(db, options);
+        QCOMPARE(result.reason, V9Migration::Reason::ProtectedState);
+        QVERIFY(result.error.contains(u"active write transaction"_s));
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        QVERIFY(db.inTransaction());
+        db.rollback();
+        QCOMPARE(businessSnapshot(db, &error), before);
+        db.close();
+    }
+
+    void v9MigrationRefusesForeignActiveTransaction()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-migrate-foreign-transaction"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        const QStringList before = businessSnapshot(db, &error);
+        QVERIFY2(!before.isEmpty(), qPrintable(error));
+
+        Database foreign;
+        QVERIFY2(foreign.open(live, &error), qPrintable(error));
+        QVERIFY(foreign.transaction());
+
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-migrate-foreign-transaction-data"_s);
+        options.baseline.groupId = u"group-migrate-foreign-transaction"_s;
+        options.baseline.historyId = u"history-migrate-foreign-transaction"_s;
+        const auto result = V9Migration::migrate(db, options);
+        QCOMPARE(result.reason, V9Migration::Reason::ProtectedState);
+        QVERIFY(result.error.contains(u"write transaction"_s));
+        QVERIFY(!QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+        foreign.rollback();
+        foreign.close();
+        QCOMPARE(businessSnapshot(db, &error), before);
+        db.close();
+    }
+
+    void v9RecoveryLockDoesNotAgeOut()
+    {
+        QString error;
+        const auto fixture = makeBaselineFixture(u"m2-recovery-lock-age"_s, &error);
+        QVERIFY2(fixture.has_value(), qPrintable(error));
+        const QString live = QDir(fixture->dir).filePath(u"live.db"_s);
+        QVERIFY2(makeV8WorkCopy(fixture->source, live, &error), qPrintable(error));
+
+        Database db;
+        QVERIFY2(db.open(live, &error), qPrintable(error));
+        V9Migration::Options options;
+        options.dataDirectory = QDir(fixture->dir).filePath(u"m2-recovery-lock-age-data"_s);
+        options.baseline.groupId = u"group-recovery-lock-age"_s;
+        options.baseline.historyId = u"history-recovery-lock-age"_s;
+        options.failPoint = V9Migration::FailPoint::AfterV9Open;
+        const auto failed = V9Migration::migrate(db, options);
+        QCOMPARE(failed.reason, V9Migration::Reason::InjectedFailure);
+        db.close();
+
+        QProcess helper;
+        helper.start(walWriterPath(), { live, u"--lock-only"_s });
+        QVERIFY(helper.waitForStarted());
+        QVERIFY2(waitForProcessLine(helper, "QUPIL_LOCK_READY"), helperTail(helper));
+        QTest::qWait(31000);
+        QCOMPARE(helper.state(), QProcess::Running);
+
+        const auto refused = V9Migration::recover(live, options.dataDirectory, &error);
+        QVERIFY(!refused.ok);
+        QCOMPARE(refused.reason, V9Migration::Reason::LockFailed);
+        QCOMPARE(Database::schemaVersionOf(live), 9);
+        QVERIFY(QFileInfo::exists(V9Migration::journalPath(options.dataDirectory)));
+
+        helper.kill();
+        QVERIFY(helper.waitForFinished(10000));
         const auto recovered = V9Migration::recover(live, options.dataDirectory, &error);
         QVERIFY2(recovered.ok, qPrintable(recovered.error));
         QCOMPARE(Database::schemaVersionOf(live), 8);
