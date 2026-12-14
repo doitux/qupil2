@@ -523,7 +523,7 @@ QString roundCloseId(Store &store, const QString &entryId)
 QJsonObject bookletFormat1(Store &store, const QString &studentId)
 {
     QJsonArray tasks;
-    for (const QVariantMap &t : store.select(u"practice_task"_s, u"student_id = ?"_s, { studentId },
+    for (const QVariantMap &t : store.select(u"practice_task"_s, u"student_id = ? AND private = 0"_s, { studentId },
                                              u"position, title"_s)) {
         tasks.append(QJsonObject { { u"id"_s, t.value(u"id"_s).toString() },
                                    { u"title"_s, t.value(u"title"_s).toString() },
@@ -539,10 +539,10 @@ QJsonObject bookletFormat1(Store &store, const QString &studentId)
 QJsonObject bookletFormat2(Store &store, const QString &studentId)
 {
     QJsonArray tasks;
-    for (const QVariantMap &t : store.select(u"practice_task"_s, u"student_id = ?"_s, { studentId },
+    for (const QVariantMap &t : store.select(u"practice_task"_s, u"student_id = ? AND private = 0"_s, { studentId },
                                              u"position, title"_s)) {
         QJsonArray points;
-        for (const QVariantMap &p : store.select(u"task_point"_s, u"task_id = ?"_s,
+        for (const QVariantMap &p : store.select(u"task_point"_s, u"task_id = ? AND private = 0"_s,
                                                  { t.value(u"id"_s).toString() }, u"position, id"_s)) {
             points.append(QJsonObject { { u"text"_s, p.value(u"text"_s).toString() },
                                         { u"done"_s, p.value(u"done"_s).toInt() != 0 } });
@@ -638,10 +638,12 @@ private slots:
     void aOldDeviceHoldsRelaysAndCatchesUpNewEntities();
     void aOldDeviceHoldsUnknownFieldThenCatchesUp();
     void aV9ArchiveFieldsStayOutsideNormalCatchUp();
+    void aOutOfOrderReceptionConverges();
 
     // B – import of the beta tasks
     void bImportUsesDeterministicIdsAndOldClocks();
     void bIndependentImportConverges();
+    void bThreeDevicesConverge();
     void bHintLinesInsertRemoveReorderDuplicates();
     void bLaterOldChangeAfterNewEditIsNotOverwritten();
     void bLaterOldChangeAfterImportIsCaughtUp();
@@ -772,6 +774,43 @@ void TestTaskFeasibility::aV9ArchiveFieldsStayOutsideNormalCatchUp()
                         [](const Change &c) { return c.fields.contains(u"internal_content"_s); }));
 }
 
+void TestTaskFeasibility::aOutOfOrderReceptionConverges()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString pathA = dbPath(dir, u"a4a.db"_s);
+    const QString pathB = dbPath(dir, u"a4b.db"_s);
+    const QString pathC = dbPath(dir, u"a4c.db"_s);
+    QString membership;
+    {
+        Database a;
+        QString error;
+        QVERIFY2(openV9(a, pathA, &error), qPrintable(error));
+        Store sa(&a);
+        QVERIFY(!seedStudent(sa, &membership).isEmpty());
+        QVERIFY(!seedTask(sa, membership, u"Ordnung"_s, u"a"_s).isEmpty());
+    }
+    Database a;
+    Database b;
+    Database c;
+    QString error;
+    QVERIFY2(openV9(a, pathA, &error), qPrintable(error));
+    QVERIFY2(openV9(b, pathB, &error), qPrintable(error));
+    QVERIFY2(openV9(c, pathC, &error), qPrintable(error));
+    Store sa(&a);
+    Store sb(&b);
+    Store sc(&c);
+    const QList<Change> changes = sa.changesSince({});
+    QVERIFY(changes.size() >= 4);
+    QList<Change> reversed = changes;
+    std::reverse(reversed.begin(), reversed.end());
+    QVERIFY(sb.applyRemote(reversed) >= 0);   // newest first
+    QVERIFY(sc.applyRemote(changes) >= 0);    // oldest first
+    QCOMPARE(sb.select(u"student"_s).size(), sc.select(u"student"_s).size());
+    QCOMPARE(sb.select(u"task"_s).size(), sc.select(u"task"_s).size());
+    QCOMPARE(sb.versionVector(), sc.versionVector());
+}
+
 // ================================================================== B
 
 void TestTaskFeasibility::bImportUsesDeterministicIdsAndOldClocks()
@@ -856,6 +895,53 @@ void TestTaskFeasibility::bIndependentImportConverges()
              sb.get(u"practice_task"_s, newTask).value(u"title"_s).toString());
     QCOMPARE(sa.select(u"task_point"_s).size(), 2);
     QCOMPARE(sb.select(u"task_point"_s).size(), 2);
+}
+
+void TestTaskFeasibility::bThreeDevicesConverge()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString pathA = dbPath(dir, u"b2c-a.db"_s);
+    const QString pathB = dbPath(dir, u"b2c-b.db"_s);
+    const QString pathC = dbPath(dir, u"b2c-c.db"_s);
+    QString membership;
+    QString oldTask;
+    {
+        Database a;
+        QString error;
+        QVERIFY2(openV9(a, pathA, &error), qPrintable(error));
+        Store sa(&a);
+        QVERIFY(!seedStudent(sa, &membership).isEmpty());
+        oldTask = seedTask(sa, membership, u"Tonleiter"_s, u"a\nb"_s);
+    }
+    Database a;
+    Database b;
+    Database c;
+    QString error;
+    QVERIFY2(openV9(a, pathA, &error), qPrintable(error));
+    QVERIFY2(openV9(b, pathB, &error), qPrintable(error));
+    QVERIFY2(openV9(c, pathC, &error), qPrintable(error));
+    Store sa(&a);
+    Store sb(&b);
+    Store sc(&c);
+    syncThree(sa, sb, sc);
+    BetaImporter ia(sa);
+    BetaImporter ib(sb);
+    BetaImporter ic(sc);
+    QVERIFY2(ia.import(oldTask).ok, "A import");
+    QVERIFY2(ib.import(oldTask).ok, "B import");
+    QVERIFY2(ic.import(oldTask).ok, "C import");
+    syncThree(sa, sb, sc);
+
+    const QString newTask = derivedTaskId(oldTask);
+    for (Store *store : { &sa, &sb, &sc }) {
+        QCOMPARE(store->select(u"practice_task"_s).size(), 1);
+        QCOMPARE(store->select(u"task_point"_s).size(), 2);
+        QCOMPARE(store->get(u"practice_task"_s, newTask).value(u"title"_s).toString(), u"Tonleiter"_s);
+    }
+    // A repeated import on one device does not create a second copy.
+    QCOMPARE(ia.import(oldTask).skipped, 1);
+    QCOMPARE(sa.select(u"task_point"_s).size(), 2);
 }
 
 void TestTaskFeasibility::bHintLinesInsertRemoveReorderDuplicates()
@@ -1361,6 +1447,16 @@ void TestTaskFeasibility::eBothBookletFormatsWithoutPrivateData()
     const QString entry = createEntry(store, student, membership, u"2026-12-14"_s);
     const QString close = closeEntry(store, entry, {}, Close, u"{\"published\":true}"_s,
                                      u"{\"private\":\"PRIVATE-MARKER\"}"_s, db.clock().now());
+    // Private tasks and points of the teacher must never reach either booklet.
+    QVERIFY(!store.create(u"practice_task"_s,
+                          { { u"student_id"_s, student }, { u"membership_id"_s, membership },
+                            { u"title"_s, u"PRIVATE-TASK"_s }, { u"hints"_s, u"x"_s },
+                            { u"private"_s, 1 } })
+                 .isEmpty());
+    QVERIFY(!store.create(u"task_point"_s,
+                          { { u"task_id"_s, derivedTaskId(oldTask) }, { u"text"_s, u"PRIVATE-POINT"_s },
+                            { u"position"_s, 99 }, { u"private"_s, 1 } })
+                 .isEmpty());
     const QString round = roundCloseId(store, entry);
     QCOMPARE(round, close);
 
@@ -1376,6 +1472,10 @@ void TestTaskFeasibility::eBothBookletFormatsWithoutPrivateData()
     const QByteArray newBytes = QJsonDocument(newFormat).toJson(QJsonDocument::Compact);
     QVERIFY(!oldBytes.contains("PRIVATE-MARKER"));
     QVERIFY(!newBytes.contains("PRIVATE-MARKER"));
+    QVERIFY(!oldBytes.contains("PRIVATE-TASK"));
+    QVERIFY(!newBytes.contains("PRIVATE-TASK"));
+    QVERIFY(!oldBytes.contains("PRIVATE-POINT"));
+    QVERIFY(!newBytes.contains("PRIVATE-POINT"));
     QVERIFY(!oldBytes.contains("internal_state"));
     QVERIFY(!newBytes.contains("internal_state"));
 }

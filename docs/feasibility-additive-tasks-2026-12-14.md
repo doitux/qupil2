@@ -28,9 +28,9 @@ Geprüft wurde mit getrennten SQLite-Datenbanken im selben Testprozess, die übe
 
 | Punkt | Ergebnis | Nachweis / Befund |
 |---|---|---|
-| **A – Mischbetrieb** | **grün, mit einer Einschränkung** | Das Schema-8-Gerät nimmt fremde Datensatzarten und unbekannte Felder in den `change_log` auf, zählt sie als zurückgehalten und reicht sie über `changesSince()` weiter. Nach der Migration auf 9 erzeugt `addedEntities`/`addedFields` die Tabellen/Spalten und `catchUp()` wendet die Änderungen genau einmal an. Alte Datensatzarten laufen unverändert weiter. |
+| **A – Mischbetrieb** | **grün, mit einer Einschränkung** | Das Schema-8-Gerät nimmt fremde Datensatzarten und unbekannte Felder in den `change_log` auf, zählt sie als zurückgehalten und reicht sie über `changesSince()` weiter. Nach der Migration auf 9 erzeugt `addedEntities`/`addedFields` die Tabellen/Spalten und `catchUp()` wendet die Änderungen genau einmal an. Alte Datensatzarten laufen unverändert weiter. Unterschiedliche Empfangsreihenfolgen (neu zuerst/alt zuerst) führen zum selben Versionsvektor und Datenstand. |
 | **A – V9-Archivfelder** | **rot für den normalen Pfad** | `internal_content`/`format_version` sind keine `EntityDef`-Felder, sondern `v9Columns`. `applyRemote` hält sie zurück, aber `catchUp()` wendet sie auch nach der Migration **nicht** an. Sie brauchen den V9-eigenen Pfad. Für Weg B müssen neue Aufgabenfelder normale Felder/Tabellen sein, keine V9-Spalten. |
-| **B – feste IDs, Feldzeiten** | **grün** | UUIDv5 aus `task:<alte ID>` und `point:<alte ID>:<Zeile>`; wiederholte Übernahme erzeugt keine Duplikate. Feldzeiten und ursprüngliche Geräte bleiben lokal in `field_clock` erhalten; die lokale Hybriduhr wird nicht zurückgestellt. |
+| **B – feste IDs, Feldzeiten** | **grün** | UUIDv5 aus `task:<alte ID>` und `point:<alte ID>:<Zeile>`; wiederholte Übernahme erzeugt keine Duplikate, auch mit drei Geräten nicht. Feldzeiten und ursprüngliche Geräte bleiben lokal in `field_clock` erhalten; die lokale Hybriduhr wird nicht zurückgestellt. |
 | **B – Hinweiszeilen** | **grün** | Einfügen, Entfernen, Umordnen und identische Texte getestet; Entfernen erzeugt einen Grabstein mit der Uhr des Hinweisfelds, keine Lücke, keine Duplikate. |
 | **B – exakte historische Uhren** | **rot (Gegenbeispiel)** | Zeiten ja, Ursprungsgerät nein. Bei gleicher Uhr und verschiedenen ursprünglichen Geräten bleiben die abgeleiteten Fassungen sogar unterschiedlich: A behält `Z-Wert`, B behält `Y-Wert`, während die alten Aufgaben auf beiden Geräten zu `Z-Wert` konvergieren. Ursache: Der lokale Feldstempel trägt das ursprüngliche Gerät, die versendete Änderung trägt das importierende Gerät; Empfänger vergleichen dadurch verschiedene Tie-Break-Werte. |
 | **B – spätere Altänderung** | **grün/teilweise** | Ist die neue Aufgabe bereits bearbeitet (synchronisiertes `edited`-Kennzeichen oder lokale Importbasis), wird sie nicht überschrieben; der Konflikt wird gezählt. Ohne bekannte Bearbeitung wird nachgezogen. |
@@ -42,12 +42,12 @@ Geprüft wurde mit getrennten SQLite-Datenbanken im selben Testprozess, die übe
 | **D – konkurrierende Abschlüsse** | **grün** | Beide Abschlüsse mit demselben Vorgänger bleiben nach Sync und Neustart erhalten; zwei Kettenenden; veröffentlicht wird der letzte gemeinsame, unbestrittene Vorgänger, nie stillschweigend einer der beiden. |
 | **D – Korrektur** | **grün** | Korrektur ist ein neuer, unveränderlicher Abschluss mit dem korrigierten als Vorgänger; das Original bleibt; die Runde bleibt gleich. |
 | **D – ausdrückliche Auswahl** | **grün** | Neuer Abschluss mit beiden Vorgängern; ein Kettenende; nachvollziehbar. |
-| **E – zwei Heft-Dateien** | **grün (Inhaltsmodell)** | Format 1 (Titel + Hinweiszeilen) und Format 2 (Titel + Punkte) entstehen aus demselben veröffentlichten Stand; weder `internal_state` noch private Marker gelangen in eine der beiden Fassungen. |
+| **E – zwei Heft-Dateien** | **grün (Inhaltsmodell)** | Format 1 (Titel + Hinweiszeilen) und Format 2 (Titel + Punkte) entstehen aus demselben veröffentlichten Stand; weder `internal_state` noch private Aufgaben/Punkte (`private = 1`) gelangen in eine der beiden Fassungen. |
 | **E – Rückmeldungsrunden** | **grün (Regelmodell)** | Eine Korrektur startet keine neue Runde; eine erneute ausdrückliche Vergabe mit unverändertem Text startet eine neue Runde. Verspätete Alt-App-Antworten vor dem aktuellen Abschluss oder mit falscher Runde bleiben unzugeordnet und verändern den aktuellen Stand nicht. |
 | **E – echte Dateien/Schüler-App** | **offen** | `heft2.qupil`, Versiegelung, Formatversion, Lesen/Fallback in der Schüler-App und der reale Feedback-Upload wurden nicht gebaut oder getestet. |
 | **F – Schutzbausteine** | **Analyse** | Siehe Abschnitt 6. |
 
-**Testzahlen:** `tst_task_feasibility` 20 Testfälle, 22 Qt-Einträge inkl. init/cleanup, 22/22 (325 ms), `tst_core` 63/63,
+**Testzahlen:** `tst_task_feasibility` 22 Testfälle, 24 Qt-Einträge inkl. init/cleanup, 24/24 (310 ms), `tst_core` 63/63,
 `tst_tasks` 12/12, `tst_notes` 31/31, gezielter CTest 7/7 in 6,24 s, `qupil` baut.
 Die Experiment-Branch löst laut Workflow keine CI aus (`experiment/**` ist nicht
 in `on.push.branches`); es gibt daher keinen CI-Lauf zu diesem Branch.

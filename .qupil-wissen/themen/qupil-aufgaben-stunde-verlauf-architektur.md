@@ -1312,7 +1312,7 @@ Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Internes 
 ## 14. Machbarkeitstest Weg B (14.12.2026, nicht normativ)
 
 Isolierter Experiment-Branch `experiment/additive-tasks-feasibility` von `main`
-`739550a`; 20 automatisierte Testfälle A–F, keine produktive Aktivierung,
+`739550a`; 22 automatisierte Testfälle A–F, keine produktive Aktivierung,
 `Schema::Version` bleibt 8.
 
 - **Additiv grün:** Schema-8-Geräte bewahren unbekannte Entitäten/Felder auf,

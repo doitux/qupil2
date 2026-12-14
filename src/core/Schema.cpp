@@ -189,12 +189,12 @@ QList<EntityDef> buildEntities()
     list << EntityDef{ QStringLiteral("practice_task"), {
         text("student_id"), text("membership_id"), text("source_task_id"),
         text("title"), text("hints"), text("date"), text("since"), text("closed"),
-        integer("kind"), integer("position"), integer("edited"),
+        integer("kind"), integer("position"), integer("edited"), integer("private"),
     }, { QStringLiteral("student_id"), QStringLiteral("membership_id") }, 9 };
 
     // One row per hint line ("point:<old task>:<line>"), so points have stable ids.
     list << EntityDef{ QStringLiteral("task_point"), {
-        text("task_id"), text("text"), integer("position"), integer("done"),
+        text("task_id"), text("text"), integer("position"), integer("done"), integer("private"),
     }, { QStringLiteral("task_id") }, 9 };
 
     // One lesson of one student. A random id, so two lessons of the same student on
