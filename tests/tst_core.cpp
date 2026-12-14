@@ -1858,6 +1858,15 @@ private slots:
         QVERIFY(v9.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
         QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s));
         QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s));
+        // Additive task tables exist only in schema 9 (the isolated test-mode database).
+        QVERIFY(!v8.contains(u"CREATE TABLE practice_task"_s));
+        QVERIFY(!v8.contains(u"CREATE TABLE task_point"_s));
+        QVERIFY(v9.contains(u"CREATE TABLE practice_task"_s));
+        QVERIFY(v9.contains(u"CREATE TABLE task_point"_s));
+        QVERIFY(!Schema::entity(u"practice_task"_s, 8));
+        QVERIFY(!Schema::entity(u"task_point"_s, 8));
+        QVERIFY(Schema::entity(u"practice_task"_s, 9));
+        QVERIFY(Schema::entity(u"task_point"_s, 9));
 
         Database db;
         QVERIFY(db.open(file(u"v8-new.db"_s)));
@@ -1865,6 +1874,9 @@ private slots:
         QVERIFY(!hasColumn(db, u"student_archive"_s, u"internal_content"_s));
         QVERIFY(!hasColumn(db, u"student_archive"_s, u"format_version"_s));
         QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
+        const QStringList tables = db.connection().tables();
+        QVERIFY(!tables.contains(u"practice_task"_s));
+        QVERIFY(!tables.contains(u"task_point"_s));
     }
 
     void refusedProtectedOpenCreatesNoDirectory()
@@ -1898,6 +1910,8 @@ private slots:
         QVERIFY(hasColumn(db, u"student_archive"_s, u"internal_content"_s));
         QVERIFY(hasColumn(db, u"student_archive"_s, u"format_version"_s));
         QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        QVERIFY(db.connection().tables().contains(u"practice_task"_s));
+        QVERIFY(db.connection().tables().contains(u"task_point"_s));
         db.close();
         QCOMPARE(db.schemaVersion(), 0);
     }

@@ -111,6 +111,20 @@ private slots:
         delete m_db;
     }
 
+    void practiceTasksStayOffProductiveSchema()
+    {
+        QCOMPARE(m_db->schemaVersion(), 8);
+        QVERIFY(!m_data->practiceTasksAvailable());
+        QVERIFY(m_data->practiceTasks(m_membership).isEmpty());
+        QVERIFY(m_data->savePracticeTask(m_student, m_membership, QString(), u"Frei"_s,
+                                         { QVariantMap { { u"text"_s, u"Punkt"_s } } }).isEmpty());
+        QVERIFY(!m_data->deletePracticeTask(u"irgendetwas"_s));
+        QVERIFY(m_store->create(u"practice_task"_s, { { u"student_id"_s, m_student },
+                                                      { u"membership_id"_s, m_membership } }).isEmpty());
+        QVERIFY(!m_db->connection().tables().contains(u"practice_task"_s));
+        QVERIFY(!m_db->connection().tables().contains(u"task_point"_s));
+    }
+
     void saveAndEdit()
     {
         QVERIFY(m_data->saveTasks(m_membership, u"2026-11-17"_s,

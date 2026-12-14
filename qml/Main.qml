@@ -768,7 +768,42 @@ ApplicationWindow {
                     font.weight: Font.Bold
                 }
             }
+            AbstractButton {
+                id: testReset
+                implicitWidth: resetText.implicitWidth + 20
+                implicitHeight: 30
+                focusPolicy: Qt.TabFocus
+                enabled: !App.busy
+                Accessible.role: Accessible.Button
+                Accessible.name: resetText.text
+                onClicked: resetTestDataDialog.open()
+                background: Rectangle {
+                    radius: 15
+                    color: testReset.down ? "#33000000" : "#1F000000"
+                }
+                contentItem: Text {
+                    id: resetText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTrId("testmode.reset")
+                    color: "#1D1A22"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    font.weight: Font.Bold
+                }
+            }
         }
+    }
+
+    AppDialog {
+        id: resetTestDataDialog
+        title: qsTrId("testmode.reset")
+        text: qsTrId("testmode.reset.confirm")
+        iconName: "trash"
+        destructive: true
+        rejectText: qsTrId("common.cancel")
+        acceptText: qsTrId("testmode.reset")
+        onAccepted: App.resetTestData()
     }
 
     // ---------------------------------------------------------------- running metronome, everywhere else
@@ -1034,6 +1069,11 @@ ApplicationWindow {
         function onTakeOverFailed(message) {
             failedDialog.text = message
             failedDialog.open()
+        }
+        function onTestDataReset() {
+            window.closeEditors()
+            Nav.testDataReset()
+            window.currentPage = 0
         }
         function onSetupRemoval(removed) {
             Nav.toast(qsTrId(removed ? "app.old_setup.removed" : "app.old_setup.failed"))

@@ -88,11 +88,14 @@ class AppController : public QObject
     /*!
         Test mode: invented sample data instead of the real data, e.g. for screen recordings
         (More › About, tap the version seven times). The real database is not touched: the
-        sample data lives in a folder of its own (testmode/) and is gone when test mode ends.
-        Sync (Nextcloud, Wi-Fi) is off meanwhile, no backups are made. It ends when Qupil goes
-        to the background on phones and tablets, and is off after every start.
+        sample data lives in a folder of its own (testmode/) and is kept when test mode ends
+        or Qupil closes. Sync (Nextcloud, Wi-Fi) is off meanwhile, no backups are made. It
+        ends when Qupil goes to the background on phones and tablets, and is off after every
+        start; switching it on again opens the saved sample database.
     */
     Q_PROPERTY(bool testMode READ testMode NOTIFY testModeChanged FINAL)
+    //! Why the saved sample database could not be opened (shown with a deliberate reset offer)
+    Q_PROPERTY(QString testModeError READ testModeError NOTIFY testModeErrorChanged FINAL)
 
 public:
     enum Phase {
@@ -239,8 +242,13 @@ public:
 
     qreal keyboardHeight() const { return m_keyboardHeight; }
     bool testMode() const { return m_testMode; }
+    QString testModeError() const { return m_testModeError; }
     //! Switches to the sample data (in the background, App.busy) or back to the real data
     Q_INVOKABLE void setTestMode(bool on);
+    //! Dismisses the test-mode error without changing any data
+    Q_INVOKABLE void clearTestModeError();
+    //! Replaces only the isolated sample database with fresh invented sample data
+    Q_INVOKABLE void resetTestData();
     void setKeyboardHeight(qreal height);
     //! iOS: an editor is open and makes room for the keyboard itself, the system must not
     //! move the whole view (KeyboardHeight::holdView); elsewhere nothing
@@ -262,6 +270,7 @@ public:
 signals:
     void keyboardHeightChanged();
     void testModeChanged();
+    void testModeErrorChanged();
     void phaseChanged();
     void setupInstallationChanged();
     //! After removeSetupInstallation: the setup version is gone (true) or still there (false)
@@ -278,6 +287,8 @@ signals:
     void filePicked(const QString &purpose, const QUrl &file, const QString &error);
     //! The whole database was replaced (import / restore): reload everything
     void dataReplaced();
+    //! Test mode: the sample data was reset deliberately (fresh invented data is ready)
+    void testDataReset();
     //! resetDevice: the data is gone; sync and Wi-Fi forget their accounts and pairings
     void deviceReset();
     //! resetDevice could not make its safety copy (nothing was deleted)
@@ -315,10 +326,12 @@ private:
     QVariantMap m_lastTakeOver;
     bool m_demoPending = false;
     bool m_testMode = false;
+    QString m_testModeError;
     bool m_shareToClipboard = false;
     mutable QString m_lastShared;
     //! The sample data for test mode is being made (no summary, no "data replaced")
     bool m_testPending = false;
+    bool m_testResetPending = false;
     QString testFolder() const;
     void abandonTestMode();
     int m_syncRunning = 0;

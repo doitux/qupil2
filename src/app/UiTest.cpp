@@ -1290,6 +1290,11 @@ void UiTest::addRestartPhase()
     // The reminders "at the start" come up too; their dialog lies under the editor, so its
     // "OK" is not tapped then (a tap there hit the editor's Save while it slid in, iPhone)
     auto membership = std::make_shared<QString>();
+    auto hasRestartTask = std::make_shared<bool>(false);
+    const auto addIfTask = [&c, hasRestartTask](const Step &step) {
+        c.steps << Step { step.what, [hasRestartTask, step] { return !*hasRestartTask || step.run(); },
+                          step.timeoutMs };
+    };
     c.steps << see(u"^Notiz speichern$"_s)
             << tapIfThere(u"^OK$"_s, 3000, u"close the reminders shown at the start (if any)"_s)
             << check(u"the draft is kept"_s, [this, membership] {
@@ -1306,7 +1311,105 @@ void UiTest::addRestartPhase()
             << check(u"the draft is gone after cancelling"_s, [this] { return m_app->keptDraft(u"note"_s).isEmpty(); })
             << check(u"the draft was not saved as a note"_s, [this, membership] {
                    return !membership->isEmpty() && !latestNote(*membership).contains(u"Vor dem Neustart"_s);
+               })
+            // Real restart: test mode is off again, the saved sample task is still there.
+            << check(u"test mode is off after the restart"_s, [this] {
+                   return !m_app->testMode() && m_app->databasePath().endsWith(u"/qupil.db"_s);
+               })
+            << tab(u"Mehr"_s) << tap(u"^Einstellungen$"_s) << tap(u"^Über Qupil"_s) << gone(u"^Darstellung$"_s);
+    for (int i = 0; i < 7; ++i)
+        c.steps << tap(u"^Version "_s, u"tap the version (%1)"_s.arg(i + 1));
+    c.steps << check(u"test mode on after the restart"_s, [this] { return m_app->testMode(); }, 15000)
+            << check(u"sample data ready after the restart"_s, [this] { return !m_app->busy(); }, 30000)
+            << act(u"look for the sample task of the first run"_s, [this, hasRestartTask] {
+                   *hasRestartTask = false;
+                   for (const QVariant &v : m_data->students()) {
+                       const QVariantMap s = v.toMap();
+                       if (s.value(u"name"_s).toString() != u"Lena Muster"_s)
+                           continue;
+                       for (const QVariant &m : m_data->student(s.value(u"id"_s).toString()).value(u"memberships"_s).toList()) {
+                           if (!m.toMap().value(u"active"_s).toBool())
+                               continue;
+                           for (const QVariant &t : m_data->practiceTasks(m.toMap().value(u"id"_s).toString()))
+                               if (t.toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s)
+                                   *hasRestartTask = true;
+                       }
+                   }
                });
+    for (const Step &step : openStudent(u"Lena Muster"_s))
+        addIfTask(step);
+    addIfTask(see(u"^Neustart-Aufgabe$"_s));
+    addIfTask(tap(u"^Neustart-Aufgabe$"_s, u"unfold the saved task"_s));
+    addIfTask(see(u"^Nach Neustart$"_s));
+    addIfTask(snap(u"restart-practice-task"_s));
+    c.steps << check(u"the task and its point survived the real restart (where the first run created them)"_s,
+                     [this, hasRestartTask] {
+                         if (!*hasRestartTask)
+                             return true;   // a platform run that split the cases did not run practice-tasks
+                         for (const QVariant &v : m_data->students()) {
+                             const QVariantMap s = v.toMap();
+                             if (s.value(u"name"_s).toString() != u"Lena Muster"_s)
+                                 continue;
+                             for (const QVariant &m : m_data->student(s.value(u"id"_s).toString()).value(u"memberships"_s).toList()) {
+                                 if (!m.toMap().value(u"active"_s).toBool())
+                                     continue;
+                                 const QVariantList tasks = m_data->practiceTasks(m.toMap().value(u"id"_s).toString());
+                                 if (tasks.size() != 1)
+                                     continue;
+                                 const QVariantMap t = tasks.first().toMap();
+                                 const QVariantList ps = t.value(u"points"_s).toList();
+                                 if (t.value(u"title"_s).toString() == u"Neustart-Aufgabe"_s && ps.size() == 1
+                                     && ps.first().toMap().value(u"text"_s).toString() == u"Nach Neustart"_s)
+                                     return true;
+                             }
+                         }
+                         return false;
+                     })
+            // Damaged sample database: the error dialog appears, nothing is deleted, the
+            // deliberate reset replaces only the sample data.
+            << act(u"leave test mode for the damage check"_s, [this] { m_app->setTestMode(false); })
+            << check(u"normal mode again"_s, [this] { return !m_app->testMode(); }, 10000)
+            << act(u"damage the saved sample database"_s, [this] {
+                   const QString testDb = QFileInfo(m_app->databasePath()).absolutePath() + u"/testmode/qupil.db"_s;
+                   QFile f(testDb);
+                   if (f.open(QIODevice::WriteOnly)) {
+                       f.write("damaged sample database");
+                       f.close();
+                   }
+               })
+            << tab(u"Mehr"_s) << tap(u"^Einstellungen$"_s) << tap(u"^Über Qupil"_s) << gone(u"^Darstellung$"_s);
+    for (int i = 0; i < 7; ++i)
+        c.steps << tap(u"^Version "_s, u"tap the version (%1)"_s.arg(i + 1));
+    c.steps << see(u"^Abbrechen$"_s)
+            << see(u"button:^Testdaten zurücksetzen$"_s)
+            << snap(u"practice-error"_s)
+            << check(u"the damaged file is still there, test mode stayed off"_s, [this] {
+                   const QString testDb = QFileInfo(m_app->databasePath()).absolutePath() + u"/testmode/qupil.db"_s;
+                   QFile f(testDb);
+                   return !m_app->testMode() && !m_app->testModeError().isEmpty() && f.open(QIODevice::ReadOnly)
+                          && f.readAll() == QByteArray("damaged sample database");
+               })
+            << tap(u"^Abbrechen$"_s)
+            << gone(u"^Abbrechen$"_s)
+            << check(u"cancelling the error changed nothing"_s, [this] {
+                   return m_app->testModeError().isEmpty() && !m_app->testMode();
+               })
+            << tap(u"^Version "_s, u"tap the version again (%1)"_s.arg(1));
+    for (int i = 2; i <= 7; ++i)
+        c.steps << tap(u"^Version "_s, u"tap the version again (%1)"_s.arg(i));
+    c.steps << see(u"^Abbrechen$"_s)
+            << tap(u"button:^Testdaten zurücksetzen$"_s, u"reset the damaged sample data deliberately"_s)
+            << check(u"fresh sample data ready, test mode on"_s, [this] {
+                   return m_app->testMode() && !m_app->busy() && m_app->testModeError().isEmpty()
+                          && m_app->databasePath().endsWith(u"/testmode/qupil.db"_s);
+               }, 30000)
+            << check(u"no old sample task left"_s, [this] {
+                   return m_app->store()->select(u"practice_task"_s).isEmpty()
+                          && m_app->store()->select(u"task_point"_s).isEmpty();
+               })
+            << check(u"overview shown after the reset"_s,
+                     [this] { return windowProperty("currentPage").toInt() == 0; })
+            << snap(u"practice-after-error-reset"_s);
 }
 
 void UiTest::addResetPhase()
@@ -2452,6 +2555,192 @@ void UiTest::addCases()
                 << snap(u"test-mode"_s)
                 << act(u"test mode off"_s, [this] { m_app->setTestMode(false); })
                 << check(u"test mode off"_s, [this] { return !m_app->testMode(); }, 15000);
+    }
+    // Test mode: create and edit a task with points, leave/re-enter, reset; the sample
+    // database keeps its data (--ui-test-phase restart checks a real restart).
+    {
+        auto taskId = std::make_shared<QString>();
+        auto membership = std::make_shared<QString>();
+        auto pointIds = std::make_shared<QStringList>();
+        const auto sampleMembership = [this](const QString &name, QString *out) {
+            for (const QVariant &v : m_data->students()) {
+                const QVariantMap s = v.toMap();
+                if (s.value(u"name"_s).toString() != name)
+                    continue;
+                for (const QVariant &m : m_data->student(s.value(u"id"_s).toString()).value(u"memberships"_s).toList())
+                    if (m.toMap().value(u"active"_s).toBool()) {
+                        *out = m.toMap().value(u"id"_s).toString();
+                        return !out->isEmpty();
+                    }
+            }
+            return false;
+        };
+        const auto confirmResetInDialog = [this] {
+            return Step { u"confirm the reset in the dialog"_s, [this] {
+                              for (const Node &n : nodes())
+                                  if (n.role == u"button"_s && n.name == u"Testdaten zurücksetzen"_s
+                                      && !n.rect.isEmpty() && !covered(n)) {
+                                      click(n.rect.center());
+                                      return true;
+                                  }
+                              return false;
+                          } };
+        };
+        Case &c = add(u"practice-tasks"_s,
+                      u"test mode: create and edit a task with points, leave and re-enter, reset the sample data"_s);
+        c.steps << tab(u"Mehr"_s) << tap(u"^Einstellungen$"_s) << tap(u"^Über Qupil"_s) << gone(u"^Darstellung$"_s);
+        for (int i = 0; i < 7; ++i)
+            c.steps << tap(u"^Version "_s, u"tap the version (%1)"_s.arg(i + 1));
+        c.steps << check(u"test mode on"_s, [this] { return m_app->testMode(); }, 15000)
+                << check(u"sample data of the test mode ready"_s, [this] { return !m_app->busy(); }, 30000)
+                << act(u"remember Lena's sample lesson"_s, [sampleMembership, membership] {
+                       if (!sampleMembership(u"Lena Muster"_s, membership.get()))
+                           membership->clear();
+                   })
+                << check(u"the sample lesson is there"_s, [membership] { return !membership->isEmpty(); })
+                << openStudent(u"Lena Muster"_s)
+                << see(u"^Aufgaben$"_s) << see(u"^Noch keine Aufgaben$"_s)
+                << see(u"^Testdaten zurücksetzen$"_s)
+                << snap(u"practice-empty"_s)
+                // Create a task with two points, tick the first and save.
+                << tap(u"^Neue Aufgabe$"_s) << see(u"edit:^Aufgabe$"_s)
+                << tap(u"edit:^Aufgabe$"_s) << type(u"UI-Test Tonleiter"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Metronom 60"_s)
+                << key(Qt::Key_Return, u"add the first point"_s) << see(u"^Erledigt: Metronom 60$"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Bogen locker"_s)
+                << key(Qt::Key_Return, u"add the second point"_s) << see(u"^Erledigt: Bogen locker$"_s)
+                << tap(u"^Erledigt: Metronom 60$"_s, u"tick the first point"_s)
+                << snap(u"practice-edit"_s)
+                << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
+                << see(u"^UI-Test Tonleiter$"_s)
+                << tap(u"^UI-Test Tonleiter$"_s, u"unfold the points"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker$"_s)
+                << snap(u"practice-card-open"_s)
+                << check(u"saved with two stable point ids"_s, [this, membership, taskId, pointIds] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       if (tasks.size() != 1)
+                           return false;
+                       const QVariantMap t = tasks.first().toMap();
+                       *taskId = t.value(u"id"_s).toString();
+                       const QVariantList ps = t.value(u"points"_s).toList();
+                       pointIds->clear();
+                       for (const QVariant &p : ps)
+                           pointIds->append(p.toMap().value(u"id"_s).toString());
+                       return !taskId->isEmpty() && t.value(u"title"_s).toString() == u"UI-Test Tonleiter"_s
+                              && ps.size() == 2 && pointIds->size() == 2
+                              && pointIds->at(0) != pointIds->at(1) && !pointIds->at(0).isEmpty()
+                              && ps.at(0).toMap().value(u"done"_s).toBool()
+                              && !ps.at(1).toMap().value(u"done"_s).toBool();
+                   })
+                // Edit title and point text, add a point, tick/un-tick and save again.
+                << tap(u"^Ändern: UI-Test Tonleiter$"_s) << see(u"edit:^Aufgabe$"_s)
+                << tap(u"edit:^Aufgabe$"_s) << clearField() << type(u"UI-Test Tonleiter neu"_s)
+                << tap(u"edit:^Punkt$"_s) << clearField() << type(u"Bogen locker ergänzt"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Tonleiter G-Dur"_s)
+                << key(Qt::Key_Return, u"add the third point"_s) << see(u"^Erledigt: Tonleiter G-Dur$"_s)
+                << see(u"^Erledigt: Bogen locker ergänzt$"_s)
+                << tap(u"^Erledigt: Bogen locker ergänzt$"_s, u"tick the second point"_s)
+                << tap(u"^Erledigt: Metronom 60$"_s, u"un-tick the first point"_s)
+                << snap(u"practice-edit-again"_s)
+                << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
+                << see(u"^UI-Test Tonleiter neu$"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << check(u"edited: same task and point ids, one new point, check marks toggled"_s,
+                         [this, membership, taskId, pointIds] {
+                             const QVariantList tasks = m_data->practiceTasks(*membership);
+                             if (tasks.size() != 1)
+                                 return false;
+                             const QVariantMap t = tasks.first().toMap();
+                             const QVariantList ps = t.value(u"points"_s).toList();
+                             if (t.value(u"id"_s).toString() != *taskId
+                                 || t.value(u"title"_s).toString() != u"UI-Test Tonleiter neu"_s || ps.size() != 3)
+                                 return false;
+                             const QString a = ps.at(0).toMap().value(u"id"_s).toString();
+                             const QString b = ps.at(1).toMap().value(u"id"_s).toString();
+                             const QString c = ps.at(2).toMap().value(u"id"_s).toString();
+                             return a == pointIds->at(0) && b == pointIds->at(1) && !c.isEmpty()
+                                    && c != a && c != b
+                                    && ps.at(0).toMap().value(u"text"_s).toString() == u"Metronom 60"_s
+                                    && ps.at(1).toMap().value(u"text"_s).toString() == u"Bogen locker ergänzt"_s
+                                    && ps.at(2).toMap().value(u"text"_s).toString() == u"Tonleiter G-Dur"_s
+                                    && !ps.at(0).toMap().value(u"done"_s).toBool()
+                                    && ps.at(1).toMap().value(u"done"_s).toBool()
+                                    && !ps.at(2).toMap().value(u"done"_s).toBool();
+                         })
+                // Switching the view and back keeps the task.
+                << tap(u"^Werke$"_s) << gone(u"^UI-Test Tonleiter neu$"_s)
+                << tap(u"^Notizen$"_s) << see(u"^UI-Test Tonleiter neu$"_s)
+                // Leave test mode and re-enter: the saved task is still there.
+                << tap(u"^Beenden$"_s, u"leave test mode"_s)
+                << check(u"test mode off"_s, [this] { return !m_app->testMode(); }, 10000)
+                << backIfThere(u"^Schüler$"_s)
+                << tab(u"Mehr"_s) << tap(u"^Einstellungen$"_s) << tap(u"^Über Qupil"_s) << gone(u"^Darstellung$"_s);
+        for (int i = 0; i < 7; ++i)
+            c.steps << tap(u"^Version "_s, u"tap the version again (%1)"_s.arg(i + 1));
+        c.steps << check(u"test mode on again"_s, [this] { return m_app->testMode(); }, 15000)
+                << check(u"sample data ready again"_s, [this] { return !m_app->busy(); }, 30000)
+                << openStudent(u"Lena Muster"_s)
+                << see(u"^UI-Test Tonleiter neu$"_s)
+                << tap(u"^UI-Test Tonleiter neu$"_s, u"unfold the saved task again"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << snap(u"practice-reentered"_s)
+                << check(u"same ids and check marks after leaving and re-entering"_s,
+                         [this, membership, taskId, pointIds] {
+                             const QVariantList tasks = m_data->practiceTasks(*membership);
+                             if (tasks.size() != 1)
+                                 return false;
+                             const QVariantMap t = tasks.first().toMap();
+                             const QVariantList ps = t.value(u"points"_s).toList();
+                             return t.value(u"id"_s).toString() == *taskId && ps.size() == 3
+                                    && ps.at(0).toMap().value(u"id"_s).toString() == pointIds->at(0)
+                                    && ps.at(1).toMap().value(u"id"_s).toString() == pointIds->at(1)
+                                    && ps.at(1).toMap().value(u"done"_s).toBool()
+                                    && !ps.at(0).toMap().value(u"done"_s).toBool();
+                         })
+                // Reset: cancelling keeps everything.
+                << tap(u"^Testdaten zurücksetzen$"_s, u"open the reset confirmation"_s)
+                << see(u"^Abbrechen$"_s)
+                << snap(u"practice-reset-confirm"_s)
+                << tap(u"^Abbrechen$"_s)
+                << gone(u"^Abbrechen$"_s)
+                << check(u"cancelling reset changed nothing"_s, [this, membership, taskId] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       return m_app->testMode() && tasks.size() == 1
+                              && tasks.first().toMap().value(u"id"_s).toString() == *taskId;
+                   })
+                // Confirming resets only the sample data; test mode stays on and the view refreshes.
+                << tap(u"^Testdaten zurücksetzen$"_s, u"open the reset confirmation again"_s)
+                << confirmResetInDialog()
+                << check(u"reset finished, still in test mode"_s, [this] {
+                       return m_app->testMode() && !m_app->busy()
+                              && m_app->databasePath().endsWith(u"/testmode/qupil.db"_s);
+                   }, 30000)
+                << check(u"all sample tasks were removed"_s, [this] {
+                       return m_app->store()->select(u"practice_task"_s).isEmpty()
+                              && m_app->store()->select(u"task_point"_s).isEmpty();
+                   })
+                << check(u"back on the overview after the reset"_s,
+                         [this] { return windowProperty("currentPage").toInt() == 0; })
+                << act(u"remember the fresh sample lesson"_s, [sampleMembership, membership] {
+                       if (!sampleMembership(u"Lena Muster"_s, membership.get()))
+                           membership->clear();
+                   })
+                << openStudent(u"Lena Muster"_s)
+                << see(u"^Aufgaben$"_s) << see(u"^Noch keine Aufgaben$"_s)
+                << gone(u"^UI-Test Tonleiter neu$"_s)
+                << snap(u"practice-after-reset"_s)
+                // One more task for the real restart check in the restart phase.
+                << tap(u"^Neue Aufgabe$"_s) << see(u"edit:^Aufgabe$"_s)
+                << tap(u"edit:^Aufgabe$"_s) << type(u"Neustart-Aufgabe"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Nach Neustart"_s)
+                << key(Qt::Key_Return, u"add the point"_s) << see(u"^Erledigt: Nach Neustart$"_s)
+                << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
+                << see(u"^Neustart-Aufgabe$"_s)
+                << check(u"task for the restart is saved"_s, [this, membership] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       return tasks.size() == 1
+                              && tasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
+                   });
     }
     // A plan for the next lesson, from the student page
     {

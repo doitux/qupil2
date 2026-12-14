@@ -336,6 +336,7 @@ set(QUPIL_QML_FILES
     qml/components/LessonPicker.qml
     qml/components/LessonBadge.qml
     qml/components/TaskLessonCard.qml
+    qml/components/PracticeTasksCard.qml
     qml/components/LineScroll.qml
     qml/components/TextTouch.qml
     qml/components/SwitchRow.qml
@@ -446,6 +447,7 @@ qt_add_qml_module(qupil
         src/app/DataService.h
         src/app/DataService.cpp
         src/app/DataServiceTasks.cpp
+        src/app/DataServicePractice.cpp
         src/app/BookletService.h
         src/app/BookletService.cpp
         src/shared/Booklet.h
@@ -619,9 +621,27 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     add_test(NAME notes COMMAND tst_notes)
     set_tests_properties(notes PROPERTIES TIMEOUT 60)
 
+    # Test mode: isolated sample database lifecycle, reset, damaged files
+    qt_add_executable(tst_testmode
+        tests/tst_testmode.cpp
+        src/app/AppController.h src/app/AppController.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp
+        src/app/FileExport.h src/app/FileExport_none.cpp
+        src/app/FileImport.h src/app/FileImport_none.cpp
+        src/app/TextShare.h src/app/TextShare_none.cpp
+        src/core/LanguageManager.h src/core/LanguageManager.cpp)
+    target_include_directories(tst_testmode PRIVATE src/app src/core)
+    target_link_libraries(tst_testmode PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+    if(WIN32)
+        target_link_libraries(tst_testmode PRIVATE shell32)
+    endif()
+    set_target_properties(tst_testmode PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME testmode COMMAND tst_testmode)
+
     # Practice book: tasks of coupled students, moving on, group copies, feedback
     qt_add_executable(tst_tasks tests/tst_tasks.cpp src/app/DataService.h src/app/DataService.cpp
-        src/app/DataServiceTasks.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
+        src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp
         src/shared/NextcloudShares.h src/shared/NextcloudShares.cpp)
@@ -662,6 +682,6 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     endforeach()
     # (the editor sheets with the keyboard only at the window's own size here: the nightly
     # UI test on real desktops also goes through an iPhone SE and a phone held sideways)
-    set_tests_properties(languagemanager core notes tasks qml_smoke ui_test_phone ui_test_wide
+    set_tests_properties(languagemanager core testmode notes tasks qml_smoke ui_test_phone ui_test_wide
                          PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QUPIL_UITEST_OWN_SIZE=1")
 endif()

@@ -321,6 +321,17 @@ public:
     //! Default lists in the UI language if this database has none yet
     Q_INVOKABLE void ensureDefaults();
 
+    // ------------------------------------------------------------ additive practice tasks
+    //! True only in the isolated test-mode database (schema 9); productive schema 8 stays off
+    Q_INVOKABLE bool practiceTasksAvailable() const;
+    //! Tasks of a lesson card (membership) with their points, in display order
+    Q_INVOKABLE QVariantList practiceTasks(const QString &membershipId) const;
+    //! Creates (id empty) or updates a task and its points; returns the task id or empty
+    Q_INVOKABLE QString savePracticeTask(const QString &studentId, const QString &membershipId,
+                                         const QString &id, const QString &title, const QVariantList &points);
+    //! Removes one practice task with its points (tombstones)
+    Q_INVOKABLE bool deletePracticeTask(const QString &id);
+
     // ------------------------------------------------------------ generic
     Q_INVOKABLE QVariantMap get(const QString &entity, const QString &id) const;
     //! Membership with its lesson and the students currently in that lesson

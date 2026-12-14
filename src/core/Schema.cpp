@@ -12,12 +12,31 @@ QStringList EntityDef::fieldNames() const
     return names;
 }
 
+QStringList EntityDef::fieldNames(int version) const
+{
+    QStringList names;
+    for (const FieldDef &f : fields)
+        if (f.version <= version)
+            names << f.name;
+    return names;
+}
+
 bool EntityDef::hasField(const QString &field) const
 {
     if (field == QLatin1String("deleted"))
         return true;
     for (const FieldDef &f : fields)
         if (f.name == field)
+            return true;
+    return false;
+}
+
+bool EntityDef::hasField(const QString &field, int version) const
+{
+    if (field == QLatin1String("deleted"))
+        return true;
+    for (const FieldDef &f : fields)
+        if (f.name == field && f.version <= version)
             return true;
     return false;
 }
@@ -156,6 +175,21 @@ QList<EntityDef> buildEntities()
         text("value"),
     }, {} };
 
+    // ---------------------------------------------------------------- schema 9 (test mode only)
+    // The additive task model. Productive databases stay at schema 8 and do not
+    // know these tables; the isolated test-mode database opens at schema 9 and
+    // uses them for the first real task management in the teacher UI.
+    list << EntityDef{ QStringLiteral("practice_task"), {
+        text("student_id"), text("membership_id"), text("source_task_id"),
+        text("title"), text("hints"), text("date"), text("since"), text("closed"),
+        integer("kind"), integer("position"), integer("edited"), integer("private"),
+    }, { QStringLiteral("student_id"), QStringLiteral("membership_id") }, 9 };
+
+    // One row per point of a practice task, with a stable id of its own.
+    list << EntityDef{ QStringLiteral("task_point"), {
+        text("task_id"), text("text"), integer("position"), integer("done"), integer("private"),
+    }, { QStringLiteral("task_id") }, 9 };
+
     return list;
 }
 
@@ -171,6 +205,14 @@ const EntityDef *entity(const QString &name)
 {
     for (const EntityDef &e : entities())
         if (e.name == name)
+            return &e;
+    return nullptr;
+}
+
+const EntityDef *entity(const QString &name, int version)
+{
+    for (const EntityDef &e : entities())
+        if (e.name == name && e.version <= version)
             return &e;
     return nullptr;
 }
@@ -202,7 +244,9 @@ QVariantMap currentFields(const QString &entity, const QVariantMap &fields)
 const QList<AddedEntity> &addedEntities()
 {
     static const QList<AddedEntity> list { { QStringLiteral("plan"), 5 }, { QStringLiteral("task"), 8 },
-                                           { QStringLiteral("coupling"), 8 } };
+                                           { QStringLiteral("coupling"), 8 },
+                                           { QStringLiteral("practice_task"), 9 },
+                                           { QStringLiteral("task_point"), 9 } };
     return list;
 }
 
@@ -230,9 +274,12 @@ QStringList createStatements(int version)
 {
     QStringList sql;
     for (const EntityDef &e : entities()) {
+        if (e.version > version)
+            continue;
         QStringList cols{ QStringLiteral("id TEXT PRIMARY KEY NOT NULL") };
         for (const FieldDef &f : e.fields)
-            cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
+            if (f.version <= version)
+                cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
         // V9 archive fields stay out of the productive V8 entity definitions.
         if (version >= 9) {
             for (const V9Column &column : v9Columns())

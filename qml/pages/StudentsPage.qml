@@ -45,6 +45,14 @@ Item {
         target: Nav
         function onShowStudent(id, membership) { page.show(id, membership, "") }
         function onShowPiece(id, membership, piece) { page.show(id, membership, piece) }
+        function onTestDataReset() {
+            page.studentId = ""
+            page.membershipId = ""
+            page.focusPiece = ""
+            page.filter = ""
+            if (!page.wide && loader.item)
+                loader.item.pop(null)
+        }
     }
 
     Loader {

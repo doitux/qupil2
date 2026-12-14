@@ -23,7 +23,12 @@ Sheet {
     property string pending
     property bool pendingPriv: false
     property bool sure: false
+    //! Additive practice-task editor: title + points only, no pause/delete or lesson hint
+    property bool forPractice: false
+    property bool requireTitle: false
     readonly property alias pointsModel: pointsM
+
+    canAccept: !sheet.requireTitle || sheet.taskTitle.trim() !== ""
 
     function start(id) {
         if (visible)
@@ -67,6 +72,7 @@ Sheet {
     ListModel { id: pointsM }
 
     Text {
+        visible: !sheet.forPractice
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: qsTrId("idea.task.edit.hint")
@@ -168,7 +174,7 @@ Sheet {
 
     // Pause, take up again, delete: only for a task that is there already
     ColumnLayout {
-        visible: sheet.taskId !== ""
+        visible: !sheet.forPractice && sheet.taskId !== ""
         Layout.fillWidth: true
         Layout.topMargin: 6
         spacing: 4
