@@ -47,7 +47,7 @@ Geprüft wurde mit getrennten SQLite-Datenbanken im selben Testprozess, die übe
 | **E – echte Dateien/Schüler-App** | **offen** | `heft2.qupil`, Versiegelung, Formatversion, Lesen/Fallback in der Schüler-App und der reale Feedback-Upload wurden nicht gebaut oder getestet. |
 | **F – Schutzbausteine** | **Analyse** | Siehe Abschnitt 6. |
 
-**Testzahlen:** `tst_task_feasibility` 22 Testfälle, 24 Qt-Einträge inkl. init/cleanup, 24/24 (310 ms), `tst_core` 63/63,
+**Testzahlen:** `tst_task_feasibility` 22 Testfälle, 24 Qt-Einträge inkl. init/cleanup, 24/24 (342 ms), `tst_core` 63/63,
 `tst_tasks` 12/12, `tst_notes` 31/31, gezielter CTest 7/7 in 6,24 s, `qupil` baut.
 Die Experiment-Branch löst laut Workflow keine CI aus (`experiment/**` ist nicht
 in `on.push.branches`); es gibt daher keinen CI-Lauf zu diesem Branch.
