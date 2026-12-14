@@ -13,6 +13,7 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 
 - [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 06.12.2026, Entscheidungen D-01 bis D-36, D-22 teilweise durch D-36 ersetzt, F-01 durch D-35 entschieden)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
 - [Qupil 2 – Technischer Bestand „Aufgaben, Stunde, Verlauf“ (nicht normativ; geprüft 05.12.2026, gezielte Ergänzungen 06.12.2026 einschließlich D-36, `test/feedback-assignment`, `ca6355a`)](themen/qupil-aufgaben-stunde-verlauf-bestand-technik.md)
+- [Machbarkeitstest Weg B: additive Aufgaben-Synchronisation, 14.12.2026 (Ergebnisbericht, nicht normativ; Branch `experiment/additive-tasks-feasibility`, 20 Testfälle A–F)](../docs/feasibility-additive-tasks-2026-12-14.md)
 - [Qupil 2 – Technischer Architekturentwurf „Aufgaben, Stunde, Verlauf“ (Entwurf, nicht normativ, Stand 06.12.2026; keine Implementierungsfreigabe)](themen/qupil-aufgaben-stunde-verlauf-architektur.md)
 
 ### Prüfnachweis

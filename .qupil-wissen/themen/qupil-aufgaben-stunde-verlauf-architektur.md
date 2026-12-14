@@ -1307,3 +1307,41 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 
 **Leitsatz:**  
 Historische Lehrerdaten werden kopiert und archiviert, nicht umgebaut. Internes Archiv und PDF-Standardfassung bleiben getrennt. Beta-Kompatibilität wird bewusst reduziert. Jeder Schritt muss für sich testbar, verständlich und rückfallfähig sein.
+---
+
+## 14. Machbarkeitstest Weg B (14.12.2026, nicht normativ)
+
+Isolierter Experiment-Branch `experiment/additive-tasks-feasibility` von `main`
+`739550a`; 20 automatisierte Testfälle A–F, keine produktive Aktivierung,
+`Schema::Version` bleibt 8.
+
+- **Additiv grün:** Schema-8-Geräte bewahren unbekannte Entitäten/Felder auf,
+  reichen sie weiter; nach der Migration wendet `catchUp()` sie einmal an.
+- **V9-Grenze:** Die V9-Archivspalten (`internal_content`, `format_version`)
+  sind keine normalen Entitätsfelder und werden vom gewöhnlichen `catchUp()`
+  auch nach der Migration nicht angewendet. Neue Aufgabenfelder müssen normale,
+  versionierte Felder sein.
+- **Feste IDs und Zeiten grün:** UUIDv5 aus der alten ID, Feldzeiten und
+  lokale Uhr bleiben erhalten; Hinweiszeilen als Punkte mit Zeilen-IDs,
+  inklusive Einfügen/Entfernen/Umordnen/Duplikaten.
+- **Herkunft rot:** Das ursprüngliche Feld-Gerät lässt sich mit Sync-Format 2/3
+  nicht übertragen. Gegenbeispiel: Bei gleicher Uhr und verschiedenen
+  Ursprungsgeräten bleiben die abgeleiteten Fassungen `Z-Wert`/`Y-Wert`,
+  während die alten Aufgaben zu `Z-Wert` konvergieren. Ein neues Sync-Format
+  ist nicht additiv (alte Geräte brechen bei höherer Version ab); Herkunft
+  müsste als normales Datensatzfeld mit Merge-Hook reisen, oder die Abweichung
+  wird ausdrücklich akzeptiert und nur als Hinweis gezeigt.
+- **Offline teilweise:** Notizen/Planungen überleben 35 Tage; ein späterer
+  Alt-Import kann eine offline bearbeitete neue Aufgabe sichtbar überschreiben.
+  Der Wert bleibt im `change_log`; ein synchronisiertes `edited`-Kennzeichen
+  ermöglicht den Hinweis. Sicheres Minimum: spätere Altänderungen nach der
+  ersten Übernahme nur als Hinweis, nicht automatisch anwenden.
+- **Abschluss-Kette und Heftmodelle grün:** konkurrierende Abschlüsse bleiben,
+  veröffentlicht wird der letzte unbestrittene Stand; Korrektur hält die Runde,
+  neue Vergabe startet eine neue; Format 1/2 ohne private Daten.
+- **Empfehlung:** Weg B nur mit den fünf Bedingungen aus dem Bericht
+  (Herkunft, Bearbeitungsschutz, V9-Grenze, Freischaltung ohne 30-Tage-Ausnahme,
+  Abschluss-Kette); Aufwand 95–170 h.
+
+Bericht und ROT/Grün-Nachweise:
+`docs/feasibility-additive-tasks-2026-12-14.md`.
