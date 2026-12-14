@@ -1291,6 +1291,11 @@
         <extracomment>Button at a student coupled with the practice book (instead of Note)</extracomment>
         <translation>Devoirs</translation>
     </message>
+    <message id="task.none">
+        <source>No tasks yet</source>
+        <extracomment>Empty practice-task card in test mode</extracomment>
+        <translation>Aucune tâche pour l’instant</translation>
+    </message>
     <message id="task.save">
         <source>Save</source>
         <translation>Enregistrer</translation>
@@ -4041,6 +4046,24 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
     <message id="testmode.sync_off">
         <source>Sample data: syncing is off, nothing goes to your other devices or Nextcloud.</source>
         <translation>Données d&apos;essai : la synchronisation est désactivée, rien ne va à vos autres appareils ni à Nextcloud.</translation>
+    </message>
+    <message id="testmode.reset">
+        <source>Reset sample data</source>
+        <extracomment>Button in the sample-data bar and confirmation title</extracomment>
+        <translation>Réinitialiser les données d&apos;essai</translation>
+    </message>
+    <message id="testmode.reset.confirm">
+        <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
+        <translation>Toutes les modifications des données d&apos;essai inventées seront perdues. Vos vraies données ne sont pas touchées.</translation>
+    </message>
+    <message id="testmode.error.title">
+        <source>Sample data not available</source>
+        <translation>Données d&apos;essai indisponibles</translation>
+    </message>
+    <message id="testmode.error.open">
+        <source>The saved sample data could not be opened and was not deleted. You can reset the sample data deliberately. (%1)</source>
+        <extracomment>%1 = technical reason</extracomment>
+        <translation>Les données d&apos;essai enregistrées n&apos;ont pas pu être ouvertes et n&apos;ont pas été supprimées. Vous pouvez réinitialiser les données d&apos;essai délibérément. (%1)</translation>
     </message>
     <message id="app.build_copied">
         <source>Copied: Qupil %1</source>

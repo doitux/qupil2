@@ -14,7 +14,7 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 ## Was es gibt
 | Ebene | Wann | Was |
 |---|---|---|
-| ctest `core`, `notes`, `languagemanager`, `qml_smoke` | jeder Push (CI „Desktop“, Linux/Windows/macOS) | Datenlogik, QML lädt ohne Warnung |
+| ctest `core`, `testmode`, `tasks`, `notes`, `languagemanager`, `qml_smoke` | jeder Push (CI „Desktop“, Linux/Windows/macOS) | Datenlogik, Testmodus-Lebenszyklus, QML lädt ohne Warnung |
 | ctest `ui_test_phone`, `ui_test_wide` | jeder Push, ohne Bildschirm | der Oberflächentest im Handy- (390×844) und Breitformat (1280×800), je mit Neustart-Hälfte; fehlgeschlagene Fälle als Annotation |
 | „UI test (desktop)“ `ui-test.yml` | abends bei Änderungen + von Hand | Linux (X11/Xvfb), Windows, macOS mit echtem Fenster; Handy 390×844 und breit 1000×660 (Runner-Bildschirme ~1024×768); Tour optional → Branch `ui-test-desktop` |
 | „iOS test“ `ios-test.yml` | abends bei Änderungen + von Hand | Simulator iPhone + iPad Air, Bildschirmtastatur; Oberflächentest in der App, dann mit idb von außen: Start mit Beispieldaten, Notiz tippen, Einstellungen-App vorn, Qupil beendet, neu gestartet (Entwurf muss da sein), Dunkelmodus laufend und beim Start; Tour optional → Branch `ios-test` |
@@ -62,3 +62,10 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 - Felder ohne Beschriftung (Schülersuche) und die Hell/Dunkel-Schalter hatten keinen Namen für Screenreader → ergänzt.
 - Absturz bei der Schülersuche auf Android (Zeilen mit Layouts, bei jedem Buchstaben neu gebaut) → Zeilen ohne Layouts.
 - iOS-Simulator: Mitteilungs-Dialog lag über dem Fenster → im Testbetrieb fragt Qupil nicht von selbst; Erinnerungen folgen Qupils Uhr.
+
+## Nachtrag 14.12.2026: Testmodus-Persistenz und Aufgaben im Testmodus (Branch `feature/aufgaben-additiv`)
+
+- Neuer CTest `testmode` (`tests/tst_testmode.cpp`) prüft die isolierte Testdatenbank über Verlassen/Neustart, stabile Aufgaben- und Punkt-IDs, Reset, beschädigte/leere/inkompatible Testdatenbanken und die Unberührtheit produktiver Daten. `tst_core` und `tst_tasks` sichern Schema-8-Gating und unveränderte Catch-up-Namen.
+- Der UI-Fall `practice-tasks` prüft auf 390×844 und 1280×800 das Anlegen/Bearbeiten von Aufgaben samt Punkten, Ansichtswechsel, Verlassen/Wiedereintritt und Reset mit Abbruch/Bestätigung. Die `restart`-Phase prüft den echten Neustart (Testmodus aus, Aufgabe bleibt), den Fehlerdialog bei beschädigter Testdatenbank und den bewussten Reset.
+- Abschlusslauf Qt 6.8.3 (lokal, offscreen): `ctest` ohne UI-Tests 7/7 grün (u. a. `core` 63/63, `testmode` 5/5, `tasks` 13/13, `qml_smoke` 0 QML-Probleme); `ui_test_phone` und `ui_test_wide` seriell grün (81/81 Fälle im ersten Lauf, Neustart-Phase 1/1, Reset-Phase 3/3; 657,46 s und 652,95 s)..
+- Keine Android-/iOS-/Gerätetests und keine CI-/Ruleset-Änderungen in diesem Meilenstein. Die UI-Tests teilen die QSettings-Organisation `QupilUiTest` und müssen seriell laufen; ein paralleler `ctest -j2`-Lauf ließ die Reset-Phase am gemeinsamen QSettings-Zustand scheitern. Das Android-Testskript führt den neuen Fall `practice-tasks` in seinem expliziten Split derzeit nicht aus; die Restart-Phase überspringt die Aufgaben-Neustartprüfung dann, führt aber Fehlerdialog und bewussten Reset aus.

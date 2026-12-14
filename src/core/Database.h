@@ -12,6 +12,8 @@
 
 #include "Ids.h"
 
+class AppController;
+
 namespace Qupil {
 
 /*!
@@ -88,7 +90,11 @@ public:
 private:
     //! Test-only access to the protected V9 migration; defined in tests/tst_core.cpp.
     friend class DatabaseTestAccess;
+    //! Only for the isolated test-mode database: opens schema 9 with v2 tasks.
+    friend class ::AppController;
 
+    //! Opens the isolated test-mode database at schema 9 (productive open() stays at 8).
+    bool openTestModeDatabase(const QString &path, QString *error);
     bool openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error);
     bool createSchema(int targetVersion, QString *error);
     bool migrate(int from, int to, QString *error);

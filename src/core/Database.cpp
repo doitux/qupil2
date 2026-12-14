@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSqlError>
+#include <QSet>
 #include <QSqlQuery>
 #include <QSysInfo>
 #include <QUuid>
@@ -87,6 +88,44 @@ bool verifyV9Columns(const QSqlDatabase &db, QString *error)
     for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns())
         if (!v9ColumnDefinitionMatches(db, column, error))
             return false;
+    return true;
+}
+
+bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
+{
+    for (const QString &name : { QStringLiteral("practice_task"), QStringLiteral("task_point") }) {
+        const Qupil::EntityDef *def = Qupil::Schema::entity(name, 9);
+        if (!def) {
+            if (error)
+                *error = QStringLiteral("Schema 9 is missing the %1 definition.").arg(name);
+            return false;
+        }
+        QSqlQuery q(db);
+        if (!q.exec(u"PRAGMA table_info(%1)"_s.arg(name))) {
+            if (error)
+                *error = q.lastError().text();
+            return false;
+        }
+        QSet<QString> columns;
+        while (q.next())
+            columns.insert(q.value(1).toString());
+        if (columns.isEmpty()) {
+            if (error)
+                *error = QStringLiteral("Schema 9 is missing the %1 table.").arg(name);
+            return false;
+        }
+        if (!columns.contains(QStringLiteral("id")) || !columns.contains(QStringLiteral("deleted"))) {
+            if (error)
+                *error = QStringLiteral("Schema 9 has an incomplete %1 table.").arg(name);
+            return false;
+        }
+        for (const Qupil::FieldDef &field : def->fields)
+            if (field.version <= 9 && !columns.contains(field.name)) {
+                if (error)
+                    *error = QStringLiteral("Schema 9 is missing %1.%2.").arg(name, field.name);
+                return false;
+            }
+    }
     return true;
 }
 
@@ -234,6 +273,18 @@ bool Database::open(const QString &path, QString *error)
     return openInternal(path, Schema::Version, false, error);
 }
 
+bool Database::openTestModeDatabase(const QString &path, QString *error)
+{
+    // The sample database is isolated (testmode/qupil.db) and may carry the additive
+    // schema-9 task tables. Production data never comes through here.
+    if (QFileInfo::exists(path) && QFileInfo(path).size() == 0) {
+        if (error)
+            *error = QStringLiteral("The sample database is empty or damaged.");
+        return false;
+    }
+    return openInternal(path, 9, true, error);
+}
+
 bool Database::openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error)
 {
     close();
@@ -350,7 +401,8 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
                 close();
                 return false;
             }
-        } else if (version >= 9 && !verifyV9Columns(connection(), error)) {
+        } else if (version >= 9
+                   && (!verifyV9Columns(connection(), error) || !verifyPracticeSchema(connection(), error))) {
             // An existing V9 database must be complete before any persistent
             // PRAGMA changes its journal mode.
             close();
@@ -412,7 +464,8 @@ bool Database::createSchema(int targetVersion, QString *error)
             return false;
         }
     }
-    if (targetVersion >= 9 && !verifyV9Columns(connection(), error)) {
+    if (targetVersion >= 9
+        && (!verifyV9Columns(connection(), error) || !verifyPracticeSchema(connection(), error))) {
         rollback();
         return false;
     }
@@ -458,7 +511,7 @@ bool Database::migrate(int from, int to, QString *error)
     // (received while this device was older) are applied by Store::catchUp()
     QStringList catchUp;
     for (const Schema::AddedEntity &added : Schema::addedEntities()) {
-        if (from >= added.version)
+        if (added.version > to || from >= added.version)
             continue;
         for (const QString &sql : Schema::createStatements(to)) {
             if (sql.startsWith(u"CREATE TABLE "_s + added.entity + u" ("_s)
@@ -477,7 +530,7 @@ bool Database::migrate(int from, int to, QString *error)
     // New fields of existing entities: the column, and (entity.field) the values the log
     // already holds for them
     for (const Schema::AddedField &added : Schema::addedFields()) {
-        if (from >= added.version)
+        if (added.version > to || from >= added.version)
             continue;
         const EntityDef *def = Schema::entity(added.entity);
         const auto field = std::find_if(def->fields.cbegin(), def->fields.cend(),
@@ -512,7 +565,7 @@ bool Database::migrate(int from, int to, QString *error)
                 return false;
             }
         }
-        if (!verifyV9Columns(connection(), error)) {
+        if (!verifyV9Columns(connection(), error) || !verifyPracticeSchema(connection(), error)) {
             rollback();
             return false;
         }

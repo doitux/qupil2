@@ -1,0 +1,405 @@
+// SPDX-FileCopyrightText: 2006-2026 Felix Hammer
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+//
+// Test mode: the isolated sample database survives leaving test mode and restarting,
+// practice tasks persist with stable ids, resetting replaces only the sample data, and
+// damaged/incompatible sample databases are kept until the user explicitly resets them.
+// Invented data only.
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <functional>
+
+#include "AppController.h"
+#include "Clock.h"
+#include "DataService.h"
+#include "Database.h"
+#include "Schema.h"
+#include "Store.h"
+#include "TakeOver.h"
+
+using namespace Qt::StringLiterals;
+using namespace Qupil;
+
+namespace {
+
+bool waitUntil(const std::function<bool()> &condition, int timeoutMs = 20000)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!condition() && timer.elapsed() < timeoutMs) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QTest::qWait(20);
+    }
+    return condition();
+}
+
+struct ProductiveData
+{
+    QString dir;
+    QString studentId;
+    QString lessonId;
+    QString membershipId;
+    bool ok = false;
+};
+
+ProductiveData makeProductive(const QString &dir)
+{
+    ProductiveData out;
+    out.dir = dir;
+    QDir().mkpath(dir);
+    Database db;
+    if (!db.open(QDir(dir).filePath(u"qupil.db"_s)))
+        return out;
+    Store store(&db);
+    out.studentId = store.create(u"student"_s, { { u"forename"_s, u"Produktiv"_s }, { u"surname"_s, u"Test"_s } });
+    out.lessonId = store.create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 },
+                                              { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s } });
+    out.membershipId = store.create(u"membership"_s, { { u"lesson_id"_s, out.lessonId },
+                                                       { u"student_id"_s, out.studentId },
+                                                       { u"start_date"_s, u"2026-09-01"_s } });
+    out.ok = !out.studentId.isEmpty() && !out.lessonId.isEmpty() && !out.membershipId.isEmpty();
+    return out;
+}
+
+bool findDemoStudent(DataService &data, QString *studentId, QString *membershipId)
+{
+    for (const QVariant &v : data.students()) {
+        const QString id = v.toMap().value(u"id"_s).toString();
+        const QVariantList memberships = data.student(id).value(u"memberships"_s).toList();
+        for (const QVariant &m : memberships) {
+            const QVariantMap ms = m.toMap();
+            if (ms.value(u"active"_s).toBool()) {
+                *studentId = id;
+                *membershipId = ms.value(u"id"_s).toString();
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+QStringList tableNames(Database &db)
+{
+    QStringList names;
+    QSqlQuery q(db.connection());
+    if (q.exec(u"SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"_s))
+        while (q.next())
+            names << q.value(0).toString();
+    return names;
+}
+
+QByteArray readAll(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return f.readAll();
+}
+
+} // namespace
+
+class TestTestMode : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QCoreApplication::setOrganizationName(u"QupilTestModeTest"_s);
+        QCoreApplication::setOrganizationDomain(u"test.qupil.de"_s);
+        QCoreApplication::setApplicationName(u"QupilTestModeTest"_s);
+    }
+
+    // Acceptance A/B/C/E: edit/save/reopen, real restart, leave/re-enter, productive data untouched
+    void persistenceAcrossLeaveAndRestart()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const ProductiveData productive = makeProductive(temp.path());
+        QVERIFY(productive.ok);
+
+        const QString productivePath = QDir(temp.path()).filePath(u"qupil.db"_s);
+        const QString testPath = QDir(temp.path()).filePath(u"testmode/qupil.db"_s);
+
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        QCOMPARE(app->databasePath(), productivePath);
+        QVERIFY(!app->testMode());
+        auto data = std::make_unique<DataService>(app->store(), nullptr);
+        QVERIFY(!data->practiceTasksAvailable());
+
+        // Normal notes keep working in the productive database.
+        const QString today = Clock::today().toString(Qt::ISODate);
+        QVERIFY(!data->addNote(productive.membershipId, today, u"Produktive Notiz"_s, false).isEmpty());
+        const auto productiveNotes = data->notes(productive.membershipId);
+        QCOMPARE(productiveNotes.size(), 1);
+        QVERIFY(data->plainText(productiveNotes.first().toMap().value(u"content"_s).toString()).contains(u"Produktive Notiz"_s));
+
+        // First activation creates the isolated schema-9 sample database.
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] {
+            return app->testMode() && !app->busy() && app->database()->isOpen()
+                   && app->database()->path() == testPath && app->database()->schemaVersion() == 9;
+        }));
+        QVERIFY(app->testModeError().isEmpty());
+        QVERIFY(data->practiceTasksAvailable());
+        QVERIFY(tableNames(*app->database()).contains(u"practice_task"_s));
+        QVERIFY(tableNames(*app->database()).contains(u"task_point"_s));
+
+        QString studentId, membershipId;
+        QVERIFY2(findDemoStudent(*data, &studentId, &membershipId), "sample student with an active lesson");
+        QVERIFY(data->practiceTasks(membershipId).isEmpty());
+
+        // Create a task with several points.
+        const QVariantList firstPoints {
+            QVariantMap { { u"id"_s, QString() }, { u"text"_s, u"Bogen locker"_s }, { u"done"_s, false }, { u"priv"_s, false } },
+            QVariantMap { { u"id"_s, QString() }, { u"text"_s, u"Metronom 60"_s }, { u"done"_s, true }, { u"priv"_s, false } },
+        };
+        const QString taskId = data->savePracticeTask(studentId, membershipId, QString(), u"UI-Test Aufgabe"_s, firstPoints);
+        QVERIFY(!taskId.isEmpty());
+
+        QVariantList list = data->practiceTasks(membershipId);
+        QCOMPARE(list.size(), 1);
+        QVariantMap task = list.first().toMap();
+        QCOMPARE(task.value(u"id"_s).toString(), taskId);
+        QCOMPARE(task.value(u"title"_s).toString(), u"UI-Test Aufgabe"_s);
+        QVariantList savedPoints = task.value(u"points"_s).toList();
+        QCOMPARE(savedPoints.size(), 2);
+        QCOMPARE(savedPoints.at(0).toMap().value(u"text"_s).toString(), u"Bogen locker"_s);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"text"_s).toString(), u"Metronom 60"_s);
+        const QString pointA = savedPoints.at(0).toMap().value(u"id"_s).toString();
+        const QString pointB = savedPoints.at(1).toMap().value(u"id"_s).toString();
+        QVERIFY(!pointA.isEmpty() && !pointB.isEmpty() && pointA != pointB);
+        QCOMPARE(savedPoints.at(0).toMap().value(u"done"_s).toBool(), false);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"done"_s).toBool(), true);
+
+        // Saving the same draft again does not duplicate anything and keeps every id.
+        QCOMPARE(data->savePracticeTask(studentId, membershipId, taskId, u"UI-Test Aufgabe"_s, savedPoints), taskId);
+        list = data->practiceTasks(membershipId);
+        QCOMPARE(list.size(), 1);
+        savedPoints = list.first().toMap().value(u"points"_s).toList();
+        QCOMPARE(savedPoints.size(), 2);
+        QCOMPARE(savedPoints.at(0).toMap().value(u"id"_s).toString(), pointA);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"id"_s).toString(), pointB);
+
+        // Edit title, point text, check marks and add a third point.
+        const QVariantList editedPoints {
+            QVariantMap { { u"id"_s, pointA }, { u"text"_s, u"Bogen ganz locker"_s }, { u"done"_s, true }, { u"priv"_s, false } },
+            QVariantMap { { u"id"_s, pointB }, { u"text"_s, u"Metronom 66"_s }, { u"done"_s, false }, { u"priv"_s, true } },
+            QVariantMap { { u"id"_s, QString() }, { u"text"_s, u"Tonleiter G-Dur"_s }, { u"done"_s, false }, { u"priv"_s, false } },
+        };
+        QCOMPARE(data->savePracticeTask(studentId, membershipId, taskId, u"UI-Test Aufgabe neu"_s, editedPoints), taskId);
+        list = data->practiceTasks(membershipId);
+        QCOMPARE(list.size(), 1);
+        task = list.first().toMap();
+        QCOMPARE(task.value(u"id"_s).toString(), taskId);
+        QCOMPARE(task.value(u"title"_s).toString(), u"UI-Test Aufgabe neu"_s);
+        savedPoints = task.value(u"points"_s).toList();
+        QCOMPARE(savedPoints.size(), 3);
+        QCOMPARE(savedPoints.at(0).toMap().value(u"id"_s).toString(), pointA);
+        QCOMPARE(savedPoints.at(0).toMap().value(u"text"_s).toString(), u"Bogen ganz locker"_s);
+        QCOMPARE(savedPoints.at(0).toMap().value(u"done"_s).toBool(), true);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"id"_s).toString(), pointB);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"text"_s).toString(), u"Metronom 66"_s);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"done"_s).toBool(), false);
+        QCOMPARE(savedPoints.at(1).toMap().value(u"priv"_s).toBool(), true);
+        const QString pointC = savedPoints.at(2).toMap().value(u"id"_s).toString();
+        QVERIFY(!pointC.isEmpty() && pointC != pointA && pointC != pointB);
+        QCOMPARE(savedPoints.at(2).toMap().value(u"text"_s).toString(), u"Tonleiter G-Dur"_s);
+
+        // First save as a note in the isolated sample database, too: normal notes stay usable.
+        QVERIFY(!data->addNote(membershipId, today, u"Testmodus-Notiz"_s, false).isEmpty());
+
+        // Leave test mode: the productive database is back and unchanged; the sample database stays.
+        app->setTestMode(false);
+        QVERIFY(!app->testMode());
+        QVERIFY(app->database()->isOpen());
+        QCOMPARE(app->databasePath(), productivePath);
+        QVERIFY(!data->practiceTasksAvailable());
+        QCOMPARE(data->notes(productive.membershipId).size(), 1);
+        QVERIFY(data->plainText(data->notes(productive.membershipId).first().toMap().value(u"content"_s).toString())
+                    .contains(u"Produktive Notiz"_s));
+        const QStringList productiveTables = tableNames(*app->database());
+        QVERIFY(!productiveTables.contains(u"practice_task"_s));
+        QVERIFY(!productiveTables.contains(u"task_point"_s));
+        QCOMPARE(app->database()->schemaVersion(), 8);
+        QVERIFY(QFileInfo::exists(testPath));
+        QCOMPARE(Database::schemaVersionOf(testPath), 9);
+
+        // Reactivate without restart: the saved sample data and task are there again.
+        app->setTestMode(true);
+        QVERIFY(app->testMode());
+        QVERIFY(!app->busy());
+        QVERIFY(app->testModeError().isEmpty());
+        QCOMPARE(app->databasePath(), testPath);
+        QVERIFY(data->practiceTasksAvailable());
+        QVariantList tasks = data->practiceTasks(membershipId);
+        QCOMPARE(tasks.size(), 1);
+        QCOMPARE(tasks.first().toMap().value(u"id"_s).toString(), taskId);
+        QCOMPARE(tasks.first().toMap().value(u"title"_s).toString(), u"UI-Test Aufgabe neu"_s);
+        QVariantList persistedPoints = tasks.first().toMap().value(u"points"_s).toList();
+        QCOMPARE(persistedPoints.size(), 3);
+        QCOMPARE(persistedPoints.at(0).toMap().value(u"id"_s).toString(), pointA);
+        QCOMPARE(persistedPoints.at(1).toMap().value(u"id"_s).toString(), pointB);
+        QCOMPARE(persistedPoints.at(2).toMap().value(u"id"_s).toString(), pointC);
+        QCOMPARE(persistedPoints.at(0).toMap().value(u"done"_s).toBool(), true);
+        QCOMPARE(persistedPoints.at(1).toMap().value(u"done"_s).toBool(), false);
+
+        // Real restart: test mode is off, productive data is there, the test database is on disk.
+        data.reset();
+        app.reset();
+        app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        QVERIFY(!app->testMode());
+        QCOMPARE(app->databasePath(), productivePath);
+        data = std::make_unique<DataService>(app->store(), nullptr);
+        QVERIFY(data->student(productive.studentId).value(u"name"_s).toString().contains(u"Produktiv"_s));
+        QCOMPARE(data->notes(productive.membershipId).size(), 1);
+        QVERIFY(QFileInfo::exists(testPath));
+        QCOMPARE(Database::schemaVersionOf(testPath), 9);
+
+        app->setTestMode(true);
+        QVERIFY(app->testMode());
+        QVERIFY(!app->busy());
+        QVERIFY(app->testModeError().isEmpty());
+        QCOMPARE(app->databasePath(), testPath);
+        tasks = data->practiceTasks(membershipId);
+        QCOMPARE(tasks.size(), 1);
+        QCOMPARE(tasks.first().toMap().value(u"id"_s).toString(), taskId);
+        persistedPoints = tasks.first().toMap().value(u"points"_s).toList();
+        QCOMPARE(persistedPoints.size(), 3);
+        QCOMPARE(persistedPoints.at(0).toMap().value(u"id"_s).toString(), pointA);
+        QCOMPARE(persistedPoints.at(1).toMap().value(u"id"_s).toString(), pointB);
+        QCOMPARE(persistedPoints.at(2).toMap().value(u"id"_s).toString(), pointC);
+        QCOMPARE(persistedPoints.at(0).toMap().value(u"done"_s).toBool(), true);
+        QCOMPARE(persistedPoints.at(1).toMap().value(u"done"_s).toBool(), false);
+
+        // Reset (acceptance D): only the sample database is replaced, test mode stays on.
+        app->resetTestData();
+        QVERIFY(waitUntil([&] {
+            return app->testMode() && !app->busy() && app->database()->isOpen()
+                   && app->database()->path() == testPath && app->database()->schemaVersion() == 9;
+        }));
+        QVERIFY(app->testModeError().isEmpty());
+        QVERIFY(data->practiceTasksAvailable());
+        QVERIFY(data->practiceTasks(membershipId).isEmpty());
+        QVERIFY(app->store()->select(u"practice_task"_s).isEmpty());
+        QString freshStudent, freshMembership;
+        QVERIFY(findDemoStudent(*data, &freshStudent, &freshMembership));
+        QVERIFY(data->student(freshStudent).value(u"name"_s).toString().size() > 0);
+
+        // Productive data is still untouched after all of this.
+        app->setTestMode(false);
+        QVERIFY(!app->testMode());
+        QVERIFY(data->student(productive.studentId).value(u"name"_s).toString().contains(u"Produktiv"_s));
+        QCOMPARE(data->notes(productive.membershipId).size(), 1);
+        QVERIFY(data->plainText(data->notes(productive.membershipId).first().toMap().value(u"content"_s).toString())
+                    .contains(u"Produktive Notiz"_s));
+        QCOMPARE(readAll(testPath).size() > 0, true);
+    }
+
+    // Acceptance D/E: a damaged sample database is not deleted; explicit reset replaces it.
+    void damagedTestDatabaseIsKeptUntilReset()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const ProductiveData productive = makeProductive(temp.path());
+        QVERIFY(productive.ok);
+        const QString testPath = QDir(temp.path()).filePath(u"testmode/qupil.db"_s);
+        QDir().mkpath(QDir(temp.path()).filePath(u"testmode"_s));
+        const QByteArray garbage("this is not a sqlite database");
+        {
+            QFile f(testPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(garbage), garbage.size());
+        }
+
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        DataService data(app->store(), nullptr);
+
+        app->setTestMode(true);
+        QVERIFY(!app->testMode());
+        QVERIFY(!app->testModeError().isEmpty());
+        QCOMPARE(app->databasePath(), QDir(temp.path()).filePath(u"qupil.db"_s));
+        QVERIFY(QFileInfo::exists(testPath));
+        QCOMPARE(readAll(testPath), garbage);
+        QVERIFY(data.student(productive.studentId).value(u"name"_s).toString().contains(u"Produktiv"_s));
+
+        // Dismissing the error changes nothing: still the damaged file, still normal mode.
+        app->clearTestModeError();
+        QVERIFY(app->testModeError().isEmpty());
+        QVERIFY(!app->testMode());
+        QVERIFY(QFileInfo::exists(testPath));
+        QCOMPARE(readAll(testPath), garbage);
+
+        // Deliberate reset regenerates the sample data and stays in test mode.
+        app->resetTestData();
+        QVERIFY(waitUntil([&] {
+            return app->testMode() && !app->busy() && app->database()->isOpen()
+                   && app->database()->path() == testPath && app->database()->schemaVersion() == 9;
+        }));
+        QVERIFY(app->testModeError().isEmpty());
+        QVERIFY(data.practiceTasksAvailable());
+        QVERIFY(readAll(testPath) != garbage);
+        QCOMPARE(Database::schemaVersionOf(testPath), 9);
+
+        // An empty file is damaged as well and is not silently replaced.
+        app->setTestMode(false);
+        QFile::remove(testPath);
+        {
+            QFile f(testPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        app->setTestMode(true);
+        QVERIFY(!app->testMode());
+        QVERIFY(!app->testModeError().isEmpty());
+        QVERIFY(QFileInfo::exists(testPath));
+        QCOMPARE(QFileInfo(testPath).size(), 0);
+        app->clearTestModeError();
+        QVERIFY(data.student(productive.studentId).value(u"name"_s).toString().contains(u"Produktiv"_s));
+    }
+
+    // Incompatible schema-9 file without the additive task tables is rejected, not replaced.
+    void incompatibleTestDatabaseIsRejected()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const ProductiveData productive = makeProductive(temp.path());
+        QVERIFY(productive.ok);
+        const QString testPath = QDir(temp.path()).filePath(u"testmode/qupil.db"_s);
+        QDir().mkpath(QDir(temp.path()).filePath(u"testmode"_s));
+        {
+            Database raw;
+            QVERIFY(raw.open(testPath));
+            QCOMPARE(raw.schemaVersion(), 8);
+            QSqlQuery q(raw.connection());
+            QVERIFY(q.exec(u"ALTER TABLE student_archive ADD COLUMN internal_content TEXT NOT NULL DEFAULT ''"_s));
+            QVERIFY(q.exec(u"ALTER TABLE student_archive ADD COLUMN format_version INTEGER NOT NULL DEFAULT 0"_s));
+            QVERIFY(q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s));
+            QVERIFY(q.exec(u"UPDATE meta SET value = '9' WHERE key = 'schema_version'"_s));
+        }
+        QCOMPARE(Database::schemaVersionOf(testPath), 9);
+        const QByteArray before = readAll(testPath);
+
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        app->setTestMode(true);
+        QVERIFY(!app->testMode());
+        QVERIFY(!app->testModeError().isEmpty());
+        QVERIFY(QFileInfo::exists(testPath));
+        QCOMPARE(readAll(testPath), before);
+        QCOMPARE(app->databasePath(), QDir(temp.path()).filePath(u"qupil.db"_s));
+    }
+};
+
+QTEST_MAIN(TestTestMode)
+#include "tst_testmode.moc"

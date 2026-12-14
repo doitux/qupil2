@@ -1291,6 +1291,11 @@
         <extracomment>Button at a student coupled with the practice book (instead of Note)</extracomment>
         <translation>Tareas</translation>
     </message>
+    <message id="task.none">
+        <source>No tasks yet</source>
+        <extracomment>Empty practice-task card in test mode</extracomment>
+        <translation>Aún no hay tareas</translation>
+    </message>
     <message id="task.save">
         <source>Save</source>
         <translation>Guardar</translation>
@@ -4041,6 +4046,24 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
     <message id="testmode.sync_off">
         <source>Sample data: syncing is off, nothing goes to your other devices or Nextcloud.</source>
         <translation>Datos de prueba: la sincronización está desactivada, nada va a sus otros dispositivos ni a Nextcloud.</translation>
+    </message>
+    <message id="testmode.reset">
+        <source>Reset sample data</source>
+        <extracomment>Button in the sample-data bar and confirmation title</extracomment>
+        <translation>Restablecer los datos de prueba</translation>
+    </message>
+    <message id="testmode.reset.confirm">
+        <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
+        <translation>Se perderán todos los cambios en los datos de prueba inventados. Sus datos reales no se modifican.</translation>
+    </message>
+    <message id="testmode.error.title">
+        <source>Sample data not available</source>
+        <translation>Datos de prueba no disponibles</translation>
+    </message>
+    <message id="testmode.error.open">
+        <source>The saved sample data could not be opened and was not deleted. You can reset the sample data deliberately. (%1)</source>
+        <extracomment>%1 = technical reason</extracomment>
+        <translation>No se pudieron abrir los datos de prueba guardados y no se eliminaron. Puede restablecer los datos de prueba deliberadamente. (%1)</translation>
     </message>
     <message id="app.build_copied">
         <source>Copied: Qupil %1</source>

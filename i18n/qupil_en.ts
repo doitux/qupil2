@@ -1291,6 +1291,11 @@
         <extracomment>Button at a student coupled with the practice book (instead of Note)</extracomment>
         <translation>Tasks</translation>
     </message>
+    <message id="task.none">
+        <source>No tasks yet</source>
+        <extracomment>Empty practice-task card in test mode</extracomment>
+        <translation>No tasks yet</translation>
+    </message>
     <message id="task.save">
         <source>Save</source>
         <translation>Save</translation>
@@ -4041,6 +4046,24 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
     <message id="testmode.sync_off">
         <source>Sample data: syncing is off, nothing goes to your other devices or Nextcloud.</source>
         <translation>Sample data: syncing is off, nothing goes to your other devices or Nextcloud.</translation>
+    </message>
+    <message id="testmode.reset">
+        <source>Reset sample data</source>
+        <extracomment>Button in the sample-data bar and confirmation title</extracomment>
+        <translation>Reset sample data</translation>
+    </message>
+    <message id="testmode.reset.confirm">
+        <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
+        <translation>All changes to the invented sample data will be lost. Your real data is not touched.</translation>
+    </message>
+    <message id="testmode.error.title">
+        <source>Sample data not available</source>
+        <translation>Sample data not available</translation>
+    </message>
+    <message id="testmode.error.open">
+        <source>The saved sample data could not be opened and was not deleted. You can reset the sample data deliberately. (%1)</source>
+        <extracomment>%1 = technical reason</extracomment>
+        <translation>The saved sample data could not be opened and was not deleted. You can reset the sample data deliberately. (%1)</translation>
     </message>
     <message id="app.build_copied">
         <source>Copied: Qupil %1</source>
