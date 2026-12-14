@@ -63,9 +63,8 @@ jobs:
 
   build:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -85,23 +84,25 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        if: needs.changes.outputs.docs_only != 'true'
 
       - name: Install system packages (Linux)
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Linux')
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libfontconfig1 libdbus-1-3
 
       - name: Install Ninja (macOS)
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'macOS')
         run: brew install ninja
 
       - name: Install Ninja (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         run: choco install ninja --no-progress -y
 
       - name: Install Qt ${{ env.QT_VERSION }}
+        if: needs.changes.outputs.docs_only != 'true'
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
@@ -110,10 +111,11 @@ jobs:
           cache: true
 
       - name: Set up MSVC (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Configure
+        if: needs.changes.outputs.docs_only != 'true'
         shell: bash
         run: |
           extra=()
@@ -121,17 +123,19 @@ jobs:
           bash .github/scripts/run-logged.sh cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "${extra[@]}"
 
       - name: Build
+        if: needs.changes.outputs.docs_only != 'true'
         shell: bash
         run: bash .github/scripts/run-logged.sh cmake --build build --parallel
 
       - name: Test
+        if: needs.changes.outputs.docs_only != 'true'
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
         run: bash .github/scripts/run-logged.sh ctest --test-dir build --output-on-failure
 
       - name: Show failed unit tests
-        if: failure()
+        if: needs.changes.outputs.docs_only != 'true' && (failure())
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
@@ -156,7 +160,7 @@ jobs:
 
       # UI test (ctest ui_test_*): the failed cases as annotations, the screens of the failures
       - name: Show failed UI test cases
-        if: failure()
+        if: needs.changes.outputs.docs_only != 'true' && (failure())
         shell: bash
         run: |
           for f in build/ui-test/*/*/results.md; do
@@ -168,7 +172,7 @@ jobs:
             echo "::error title=UI test ${{ matrix.name }} ${where%/results.md}::${msg}"
           done
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: needs.changes.outputs.docs_only != 'true' && (failure())
         with:
           name: ui-test-${{ matrix.name }}
           path: build/ui-test/
@@ -176,7 +180,7 @@ jobs:
 
       # Every screen with sample data, light/dark, desktop/phone size – published with the nightly build
       - name: Screenshots (Linux)
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Linux')
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
@@ -187,7 +191,7 @@ jobs:
           (cd screens && zip -qr "../Qupil-Screenshots-nightly-${GITHUB_SHA::7}.zip" .)
 
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Linux')
         with:
           name: qupil-screenshots
           path: Qupil-Screenshots-*.zip
@@ -195,11 +199,13 @@ jobs:
           retention-days: 30
 
       - name: Install with Qt runtime
+        if: needs.changes.outputs.docs_only != 'true'
         shell: bash
         # Qt's deploy step needs an absolute prefix
         run: bash .github/scripts/run-logged.sh cmake --install build --prefix "${GITHUB_WORKSPACE}/dist"
 
       - name: Pack
+        if: needs.changes.outputs.docs_only != 'true'
         shell: bash
         run: |
           mkdir -p package
@@ -223,7 +229,7 @@ jobs:
       # The ZIP as a user gets it: unpacked, signature intact, starts (smoke test). A broken
       # signature lets the app build fine, but a Mac with Apple silicon ends it at its start.
       - name: Check the Mac app from the ZIP (signature, start)
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'macOS')
         shell: bash
         run: |
           unpacked="$RUNNER_TEMP/unpacked"
@@ -252,7 +258,7 @@ jobs:
 
       # Installer: a newer one updates the installed Qupil in place (platform/windows/qupil.iss)
       - name: Installer (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         shell: pwsh
         run: |
           $dist = (Resolve-Path dist).Path
@@ -277,7 +283,7 @@ jobs:
 
       # Install, update over it (a file of the old build must go), uninstall – all for the current user
       - name: Check installer (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         shell: pwsh
         run: |
           $setup = (Get-ChildItem package -Filter 'Qupil-Windows-x64-Setup-*.exe' | Select-Object -First 1).FullName
@@ -315,7 +321,7 @@ jobs:
       # does not warn. Uploaded by hand in Partner Center (docs/microsoft-store.md).
       # Version: major.minor.<run number>.0 – every Store upload needs a higher one.
       - name: Store package (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         shell: pwsh
         run: |
           $version = (Select-String -Path CMakeLists.txt -Pattern '^\s*VERSION (\d+)\.(\d+)\.(\d+)' | Select-Object -First 1).Matches[0].Groups
@@ -374,7 +380,7 @@ jobs:
       # started in the package (smoke test), data must land in the real %APPDATA% and stay
       # there after uninstalling
       - name: Check Store package (Windows)
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         # Windows PowerShell: the Appx module does not load in PowerShell 7 on the runner
         shell: powershell
         run: |
@@ -414,7 +420,7 @@ jobs:
           Write-Host 'Install, start (smoke test), data outside the package, uninstall OK'
 
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Windows'
+        if: needs.changes.outputs.docs_only != 'true' && (runner.os == 'Windows')
         with:
           name: qupil-windows-store
           path: store/*.msix
@@ -422,6 +428,7 @@ jobs:
           retention-days: 30
 
       - uses: actions/upload-artifact@v7
+        if: needs.changes.outputs.docs_only != 'true'
         with:
           name: ${{ matrix.artifact }}
           path: package/*
