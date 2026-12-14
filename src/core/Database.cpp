@@ -446,7 +446,7 @@ bool Database::migrate(int from, int to, QString *error)
             return false;
         }
     }
-    if (from < 3 && !migrateSyncTables(error)) {
+    if (from < 3 && !migrateSyncTables(to, error)) {
         rollback();
         return false;
     }
@@ -554,7 +554,7 @@ QString compactJson(const QJsonObject &o)
     instead of one per field. Every change keeps its device and sequence number,
     so devices that were synchronised before stay in step.
 */
-bool Database::migrateSyncTables(QString *error)
+bool Database::migrateSyncTables(int targetVersion, QString *error)
 {
     QSqlQuery q(connection());
     bool old = false;
@@ -622,7 +622,7 @@ bool Database::migrateSyncTables(QString *error)
     }
     read.finish();
     return exec(u"DROP TABLE change_log_v2"_s, error) && exec(u"DROP TABLE field_clock_v2"_s, error)
-           && compactChangeLog(error);
+           && compactChangeLog(targetVersion, error);
 }
 
 /*!
@@ -797,6 +797,11 @@ bool Database::migrateRenamedFields(int from, QString *error)
 
 bool Database::compactChangeLog(QString *error)
 {
+    return compactChangeLog(m_schemaVersion > 0 ? m_schemaVersion : Schema::Version, error);
+}
+
+bool Database::compactChangeLog(int version, QString *error)
+{
     if (m_schemaVersion >= 9) {
         if (error)
             *error = QStringLiteral("Compaction for a change log with schema origin is not implemented.");
@@ -920,8 +925,8 @@ bool Database::compactChangeLog(QString *error)
         if (rowId.isEmpty())
             return true;
         QHash<QString, Stamp> rows = clocks;
-        if (const EntityDef *def = Schema::entity(entity)) {
-            QStringList fields = def->fieldNames();
+        if (const EntityDef *def = Schema::entity(entity, version)) {
+            QStringList fields = def->fieldNames(version);
             fields << u"deleted"_s;
             const bool hasRecord = rows.contains(QString());
             const Stamp record = rows.value(QString());

@@ -92,7 +92,8 @@ private:
     bool openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error);
     bool createSchema(int targetVersion, QString *error);
     bool migrate(int from, int to, QString *error);
-    bool migrateSyncTables(QString *error);
+    bool migrateSyncTables(int targetVersion, QString *error);
+    bool compactChangeLog(int version, QString *error);
     bool migrateRenamedFields(int from, QString *error);
     bool exec(const QString &sql, QString *error = nullptr);
 

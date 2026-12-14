@@ -12,12 +12,31 @@ QStringList EntityDef::fieldNames() const
     return names;
 }
 
+QStringList EntityDef::fieldNames(int version) const
+{
+    QStringList names;
+    for (const FieldDef &f : fields)
+        if (f.version <= version)
+            names << f.name;
+    return names;
+}
+
 bool EntityDef::hasField(const QString &field) const
 {
     if (field == QLatin1String("deleted"))
         return true;
     for (const FieldDef &f : fields)
         if (f.name == field)
+            return true;
+    return false;
+}
+
+bool EntityDef::hasField(const QString &field, int version) const
+{
+    if (field == QLatin1String("deleted"))
+        return true;
+    for (const FieldDef &f : fields)
+        if (f.name == field && f.version <= version)
             return true;
     return false;
 }
@@ -34,6 +53,11 @@ FieldDef text(const char *name, const char *def = "''")
 FieldDef integer(const char *name, int def = 0)
 {
     return { QString::fromLatin1(name), QStringLiteral("INTEGER"), QString::number(def) };
+}
+
+FieldDef integerSince(int version, const char *name, int def = 0)
+{
+    return { QString::fromLatin1(name), QStringLiteral("INTEGER"), QString::number(def), version };
 }
 
 QList<EntityDef> buildEntities()
@@ -61,6 +85,8 @@ QList<EntityDef> buildEntities()
     list << EntityDef{ QStringLiteral("lesson"), {
         integer("active", 1), integer("kind", 1), integer("auto_name", 1), text("name"),
         integer("irregular"), integer("weekday"), text("start_time"), text("end_time"), text("location"),
+        // schema 9: "Aufgaben verwenden" for this lesson and the lessons kept together with it
+        integerSince(9, "tasks_enabled", 1),
     }, {} };
 
     // Student in a lesson for a period (1.x: pupilatlesson). Empty end_date = ongoing.
@@ -156,6 +182,35 @@ QList<EntityDef> buildEntities()
         text("value"),
     }, {} };
 
+    // ---------------------------------------------------------------- schema 9 (feasibility)
+    // The additive task model of "Aufgaben, Stunde, Verlauf". A schema 8 build does
+    // not know these tables; it keeps their changes in the log and relays them,
+    // catchUp() applies them after the update. No existing field changes meaning.
+    list << EntityDef{ QStringLiteral("practice_task"), {
+        text("student_id"), text("membership_id"), text("source_task_id"),
+        text("title"), text("hints"), text("date"), text("since"), text("closed"),
+        integer("kind"), integer("position"), integer("edited"),
+    }, { QStringLiteral("student_id"), QStringLiteral("membership_id") }, 9 };
+
+    // One row per hint line ("point:<old task>:<line>"), so points have stable ids.
+    list << EntityDef{ QStringLiteral("task_point"), {
+        text("task_id"), text("text"), integer("position"), integer("done"),
+    }, { QStringLiteral("task_id") }, 9 };
+
+    // One lesson of one student. A random id, so two lessons of the same student on
+    // the same day are two entries (D-06).
+    list << EntityDef{ QStringLiteral("lesson_entry"), {
+        text("student_id"), text("membership_id"), text("date"), text("start_time"),
+        text("end_time"), text("title"), text("notes"),
+    }, { QStringLiteral("student_id"), QStringLiteral("membership_id") }, 9 };
+
+    // Immutable: a close is never changed. A correction or an explicit selection is a
+    // new close whose predecessors name what it replaces; concurrent closes stay.
+    list << EntityDef{ QStringLiteral("lesson_close"), {
+        text("entry_id"), text("predecessors"), text("kind"), text("public_state"),
+        text("internal_state"), text("closed_at"), integer("closed_ms"), text("device"),
+    }, { QStringLiteral("entry_id") }, 9 };
+
     return list;
 }
 
@@ -171,6 +226,14 @@ const EntityDef *entity(const QString &name)
 {
     for (const EntityDef &e : entities())
         if (e.name == name)
+            return &e;
+    return nullptr;
+}
+
+const EntityDef *entity(const QString &name, int version)
+{
+    for (const EntityDef &e : entities())
+        if (e.name == name && e.version <= version)
             return &e;
     return nullptr;
 }
@@ -202,14 +265,19 @@ QVariantMap currentFields(const QString &entity, const QVariantMap &fields)
 const QList<AddedEntity> &addedEntities()
 {
     static const QList<AddedEntity> list { { QStringLiteral("plan"), 5 }, { QStringLiteral("task"), 8 },
-                                           { QStringLiteral("coupling"), 8 } };
+                                           { QStringLiteral("coupling"), 8 },
+                                           { QStringLiteral("practice_task"), 9 },
+                                           { QStringLiteral("task_point"), 9 },
+                                           { QStringLiteral("lesson_entry"), 9 },
+                                           { QStringLiteral("lesson_close"), 9 } };
     return list;
 }
 
 const QList<AddedField> &addedFields()
 {
     static const QList<AddedField> list { { QStringLiteral("membership"), QStringLiteral("shared_key"), 6 },
-                                          { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 } };
+                                          { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 },
+                                          { QStringLiteral("lesson"), QStringLiteral("tasks_enabled"), 9 } };
     return list;
 }
 
@@ -230,9 +298,12 @@ QStringList createStatements(int version)
 {
     QStringList sql;
     for (const EntityDef &e : entities()) {
+        if (e.version > version)
+            continue;
         QStringList cols{ QStringLiteral("id TEXT PRIMARY KEY NOT NULL") };
         for (const FieldDef &f : e.fields)
-            cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
+            if (f.version <= version)
+                cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
         // V9 archive fields stay out of the productive V8 entity definitions.
         if (version >= 9) {
             for (const V9Column &column : v9Columns())

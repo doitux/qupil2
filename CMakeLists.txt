@@ -625,6 +625,14 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_tasks PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME tasks COMMAND tst_tasks)
 
+    # Feasibility of the additive way: schema 8 next to a newer schema, import of
+    # the beta tasks with their clocks, weeks offline, lesson closes, booklet files
+    qt_add_executable(tst_task_feasibility tests/tst_task_feasibility.cpp)
+    target_include_directories(tst_task_feasibility PRIVATE src/core)
+    target_link_libraries(tst_task_feasibility PRIVATE qupilcore Qt6::Test)
+    set_target_properties(tst_task_feasibility PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME task_feasibility COMMAND tst_task_feasibility)
+
     # Loads the whole QML UI once and fails on any QML warning
     add_test(NAME qml_smoke COMMAND qupil --smoke-test)
     # Goes through the important flows by tapping and typing, phone and wide layout

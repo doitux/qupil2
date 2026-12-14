@@ -82,6 +82,28 @@ public:
 
     // ------------------------------------------------------------- sync
     /*!
+        When and on which device a value was written. Used by the import of old
+        tasks, which must keep the clocks of the fields they were derived from.
+    */
+    struct Stamp
+    {
+        qint64 time = 0;
+        QString origin;   // device id that wrote the value
+    };
+    //! The stamps of all fields of a record ("" is the record's own clock)
+    QHash<QString, Stamp> fieldStamps(const QString &entity, const QString &id) const;
+    /*!
+        Writes a record with historical stamps, without touching the local clock
+        (insert or replace: the import of old tasks uses it for both). Each field
+        needs its stamp (or the record stamp under ""). The change log entries keep
+        this device's origin and sequence numbers, so other devices can merge and
+        relay them; the field clocks keep the original device.
+        The caller must have established that the write is allowed (no newer local
+        edit); the method itself does not compare clocks.
+    */
+    bool writeDerived(const QString &entity, const QString &id, const QVariantMap &fields,
+                      const QHash<QString, Stamp> &stamps, QString *error = nullptr);
+    /*!
         After an update that added entities: applies the changes for them that the
         change log already holds (received while this device was older and did not
         know them). Runs once; returns the number of records written, -1 on error.

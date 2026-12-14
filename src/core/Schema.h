@@ -14,6 +14,7 @@ struct FieldDef
     QString name;
     QString type;          // TEXT or INTEGER
     QString defaultValue;  // SQL literal
+    int version = 1;       // schema version that added the field
 };
 
 /*!
@@ -26,9 +27,14 @@ struct EntityDef
     QString name;
     QList<FieldDef> fields;
     QStringList indexes;   // columns that get an index
+    int version = 1;       // schema version that added the entity
 
     QStringList fieldNames() const;
+    //! The fields a database of \a version knows
+    QStringList fieldNames(int version) const;
     bool hasField(const QString &field) const;
+    //! Whether a database of \a version knows the field
+    bool hasField(const QString &field, int version) const;
 };
 
 namespace Schema {
@@ -64,7 +70,10 @@ struct AddedField
 const QList<AddedField> &addedFields();
 
 const QList<EntityDef> &entities();
+//! The entity with all fields (UI, current database)
 const EntityDef *entity(const QString &name);
+//! The entity as a database of \a version knows it (older builds ignore newer parts)
+const EntityDef *entity(const QString &name, int version);
 
 //! A field that has a new name since a schema version (its values moved there)
 struct RenamedField
