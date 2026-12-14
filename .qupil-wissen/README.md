@@ -11,6 +11,7 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 - **Weg B** (rein additive Aufgaben-Synchronisation) ist der bevorzugte Entwicklungspfad, aber nur teilweise nachgewiesen und nicht produktionsreif.
 - Das **Epoch-Projekt** ist eingefroren; E6–E12 und Common Base v2 sind derzeit keine Arbeitsaufträge.
 - Fachlich maßgeblich bleibt das Gesamtkonzept mit **D-01 bis D-36**.
+- **D-36 ist entschieden:** „Aufgaben verwenden“ gilt je Unterrichtskarte; die Kopplung hat Vorrang. Bei Karte **Aus** und nicht gekoppeltem Schüler ruht die Aufgabenführung; bestehende Daten bleiben erhalten.
 - **Nächster technischer Schritt:** Entscheidung zur Feld-Herkunft und zum Bearbeitungsschutz im Weg B; danach die kleinste nutzbare Aufgabenfunktion. Keine Epoch-Fortsetzung.
 
 ## Entwicklungsumgebung
@@ -19,12 +20,12 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 
 ## Aufgaben, Stunde, Verlauf – aktuelle Quellen
 
-- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 06.12.2026, Entscheidungen D-01 bis D-36, D-22 teilweise durch D-36 ersetzt, F-01 durch D-35 entschieden)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
+- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 08.12.2026, Entscheidungen D-01 bis D-36; D-36 kartenbezogen entschieden, O-15 entschieden, O-18 historisch; offen nur O-14, O-16/O-16a und O-17)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
 - [Qupil 2 – Technischer Bestand „Aufgaben, Stunde, Verlauf“ (nicht normativ; geprüft 05.12.2026, gezielte Ergänzungen 06.12.2026 einschließlich D-36, `test/feedback-assignment`, `ca6355a`)](themen/qupil-aufgaben-stunde-verlauf-bestand-technik.md)
 - [Machbarkeitstest Weg B (14.12.2026, Branch `experiment/additive-tasks-feasibility`, Commit `704130c`)](https://github.com/doitux/qupil2/blob/experiment/additive-tasks-feasibility/docs/feasibility-additive-tasks-2026-12-14.md) – Ergebnisbericht, nicht normativ; liegt **nicht auf `main`**.
 - [Qupil 2 – Technischer Architekturentwurf „Aufgaben, Stunde, Verlauf“ (historisch, Stand 06.12.2026; nicht normativ, keine Implementierungsfreigabe)](themen/qupil-aufgaben-stunde-verlauf-architektur.md)
 
-> Der Architekturentwurf ist ein historisches Planungsdokument. Seine Empfehlungen zu hartem Sync-Umstieg, koordinierten Geräteupdates, Verzicht auf parallele alte Schüler-Apps/Neukopplung und einer globalen statt kartenbezogenen Einstellung „Aufgaben verwenden“ sind durch die Entscheidung vom 14.12.2026 überholt. Er bleibt zur Nachvollziehbarkeit erhalten und ist nicht zur Ausführung freigegeben. Die kartenbezogene Auslegung von D-36 ist als offene fachliche Frage zu behandeln; das Gesamtkonzept bleibt bis zu einer Bestätigung unverändert maßgeblich.
+> Der Architekturentwurf ist ein historisches Planungsdokument. Seine Empfehlungen zu hartem Sync-Umstieg, koordinierten Geräteupdates, Verzicht auf parallele alte Schüler-Apps/Neukopplung und einer globalen statt kartenbezogenen Einstellung „Aufgaben verwenden“ sind durch die Entscheidung vom 14.12.2026 überholt. Er bleibt zur Nachvollziehbarkeit erhalten und ist nicht zur Ausführung freigegeben. D-36 ist am 08.12.2026 kartenbezogen entschieden; die frühere globale Fassung ist überholt. Offen bleiben nur die Detailfragen O-14, O-16/O-16a und O-17.
 
 ### Prüfnachweis
 

@@ -218,24 +218,32 @@ Auftrag.
 - Vor der ersten Berührung echter Daten durch eine neue Schema-/Aufgabenversion
   müssen die passenden Sicherungs- und Migrationsprüfungen umgesetzt sein.
 
-## 6. Fachliche Quelle
+## 6. Fachliche Quelle und D-36
 
 Das fachliche Gesamtkonzept mit den Entscheidungen **D-01 bis D-36** ist
 maßgeblich und wird durch diese Leitlinie nicht stillschweigend geändert:
 
 `.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`
 
-Wirft der technische Weg B eine offene fachliche Frage auf, wird sie als offen
-benannt; es wird keine Entscheidung erfunden.
+**D-36 ist am 08.12.2026 kartenbezogen entschieden** und am 14.12.2026 in die
+maßgebliche Gesamtkonzeptdatei übernommen:
 
-### 5.4 Offene fachliche Frage zu D-36
+- „Aufgaben verwenden“ gilt je **Unterrichtskarte**, nicht global.
+- Die **Kopplung** mit der Schüler-App hat Vorrang.
+- Bei Karteneinstellung **Aus** und nicht gekoppeltem Schüler **ruht die
+  Aufgabenführung**: keine neue Aufgabenveröffentlichung, Übephase oder
+  Rückmeldungsrunde.
+- Vorhandene Aufgaben, Notizen und historische Informationen bleiben unverändert
+  erhalten; normale Unterrichtsnotizen bleiben uneingeschränkt möglich.
+- Es gibt keinen fünften Aufgabenstatus und keine gespeicherte Statusvormerkung.
 
-Das Gesamtkonzept D-36 beschreibt derzeit eine **allgemeine** Einstellung
-„Aufgaben verwenden“. Die technische Richtung vom 14.12.2026 ist eine
-**kartenbezogene** Einstellung (`lesson.tasks_enabled`). Diese Auslegung ist vor
-einer produktiven Umsetzung fachlich zu bestätigen. Bis dahin bleibt das
-Gesamtkonzept unverändert maßgeblich; die Leitlinie trifft dazu keine neue
-fachliche Entscheidung.
+Offen bleiben nur die im Gesamtkonzept genannten **Detailfragen** `O-14`
+(Verbinden/Trennen von Karten), `O-16`/`O-16a` (gemischte Gruppenanzeige) und
+`O-17` (Anfangswerte bei der Migration). Das sind keine offenen Grundsatzfragen
+zu D-36.
+
+Wirft der technische Weg B eine weitere offene fachliche Frage auf, wird sie als
+offen benannt; es wird keine Entscheidung erfunden.
 
 ## 7. Hinweis zur lokalen AGENTS.md
 

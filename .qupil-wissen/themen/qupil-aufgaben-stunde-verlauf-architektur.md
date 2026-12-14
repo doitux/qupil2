@@ -272,7 +272,7 @@ Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufga
 
 ---
 
-> **Überholt (14.12.2026):** Insbesondere „Format 2 mit koordiniertem Update“, „harte Sync-Sperre statt Quarantäne“ und „eine allgemeine Einstellung Aufgaben verwenden“ sind nicht mehr die aktuelle Richtung. Aktuell: Weg B additiv; die kartenbezogene Auslegung (`lesson.tasks_enabled`) ist technische Richtung, aber im Gesamtkonzept D-36 noch nicht angepasst und daher als fachliche Frage offen. Sicherheitsgrenzen S1–S5.
+> **Überholt (14.12.2026):** Insbesondere „Format 2 mit koordiniertem Update“, „harte Sync-Sperre statt Quarantäne“ und „eine allgemeine Einstellung Aufgaben verwenden“ sind nicht mehr die aktuelle Richtung. Aktuell: Weg B additiv; D-36 ist am 08.12.2026 kartenbezogen entschieden (Kopplung hat Vorrang), die frühere globale Fassung ist überholt. Sicherheitsgrenzen S1–S5.
 
 ## 5. Was vereinfacht oder verschoben wird
 
