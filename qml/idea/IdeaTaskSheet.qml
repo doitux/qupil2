@@ -257,7 +257,7 @@ Sheet {
                     id: pointRow
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    spacing: 6
+                    spacing: 2
                     AbstractButton {
                         Layout.alignment: Qt.AlignVCenter
                         implicitWidth: 34
@@ -287,6 +287,8 @@ Sheet {
                     IconButton {
                         Layout.alignment: Qt.AlignVCenter
                         focusPolicy: Qt.TabFocus
+                        size: 40
+                        quiet: true
                         iconName: pointItem.model.priv ? "lock" : "lockOpen"
                         filled: pointItem.model.priv
                         text: qsTrId("idea.point.private.name").arg(pointItem.model.text)
@@ -297,6 +299,8 @@ Sheet {
                     IconButton {
                         Layout.alignment: Qt.AlignVCenter
                         focusPolicy: Qt.TabFocus
+                        size: 40
+                        quiet: true
                         iconName: "trash"
                         text: qsTrId("idea.remove.name").arg(pointItem.model.text)
                         onClicked: sheet.removePoint(pointItem.index)
@@ -306,8 +310,8 @@ Sheet {
                         id: pointGrip
                         visible: pointsM.count > 1
                         Layout.alignment: Qt.AlignVCenter
-                        implicitWidth: 44
-                        implicitHeight: 44
+                        implicitWidth: 40
+                        implicitHeight: 40
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTrId("idea.point.reorder").arg(pointItem.model.text)
@@ -329,18 +333,14 @@ Sheet {
                             }
                         }
                         Rectangle {
-                            anchors.centerIn: parent
-                            width: 32
-                            height: 32
-                            radius: 16
+                            anchors.fill: parent
+                            radius: width / 2
                             color: Theme.text
                             opacity: pointItem.dragged ? 0.12 : pointGripHover.hovered ? 0.05 : 0
                         }
                         Rectangle {
-                            anchors.centerIn: parent
-                            width: 32
-                            height: 32
-                            radius: 16
+                            anchors.fill: parent
+                            radius: width / 2
                             color: "transparent"
                             border.width: pointGrip.activeFocus ? 2 : 0
                             border.color: Theme.accentText
@@ -359,7 +359,7 @@ Sheet {
     }
     RowLayout {
         Layout.fillWidth: true
-        spacing: 4
+        spacing: 2
         InputField {
             wrap: true
             placeholder: sheet.pendingPriv ? qsTrId("idea.point.add_private") : qsTrId("idea.point.add")
@@ -370,6 +370,8 @@ Sheet {
         IconButton {
             Layout.alignment: Qt.AlignVCenter
             focusPolicy: Qt.TabFocus
+            size: 40
+            quiet: true
             iconName: sheet.pendingPriv ? "lock" : "lockOpen"
             filled: sheet.pendingPriv
             text: qsTrId("idea.point.private")
@@ -380,6 +382,8 @@ Sheet {
         IconButton {
             Layout.alignment: Qt.AlignVCenter
             focusPolicy: Qt.TabFocus
+            size: 40
+            quiet: true
             iconName: "plus"
             enabled: sheet.pending.trim() !== ""
             opacity: enabled ? 1 : 0.4

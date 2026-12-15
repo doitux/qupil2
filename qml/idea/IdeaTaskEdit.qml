@@ -195,7 +195,7 @@ ColumnLayout {
         }
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 2
             InputField {
                 wrap: true
                 placeholder: task.pendingPriv ? qsTrId("idea.point.add_private") : qsTrId("idea.point.add")
@@ -206,6 +206,8 @@ ColumnLayout {
             IconButton {
                 focusPolicy: Qt.TabFocus
                 Layout.alignment: Qt.AlignVCenter
+                size: 40
+                quiet: true
                 iconName: task.pendingPriv ? "lock" : "lockOpen"
                 filled: task.pendingPriv
                 text: qsTrId("idea.point.private")
@@ -216,6 +218,8 @@ ColumnLayout {
             IconButton {
                 focusPolicy: Qt.TabFocus
                 Layout.alignment: Qt.AlignVCenter
+                size: 40
+                quiet: true
                 iconName: "plus"
                 enabled: task.pending.trim() !== ""
                 opacity: enabled ? 1 : 0.4
