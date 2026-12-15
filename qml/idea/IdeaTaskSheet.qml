@@ -257,7 +257,7 @@ Sheet {
                     id: pointRow
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    spacing: 4
+                    spacing: 6
                     AbstractButton {
                         Layout.alignment: Qt.AlignVCenter
                         implicitWidth: 34
@@ -306,7 +306,7 @@ Sheet {
                         id: pointGrip
                         visible: pointsM.count > 1
                         Layout.alignment: Qt.AlignVCenter
-                        implicitWidth: 36
+                        implicitWidth: 44
                         implicitHeight: 44
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button

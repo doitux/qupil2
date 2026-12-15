@@ -236,7 +236,7 @@ Card {
                 id: taskLine
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: 2
+                spacing: 10
 
                 IdeaTask {
                     Layout.fillWidth: true
@@ -256,7 +256,7 @@ Card {
                     Layout.alignment: Qt.AlignTop
                     Layout.topMargin: -8
                     Layout.bottomMargin: -8
-                    implicitWidth: 36
+                    implicitWidth: 44
                     implicitHeight: 44
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button

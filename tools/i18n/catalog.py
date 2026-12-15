@@ -2775,6 +2775,10 @@ E("idea.pupil.done", en="Done", de="Geschafft", fr="Réussi", es="Logrado")
 # Changing tasks in between and putting the history right (the trial)
 E("idea.task.edit", en="Change the task", de="Aufgabe ändern", fr="Modifier le devoir", es="Cambiar la tarea")
 E("idea.task.edit.name", en="Change: %1", de="Ändern: %1", fr="Modifier : %1", es="Cambiar: %1", c="Pencil at a task; %1 = its title")
+E("idea.task.fold.open", en="Unfold: %1", de="Aufklappen: %1", fr="Déplier : %1", es="Desplegar: %1",
+  c="Chevron at a task; %1 = its title")
+E("idea.task.fold.close", en="Fold: %1", de="Einklappen: %1", fr="Replier : %1", es="Plegar: %1",
+  c="Chevron at an open task; %1 = its title")
 E("idea.task.edit.hint", en="In between, without a lesson. What is new stands in the entry of the next lesson.",
   de="Zwischendurch, ohne Stunde. Was neu dazukommt, steht im Eintrag der nächsten Stunde.",
   fr="Entre deux cours. Ce qui est nouveau figure dans l’entrée du prochain cours.",

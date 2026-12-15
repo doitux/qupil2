@@ -4926,6 +4926,16 @@ Auteur : %2</translation>
         <extracomment>Pencil at a task; %1 = its title</extracomment>
         <translation>Modifier : %1</translation>
     </message>
+    <message id="idea.task.fold.open">
+        <source>Unfold: %1</source>
+        <extracomment>Chevron at a task; %1 = its title</extracomment>
+        <translation>Déplier : %1</translation>
+    </message>
+    <message id="idea.task.fold.close">
+        <source>Fold: %1</source>
+        <extracomment>Chevron at an open task; %1 = its title</extracomment>
+        <translation>Replier : %1</translation>
+    </message>
     <message id="idea.task.edit.hint">
         <source>In between, without a lesson. What is new stands in the entry of the next lesson.</source>
         <translation>Entre deux cours. Ce qui est nouveau figure dans l’entrée du prochain cours.</translation>
