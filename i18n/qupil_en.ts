@@ -5035,6 +5035,16 @@ Author: %2</translation>
         <extracomment>Pencil at a task; %1 = its title</extracomment>
         <translation>Change: %1</translation>
     </message>
+    <message id="idea.task.fold.open">
+        <source>Unfold: %1</source>
+        <extracomment>Chevron at a task; %1 = its title</extracomment>
+        <translation>Unfold: %1</translation>
+    </message>
+    <message id="idea.task.fold.close">
+        <source>Fold: %1</source>
+        <extracomment>Chevron at an open task; %1 = its title</extracomment>
+        <translation>Fold: %1</translation>
+    </message>
     <message id="idea.task.edit.hint">
         <source>In between, without a lesson. What is new stands in the entry of the next lesson.</source>
         <translation>In between, without a lesson. What is new stands in the entry of the next lesson.</translation>
