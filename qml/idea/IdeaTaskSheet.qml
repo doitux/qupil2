@@ -55,6 +55,14 @@ Sheet {
         pointsM.append({ pid: "", text: text, done: false, priv: pendingPriv, gone: false })
         pending = ""
     }
+    function movePoint(index, delta) {
+        let target = index + delta
+        while (target >= 0 && target < pointsM.count && pointsM.get(target).gone)
+            target += delta
+        if (target < 0 || target >= pointsM.count)
+            return
+        pointsM.move(index, target, 1)
+    }
     function draft() {
         addPoint()
         const points = []
@@ -138,6 +146,28 @@ Sheet {
                 iconName: "trash"
                 text: qsTrId("idea.remove.name").arg(pointRow.model.text)
                 onClicked: pointsM.setProperty(pointRow.index, "gone", true)
+            }
+            IconButton {
+                Layout.alignment: Qt.AlignVCenter
+                focusPolicy: Qt.TabFocus
+                size: 36
+                iconName: "arrowUp"
+                visible: pointsM.count > 1
+                enabled: pointRow.index > 0
+                opacity: enabled ? 1 : 0.35
+                text: qsTrId("idea.point.move_up").arg(pointRow.model.text)
+                onClicked: sheet.movePoint(pointRow.index, -1)
+            }
+            IconButton {
+                Layout.alignment: Qt.AlignVCenter
+                focusPolicy: Qt.TabFocus
+                size: 36
+                iconName: "arrowDown"
+                visible: pointsM.count > 1
+                enabled: pointRow.index < pointsM.count - 1
+                opacity: enabled ? 1 : 0.35
+                text: qsTrId("idea.point.move_down").arg(pointRow.model.text)
+                onClicked: sheet.movePoint(pointRow.index, 1)
             }
         }
     }

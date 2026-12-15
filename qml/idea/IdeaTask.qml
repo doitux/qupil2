@@ -22,9 +22,15 @@ ColumnLayout {
     readonly property bool foldable: points.length > 0
     //! A pencil at the right: change the task in between, without a lesson
     property bool editable: false
+    //! Up/down arrows for the teacher's priority order (the top task is the most important)
+    property bool reorderable: false
+    property bool canMoveUp: true
+    property bool canMoveDown: true
 
     signal toggled()
     signal edit()
+    signal moveUp()
+    signal moveDown()
 
     Layout.fillWidth: true
     spacing: 7
@@ -115,6 +121,30 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+            IconButton {
+                visible: block.reorderable
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: -8
+                Layout.bottomMargin: -8
+                size: 36
+                iconName: "arrowUp"
+                enabled: block.canMoveUp
+                opacity: enabled ? 1 : 0.35
+                text: qsTrId("idea.task.move_up").arg(block.title)
+                onClicked: block.moveUp()
+            }
+            IconButton {
+                visible: block.reorderable
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: -8
+                Layout.bottomMargin: -8
+                size: 36
+                iconName: "arrowDown"
+                enabled: block.canMoveDown
+                opacity: enabled ? 1 : 0.35
+                text: qsTrId("idea.task.move_down").arg(block.title)
+                onClicked: block.moveDown()
             }
             IconButton {
                 visible: block.editable

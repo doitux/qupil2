@@ -322,6 +322,8 @@ public:
     //! Creates (id empty) or updates a task and its points; returns the task id or empty
     Q_INVOKABLE QString savePracticeTask(const QString &studentId, const QString &membershipId,
                                          const QString &id, const QString &title, const QVariantList &points);
+    //! Moves one practice task one step up/down on its lesson card (order = priority)
+    Q_INVOKABLE bool movePracticeTask(const QString &membershipId, const QString &id, int delta);
     //! Removes one practice task with its points (tombstones)
     Q_INVOKABLE bool deletePracticeTask(const QString &id);
 

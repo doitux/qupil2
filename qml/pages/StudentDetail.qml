@@ -977,7 +977,6 @@ Item {
             PracticeTasksCard {
                 visible: App.testMode && detail.currentMembership !== ""
                 Layout.fillWidth: true
-                lessonName: detail.membership ? (detail.membership.name || detail.membership.label || "") : ""
                 tasks: detail.practiceTasks || []
                 onAddRequested: {
                     practiceBackend.membershipId = detail.currentMembership
@@ -987,6 +986,7 @@ Item {
                     practiceBackend.membershipId = detail.currentMembership
                     practiceTaskSheet.start(taskId)
                 }
+                onMoveRequested: (taskId, delta) => Data.movePracticeTask(detail.currentMembership, taskId, delta)
             }
             // Plans first: what is planned for the next lessons (not notes yet)
             Repeater {

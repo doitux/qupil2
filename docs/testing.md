@@ -12,6 +12,19 @@ Everything runs with invented sample data (the demo generator), never with real 
 
 Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`.
 
+On Linux, the metronome/UI tests can play on a private null sink instead of the real speakers:
+
+```bash
+tools/dev/with-test-audio-sink.sh   env QT_QPA_PLATFORM=offscreen ./qupil --ui-test <folder> --lang de \
+      --ui-test-size 390x844 --data-dir <folder>/data --ui-test-phase only:metronome
+```
+
+It uses PulseAudio/PipeWire (`pactl`): while the wrapped command runs, the temporary sink is
+the server default; existing streams are moved back to their previous sinks immediately,
+and the normal default is restored and the temporary sink removed afterwards. New streams
+started during the test also go to the null sink. Without a null sink it refuses to start,
+so a test cannot unexpectedly play on the physical output.
+
 ## The UI test (`--ui-test`)
 
 `qupil --ui-test <folder> [--ui-test-size 390x844] [--data-dir <folder>]` goes through

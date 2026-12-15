@@ -368,6 +368,82 @@ private slots:
         QVERIFY(data.student(productive.studentId).value(u"name"_s).toString().contains(u"Produktiv"_s));
     }
 
+
+    // Sorting: the teacher's list order is the priority order; moving keeps ids and states.
+    void practiceTaskOrderMovesAndPersists()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const ProductiveData productive = makeProductive(temp.path());
+        QVERIFY(productive.ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        auto data = std::make_unique<DataService>(app->store(), nullptr);
+
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] {
+            return app->testMode() && !app->busy() && app->database()->isOpen()
+                   && app->database()->schemaVersion() == 9 && data->practiceTasksAvailable();
+        }));
+        QString studentId, membershipId;
+        QVERIFY(findDemoStudent(*data, &studentId, &membershipId));
+        QVERIFY(data->practiceTasks(membershipId).isEmpty());
+
+        const QVariantList firstPoints {
+            QVariantMap { { u"text"_s, u"Erster Punkt"_s }, { u"done"_s, true } },
+            QVariantMap { { u"text"_s, u"Zweiter Punkt"_s }, { u"done"_s, false } },
+        };
+        const QString firstId = data->savePracticeTask(studentId, membershipId, QString(), u"Erste Aufgabe"_s, firstPoints);
+        QVERIFY(!firstId.isEmpty());
+        const QString secondId = data->savePracticeTask(studentId, membershipId, QString(), u"Wichtigste Aufgabe"_s,
+                                                        { QVariantMap { { u"text"_s, u"Wichtig"_s }, { u"done"_s, false } } });
+        QVERIFY(!secondId.isEmpty());
+        const QVariantList before = data->practiceTasks(membershipId);
+        QCOMPARE(before.size(), 2);
+        QCOMPARE(before.at(0).toMap().value(u"id"_s).toString(), firstId);   // new tasks start at the end
+        QCOMPARE(before.at(1).toMap().value(u"id"_s).toString(), secondId);
+        const QStringList firstPointIds {
+            before.at(0).toMap().value(u"points"_s).toList().at(0).toMap().value(u"id"_s).toString(),
+            before.at(0).toMap().value(u"points"_s).toList().at(1).toMap().value(u"id"_s).toString(),
+        };
+        QCOMPARE(before.at(0).toMap().value(u"points"_s).toList().at(0).toMap().value(u"done"_s).toBool(), true);
+
+        // What matters most is moved to the top; no id, text or check mark changes.
+        QVERIFY(data->movePracticeTask(membershipId, secondId, -1));
+        QVariantList after = data->practiceTasks(membershipId);
+        QCOMPARE(after.size(), 2);
+        QCOMPARE(after.at(0).toMap().value(u"id"_s).toString(), secondId);
+        QCOMPARE(after.at(1).toMap().value(u"id"_s).toString(), firstId);
+        const QVariantList preservedPoints = after.at(1).toMap().value(u"points"_s).toList();
+        QCOMPARE(preservedPoints.size(), 2);
+        QCOMPARE(preservedPoints.at(0).toMap().value(u"id"_s).toString(), firstPointIds.at(0));
+        QCOMPARE(preservedPoints.at(1).toMap().value(u"id"_s).toString(), firstPointIds.at(1));
+        QCOMPARE(preservedPoints.at(0).toMap().value(u"done"_s).toBool(), true);
+
+        // The top cannot move further up; the other one moves down by one step.
+        QVERIFY(!data->movePracticeTask(membershipId, secondId, -1));
+        QVERIFY(data->movePracticeTask(membershipId, secondId, 1));
+        after = data->practiceTasks(membershipId);
+        QCOMPARE(after.at(0).toMap().value(u"id"_s).toString(), firstId);
+        QCOMPARE(after.at(1).toMap().value(u"id"_s).toString(), secondId);
+        QVERIFY(data->movePracticeTask(membershipId, secondId, -1));
+        QCOMPARE(data->practiceTasks(membershipId).at(0).toMap().value(u"id"_s).toString(), secondId);
+
+        // Order survives leaving and re-entering test mode.
+        app->setTestMode(false);
+        app->setTestMode(true);
+        QVERIFY(app->testMode());
+        QVERIFY(!app->busy());
+        const QVariantList reopened = data->practiceTasks(membershipId);
+        QCOMPARE(reopened.size(), 2);
+        QCOMPARE(reopened.at(0).toMap().value(u"id"_s).toString(), secondId);
+        QCOMPARE(reopened.at(1).toMap().value(u"id"_s).toString(), firstId);
+        QCOMPARE(reopened.at(1).toMap().value(u"points"_s).toList().at(0).toMap().value(u"id"_s).toString(),
+                 firstPointIds.at(0));
+        QCOMPARE(reopened.at(1).toMap().value(u"points"_s).toList().at(1).toMap().value(u"id"_s).toString(),
+                 firstPointIds.at(1));
+    }
+
     // Incompatible schema-9 file without the additive task tables is rejected, not replaced.
     void incompatibleTestDatabaseIsRejected()
     {
