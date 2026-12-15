@@ -3,7 +3,8 @@
 //
 // The lesson card's tasks in test mode: additive practice tasks stored in the isolated
 // test-mode database (practice_task / task_point). A tap unfolds the points; the pencil
-// opens the editor; "Neue Aufgabe" creates one on this lesson card.
+// opens the editor; "Neue Aufgabe" creates one on this lesson card. The grip on the
+// right moves a task: the list order is the priority, the most important task is on top.
 
 import QtQuick
 import QtQuick.Controls
@@ -29,6 +30,130 @@ Card {
         else
             next[taskId] = true
         opened = next
+    }
+
+    // ---------------------------------------------------------------- drag to reorder
+    // Same interaction as the programme list of an event: grab the handle on the
+    // right, the lifted task follows, the others make room. Arrow keys and the
+    // accessibility increase/decrease actions move the focused task as well.
+    property int dragIndex: -1
+    property int dropIndex: -1
+    property real dragOffset: 0
+    property real dragStartY: 0
+    property real dragStartContentY: 0
+    property real dragPointerY: 0
+    property real dragHeight: 0
+    property Item dragFlick: null
+
+    function findFlick() {
+        for (let p = card.parent; p; p = p.parent)
+            if (p.interactive !== undefined && p.contentY !== undefined && p.contentHeight !== undefined)
+                return p
+        return null
+    }
+    function startDrag(index, sceneY) {
+        if (dragIndex >= 0 || tasks.length < 2)
+            return
+        const row = taskRows.itemAt(index)
+        if (!row)
+            return
+        dragFlick = findFlick()
+        if (dragFlick)
+            dragFlick.interactive = false
+        dragHeight = row.height
+        dragStartY = dragPointerY = sceneY
+        dragStartContentY = dragFlick ? dragFlick.contentY : 0
+        dragOffset = 0
+        dropIndex = index
+        dragIndex = index
+    }
+    function dragTo(sceneY) {
+        if (dragIndex < 0)
+            return
+        dragPointerY = sceneY
+        updateDrag()
+    }
+    function updateDrag() {
+        const row = taskRows.itemAt(dragIndex)
+        if (!row)
+            return
+        const scrollDelta = dragFlick ? dragFlick.contentY - dragStartContentY : 0
+        const offset = dragPointerY - dragStartY + scrollDelta
+        dragOffset = Math.max(-row.y, Math.min(card.height - row.y - row.height, offset))
+        const top = row.y + dragOffset
+        const bottom = top + row.height
+        let place = 0
+        for (let i = 0; i < tasks.length; ++i) {
+            const other = taskRows.itemAt(i)
+            if (i === dragIndex || !other)
+                continue
+            const middle = other.y + other.height / 2
+            if (i < dragIndex ? top >= middle : bottom > middle)
+                ++place
+        }
+        dropIndex = place
+    }
+    function shiftFor(index) {
+        if (dragIndex < 0 || index === dragIndex)
+            return 0
+        if (index > dragIndex && index <= dropIndex)
+            return -dragHeight
+        if (index < dragIndex && index >= dropIndex)
+            return dragHeight
+        return 0
+    }
+    function moveTaskBy(index, delta) {
+        const task = tasks[index]
+        const to = index + delta
+        if (!task || to < 0 || to >= tasks.length)
+            return
+        moveRequested(task.id, delta)
+    }
+    function resetDrag() {
+        if (dragFlick)
+            dragFlick.interactive = true
+        dragFlick = null
+        dragIndex = -1
+        dropIndex = -1
+        dragOffset = 0
+    }
+    function dropDrag() {
+        if (dragIndex < 0)
+            return
+        const from = dragIndex
+        const to = dropIndex
+        const task = tasks[from]
+        const taskId = task ? task.id : ""
+        resetDrag()
+        if (taskId !== "" && to >= 0 && to < tasks.length && from !== to)
+            moveRequested(taskId, to - from)
+    }
+    onTasksChanged: resetDrag()
+
+    Timer {
+        // Scrolls the page along near its top or bottom edge while dragging
+        interval: 16
+        repeat: true
+        running: card.dragIndex >= 0 && card.dragFlick !== null
+        onTriggered: {
+            const f = card.dragFlick
+            if (!f)
+                return
+            const top = f.mapToItem(null, 0, 0).y
+            const edge = 56
+            let step = 0
+            if (card.dragPointerY < top + edge)
+                step = -Math.ceil((top + edge - card.dragPointerY) / 6)
+            else if (card.dragPointerY > top + f.height - edge)
+                step = Math.ceil((card.dragPointerY - (top + f.height - edge)) / 6)
+            if (step === 0)
+                return
+            const y = Math.max(0, Math.min(f.contentHeight - f.height, f.contentY + step))
+            if (y !== f.contentY) {
+                f.contentY = y
+                card.updateDrag()
+            }
+        }
     }
 
     spacing: 8
@@ -68,24 +193,114 @@ Card {
     }
 
     Repeater {
+        id: taskRows
         model: card.tasks || []
-        delegate: IdeaTask {
+        delegate: Item {
+            id: taskItem
             required property var modelData
             required property int index
+            readonly property bool dragged: card.dragIndex === index
             readonly property int openPoints: (modelData.points || []).filter(p => !p.done).length
             Layout.fillWidth: true
-            title: modelData.title
-            status: openPoints > 0 ? qsTrId("idea.points_open", openPoints) : ""
-            points: modelData.points || []
-            open: card.opened[modelData.id] === true
-            editable: true
-            reorderable: card.tasks.length > 1
-            canMoveUp: index > 0
-            canMoveDown: index < card.tasks.length - 1
-            onToggled: card.toggle(modelData.id)
-            onEdit: card.editRequested(modelData.id)
-            onMoveUp: card.moveRequested(modelData.id, -1)
-            onMoveDown: card.moveRequested(modelData.id, 1)
+            implicitHeight: taskLine.implicitHeight
+            z: dragged ? 10 : 0
+            scale: dragged ? 1.02 : 1
+            Behavior on scale { NumberAnimation { duration: 120 } }
+            transform: Translate {
+                y: taskItem.dragged ? card.dragOffset : card.shiftFor(taskItem.index)
+                Behavior on y {
+                    enabled: !taskItem.dragged
+                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                }
+            }
+
+            // Lifted card while dragging
+            Rectangle {
+                visible: taskItem.dragged
+                anchors.fill: parent
+                anchors.margins: -5
+                radius: Theme.radiusSmall
+                color: Theme.dark ? Theme.surfaceAlt : Theme.surface
+                border.width: 1
+                border.color: Theme.border
+                z: -1
+            }
+
+            PointHandler {
+                id: taskTracker
+                onPointChanged: if (active && taskItem.dragged) card.dragTo(point.scenePosition.y)
+                onActiveChanged: if (!active && taskItem.dragged) card.dropDrag()
+            }
+
+            RowLayout {
+                id: taskLine
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: 2
+
+                IdeaTask {
+                    Layout.fillWidth: true
+                    title: taskItem.modelData.title
+                    status: taskItem.openPoints > 0 ? qsTrId("idea.points_open", taskItem.openPoints) : ""
+                    points: taskItem.modelData.points || []
+                    open: card.opened[taskItem.modelData.id] === true
+                    editable: true
+                    onToggled: card.toggle(taskItem.modelData.id)
+                    onEdit: card.editRequested(taskItem.modelData.id)
+                }
+
+                // Handle: drags at once (mouse and finger); arrow keys move it too
+                Item {
+                    id: grip
+                    visible: card.tasks.length > 1
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: -8
+                    Layout.bottomMargin: -8
+                    implicitWidth: 36
+                    implicitHeight: 44
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTrId("idea.task.reorder").arg(taskItem.modelData.title)
+                    Accessible.onIncreaseAction: card.moveTaskBy(taskItem.index, 1)
+                    Accessible.onDecreaseAction: card.moveTaskBy(taskItem.index, -1)
+                    Keys.onUpPressed: card.moveTaskBy(taskItem.index, -1)
+                    Keys.onDownPressed: card.moveTaskBy(taskItem.index, 1)
+                    HoverHandler { cursorShape: taskItem.dragged ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                    Tip { text: qsTrId("idea.task.reorder").arg(taskItem.modelData.title) }
+                    TapHandler {
+                        onPressedChanged: {
+                            if (pressed)
+                                card.startDrag(taskItem.index, point.scenePosition.y)
+                            else if (taskItem.dragged && !taskTracker.active)
+                                card.dropDrag()
+                        }
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 32
+                        height: 32
+                        radius: 8
+                        color: Theme.text
+                        opacity: taskItem.dragged ? 0.1 : 0
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 32
+                        height: 32
+                        radius: 8
+                        color: "transparent"
+                        border.width: grip.activeFocus ? 2 : 0
+                        border.color: Theme.accentText
+                    }
+                    Icon {
+                        anchors.centerIn: parent
+                        width: 20
+                        height: 20
+                        name: "grip"
+                        color: taskItem.dragged ? Theme.accentText : Theme.icon
+                    }
+                }
+            }
         }
     }
 

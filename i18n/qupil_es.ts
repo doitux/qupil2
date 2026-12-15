@@ -4712,25 +4712,15 @@ Autor: %2</translation>
             <numerusform>%n puntos abiertos</numerusform>
         </translation>
     </message>
-    <message id="idea.task.move_up">
-        <source>Move up: %1</source>
-        <extracomment>Arrow at a task; %1 = its title</extracomment>
-        <translation>Subir: %1</translation>
+    <message id="idea.task.reorder">
+        <source>Move task (drag, or arrow keys): %1</source>
+        <extracomment>Grip at a task; %1 = its title</extracomment>
+        <translation>Mover tarea (arrastrar o teclas de flecha): %1</translation>
     </message>
-    <message id="idea.task.move_down">
-        <source>Move down: %1</source>
-        <extracomment>Arrow at a task; %1 = its title</extracomment>
-        <translation>Bajar: %1</translation>
-    </message>
-    <message id="idea.point.move_up">
-        <source>Move up: %1</source>
-        <extracomment>Arrow at a point; %1 = its text</extracomment>
-        <translation>Subir: %1</translation>
-    </message>
-    <message id="idea.point.move_down">
-        <source>Move down: %1</source>
-        <extracomment>Arrow at a point; %1 = its text</extracomment>
-        <translation>Bajar: %1</translation>
+    <message id="idea.point.reorder">
+        <source>Move point (drag, or arrow keys): %1</source>
+        <extracomment>Grip at a point; %1 = its text</extracomment>
+        <translation>Mover punto (arrastrar o teclas de flecha): %1</translation>
     </message>
     <message id="idea.points_new" numerus="yes">
         <source>%n new point(s)</source>

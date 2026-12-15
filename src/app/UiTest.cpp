@@ -2590,6 +2590,15 @@ void UiTest::addCases()
                               return false;
                           } };
         };
+        const auto dragGripTo = [this](const QString &gripName, const QString &target) {
+            const auto centerOf = [this](const QString &pattern) -> QPointF {
+                Node n;
+                return find(pattern, &n) && !n.rect.isEmpty() ? n.rect.center() : QPointF();
+            };
+            const QString grip = u"^"_s + QRegularExpression::escape(gripName) + u"$"_s;
+            return fingerDrag([centerOf, grip] { return centerOf(grip); },
+                              [centerOf, target] { return centerOf(target); }, 500);
+        };
         Case &c = add(u"practice-tasks"_s,
                       u"test mode: create and edit a task with points, leave and re-enter, reset the sample data"_s);
         c.steps << tab(u"Mehr"_s) << tap(u"^Einstellungen$"_s) << tap(u"^Über Qupil"_s) << gone(u"^Darstellung$"_s);
@@ -2709,7 +2718,9 @@ void UiTest::addCases()
                 << key(Qt::Key_Return, u"add the first priority point"_s) << see(u"^Erledigt: Wichtig$"_s)
                 << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Weniger wichtig"_s)
                 << key(Qt::Key_Return, u"add the second priority point"_s) << see(u"^Erledigt: Weniger wichtig$"_s)
-                << tap(u"^Nach oben: Weniger wichtig$"_s, u"move the point up"_s)
+                << dragGripTo(u"Punkt verschieben (ziehen oder Pfeiltasten): Weniger wichtig"_s,
+                              u"^Erledigt: Wichtig$"_s)
+                << fingerDone() << wait(250)
                 << snap(u"practice-points-order"_s)
                 << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
                 << see(u"^UI-Test Priorität$"_s)
@@ -2724,7 +2735,9 @@ void UiTest::addCases()
                               && points.at(0).toMap().value(u"text"_s).toString() == u"Weniger wichtig"_s
                               && points.at(1).toMap().value(u"text"_s).toString() == u"Wichtig"_s;
                    })
-                << tap(u"^Nach oben: UI-Test Priorität$"_s, u"put the important task on top"_s)
+                << dragGripTo(u"Aufgabe verschieben (ziehen oder Pfeiltasten): UI-Test Priorität"_s,
+                              u"^UI-Test Tonleiter neu$"_s)
+                << fingerDone() << wait(250)
                 << check(u"the important task is first in the data"_s, [this, membership, taskId, pointIds] {
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        if (tasks.size() != 2 || tasks.at(0).toMap().value(u"title"_s).toString() != u"UI-Test Priorität"_s)
@@ -2742,13 +2755,17 @@ void UiTest::addCases()
                               && !top.rect.isEmpty() && !below.rect.isEmpty() && top.rect.top() < below.rect.top();
                    })
                 << snap(u"practice-priority"_s)
-                << tap(u"^Nach unten: UI-Test Priorität$"_s, u"move the priority task down again"_s)
+                << dragGripTo(u"Aufgabe verschieben (ziehen oder Pfeiltasten): UI-Test Priorität"_s,
+                              u"^Tonleiter G-Dur$"_s)
+                << fingerDone() << wait(250)
                 << check(u"the list order changes back"_s, [this, membership, taskId] {
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return tasks.size() == 2 && tasks.at(0).toMap().value(u"id"_s).toString() == *taskId
                               && tasks.at(1).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;
                    })
-                << tap(u"^Nach oben: UI-Test Priorität$"_s, u"put the important task on top for the reset"_s)
+                << dragGripTo(u"Aufgabe verschieben (ziehen oder Pfeiltasten): UI-Test Priorität"_s,
+                              u"^UI-Test Tonleiter neu$"_s)
+                << fingerDone() << wait(250)
                 << check(u"priority order is saved before the reset"_s, [this, membership] {
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return tasks.size() == 2 && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;

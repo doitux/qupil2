@@ -19,7 +19,10 @@ tests and workflow (`docs/student-app.md`).
 Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`. In a fresh
 Linux environment with Qt 6.4 packages, `tools/dev/check-all.sh` runs the rules, the build
 and the tests without the UI in one go (`tools/dev/README.md`); full UI runs need Qt 6.8,
-because Qt 6.4's software renderer crashes in some of them.
+because Qt 6.4's software renderer crashes in some of them. On Linux with a running
+PulseAudio/PipeWire server, `ui_test_phone`/`ui_test_wide` start Qupil through
+`tools/dev/with-test-audio-sink.sh`, so the metronome/UI-test audio stays off the physical
+speakers. Without a running audio server (CI), Qupil runs directly.
 
 On Linux, the metronome/UI tests can play on a private null sink instead of the real speakers:
 
