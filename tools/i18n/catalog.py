@@ -2727,6 +2727,25 @@ E("idea.practised", en="practised", de="geübt", fr="travaillé", es="practicado
   c="Before the small bars of the last weeks (how much was practised)")
 E("idea.points_open", src="%n point(s) open", en=["%n point open", "%n points open"], de=["%n Punkt offen", "%n Punkte offen"],
   fr=["%n point ouvert", "%n points ouverts"], es=["%n punto abierto", "%n puntos abiertos"])
+E("practice.lesson.complete", en="Finish lesson", de="Stunde abschließen",
+  fr="Terminer le cours", es="Finalizar la clase")
+E("practice.lesson.complete.confirm",
+  en="The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.",
+  de="Der aktuelle Stand der Aufgaben und Punkte wird im Unterrichtsverlauf festgehalten. Spätere Änderungen ändern diesen Eintrag nicht.",
+  fr="L’état actuel des devoirs et des points est conservé dans l’historique des cours. Les modifications ultérieures ne changent pas cette entrée.",
+  es="El estado actual de las tareas y puntos se guarda en el historial de clases. Los cambios posteriores no modifican esta entrada.")
+E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
+  fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
+E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",
+  fr="Cours terminé", es="Clase finalizada", c="Short confirmation after finishing a lesson")
+E("practice.history.heading", en="Lesson history", de="Unterrichtsverlauf",
+  fr="Historique des cours", es="Historial de clases")
+E("practice.history.empty", en="No finished lessons yet", de="Noch keine abgeschlossenen Stunden",
+  fr="Aucun cours terminé pour l’instant", es="Todavía no hay clases finalizadas")
+E("practice.history.entry", en="Lesson of %1", de="Stunde vom %1", fr="Cours du %1", es="Clase del %1",
+  c="Expandable entry of the lesson history; %1 = its date")
+E("practice.history.no_tasks", en="No tasks in this lesson", de="Keine Aufgaben in dieser Stunde",
+  fr="Aucun devoir dans ce cours", es="Ninguna tarea en esta clase")
 E("idea.task.reorder", en="Move task (drag, or arrow keys): %1",
   de="Aufgabe verschieben (ziehen oder Pfeiltasten): %1",
   fr="Déplacer le devoir (glisser ou touches fléchées) : %1",

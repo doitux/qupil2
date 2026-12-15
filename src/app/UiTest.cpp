@@ -1345,8 +1345,11 @@ void UiTest::addRestartPhase()
     addIfTask(see(u"^Neustart-Aufgabe$"_s));
     addIfTask(tap(u"^Neustart-Aufgabe$"_s, u"unfold the saved task"_s));
     addIfTask(see(u"^Nach Neustart$"_s));
+    addIfTask(see(u"^Stunde heute abgeschlossen$"_s));
+    addIfTask(see(u"^Unterrichtsverlauf$"_s));
+    addIfTask(see(u"^Stunde vom "_s));
     addIfTask(snap(u"restart-practice-task"_s));
-    c.steps << check(u"the task and its point survived the real restart (where the first run created them)"_s,
+    c.steps << check(u"the task, its point and the finished lesson survived the real restart (where the first run created them)"_s,
                      [this, hasRestartTask] {
                          if (!*hasRestartTask)
                              return true;   // a platform run that split the cases did not run practice-tasks
@@ -1357,13 +1360,25 @@ void UiTest::addRestartPhase()
                              for (const QVariant &m : m_data->student(s.value(u"id"_s).toString()).value(u"memberships"_s).toList()) {
                                  if (!m.toMap().value(u"active"_s).toBool())
                                      continue;
-                                 const QVariantList tasks = m_data->practiceTasks(m.toMap().value(u"id"_s).toString());
+                                 const QString mid = m.toMap().value(u"id"_s).toString();
+                                 const QVariantList tasks = m_data->practiceTasks(mid);
                                  if (tasks.size() != 1)
                                      continue;
                                  const QVariantMap t = tasks.first().toMap();
                                  const QVariantList ps = t.value(u"points"_s).toList();
-                                 if (t.value(u"title"_s).toString() == u"Neustart-Aufgabe"_s && ps.size() == 1
-                                     && ps.first().toMap().value(u"text"_s).toString() == u"Nach Neustart"_s)
+                                 const QVariantList lessons = m_data->practiceLessons(mid);
+                                 if (t.value(u"title"_s).toString() != u"Neustart-Aufgabe"_s || ps.size() != 1
+                                     || ps.first().toMap().value(u"text"_s).toString() != u"Nach Neustart"_s
+                                     || lessons.size() != 1)
+                                     continue;
+                                 const QVariantList snapTasks = lessons.first().toMap().value(u"tasks"_s).toList();
+                                 if (snapTasks.size() != 1)
+                                     continue;
+                                 const QVariantMap snapTask = snapTasks.first().toMap();
+                                 const QVariantList snapPoints = snapTask.value(u"points"_s).toList();
+                                 if (snapTask.value(u"title"_s).toString() == u"Neustart-Aufgabe"_s
+                                     && snapPoints.size() == 1
+                                     && snapPoints.first().toMap().value(u"text"_s).toString() == u"Nach Neustart"_s)
                                      return true;
                              }
                          }
@@ -1407,9 +1422,10 @@ void UiTest::addRestartPhase()
                    return m_app->testMode() && !m_app->busy() && m_app->testModeError().isEmpty()
                           && m_app->databasePath().endsWith(u"/testmode/qupil.db"_s);
                }, 30000)
-            << check(u"no old sample task left"_s, [this] {
+            << check(u"no old sample task or lesson history left"_s, [this] {
                    return m_app->store()->select(u"practice_task"_s).isEmpty()
-                          && m_app->store()->select(u"task_point"_s).isEmpty();
+                          && m_app->store()->select(u"task_point"_s).isEmpty()
+                          && m_app->store()->select(u"practice_lesson"_s).isEmpty();
                })
             << check(u"overview shown after the reset"_s,
                      [this] { return windowProperty("currentPage").toInt() == 0; })
@@ -2783,6 +2799,50 @@ void UiTest::addCases()
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return tasks.size() == 2 && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;
                    })
+                // Finish the lesson: cancel keeps everything; confirming documents the current state.
+                << tap(u"^Stunde abschließen$"_s, u"open the finish lesson dialog"_s)
+                << see(u"^Abbrechen$"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Abbrechen$"_s)
+                << check(u"cancelling the finish dialog created no lesson"_s, [this, membership] {
+                       return m_data->practiceLessons(*membership).isEmpty();
+                   })
+                << see(u"^Noch keine abgeschlossenen Stunden$"_s)
+                << snap(u"practice-history-empty"_s)
+                << tap(u"^Stunde abschließen$"_s, u"open the finish lesson dialog again"_s)
+                << tap(u"button:^Stunde abschließen$"_s, u"confirm finishing the lesson"_s)
+                << see(u"^Stunde heute abgeschlossen$"_s)
+                << gone(u"^Stunde abschließen$"_s)
+                << see(u"^Unterrichtsverlauf$"_s) << see(u"^Stunde vom "_s)
+                << snap(u"practice-history-collapsed"_s)
+                << check(u"finished lesson stores the current task and point snapshot"_s, [this, membership] {
+                       const QVariantList lessons = m_data->practiceLessons(*membership);
+                       if (lessons.size() != 1)
+                           return false;
+                       const QVariantMap entry = lessons.first().toMap();
+                       const QVariantList tasks = entry.value(u"tasks"_s).toList();
+                       if (entry.value(u"date"_s).toString() != m_data->today() || tasks.size() != 2)
+                           return false;
+                       const QVariantMap first = tasks.at(0).toMap();
+                       const QVariantMap second = tasks.at(1).toMap();
+                       const QVariantList p1 = first.value(u"points"_s).toList();
+                       const QVariantList p2 = second.value(u"points"_s).toList();
+                       return first.value(u"title"_s).toString() == u"UI-Test Priorität"_s
+                              && p1.size() == 2
+                              && p1.at(0).toMap().value(u"text"_s).toString() == u"Weniger wichtig"_s
+                              && p1.at(1).toMap().value(u"text"_s).toString() == u"Wichtig"_s
+                              && second.value(u"title"_s).toString() == u"UI-Test Tonleiter neu"_s
+                              && p2.size() == 3
+                              && !p2.at(0).toMap().value(u"done"_s).toBool()
+                              && p2.at(1).toMap().value(u"done"_s).toBool()
+                              && !p2.at(2).toMap().value(u"done"_s).toBool();
+                   })
+                << tap(u"^Stunde vom "_s, u"unfold the lesson history entry"_s)
+                << see(u"^Weniger wichtig$"_s) << see(u"^Wichtig$"_s)
+                << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << snap(u"practice-history-open"_s)
+                << check(u"finishing the same day again is not offered"_s, [this] {
+                       return !find(u"^Stunde abschließen$"_s);
+                   })
                 // Reset: cancelling keeps everything.
                 << tap(u"^Testdaten zurücksetzen$"_s, u"open the reset confirmation"_s)
                 << see(u"^Abbrechen$"_s)
@@ -2793,7 +2853,8 @@ void UiTest::addCases()
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return m_app->testMode() && tasks.size() == 2
                               && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s
-                              && tasks.at(1).toMap().value(u"id"_s).toString() == *taskId;
+                              && tasks.at(1).toMap().value(u"id"_s).toString() == *taskId
+                              && m_data->practiceLessons(*membership).size() == 1;
                    })
                 // Confirming resets only the sample data; test mode stays on and the view refreshes.
                 << tap(u"^Testdaten zurücksetzen$"_s, u"open the reset confirmation again"_s)
@@ -2802,9 +2863,10 @@ void UiTest::addCases()
                        return m_app->testMode() && !m_app->busy()
                               && m_app->databasePath().endsWith(u"/testmode/qupil.db"_s);
                    }, 30000)
-                << check(u"all sample tasks were removed"_s, [this] {
+                << check(u"all sample tasks and lesson history were removed"_s, [this] {
                        return m_app->store()->select(u"practice_task"_s).isEmpty()
-                              && m_app->store()->select(u"task_point"_s).isEmpty();
+                              && m_app->store()->select(u"task_point"_s).isEmpty()
+                              && m_app->store()->select(u"practice_lesson"_s).isEmpty();
                    })
                 << check(u"back on the overview after the reset"_s,
                          [this] { return windowProperty("currentPage").toInt() == 0; })
@@ -2814,6 +2876,7 @@ void UiTest::addCases()
                    })
                 << openStudent(u"Lena Muster"_s)
                 << see(u"^Aufgaben$"_s) << see(u"^Noch keine Aufgaben$"_s)
+                << see(u"^Noch keine abgeschlossenen Stunden$"_s)
                 << gone(u"^UI-Test Tonleiter neu$"_s) << gone(u"^UI-Test Priorität$"_s)
                 << snap(u"practice-after-reset"_s)
                 // One more task for the real restart check in the restart phase.
@@ -2827,6 +2890,19 @@ void UiTest::addCases()
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return tasks.size() == 1
                               && tasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
+                   })
+                // Finish this lesson too, so the restart phase can check the history survives.
+                << tap(u"^Stunde abschließen$"_s, u"finish the restart lesson"_s)
+                << see(u"^Abbrechen$"_s)
+                << tap(u"button:^Stunde abschließen$"_s, u"confirm finishing the restart lesson"_s)
+                << see(u"^Stunde heute abgeschlossen$"_s)
+                << check(u"lesson history for the restart is saved"_s, [this, membership] {
+                       const QVariantList lessons = m_data->practiceLessons(*membership);
+                       if (lessons.size() != 1)
+                           return false;
+                       const QVariantList snapTasks = lessons.first().toMap().value(u"tasks"_s).toList();
+                       return snapTasks.size() == 1
+                              && snapTasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
                    });
     }
     // A plan for the next lesson, from the student page

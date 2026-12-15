@@ -47,8 +47,8 @@ namespace Schema {
 //! 6: membership.shared_key (single lessons of a student kept together: same notes, plans, pieces)
 //! 7: reminder.lesson_id (mode 3: a reminder for one lesson)
 //! 8: task and coupling (the practice book: tasks for coupled students, their coupling)
-//! 9: additive task model (practice_task, task_point) — only the isolated test-mode
-//!        database opens at 9; productive databases stay at 8.
+//! 9: additive task model and lesson history (practice_task, task_point, practice_lesson) —
+//!        only the isolated test-mode database opens at 9; productive databases stay at 8.
 constexpr int Version = 8;
 
 //! Entities added after the first version of the sync: an older device kept their changes

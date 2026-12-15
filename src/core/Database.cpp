@@ -95,7 +95,8 @@ bool verifyV9Columns(const QSqlDatabase &db, QString *error)
 
 bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
 {
-    for (const QString &name : { QStringLiteral("practice_task"), QStringLiteral("task_point") }) {
+    for (const QString &name : { QStringLiteral("practice_task"), QStringLiteral("task_point"),
+                                 QStringLiteral("practice_lesson") }) {
         const Qupil::EntityDef *def = Qupil::Schema::entity(name, 9);
         if (!def) {
             if (error)
@@ -278,7 +279,7 @@ bool Database::open(const QString &path, QString *error)
 bool Database::openTestModeDatabase(const QString &path, QString *error)
 {
     // The sample database is isolated (testmode/qupil.db) and may carry the additive
-    // schema-9 task tables. Production data never comes through here.
+    // schema-9 task and history tables. Production data never comes through here.
     if (QFileInfo::exists(path) && QFileInfo(path).size() == 0) {
         if (error)
             *error = QStringLiteral("The sample database is empty or damaged.");

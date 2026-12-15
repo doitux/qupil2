@@ -4712,6 +4712,40 @@ Auteur : %2</translation>
             <numerusform>%n points ouverts</numerusform>
         </translation>
     </message>
+    <message id="practice.lesson.complete">
+        <source>Finish lesson</source>
+        <translation>Terminer le cours</translation>
+    </message>
+    <message id="practice.lesson.complete.confirm">
+        <source>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</source>
+        <translation>L’état actuel des devoirs et des points est conservé dans l’historique des cours. Les modifications ultérieures ne changent pas cette entrée.</translation>
+    </message>
+    <message id="practice.lesson.completed">
+        <source>Lesson finished today</source>
+        <translation>Cours terminé aujourd’hui</translation>
+    </message>
+    <message id="practice.lesson.finished">
+        <source>Lesson finished</source>
+        <extracomment>Short confirmation after finishing a lesson</extracomment>
+        <translation>Cours terminé</translation>
+    </message>
+    <message id="practice.history.heading">
+        <source>Lesson history</source>
+        <translation>Historique des cours</translation>
+    </message>
+    <message id="practice.history.empty">
+        <source>No finished lessons yet</source>
+        <translation>Aucun cours terminé pour l’instant</translation>
+    </message>
+    <message id="practice.history.entry">
+        <source>Lesson of %1</source>
+        <extracomment>Expandable entry of the lesson history; %1 = its date</extracomment>
+        <translation>Cours du %1</translation>
+    </message>
+    <message id="practice.history.no_tasks">
+        <source>No tasks in this lesson</source>
+        <translation>Aucun devoir dans ce cours</translation>
+    </message>
     <message id="idea.task.reorder">
         <source>Move task (drag, or arrow keys): %1</source>
         <extracomment>Grip at a task; %1 = its title</extracomment>

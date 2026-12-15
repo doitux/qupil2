@@ -4712,6 +4712,40 @@ Author: %2</translation>
             <numerusform>%n points open</numerusform>
         </translation>
     </message>
+    <message id="practice.lesson.complete">
+        <source>Finish lesson</source>
+        <translation>Finish lesson</translation>
+    </message>
+    <message id="practice.lesson.complete.confirm">
+        <source>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</source>
+        <translation>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</translation>
+    </message>
+    <message id="practice.lesson.completed">
+        <source>Lesson finished today</source>
+        <translation>Lesson finished today</translation>
+    </message>
+    <message id="practice.lesson.finished">
+        <source>Lesson finished</source>
+        <extracomment>Short confirmation after finishing a lesson</extracomment>
+        <translation>Lesson finished</translation>
+    </message>
+    <message id="practice.history.heading">
+        <source>Lesson history</source>
+        <translation>Lesson history</translation>
+    </message>
+    <message id="practice.history.empty">
+        <source>No finished lessons yet</source>
+        <translation>No finished lessons yet</translation>
+    </message>
+    <message id="practice.history.entry">
+        <source>Lesson of %1</source>
+        <extracomment>Expandable entry of the lesson history; %1 = its date</extracomment>
+        <translation>Lesson of %1</translation>
+    </message>
+    <message id="practice.history.no_tasks">
+        <source>No tasks in this lesson</source>
+        <translation>No tasks in this lesson</translation>
+    </message>
     <message id="idea.task.reorder">
         <source>Move task (drag, or arrow keys): %1</source>
         <extracomment>Grip at a task; %1 = its title</extracomment>
