@@ -119,47 +119,28 @@ ColumnLayout {
             }
             // Expanding is the frequent, safe action: it comes first on the left.
             // Editing follows; the drag handle of the lesson card is at the far right.
+            // The three targets share the same quiet 32 px rounded highlight.
             RowLayout {
                 Layout.alignment: Qt.AlignTop
-                Layout.topMargin: -8
-                Layout.bottomMargin: -8
-                Layout.rightMargin: -4
-                spacing: 8
-                AbstractButton {
-                    id: foldButton
+                Layout.topMargin: -4
+                Layout.bottomMargin: -4
+                spacing: 2
+                IconButton {
                     visible: block.foldable
-                    implicitWidth: 44
-                    implicitHeight: 44
-                    focusPolicy: Qt.TabFocus
-                    Accessible.role: Accessible.Button
-                    Accessible.name: block.open ? qsTrId("idea.task.fold.close").arg(block.title)
-                                                : qsTrId("idea.task.fold.open").arg(block.title)
+                    size: 40
+                    iconSize: 16
+                    quiet: true
+                    iconName: "chevronDown"
+                    iconRotation: block.open ? 180 : 0
+                    text: block.open ? qsTrId("idea.task.fold.close").arg(block.title)
+                                     : qsTrId("idea.task.fold.open").arg(block.title)
                     onClicked: block.toggled()
-                    background: Rectangle {
-                        radius: 22
-                        color: foldButton.down ? Theme.surfaceSunken : "transparent"
-                        border.width: foldButton.visualFocus ? 2 : 0
-                        border.color: Theme.accentText
-                    }
-                    contentItem: Item {
-                        // The button keeps the 44 px target; the glyph stays as small as before
-                        implicitWidth: 16
-                        implicitHeight: 16
-                        Icon {
-                            anchors.centerIn: parent
-                            width: 16
-                            height: 16
-                            name: "chevronDown"
-                            color: Theme.icon
-                            rotation: block.open ? 180 : 0
-                            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        }
-                    }
                 }
                 IconButton {
                     visible: block.editable
-                    size: 44
+                    size: 40
                     iconSize: 18
+                    quiet: true
                     iconName: "edit"
                     text: qsTrId("idea.task.edit.name").arg(block.title)
                     onClicked: block.edit()
