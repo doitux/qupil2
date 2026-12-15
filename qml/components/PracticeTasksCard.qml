@@ -259,8 +259,6 @@ Card {
                     id: grip
                     visible: card.tasks.length > 1
                     Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: -4
-                    Layout.bottomMargin: -4
                     implicitWidth: 40
                     implicitHeight: 40
                     activeFocusOnTab: true
@@ -284,18 +282,14 @@ Card {
                         }
                     }
                     Rectangle {
-                        anchors.centerIn: parent
-                        width: 32
-                        height: 32
-                        radius: 16
+                        anchors.fill: parent
+                        radius: width / 2
                         color: Theme.text
                         opacity: taskItem.dragged ? 0.12 : gripHover.hovered ? 0.05 : 0
                     }
                     Rectangle {
-                        anchors.centerIn: parent
-                        width: 32
-                        height: 32
-                        radius: 16
+                        anchors.fill: parent
+                        radius: width / 2
                         color: "transparent"
                         border.width: grip.activeFocus ? 2 : 0
                         border.color: Theme.accentText
