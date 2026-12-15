@@ -16,12 +16,11 @@ Card {
 
     //! Tasks of this lesson card: [{ id, title, points: [{ id, text, done, priv }] }]
     property var tasks: []
-    //! The lesson this card belongs to (shown beside the heading)
-    property string lessonName: ""
     //! Task ids whose points are unfolded
     property var opened: ({})
     signal addRequested()
     signal editRequested(string taskId)
+    signal moveRequested(string taskId, int delta)
 
     function toggle(taskId) {
         const next = Object.assign({}, opened)
@@ -54,15 +53,6 @@ Card {
             Accessible.role: Accessible.StaticText
             Accessible.name: text
         }
-        Text {
-            visible: card.lessonName !== ""
-            Layout.maximumWidth: 170
-            elide: Text.ElideRight
-            text: card.lessonName
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: 13
-        }
     }
 
     Text {
@@ -81,6 +71,7 @@ Card {
         model: card.tasks || []
         delegate: IdeaTask {
             required property var modelData
+            required property int index
             readonly property int openPoints: (modelData.points || []).filter(p => !p.done).length
             Layout.fillWidth: true
             title: modelData.title
@@ -88,8 +79,13 @@ Card {
             points: modelData.points || []
             open: card.opened[modelData.id] === true
             editable: true
+            reorderable: card.tasks.length > 1
+            canMoveUp: index > 0
+            canMoveDown: index < card.tasks.length - 1
             onToggled: card.toggle(modelData.id)
             onEdit: card.editRequested(modelData.id)
+            onMoveUp: card.moveRequested(modelData.id, -1)
+            onMoveDown: card.moveRequested(modelData.id, 1)
         }
     }
 

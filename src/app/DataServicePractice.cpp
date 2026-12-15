@@ -144,6 +144,38 @@ QString DataService::savePracticeTask(const QString &studentId, const QString &m
     return ok && committed ? savedId : QString();
 }
 
+bool DataService::movePracticeTask(const QString &membershipId, const QString &id, int delta)
+{
+    if (!practiceTasksAvailable() || membershipId.isEmpty() || id.isEmpty() || delta == 0)
+        return false;
+    const QList<QVariantMap> tasks = m_store->select(u"practice_task"_s, u"membership_id = ?"_s,
+                                                    { membershipId }, u"position, id"_s);
+    int from = -1;
+    for (int i = 0; i < tasks.size(); ++i)
+        if (tasks.at(i).value(u"id"_s).toString() == id) {
+            from = i;
+            break;
+        }
+    const int to = from + delta;
+    if (from < 0 || to < 0 || to >= tasks.size())
+        return false;
+
+    QStringList ids;
+    for (const QVariantMap &task : tasks)
+        ids << task.value(u"id"_s).toString();
+    ids.move(from, to);
+
+    // One transaction: all positions stay dense and ordered, nothing else changes.
+    m_store->beginBatch();
+    bool ok = true;
+    for (int position = 0; position < ids.size(); ++position) {
+        ok = m_store->update(u"practice_task"_s, ids.at(position), { { u"position"_s, position } });
+        if (!ok)
+            break;
+    }
+    return m_store->endBatch(ok) && ok;
+}
+
 bool DataService::deletePracticeTask(const QString &id)
 {
     if (!practiceTasksAvailable() || id.isEmpty())

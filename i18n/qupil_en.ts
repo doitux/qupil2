@@ -4712,6 +4712,26 @@ Author: %2</translation>
             <numerusform>%n points open</numerusform>
         </translation>
     </message>
+    <message id="idea.task.move_up">
+        <source>Move up: %1</source>
+        <extracomment>Arrow at a task; %1 = its title</extracomment>
+        <translation>Move up: %1</translation>
+    </message>
+    <message id="idea.task.move_down">
+        <source>Move down: %1</source>
+        <extracomment>Arrow at a task; %1 = its title</extracomment>
+        <translation>Move down: %1</translation>
+    </message>
+    <message id="idea.point.move_up">
+        <source>Move up: %1</source>
+        <extracomment>Arrow at a point; %1 = its text</extracomment>
+        <translation>Move up: %1</translation>
+    </message>
+    <message id="idea.point.move_down">
+        <source>Move down: %1</source>
+        <extracomment>Arrow at a point; %1 = its text</extracomment>
+        <translation>Move down: %1</translation>
+    </message>
     <message id="idea.points_new" numerus="yes">
         <source>%n new point(s)</source>
         <translation>

@@ -21,6 +21,19 @@ Linux environment with Qt 6.4 packages, `tools/dev/check-all.sh` runs the rules,
 and the tests without the UI in one go (`tools/dev/README.md`); full UI runs need Qt 6.8,
 because Qt 6.4's software renderer crashes in some of them.
 
+On Linux, the metronome/UI tests can play on a private null sink instead of the real speakers:
+
+```bash
+tools/dev/with-test-audio-sink.sh   env QT_QPA_PLATFORM=offscreen ./qupil --ui-test <folder> --lang de \
+      --ui-test-size 390x844 --data-dir <folder>/data --ui-test-phase only:metronome
+```
+
+It uses PulseAudio/PipeWire (`pactl`): while the wrapped command runs, the temporary sink is
+the server default; existing streams are moved back to their previous sinks immediately,
+and the normal default is restored and the temporary sink removed afterwards. New streams
+started during the test also go to the null sink. Without a null sink it refuses to start,
+so a test cannot unexpectedly play on the physical output.
+
 ## The UI test (`--ui-test`)
 
 `qupil --ui-test <folder> [--ui-test-size 390x844] [--data-dir <folder>]` goes through

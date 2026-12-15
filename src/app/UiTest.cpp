@@ -770,6 +770,10 @@ UiTest::Step UiTest::clearField()
                       QQuickItem *focus = m_window ? m_window->activeFocusItem() : nullptr;
                       if (!focus || !(focus->inherits("QQuickTextInput") || focus->inherits("QQuickTextEdit")))
                           return false;
+                      // A tap in the middle puts the cursor there: clear from the end
+                      const int length = focus->property("text").toString().length();
+                      if (focus->property("cursorPosition").isValid())
+                          focus->setProperty("cursorPosition", length);
                       for (int i = 0; i < 40 && !focus->property("text").toString().isEmpty(); ++i)
                           sendKey(Qt::Key_Backspace);
                       return focus->property("text").toString().isEmpty();
@@ -2697,6 +2701,58 @@ void UiTest::addCases()
                                     && ps.at(1).toMap().value(u"done"_s).toBool()
                                     && !ps.at(0).toMap().value(u"done"_s).toBool();
                          })
+                // A second task starts at the end, its points can be reordered, and the
+                // task can be moved to the top: the list order is the priority.
+                << tap(u"^Neue Aufgabe$"_s) << see(u"edit:^Aufgabe$"_s)
+                << tap(u"edit:^Aufgabe$"_s) << type(u"UI-Test Priorität"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Wichtig"_s)
+                << key(Qt::Key_Return, u"add the first priority point"_s) << see(u"^Erledigt: Wichtig$"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Weniger wichtig"_s)
+                << key(Qt::Key_Return, u"add the second priority point"_s) << see(u"^Erledigt: Weniger wichtig$"_s)
+                << tap(u"^Nach oben: Weniger wichtig$"_s, u"move the point up"_s)
+                << snap(u"practice-points-order"_s)
+                << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
+                << see(u"^UI-Test Priorität$"_s)
+                << check(u"new task at the end, the point order is saved"_s, [this, membership, taskId] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       if (tasks.size() != 2 || tasks.at(0).toMap().value(u"id"_s).toString() != *taskId)
+                           return false;
+                       const QVariantMap second = tasks.at(1).toMap();
+                       const QVariantList points = second.value(u"points"_s).toList();
+                       return second.value(u"title"_s).toString() == u"UI-Test Priorität"_s
+                              && points.size() == 2
+                              && points.at(0).toMap().value(u"text"_s).toString() == u"Weniger wichtig"_s
+                              && points.at(1).toMap().value(u"text"_s).toString() == u"Wichtig"_s;
+                   })
+                << tap(u"^Nach oben: UI-Test Priorität$"_s, u"put the important task on top"_s)
+                << check(u"the important task is first in the data"_s, [this, membership, taskId, pointIds] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       if (tasks.size() != 2 || tasks.at(0).toMap().value(u"title"_s).toString() != u"UI-Test Priorität"_s)
+                           return false;
+                       const QVariantMap first = tasks.at(1).toMap();
+                       const QVariantList points = first.value(u"points"_s).toList();
+                       return first.value(u"id"_s).toString() == *taskId && points.size() == 3
+                              && points.at(0).toMap().value(u"id"_s).toString() == pointIds->at(0)
+                              && points.at(1).toMap().value(u"id"_s).toString() == pointIds->at(1)
+                              && points.at(1).toMap().value(u"done"_s).toBool();
+                   })
+                << check(u"the important task is above the other one on screen"_s, [this] {
+                       Node top, below;
+                       return find(u"^UI-Test Priorität$"_s, &top) && find(u"^UI-Test Tonleiter neu$"_s, &below)
+                              && !top.rect.isEmpty() && !below.rect.isEmpty() && top.rect.top() < below.rect.top();
+                   })
+                << snap(u"practice-priority"_s)
+                << tap(u"^Nach unten: UI-Test Priorität$"_s, u"move the priority task down again"_s)
+                << check(u"the list order changes back"_s, [this, membership, taskId] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       return tasks.size() == 2 && tasks.at(0).toMap().value(u"id"_s).toString() == *taskId
+                              && tasks.at(1).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;
+                   })
+                << tap(u"^Nach oben: UI-Test Priorität$"_s, u"put the important task on top for the reset"_s)
+                << check(u"priority order is saved before the reset"_s, [this, membership] {
+                       const QVariantList tasks = m_data->practiceTasks(*membership);
+                       return tasks.size() == 2 && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;
+                   })
                 // Reset: cancelling keeps everything.
                 << tap(u"^Testdaten zurücksetzen$"_s, u"open the reset confirmation"_s)
                 << see(u"^Abbrechen$"_s)
@@ -2705,8 +2761,9 @@ void UiTest::addCases()
                 << gone(u"^Abbrechen$"_s)
                 << check(u"cancelling reset changed nothing"_s, [this, membership, taskId] {
                        const QVariantList tasks = m_data->practiceTasks(*membership);
-                       return m_app->testMode() && tasks.size() == 1
-                              && tasks.first().toMap().value(u"id"_s).toString() == *taskId;
+                       return m_app->testMode() && tasks.size() == 2
+                              && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s
+                              && tasks.at(1).toMap().value(u"id"_s).toString() == *taskId;
                    })
                 // Confirming resets only the sample data; test mode stays on and the view refreshes.
                 << tap(u"^Testdaten zurücksetzen$"_s, u"open the reset confirmation again"_s)
@@ -2727,7 +2784,7 @@ void UiTest::addCases()
                    })
                 << openStudent(u"Lena Muster"_s)
                 << see(u"^Aufgaben$"_s) << see(u"^Noch keine Aufgaben$"_s)
-                << gone(u"^UI-Test Tonleiter neu$"_s)
+                << gone(u"^UI-Test Tonleiter neu$"_s) << gone(u"^UI-Test Priorität$"_s)
                 << snap(u"practice-after-reset"_s)
                 // One more task for the real restart check in the restart phase.
                 << tap(u"^Neue Aufgabe$"_s) << see(u"edit:^Aufgabe$"_s)
