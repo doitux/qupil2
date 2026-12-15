@@ -37,7 +37,7 @@ t.write_text(s)
 n = Path('qml/Nav.qml'); n.write_text(n.read_text().replace('import QtQuick\n', 'import QtQuick\nimport Qupil\n', 1))
 for p in Path('qml').rglob('*.qml'):
     s = p.read_text()
-    s2 = s.replace('import QtCore\n', 'import Qt.labs.settings\n') if 'Settings {' in s and p.name != 'Theme.qml' else s
+    s2 = s.replace('import QtCore\n', 'import QtCore\nimport Qt.labs.settings\n') if 'Settings {' in s and p.name != 'Theme.qml' else s
     if s2 != s: p.write_text(s2)
 EOF
 set +e
