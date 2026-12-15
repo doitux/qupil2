@@ -141,14 +141,19 @@ ColumnLayout {
                         border.width: foldButton.visualFocus ? 2 : 0
                         border.color: Theme.accentText
                     }
-                    contentItem: Icon {
-                        anchors.centerIn: parent
-                        width: 16
-                        height: 16
-                        name: "chevronDown"
-                        color: Theme.icon
-                        rotation: block.open ? 180 : 0
-                        Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    contentItem: Item {
+                        // The button keeps the 44 px target; the glyph stays as small as before
+                        implicitWidth: 16
+                        implicitHeight: 16
+                        Icon {
+                            anchors.centerIn: parent
+                            width: 16
+                            height: 16
+                            name: "chevronDown"
+                            color: Theme.icon
+                            rotation: block.open ? 180 : 0
+                            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        }
                     }
                 }
                 IconButton {
