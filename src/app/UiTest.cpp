@@ -2755,6 +2755,18 @@ void UiTest::addCases()
                        return find(u"^UI-Test Priorität$"_s, &top) && find(u"^UI-Test Tonleiter neu$"_s, &below)
                               && !top.rect.isEmpty() && !below.rect.isEmpty() && top.rect.top() < below.rect.top();
                    })
+                << check(u"task controls are compact, ordered unfold, edit, grip and do not overlap"_s, [this] {
+                       Node fold, edit, grip;
+                       const bool found = find(u"^(Aufklappen|Einklappen): UI-Test Priorität$"_s, &fold)
+                                          && find(u"^Ändern: UI-Test Priorität$"_s, &edit)
+                                          && find(u"^Aufgabe verschieben.*: UI-Test Priorität$"_s, &grip);
+                       if (!found || fold.rect.isEmpty() || edit.rect.isEmpty() || grip.rect.isEmpty())
+                           return false;
+                       return fold.rect.width() <= 40.5 && fold.rect.height() <= 40.5
+                              && edit.rect.width() <= 40.5 && edit.rect.height() <= 40.5
+                              && grip.rect.width() <= 40.5 && grip.rect.height() <= 40.5
+                              && fold.rect.right() <= edit.rect.left() && edit.rect.right() <= grip.rect.left();
+                   })
                 << snap(u"practice-priority"_s)
                 << dragGripTo(u"Aufgabe verschieben (ziehen oder Pfeiltasten): UI-Test Priorität"_s,
                               u"^Tonleiter G-Dur$"_s)

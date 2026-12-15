@@ -236,7 +236,7 @@ Card {
                 id: taskLine
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: 10
+                spacing: 2
 
                 IdeaTask {
                     Layout.fillWidth: true
@@ -254,10 +254,10 @@ Card {
                     id: grip
                     visible: card.tasks.length > 1
                     Layout.alignment: Qt.AlignTop
-                    Layout.topMargin: -8
-                    Layout.bottomMargin: -8
-                    implicitWidth: 44
-                    implicitHeight: 44
+                    Layout.topMargin: -4
+                    Layout.bottomMargin: -4
+                    implicitWidth: 40
+                    implicitHeight: 40
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTrId("idea.task.reorder").arg(taskItem.modelData.title)
