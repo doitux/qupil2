@@ -86,6 +86,14 @@ Item {
             return []
         return Data.practiceTasks(currentMembership)
     }
+    //! Finished lessons of the current lesson card (test mode only, schema 9)
+    readonly property var practiceLessons: {
+        if (Data.revision < 0) return undefined
+        if (!App.testMode || !currentMembership)
+            return []
+        return Data.practiceLessons(currentMembership)
+    }
+    readonly property bool practiceLessonCompletedToday: (practiceLessons || []).some(l => l.date === Data.today())
     readonly property var pieces: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieces(currentMembership, pieceFilter) : [] }
     readonly property var pieceCounts: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieceCounts(currentMembership) : [0, 0, 0, 0, 0, 0] }
     readonly property var activities: { if (Data.revision < 0) return undefined; return studentId ? Data.activities(studentId) : [] }
@@ -733,6 +741,19 @@ Item {
     }
 
     AppDialog {
+        id: completePracticeLessonDialog
+        title: qsTrId("practice.lesson.complete")
+        text: qsTrId("practice.lesson.complete.confirm")
+        iconName: "check"
+        rejectText: qsTrId("common.cancel")
+        acceptText: qsTrId("practice.lesson.complete")
+        onAccepted: {
+            if (Data.completePracticeLesson(detail.studentId, detail.currentMembership, Data.today()) !== "")
+                Nav.toast(qsTrId("practice.lesson.finished"))
+        }
+    }
+
+    AppDialog {
         id: reminderDone
         property string reminderId
         function ask(reminder) {
@@ -978,6 +999,7 @@ Item {
                 visible: App.testMode && detail.currentMembership !== ""
                 Layout.fillWidth: true
                 tasks: detail.practiceTasks || []
+                completedToday: detail.practiceLessonCompletedToday
                 onAddRequested: {
                     practiceBackend.membershipId = detail.currentMembership
                     practiceTaskSheet.start("")
@@ -987,6 +1009,13 @@ Item {
                     practiceTaskSheet.start(taskId)
                 }
                 onMoveRequested: (taskId, delta) => Data.movePracticeTask(detail.currentMembership, taskId, delta)
+                onCompleteRequested: completePracticeLessonDialog.open()
+            }
+            // Finished lessons of this card (test mode only)
+            PracticeHistoryCard {
+                visible: App.testMode && detail.currentMembership !== ""
+                Layout.fillWidth: true
+                lessons: detail.practiceLessons || []
             }
             // Plans first: what is planned for the next lessons (not notes yet)
             Repeater {

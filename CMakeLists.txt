@@ -333,6 +333,7 @@ set(QUPIL_QML_FILES
     qml/components/LessonBadge.qml
     qml/components/TaskLessonCard.qml
     qml/components/PracticeTasksCard.qml
+    qml/components/PracticeHistoryCard.qml
     qml/components/LineScroll.qml
     qml/components/TextTouch.qml
     qml/components/SwitchRow.qml

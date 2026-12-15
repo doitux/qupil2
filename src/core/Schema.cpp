@@ -190,6 +190,12 @@ QList<EntityDef> buildEntities()
         text("task_id"), text("text"), integer("position"), integer("done"), integer("private"),
     }, { QStringLiteral("task_id") }, 9 };
 
+    // Documented lesson in the test-mode history: one entry per lesson card and day,
+    // with an immutable snapshot of the tasks and points as they stood when it was finished.
+    list << EntityDef{ QStringLiteral("practice_lesson"), {
+        text("student_id"), text("membership_id"), text("date"), text("completed_at"), text("snapshot"),
+    }, { QStringLiteral("student_id"), QStringLiteral("membership_id") }, 9 };
+
     return list;
 }
 
@@ -246,7 +252,8 @@ const QList<AddedEntity> &addedEntities()
     static const QList<AddedEntity> list { { QStringLiteral("plan"), 5 }, { QStringLiteral("task"), 8 },
                                            { QStringLiteral("coupling"), 8 },
                                            { QStringLiteral("practice_task"), 9 },
-                                           { QStringLiteral("task_point"), 9 } };
+                                           { QStringLiteral("task_point"), 9 },
+                                           { QStringLiteral("practice_lesson"), 9 } };
     return list;
 }
 

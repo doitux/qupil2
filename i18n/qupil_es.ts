@@ -4603,6 +4603,40 @@ Autor: %2</translation>
             <numerusform>%n puntos abiertos</numerusform>
         </translation>
     </message>
+    <message id="practice.lesson.complete">
+        <source>Finish lesson</source>
+        <translation>Finalizar la clase</translation>
+    </message>
+    <message id="practice.lesson.complete.confirm">
+        <source>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</source>
+        <translation>El estado actual de las tareas y puntos se guarda en el historial de clases. Los cambios posteriores no modifican esta entrada.</translation>
+    </message>
+    <message id="practice.lesson.completed">
+        <source>Lesson finished today</source>
+        <translation>Clase finalizada hoy</translation>
+    </message>
+    <message id="practice.lesson.finished">
+        <source>Lesson finished</source>
+        <extracomment>Short confirmation after finishing a lesson</extracomment>
+        <translation>Clase finalizada</translation>
+    </message>
+    <message id="practice.history.heading">
+        <source>Lesson history</source>
+        <translation>Historial de clases</translation>
+    </message>
+    <message id="practice.history.empty">
+        <source>No finished lessons yet</source>
+        <translation>Todavía no hay clases finalizadas</translation>
+    </message>
+    <message id="practice.history.entry">
+        <source>Lesson of %1</source>
+        <extracomment>Expandable entry of the lesson history; %1 = its date</extracomment>
+        <translation>Clase del %1</translation>
+    </message>
+    <message id="practice.history.no_tasks">
+        <source>No tasks in this lesson</source>
+        <translation>Ninguna tarea en esta clase</translation>
+    </message>
     <message id="idea.task.reorder">
         <source>Move task (drag, or arrow keys): %1</source>
         <extracomment>Grip at a task; %1 = its title</extracomment>

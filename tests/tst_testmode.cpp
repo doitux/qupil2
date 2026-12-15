@@ -444,6 +444,143 @@ private slots:
                  firstPointIds.at(1));
     }
 
+    // Finishing a lesson documents the current task/point state as an immutable history entry.
+    void practiceLessonCompletionSnapshotsAndPersists()
+    {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const ProductiveData productive = makeProductive(temp.path());
+        QVERIFY(productive.ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        auto data = std::make_unique<DataService>(app->store(), nullptr);
+
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] {
+            return app->testMode() && !app->busy() && app->database()->isOpen()
+                   && app->database()->schemaVersion() == 9 && data->practiceTasksAvailable();
+        }));
+        QString studentId, membershipId;
+        QVERIFY(findDemoStudent(*data, &studentId, &membershipId));
+        QVERIFY(data->practiceLessons(membershipId).isEmpty());
+
+        // A lesson without tasks can be finished as well: an empty documented entry.
+        const QString emptyLessonId = data->completePracticeLesson(studentId, membershipId, u"2026-12-14"_s);
+        QVERIFY(!emptyLessonId.isEmpty());
+        QVariantList lessons = data->practiceLessons(membershipId);
+        QCOMPARE(lessons.size(), 1);
+        QCOMPARE(lessons.first().toMap().value(u"date"_s).toString(), u"2026-12-14"_s);
+        QVERIFY(lessons.first().toMap().value(u"tasks"_s).toList().isEmpty());
+
+        // Two tasks with points in a known order.
+        const QString firstId = data->savePracticeTask(
+            studentId, membershipId, QString(), u"Erste Aufgabe"_s,
+            { QVariantMap { { u"text"_s, u"Punkt A"_s }, { u"done"_s, true }, { u"priv"_s, false } },
+              QVariantMap { { u"text"_s, u"Punkt B"_s }, { u"done"_s, false }, { u"priv"_s, true } } });
+        QVERIFY(!firstId.isEmpty());
+        const QString secondId = data->savePracticeTask(
+            studentId, membershipId, QString(), u"Zweite Aufgabe"_s,
+            { QVariantMap { { u"text"_s, u"Punkt C"_s }, { u"done"_s, false }, { u"priv"_s, false } } });
+        QVERIFY(!secondId.isEmpty());
+
+        // Those writes stay private: productive databases cannot reach the history.
+        QVERIFY(data->completePracticeLesson(productive.studentId, productive.membershipId, u"2026-12-15"_s).isEmpty());
+        QVERIFY(data->practiceLessons(productive.membershipId).isEmpty());
+
+        // Invalid date and foreign membership/student are refused.
+        QVERIFY(data->completePracticeLesson(studentId, membershipId, u"not-a-date"_s).isEmpty());
+        QVERIFY(data->completePracticeLesson(studentId, productive.membershipId, u"2026-12-15"_s).isEmpty());
+        QVERIFY(data->completePracticeLesson(productive.studentId, membershipId, u"2026-12-15"_s).isEmpty());
+        QCOMPARE(data->practiceLessons(membershipId).size(), 1);
+
+        const QString dayOneId = data->completePracticeLesson(studentId, membershipId, u"2026-12-15"_s);
+        QVERIFY(!dayOneId.isEmpty());
+        // Repeating the same day is idempotent: same entry, no duplicate.
+        QCOMPARE(data->completePracticeLesson(studentId, membershipId, u"2026-12-15"_s), dayOneId);
+        lessons = data->practiceLessons(membershipId);
+        QCOMPARE(lessons.size(), 2);
+        QCOMPARE(lessons.at(0).toMap().value(u"date"_s).toString(), u"2026-12-15"_s);
+        QCOMPARE(lessons.at(1).toMap().value(u"date"_s).toString(), u"2026-12-14"_s);
+        const QVariantMap entry = lessons.at(0).toMap();
+        QCOMPARE(entry.value(u"id"_s).toString(), dayOneId);
+        QCOMPARE(entry.value(u"student_id"_s).toString(), studentId);
+        QCOMPARE(entry.value(u"membership_id"_s).toString(), membershipId);
+        QVERIFY(!entry.value(u"completed_at"_s).toString().isEmpty());
+        QVariantList snapshot = entry.value(u"tasks"_s).toList();
+        QCOMPARE(snapshot.size(), 2);
+        QVariantMap snapFirst = snapshot.at(0).toMap();
+        QCOMPARE(snapFirst.value(u"title"_s).toString(), u"Erste Aufgabe"_s);
+        QCOMPARE(snapFirst.value(u"position"_s).toInt(), 0);
+        QVariantList snapPoints = snapFirst.value(u"points"_s).toList();
+        QCOMPARE(snapPoints.size(), 2);
+        QCOMPARE(snapPoints.at(0).toMap().value(u"text"_s).toString(), u"Punkt A"_s);
+        QCOMPARE(snapPoints.at(0).toMap().value(u"done"_s).toBool(), true);
+        QCOMPARE(snapPoints.at(0).toMap().value(u"priv"_s).toBool(), false);
+        QCOMPARE(snapPoints.at(1).toMap().value(u"text"_s).toString(), u"Punkt B"_s);
+        QCOMPARE(snapPoints.at(1).toMap().value(u"done"_s).toBool(), false);
+        QCOMPARE(snapPoints.at(1).toMap().value(u"priv"_s).toBool(), true);
+        QCOMPARE(snapshot.at(1).toMap().value(u"title"_s).toString(), u"Zweite Aufgabe"_s);
+        QCOMPARE(snapshot.at(1).toMap().value(u"points"_s).toList().first().toMap().value(u"text"_s).toString(),
+                 u"Punkt C"_s);
+
+        // A second day gets its own entry; newest first.
+        const QString dayTwoId = data->completePracticeLesson(studentId, membershipId, u"2026-12-16"_s);
+        QVERIFY(!dayTwoId.isEmpty() && dayTwoId != dayOneId);
+        lessons = data->practiceLessons(membershipId);
+        QCOMPARE(lessons.size(), 3);
+        QCOMPARE(lessons.at(0).toMap().value(u"date"_s).toString(), u"2026-12-16"_s);
+
+        // Later edits to the current tasks must not change a documented entry.
+        const QVariantList current = data->practiceTasks(membershipId);
+        const QVariantMap keptTask = current.at(0).toMap();
+        const QVariantList keptPoints = keptTask.value(u"points"_s).toList();
+        const QVariantList editedPoints {
+            QVariantMap { { u"id"_s, keptPoints.at(0).toMap().value(u"id"_s) },
+                          { u"text"_s, u"Punkt A geändert"_s }, { u"done"_s, false }, { u"priv"_s, false } },
+            QVariantMap { { u"id"_s, keptPoints.at(1).toMap().value(u"id"_s) },
+                          { u"text"_s, u"Punkt B geändert"_s }, { u"done"_s, true }, { u"priv"_s, false } },
+        };
+        QCOMPARE(data->savePracticeTask(studentId, membershipId, firstId, u"Erste Aufgabe geändert"_s, editedPoints),
+                 firstId);
+        QVERIFY(data->deletePracticeTask(secondId));
+        const QString thirdId = data->savePracticeTask(
+            studentId, membershipId, QString(), u"Dritte Aufgabe"_s,
+            { QVariantMap { { u"text"_s, u"Punkt D"_s }, { u"done"_s, true }, { u"priv"_s, false } } });
+        QVERIFY(!thirdId.isEmpty());
+        QVERIFY(data->movePracticeTask(membershipId, thirdId, -1));
+
+        lessons = data->practiceLessons(membershipId);
+        QCOMPARE(lessons.size(), 3);
+        QCOMPARE(lessons.at(0).toMap().value(u"id"_s).toString(), dayTwoId);
+        QCOMPARE(lessons.at(1).toMap().value(u"date"_s).toString(), u"2026-12-15"_s);
+        QCOMPARE(lessons.at(1).toMap().value(u"tasks"_s).toList(), snapshot);
+        QCOMPARE(lessons.at(2).toMap().value(u"id"_s).toString(), emptyLessonId);
+
+        // A new completion documents the changed current state.
+        const QString dayThreeId = data->completePracticeLesson(studentId, membershipId, u"2026-12-17"_s);
+        QVERIFY(!dayThreeId.isEmpty());
+        const QVariantList newest = data->practiceLessons(membershipId).at(0).toMap().value(u"tasks"_s).toList();
+        QCOMPARE(newest.size(), 2);
+        QCOMPARE(newest.at(0).toMap().value(u"title"_s).toString(), u"Dritte Aufgabe"_s);
+        QCOMPARE(newest.at(1).toMap().value(u"title"_s).toString(), u"Erste Aufgabe geändert"_s);
+
+        // History survives leaving and re-entering test mode.
+        app->setTestMode(false);
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy() && data->practiceTasksAvailable(); }));
+        lessons = data->practiceLessons(membershipId);
+        QCOMPARE(lessons.size(), 4);
+        QCOMPARE(lessons.at(0).toMap().value(u"id"_s).toString(), dayThreeId);
+        QCOMPARE(lessons.at(2).toMap().value(u"id"_s).toString(), dayOneId);
+        QCOMPARE(lessons.at(2).toMap().value(u"tasks"_s).toList(), snapshot);
+
+        // Reset removes the documented entries together with the rest of the sample data.
+        app->resetTestData();
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy() && data->practiceTasksAvailable(); }));
+        QVERIFY(data->practiceLessons(membershipId).isEmpty());
+        QVERIFY(app->store()->select(u"practice_lesson"_s).isEmpty());
+    }
+
     // Incompatible schema-9 file without the additive task tables is rejected, not replaced.
     void incompatibleTestDatabaseIsRejected()
     {

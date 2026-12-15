@@ -1,16 +1,22 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
-// The additive task model (practice_task / task_point) for the isolated test-mode
-// database (schema 9). Productive databases remain schema 8 and cannot reach these
-// records: every method checks the schema version first.
+// The additive task model (practice_task / task_point) and documented lesson history
+// (practice_lesson) for the isolated test-mode database (schema 9). Productive databases
+// remain schema 8 and cannot reach these records: every method checks the schema version
+// first.
 
 #include "DataService.h"
 
+#include <QDate>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSet>
 #include <algorithm>
 #include <utility>
 
+#include "Clock.h"
 #include "Database.h"
 #include "Schema.h"
 #include "Store.h"
@@ -21,7 +27,8 @@ bool DataService::practiceTasksAvailable() const
 {
     const int version = m_store->database()->schemaVersion();
     return version >= 9 && Qupil::Schema::entity(u"practice_task"_s, version)
-           && Qupil::Schema::entity(u"task_point"_s, version);
+           && Qupil::Schema::entity(u"task_point"_s, version)
+           && Qupil::Schema::entity(u"practice_lesson"_s, version);
 }
 
 QVariantList DataService::practiceTasks(const QString &membershipId) const
@@ -191,4 +198,78 @@ bool DataService::deletePracticeTask(const QString &id)
     }
     ok = ok && m_store->remove(u"practice_task"_s, id);
     return m_store->endBatch(ok) && ok;
+}
+
+QString DataService::completePracticeLesson(const QString &studentId, const QString &membershipId,
+                                             const QString &date)
+{
+    if (!practiceTasksAvailable() || studentId.isEmpty() || membershipId.isEmpty())
+        return {};
+    const QDate day = QDate::fromString(date, Qt::ISODate);
+    if (!day.isValid())
+        return {};
+    const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
+    if (membership.isEmpty() || membership.value(u"deleted"_s).toInt() != 0
+        || membership.value(u"student_id"_s).toString() != studentId)
+        return {};
+
+    const QString isoDate = day.toString(Qt::ISODate);
+    for (const QVariant &v : m_store->select(u"practice_lesson"_s, u"membership_id = ? AND date = ?"_s,
+                                             { membershipId, isoDate }))
+        return v.toMap().value(u"id"_s).toString();
+
+    // The snapshot is plain JSON copy: later edits of the current tasks never touch it.
+    QJsonArray snapshot;
+    const QVariantList tasks = practiceTasks(membershipId);
+    for (int ti = 0; ti < tasks.size(); ++ti) {
+        const QVariantMap task = tasks.at(ti).toMap();
+        QJsonObject taskObject;
+        taskObject.insert(u"id"_s, task.value(u"id"_s).toString());
+        taskObject.insert(u"title"_s, task.value(u"title"_s).toString());
+        taskObject.insert(u"position"_s, task.value(u"position"_s, ti).toInt());
+        QJsonArray points;
+        const QVariantList taskPoints = task.value(u"points"_s).toList();
+        for (int pi = 0; pi < taskPoints.size(); ++pi) {
+            const QVariantMap point = taskPoints.at(pi).toMap();
+            QJsonObject pointObject;
+            pointObject.insert(u"id"_s, point.value(u"id"_s).toString());
+            pointObject.insert(u"text"_s, point.value(u"text"_s).toString());
+            pointObject.insert(u"position"_s, point.value(u"position"_s, pi).toInt());
+            pointObject.insert(u"done"_s, point.value(u"done"_s).toBool());
+            pointObject.insert(u"priv"_s, point.value(u"priv"_s).toBool());
+            points.append(pointObject);
+        }
+        taskObject.insert(u"points"_s, points);
+        snapshot.append(taskObject);
+    }
+    const QString snapshotJson = QString::fromUtf8(QJsonDocument(snapshot).toJson(QJsonDocument::Compact));
+    return m_store->create(u"practice_lesson"_s,
+                           { { u"student_id"_s, studentId }, { u"membership_id"_s, membershipId },
+                             { u"date"_s, isoDate },
+                             { u"completed_at"_s, Qupil::Clock::now().toUTC().toString(Qt::ISODate) },
+                             { u"snapshot"_s, snapshotJson } });
+}
+
+QVariantList DataService::practiceLessons(const QString &membershipId) const
+{
+    QVariantList out;
+    if (!practiceTasksAvailable() || membershipId.isEmpty())
+        return out;
+    for (const QVariant &v : m_store->select(u"practice_lesson"_s, u"membership_id = ?"_s, { membershipId },
+                                             u"date DESC, completed_at DESC, id DESC"_s)) {
+        const QVariantMap row = v.toMap();
+        QVariantMap entry {
+            { u"id"_s, row.value(u"id"_s) },
+            { u"student_id"_s, row.value(u"student_id"_s) },
+            { u"membership_id"_s, row.value(u"membership_id"_s) },
+            { u"date"_s, row.value(u"date"_s) },
+            { u"completed_at"_s, row.value(u"completed_at"_s) },
+        };
+        QJsonParseError parseError {};
+        const QJsonDocument doc = QJsonDocument::fromJson(row.value(u"snapshot"_s).toString().toUtf8(), &parseError);
+        entry.insert(u"tasks"_s, parseError.error == QJsonParseError::NoError && doc.isArray()
+                                     ? doc.array().toVariantList() : QVariantList {});
+        out.append(entry);
+    }
+    return out;
 }

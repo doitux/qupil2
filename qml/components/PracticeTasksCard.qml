@@ -19,9 +19,12 @@ Card {
     property var tasks: []
     //! Task ids whose points are unfolded
     property var opened: ({})
+    //! The lesson of this card was already finished today
+    property bool completedToday: false
     signal addRequested()
     signal editRequested(string taskId)
     signal moveRequested(string taskId, int delta)
+    signal completeRequested()
 
     function toggle(taskId) {
         const next = Object.assign({}, opened)
@@ -310,5 +313,45 @@ Card {
         iconName: "plus"
         text: qsTrId("idea.task.add")
         onClicked: card.addRequested()
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.topMargin: 2
+        implicitHeight: 1
+        color: Theme.border
+    }
+
+    ActionButton {
+        visible: !card.completedToday
+        Layout.fillWidth: true
+        kind: "secondary"
+        iconName: "check"
+        text: qsTrId("practice.lesson.complete")
+        onClicked: card.completeRequested()
+    }
+
+    RowLayout {
+        visible: card.completedToday
+        Layout.fillWidth: true
+        spacing: 8
+        Icon {
+            Layout.preferredWidth: 18
+            Layout.preferredHeight: 18
+            name: "check"
+            color: Theme.accentText
+            strokeWidth: 2.4
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTrId("practice.lesson.completed")
+            color: Theme.accentText
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+        }
     }
 }

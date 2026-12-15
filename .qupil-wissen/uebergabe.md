@@ -23,7 +23,7 @@ Maßgeblich sind die [Entwicklungsleitlinien](themen/qupil2-entwicklungsleitlini
 - `feature/entwicklung`: `5cad769` (eingefroren)
 - `feature/common-base-v2-protected`: `5168fce` (eingefroren)
 - `experiment/additive-tasks-feasibility`: `704130c` (Machbarkeitstest Weg B; erhalten)
-- `feature/aufgaben-additiv`: erster Funktionsmeilenstein im Testmodus (persistente Testdatenbank, Reset, additive Aufgaben/Punkte in Schema 9 nur im Testpfad); nicht auf `main`.
+- `feature/aufgaben-additiv`: Funktionsmeilensteine im Testmodus (persistente Testdatenbank, Reset, additive Aufgaben/Punkte und Stundenabschluss mit unveränderlichem Unterrichtsverlauf in Schema 9 nur im Testpfad); nicht auf `main`.
 
 Der Machbarkeitstest hat 22 Testfälle A–F ausgeführt. Bestätigt sind insbesondere additive neue Entitäten/Felder über den bestehenden Sync, das Aufbewahren und Weiterreichen unbekannter Änderungen, das Nachziehen nach einem Schema-Update, deterministische IDs für die Beta-Übernahme, das Modell einer unveränderlichen Abschluss-Kette und die inhaltliche Trennung zwischen altem und neuem Schülerheft.
 
