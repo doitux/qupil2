@@ -143,8 +143,8 @@ ColumnLayout {
                     }
                     contentItem: Icon {
                         anchors.centerIn: parent
-                        width: 18
-                        height: 18
+                        width: 16
+                        height: 16
                         name: "chevronDown"
                         color: Theme.icon
                         rotation: block.open ? 180 : 0
@@ -154,6 +154,7 @@ ColumnLayout {
                 IconButton {
                     visible: block.editable
                     size: 44
+                    iconSize: 18
                     iconName: "edit"
                     text: qsTrId("idea.task.edit.name").arg(block.title)
                     onClicked: block.edit()
