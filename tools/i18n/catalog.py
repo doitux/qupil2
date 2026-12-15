@@ -2660,14 +2660,14 @@ E("idea.practised", en="practised", de="geübt", fr="travaillé", es="practicado
   c="Before the small bars of the last weeks (how much was practised)")
 E("idea.points_open", src="%n point(s) open", en=["%n point open", "%n points open"], de=["%n Punkt offen", "%n Punkte offen"],
   fr=["%n point ouvert", "%n points ouverts"], es=["%n punto abierto", "%n puntos abiertos"])
-E("idea.task.move_up", en="Move up: %1", de="Nach oben: %1", fr="Monter : %1", es="Subir: %1",
-  c="Arrow at a task; %1 = its title")
-E("idea.task.move_down", en="Move down: %1", de="Nach unten: %1", fr="Descendre : %1", es="Bajar: %1",
-  c="Arrow at a task; %1 = its title")
-E("idea.point.move_up", en="Move up: %1", de="Nach oben: %1", fr="Monter : %1", es="Subir: %1",
-  c="Arrow at a point; %1 = its text")
-E("idea.point.move_down", en="Move down: %1", de="Nach unten: %1", fr="Descendre : %1", es="Bajar: %1",
-  c="Arrow at a point; %1 = its text")
+E("idea.task.reorder", en="Move task (drag, or arrow keys): %1",
+  de="Aufgabe verschieben (ziehen oder Pfeiltasten): %1",
+  fr="Déplacer le devoir (glisser ou touches fléchées) : %1",
+  es="Mover tarea (arrastrar o teclas de flecha): %1", c="Grip at a task; %1 = its title")
+E("idea.point.reorder", en="Move point (drag, or arrow keys): %1",
+  de="Punkt verschieben (ziehen oder Pfeiltasten): %1",
+  fr="Déplacer le point (glisser ou touches fléchées) : %1",
+  es="Mover punto (arrastrar o teclas de flecha): %1", c="Grip at a point; %1 = its text")
 E("idea.points_new", src="%n new point(s)", en=["%n new point", "%n new points"], de=["%n neuer Punkt", "%n neue Punkte"],
   fr=["%n nouveau point", "%n nouveaux points"], es=["%n punto nuevo", "%n puntos nuevos"])
 E("idea.points.done", en="done (%1)", de="erledigt (%1)", fr="terminés (%1)", es="hechos (%1)",

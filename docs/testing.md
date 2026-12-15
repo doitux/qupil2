@@ -10,7 +10,10 @@ Everything runs with invented sample data (the demo generator), never with real 
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
 
-Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`.
+Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`. On Linux with a
+running PulseAudio/PipeWire server, `ui_test_phone`/`ui_test_wide` automatically start Qupil
+through `tools/dev/with-test-audio-sink.sh`, so the metronome/UI-test audio stays off the
+physical speakers. Without a running audio server (CI), Qupil runs directly.
 
 On Linux, the metronome/UI tests can play on a private null sink instead of the real speakers:
 
