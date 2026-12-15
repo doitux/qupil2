@@ -119,7 +119,7 @@ ColumnLayout {
             }
             // Expanding is the frequent, safe action: it comes first on the left.
             // Editing follows; the drag handle of the lesson card is at the far right.
-            // The three targets share the same quiet 32 px rounded highlight.
+            // The three targets share the same quiet 32 px round highlight.
             RowLayout {
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: -4

@@ -315,7 +315,10 @@ Sheet {
                         Accessible.onDecreaseAction: sheet.movePointBy(pointItem.index, -1)
                         Keys.onUpPressed: sheet.movePointBy(pointItem.index, -1)
                         Keys.onDownPressed: sheet.movePointBy(pointItem.index, 1)
-                        HoverHandler { cursorShape: pointItem.dragged ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                        HoverHandler {
+                            id: pointGripHover
+                            cursorShape: pointItem.dragged ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        }
                         Tip { text: qsTrId("idea.point.reorder").arg(pointItem.model.text) }
                         TapHandler {
                             onPressedChanged: {
@@ -329,15 +332,15 @@ Sheet {
                             anchors.centerIn: parent
                             width: 32
                             height: 32
-                            radius: 8
+                            radius: 16
                             color: Theme.text
-                            opacity: pointItem.dragged ? 0.1 : 0
+                            opacity: pointItem.dragged ? 0.12 : pointGripHover.hovered ? 0.05 : 0
                         }
                         Rectangle {
                             anchors.centerIn: parent
                             width: 32
                             height: 32
-                            radius: 8
+                            radius: 16
                             color: "transparent"
                             border.width: pointGrip.activeFocus ? 2 : 0
                             border.color: Theme.accentText

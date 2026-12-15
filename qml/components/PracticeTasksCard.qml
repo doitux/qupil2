@@ -214,11 +214,14 @@ Card {
                 }
             }
 
-            // Lifted card while dragging
+            // Lifted card while dragging; reaches further right to cover the controls
             Rectangle {
                 visible: taskItem.dragged
                 anchors.fill: parent
-                anchors.margins: -5
+                anchors.leftMargin: -5
+                anchors.topMargin: -5
+                anchors.bottomMargin: -5
+                anchors.rightMargin: -16
                 radius: Theme.radiusSmall
                 color: Theme.dark ? Theme.surfaceAlt : Theme.surface
                 border.width: 1
@@ -236,6 +239,8 @@ Card {
                 id: taskLine
                 anchors.left: parent.left
                 anchors.right: parent.right
+                // Sit closer to the card edge than the text column; the targets still fit inside
+                anchors.rightMargin: -14
                 spacing: 2
 
                 IdeaTask {
@@ -265,7 +270,10 @@ Card {
                     Accessible.onDecreaseAction: card.moveTaskBy(taskItem.index, -1)
                     Keys.onUpPressed: card.moveTaskBy(taskItem.index, -1)
                     Keys.onDownPressed: card.moveTaskBy(taskItem.index, 1)
-                    HoverHandler { cursorShape: taskItem.dragged ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                    HoverHandler {
+                        id: gripHover
+                        cursorShape: taskItem.dragged ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    }
                     Tip { text: qsTrId("idea.task.reorder").arg(taskItem.modelData.title) }
                     TapHandler {
                         onPressedChanged: {
@@ -279,15 +287,15 @@ Card {
                         anchors.centerIn: parent
                         width: 32
                         height: 32
-                        radius: 8
+                        radius: 16
                         color: Theme.text
-                        opacity: taskItem.dragged ? 0.1 : 0
+                        opacity: taskItem.dragged ? 0.12 : gripHover.hovered ? 0.05 : 0
                     }
                     Rectangle {
                         anchors.centerIn: parent
                         width: 32
                         height: 32
-                        radius: 8
+                        radius: 16
                         color: "transparent"
                         border.width: grip.activeFocus ? 2 : 0
                         border.color: Theme.accentText
