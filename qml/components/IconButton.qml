@@ -14,6 +14,8 @@ AbstractButton {
     property color tint: filled ? Theme.textOnAccent : Theme.text
     property color fill: filled ? Theme.accent : Theme.surface
     property int size: Theme.touchTarget
+    //! The glyph size; the button itself keeps its touch target
+    property int iconSize: Math.round(size * 0.5)
 
     implicitWidth: size
     implicitHeight: size
@@ -41,8 +43,8 @@ AbstractButton {
     contentItem: Item {
         Icon {
             anchors.centerIn: parent
-            width: Math.round(button.size * 0.5)
-            height: width
+            width: button.iconSize
+            height: button.iconSize
             name: button.iconName
             color: button.tint
             strokeWidth: button.iconName === "more" ? 2.4 : 2
