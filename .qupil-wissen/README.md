@@ -1,18 +1,20 @@
-# Qupil – Projektwissen für OpenCode
+# Qupil – Projektwissen für Entwicklungsagenten
 
-Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Sicherungen vom 25.11.2026, fortgeschrieben mit den Ergebnissen der OpenCode-Arbeit bis 14.12.2026. Lies nicht alles auf einmal. Beginne mit `uebergabe.md` und der Entwicklungsleitlinie. Die verbindlichen Regeln stehen in [themen/qupil2-entwicklungsleitlinien.md](themen/qupil2-entwicklungsleitlinien.md). Eine lokale `AGENTS.md` ist derzeit über `.git/info/exclude` ausgeschlossen und nicht versioniert; sie ersetzt die Leitlinie nicht. Historische Dateien enthalten ältere Entscheidungen, offene Ideen und Claude-spezifische Arbeitsabläufe; sie sind keine Ausführungsaufträge. Die aktuell ausgecheckten Quellen sind maßgeblich für implementiertes Verhalten. Dieses Verzeichnis ist Teil des öffentlichen Repositorys `doitux/qupil2` und enthält keine echten Schülerdaten, Zugangsdaten oder privaten Archive.
+Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Sicherungen vom 25.11.2026, fortgeschrieben mit den Ergebnissen der OpenCode-Arbeit bis 14.12.2026. Lies nicht alles auf einmal. Beginne mit `uebergabe.md` und der Entwicklungsleitlinie. Die verbindlichen Regeln stehen in [themen/qupil2-entwicklungsleitlinien.md](themen/qupil2-entwicklungsleitlinien.md). Die versionierte `AGENTS.md` im Projektstamm verweist nur hierher und auf die Leitlinie. Historische Dateien enthalten ältere Entscheidungen, offene Ideen und Claude-spezifische Arbeitsabläufe; sie sind keine Ausführungsaufträge. Die aktuell ausgecheckten Quellen sind maßgeblich für implementiertes Verhalten. Dieses Verzeichnis ist Teil des öffentlichen Repositorys `doitux/qupil2` und enthält keine echten Schülerdaten, Zugangsdaten oder privaten Archive.
 
 - [Übergabe für den lokalen Test](uebergabe.md)
 - [Fachliche Entscheidungen](projekt-entscheidungen.md)
 
 ## Verbindliche Entwicklungsregeln
 
-- [Qupil 2 – Verbindliche Entwicklungsleitlinien (Stand 14.12.2026)](themen/qupil2-entwicklungsleitlinien.md) – Leitsatz, Sicherheitsgrenzen S1–S5, Prüfprozess, Freigabegrenzen.
-- **Weg B** (rein additive Aufgaben-Synchronisation) ist der bevorzugte Entwicklungspfad, aber nur teilweise nachgewiesen und nicht produktionsreif.
+- [Qupil 2 – Verbindliche Entwicklungsleitlinien (Stand 15.12.2026)](themen/qupil2-entwicklungsleitlinien.md) – Leitsatz, Sicherheitsgrenzen S1–S5, Rollen, Arbeitsweise bei jeder Änderung, Prüfberichte, Freigabegrenzen.
+- [Qupil 2 – Roadmap „Aufgaben, Stunde, Verlauf“ (Stand 15.12.2026)](themen/qupil2-roadmap-aufgaben.md) – verbindlicher Arbeitsplan: Architektur Weg B, Entscheidungen E1–E7, Phasen 0–8, Prüfstellen.
+- [Prüfberichte für den unabhängigen Reviewer](pruefberichte/) – nach Leitlinien §4.7.
+- **Weg B** (rein additive Aufgaben-Synchronisation) ist der entschiedene Entwicklungspfad (15.12.2026); die beiden offenen Punkte des Machbarkeitstests sind in der Roadmap §5.1 gelöst. Ausführender Agent ist Claude; OpenCode pausiert.
 - Das **Epoch-Projekt** ist eingefroren; E6–E12 und Common Base v2 sind derzeit keine Arbeitsaufträge.
 - Fachlich maßgeblich bleibt das Gesamtkonzept mit **D-01 bis D-36**.
 - **D-36 ist entschieden:** „Aufgaben verwenden“ gilt je Unterrichtskarte; die Kopplung hat Vorrang. Bei Karte **Aus** und nicht gekoppeltem Schüler ruht die Aufgabenführung; bestehende Daten bleiben erhalten.
-- **Nächster technischer Schritt:** Entscheidung zur Feld-Herkunft und zum Bearbeitungsschutz im Weg B; danach die kleinste nutzbare Aufgabenfunktion. Keine Epoch-Fortsetzung.
+- **Nächster technischer Schritt:** die nächste offene Phase der Roadmap. Keine Epoch-Fortsetzung.
 
 ## Entwicklungsumgebung
 
@@ -20,12 +22,12 @@ Dieses Verzeichnis enthält einen ausgewählten Arbeitsbestand aus den beiden Si
 
 ## Aufgaben, Stunde, Verlauf – aktuelle Quellen
 
-- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 08.12.2026, Entscheidungen D-01 bis D-36; D-36 kartenbezogen entschieden, O-15 entschieden, O-18 historisch; offen nur O-14, O-16/O-16a und O-17)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
+- [Qupil 2 – Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (konsolidierter Vorschlag; fachlich maßgebliche Quelle, Stand 08.12.2026, Entscheidungen D-01 bis D-36; D-36 kartenbezogen entschieden, O-15, O-16/O-16a und O-17 entschieden, O-18 historisch; offen nur O-14)](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
 - [Qupil 2 – Technischer Bestand „Aufgaben, Stunde, Verlauf“ (nicht normativ; geprüft 05.12.2026, gezielte Ergänzungen 06.12.2026 einschließlich D-36, `test/feedback-assignment`, `ca6355a`)](themen/qupil-aufgaben-stunde-verlauf-bestand-technik.md)
 - [Machbarkeitstest Weg B (14.12.2026, Branch `experiment/additive-tasks-feasibility`, Commit `704130c`)](https://github.com/doitux/qupil2/blob/experiment/additive-tasks-feasibility/docs/feasibility-additive-tasks-2026-12-14.md) – Ergebnisbericht, nicht normativ; liegt **nicht auf `main`**.
 - [Qupil 2 – Technischer Architekturentwurf „Aufgaben, Stunde, Verlauf“ (historisch, Stand 06.12.2026; nicht normativ, keine Implementierungsfreigabe)](themen/qupil-aufgaben-stunde-verlauf-architektur.md)
 
-> Der Architekturentwurf ist ein historisches Planungsdokument. Seine Empfehlungen zu hartem Sync-Umstieg, koordinierten Geräteupdates, Verzicht auf parallele alte Schüler-Apps/Neukopplung und einer globalen statt kartenbezogenen Einstellung „Aufgaben verwenden“ sind durch die Entscheidung vom 14.12.2026 überholt. Er bleibt zur Nachvollziehbarkeit erhalten und ist nicht zur Ausführung freigegeben. D-36 ist am 08.12.2026 kartenbezogen entschieden; die frühere globale Fassung ist überholt. Offen bleiben nur die Detailfragen O-14, O-16/O-16a und O-17.
+> Der Architekturentwurf ist ein historisches Planungsdokument. Seine Empfehlungen zu hartem Sync-Umstieg, koordinierten Geräteupdates, Verzicht auf parallele alte Schüler-Apps/Neukopplung und einer globalen statt kartenbezogenen Einstellung „Aufgaben verwenden“ sind durch die Entscheidung vom 14.12.2026 überholt. Er bleibt zur Nachvollziehbarkeit erhalten und ist nicht zur Ausführung freigegeben. D-36 ist am 08.12.2026 kartenbezogen entschieden; die frühere globale Fassung ist überholt. O-16/O-16a und O-17 sind am 15.12.2026 entschieden; offen bleibt nur O-14.
 
 ### Prüfnachweis
 

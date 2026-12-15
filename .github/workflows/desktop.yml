@@ -34,6 +34,50 @@ jobs:
         env:
           WHATS_NEW_FILE: .github/testflight/student-whats-new.txt
 
+  rules:
+    # Fixed project rules in seconds; warns when the data core changed without a test
+    name: Project rules
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 -I tools/dev/check-rules.py --base origin/main
+
+  sanitizers:
+    # Data tests once more with AddressSanitizer and UBSan: memory errors fail at once
+    name: Sanitizers (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          # Microsoft's package source answered 403 at times (15.12.2026); nothing here needs it
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* /etc/apt/sources.list.d/azure-cli.*
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libfontconfig1 libdbus-1-3
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: linux_gcc_64
+          modules: qtmultimedia
+          cache: true
+      - name: Configure
+        run: >
+          cmake -S . -B build-san -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+      - name: Build tests
+        run: cmake --build build-san --parallel --target tst_core tst_tasks tst_notes tst_languagemanager tst_metronome
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build-san --output-on-failure -R "^(core|tasks|notes|languagemanager|metronome)$"
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}

@@ -28,7 +28,7 @@ Der Machbarkeitstest hat 22 Testfälle A–F ausgeführt. Bestätigt sind insbes
 
 Offen beziehungsweise als fehlerhaft nachgewiesen sind die exakte Weitergabe der ursprünglichen Feld-Herkunft, der Schutz offline bearbeiteter neuer Aufgaben vor späteren Alt-Importen, die Sonderbehandlung der bestehenden V9-Archivspalten, echte Schülerheft-Dateien/Verschlüsselung/Feedback-Transport/Geräteprüfungen und die produktive Benutzeroberfläche.
 
-Bericht: `docs/feasibility-additive-tasks-2026-12-14.md` auf dem Branch `experiment/additive-tasks-feasibility`, **nicht auf `main`**. Der nächste technische Schritt ist eine ausdrückliche Entscheidung zur Feld-Herkunft und zum Bearbeitungsschutz; danach die kleinste nutzbare Aufgabenfunktion. Keine eigenständige Fortsetzung des Epochen-Unterbaus.
+Bericht: `docs/feasibility-additive-tasks-2026-12-14.md` auf dem Branch `experiment/additive-tasks-feasibility`, **nicht auf `main`**. Feld-Herkunft und Bearbeitungsschutz sind am 15.12.2026 entschieden (Roadmap §5.1, E1). Der Arbeitsplan steht in der [Roadmap](themen/qupil2-roadmap-aufgaben.md). Keine eigenständige Fortsetzung des Epochen-Unterbaus.
 
 Die alte Übergabe nennt für den 25.11.2026 den Lehrer-TestFlight-Build 61 (8afbfc1) und den Probierstand „Neue Idee ausprobieren“. Der Probierstand verwendet erfundene Daten im Arbeitsspeicher; die vollständige Umstellung der realen Aufgabenverwaltung ist nicht beschlossen. Der Checkout ist für das tatsächlich implementierte Verhalten maßgeblich. Alle historischen Buildnummern und Commit-Angaben in den Themen-Dateien zuerst gegen das Repo prüfen.
 

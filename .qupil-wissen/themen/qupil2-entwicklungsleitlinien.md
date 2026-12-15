@@ -1,6 +1,6 @@
 # Qupil 2 – Verbindliche Entwicklungsleitlinien
 
-**Stand:** 14.12.2026  
+**Stand:** 15.12.2026 (Rollen, Arbeitsweise §4.6, Prüfberichte §4.7, Detailfragen §6)  
 **Status:** Verbindlich. Diese Datei ist die maßgebliche Quelle für
 Entwicklungsprioritäten, Sicherheitsgrenzen und den Umgang mit Prüfbefunden.
 Sie ersetzt keine fachlichen Entscheidungen; das fachliche Gesamtkonzept mit
@@ -87,11 +87,21 @@ Sicherheitsgrenzen verletzt würde.
 
 ### 4.1 Rollen
 
-- **OpenCode** ist der ausführende Entwicklungsagent.
+- **Claude (Opus 5.5)** ist seit 15.12.2026 der ausführende Entwicklungsagent
+  für Qupil 2, insbesondere für „Aufgaben, Stunde, Verlauf“
+  (`qupil2-roadmap-aufgaben.md`).
+- **OpenCode pausiert.** Es schreibt nicht auf dieselben Branches, weil
+  parallele Arbeit Konflikte und doppelte Arbeit erzeugt. Eine Wiederaufnahme
+  braucht einen ausdrücklichen Auftrag.
 - Andere KI-Modelle dürfen bei Bedarf unabhängig bewerten. Sie ändern nicht
   eigenständig das Repository.
 - Ein unabhängiger Prüfchat prüft sicherheitskritische Änderungen gezielt gegen
   festgelegte Anforderungen, insbesondere vor einer Übernahme nach `main`.
+  Grundlage ist ein Prüfbericht nach §4.7.
+- Fachliche Fragen an den Nutzer werden als Situation aus dem Unterricht oder
+  aus der App gestellt, mit Varianten und einer Empfehlung, verständlich ohne
+  Technikwissen. Technische Details entscheidet der ausführende Agent und
+  nennt die Entscheidung kurz. Jede Entscheidung kommt in die Dokumente.
 - Keine endlosen allgemeinen Prüf- und Gegenprüfungsrunden.
 
 ### 4.2 Prüfbefunde
@@ -155,6 +165,84 @@ Bei Kontextkomprimierung oder neuem Agenten-/Chat-Kontext sind die verbindlichen
 Entwicklungsregeln, der aktuelle Branch, die fachlichen Entscheidungen, der
 letzte nachgewiesene Stand und die Freigabegrenzen erneut zu lesen.
 Historische Dokumente sind keine offenen Arbeitsaufträge.
+
+### 4.6 Arbeitsweise bei jeder Änderung
+
+Diese fünf Regeln gelten für jede Änderung, egal von welchem Agenten. Sie sind
+bewusst Mechanik statt Vorsicht: Die Regression vom November 2026 (fehlendes
+TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
+
+1. **Erst suchen, dann bauen.** Vor neuem Code, neuen Bauteilen oder
+   Hilfsmitteln wird geprüft, ob es im Repository (Probierstand, vorhandene
+   Komponenten, Testskripte) oder in Qt schon eine Lösung gibt. Gleiches wird
+   gleich gebaut (`qupil2-regel-antippbar.md`).
+2. **Datenpfade zuerst mit Test.** Bei Änderungen an Daten, Sync, Migration,
+   Kopplung, Archiv oder Löschen kommt zuerst der Test, der ohne die Änderung
+   rot ist, dann der Code, dann eine Gegenprobe. Tests sind unabhängig
+   voneinander: eigener Datenordner, kein `sleep`, kein Zufall, keine echte Uhr
+   ohne Steuerung, nur erfundene Daten.
+3. **Auswirkung benennen.** Jede Pull-Request-Beschreibung beantwortet kurz:
+   Was hängt daran? Welche festen Regeln gelten (z. B. TextTouch, antippbar
+   heißt reagiert, nichts Privates nach außen)? Welcher Test beweist es? Die
+   Vorlage dafür ist `.github/pull_request_template.md`.
+4. **Regelprüfung bleibt grün.** `tools/dev/check-rules.py` (CTest `rules`,
+   CI-Job „Project rules“) prüft in Sekunden: Textfelder der Lehrer-App haben
+   TextTouch; `Schema::Version` bleibt 8 und `SyncFormat::Version` bleibt 2,
+   bis sie ausdrücklich freigegeben werden. Ändert sich `src/core` ohne Test,
+   gibt es eine Warnung. Eine Regel ändert sich nur zusammen mit diesem
+   Abschnitt. Eine automatische Prüfung aller Symbole auf eine Tippfunktion ist
+   am 25.11.2026 abgelehnt und gehört nicht hinein.
+5. **Prüfschleife vor „fertig“.** `tools/dev/check-all.sh` (Regeln, Bau, alle
+   Tests ohne Oberfläche, betroffene UI-Fälle im Handy- und Breitformat), die
+   Bilder der UI-Fälle ansehen, dann die CI auf dem Branch abwarten. Was nicht
+   geprüft wurde, steht ausdrücklich im Bericht.
+
+**Checkliste S1–S5** – nur bei Änderungen, die eine Sicherheitsgrenze
+berühren (Schema, Migration, Sync, Kopplung, Löschen, Archiv, Verschlüsselung,
+Schüler-Dateien):
+
+- **S1:** Kann ein Schülerdatensatz verloren gehen, überschrieben oder
+  unauffindbar werden? Wird vor dem Löschen archiviert und zurückgelesen?
+- **S2:** Ist jede Schemaänderung ergänzend, in einer Transaktion, mit
+  geprüfter Sicherung vorher? Bleiben alte Tabellen nachweisbar gleich?
+- **S3:** Bleiben abgeschlossene Stunden unverändert, auch bei Korrektur,
+  Konflikt und Sync?
+- **S4:** Kann etwas Privates („Nur für mich“, private Punkte, interne
+  Notizen, Kopplungslink) in eine Schüler-Datei, die PDF-Standardfassung, ein
+  Protokoll oder einen Screenshot gelangen?
+- **S5:** Kann eine fehlende, beschädigte oder neuere Datei aus Nextcloud oder
+  per WLAN lokale Daten löschen oder ersetzen?
+- **Außerdem:** keine Tokens, Passwörter oder Kopplungslinks in Code, Tests,
+  Protokollen oder Bildern; Daten von außen (Sync-Dateien, Rückmeldungen)
+  werden geprüft und bei Fehlern verworfen, nie mit Löschen beantwortet; neue
+  Bibliotheken nur mit Begründung und passender Lizenz.
+
+C++: Ressourcen über RAII bzw. Qt-Elternbesitz, kein rohes `delete`,
+Fehlerwerte von Datenbank und Datei werden geprüft und weitergegeben, nicht
+verschluckt.
+
+### 4.7 Prüfberichte an kritischen Stellen
+
+An kritischen Stellen schreibt der ausführende Agent einen **Prüfbericht für
+den unabhängigen Reviewer**, bevor etwas nach `main` geht:
+
+- an den drei Prüfstellen der Roadmap (nach Phase 2, nach Phase 4, vor
+  Phase 6),
+- bei jeder Änderung auf `main`, die eine Sicherheitsgrenze S1–S5 berührt,
+- bei der Prüfung noch nicht ausgelieferter Datenbank- oder Sync-Änderungen.
+
+Ablage: `.qupil-wissen/pruefberichte/JJJJ-MM-TT-thema.md`, nur mit erfundenen
+Daten. Inhalt:
+
+1. Auftrag und Ergebnis in zwei Sätzen,
+2. geänderte Stellen (Branch, Commits, Dateien),
+3. betroffene Sicherheitsgrenzen mit der Antwort auf die Checkliste,
+4. Nachweise: Tests mit Gegenprobe, CI-Läufe, was **nicht** geprüft wurde,
+5. eigene Befunde mit Kategorie (Freigabeblocker / Später / Bewusst akzeptiert),
+6. konkrete Prüffragen an den Reviewer.
+
+Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
+§4.4.
 
 ## 5. Aktuelle technische Marschrichtung (14.12.2026)
 
@@ -237,18 +325,22 @@ maßgebliche Gesamtkonzeptdatei übernommen:
   erhalten; normale Unterrichtsnotizen bleiben uneingeschränkt möglich.
 - Es gibt keinen fünften Aufgabenstatus und keine gespeicherte Statusvormerkung.
 
-Offen bleiben nur die im Gesamtkonzept genannten **Detailfragen** `O-14`
-(Verbinden/Trennen von Karten), `O-16`/`O-16a` (gemischte Gruppenanzeige) und
-`O-17` (Anfangswerte bei der Migration). Das sind keine offenen Grundsatzfragen
-zu D-36.
+Am 15.12.2026 entschieden: **O-17** (alle Karten starten mit Ein, einmaliger
+Hinweis mit Knopf zum Abschalten bei allen nicht gekoppelten Karten, derselbe
+Knopf dauerhaft in den Einstellungen) und **O-16/O-16a** (Aufgaben bleiben
+sichtbar mit Hinweis „aktiv wegen Kopplung“; Veröffentlichung und Runde je
+Mitglied getrennt). Einzelheiten im Gesamtkonzept §8. Offen bleibt nur die
+Detailfrage **O-14** (Verbinden/Trennen von Karten mit unterschiedlicher
+Einstellung); sie wird vor Phase 7 der Roadmap gestellt.
 
 Wirft der technische Weg B eine weitere offene fachliche Frage auf, wird sie als
 offen benannt; es wird keine Entscheidung erfunden.
 
-## 7. Hinweis zur lokalen AGENTS.md
+## 7. AGENTS.md
 
-Im Projektstamm gibt es derzeit **keine versionierte `AGENTS.md`**. Eine lokale
-Fassung ist über `.git/info/exclude` (`/AGENTS.md`) ausgeschlossen und wird
-nicht ungeprüft veröffentlicht. Bis eine ausdrücklich freigegebene, versionierte
-`AGENTS.md` vorliegt, sind diese Leitlinie und `.qupil-wissen/README.md` die
-verbindlichen Einstiegspunkte für neue Agenten.
+Seit 15.12.2026 gibt es eine versionierte, kurze `AGENTS.md` im Projektstamm.
+Sie verweist nur auf diese Leitlinie, die Roadmap und `.qupil-wissen/README.md`
+und enthält keine eigenen Regeln. Eine frühere lokale Fassung (über
+`.git/info/exclude` ausgeschlossen) ist damit ersetzt; liegt sie noch im
+Arbeitsordner, wird sie vor dem nächsten `git pull` umbenannt, sonst bricht
+Git das Holen ab.
