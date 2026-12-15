@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
 // Round icon-only button (44 px touch target). Set Accessible.name / text for screen readers.
-// "quiet" drops the permanent fill and shows the same 32 px rounded highlight as the
+// "quiet" drops the permanent fill and shows the same 32 px round highlight as the
 // drag handles while pressed, hovered or focused.
 
 import QtQuick
@@ -18,7 +18,7 @@ AbstractButton {
     property int size: Theme.touchTarget
     //! The glyph size; the button itself keeps its touch target
     property int iconSize: Math.round(size * 0.5)
-    //! No permanent fill; a 32 px rounded highlight appears while pressed or focused
+    //! No permanent fill; a 32 px round highlight appears while pressed or focused
     property bool quiet: false
     //! Rotation of the glyph in degrees (e.g. a chevron that flips when unfolded)
     property real iconRotation: 0
@@ -39,7 +39,7 @@ AbstractButton {
             anchors.centerIn: parent
             width: button.quiet ? 32 : parent.width
             height: button.quiet ? 32 : parent.height
-            radius: button.quiet ? 8 : width / 2
+            radius: width / 2
             color: button.quiet ? "transparent" : button.fill
             Rectangle {
                 anchors.fill: parent
@@ -52,7 +52,7 @@ AbstractButton {
             anchors.centerIn: parent
             width: button.quiet ? 32 : parent.width
             height: button.quiet ? 32 : parent.height
-            radius: button.quiet ? 8 : width / 2
+            radius: width / 2
             color: "transparent"
             border.width: button.visualFocus ? 2 : 0
             border.color: Theme.accentText
