@@ -1098,6 +1098,15 @@ private slots:
 
         // The inventory: numbers, dates and hashes only
         const Inventory inv = Inventory::of(db.connection());
+        // Restored in a separate place (as a new device would): the same data
+        {
+            const QString restored = file(u"verified-restored.db"_s);
+            QVERIFY(QFile::copy(backup, restored));
+            Database other;
+            QVERIFY(other.open(restored));
+            QVERIFY(other.resetDeviceId());
+            QCOMPARE(Inventory::of(other.connection()), inv);
+        }
         QVERIFY(inv.isValid());
         QCOMPARE(inv.rows.value(u"note"_s), 30);
         QCOMPARE(inv.visible.value(u"note"_s), 29);
