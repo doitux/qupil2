@@ -204,6 +204,10 @@ public:
     //! The active coupling of a student ({} when not coupled)
     Q_INVOKABLE QVariantMap coupling(const QString &studentId) const;
     Q_INVOKABLE bool isCoupled(const QString &studentId) const;
+    //! An ended coupling whose share on the Nextcloud was not confirmed gone (ended without it)
+    QVariantMap unconfirmedUncoupling(const QString &studentId) const;
+    //! Coupled, or ended without confirming that the link is gone: the student is not deleted (D-33)
+    Q_INVOKABLE bool linkMayRemain(const QString &studentId) const;
     //! All active couplings (the booklets to write)
     QVariantList couplings() const;
     //! All tasks of a student, in all their lessons
@@ -368,5 +372,6 @@ private:
 
     Qupil::Store *m_store;
     int m_revision = 0;
+    mutable int m_failedReads = 0;   //!< reads that failed (rows() returned nothing for an error)
     QString m_lastId;
 };

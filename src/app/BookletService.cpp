@@ -195,18 +195,30 @@ void BookletService::couple(const QString &studentId)
 
 void BookletService::endCoupling(const QString &studentId)
 {
-    const QVariantMap c = m_data->coupling(studentId);
+    // Also an ended coupling whose share was never confirmed gone: try again to remove it
+    QVariantMap c = m_data->coupling(studentId);
+    if (c.isEmpty())
+        c = m_data->unconfirmedUncoupling(studentId);
     if (c.isEmpty()) {
         emit ended(studentId, QString());
         return;
     }
     const QString couplingId = c.value(u"id"_s).toString();
-    const auto markEnded = [this, couplingId] {
-        m_data->update(u"coupling"_s, couplingId, { { u"ended"_s, Clock::today().toString(Qt::ISODate) } });
+    const bool endedBefore = !c.value(u"ended"_s).toString().isEmpty();
+    // confirmed: the share is gone, so its id is cleared; until then the student is not
+    // deleted (DataService::linkMayRemain, D-33)
+    const auto markEnded = [this, couplingId, endedBefore](bool confirmed) {
+        QVariantMap fields;
+        if (!endedBefore)
+            fields.insert(u"ended"_s, Clock::today().toString(Qt::ISODate));
+        if (confirmed)
+            fields.insert(u"share_id"_s, QString());
+        if (!fields.isEmpty())
+            m_data->update(u"coupling"_s, couplingId, fields);
     };
     if (!available()) {
-        // Without the Nextcloud the link cannot go: ended here, the next device with it ends it
-        markEnded();
+        // Without the Nextcloud the link cannot go: ended here, not confirmed
+        markEnded(false);
         emit ended(studentId, u"no-nextcloud"_s);
         return;
     }
@@ -226,7 +238,7 @@ void BookletService::endCoupling(const QString &studentId)
     }, [this, studentId, job, markEnded](bool removed) {
         setRunning(job, false);
         if (removed)
-            markEnded();
+            markEnded(true);
         emit ended(studentId, removed ? QString() : u"offline"_s);
     });
 }

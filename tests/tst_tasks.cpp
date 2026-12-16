@@ -187,14 +187,22 @@ private slots:
         // S1/D-33: a coupled student is not deleted while the link to the booklet is active;
         // nothing of the student is touched by the refused attempt
         QVERIFY(m_data->saveTasks(m_membership, u"2026-11-17"_s, { task(u"Tonleiter"_s) }, false));
-        const QString coupling = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s } });
+        const QString coupling = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s },
+                                                                  { u"share_id"_s, u"17"_s } });
         QVERIFY(!coupling.isEmpty());
         QVERIFY(!m_data->deleteStudent(m_student));
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
         QCOMPARE(m_store->get(u"membership"_s, m_membership).value(u"deleted"_s).toInt(), 0);
         QCOMPARE(m_data->tasks(m_membership).size(), 1);
-        // Once the coupling has ended, deleting works
+        // Ended without the Nextcloud: the share may still be there, so still not deleted
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"ended"_s, u"2026-12-16"_s } }));
+        QVERIFY(!m_data->isCoupled(m_student));
+        QVERIFY(m_data->linkMayRemain(m_student));
+        QVERIFY(!m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        // Once the share is confirmed gone (its id cleared), deleting works
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"share_id"_s, QString() } }));
+        QVERIFY(!m_data->linkMayRemain(m_student));
         QVERIFY(m_data->deleteStudent(m_student));
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
     }

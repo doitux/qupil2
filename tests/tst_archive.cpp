@@ -5,6 +5,7 @@
 // back exactly; archiving again never loses the earlier content. Invented data only.
 
 #include <QGuiApplication>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTranslator>
@@ -108,6 +109,47 @@ private slots:
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);
         QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
+    }
+
+    void readErrorStopsArchiving()
+    {
+        // A table that cannot be read (here: gone) must not look like "no tasks": nothing is
+        // archived, so nothing can be deleted on an incomplete archive (S1)
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"ALTER TABLE task RENAME TO task_unreadable"_s));
+        QVERIFY(m_docs->archiveStudent(m_student).isEmpty());
+        QVERIFY(m_store->get(u"student_archive"_s, m_student).isEmpty());
+        QVERIFY(q.exec(u"ALTER TABLE task_unreadable RENAME TO task"_s));
+        QCOMPARE(m_docs->archiveStudent(m_student), m_student);   // readable again: archived
+    }
+
+    void legacyUpkeepNeedsCheckedBackup()
+    {
+        // S2: entries of Qupil 1.x are changed in place only after a checked safety backup;
+        // without one they stay as they are and are still shown (converted only for showing)
+        const QString legacy = u"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\"><html><body>"
+                               u"<p>Archiv Ben Beispiel</p><p>Etüde Nr. 3</p></body></html>"_s;
+        const QString id = m_store->create(u"student_archive"_s, { { u"forename"_s, u"Ben"_s }, { u"surname"_s, u"Beispiel"_s },
+                                                                    { u"content"_s, legacy }, { u"archived_on"_s, u"2019-07-01"_s } });
+        QVERIFY(!id.isEmpty());
+        int asked = 0;
+        m_docs->setRewriteGuard([&asked] { ++asked; return false; });
+        m_docs->convertLegacyArchives();
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, id).contains(u"Etüde Nr. 3"_s));   // still shown
+        QTest::qWait(400);
+        QCOMPARE(m_store->get(u"student_archive"_s, id).value(u"content"_s).toString(), legacy);   // unchanged
+        QCOMPARE(asked, 1);   // asked once in this run, not again for every entry shown
+
+        // The next start, with a checked backup: the entry gets the compact layout
+        delete m_docs;   // one instance only
+        m_docs = new DocumentService(m_data, nullptr);
+        bool backedUp = false;
+        m_docs->setRewriteGuard([&backedUp] { backedUp = true; return true; });
+        m_docs->convertLegacyArchives();
+        QTRY_VERIFY_WITH_TIMEOUT(m_store->get(u"student_archive"_s, id).value(u"content"_s).toString() != legacy, 10000);
+        QVERIFY(backedUp);
+        QVERIFY(!ArchiveFormat::isLegacy(TextPack::unpack(m_store->get(u"student_archive"_s, id).value(u"content"_s).toString())));
+        m_docs->setRewriteGuard({});
     }
 
     void deletedEntryIsReplacedWithoutCopy()

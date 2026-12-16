@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QObject>
+#include <functional>
 #include <QPair>
 #include <QUrl>
 #include <QVariantList>
@@ -74,6 +75,13 @@ public:
         version, and packs entries that arrived unpacked.
     */
     void setArchiveUpkeep(bool on);
+    /*!
+        Archive entries are changed in place (conversion, packing) only after this has
+        returned true once in this run: a checked safety backup (S2). When it fails, the
+        entries stay as they are and are converted only for showing; tried again at the next
+        start. Without a guard (tests) nothing is asked.
+    */
+    void setRewriteGuard(std::function<bool()> guard) { m_rewriteGuard = std::move(guard); }
     //! A Qupil 1.x archive document in the compact layout (a whole page)
     static QString compactLegacyArchive(const QString &legacyHtml);
 
@@ -111,4 +119,7 @@ private:
     QThread *m_converter = nullptr;
     QTimer *m_archiveScan = nullptr;
     int m_converted = 0;   // in this run
+    std::function<bool()> m_rewriteGuard;
+    enum class Rewrite { Unasked, Allowed, Refused } m_rewrite = Rewrite::Unasked;
+    bool mayRewrite();
 };

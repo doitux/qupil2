@@ -3946,6 +3946,10 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.</translation>
     </message>
+    <message id="archive.pdf_marks">
+        <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
+        <translation>Le PDF n’a pas été créé : la partie interne de cette entrée d’archive n’est pas clairement marquée et pourrait se retrouver dans le PDF. L’entrée elle-même est inchangée.</translation>
+    </message>
     <message id="student.delete_kept">
         <source>Student not deleted</source>
         <extracomment>Dialog title</extracomment>

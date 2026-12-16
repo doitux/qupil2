@@ -823,14 +823,19 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         m_afterSync = [this, o] { finishTakeOver(o); };
         return;
     }
-    if (!o.ok) {
+    // Stopped before anything was replaced: the same tidy end for every reason, so the app is
+    // usable again and a second try can start (not busy, no work or import folder left)
+    const auto abandon = [this](const QString &error) {
         m_demoPending = false;
         if (m_testPending)
             abandonTestMode();
         setBusy(false);
         QDir(QDir(m_dataDir).filePath(u"work"_s)).removeRecursively();
         QDir(importFolder()).removeRecursively();
-        emit takeOverFailed(o.error);
+        emit takeOverFailed(error);
+    };
+    if (!o.ok) {
+        abandon(o.error);
         return;
     }
 
@@ -838,18 +843,22 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
     if (m_db->isOpen() && !m_db->isEmpty() && !m_testPending
         && !safetyBackup(o.kind == u"legacy"_s ? u"before-import"_s : u"before-restore"_s)) {
         // Without a checked copy of the data that is there, nothing is replaced (S1)
-        emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("backup.safety_failed")));
+        abandon(qtTrId("setup.error.failed").arg(qtTrId("backup.safety_failed")));
         return;
     }
     if (o.kind == u"legacy"_s)
         rotate(u"qupil1-"_s, kKeepLegacyCopies);
+    const bool wasOpen = m_db->isOpen();
     m_db->close();
     const QString live = databasePath();
     if (m_phase == Setup && !m_startupError.isEmpty()) {
         // Unreadable data from before: keep it with its WAL (the data may be there alone),
         // never delete it; if it cannot be moved, nothing is replaced (F1, S1)
         if (!keepDatabaseFiles(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())))) {
-            emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
+            QString reopenError;
+            if (wasOpen && !openDatabase(&reopenError))   // as it was before the attempt
+                qWarning("Take-over: could not reopen the data: %s", qPrintable(reopenError));
+            abandon(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
             return;
         }
     }

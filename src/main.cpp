@@ -327,8 +327,10 @@ int main(int argc, char *argv[])
     }
     // Archive entries of Qupil 1.x get the compact layout, in the background once things are calm
     // (also after an import, a restore or a sync that brought such entries)
-    if (!smokeTest && !screenshots)
+    if (!smokeTest && !screenshots) {
+        docs.setRewriteGuard([&controller] { return controller.backupBeforeRewrite(u"before-archives"_s); });
         docs.setArchiveUpkeep(true);
+    }
     QUPIL_BOOT("main: services ready");
     QQmlApplicationEngine engine;
     languages.setEngine(&engine);   // retranslate() on a language switch

@@ -38,7 +38,12 @@ QString withoutAuthor(const QString &html);
 */
 QString internalPart(const QString &html);
 
-//! The entry without its internal parts: what the standard PDF prints (D-34)
-QString standardVersion(const QString &html);
+/*!
+    The entry without its internal parts: what the standard PDF prints (D-34). When the
+    marks do not pair up (a start without its end, an end without its start, one inside
+    another), *ok is false and nothing is returned: no PDF rather than one that may
+    hold internal content or silently miss a part.
+*/
+QString standardVersion(const QString &html, bool *ok = nullptr);
 
 } // namespace ArchiveFormat

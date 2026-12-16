@@ -766,7 +766,7 @@ Item {
             removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
             return
         }
-        if (Data.isCoupled(id)) {
+        if (Data.linkMayRemain(id)) {
             if (!Booklet.available) {
                 removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_no_cloud"))
                 return

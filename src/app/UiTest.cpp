@@ -2205,8 +2205,16 @@ void UiTest::addCases()
                            && !m_data->get(u"student_archive"_s, m_other).value(u"content"_s).toString().isEmpty();
                    })
                 << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
-                << act(u"the coupling ended (as another device would sync it)"_s,
+                << act(u"the coupling ended on a device without the Nextcloud (share not confirmed gone)"_s,
                        [this] { m_data->update(u"coupling"_s, m_text, { { u"ended"_s, m_data->today() } }); })
+                << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
+                << tap(u"button:^Schüler archivieren und löschen$"_s)
+                << see(u"button:^OK$"_s)
+                << check(u"the student still stays: the link may still work"_s,
+                         [this] { return !m_data->get(u"student"_s, m_other).isEmpty() && m_data->linkMayRemain(m_other); })
+                << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
+                << act(u"another device removed the share (as the sync would bring it)"_s,
+                       [this] { m_data->update(u"coupling"_s, m_text, { { u"share_id"_s, QString() } }); })
                 << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
                 << tap(u"button:^Schüler archivieren und löschen$"_s)
                 << check(u"deleted; one archive entry (archiving the same content again adds no copy)"_s, [this] {
@@ -2222,6 +2230,52 @@ void UiTest::addCases()
                                m_data->remove(u"student_archive"_s, v.toMap().value(u"id"_s).toString());
                        m_data->remove(u"coupling"_s, m_text);
                    });
+    }
+    // S1: a restore whose safety backup fails replaces nothing and leaves the app usable:
+    // not busy, the data open and unchanged, no work folder, a second try can start
+    {
+        Case &c = add(u"takeover-backup-fails"_s, u"restore with a failing safety backup: nothing replaced, the app stays usable"_s);
+        struct Paths {
+            QString backups;
+            QString hidden;
+            QString copy;
+            int students = -1;
+        };
+        auto p = std::make_shared<Paths>();
+        c.steps << act(u"a copy to restore; the backup folder blocked by a file"_s, [this, p] {
+                       const QString dataDir = QFileInfo(m_app->info().value(u"databasePath"_s).toString()).absolutePath();
+                       p->backups = QDir(dataDir).filePath(u"backups"_s);
+                       p->hidden = QDir(dataDir).filePath(u"backups-uitest-hidden"_s);
+                       p->copy = QDir(dataDir).filePath(u"uitest-restore-copy.db"_s);
+                       p->students = m_app->info().value(u"students"_s).toInt();
+                       QFile::remove(p->copy);
+                       m_app->database()->backupTo(p->copy);
+                       QDir(p->hidden).removeRecursively();
+                       if (QFileInfo(p->backups).isDir())
+                           QDir().rename(p->backups, p->hidden);
+                       QFile blocker(p->backups);
+                       if (blocker.open(QIODevice::WriteOnly))
+                           blocker.write("not a folder");
+                   })
+                << check(u"ready to try"_s, [p] { return QFileInfo(p->copy).isFile() && QFileInfo(p->backups).isFile(); })
+                << act(u"restore the copy"_s, [this, p] { m_app->takeOver(QUrl::fromLocalFile(p->copy)); })
+                << check(u"the attempt has ended"_s, [this] { return !m_app->busy(); }, 20000)
+                << see(u"button:^OK$"_s)
+                << snap(u"takeover-backup-failed"_s)
+                << check(u"not busy, the data open and unchanged, no work folder"_s, [this, p] {
+                       const QString dataDir = QFileInfo(p->backups).absolutePath();
+                       return !m_app->busy() && m_app->database()->isOpen() && m_app->phase() == AppController::Ready
+                           && m_app->info().value(u"students"_s).toInt() == p->students
+                           && !QFileInfo::exists(QDir(dataDir).filePath(u"work"_s));
+                   })
+                << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
+                << act(u"tidy up: the backup folder back, the copy gone"_s, [p] {
+                       QFile::remove(p->backups);
+                       if (QFileInfo(p->hidden).isDir())
+                           QDir().rename(p->hidden, p->backups);
+                       QFile::remove(p->copy);
+                   })
+                << check(u"the backup folder is back"_s, [p] { return QFileInfo(p->backups).isDir() || !QFileInfo::exists(p->hidden); });
     }
     // Events: open one and back
     {
@@ -2822,6 +2876,8 @@ void UiTest::addCases()
                    })
                 << check(u"ended (without the Nextcloud: here, the next device with it ends the link)"_s,
                          [this] { return !m_data->isCoupled(m_other); })
+                << check(u"not confirmed: the share id stays, the student is not deleted yet (D-33)"_s,
+                         [this] { return m_data->linkMayRemain(m_other); })
                 << see(u"^Koppeln$"_s)
                 << tap(u"^Schließen$"_s)
                 << act(u"remove the coupling record"_s, [this] { m_data->remove(u"coupling"_s, m_text); });

@@ -1113,6 +1113,19 @@ private slots:
         QCOMPARE(inv.lastDate.value(u"note.date"_s), QDate(2016, 1, 1).addDays(29 * 90).toString(Qt::ISODate));
         QVERIFY(!inv.toText().contains(u"Sicher"_s));
         QVERIFY(!inv.toText().contains(u"Notiz"_s));
+        // The origin of imported data: a path or a picked copy's file name can name a person
+        db.setMeta(u"imported_from"_s, u"/home/beispiel/Qupil Lena Sicher"_s);
+        db.setMeta(u"imported_copy"_s, u"Qupil von Lena Sicher.db"_s);
+        const QString origin = Inventory::of(db.connection()).toText();
+        QVERIFY(origin.contains(u"imported_copy: (set)"_s));
+        QVERIFY(!origin.contains(u"Sicher"_s));
+        QVERIFY(!origin.contains(u"Lena"_s));
+        db.setMeta(u"imported_from"_s, QString());
+        db.setMeta(u"imported_copy"_s, QString());
+        // Every synchronised table is in the inventory, so a backup check never misses a
+        // table that a later schema adds (Phase 2)
+        for (const EntityDef &e : Schema::entities())
+            QVERIFY2(Inventory::tables().contains(e.name), qPrintable(e.name));
         // A change shows in the inventory: the backup no longer has the same data
         QVERIFY(s.update(u"student"_s, student, { { u"surname"_s, u"Anders"_s } }));
         const Inventory changed = Inventory::of(db.connection());
@@ -2397,6 +2410,20 @@ private slots:
         QVERIFY(QDir().mkpath(file(u"blocked-kept.db"_s)));
         QVERIFY(!Qupil::TakeOver::keepDatabaseFiles(blocked, file(u"blocked-kept.db"_s)));
         QCOMPARE(contents(blocked), mainData);
+
+        // The second file fails after the main file was moved: the main file comes back, so
+        // the database and its WAL are never split between two places
+        const QString split = file(u"split.db"_s);
+        for (const auto &[name, data] : { std::pair { split, mainData }, std::pair { split + u"-wal"_s, walData } }) {
+            QFile f(name);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(data), data.size());
+        }
+        QVERIFY(QDir().mkpath(file(u"split-kept.db-wal"_s)));
+        QVERIFY(!Qupil::TakeOver::keepDatabaseFiles(split, file(u"split-kept.db"_s)));
+        QCOMPARE(contents(split), mainData);
+        QCOMPARE(contents(split + u"-wal"_s), walData);
+        QVERIFY(!QFileInfo(file(u"split-kept.db"_s)).isFile());
     }
 
     void emptyDatabaseFileWithSidecarsIsRejected()

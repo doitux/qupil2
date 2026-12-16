@@ -72,13 +72,23 @@ void removeDatabaseFiles(const QString &path)
 
 bool keepDatabaseFiles(const QString &path, const QString &keepAs)
 {
-    bool ok = true;
+    // All or nothing: the main file and its WAL belong together. When one move fails, the
+    // files already moved go back, so the set is never split between two places.
+    QStringList moved;
     for (const char *suffix : { "", "-wal", "-shm", "-journal" }) {
         const QString from = path + QLatin1StringView(suffix);
-        if (QFileInfo::exists(from) && !QFile::rename(from, keepAs + QLatin1StringView(suffix)))
-            ok = false;
+        if (!QFileInfo::exists(from))
+            continue;
+        if (!QFile::rename(from, keepAs + QLatin1StringView(suffix))) {
+            for (auto it = moved.crbegin(); it != moved.crend(); ++it) {
+                if (!QFile::rename(keepAs + *it, path + *it))
+                    qWarning("TakeOver: could not move %s back", qPrintable(QFileInfo(path + *it).fileName()));
+            }
+            return false;
+        }
+        moved << QString::fromLatin1(suffix);
     }
-    return ok;
+    return true;
 }
 
 QString timestamp()

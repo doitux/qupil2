@@ -362,8 +362,15 @@ QUrl DocumentService::archiveEntry(const QString &entity, const QString &id)
                              ? qtTrId("archive.entry") + u' '
                                    + listName(entry.value(u"forename"_s).toString(), entry.value(u"surname"_s).toString())
                              : entry.value(u"title"_s).toString();
-    // The PDF is the standard version: the internal part of the archive stays out (D-34)
-    return writeAndOpen(ArchiveFormat::standardVersion(archiveHtml(entity, id)), name, entity == u"event_archive"_s);
+    // The PDF is the standard version: the internal part of the archive stays out (D-34);
+    // with marks that do not pair up, no PDF at all
+    bool marksOk = false;
+    const QString standard = ArchiveFormat::standardVersion(archiveHtml(entity, id), &marksOk);
+    if (!marksOk) {
+        emit failed(qtTrId("archive.pdf_marks"));
+        return {};
+    }
+    return writeAndOpen(standard, name, entity == u"event_archive"_s);
 }
 
 QString DocumentService::compactLegacyArchive(const QString &legacyHtml)
@@ -385,9 +392,22 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
     // so a view that shows it is not changed while it asks)
     const QString compact = compactLegacyArchive(html);
     QTimer::singleShot(0, this, [this, entity, id, stored, compact] {
-        m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(compact));
+        if (mayRewrite())
+            m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(compact));
     });
     return ArchiveFormat::withoutAuthor(compact);
+}
+
+bool DocumentService::mayRewrite()
+{
+    if (!m_rewriteGuard || m_rewrite == Rewrite::Allowed)
+        return true;
+    if (m_rewrite == Rewrite::Refused)
+        return false;   // asked once in this run: no failing backup again and again
+    m_rewrite = m_rewriteGuard() ? Rewrite::Allowed : Rewrite::Refused;
+    if (m_rewrite == Rewrite::Refused)
+        qWarning("Archive upkeep: no checked backup, the entries stay as they are until the next start");
+    return m_rewrite == Rewrite::Allowed;
 }
 
 void DocumentService::setArchiveUpkeep(bool on)
@@ -416,6 +436,19 @@ void DocumentService::convertLegacyArchives()
     if (m_converter)
         return;   // running; it goes on with the list
     m_legacyArchives.clear();
+    bool any = false;
+    for (const QString &entity : { u"student_archive"_s, u"event_archive"_s }) {
+        for (const QVariant &v : m_data->rows(u"SELECT content FROM %1 WHERE deleted = 0"_s.arg(entity), {})) {
+            const QString stored = v.toMap().value(u"content"_s).toString();
+            if (!stored.isEmpty() && (!TextPack::isPacked(stored) || ArchiveFormat::isLegacy(TextPack::unpack(stored)))) {
+                any = true;
+                break;
+            }
+        }
+    }
+    // Only with something to change, and only after a checked backup (S2)
+    if (!any || !mayRewrite())
+        return;
     for (const QString &entity : { u"student_archive"_s, u"event_archive"_s }) {
         for (const QVariant &v : m_data->rows(u"SELECT id, content FROM %1 WHERE deleted = 0"_s.arg(entity), {})) {
             const QVariantMap row = v.toMap();
@@ -906,14 +939,22 @@ QString DocumentService::archiveStudent(const QString &studentId)
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     if (s.isEmpty())
         return {};
+    // A read that failed must not look like "nothing there": the archive would be incomplete
+    // and still read back exactly (S1). Then nothing is archived and nothing deleted.
+    const int failedBefore = m_data->m_failedReads;
     const QString html = studentArchiveHtml(studentId);
+    if (m_data->m_failedReads != failedBefore) {
+        qWarning("Archive: a read failed, the student is not archived");
+        return {};
+    }
     const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
                                { u"content"_s, TextPack::pack(html) },
                                { u"archived_on"_s, m_data->today() } };
     Qupil::Store *store = m_data->m_store;
     // The archive entry has the student's id: archiving again updates it (as in Qupil 1.x),
-    // also an entry that was deleted before. The earlier content is never lost: it is kept
-    // first as an entry of its own, with its own date (S1).
+    // also an entry that was deleted before. The earlier content of an entry that is still
+    // there is kept first as an entry of its own, with its own date (S1); an entry the teacher
+    // deleted is replaced without a copy.
     store->beginBatch();
     bool ok = true;
     const QVariantMap earlier = store->get(u"student_archive"_s, studentId);

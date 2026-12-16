@@ -2279,6 +2279,11 @@ E("archive.failed_detail", en="The archive entry could not be saved and checked.
   de="Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.",
   fr="L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.",
   es="No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.")
+E("archive.pdf_marks",
+  en="The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.",
+  de="Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.",
+  fr="Le PDF n’a pas été créé : la partie interne de cette entrée d’archive n’est pas clairement marquée et pourrait se retrouver dans le PDF. L’entrée elle-même est inchangée.",
+  es="No se ha creado el PDF: la parte interna de esta entrada de archivo no está marcada con claridad y podría acabar en el PDF. La entrada en sí no ha cambiado.")
 E("student.delete_kept", en="Student not deleted", de="Schüler nicht gelöscht",
   fr="Élève non supprimé", es="Alumno no eliminado", c="Dialog title")
 E("student.delete_kept_no_cloud",

@@ -237,17 +237,41 @@ const QString kInternalEnd = QStringLiteral("<!--/qupil-internal-->");
 
 QString internalPart(const QString &html)
 {
-    return kInternalStart + html + kInternalEnd;
+    // The marks themselves never come from the content (user text is escaped anyway)
+    QString inner = html;
+    inner.remove(kInternalStart);
+    inner.remove(kInternalEnd);
+    return kInternalStart + inner + kInternalEnd;
 }
 
-QString standardVersion(const QString &html)
+QString standardVersion(const QString &html, bool *ok)
 {
-    QString out = html;
-    for (qsizetype start = out.indexOf(kInternalStart); start >= 0; start = out.indexOf(kInternalStart, start)) {
-        const qsizetype end = out.indexOf(kInternalEnd, start);
-        // An unclosed mark: leave out everything after it rather than print internal content
-        out.remove(start, end < 0 ? out.size() - start : end + kInternalEnd.size() - start);
+    if (ok)
+        *ok = false;
+    QString out;
+    qsizetype at = 0;
+    while (true) {
+        const qsizetype start = html.indexOf(kInternalStart, at);
+        const qsizetype strayEnd = html.indexOf(kInternalEnd, at);
+        if (start < 0) {
+            if (strayEnd >= 0)
+                return {};   // an end without its start
+            out += html.mid(at);
+            break;
+        }
+        if (strayEnd >= 0 && strayEnd < start)
+            return {};   // an end without its start
+        const qsizetype end = html.indexOf(kInternalEnd, start + kInternalStart.size());
+        if (end < 0)
+            return {};   // a start without its end
+        const qsizetype nested = html.indexOf(kInternalStart, start + kInternalStart.size());
+        if (nested >= 0 && nested < end)
+            return {};   // one inside another
+        out += html.mid(at, start - at);
+        at = end + kInternalEnd.size();
     }
+    if (ok)
+        *ok = true;
     return out;
 }
 

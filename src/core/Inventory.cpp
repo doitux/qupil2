@@ -126,7 +126,10 @@ QString Inventory::toText() const
     for (auto it = firstDate.cbegin(); it != firstDate.cend(); ++it)
         lines << u"%1: %2 … %3"_s.arg(it.key(), it.value(), lastDate.value(it.key()));
     for (auto it = origin.cbegin(); it != origin.cend(); ++it)
-        if (it.key() != u"imported_from"_s)   // a path can name a person
+        // A path or the name of a picked copy can name a person: only that it is there
+        if (it.key() == u"imported_from"_s || it.key() == u"imported_copy"_s)
+            lines << u"%1: %2"_s.arg(it.key(), it.value().isEmpty() ? u"-"_s : u"(set)"_s);
+        else
             lines << u"%1: %2"_s.arg(it.key(), it.value());
     return lines.join(u'\n');
 }

@@ -130,13 +130,18 @@ void DataService::bump()
 QVariantList DataService::rows(const QString &sql, const QVariantList &binds) const
 {
     QVariantList out;
-    if (!m_store->database()->isOpen())
+    if (!m_store->database()->isOpen()) {
+        ++m_failedReads;
         return out;
+    }
     QSqlQuery q(m_store->database()->connection());
     q.prepare(sql);
     for (const QVariant &b : binds)
         q.addBindValue(b);
     if (!q.exec()) {
+        // Counted, so a caller that must not mistake "could not read" for "nothing there"
+        // (archiving, S1) can tell the two apart
+        ++m_failedReads;
         qWarning("Data: %s in %s", qPrintable(q.lastError().text()), qPrintable(sql.left(120)));
         return out;
     }
@@ -855,8 +860,9 @@ bool DataService::deleteStudent(const QString &id)
 {
     // A student with an active practice-book coupling is not deleted: the link to the
     // booklet must be gone first (BookletService::endCoupling), otherwise a working link
-    // stays behind without its student (D-33). An ended coupling record stays as it is.
-    if (isCoupled(id))
+    // stays behind without its student (D-33). The same while an ended coupling has not
+    // confirmed that its share is gone (ended without the Nextcloud). The record stays.
+    if (linkMayRemain(id))
         return false;
     m_store->beginBatch();
     bool ok = true;

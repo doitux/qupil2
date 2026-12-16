@@ -3947,6 +3947,10 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.</translation>
     </message>
+    <message id="archive.pdf_marks">
+        <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
+        <translation>Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.</translation>
+    </message>
     <message id="student.delete_kept">
         <source>Student not deleted</source>
         <extracomment>Dialog title</extracomment>

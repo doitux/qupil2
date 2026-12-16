@@ -3946,6 +3946,10 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.</translation>
     </message>
+    <message id="archive.pdf_marks">
+        <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
+        <translation>No se ha creado el PDF: la parte interna de esta entrada de archivo no está marcada con claridad y podría acabar en el PDF. La entrada en sí no ha cambiado.</translation>
+    </message>
     <message id="student.delete_kept">
         <source>Student not deleted</source>
         <extracomment>Dialog title</extracomment>
