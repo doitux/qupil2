@@ -68,7 +68,7 @@ Jede Datei nennt oben **Stand** und **Status**:
 
 ## Wo weitere Technik steht
 
-Im Repo unter `docs/` (z. B. `sync.md`, `student-app.md`, `text-touch.md`, `testing.md`, `i18n.md`) und `tools/dev/README.md` (lokale Hilfsprogramme, `check-all.sh`). Der Machbarkeitstest für Weg B liegt nur auf dem Branch `experiment/additive-tasks-feasibility` (`docs/feasibility-additive-tasks-2026-12-14.md`).
+Die englische technische Referenz liegt unter `docs/`: `sync.md` (Sync, Verschlüsselung, Schema-Stufen, Geräteversionen), `student-app.md` (Schüler-App und Übeheft), `text-touch.md` (Textauswahl), `testing.md` (Tests und Plattformläufe), `i18n.md` (Sprachen, Dark Mode), `microsoft-store.md` (Windows-Store-Paket). Dazu `tools/dev/README.md` (lokale Hilfsprogramme, `check-all.sh`). Aufteilung: `docs/` sagt, wie der Code funktioniert, und wird mit dem Code geändert; dieses Verzeichnis hält Entscheidungen, Regeln und kurze Zusammenfassungen (Leitlinien §4.5). Der Machbarkeitstest für Weg B liegt nur auf dem Branch `experiment/additive-tasks-feasibility` (`docs/feasibility-additive-tasks-2026-12-14.md`).
 
 ## Gelernt aus früheren Änderungen
 

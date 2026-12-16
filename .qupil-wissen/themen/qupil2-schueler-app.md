@@ -1,7 +1,7 @@
 # Qupil 2 – Schüler-App „Qupil – Musik üben“ und Übeheft
 
 **Stand:** 16.12.2026 (zusammengeführt aus Übeheft-Konzept, Stand der Schüler-App und Übergabe der Schüler-App vom 07.–25.11.2026)  
-**Status:** Beschreibt gebautes Verhalten und die dafür getroffenen Entscheidungen. Maßgeblich für das Verhalten ist der Code; die Technik im Detail steht in `docs/student-app.md` im Repo. Wie Aufgaben, Stunden und Rückmeldungen künftig funktionieren sollen, regelt das Gesamtkonzept (D-01 bis D-36); umgesetzt wird es nach der Roadmap (Phase 4).
+**Status:** Beschreibt die Entscheidungen und in Kürze das gebaute Verhalten. Maßgeblich für das Verhalten ist der Code; die Technik steht in `docs/student-app.md`. Wie Aufgaben, Stunden und Rückmeldungen künftig funktionieren sollen, regelt das Gesamtkonzept (D-01 bis D-36); umgesetzt wird es nach der Roadmap (Phase 4).
 
 ## 1. Was es ist
 
@@ -37,11 +37,11 @@ Schülerinnen und Schüler sehen auf dem eigenen Gerät, was sie zum Üben mitbe
 
 ## 4. Technik in Kürze
 
-- **Heft:** Datei `heft.qupil` im Ordner des Schülers: JSON, komprimiert, verschlüsselt mit XChaCha20-Poly1305 (Monocypher, wie der Sync). Schlüssel 32 Byte je Schüler, in der Qupil-Datenbank, zwischen den Lehrergeräten synchronisiert. Heft-Format 1.
-- **Link:** OCS Share API (`shareType=3`), Abruf ohne Anmeldung über `/public.php/dav/files/<token>/heft.qupil` (ab Nextcloud 29), Hochladen der Rückmeldungen über denselben Link (Feld `uploads`).
-- **QR-Code / Kopplungslink:** `https://qupil.de/u#<base64url eines kurzen JSON>` mit Nextcloud-Adresse, Link-Token, Link-Passwort und Schlüssel (`src/shared/Booklet.h`) – der Teil nach `#` geht nie an einen Server. Universal Links / App Links über qupil.de; Seite `student/web/u/index.html` mit „Noch keine App?“ (TestFlight-Knopf auf iPhone/iPad, Android-Testversion mit festem Dateinamen `Qupil-Practice-Android-arm64.apk`).
-- **Datenbank:** Datensatzarten `task` und `coupling` (Schema 8). Die Geräte stehen bei der Lehrkraft nur lokal (Tabelle `meta`), nichts davon wird synchronisiert.
-- **Formatregel:** Heft-Format 1 und Schema 8 bleiben stabil. Neue Felder nur so, dass ältere Apps sie ignorieren können (Beispiele `uploads`, `since`, `left`, `assigned`).
+Das Heft ist eine verschlüsselte Datei `heft.qupil` im Nextcloud-Ordner des Schülers (Heft-Format 1, Schlüssel je Schüler). Die Schüler-App holt sie über einen öffentlichen Link mit Passwort und lädt Rückmeldungen über denselben Link hoch. Der Kopplungslink `https://qupil.de/u#…` enthält alles Nötige; der Teil nach `#` geht nie an einen Server. Bei der Lehrkraft liegen Aufgaben und Kopplung als Datensatzarten `task` und `coupling` (Schema 8). Was sie über die Geräte weiß, steht nur lokal und wird nicht synchronisiert.
+
+**Formatregel:** Heft-Format 1 und Schema 8 bleiben stabil; neue Felder nur so, dass ältere Apps sie ignorieren können.
+
+Alle technischen Einzelheiten – Format, Rückweg, Scanner und Links, Tastatur, Bildschirmränder, Tests, Builds, Fallstricke – stehen in `docs/student-app.md`.
 
 ## 5. Datenschutz
 
@@ -49,31 +49,13 @@ Schülerinnen und Schüler sehen auf dem eigenen Gerät, was sie zum Üben mitbe
 - **Der Kopplungslink ist der Schlüssel.** Nie in ein Protokoll, eine Ausgabe, ein Bild oder einen Chat. Tests benutzen erfundene Links auf `cloud.example.org`.
 - Vor dem Einsatz mit echten Schülern: Datenschutzbeauftragte einbeziehen; bei Minderjährigen klärt die Schule die Zustimmung der Eltern; der Rückweg bringt Daten vom Schüler (Übeverhalten, Fragen) und gehört in die Absprache.
 
-## 6. Bauen und testen
+## 6. Bauen, testen, Fallstricke
 
-- **Lokal:** `tools/dev/student-test.sh` baut die Schüler-App und lässt `tst_booklet`, `tst_teacherside` und `tst_studentapp` (gegen eine nachgebaute Nextcloud) laufen, etwa zwei Minuten. Einzelner Fall: `tools/dev/student-test.sh uiKeepsClearOfTheSystemBars`.
-- **CI (Workflow „Student app“)** bei jedem Push, der `student/` oder geteilten Code betrifft: Android-Emulator (Links, Scanner, echte Bildschirmtastatur) und iOS-Simulator (Start, Links, Scanner, Knopf der Seite qupil.de/u in Safari, Bildschirmränder). Bilder auf den Branches `student-test-android` und `student-test-ios`. Dauer: Linux und Android etwa 10 Minuten, Simulator 15–25 Minuten ab freiem Mac.
-- **Build-Nummer = Laufnummer von `student.yml`.** Jeder Push-Lauf verbraucht eine Nummer; hochgeladen wird nur bei einem Start mit `upload`, also vom Sammellauf.
-- Die Lehrer-Seite prüft der Oberflächentest der Lehrer-App (Fälle `booklet-*`, `tasks-*`, `plan-tasks*`), die Daten `tst_tasks`.
-- **Übersetzungen:** `student/i18n/strings.py` bearbeiten, dann `python3 -I student/i18n/strings.py`. Eigener Katalog, nicht `tools/i18n`.
-- **Ändert sich `student/web/`,** muss es auf qupil.de: dem Nutzer die geänderten Dateien als ZIP zum Hochladen per FTP geben.
+Siehe `docs/student-app.md` (Abschnitte „Tests“, „Builds“, „Locally, translations, the web page“, „Pitfalls“). Zwei Dinge, die nicht im Code stehen:
+- Ändert sich `student/web/`, bekommt der Nutzer die geänderten Dateien als ZIP zum Hochladen per FTP auf qupil.de.
+- Den iOS-Job der Schüler-App mit Upload nie von Hand neu starten (er lädt zu TestFlight hoch; `qupil2-testflight-regeln.md`).
 
-## 7. Fallstricke
-
-- Qt liefert auf Android keine Links von außen; dafür gibt es die eigene `StudentActivity`. Auf iOS kommt der Startlink über `IncomingLinks_ios.mm`.
-- „Dieses Gerät hat das Heft“ läuft über das eigene Merkmal `said`, nicht über den Stand der Rückmeldung; ein zweiter Abruf während des ersten Uploads sendet nicht noch einmal (`sending`).
-- iOS-Ränder: Nur auf iOS läuft das Fenster über den ganzen Bildschirm (`Qt::MaximizeUsingFullscreenGeometryHint`); `SafeArea_ios.mm` liest die Ränder vom UIWindow, sobald es erscheint. Mit Qt 6.9 kann `SafeArea.h` weg.
-- Tastatur auf Android wie in der Lehrer-App: `adjustNothing`, eigene Messung der Tastaturhöhe (`qupil2-tastatur-und-eingabefenster.md`). Auf iOS schiebt das System.
-- Simulator-Test: idb sieht weder Safaris Seite noch dessen Meldungen; beides wird im Bildschirmfoto gesucht (`ios-find-*.py`, `ios-edges.py`, brauchen Pillow). Eine Prüfung, die nicht hinsehen kann, muss fehlschlagen. Der Simulator läuft unter Rosetta und startet langsam.
-- Emulator: Das Abbild `aosp_atd` hat keine Bildschirmtastatur; der Tastaturtest braucht `target: default`.
-- Android-Bau: Maven antwortet gelegentlich mit 429. Kein Codefehler; nur den fehlgeschlagenen Job neu starten.
-- Bei einem Upload schreibt der Export keine `DistributionSummary.plist`; die Meldung dazu ist ein Hinweis, kein Fehler.
-- `assetlinks.json` auf qupil.de passt zum öffentlichen Testschlüssel der APK; eine anders signierte APK öffnet Links nicht mehr direkt.
-- „Adresse ungültig“ in Safari nach dem Knopf auf qupil.de/u heißt nur: Die App ist nicht installiert.
-- Die App liest die Zwischenablage nur beim Tipp auf „Einfügen“.
-- Sammellauf: Was in die iOS-App der Schüler geht, steht in `STUDENT_FILES` in `.github/scripts/testflight-collect.py`; kommt ein neuer geteilter Ordner dazu, dort eintragen.
-
-## 8. Offen
+## 7. Offen
 
 - **Am Gerät noch nicht geprüft:** Scanner auf dem iPhone; helle Bildschirmränder auf iPad und iPhone; Tastatur am Fragefeld.
 - **Übeheft-Fälle im Android-Test der Lehrer-App** (`booklet-*`, `tasks-enter`, `plan-tasks`) stehen nicht in `PARTS` von `.github/scripts/android-test.sh`. Eintragen verlängert den Lauf – Entscheidung des Nutzers.

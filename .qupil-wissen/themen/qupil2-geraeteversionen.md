@@ -24,7 +24,7 @@
   - Auf einem Gerät, das hinterherhängt: Banner oben auf der Sync-Seite. Die Sync-Karte (Einstellungen; unter Mehr nur bei Problemen, also dann auch) zeigt „Bitte Qupil aktualisieren“ mit „N Änderungen von einem neueren Qupil können hier noch nicht angezeigt werden“ bzw. „Auf <Gerät> läuft ein neueres Qupil“.
   - Einmal je neuer Anzahl ein Toast (QSettings `hints/heldBackShown`), nicht im Testmodus.
 - **Grenzen:** Den Hinweis auf eigene fehlende Einträge zeigen nur Geräte ab dieser Version. Noch ältere Geräte erscheinen auf den neuen als „Älteres Qupil“. Gleicher Datenbankstand mit älterem Build wird nicht gemeldet (die Daten sind dann vollständig darstellbar).
-- **Technik:** `FolderSync::setAppVersion`, `FolderSync::Device`, `Sync.devices` (jetzt Liste von Objekten, QSettings `sync/deviceList`; die alte Namensliste `sync/devices` wird übernommen); `WifiSync::Identity::app`, `Peer::app/schema`, `Stats::peerApp/peerSchema`; `Wifi.peers` mit app, schema; `App.schemaVersion`, `App.refreshInfo()`; `Labels.versionState/versionLine`.
+- **Technik:** `docs/sync.md`, Abschnitt „Versions of the devices“.
 
 ## Geräteliste aufräumen (main e55d6c2)
 - **Anlass:** Die Liste am Android-Handy zeigte sechs Nextcloud-Geräte, alle orange. Jede neue Datenbank ist für den Sync ein neues Gerät (Neuinstallation, wiederhergestelltes Backup, „Durch die Daten aus der Nextcloud ersetzen“, Zurücksetzen, Qupil-1.x-Übernahme: `Database::resetDeviceId`). Die alte Gerätedatei blieb für immer liegen und meldete nach dem Versions-Update dauerhaft „Älteres Qupil“.

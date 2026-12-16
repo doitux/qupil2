@@ -51,7 +51,7 @@ Alle gelöschten Dateien bleiben im Git-Verlauf lesbar (`git show 249231f:.qupil
 | README | neu als Einstieg: Projekt in fünf Sätzen, Lesereihenfolge, Rangfolge, Stand, Statuslegende, alle Dateien nach Status, kurze Historie |
 | `qupil2-schueler-app.md` | neu geschrieben (siehe §3) |
 | `qupil2-editor-touch-plan.md` | auf Regeln und Stand gekürzt; Lauf-IDs, APK-Prüfsummen und Merge-Chronik entfernt; Textauswahl-Vorgeschichte aufgenommen |
-| `qupil2-tests.md` | Regeln präzisiert; veraltete Fallzahl („18 Fälle“) und Nachträge (Chronik) entfernt; Testliste ergänzt um `tasks`, `metronome`, `v8_wal_writer`, `rules`, Sanitizer |
+| `qupil2-tests.md` | Regeln präzisiert; veraltete Fallzahl („18 Fälle“) und Nachträge (Chronik) entfernt; Testliste ergänzt um `tasks`, `metronome`, `rules`, Sanitizer |
 | `qupil2-stand-sync-und-funktionen.md` | Karten-Bedienung nach `203f85b` berichtigt; Schema-3/4/5-Update-Hinweise entfernt; Verweis auf privaten Starter klargestellt |
 | `qupil-idee-probierstand.md` | als „nicht das Zielmodell“ gekennzeichnet; Abweichungen vom Gesamtkonzept aufgeführt; offener Fix als erledigt (`ea506c5`) |
 | `qupil-planung-konzept.md` | Bedienung „beim Wischen“ → Menü „⋯“; Idee „Rückmeldung je Block“ als überholt markiert |

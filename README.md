@@ -44,8 +44,8 @@ Every push and pull request is built on GitHub Actions:
 | Workflow | What it does | Download |
 |---|---|---|
 | **Desktop** | Linux, Windows, macOS (universal): build, unit tests, QML smoke test (loads the UI, switches all languages and colour schemes, fails on any QML warning), package with Qt runtime; Windows installer, checked by installing, updating and uninstalling it; Microsoft Store package (MSIX), checked by installing it with a test certificate, starting it and uninstalling it ([docs/microsoft-store.md](docs/microsoft-store.md)) | Linux `.tar.gz`, macOS `.zip`, Windows `Setup.exe` (a newer one updates the installed Qupil) and `.msix` for the Store |
-| **Mobile** | Android arm64 APK signed with a public test key (installs as an update over older test builds); iOS device build without signing | test APK, unsigned IPA |
-| **TestFlight** | Started by hand: iOS App Store archive with Xcode 26, checks (bundle ID, build number, icon, launch screen, privacy manifest), signed in Apple's cloud and uploaded to TestFlight; needs the App Store Connect secrets listed in `testflight.yml` | – (TestFlight app) |
+| **Mobile** | Android arm64 APK signed with a public test key (installs as an update over older test builds); iOS build check without signing (iPhone and iPad get Qupil through TestFlight) | test APK |
+| **TestFlight** | Started by the collect run (`testflight-collect.yml`, evenings and Friday to Sunday at midday, only when something for iOS changed): iOS App Store archive with Xcode 26, checks (bundle ID, build number, icon, launch screen, privacy manifest), signed in Apple's cloud and uploaded to TestFlight; needs the App Store Connect secrets listed in `testflight.yml` | – (TestFlight app) |
 | **Translations** | TS files match the catalog, placeholders and plurals consistent, every string translated | – |
 
 Downloads are on the run's page under *Artifacts* and are kept for 30 days. The desktop builds are not code-signed, so macOS Gatekeeper and Windows SmartScreen warn; Qupil from the Microsoft Store is signed by Microsoft.
@@ -61,8 +61,9 @@ tools/icons/    renders all app icons from the logo (assets/icons/*.svg)
 assets/         font (Figtree), logo and app icons, the alert sounds of Qupil 1.x
 platform/       platform files (Windows icon, Linux desktop entry and start scripts, iOS/Android icons and localisation,
                 Android alarms and notifications)
+student/        the student app "Qupil – Musik üben" (docs/student-app.md)
 tests/          unit tests
-docs/           developer documentation
+docs/           developer documentation in English: how the code works (sync, student app, text by finger, tests, translations, Microsoft Store)
 ```
 
 ## Project knowledge

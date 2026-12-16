@@ -55,6 +55,7 @@
 - **05.11.2026, dauerhaft:** Bildschirmfotos und -aufnahmen für Fehlerberichte nur mit dem Testmodus, nie mit echten Schülerdaten.
 - **15.12.2026:** Nur Claude führt aus; OpenCode ist pausiert. Entscheidungen werden dem Nutzer als einfache Situation mit Varianten vorgelegt. Vor größeren Aufgaben wird die ungefähre Fertigzeit genannt. An kritischen Stellen gibt es Prüfberichte (Leitlinien §4.1, §4.6, §4.7).
 - **16.12.2026, dauerhaft:** `.qupil-wissen` wird bei jeder Entscheidung auf Widersprüche und Doppelungen geprüft; Obsoletes kommt heraus und wird nur kurz als Historie erwähnt; fachliche Entscheidungen des Nutzers bleiben immer erhalten (Leitlinien §4.5).
+- **16.12.2026, dauerhaft:** Aufteilung `docs/` und `.qupil-wissen` nach Variante C: `docs/` (Englisch) ist die technische Referenz und wird mit dem Code geändert; `.qupil-wissen` hält Entscheidungen, Regeln und kurze Zusammenfassungen mit Verweis (Leitlinien §4.5).
 
 ## Website (eigenes Projekt)
 

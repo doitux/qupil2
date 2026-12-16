@@ -16,5 +16,6 @@
 - [ ] `tools/dev/check-all.sh` grün (Regeln, Bau, Tests ohne UI)
 - [ ] betroffene UI-Fälle in Handy- und Breitformat, Bilder angesehen
 - [ ] Prüfbericht für den Reviewer (nur an kritischen Stellen, siehe Leitlinien)
+- [ ] `docs/` im selben PR nachgezogen, wenn sich beschriebenes Verhalten geändert hat; `.qupil-wissen` bei neuen Entscheidungen (Leitlinien §4.5)
 
 ## Nicht geprüft / nicht Teil dieser Änderung
