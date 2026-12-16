@@ -257,6 +257,8 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Die echten Daten sind schon vor jeder Umstellung besser geschützt. Das kann über den Sammelbuild ausgeliefert werden. Betroffene Grenzen: S1, S2, S5.
 
+**Stand 16.12.2026:** umgesetzt auf `feature/phase-1-datensicherung`, Prüfbericht `.qupil-wissen/pruefberichte/2026-12-16-phase-1-datensicherung.md`; nach `main` nach Freigabe. Offen daraus für später: Bestandsbericht in der Oberfläche (Phase 6), automatischer neuer Versuch bei ausstehender Entkopplung (Phase 5).
+
 ### Phase 2 – Endgültiges Datenmodell und Kernlogik (3–4 Tage)
 - Tabellen nach §5.3 im Schema-9-Testpfad, den Prototyp umbauen
 - Archivfelder als normale versionierte Felder

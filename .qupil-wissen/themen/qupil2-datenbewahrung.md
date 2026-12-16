@@ -52,9 +52,9 @@ Gelingt einer dieser Schritte nicht, gilt die Sicherung als nicht vorhanden. Was
 - ein fehlendes Datum heißt „Datum unbekannt“, es wird keines erfunden;
 - eine neue Archivierung überschreibt einen alten Eintrag nicht still; sein Inhalt wird vorher gesichert.
 
-## 5. Bekannte Lücken im heutigen Code (auf `main` geprüft am 16.12.2026)
+## 5. Lücken im Code vor Phase 1 (geprüft am 16.12.2026) und ihr Stand
 
-Diese Punkte behebt Phase 1 der Roadmap:
+Phase 1 hat die Punkte 1–5 behoben (Prüfbericht `pruefberichte/2026-12-16-phase-1-datensicherung.md`): Löschen nur nach zurückgelesenem Archiv und beendeter Kopplung, vollständiges Archiv mit internem Teil, Aufgaben zählen als Inhalt einer Mitgliedschaft, unlesbare Datenbank samt WAL aufbewahrt. Dazu geprüfte Sicherungen (`Database::verifiedBackupTo`, Bestandsbericht `Inventory`) und eine Sperre gegen zwei Qupil auf demselben Datenordner. Punkt 6 bleibt bewusst so. Der Befund vor Phase 1 lautete:
 
 1. **Archivieren und löschen prüft nichts.** `qml/pages/StudentDetail.qml` ruft `Docs.archiveStudent()`, dann gegebenenfalls `Booklet.endCoupling()` (ohne zu warten) und sofort `Data.deleteStudent()` auf. Rückgabewerte werden nicht ausgewertet, die Erfolgsmeldung kommt immer. `DocumentService::archiveStudent()` ignoriert beim erneuten Archivieren das Ergebnis von `Store::update()`.
 2. **Aufgaben fehlen im Archiv.** `studentArchiveHtml()` liest keine Aufgaben, Rückmeldungen, Schülerfragen und offenen Planungen. `deleteStudent()` setzt aber Notizen, Werke, Planungen und Aufgaben auf gelöscht. Aufgaben eines gelöschten Schülers sind danach nirgends mehr sichtbar.

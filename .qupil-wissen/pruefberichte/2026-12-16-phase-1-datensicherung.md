@@ -1,0 +1,76 @@
+# Prüfbericht: Phase 1 – Datensicherung
+
+**Datum:** 16.12.2026  
+**Branch:** `feature/phase-1-datensicherung`, Basis `main` (nach #22–#24)  
+**Status:** Nachweis nach Leitlinien §4.7, vor der Übernahme nach `main`.  
+**Für den unabhängigen Reviewer:** Kategorien Blocker / später / akzeptiert; Fragen am Ende.
+
+## 1. Ergebnis
+
+Phase 1 der Roadmap ist umgesetzt. Sie bringt **keine Schemaänderung**: `Schema::Version` bleibt 8, `SyncFormat::Version` bleibt 2, es entstehen keine neuen Tabellen oder Felder. Die Regelprüfung bestätigt das. Die echten Daten sind danach in sechs Punkten besser geschützt:
+
+1. **Archivieren und löschen** löscht nur noch, wenn das Archiv gespeichert und zurückgelesen ist. Ein gekoppelter Schüler bleibt erhalten, bis die Verbindung zu Qupil Üben wirklich beendet ist. Es gibt keine falsche Erfolgsmeldung mehr.
+2. **Das Archiv ist vollständig** (D-29): Es enthält Aufgaben mit Hinweisen und letzter Rückmeldung, Vorspiele, Leihnoten und Erinnerungen. Offene Planungen und Schülerfragen stehen in einem internen Teil, der in der PDF fehlt (D-34, E8).
+3. **Erneutes Archivieren** behält den alten Inhalt als eigenen Eintrag.
+4. **Geprüfte Sicherungen:** Bestandsbericht, `integrity_check`, Vergleich nur lesend, SHA-256. Übernehmen, Wiederherstellen, Ersetzen durch die Nextcloud und die einmaligen Umwandlungen finden ohne geprüfte Sicherung nicht mehr statt. Bisher wurde das Ergebnis der Sicherung ignoriert.
+5. **Eine unlesbare Datenbank** wird mit ihren WAL-Dateien aufbewahrt (Befund F1 vom 15.12.).
+6. **Pro Datenordner läuft nur ein Qupil.**
+
+Dazu kommen die Abnahmetests für S5 (Cloud-Fehler löschen nichts) und Testweg B (1.4.1 → Qupil 2 → Archiv).
+
+## 2. Änderungen im Einzelnen
+
+| Commit | Datei(en) | Inhalt |
+|---|---|---|
+| `a49a42b` | `src/app/DocumentService.cpp`, `src/app/DataService.cpp`, `qml/pages/StudentDetail.qml`, `tools/i18n/catalog.py`, Tests | `archiveStudent`: Batch; bestehender Eintrag mit anderem Inhalt wird vorher als neuer Datensatz kopiert; danach Rücklesen (`TextPack::unpack(stored) == html`), sonst leere ID. `deleteStudent` verweigert bei aktiver Kopplung (`isCoupled`). `endMembership` zählt Aufgaben als Inhalt. QML-Ablauf `removeStudent()`: archivieren → prüfen → bei Kopplung zuerst `Booklet.available` prüfen, dann `endCoupling` und auf das Signal `ended` warten → `deleteStudent` → Meldung nur bei Erfolg |
+| `719f947` | `src/core/TakeOver.{h,cpp}`, `src/app/AppController.cpp` | `TakeOver::keepDatabaseFiles()` verschiebt Haupt-, `-wal`-, `-shm`- und `-journal`-Datei. Schlägt eine Verschiebung fehl, wird nichts ersetzt (Meldung `setup.error.keep_unreadable`). `startEmpty` greift auch, wenn nur eine WAL vorhanden ist |
+| `a2ee0f5` | `DocumentService.cpp`, `src/app/ArchiveFormat.{h,cpp}` | neue Archivabschnitte; `taskFeedback()`; interner Teil mit `<!--qupil-internal-->…<!--/qupil-internal-->`; `ArchiveFormat::standardVersion()` entfernt ihn für die PDF; ein nicht geschlossener Marker entfernt alles danach (lieber zu wenig drucken) |
+| `6e1f1ed` | `src/core/Inventory.{h,cpp}`, `src/core/Database.{h,cpp}`, `AppController.cpp` | `Inventory::of()`: Zeilen je Tabelle (gesamt/sichtbar), Datumsbereiche, SHA-256 über alle Zeilen je Tabelle (Spaltenname=Wert, nach `id` bzw. `origin, seq`), Herkunft aus `meta`. `toText()` ohne Namen und Pfade. `Database::verifiedBackupTo()`: `VACUUM INTO` → Kopie mit `QSQLITE_OPEN_READONLY` öffnen → `PRAGMA integrity_check` = ok → `Inventory` gleich → SHA-256; bei Fehler wird die Kopie gelöscht. Alle Aufrufer nutzen das. `safetyBackup` gibt bei Fehler false zurück; Übernahme/Wiederherstellung, `replaceWithEmpty`, `upgradeNotes` und `upgradeArchives` brechen dann ab |
+| `2631571` | `src/core/InstanceLock.{h,cpp}`, `src/main.cpp` | `QLockFile` `qupil.lock` im Datenordner, `setStaleLockTime(0)` (kein Verfall nach Zeit; die Sperre eines beendeten Prozesses übernimmt `QLockFile`). Ist sie von einem anderen Qupil gehalten, erscheint ein kleines Hinweisfenster, dann Ende. Ein Ordner ohne Schreibrecht blockiert nicht (das meldet dann die Datenbank) |
+| `3e40b65`, `27ff107`, `ba2b7be` | Tests | S5-Abnahme, Testweg B, Wiederherstellung einer geprüften Sicherung |
+
+## 3. Sicherheitsgrenzen (Checkliste)
+
+- **S1 – Schülerdaten:** Löschen nur nach bestätigtem Archiv; Aufgaben nicht mehr verwaist; erneutes Archivieren überschreibt nichts still; eine unlesbare Datenbank wird mit WAL aufbewahrt; ersetzende Abläufe brauchen eine geprüfte Sicherung.
+- **S2 – Migration:** keine Schemaänderung. Die vorhandenen einmaligen Umwandlungen (Notizen, Archive) laufen nur noch nach einer geprüften Sicherung.
+- **S3 – Stundenabschlüsse:** nicht berührt (kommt in Phase 2).
+- **S4 – Private Inhalte:** Das Archiv ist intern, der PDF-Export nimmt den internen Teil heraus. Schüler-Dateien sind nicht berührt.
+- **S5 – Cloud-Daten:** Test mit fünf Fehlerfällen; kein Code geändert, der Sync war schon richtig.
+
+## 4. Nachweise
+
+**Neue Tests**
+- `tst_archive` (neu): `archiveReadsBack`, `archivingAgainKeepsEarlierContent`, `sameContentAddsNoCopy`, `deletedEntryIsReplacedWithoutCopy`, `archiveIsComplete`, `legacyThenQupil2ThenArchive`, `unknownStudentIsNotArchived`.
+- `tst_tasks`: `deleteNeedsEndedCoupling`, `endMembershipKeepsTasks`.
+- `tst_core`: `unreadableDatabaseIsKeptWithItsWal`, `verifiedBackup` (mit Wiederherstellung an anderem Ort), `oneQupilPerDataFolder`, `cloudFaultsDeleteNothing`.
+- `tst_notes`: `archiveStandardVersion`.
+- Oberflächentest `student-archive-delete` (Handy und breit; Bild der Meldung angesehen).
+
+**Gegenproben** (Tests gegen den alten Code oder einen absichtlichen Fehler)
+- Mit dem alten `DataService.cpp` und `DocumentService.cpp` scheitern `deleteNeedsEndedCoupling`, `endMembershipKeepsTasks` und `archivingAgainKeepsEarlierContent`.
+- Ein Sync, der bei einem Fehler Schüler löscht, lässt `cloudFaultsDeleteNothing` scheitern.
+
+**Läufe**
+- Lokal (Qt 6.4): alle 8 Tests ohne Oberfläche grün, Oberflächenfall in beiden Größen grün, Phase `reset` grün.
+- CI mit Qt 6.8.3 auf dem Branch (Stand `27ff107`, alles bis auf den letzten Test-Commit): Linux, Windows und macOS grün, einschließlich der vollständigen Oberflächenläufe und des Sanitizer-Laufs; Android grün. Die Läufe für den PR stehen im PR.
+
+**Sichtprüfung**
+- Archiv als PDF in voller Fassung und in der Standardfassung gerendert: Der interne Teil fehlt in der Standardfassung.
+- Hinweisfenster „Qupil ist schon geöffnet“ unter X11 angesehen.
+
+## 5. Befunde
+
+| Nr. | Kategorie | Befund |
+|---|---|---|
+| P1 | akzeptiert | Ein gekoppelter Schüler kann ohne Nextcloud auf diesem Gerät nicht gelöscht werden; die Meldung sagt das. Den automatischen späteren Versuch („Entkopplung ausstehend“, D-33) bringt Phase 5 mit `coupling.end_state`. |
+| P2 | akzeptiert | `verifiedBackupTo` liest die ganze Datenbank zweimal (Bestand live und Kopie). Bei 100.000 Notizen dauert das einige Sekunden. Die tägliche Sicherung läuft 5 s nach dem Start im Hauptthread; bei sehr großen Beständen in Phase 8 in einen Arbeitsthread verlegen. |
+| P3 | später | Der Bestandsbericht ist noch nicht in der Oberfläche abrufbar (z. B. „Bestandsbericht kopieren“ unter Daten und Backups). Er wird in Phase 6 vor der Umstellung gebraucht. |
+| P4 | akzeptiert | Das Hinweisfenster der Instanzsperre nutzt den einfachen Qt-Stil, nicht Qupils Theme. Es ist selten und wird vor jeder anderen Oberfläche gezeigt. |
+| P5 | später | „Schüler löschen“ ohne Archiv bleibt eine bewusste Handlung nach Rückfrage. Nur die Kopplungsregel gilt auch hier. |
+| P6 | Hinweis | In `LegacyFixture` gehört die Notiz „Letzte Stunde vor dem Umzug“ laut `palid` zu Lenas zweitem Unterricht, nicht zu Tom. Der Test prüft deshalb bei Tom den alten Unterrichtsnamen. |
+
+## 6. Fragen an den Reviewer
+
+1. Reicht das Rücklesen des Archivs (gepackter Inhalt gleich dem geschriebenen HTML) als „gegen die Quelldaten geprüft“? Die Vollständigkeit des Inhalts sichern die Tests des Generators ab, nicht eine Prüfung zur Laufzeit.
+2. Ist es richtig, dass die einmaligen Umwandlungen ohne geprüfte Sicherung still übersprungen und beim nächsten Start erneut versucht werden? Die Alternative wäre eine Meldung.
+3. Soll bei einem nicht geschlossenen Marker für den internen Teil die PDF lieber gar nicht erzeugt werden, statt den Rest wegzulassen?
