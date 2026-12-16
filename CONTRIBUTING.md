@@ -19,6 +19,10 @@ New source files start with:
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 ```
 
+## Language
+
+Pull requests, issues, commit messages and code comments are written in English. Project decisions and review reports in `.qupil-wissen/` are kept in German.
+
 ## Code
 
 - C++17, Qt 6.5+ API. QML for all user interface, C++ for data, sync and platform code.

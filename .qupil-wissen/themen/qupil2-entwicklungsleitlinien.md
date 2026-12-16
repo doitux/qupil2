@@ -197,6 +197,12 @@ Verbindlich für seine Pflege (Nutzerauftrag vom 16.12.2026):
   Entscheidungen `.qupil-wissen`; die falsche Seite wird im selben Schritt
   berichtigt.
 
+**Sprache auf GitHub (Nutzerentscheidung 16.12.2026, Variante A):** Alles, was
+auf GitHub sichtbar ist, ist Englisch: PR-Titel und -Beschreibungen, die
+PR-Vorlage, Commit-Nachrichten, Issues und Code-Kommentare. Deutsch bleiben
+`.qupil-wissen` mit den Prüfberichten und alles, was der Nutzer im Chat
+bekommt (Berichte, Fragen, Freigaben). Ältere PRs bleiben, wie sie sind.
+
 Bei Kontextkomprimierung oder neuem Agenten-/Chat-Kontext sind die verbindlichen
 Entwicklungsregeln, der aktuelle Branch, die fachlichen Entscheidungen, der
 letzte nachgewiesene Stand und die Freigabegrenzen erneut zu lesen.
