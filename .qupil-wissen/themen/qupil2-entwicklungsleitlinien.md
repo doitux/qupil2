@@ -220,7 +220,11 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
    gleich gebaut (`qupil2-regel-antippbar.md`).
 2. **Datenpfade zuerst mit Test.** Bei Änderungen an Daten, Sync, Migration,
    Kopplung, Archiv oder Löschen kommt zuerst der Test, der ohne die Änderung
-   rot ist, dann der Code, dann eine Gegenprobe. Tests sind unabhängig
+   rot ist, dann der Code, dann eine Gegenprobe. Nachweisbar (Nutzerauftrag
+   16.12.2026): Der Test steht in einem eigenen Commit vor dem Code, und der
+   Prüfbericht nennt seinen roten Lauf. Erst den Fehlerfall als Test zu
+   schreiben zwingt dazu, die Zustände der Daten vorher durchzudenken; eine
+   Gegenprobe hinterher ersetzt das nicht. Tests sind unabhängig
    voneinander: eigener Datenordner, kein `sleep`, kein Zufall, keine echte Uhr
    ohne Steuerung, nur erfundene Daten.
 3. **Auswirkung benennen.** Jede Pull-Request-Beschreibung beantwortet kurz:
@@ -291,6 +295,29 @@ Daten. Inhalt:
 
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.
+
+**Vor dem Review (Nutzerauftrag 16.12.2026):** Der ausführende Agent prüft
+jede Änderung an Daten-, Lösch- und Sicherungswegen gezielt gegen fünf Fälle:
+andere Daten im selben Lauf (Wiederherstellen, Übernehmen, Testmodus), anderer
+Server oder anderes Konto, mehrere Einträge statt einem, Abbruch mittendrin, und
+jeder Zustand, in dem die Daten sein können (offen, da aber nicht offen,
+unlesbar, nur WAL nach einem Absturz, leer, Testmodus). Wege, die dasselbe tun,
+werden nebeneinandergelegt: Behandelt einer einen Fall, den der andere nicht
+behandelt, ist das ein Befund.
+Eigene Befunde zu S1–S5 stuft er nie selbst auf „später“ herab; er legt sie
+dem Nutzer als Situation mit Varianten vor (§4.1).
+
+**Review-Runden mit festem Ende (Nutzerauftrag 16.12.2026):**
+
+1. Erste Runde: der ganze Stand, gern mehrere Reviewer.
+2. Reparaturen daraus sind neuer Code: eine kurze Runde nur auf diesen Commit,
+   ein Reviewer.
+3. Höchstens eine weitere Mini-Runde nur auf die Reparaturen der zweiten, nur
+   Freigabeblocker. „Später“ kommt auf die Liste im Prüfbericht und blockiert
+   nicht.
+4. Danach wird nach Reparatur mit Test gemergt, ohne weitere Runde. Ausnahme:
+   ein neuer Fehler beim Löschschutz oder Datenverlust; dann entscheidet der
+   Nutzer.
 
 ### 4.8 Was ohne Rückfrage behoben wird
 
