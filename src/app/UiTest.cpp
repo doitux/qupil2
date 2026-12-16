@@ -2320,6 +2320,61 @@ void UiTest::addCases()
                 << tap(u"button:^Fertig$"_s) << gone(u"button:^Fertig$"_s)
                 << act(u"tidy up: the copy"_s, [st] { QFile::remove(st->copy); });
     }
+    // F1, S1: data that is there but not open (here as after a crash: an empty main file, the
+    // data only in the WAL) is never deleted by a restore: its files are kept as they are
+    {
+        Case &c = add(u"takeover-closed-data"_s, u"restore over data that is not open (data only in the WAL): its files are kept"_s);
+        struct State {
+            QString live;
+            QString copy;
+            QString backups;
+            QByteArray wal;
+            int students = -1;
+            QStringList before;
+        };
+        auto st = std::make_shared<State>();
+        c.steps << act(u"a copy of the full data; then the data closed, only in the WAL"_s, [this, st] {
+                       st->live = m_app->databasePath();
+                       const QString dataDir = QFileInfo(st->live).absolutePath();
+                       st->backups = QDir(dataDir).filePath(u"backups"_s);
+                       st->copy = QDir(dataDir).filePath(u"uitest-full-copy.db"_s);
+                       st->students = m_app->info().value(u"students"_s).toInt();
+                       QFile::remove(st->copy);
+                       m_app->database()->backupTo(st->copy);
+                       st->before = QDir(st->backups).entryList({ u"unreadable-*"_s }, QDir::Files);
+                       m_app->database()->close();
+                       QFile main(st->live);
+                       if (main.open(QIODevice::ReadOnly))
+                           st->wal = main.readAll();
+                       main.close();
+                       QFile::resize(st->live, 0);
+                       QFile wal(st->live + u"-wal"_s);
+                       if (wal.open(QIODevice::WriteOnly))
+                           wal.write(st->wal);
+                   })
+                << check(u"closed, the data only in the WAL"_s, [this, st] {
+                       return !m_app->database()->isOpen() && QFileInfo(st->live).size() == 0 && !st->wal.isEmpty();
+                   })
+                << act(u"restore the full copy"_s, [this, st] { m_app->takeOver(QUrl::fromLocalFile(st->copy)); })
+                << check(u"the attempt has ended"_s, [this] { return !m_app->busy(); }, 20000)
+                << check(u"the WAL is kept in the backups, byte for byte"_s, [st] {
+                       const QStringList now = QDir(st->backups).entryList({ u"unreadable-*.db-wal"_s }, QDir::Files);
+                       for (const QString &name : now) {
+                           if (st->before.contains(name))
+                               continue;
+                           QFile f(QDir(st->backups).filePath(name));
+                           if (f.open(QIODevice::ReadOnly) && f.readAll() == st->wal)
+                               return true;
+                       }
+                       return false;
+                   })
+                << check(u"the full data is open again"_s, [this, st] {
+                       return m_app->phase() == AppController::Ready && m_app->database()->isOpen()
+                           && m_app->info().value(u"students"_s).toInt() == st->students;
+                   }, 10000)
+                << see(u"button:^Fertig$"_s) << tap(u"button:^Fertig$"_s) << gone(u"button:^Fertig$"_s)
+                << act(u"tidy up: the copy"_s, [st] { QFile::remove(st->copy); });
+    }
     // Events: open one and back
     {
         Case &c = add(u"event-open"_s, u"open an event and go back"_s);

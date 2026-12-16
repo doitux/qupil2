@@ -120,6 +120,13 @@ Every device says which Qupil it runs, so a device that holds changes back is vi
   next Nextcloud sync deletes its device file (`FolderSync::setDevicesToRemove`, never the
   own id).
 
+**Data that is there but not open** (unreadable, or as after a crash an empty main file
+with the data in the WAL, or a failed reopen) is never replaced or deleted: before a
+take-over, a restore, replacing with the folder's data, a reset or starting empty its files
+go unchanged to `backups/unreadable-*` (`AppController::keepFilesOfClosedData`); if that
+fails, nothing happens. Open data is backed up when it holds anything
+(`Database::holdsData`), and replacing it is all or nothing (`TakeOver::swapInto`).
+
 **Reset on one device** (Settings › Daten und Backups): a backup first
 (`backups/before-reset-*.db`; nothing is deleted if it fails), then the data, the
 Nextcloud sign-in, the Wi-Fi pairings and identity and the drafts go; appearance,

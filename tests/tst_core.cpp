@@ -2490,6 +2490,18 @@ private slots:
         QCOMPARE(contents(replacement), newMain);
         QVERIFY(QDir(held).removeRecursively());
 
+        // The new data does not open and cannot even go back to its place (taken meanwhile):
+        // it is put aside, never deleted, and the data from before comes back
+        QVERIFY(reset());
+        const QString aside = file(u"swap/not-applied.db"_s);
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [&replacement] { return QDir().mkpath(replacement) && false; }, aside),
+                 Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(live + u"-wal"_s), oldWal);
+        QCOMPARE(contents(aside), newMain);
+        QVERIFY(QDir(replacement).removeRecursively());
+        Qupil::TakeOver::removeDatabaseFiles(aside);
+
         // It works: the new data in place, the data from before held for the caller
         QVERIFY(reset());
         QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Swapped);

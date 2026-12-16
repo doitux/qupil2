@@ -106,7 +106,7 @@ bool renameWithRetry(const QString &from, const QString &to)
 } // namespace
 
 Swap swapInto(const QString &live, const QString &replacement, const QString &holdAs,
-              const std::function<bool()> &openLive)
+              const std::function<bool()> &openLive, const QString &asideAs)
 {
     QDir().mkpath(QFileInfo(holdAs).absolutePath());
     if (!keepDatabaseFiles(live, holdAs))
@@ -118,8 +118,8 @@ Swap swapInto(const QString &live, const QString &replacement, const QString &ho
     if (in) {
         if (replacement.isEmpty())
             removeDatabaseFiles(live);
-        else if (!keepDatabaseFiles(live, replacement))
-            removeDatabaseFiles(live);   // cannot be moved back: the data from before is what counts
+        else if (!keepDatabaseFiles(live, replacement) && (asideAs.isEmpty() || !keepDatabaseFiles(live, asideAs)))
+            removeDatabaseFiles(live);   // kept nowhere: the data from before is what counts (its source is still there)
     }
     return keepDatabaseFiles(holdAs, live) ? Swap::Restored : Swap::Held;
 }

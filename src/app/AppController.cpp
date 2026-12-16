@@ -835,35 +835,32 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         abandon(qtTrId("setup.error.failed").arg(qtTrId("backup.safety_failed")));
         return;
     }
+    // Data that is there but not open (unreadable, only a WAL, a failed reopen): kept as a
+    // backup; if it cannot be moved, nothing is replaced (F1, S1)
+    if (!keepFilesOfClosedData()) {
+        abandon(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
+        return;
+    }
     if (o.kind == u"legacy"_s)
         rotate(u"qupil1-"_s, kKeepLegacyCopies);
     const bool wasOpen = m_db->isOpen();
     m_db->close();
     const QString live = databasePath();
-    if (m_phase == Setup && !m_startupError.isEmpty()) {
-        // Unreadable data from before: keep it with its WAL (the data may be there alone),
-        // never delete it; if it cannot be moved, nothing is replaced (F1, S1)
-        if (!keepDatabaseFiles(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())))) {
-            QString reopenError;
-            if (wasOpen && !openDatabase(&reopenError))   // as it was before the attempt
-                qWarning("Take-over: could not reopen the data: %s", qPrintable(reopenError));
-            abandon(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
-            return;
-        }
-    }
     QString error;
     if (m_testPending)
         QDir().mkpath(QFileInfo(live).absolutePath());
     // All or nothing: the data from before is moved aside, not deleted, until the new data
     // is in place and opens; otherwise it comes back (S1)
     const QString held = QDir(m_dataDir).filePath(u"work/previous.db"_s);
-    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, o.newDatabase, held, [this, &error] { return openDatabase(&error); });
+    const QString stamp = timestamp();
+    const QString notApplied = QDir(m_dataDir).filePath(u"backups/not-applied-%1.db"_s.arg(stamp));
+    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(
+        live, o.newDatabase, held, [this, &error] { return openDatabase(&error); }, notApplied);
     if (swap != Qupil::TakeOver::Swap::Swapped) {
         // Nothing of it may go with the work folder: the new data and, if it could not go
         // back, the data from before are kept in the backups
-        const QString stamp = timestamp();
-        if (QFileInfo::exists(o.newDatabase))
-            keepDatabaseFiles(o.newDatabase, QDir(m_dataDir).filePath(u"backups/not-applied-%1.db"_s.arg(stamp)));
+        if (QFileInfo::exists(o.newDatabase) && !QFileInfo::exists(notApplied))
+            keepDatabaseFiles(o.newDatabase, notApplied);
         if (swap == Qupil::TakeOver::Swap::Held)
             keepDatabaseFiles(held, QDir(m_dataDir).filePath(u"backups/kept-%1.db"_s.arg(stamp)));
         QString reopenError;
@@ -937,6 +934,20 @@ bool AppController::startFresh()
     return startEmpty(false);
 }
 
+bool AppController::keepFilesOfClosedData()
+{
+    // Open data is backed up by the caller (holdsData). Data that is there but not open
+    // cannot be checked, so its files are kept as they are, with the WAL, where the data may
+    // be alone (an empty main file and a WAL is how SQLite leaves it after a crash)
+    const QString live = databasePath();
+    if (m_db->isOpen())
+        return true;
+    bool there = QFileInfo(live).size() > 0;
+    for (const char *suffix : { "-wal", "-journal" })
+        there = there || QFileInfo(live + QLatin1StringView(suffix)).size() > 0;
+    return !there || keepDatabaseFiles(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())));
+}
+
 bool AppController::startForSync()
 {
     return startEmpty(true);
@@ -945,13 +956,9 @@ bool AppController::startForSync()
 bool AppController::startEmpty(bool awaitingSync)
 {
     const QString live = databasePath();
-    if (!m_db->isOpen() && (QFileInfo(live).size() > 0 || QFileInfo::exists(live + u"-wal"_s))) {
-        // Unreadable data: keep it with its WAL as a backup, never delete it (F1, S1)
-        if (!keepDatabaseFiles(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())))) {
-            emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
-            return false;
-        }
-        removeDatabaseFiles(live);
+    if (!keepFilesOfClosedData()) {
+        emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
+        return false;
     }
     QString error;
     if (!m_db->isOpen() && !m_db->open(live, &error)) {
@@ -1018,6 +1025,11 @@ bool AppController::resetDevice()
 {
     if (m_busy || m_syncRunning > 0 || m_testMode || m_phase != Ready)
         return false;
+    // Data that is there but not open is kept as it is: never deleted (F1, S1)
+    if (!keepFilesOfClosedData()) {
+        emit resetFailed(qtTrId("reset.failed").arg(qtTrId("setup.error.keep_unreadable")));
+        return false;
+    }
     // First the safety copy: without it nothing is deleted
     QString backup;
     if (m_db->holdsData()) {
@@ -1098,6 +1110,10 @@ bool AppController::replaceWithEmpty()
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)
         emit takeOverFailed(qtTrId("backup.safety_failed"));
+        return false;
+    }
+    if (!keepFilesOfClosedData()) {
+        emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
         return false;
     }
     m_db->close();

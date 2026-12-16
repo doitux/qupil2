@@ -145,3 +145,19 @@ DeepSeek hat den Commit `1f66824` geprüft (letzte Runde nach Leitlinien §4.7, 
 - Doppelter Fehler beim Ersetzen (neue Daten öffnen nicht **und** die alten lassen sich nicht zurückschieben): Die alten Daten liegen dann in `backups/kept-…`, die App hat keine Daten offen und zeigt die Fehlermeldung. Nicht automatisch getestet.
 - Ein Gerät mit älterer Qupil-Version kann einen gekoppelten Schüler weiter ohne diese Prüfung löschen; das kommt mit Phase 5 und der Gerätefreischaltung.
 - WLAN-Kopplung: Ein Gerät nur mit Archivdaten gilt beim Koppeln als „ohne Daten“ und fragt nicht nach Zusammenführen; es wird zusammengeführt, nicht ersetzt, also ohne Datenverlust.
+
+## 10. Letzte Runde (16.12.2026)
+
+DeepSeek hat `87b191f` geprüft. In Löschschutz und Archiv-Umwandlung: kein Blocker. Ein Blocker beim Ersetzen der Daten, im Code bestätigt und behoben:
+
+| Nr. | Herkunft | Befund | Reparatur | Test (scheitert ohne die Reparatur) |
+|---|---|---|---|---|
+| L1 | DeepSeek, Blocker | Daten, die da sind, aber nicht offen (beim Start nur geöffnet, wenn die Hauptdatei Inhalt hat; nach einem Absturz kann alles in der WAL stehen; oder nach einem gescheiterten Wiederöffnen), wurden beim Übernehmen ohne Sicherung ersetzt und die WAL gelöscht. Die Umschau fand dieselbe Lücke bei **Zurücksetzen** und **Ersetzen durch Nextcloud/WLAN**. | Eine Stelle für alle Wege (`AppController::keepFilesOfClosedData`): Ist die Datenbank nicht offen und liegen Haupt-, WAL- oder Journal-Datei mit Inhalt da, kommen sie unverändert nach `backups/unreadable-…`; klappt das nicht, wird nichts ersetzt oder gelöscht. Gilt für Übernehmen/Wiederherstellen, Ersetzen durch Nextcloud/WLAN, Zurücksetzen und „leer beginnen“. | Oberflächenfall `takeover-closed-data` (Datenbank zu, Hauptdatei leer, Daten nur in der WAL; Wiederherstellen: die WAL liegt Byte für Byte in den Sicherungen, die Daten sind wieder offen) |
+| L2 | DeepSeek, später | Ließ sich beim Zurückrollen die neue Datenbank nicht an ihren Platz zurücklegen, wurde sie gelöscht. | `swapInto(…, asideAs)`: sie kommt nach `backups/not-applied-…`; gelöscht nur, wenn auch das nicht geht (ihre Quelle ist dann noch da). | `tst_core::swapIsAllOrNothing` (Platz inzwischen belegt) |
+| L3 | DeepSeek, später | `holdsData()` sieht die Tabelle `meta` nicht. | Bewusst so: `meta` hat jede Datenbank ab dem ersten Öffnen (Geräte-ID, Schema). Nur `meta` heißt also „neu, unbenutzt“; Kopplungslisten und Importangaben stehen nur neben echten Einträgen. | – |
+
+**Gegenproben:** L1 mit der alten Bedingung (nur bei Startfehler aufbewahren): `takeover-closed-data` scheitert bei „WAL in den Sicherungen“. L2 ohne Ausweichplatz: `swapIsAllOrNothing` scheitert.
+
+**Läufe:** lokal (Qt 6.4) alle 8 Tests ohne Oberfläche grün; `student-archive-delete`, `takeover-backup-fails`, `takeover-archive-only`, `takeover-closed-data`, `booklet-sheet`, `archive-pdf` und `reset` in beiden Größen grün.
+
+Nach Leitlinien §4.7 ist das die letzte Runde. Weil L1 Datenverlust betraf, entscheidet der Nutzer, ob noch ein Blick von außen nötig ist.
