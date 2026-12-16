@@ -6,6 +6,8 @@ tested without a screen, while the device tests run on GitHub.
 
 | Script | What it does |
 |---|---|
+| `check-all.sh` | The check loop before a change counts as done: project rules, build, all non-UI tests, optional UI cases in both sizes. |
+| `check-rules.py` | Fixed project rules as static checks in seconds (also CTest `rules` and the CI job "Project rules"); `--base REF` warns when `src/core` changed without a test. |
 | `qt64build.sh` | Copies the working tree, adapts the Qt 6.5+ APIs to Qt 6.4 and builds. Exits with the build's exit code. |
 | `local-test.sh` | Builds (stops when the build fails), runs the given UI test cases, prints only the failures. |
 | `student-test.sh` | The student app (`student/`): builds it and runs its three tests, prints only the failures. About two minutes. |

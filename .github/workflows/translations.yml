@@ -38,6 +38,8 @@ jobs:
 
       - name: Install lrelease
         run: |
+          # Microsoft's package source answered 403 at times (15.12.2026); nothing here needs it
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* /etc/apt/sources.list.d/azure-cli.*
           sudo apt-get update
           sudo apt-get install -y qt6-l10n-tools
 

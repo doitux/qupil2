@@ -11,6 +11,8 @@
 
 ---
 
+> **Historisch, nicht zur Ausführung (Stand 14.12.2026).** Dieser Entwurf hält die Planung vom 06.12.2026 fest. Überholt sind insbesondere: harter Sync-Umstieg/„Qupil-Sync2“, erzwungene koordinierte Geräteupdates, Verzicht auf parallele alte Schüler-Apps, Neukopplung aller Testschüler und eine globale statt kartenbezogene Einstellung „Aufgaben verwenden“. Aktuell gilt der rein additive Weg B mit den [Entwicklungsleitlinien](qupil2-entwicklungsleitlinien.md) und den Sicherheitsgrenzen S1–S5. Die Abschnitte unten bleiben zur Nachvollziehbarkeit stehen und sind keine Arbeitsaufträge.
+
 ## 1. Kurzfazit
 
 Die Zielarchitektur bleibt im Kern richtig:
@@ -37,6 +39,8 @@ Angesichts der kleinen Beta-Gruppe empfehle ich aber deutliche Vereinfachungen:
 10. **Drei Veröffentlichungsarten:** `normal`, `correction` und `cutover`. Nur `normal` erzeugt eine Übephase (`feedback_round`); Korrektur und Cutover erzeugen keine neue Runde.
 11. **Archiv und PDF getrennt:** `student_archive.content` ist die Standardfassung für den PDF-Export, `student_archive.internal_content` die vollständige interne Fassung. „Standard“ bedeutet hier nur „ohne ausdrücklich private Inhalte“, nicht „datenschutzgeprüft“. Das erfordert bereits in Schritt 1a eine kleine Schemaänderung.
 12. **Historische Daten zuerst und getrennt testen:** zwei verbindliche Testwege (Qupil 1.x und Qupil-2-Beta mit importierten Qupil-1.x-Daten), schnelle Regressionstests und separate große synthetische Belastungstests.
+
+> **Hinweis (14.12.2026):** Die Empfehlungen 2, 3 und 5 – keine parallelen Alt-Apps, Format 2 nur mit koordiniertem Update/Neukopplung, keine Quarantäne und stattdessen eine harte Sync-Sperre – sind überholt. Aktuell gilt der additive Weg B mit den Sicherheitsgrenzen S1–S5.
 
 Der erste Schritt ist **kein neues Aufgaben-Datenmodell**, aber auch **nicht schemafrei**: Schritt 1a erweitert `student_archive` um `internal_content` und `format_version`, damit das interne Archiv vollständig gespeichert werden kann, ohne dass die bestehende PDF-Ausgabe ungeprüft interne Inhalte exportiert. Die Einstellung „Aufgaben verwenden“ wird erst mit der neuen Aufgabenoberfläche in Schritt 3 wirksam.
 
@@ -140,6 +144,8 @@ Deshalb lautet die Devise: **kopieren statt verschieben, alte Tabellen stehen la
 - Zeitpunkt der zwei PDF-Fassungen; die Trennung von Standard- und Internarchiv beginnt bereits in Schritt 1a.
 - Mehrgeräte-Löschauftrag im ersten Schritt.
 - Blockweise „Nur für mich“-Markierungen in Notizen.
+
+> **Überholt (14.12.2026):** Der aktuelle Weg B setzt auf additive Erweiterungen und die parallele Lesbarkeit des alten Schülerhefts, nicht auf ein erzwungenes koordiniertes Update oder Neukopplung. Die Liste dokumentiert den damaligen Planungsstand.
 
 ### 3.3 Entfällt bewusst
 
@@ -265,6 +271,8 @@ tasksAvailable(studentId) = setting("tasks_enabled", true) || isCoupled(studentI
 Damit gibt es genau **eine** Aufgabenverfügbarkeitsregel und keine zweite Aufgabenlogik. D-22 bleibt gültig: Es gibt weiterhin keinen Nutzungstypenzwang und Aufgaben bleiben ohne Kopplung nutzbar, solange die allgemeine Einstellung Ein ist. D-36 ersetzt ausschließlich den früheren Ausschluss eines solchen Schalters. Die frühere Probierstand-Regel `useTasks || s.coupled || s.tasks.some(t => t.state !== "done")` wird nicht übernommen; insbesondere entfällt die Ausnahme für vorhandene nicht erledigte Aufgaben.
 
 ---
+
+> **Überholt (14.12.2026):** Insbesondere „Format 2 mit koordiniertem Update“, „harte Sync-Sperre statt Quarantäne“ und „eine allgemeine Einstellung Aufgaben verwenden“ sind nicht mehr die aktuelle Richtung. Aktuell: Weg B additiv; D-36 ist am 08.12.2026 kartenbezogen entschieden (Kopplung hat Vorrang), die frühere globale Fassung ist überholt. Sicherheitsgrenzen S1–S5.
 
 ## 5. Was vereinfacht oder verschoben wird
 
@@ -530,6 +538,8 @@ Testweg B ist der wichtigste, weil er der tatsächlichen produktiven Nutzung ent
 Für echte Daten: **Trockenlauf auf einer Kopie** mit datenneutralem Bericht, dann erst die echte Migration nach ausdrücklicher Freigabe.
 
 ---
+
+> **Historische Reihenfolge, überholt am 14.12.2026:** Die V9/V10/V11/V12-Schritte und die harte Sync-Sperre sind kein aktueller Arbeitsplan. Der nächste Schritt ist die Entscheidung zu Feld-Herkunft und Bearbeitungsschutz im Weg B; `Schema::Version` bleibt 8.
 
 ## 8. Kleinschrittige Implementierungsplanung
 
@@ -1286,6 +1296,8 @@ In diesem Planungsschritt wurden **keine** Builds oder Tests ausgeführt.
 - Die Sync-Sperre für ältere Lehrergeräte ist eine technische Anforderung, keine bereits funktionierende Schutzmaßnahme.
 
 ---
+
+> **Überholt (14.12.2026):** Diese Schrittfolge ist kein Arbeitsauftrag. Aktuell: Weg B gezielt weiterführen (Feld-Herkunft, Offline-Bearbeitungsschutz, V9-Archivspalten, echte Schülerheft-Dateien, UI); keine V9-Migration und keine Epoch-Fortsetzung ohne neuen Auftrag.
 
 ## 13. Empfohlener nächster Schritt
 

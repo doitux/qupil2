@@ -627,6 +627,11 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
 
     # Loads the whole QML UI once and fails on any QML warning
     add_test(NAME qml_smoke COMMAND qupil --smoke-test)
+    # Fixed project rules as fast static checks (tools/dev/check-rules.py)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME rules COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/check-rules.py)
+    endif()
     # Goes through the important flows by tapping and typing, phone and wide layout
     foreach(layout phone wide)
         set(_size 390x844)
