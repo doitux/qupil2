@@ -220,7 +220,11 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
    gleich gebaut (`qupil2-regel-antippbar.md`).
 2. **Datenpfade zuerst mit Test.** Bei Änderungen an Daten, Sync, Migration,
    Kopplung, Archiv oder Löschen kommt zuerst der Test, der ohne die Änderung
-   rot ist, dann der Code, dann eine Gegenprobe. Tests sind unabhängig
+   rot ist, dann der Code, dann eine Gegenprobe. Nachweisbar (Nutzerauftrag
+   16.12.2026): Der Test steht in einem eigenen Commit vor dem Code, und der
+   Prüfbericht nennt seinen roten Lauf. Erst den Fehlerfall als Test zu
+   schreiben zwingt dazu, die Zustände der Daten vorher durchzudenken; eine
+   Gegenprobe hinterher ersetzt das nicht. Tests sind unabhängig
    voneinander: eigener Datenordner, kein `sleep`, kein Zufall, keine echte Uhr
    ohne Steuerung, nur erfundene Daten.
 3. **Auswirkung benennen.** Jede Pull-Request-Beschreibung beantwortet kurz:
