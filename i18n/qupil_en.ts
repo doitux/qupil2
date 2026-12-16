@@ -3952,12 +3952,12 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <translation>Student not deleted</translation>
     </message>
     <message id="student.delete_kept_no_cloud">
-        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
-        <translation>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</translation>
+        <source>The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.</source>
+        <translation>The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.</translation>
     </message>
     <message id="student.delete_kept_offline">
-        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
-        <translation>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</translation>
+        <source>The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.</translation>
     </message>
     <message id="student.delete_failed">
         <source>Deleting did not work. The student&apos;s data is unchanged.</source>

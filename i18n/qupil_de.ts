@@ -3953,12 +3953,12 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <translation>Schüler nicht gelöscht</translation>
     </message>
     <message id="student.delete_kept_no_cloud">
-        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
-        <translation>Der Schüler ist mit Qupil Üben gekoppelt. Ohne Nextcloud lässt sich die Verbindung nicht beenden, deshalb bleibt der Schüler vorerst erhalten. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+        <source>The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.</source>
+        <translation>Der Schüler ist mit Qupil Üben gekoppelt. Dieses Gerät ist nicht bei der Nextcloud angemeldet, deshalb lässt sich die Kopplung von hier aus nicht beenden, und der Schüler bleibt vorerst erhalten. Auf einem Gerät mit Nextcloud-Anmeldung klappt es. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
     </message>
     <message id="student.delete_kept_offline">
-        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
-        <translation>Die Verbindung zu Qupil Üben ließ sich nicht beenden (keine Verbindung?). Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+        <source>The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>Die Kopplung mit Qupil Üben ließ sich nicht beenden: Die Nextcloud war nicht erreichbar oder hat den Freigabelink nicht entfernt. Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
     </message>
     <message id="student.delete_failed">
         <source>Deleting did not work. The student&apos;s data is unchanged.</source>

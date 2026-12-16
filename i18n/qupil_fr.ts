@@ -3952,12 +3952,12 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>Élève non supprimé</translation>
     </message>
     <message id="student.delete_kept_no_cloud">
-        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
-        <translation>L’élève est couplé à Qupil Practice. Sans Nextcloud, le lien ne peut pas être supprimé ; l’élève est donc conservé pour l’instant. Une entrée d’archive déjà créée est conservée.</translation>
+        <source>The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.</source>
+        <translation>L’élève est couplé à Qupil Practice. Cet appareil n’est pas connecté au Nextcloud ; le couplage ne peut donc pas être arrêté d’ici et l’élève est conservé pour l’instant. Sur un appareil connecté au Nextcloud, cela fonctionne. Une entrée d’archive déjà créée est conservée.</translation>
     </message>
     <message id="student.delete_kept_offline">
-        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
-        <translation>Le lien avec Qupil Practice n’a pas pu être supprimé (pas de connexion ?). L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.</translation>
+        <source>The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>Le couplage avec Qupil Practice n’a pas pu être arrêté : le Nextcloud n’était pas joignable ou n’a pas supprimé le lien. L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.</translation>
     </message>
     <message id="student.delete_failed">
         <source>Deleting did not work. The student&apos;s data is unchanged.</source>

@@ -3952,12 +3952,12 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <translation>Alumno no eliminado</translation>
     </message>
     <message id="student.delete_kept_no_cloud">
-        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
-        <translation>El alumno está vinculado con Qupil Practice. Sin Nextcloud no se puede terminar el vínculo, así que el alumno se conserva por ahora. Una entrada de archivo ya creada se conserva.</translation>
+        <source>The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.</source>
+        <translation>El alumno está vinculado con Qupil Practice. Este dispositivo no ha iniciado sesión en Nextcloud, así que el vínculo no se puede terminar desde aquí y el alumno se conserva por ahora. En un dispositivo con sesión en Nextcloud funciona. Una entrada de archivo ya creada se conserva.</translation>
     </message>
     <message id="student.delete_kept_offline">
-        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
-        <translation>No se pudo terminar el vínculo con Qupil Practice (¿sin conexión?). El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.</translation>
+        <source>The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>No se pudo terminar el vínculo con Qupil Practice: no se pudo acceder a Nextcloud o no eliminó el enlace. El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.</translation>
     </message>
     <message id="student.delete_failed">
         <source>Deleting did not work. The student&apos;s data is unchanged.</source>
