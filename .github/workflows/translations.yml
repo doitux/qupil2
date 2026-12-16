@@ -6,8 +6,8 @@ on:
   push:
     branches: [main]
     paths: ['i18n/**', 'tools/i18n/**', 'qml/**', 'src/**', '.github/workflows/translations.yml']
+  # Every pull request (about a minute): "check" is required by the ruleset on main
   pull_request:
-    paths: ['i18n/**', 'tools/i18n/**', 'qml/**', 'src/**', '.github/workflows/translations.yml']
   workflow_dispatch:
 
 permissions:
