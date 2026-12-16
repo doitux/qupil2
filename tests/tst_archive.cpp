@@ -182,6 +182,42 @@ private slots:
         m_docs->setRewriteGuard({});
     }
 
+    void lateEntryNeedsItsOwnBackup()
+    {
+        // An entry that came after the backup (a sync, an import into the same data) is not in
+        // it: it is changed only after a new checked backup, and not at all when that fails
+        const auto legacyEntry = [this](const QString &name) {
+            return m_store->create(u"student_archive"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s },
+                                                           { u"content"_s, u"<!DOCTYPE HTML><html><body><p>"_s + name + u"</p></body></html>"_s },
+                                                           { u"archived_on"_s, u"2019-07-01"_s } });
+        };
+        const auto isLegacyNow = [this](const QString &id) {
+            return ArchiveFormat::isLegacy(TextPack::unpack(m_store->get(u"student_archive"_s, id).value(u"content"_s).toString()));
+        };
+        const QString first = legacyEntry(u"Ida"_s);
+        bool backupWorks = true;
+        int asked = 0;
+        m_docs->setRewriteGuard([&] { ++asked; return backupWorks; }, [] { return u"same data"_s; });
+        m_docs->convertLegacyArchives();
+        QTRY_VERIFY_WITH_TIMEOUT(!isLegacyNow(first), 10000);
+        QCOMPARE(asked, 1);
+
+        // Later, into the same data: a new backup first
+        const QString second = legacyEntry(u"Ole"_s);
+        m_docs->convertLegacyArchives();
+        QTRY_VERIFY_WITH_TIMEOUT(!isLegacyNow(second), 10000);
+        QCOMPARE(asked, 2);
+
+        // Once more, and this time the backup fails: stays as it is
+        const QString third = legacyEntry(u"Pia"_s);
+        backupWorks = false;
+        m_docs->convertLegacyArchives();
+        QTest::qWait(400);
+        QVERIFY(isLegacyNow(third));
+        QCOMPARE(asked, 3);
+        m_docs->setRewriteGuard({});
+    }
+
     void deletedEntryIsReplacedWithoutCopy()
     {
         // An entry the teacher deleted before is not brought back as a copy; archiving again

@@ -25,6 +25,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSqlQuery>
 #include <QSysInfo>
 #include <QTimer>
 
@@ -2276,6 +2277,48 @@ void UiTest::addCases()
                        QFile::remove(p->copy);
                    })
                 << check(u"the backup folder is back"_s, [p] { return QFileInfo(p->backups).isDir() || !QFileInfo::exists(p->hidden); });
+    }
+    // S1: data with archive entries but no students, lessons or events is backed up before
+    // a restore replaces it (it is not "empty"); the restore itself works all the way
+    {
+        Case &c = add(u"takeover-archive-only"_s, u"restore over data with archive entries only: backed up first, then replaced"_s);
+        struct State {
+            QString copy;
+            QString backups;
+            int students = -1;
+            int before = 0;
+        };
+        auto st = std::make_shared<State>();
+        const auto backupsNow = [st] {
+            return QDir(st->backups).entryList({ u"before-restore-*.db"_s }, QDir::Files).size();
+        };
+        c.steps << act(u"a copy of the full data; then only archive entries left"_s, [this, st, backupsNow] {
+                       const QString dataDir = QFileInfo(m_app->info().value(u"databasePath"_s).toString()).absolutePath();
+                       st->backups = QDir(dataDir).filePath(u"backups"_s);
+                       st->copy = QDir(dataDir).filePath(u"uitest-full-copy.db"_s);
+                       st->students = m_app->info().value(u"students"_s).toInt();
+                       QFile::remove(st->copy);
+                       m_app->database()->backupTo(st->copy);
+                       m_data->create(u"student_archive"_s, { { u"forename"_s, u"Archiv"_s }, { u"surname"_s, u"Nur"_s },
+                                                              { u"content"_s, u"<p>Archiv</p>"_s }, { u"archived_on"_s, m_data->today() } });
+                       QSqlQuery q(m_app->database()->connection());
+                       for (const char *table : { "student", "lesson", "event" })
+                           q.exec(u"UPDATE %1 SET deleted = 1"_s.arg(QLatin1StringView(table)));
+                       st->before = backupsNow();
+                   })
+                << check(u"looks empty, but holds archive entries"_s,
+                         [this] { return m_app->database()->isEmpty() && m_app->database()->holdsData(); })
+                << act(u"restore the full copy"_s, [this, st] { m_app->takeOver(QUrl::fromLocalFile(st->copy)); })
+                << check(u"the attempt has ended"_s, [this] { return !m_app->busy(); }, 20000)
+                << check(u"a safety backup was made before"_s, [st, backupsNow] { return backupsNow() == st->before + 1; })
+                << check(u"the full data is back"_s, [this, st] {
+                       return m_app->phase() == AppController::Ready && m_app->database()->isOpen()
+                           && m_app->info().value(u"students"_s).toInt() == st->students;
+                   }, 10000)
+                << check(u"no work folder left"_s, [st] { return !QFileInfo::exists(QDir(QFileInfo(st->backups).absolutePath()).filePath(u"work"_s)); })
+                << see(u"button:^Fertig$"_s) << snap(u"takeover-archive-only"_s)
+                << tap(u"button:^Fertig$"_s) << gone(u"button:^Fertig$"_s)
+                << act(u"tidy up: the copy"_s, [st] { QFile::remove(st->copy); });
     }
     // Events: open one and back
     {

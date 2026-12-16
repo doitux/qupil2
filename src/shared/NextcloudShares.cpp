@@ -195,6 +195,53 @@ bool NextcloudShares::sameServer(const QString &stored, const QUrl &account)
         && port(a) == port(account) && path(a) == path(account);
 }
 
+NextcloudShares::LinkState NextcloudShares::publicLinkState(const QString &server, const QString &token,
+                                                            const QString &password)
+{
+    QString base = server.trimmed();
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    if (base.isEmpty() || token.isEmpty())
+        return LinkState::Unknown;
+    QNetworkAccessManager network;
+    const auto propfind = [&network](const QUrl &url, const QByteArray &auth) {
+        QNetworkRequest request(url);
+        request.setRawHeader("Authorization", auth);
+        request.setRawHeader("Depth", "0");
+        request.setRawHeader("User-Agent", "Qupil");
+        request.setTransferTimeout(kTimeoutMs);
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+        QNetworkReply *reply = network.sendCustomRequest(request, "PROPFIND");
+        QEventLoop loop;
+        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        loop.exec();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        reply->deleteLater();
+        return status;
+    };
+    const auto state = [](int status) {
+        if (status >= 200 && status < 300)
+            return LinkState::Works;
+        if (status == 401 || status == 403 || status == 404)
+            return LinkState::Gone;
+        return LinkState::Unknown;
+    };
+    // The public WebDAV of Nextcloud 29 and later, then the older one (as the student app)
+    const int current = propfind(QUrl(base + u"/public.php/dav/files/"_s + token + u'/'),
+                                 "Basic " + (u"anonymous:"_s + password).toUtf8().toBase64());
+    if (current != 404 && current != 405 && current != 501)
+        return state(current);
+    return state(propfind(QUrl(base + u"/public.php/webdav/"_s), "Basic " + (token + u':' + password).toUtf8().toBase64()));
+}
+
+NextcloudShares::LinkState NextcloudShares::endLink(const QString &linkServer, const QString &shareId,
+                                                    const QString &token, const QString &password)
+{
+    if (!shareId.isEmpty() && sameServer(linkServer, m_server))
+        remove(shareId);   // the result does not count: only the link itself says it is gone
+    return publicLinkState(linkServer, token, password);
+}
+
 bool NextcloudShares::remove(const QString &id)
 {
     const Reply r = send("DELETE", kShares + u'/' + id);

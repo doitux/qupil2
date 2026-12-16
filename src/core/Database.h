@@ -85,8 +85,15 @@ public:
     */
     bool compactChangeLog(QString *error = nullptr);
 
-    //! True if the database contains no students, lessons or events yet
+    //! True if the database contains no students, lessons or events yet (for the setup and
+    //! the sync's first steps; never to decide whether something needs a backup: holdsData())
     bool isEmpty() const;
+    /*!
+        True if there is anything to keep: a record in any synchronised table (archive
+        entries, library, settings … too, also deleted ones) or a change in the log. The
+        test for "back it up before it is replaced" (S1); false only for a new, unused file.
+    */
+    bool holdsData() const;
 
     //! Version info of a file without opening it as the live database:
     //! 0 = not a database, 1 = Qupil 1.x, 2 = Qupil 2

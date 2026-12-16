@@ -793,8 +793,8 @@ Item {
             if (!r || r.id !== studentId)
                 return
             detail.removal = null
-            if (error === "other-nextcloud")
-                removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_other_cloud"))
+            if (error === "link-works")
+                removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_link_works"))
             else if (error !== "")
                 removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_offline"))
             else

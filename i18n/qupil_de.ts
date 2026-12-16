@@ -3951,13 +3951,13 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
         <translation>Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.</translation>
     </message>
-    <message id="student.delete_kept_other_cloud">
-        <source>The coupling with Qupil Practice was made on a different Nextcloud than the one this device is connected to now. The share can only be removed there, so the student stays for now. Please try again on a device connected to that Nextcloud. An archive entry made before is kept.</source>
-        <translation>Die Kopplung mit Qupil Üben wurde auf einer anderen Nextcloud angelegt als der, mit der dieses Gerät jetzt verbunden ist. Die Freigabe lässt sich nur dort entfernen, deshalb bleibt der Schüler vorerst erhalten. Bitte auf einem Gerät mit Verbindung zu dieser Nextcloud noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+    <message id="student.delete_kept_link_works">
+        <source>The student&apos;s link to Qupil Practice still works, and this device cannot remove it: it was made with a different Nextcloud or a different Nextcloud account. The student stays for now. Please try again on a device connected to the Nextcloud account the coupling was made with. An archive entry made before is kept.</source>
+        <translation>Der Link des Schülers zu Qupil Üben funktioniert noch, und dieses Gerät kann ihn nicht entfernen: Er wurde mit einer anderen Nextcloud oder einem anderen Nextcloud-Konto angelegt. Der Schüler bleibt vorerst erhalten. Bitte auf einem Gerät mit dem Nextcloud-Konto, mit dem gekoppelt wurde, noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
     </message>
-    <message id="booklet.error.other_nextcloud">
-        <source>This coupling was made on a different Nextcloud. Ended here; the share can only be removed on that Nextcloud.</source>
-        <translation>Diese Kopplung wurde auf einer anderen Nextcloud angelegt. Hier ist sie beendet; die Freigabe lässt sich nur auf dieser Nextcloud entfernen.</translation>
+    <message id="booklet.error.link_works">
+        <source>The link still works: it was made with a different Nextcloud or a different Nextcloud account and can only be ended there.</source>
+        <translation>Der Link funktioniert noch: Er wurde mit einer anderen Nextcloud oder einem anderen Nextcloud-Konto angelegt und lässt sich nur dort beenden.</translation>
     </message>
     <message id="student.delete_kept">
         <source>Student not deleted</source>

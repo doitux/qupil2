@@ -15,6 +15,7 @@
 #include "Clock.h"
 #include "Crypto.h"
 #include "DataService.h"
+#include "Database.h"
 #include "NextcloudShares.h"
 #include "QrCode.h"
 #include "SyncController.h"
@@ -195,15 +196,15 @@ void BookletService::couple(const QString &studentId)
 
 void BookletService::endCoupling(const QString &studentId)
 {
-    // Every coupling whose share may still work: the active one and ended ones whose share
+    // Every coupling whose link may still work: the active one and ended ones whose link
     // was never confirmed gone; all of them, so one attempt is enough for deleting
     const QVariantList open = m_data->openLinks(studentId);
     if (open.isEmpty()) {
         emit ended(studentId, QString());
         return;
     }
-    // confirmed: the share is gone, so its id is cleared; until then the student is not
-    // deleted (DataService::linkMayRemain, D-33)
+    // confirmed: the link no longer works (asked the link itself), so its share id is
+    // cleared; until then the student is not deleted (DataService::linkMayRemain, D-33)
     const auto markEnded = [this](const QVariantMap &c, bool confirmed) {
         QVariantMap fields;
         if (c.value(u"ended"_s).toString().isEmpty())
@@ -220,52 +221,57 @@ void BookletService::endCoupling(const QString &studentId)
         emit ended(studentId, u"no-nextcloud"_s);
         return;
     }
-    const SyncController::AccountInfo account = m_sync->account();
-    // A share lives on the Nextcloud it was made on: asked on another one, "not found" would
-    // count as removed although it still works there. Such a coupling ends here unconfirmed.
-    QList<QVariantMap> here;
-    bool elsewhere = false;
-    for (const QVariant &v : open) {
-        const QVariantMap c = v.toMap();
-        const QString server = c.value(u"server"_s).toString();
-        if (!server.isEmpty() && !NextcloudShares::sameServer(server, account.server)) {
-            markEnded(c, false);
-            elsewhere = true;
-        } else {
-            here << c;
-        }
-    }
-    if (here.isEmpty()) {
-        emit ended(studentId, u"other-nextcloud"_s);
-        return;
-    }
     const QString job = u"end:"_s + studentId;
     setRunning(job, true);
-    QList<QPair<QString, QString>> shares;   // share id, folder
-    for (const QVariantMap &c : here)
-        shares.append({ c.value(u"share_id"_s).toString(), c.value(u"folder"_s).toString() });
-    inWorker<QList<bool>>(this, [account, shares] {
+    const SyncController::AccountInfo account = m_sync->account();
+    // The data the links were read from: if other data is open when the answers come (a
+    // restore meanwhile), nothing is marked and nothing deleted there
+    const auto dataNow = [this] { return m_app->databasePath() + u'|' + m_app->database()->meta(u"device_id"_s); };
+    const QString data = dataNow();
+    struct Link
+    {
+        QString server, shareId, token, password, folder;
+    };
+    QList<Link> links;
+    for (const QVariant &v : open) {
+        const QVariantMap c = v.toMap();
+        links.append({ c.value(u"server"_s).toString(), c.value(u"share_id"_s).toString(), c.value(u"token"_s).toString(),
+                       c.value(u"password"_s).toString(), c.value(u"folder"_s).toString() });
+    }
+    using State = NextcloudShares::LinkState;
+    inWorker<QList<State>>(this, [account, links] {
         NextcloudShares api(account.server, account.loginName, account.appPassword);
-        QList<bool> removed;
-        for (const auto &[shareId, folder] : shares) {
-            const bool gone = shareId.isEmpty() || api.remove(shareId);
-            if (gone && !folder.isEmpty()) {
+        QList<State> states;
+        for (const Link &l : links) {
+            const State state = api.endLink(l.server, l.shareId, l.token, l.password);
+            // The folder goes only with a link that is gone, and only from this account
+            if (state == State::Gone && !l.folder.isEmpty() && NextcloudShares::sameServer(l.server, account.server)) {
                 WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
-                dav.remove(folder);
+                dav.remove(l.folder);
             }
-            removed << gone;
+            states << state;
         }
-        return removed;
-    }, [this, studentId, job, here, elsewhere, markEnded](const QList<bool> &removed) {
+        return states;
+    }, [this, studentId, job, open, markEnded, data, dataNow](const QList<State> &states) {
         setRunning(job, false);
-        bool all = true;
-        for (qsizetype i = 0; i < here.size(); ++i) {
-            if (i < removed.size() && removed.at(i))
-                markEnded(here.at(i), true);
-            else
-                all = false;   // an active coupling stays active, as before
+        if (dataNow() != data) {
+            emit ended(studentId, u"offline"_s);   // tried again with the data that is open now
+            return;
         }
-        emit ended(studentId, !all ? u"offline"_s : elsewhere ? u"other-nextcloud"_s : QString());
+        bool unknown = false;
+        bool works = false;
+        for (qsizetype i = 0; i < open.size(); ++i) {
+            const State state = i < states.size() ? states.at(i) : State::Unknown;
+            if (state == State::Gone)
+                markEnded(open.at(i).toMap(), true);
+            else if (state == State::Works)
+                works = true;   // an active coupling stays active, as before
+            else
+                unknown = true;
+        }
+        // Not reachable: try again later; still working: removable only from the account
+        // or the Nextcloud it was made on
+        emit ended(studentId, unknown ? u"offline"_s : works ? u"link-works"_s : QString());
     });
 }
 

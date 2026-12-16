@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QThread>
 #include <QUuid>
 
 #include "Database.h"
@@ -89,6 +90,38 @@ bool keepDatabaseFiles(const QString &path, const QString &keepAs)
         moved << QString::fromLatin1(suffix);
     }
     return true;
+}
+
+namespace {
+bool renameWithRetry(const QString &from, const QString &to)
+{
+    // Windows: a file just closed can stay locked for a moment (virus scanner, indexer)
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        if (QFile::rename(from, to))
+            return true;
+        QThread::msleep(100);
+    }
+    return false;
+}
+} // namespace
+
+Swap swapInto(const QString &live, const QString &replacement, const QString &holdAs,
+              const std::function<bool()> &openLive)
+{
+    QDir().mkpath(QFileInfo(holdAs).absolutePath());
+    if (!keepDatabaseFiles(live, holdAs))
+        return Swap::Restored;   // nothing moved (all or nothing)
+    bool in = replacement.isEmpty() || renameWithRetry(replacement, live);
+    if (in && openLive())
+        return Swap::Swapped;
+    // Back: the replacement to its place (a new empty file is ours and goes), then the data
+    if (in) {
+        if (replacement.isEmpty())
+            removeDatabaseFiles(live);
+        else if (!keepDatabaseFiles(live, replacement))
+            removeDatabaseFiles(live);   // cannot be moved back: the data from before is what counts
+    }
+    return keepDatabaseFiles(holdAs, live) ? Swap::Restored : Swap::Held;
 }
 
 QString timestamp()

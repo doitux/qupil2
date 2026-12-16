@@ -42,7 +42,8 @@ is one row with all its fields.
   sends everything above it. Applying the same changes twice changes nothing.
 
 Databases of earlier builds (schema 2: one log row and one text clock per field)
-are converted once when opened, after a copy in `backups/before-update-*.db`.
+are converted once when opened, after a checked copy in `backups/before-update-*.db`
+(`Database::verifiedBackupTo`; without it nothing is converted).
 Every write keeps its device and number, so devices that were in sync stay in
 sync; the fields of a record written within two seconds become one row. Sync
 files and Wi-Fi messages use format 2; files of format 1 in the Nextcloud folder

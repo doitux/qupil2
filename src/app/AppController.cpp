@@ -74,17 +74,6 @@ QString openablePath(const QUrl &url)
     return url.toString();
 }
 
-// A virus scanner may hold a freshly written file for a moment (Windows)
-bool renameWithRetry(const QString &from, const QString &to)
-{
-    for (int attempt = 0; attempt < 20; ++attempt) {
-        if (QFile::rename(from, to))
-            return true;
-        QThread::msleep(100);
-    }
-    return false;
-}
-
 } // namespace
 
 // ---------------------------------------------------------------------------- lifecycle
@@ -840,7 +829,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
     }
 
     // Keep what was there before, then swap the files
-    if (m_db->isOpen() && !m_db->isEmpty() && !m_testPending
+    if (m_db->holdsData() && !m_testPending
         && !safetyBackup(o.kind == u"legacy"_s ? u"before-import"_s : u"before-restore"_s)) {
         // Without a checked copy of the data that is there, nothing is replaced (S1)
         abandon(qtTrId("setup.error.failed").arg(qtTrId("backup.safety_failed")));
@@ -862,21 +851,28 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
             return;
         }
     }
-    removeDatabaseFiles(live);
     QString error;
     if (m_testPending)
         QDir().mkpath(QFileInfo(live).absolutePath());
-    if (!renameWithRetry(o.newDatabase, live) || !openDatabase(&error)) {
-        // Unlike the earlier stops, work/ and the import folder stay: the new database may
-        // still be there (it could not be moved), and the data from before is in the safety
-        // backup. Deleting them could leave nothing but that backup.
-        m_demoPending = false;
-        if (m_testPending)
-            abandonTestMode();
-        setBusy(false);
-        emit takeOverFailed(error.isEmpty() ? qtTrId("setup.error.failed").arg(live) : error);
+    // All or nothing: the data from before is moved aside, not deleted, until the new data
+    // is in place and opens; otherwise it comes back (S1)
+    const QString held = QDir(m_dataDir).filePath(u"work/previous.db"_s);
+    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, o.newDatabase, held, [this, &error] { return openDatabase(&error); });
+    if (swap != Qupil::TakeOver::Swap::Swapped) {
+        // Nothing of it may go with the work folder: the new data and, if it could not go
+        // back, the data from before are kept in the backups
+        const QString stamp = timestamp();
+        if (QFileInfo::exists(o.newDatabase))
+            keepDatabaseFiles(o.newDatabase, QDir(m_dataDir).filePath(u"backups/not-applied-%1.db"_s.arg(stamp)));
+        if (swap == Qupil::TakeOver::Swap::Held)
+            keepDatabaseFiles(held, QDir(m_dataDir).filePath(u"backups/kept-%1.db"_s.arg(stamp)));
+        QString reopenError;
+        if (swap == Qupil::TakeOver::Swap::Restored && wasOpen && !m_testPending && !openDatabase(&reopenError))
+            qWarning("Take-over: could not reopen the data: %s", qPrintable(reopenError));
+        abandon(error.isEmpty() ? qtTrId("setup.error.failed").arg(live) : error);
         return;
     }
+    removeDatabaseFiles(held);   // the data from before is in the checked safety backup
     QDir(QDir(m_dataDir).filePath(u"work"_s)).removeRecursively();
     QDir(importFolder()).removeRecursively();   // a picked copy (iOS)
 
@@ -1024,7 +1020,7 @@ bool AppController::resetDevice()
         return false;
     // First the safety copy: without it nothing is deleted
     QString backup;
-    if (m_db->isOpen() && !m_db->isEmpty()) {
+    if (m_db->holdsData()) {
         backup = QDir(m_dataDir).filePath(u"backups/before-reset-%1.db"_s.arg(timestamp()));
         QString error;
         if (!m_db->verifiedBackupTo(backup, &error)) {
@@ -1099,19 +1095,27 @@ bool AppController::replaceWithEmpty()
 {
     if (m_busy || m_syncRunning > 0)
         return false;
-    if (m_db->isOpen() && !m_db->isEmpty() && !safetyBackup(u"before-sync"_s)) {
+    if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)
         emit takeOverFailed(qtTrId("backup.safety_failed"));
         return false;
     }
     m_db->close();
     const QString live = databasePath();
-    removeDatabaseFiles(live);
     QString error;
-    if (!openDatabase(&error)) {
-        emit takeOverFailed(error);
+    // All or nothing: the data from before comes back if the empty data does not open (S1)
+    const QString held = QDir(m_dataDir).filePath(u"work/before-sync.db"_s);
+    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, QString(), held, [this, &error] { return openDatabase(&error); });
+    if (swap != Qupil::TakeOver::Swap::Swapped) {
+        if (swap == Qupil::TakeOver::Swap::Held)
+            keepDatabaseFiles(held, QDir(m_dataDir).filePath(u"backups/kept-%1.db"_s.arg(timestamp())));
+        QString reopenError;
+        if (swap == Qupil::TakeOver::Swap::Restored && !openDatabase(&reopenError))
+            qWarning("Replace: could not reopen the data: %s", qPrintable(reopenError));
+        emit takeOverFailed(error.isEmpty() ? qtTrId("setup.error.failed").arg(live) : error);
         return false;
     }
+    removeDatabaseFiles(held);   // the data from before is in the checked safety backup
     m_db->setMeta(u"awaiting_sync"_s, u"1"_s);
     m_lastTakeOver.clear();
     emit lastTakeOverChanged();
@@ -1251,7 +1255,7 @@ bool AppController::safetyBackup(const QString &reason)
 
 bool AppController::autoBackupIfDue()
 {
-    if (m_testMode || !m_db->isOpen() || m_db->isEmpty())
+    if (m_testMode || !m_db->holdsData())
         return false;
     const QDateTime last = QDateTime::fromString(m_db->meta(u"last_auto_backup"_s), Qt::ISODate);
     if (last.isValid() && last.secsTo(QDateTime::currentDateTimeUtc()) < 20 * 3600)

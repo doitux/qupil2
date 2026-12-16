@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <functional>
@@ -76,18 +77,22 @@ public:
     */
     void setArchiveUpkeep(bool on);
     /*!
-        Archive entries are changed in place (conversion, packing) only after this has
-        returned true for the data that is open now: a checked safety backup (S2). \a dataKey
-        names that data (file, device id, test mode); other data (a restore, an import, the
-        test mode left) is asked again. When the backup fails, the entries stay as they are
-        and are converted only for showing; tried again at the next start or with other
-        data. Without a guard (tests) nothing is asked.
+        An archive entry is changed in place (conversion, packing) only when it is in a
+        checked safety backup (S2), exactly as it is now: the guard makes one, and the
+        entries it holds are noted. An entry that came later (a sync, an import) or changed
+        since asks for a new backup. \a dataKey names the open data (file, device id, test
+        mode): with other data (a restore, an import, the test mode left) nothing noted
+        counts. When a backup fails, the entries stay as they are and are converted only
+        for showing; tried again at the next start or with other data. Without a guard
+        (tests) nothing is asked.
     */
     void setRewriteGuard(std::function<bool()> guard, std::function<QString()> dataKey = {})
     {
         m_rewriteGuard = std::move(guard);
         m_rewriteKey = std::move(dataKey);
-        m_rewrite = Rewrite::Unasked;
+        m_backedUp.clear();
+        m_backupRefused = false;
+        m_rewriteAskedFor.clear();
     }
     //! A Qupil 1.x archive document in the compact layout (a whole page)
     static QString compactLegacyArchive(const QString &legacyHtml);
@@ -128,7 +133,8 @@ private:
     int m_converted = 0;   // in this run
     std::function<bool()> m_rewriteGuard;
     std::function<QString()> m_rewriteKey;
-    QString m_rewriteAskedFor;   // the data the answer is for
-    enum class Rewrite { Unasked, Allowed, Refused } m_rewrite = Rewrite::Unasked;
-    bool mayRewrite();
+    QString m_rewriteAskedFor;           // the data m_backedUp is about
+    QHash<QString, QByteArray> m_backedUp;   // "entity/id" -> hash of the content in the backup
+    bool m_backupRefused = false;        // a backup failed for this data: no second try in this run
+    bool mayRewrite(const QString &entity, const QString &id, const QString &stored);
 };

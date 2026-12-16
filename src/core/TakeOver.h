@@ -53,6 +53,18 @@ void removeDatabaseFiles(const QString &path);
 */
 bool keepDatabaseFiles(const QString &path, const QString &keepAs);
 
+/*!
+    Puts \a replacement (a database file; empty: a new, empty one) in the place of the data
+    at \a live, all or nothing (S1). The data there is first moved aside to \a holdAs with
+    its WAL (keepDatabaseFiles), then the replacement moved in and \a openLive called. When
+    a move or the opening fails, the replacement goes back to its place (a new empty file is
+    removed) and the data from before comes back to \a live. The caller removes \a holdAs
+    after Swapped; after Held the data from before is still there and must be kept.
+*/
+enum class Swap { Swapped, Restored, Held };
+Swap swapInto(const QString &live, const QString &replacement, const QString &holdAs,
+              const std::function<bool()> &openLive);
+
 //! Local time for file names: yyyy-MM-dd-HHmmss
 QString timestamp();
 

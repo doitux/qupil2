@@ -226,14 +226,18 @@ round: lime tile, plum figures).
 - **Coupling** (student menu › Mit Qupil Üben koppeln …, `BookletSheet.qml`, `BookletService`):
   folder "Qupil Übeheft/<random>" next to the sync folder, link with password, key;
   QR code, link to send (desktop: copied to the clipboard, and said so), switches,
-  all questions with their dates, ending (link and folder go). Ended without the
-  Nextcloud, the coupling keeps its `share_id`: the share may still work, so the student is
-  not deleted (`DataService::linkMayRemain`) until a device with the Nextcloud has removed
-  the share. `BookletService::endCoupling` ends all open links of the student at once
-  (`DataService::openLinks`: the active one and ended ones not confirmed gone) and clears
-  `share_id` for each share removed; a share that is gone already counts as removed, but
-  only on the Nextcloud it was made on (`NextcloudShares::sameServer`): a coupling of
-  another Nextcloud ends unconfirmed ("other-nextcloud") and keeps the student.
+  all questions with their dates, ending (link and folder go). A coupling keeps its
+  `share_id` until its link is confirmed gone; until then the student is not deleted
+  (`DataService::linkMayRemain`, D-33). `BookletService::endCoupling` takes all open links
+  of the student at once (`DataService::openLinks`: the active one and ended ones not
+  confirmed gone). For each it removes the share with the current account when the link is
+  on that Nextcloud (`NextcloudShares::sameServer`), then asks the link itself, as the
+  student app does (`NextcloudShares::publicLinkState`: PROPFIND on the public WebDAV,
+  the older one for Nextcloud before 29). Only 401/403/404 there counts as gone; a "not
+  found" when removing never does (another account or another Nextcloud). Gone: `share_id`
+  cleared, the folder removed. Still working: "link-works" (made with another Nextcloud or
+  account). Not reachable: "offline". If other data was opened meanwhile, nothing is
+  marked.
 - **Questions**: unread ones stand on the card of the newest lesson on the student's
   page, with their date; the tick at the end of a question marks that one question as
   read (`Data.markQuestionsRead(student, question)`, `read` in the coupling's

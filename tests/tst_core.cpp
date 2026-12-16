@@ -2426,6 +2426,79 @@ private slots:
         QVERIFY(!QFileInfo(file(u"split-kept.db"_s)).isFile());
     }
 
+    void holdsDataDecidesBackups()
+    {
+        // S1: whether data is backed up before it is replaced is not "no students, lessons or
+        // events" (isEmpty): archive entries alone are data to keep
+        Database db;
+        QVERIFY(db.open(file(u"holds-data.db"_s)));
+        QVERIFY(db.isEmpty());
+        QVERIFY(!db.holdsData());   // a new, unused file
+        Store s(&db);
+        QVERIFY(!s.create(u"student_archive"_s, { { u"forename"_s, u"Ida"_s }, { u"content"_s, u"<p>Archiv</p>"_s } }).isEmpty());
+        QVERIFY(db.isEmpty());
+        QVERIFY(db.holdsData());
+    }
+
+    void swapIsAllOrNothing()
+    {
+        // S1: replacing the data moves it aside first; if the new data cannot be moved in or
+        // opened, the data from before comes back byte for byte, with its WAL
+        const QByteArray oldMain = "the data from before";
+        const QByteArray oldWal = "and its last changes";
+        const QByteArray newMain = "the new data";
+        const auto write = [](const QString &name, const QByteArray &data) {
+            QFile f(name);
+            return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
+        };
+        const QString live = file(u"swap/live.db"_s);
+        const QString replacement = file(u"swap/work/import.db"_s);
+        const QString held = file(u"swap/work/previous.db"_s);
+        QVERIFY(QDir().mkpath(file(u"swap/work"_s)));
+        const auto reset = [&] {
+            for (const QString &f : { live, replacement, held })
+                Qupil::TakeOver::removeDatabaseFiles(f);
+            return write(live, oldMain) && write(live + u"-wal"_s, oldWal) && write(replacement, newMain);
+        };
+        using Qupil::TakeOver::Swap;
+
+        // The new data does not open: everything as before, the new data back in its place
+        QVERIFY(reset());
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return false; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(live + u"-wal"_s), oldWal);
+        QCOMPARE(contents(replacement), newMain);
+        QVERIFY(!QFileInfo::exists(held));
+
+        // The new data is not there (cannot be moved in): everything as before
+        QVERIFY(reset());
+        QVERIFY(QFile::remove(replacement));
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(live + u"-wal"_s), oldWal);
+
+        // An empty new file that does not open: removed, the data from before back
+        QVERIFY(reset());
+        QCOMPARE(Qupil::TakeOver::swapInto(live, QString(), held, [&live, &write] { return write(live, "") && false; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+
+        // The data from before cannot even be moved aside: nothing happens
+        QVERIFY(reset());
+        QVERIFY(QDir().mkpath(held));   // the place is taken by a folder
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(replacement), newMain);
+        QVERIFY(QDir(held).removeRecursively());
+
+        // It works: the new data in place, the data from before held for the caller
+        QVERIFY(reset());
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Swapped);
+        QCOMPARE(contents(live), newMain);
+        QVERIFY(!QFileInfo::exists(live + u"-wal"_s));
+        QCOMPARE(contents(held), oldMain);
+        QCOMPARE(contents(held + u"-wal"_s), oldWal);
+    }
+
     void emptyDatabaseFileWithSidecarsIsRejected()
     {
         const QString path = file(u"empty-main.db"_s);

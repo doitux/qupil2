@@ -430,8 +430,8 @@ bool Database::createSchema(int targetVersion, QString *error)
 
 bool Database::migrate(int from, int to, QString *error)
 {
-    // A copy of the file as it was, in case something goes wrong
-    if (!m_migrationBackup.isEmpty() && !backupTo(m_migrationBackup, error))
+    // A checked copy of the file as it was, in case something goes wrong (S2)
+    if (!m_migrationBackup.isEmpty() && !verifiedBackupTo(m_migrationBackup, error))
         return false;
     if (!transaction()) {
         if (error)
@@ -1194,6 +1194,26 @@ bool Database::isEmpty() const
     q.exec(u"SELECT (SELECT COUNT(*) FROM student WHERE deleted = 0) + (SELECT COUNT(*) FROM lesson WHERE deleted = 0)"
            u" + (SELECT COUNT(*) FROM event WHERE deleted = 0)"_s);
     return !q.next() || q.value(0).toInt() == 0;
+}
+
+bool Database::holdsData() const
+{
+    if (!isOpen())
+        return false;
+    const QSqlDatabase db = connection();
+    const QStringList present = db.tables();
+    QStringList tables { u"change_log"_s };
+    for (const EntityDef &e : Schema::entities())
+        tables << e.name;
+    for (const QString &table : tables) {
+        if (!present.contains(table))
+            continue;
+        QSqlQuery q(db);
+        // A table that cannot be read counts as holding data: better a backup too many
+        if (!q.exec(u"SELECT 1 FROM %1 LIMIT 1"_s.arg(table)) || q.next())
+            return true;
+    }
+    return false;
 }
 
 int Database::detectFormat(const QString &file, QString *description)

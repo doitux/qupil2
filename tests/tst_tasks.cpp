@@ -6,17 +6,63 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "Clock.h"
 #include "DataService.h"
-#include "NextcloudShares.h"
 #include "Database.h"
+#include "NextcloudShares.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
 using namespace Qupil;
+
+//! A Nextcloud as far as ending a link goes: answers "METHOD path" with a set status
+//! (the longest matching path start wins) and notes every request. Invented data only.
+class FakeNextcloud : public QTcpServer
+{
+public:
+    QHash<QString, int> answers;   // "PROPFIND /nc/public.php/webdav/" -> 207
+    QStringList requests;          // "DELETE /nc/ocs/…/shares/7"
+
+    FakeNextcloud()
+    {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *socket = nextPendingConnection()) {
+                auto buffer = std::make_shared<QByteArray>();
+                connect(socket, &QTcpSocket::readyRead, socket, [this, socket, buffer] {
+                    *buffer += socket->readAll();
+                    const qsizetype end = buffer->indexOf("\r\n\r\n");
+                    if (end < 0)
+                        return;
+                    const QList<QByteArray> line = buffer->left(buffer->indexOf("\r\n")).split(' ');
+                    const QString request = QString::fromLatin1(line.value(0)) + u' '
+                                            + QUrl(QString::fromLatin1(line.value(1))).path();
+                    requests << request;
+                    int status = 404;
+                    qsizetype best = -1;
+                    for (auto it = answers.cbegin(); it != answers.cend(); ++it)
+                        if (request.startsWith(it.key()) && it.key().size() > best) {
+                            best = it.key().size();
+                            status = it.value();
+                        }
+                    const QByteArray body = request.startsWith(u"DELETE"_s)
+                        ? "{\"ocs\":{\"meta\":{\"statuscode\":" + QByteArray::number(status == 200 ? 200 : status) + "}}}"
+                        : QByteArray();
+                    socket->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Length: "
+                                  + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+    }
+    QString url(const QString &path) const { return u"http://127.0.0.1:%1%2"_s.arg(serverPort()).arg(path); }
+};
 
 class TestTasks : public QObject
 {
@@ -239,6 +285,49 @@ private slots:
         QVERIFY(!NextcloudShares::sameServer(u"http://cloud.example.org/nextcloud"_s, account));
         QVERIFY(!NextcloudShares::sameServer(u"https://cloud.example.org:8443/nextcloud"_s, account));
         QVERIFY(!NextcloudShares::sameServer(u"kaputt"_s, account));
+    }
+
+    void endingConfirmedByTheLinkItself()
+    {
+        // D-33: a student is deleted only when the link no longer works. Removing with this
+        // account is tried on its own Nextcloud; whether it is gone, only the link says
+        // (a "not found" on removing may mean another account or another Nextcloud)
+        using State = NextcloudShares::LinkState;
+        FakeNextcloud nc;
+        QVERIFY(nc.isListening());
+        const QString shares = u"DELETE /nc/ocs/v2.php/apps/files_sharing/api/v1/shares/"_s;
+        NextcloudShares api(QUrl(nc.url(u"/nc"_s)), u"lehrer"_s, u"app-passwort"_s);
+
+        // Removed here: the link answers "gone" (new public WebDAV 404, older one 401)
+        nc.answers = { { shares + u"7"_s, 200 }, { u"PROPFIND /nc/public.php/dav/files/TOKSEVEN/"_s, 404 },
+                       { u"PROPFIND /nc/public.php/webdav/"_s, 401 } };
+        QCOMPARE(api.endLink(nc.url(u"/nc"_s), u"7"_s, u"TOKSEVEN"_s, u"pw"_s), State::Gone);
+        QVERIFY(nc.requests.contains(shares + u"7"_s));
+
+        // Another account on the same Nextcloud: removing says "not found", the link still
+        // works, so it is not gone
+        nc.requests.clear();
+        nc.answers = { { shares + u"8"_s, 404 }, { u"PROPFIND /nc/public.php/dav/files/TOKEIGHT/"_s, 207 } };
+        QCOMPARE(api.endLink(nc.url(u"/nc"_s), u"8"_s, u"TOKEIGHT"_s, u"pw"_s), State::Works);
+
+        // Another Nextcloud: nothing is removed there with this account; the link still works
+        nc.requests.clear();
+        nc.answers = { { u"PROPFIND /other/public.php/dav/files/TOKNINE/"_s, 207 } };
+        QCOMPARE(api.endLink(nc.url(u"/other"_s), u"9"_s, u"TOKNINE"_s, u"pw"_s), State::Works);
+        QVERIFY(std::none_of(nc.requests.cbegin(), nc.requests.cend(), [](const QString &r) { return r.startsWith(u"DELETE"_s); }));
+        // … and when it was ended there before, it counts as gone, still without removing here
+        nc.answers = { { u"PROPFIND /other/public.php/dav/files/TOKNINE/"_s, 404 }, { u"PROPFIND /other/public.php/webdav/"_s, 401 } };
+        QCOMPARE(api.endLink(nc.url(u"/other"_s), u"9"_s, u"TOKNINE"_s, u"pw"_s), State::Gone);
+
+        // A Nextcloud before 29: the older public WebDAV answers
+        nc.answers = { { u"PROPFIND /nc/public.php/dav/files/TOKOLD/"_s, 405 }, { u"PROPFIND /nc/public.php/webdav/"_s, 207 } };
+        QCOMPARE(NextcloudShares::publicLinkState(nc.url(u"/nc"_s), u"TOKOLD"_s, u"pw"_s), State::Works);
+
+        // Not reachable or a server error: unknown, never gone
+        nc.answers = { { u"PROPFIND /nc/public.php/dav/files/TOKDOWN/"_s, 503 } };
+        QCOMPARE(NextcloudShares::publicLinkState(nc.url(u"/nc"_s), u"TOKDOWN"_s, u"pw"_s), State::Unknown);
+        QCOMPARE(NextcloudShares::publicLinkState(u"http://127.0.0.1:1/nc"_s, u"TOK"_s, u"pw"_s), State::Unknown);
+        QCOMPARE(NextcloudShares::publicLinkState(QString(), u"TOK"_s, u"pw"_s), State::Unknown);
     }
 
     void endMembershipKeepsTasks()

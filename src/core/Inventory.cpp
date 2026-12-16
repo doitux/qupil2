@@ -49,7 +49,10 @@ Inventory Inventory::of(const QSqlDatabase &db)
         const bool hasDeleted = db.record(table).contains(u"deleted"_s);
         const bool hasId = db.record(table).contains(u"id"_s);
         // All columns of all rows, in a fixed order: a hash of them changes with any value
-        const QString order = hasId ? u" ORDER BY id"_s : table == u"change_log"_s ? u" ORDER BY origin, seq"_s : QString();
+        // (an older change log has other columns: then the order it was written in, so the
+        // check before a migration works on every layout)
+        const bool logColumns = db.record(table).contains(u"origin"_s) && db.record(table).contains(u"seq"_s);
+        const QString order = hasId ? u" ORDER BY id"_s : logColumns ? u" ORDER BY origin, seq"_s : u" ORDER BY rowid"_s;
         if (!q.exec(u"SELECT * FROM %1%2"_s.arg(table, order))) {
             r.error = table + u": "_s + q.lastError().text();
             return r;

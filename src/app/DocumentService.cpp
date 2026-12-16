@@ -3,6 +3,7 @@
 #include "DocumentService.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDate>
 #include <QDesktopServices>
 #include <QDir>
@@ -392,30 +393,41 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
     // so a view that shows it is not changed while it asks)
     const QString compact = compactLegacyArchive(html);
     QTimer::singleShot(0, this, [this, entity, id, stored, compact] {
-        if (mayRewrite())
+        if (mayRewrite(entity, id, stored))
             m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(compact));
     });
     return ArchiveFormat::withoutAuthor(compact);
 }
 
-bool DocumentService::mayRewrite()
+bool DocumentService::mayRewrite(const QString &entity, const QString &id, const QString &stored)
 {
     if (!m_rewriteGuard)
         return true;
-    // The answer holds for the data it was given for: other data is asked again
+    const auto hash = [](const QString &content) { return QCryptographicHash::hash(content.toUtf8(), QCryptographicHash::Sha256); };
+    // What was noted holds for the data it was noted for: other data starts afresh
     const QString key = m_rewriteKey ? m_rewriteKey() : QString();
     if (key != m_rewriteAskedFor) {
-        m_rewrite = Rewrite::Unasked;
+        m_backedUp.clear();
+        m_backupRefused = false;
         m_rewriteAskedFor = key;
     }
-    if (m_rewrite == Rewrite::Allowed)
-        return true;
-    if (m_rewrite == Rewrite::Refused)
-        return false;   // asked once for this data: no failing backup again and again
-    m_rewrite = m_rewriteGuard() ? Rewrite::Allowed : Rewrite::Refused;
-    if (m_rewrite == Rewrite::Refused)
+    const QString entry = entity + u'/' + id;
+    if (const auto it = m_backedUp.constFind(entry); it != m_backedUp.cend() && *it == hash(stored))
+        return true;   // in the backup, unchanged since
+    if (m_backupRefused)
+        return false;   // no failing backup again and again
+    if (!m_rewriteGuard()) {
+        m_backupRefused = true;
         qWarning("Archive upkeep: no checked backup, the entries stay as they are until the next start");
-    return m_rewrite == Rewrite::Allowed;
+        return false;
+    }
+    // Right after the backup (nothing runs in between): what it holds
+    m_backedUp.clear();
+    for (const QString &table : { u"student_archive"_s, u"event_archive"_s })
+        for (const QVariant &v : m_data->rows(u"SELECT id, content FROM %1"_s.arg(table), {}))
+            m_backedUp.insert(table + u'/' + v.toMap().value(u"id"_s).toString(), hash(v.toMap().value(u"content"_s).toString()));
+    const auto it = m_backedUp.constFind(entry);
+    return it != m_backedUp.cend() && *it == hash(stored);
 }
 
 void DocumentService::setArchiveUpkeep(bool on)
@@ -444,28 +456,18 @@ void DocumentService::convertLegacyArchives()
     if (m_converter)
         return;   // running; it goes on with the list
     m_legacyArchives.clear();
-    bool any = false;
-    for (const QString &entity : { u"student_archive"_s, u"event_archive"_s }) {
-        for (const QVariant &v : m_data->rows(u"SELECT content FROM %1 WHERE deleted = 0"_s.arg(entity), {})) {
-            const QString stored = v.toMap().value(u"content"_s).toString();
-            if (!stored.isEmpty() && (!TextPack::isPacked(stored) || ArchiveFormat::isLegacy(TextPack::unpack(stored)))) {
-                any = true;
-                break;
-            }
-        }
-    }
-    // Only with something to change, and only after a checked backup (S2)
-    if (!any || !mayRewrite())
-        return;
+    // Each change only for an entry that is in a checked backup as it is (S2, mayRewrite)
     for (const QString &entity : { u"student_archive"_s, u"event_archive"_s }) {
         for (const QVariant &v : m_data->rows(u"SELECT id, content FROM %1 WHERE deleted = 0"_s.arg(entity), {})) {
             const QVariantMap row = v.toMap();
             const QString stored = row.value(u"content"_s).toString();
             const QString id = row.value(u"id"_s).toString();
-            if (ArchiveFormat::isLegacy(TextPack::unpack(stored)))
+            if (ArchiveFormat::isLegacy(TextPack::unpack(stored))) {
                 m_legacyArchives.append({ entity, id });
-            else if (!stored.isEmpty() && !TextPack::isPacked(stored))
-                m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(stored));
+            } else if (!stored.isEmpty() && !TextPack::isPacked(stored)) {
+                if (mayRewrite(entity, id, stored))
+                    m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(stored));
+            }
         }
     }
     convertNext();
@@ -491,7 +493,9 @@ void DocumentService::convertNext()
             // In place, also in the change log: every device converts its own entries, so the
             // old layout does not stay in the log and nothing needs to be sent (only where
             // the entry is still the same)
-            if (!result->isEmpty() && m_data->m_store->rewrite(entity, id, u"content"_s, stored, *result))
+            // Asked when it is written: the data may have changed during the conversion
+            if (!result->isEmpty() && mayRewrite(entity, id, stored)
+                && m_data->m_store->rewrite(entity, id, u"content"_s, stored, *result))
                 ++m_converted;
             QTimer::singleShot(200, this, &DocumentService::convertNext);
         });
