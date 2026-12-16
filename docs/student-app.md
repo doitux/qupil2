@@ -226,7 +226,11 @@ round: lime tile, plum figures).
 - **Coupling** (student menu › Mit Qupil Üben koppeln …, `BookletSheet.qml`, `BookletService`):
   folder "Qupil Übeheft/<random>" next to the sync folder, link with password, key;
   QR code, link to send (desktop: copied to the clipboard, and said so), switches,
-  all questions with their dates, ending (link and folder go).
+  all questions with their dates, ending (link and folder go). Ended without the
+  Nextcloud, the coupling keeps its `share_id`: the share may still work, so the student is
+  not deleted (`DataService::linkMayRemain`) until a device with the Nextcloud has removed
+  the share (`BookletService::endCoupling` tries again and clears `share_id`; a share that is
+  gone already counts as removed).
 - **Questions**: unread ones stand on the card of the newest lesson on the student's
   page, with their date; the tick at the end of a question marks that one question as
   read (`Data.markQuestionsRead(student, question)`, `read` in the coupling's

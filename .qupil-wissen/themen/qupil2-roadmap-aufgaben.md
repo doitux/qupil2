@@ -329,6 +329,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
   - Jede hat einen Test für `catchUp` und eine Freischaltung, wenn die Oberfläche davon abhängt.
   - Das Sync-Format bleibt eingefroren.
 - Fehlermeldungen und Hinweise verständlich machen, zum Beispiel „Älteres Qupil auf Gerät X“.
+- Sichtbarer Hinweis, wenn die geprüfte Sicherung vor einer einmaligen Umwandlung dauerhaft scheitert (bis dahin nur im Protokoll, Entscheidung 16.12.2026).
 - Testtexte für TestFlight, Store-Texte und Hilfe aktualisieren.
 
 **Ergebnis:** Weitere Lehrkräfte können ohne Begleitung umsteigen, auch mit gemischten App-Versionen.

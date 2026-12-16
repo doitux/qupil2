@@ -40,6 +40,7 @@
 - **04.–08.12.2026:** Fachliche Entscheidungen D-01 bis D-36 und O-Fragen im Gesamtkonzept.
 - **15.12.2026:** Weg B (rein additiv) ist der Entwicklungspfad; O-16/O-16a und O-17 entschieden; technische Entscheidungen E1, E2, E4–E7 (Roadmap §7). Offen: O-14 (vor Phase 7, als E3).
 - **16.12.2026:** Schülerfragen gehören nicht in die PDF-Standardfassung, nur ins interne Archiv und die Privatfassung (E8, Ergänzung zu D-34). Auf die Suche nach dem verschwundenen Rückmeldungs-Fix `ca6355a` wird verzichtet (O-09 erledigt).
+- **16.12.2026, Variante A:** Scheitert die geprüfte Sicherung vor einer einmaligen Umwandlung alter Daten (z. B. voller Speicher), wird die Umwandlung still übersprungen und beim nächsten Start neu versucht; es steht nur im Protokoll. Ein sichtbarer Hinweis kommt mit den Fehlermeldungen in Phase 8 (Prüfbericht Phase 1, §7).
 
 ## Auslieferung und Tests
 

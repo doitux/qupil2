@@ -2,7 +2,7 @@
 
 **Datum:** 16.12.2026  
 **Branch:** `feature/phase-1-datensicherung`, Basis `main` (nach #22–#24)  
-**Status:** Nachweis nach Leitlinien §4.7, vor der Übernahme nach `main`.  
+**Status:** Nachweis nach Leitlinien §4.7, vor der Übernahme nach `main`. Nach drei unabhängigen Reviews ergänzt (§7).  
 **Für den unabhängigen Reviewer:** Kategorien Blocker / später / akzeptiert; Fragen am Ende.
 
 ## 1. Ergebnis
@@ -20,14 +20,16 @@ Dazu kommen die Abnahmetests für S5 (Cloud-Fehler löschen nichts) und Testweg 
 
 ## 2. Änderungen im Einzelnen
 
+Die Commit-Nummern sind die nach dem Rebase auf `main` (PR #25); die Reparaturen aus der Review-Runde stehen in §7.
+
 | Commit | Datei(en) | Inhalt |
 |---|---|---|
-| `a49a42b` | `src/app/DocumentService.cpp`, `src/app/DataService.cpp`, `qml/pages/StudentDetail.qml`, `tools/i18n/catalog.py`, Tests | `archiveStudent`: Batch; bestehender Eintrag mit anderem Inhalt wird vorher als neuer Datensatz kopiert; danach Rücklesen (`TextPack::unpack(stored) == html`), sonst leere ID. `deleteStudent` verweigert bei aktiver Kopplung (`isCoupled`). `endMembership` zählt Aufgaben als Inhalt. QML-Ablauf `removeStudent()`: archivieren → prüfen → bei Kopplung zuerst `Booklet.available` prüfen, dann `endCoupling` und auf das Signal `ended` warten → `deleteStudent` → Meldung nur bei Erfolg |
-| `719f947` | `src/core/TakeOver.{h,cpp}`, `src/app/AppController.cpp` | `TakeOver::keepDatabaseFiles()` verschiebt Haupt-, `-wal`-, `-shm`- und `-journal`-Datei. Schlägt eine Verschiebung fehl, wird nichts ersetzt (Meldung `setup.error.keep_unreadable`). `startEmpty` greift auch, wenn nur eine WAL vorhanden ist |
-| `a2ee0f5` | `DocumentService.cpp`, `src/app/ArchiveFormat.{h,cpp}` | neue Archivabschnitte; `taskFeedback()`; interner Teil mit `<!--qupil-internal-->…<!--/qupil-internal-->`; `ArchiveFormat::standardVersion()` entfernt ihn für die PDF; ein nicht geschlossener Marker entfernt alles danach (lieber zu wenig drucken) |
-| `6e1f1ed` | `src/core/Inventory.{h,cpp}`, `src/core/Database.{h,cpp}`, `AppController.cpp` | `Inventory::of()`: Zeilen je Tabelle (gesamt/sichtbar), Datumsbereiche, SHA-256 über alle Zeilen je Tabelle (Spaltenname=Wert, nach `id` bzw. `origin, seq`), Herkunft aus `meta`. `toText()` ohne Namen und Pfade. `Database::verifiedBackupTo()`: `VACUUM INTO` → Kopie mit `QSQLITE_OPEN_READONLY` öffnen → `PRAGMA integrity_check` = ok → `Inventory` gleich → SHA-256; bei Fehler wird die Kopie gelöscht. Alle Aufrufer nutzen das. `safetyBackup` gibt bei Fehler false zurück; Übernahme/Wiederherstellung, `replaceWithEmpty`, `upgradeNotes` und `upgradeArchives` brechen dann ab |
-| `2631571` | `src/core/InstanceLock.{h,cpp}`, `src/main.cpp` | `QLockFile` `qupil.lock` im Datenordner, `setStaleLockTime(0)` (kein Verfall nach Zeit; die Sperre eines beendeten Prozesses übernimmt `QLockFile`). Ist sie von einem anderen Qupil gehalten, erscheint ein kleines Hinweisfenster, dann Ende. Ein Ordner ohne Schreibrecht blockiert nicht (das meldet dann die Datenbank) |
-| `3e40b65`, `27ff107`, `ba2b7be` | Tests | S5-Abnahme, Testweg B, Wiederherstellung einer geprüften Sicherung |
+| `1a3100e` | `src/app/DocumentService.cpp`, `src/app/DataService.cpp`, `qml/pages/StudentDetail.qml`, `tools/i18n/catalog.py`, Tests | `archiveStudent`: Batch; bestehender Eintrag mit anderem Inhalt wird vorher als neuer Datensatz kopiert; danach Rücklesen (`TextPack::unpack(stored) == html`), sonst leere ID. `deleteStudent` verweigert bei aktiver Kopplung (`isCoupled`). `endMembership` zählt Aufgaben als Inhalt. QML-Ablauf `removeStudent()`: archivieren → prüfen → bei Kopplung zuerst `Booklet.available` prüfen, dann `endCoupling` und auf das Signal `ended` warten → `deleteStudent` → Meldung nur bei Erfolg |
+| `2ca2df7` | `src/core/TakeOver.{h,cpp}`, `src/app/AppController.cpp` | `TakeOver::keepDatabaseFiles()` verschiebt Haupt-, `-wal`-, `-shm`- und `-journal`-Datei. Schlägt eine Verschiebung fehl, wird nichts ersetzt (Meldung `setup.error.keep_unreadable`). `startEmpty` greift auch, wenn nur eine WAL vorhanden ist |
+| `721f26c` | `DocumentService.cpp`, `src/app/ArchiveFormat.{h,cpp}` | neue Archivabschnitte; `taskFeedback()`; interner Teil mit `<!--qupil-internal-->…<!--/qupil-internal-->`; `ArchiveFormat::standardVersion()` entfernt ihn für die PDF; ein nicht geschlossener Marker entfernt alles danach (lieber zu wenig drucken) |
+| `19d53da` | `src/core/Inventory.{h,cpp}`, `src/core/Database.{h,cpp}`, `AppController.cpp` | `Inventory::of()`: Zeilen je Tabelle (gesamt/sichtbar), Datumsbereiche, SHA-256 über alle Zeilen je Tabelle (Spaltenname=Wert, nach `id` bzw. `origin, seq`), Herkunft aus `meta`. `toText()` ohne Namen und Pfade. `Database::verifiedBackupTo()`: `VACUUM INTO` → Kopie mit `QSQLITE_OPEN_READONLY` öffnen → `PRAGMA integrity_check` = ok → `Inventory` gleich → SHA-256; bei Fehler wird die Kopie gelöscht. Alle Aufrufer nutzen das. `safetyBackup` gibt bei Fehler false zurück; Übernahme/Wiederherstellung, `replaceWithEmpty`, `upgradeNotes` und `upgradeArchives` brechen dann ab |
+| `48ca327` | `src/core/InstanceLock.{h,cpp}`, `src/main.cpp` | `QLockFile` `qupil.lock` im Datenordner, `setStaleLockTime(0)` (kein Verfall nach Zeit; die Sperre eines beendeten Prozesses übernimmt `QLockFile`). Ist sie von einem anderen Qupil gehalten, erscheint ein kleines Hinweisfenster, dann Ende. Ein Ordner ohne Schreibrecht blockiert nicht (das meldet dann die Datenbank) |
+| `fd0fb0a`, `26b657c`, `6d2813b` | Tests | S5-Abnahme, Testweg B, Wiederherstellung einer geprüften Sicherung |
 
 ## 3. Sicherheitsgrenzen (Checkliste)
 
@@ -52,7 +54,7 @@ Dazu kommen die Abnahmetests für S5 (Cloud-Fehler löschen nichts) und Testweg 
 
 **Läufe**
 - Lokal (Qt 6.4): alle 8 Tests ohne Oberfläche grün, Oberflächenfall in beiden Größen grün, Phase `reset` grün.
-- CI mit Qt 6.8.3 auf dem Branch (Stand `27ff107`, alles bis auf den letzten Test-Commit): Linux, Windows und macOS grün, einschließlich der vollständigen Oberflächenläufe und des Sanitizer-Laufs; Android grün. Die Läufe für den PR stehen im PR.
+- CI mit Qt 6.8.3 auf dem Branch vor dem Rebase (alles bis auf den letzten Test-Commit): Linux, Windows und macOS grün, einschließlich der vollständigen Oberflächenläufe und des Sanitizer-Laufs; Android grün. Die Läufe für den PR stehen im PR.
 
 **Sichtprüfung**
 - Archiv als PDF in voller Fassung und in der Standardfassung gerendert: Der interne Teil fehlt in der Standardfassung.
@@ -74,3 +76,37 @@ Dazu kommen die Abnahmetests für S5 (Cloud-Fehler löschen nichts) und Testweg 
 1. Reicht das Rücklesen des Archivs (gepackter Inhalt gleich dem geschriebenen HTML) als „gegen die Quelldaten geprüft“? Die Vollständigkeit des Inhalts sichern die Tests des Generators ab, nicht eine Prüfung zur Laufzeit.
 2. Ist es richtig, dass die einmaligen Umwandlungen ohne geprüfte Sicherung still übersprungen und beim nächsten Start erneut versucht werden? Die Alternative wäre eine Meldung.
 3. Soll bei einem nicht geschlossenen Marker für den internen Teil die PDF lieber gar nicht erzeugt werden, statt den Rest wegzulassen?
+
+## 7. Review-Runde (16.12.2026)
+
+Drei unabhängige Reviews (ChatGPT, SubQ Savant, DeepSeek) haben den Stand `2d395c8` gelesen. Jeder Befund wurde im Code nachgeprüft. Bestätigt und behoben:
+
+| Nr. | Gefunden von | Befund | Reparatur | Test (scheitert ohne die Reparatur) |
+|---|---|---|---|---|
+| R1 | alle drei | `keepDatabaseFiles()` war nicht alles oder nichts: scheiterte die zweite Datei, lagen Hauptdatei und WAL an zwei Orten. | Bereits verschobene Dateien gehen bei einem Fehler zurück; die Gruppe bleibt am alten Ort beisammen. | `tst_core::unreadableDatabaseIsKeptWithItsWal` (Fehler bei der WAL nach der Hauptdatei) |
+| R2 | DeepSeek | Scheiterte beim Übernehmen die geprüfte Sicherung oder das Aufbewahren, blieb die App „beschäftigt“, Arbeits- und Importordner blieben liegen, die Datenbank blieb zu. | Ein gemeinsamer Abbruch für alle Gründe (`abandon`): nicht mehr beschäftigt, Ordner weg, Merker zurückgesetzt; eine vorher offene Datenbank wird wieder geöffnet. | Oberflächenfall `takeover-backup-fails` (Sicherungsordner durch eine Datei blockiert; Bild der Meldung angesehen) |
+| R3 | ChatGPT | Ein fehlgeschlagener Lesezugriff sah beim Archivieren aus wie „keine Daten“; das unvollständige Archiv las sich trotzdem exakt zurück. | `DataService::rows()` zählt Fehler; `archiveStudent()` bricht ab, wenn beim Erzeugen ein Lesezugriff scheiterte. | `tst_archive::readErrorStopsArchiving` |
+| R4 | ChatGPT | Eine ohne Nextcloud beendete Kopplung hob die Löschsperre auf, obwohl die Freigabe noch bestehen konnte (D-33). | Ohne Bestätigung bleibt `share_id` stehen; `DataService::linkMayRemain()` sperrt das Löschen, bis ein Gerät mit Nextcloud die Freigabe entfernt hat (`endCoupling` versucht es erneut und leert dann `share_id`; eine schon entfernte Freigabe gilt als entfernt). Keine Schemaänderung. | `tst_tasks::deleteNeedsEndedCoupling`, Oberflächenfälle `student-archive-delete` und `booklet-sheet` |
+| R5 | ChatGPT | Die Hintergrund-Umwandlung alter Archive (und die beim Öffnen) schrieb ohne geprüfte Sicherung. §1 Punkt 4 und §3 S2 stimmten deshalb nicht. | `DocumentService::setRewriteGuard()`: geändert wird erst nach einer geprüften Sicherung (`before-archives`), einmal je Start gefragt; scheitert sie, bleiben die Einträge unverändert und werden nur zum Anzeigen umgewandelt. | `tst_archive::legacyUpkeepNeedsCheckedBackup` |
+| R6 | DeepSeek | `Inventory::toText()` zeigte `imported_copy`, den Dateinamen einer gewählten Kopie (kann einen Namen enthalten). | Nur „(set)“ oder „-“, wie bei `imported_from`. | `tst_core::verifiedBackup` |
+| R7 | alle drei (Frage 3) | Bei nicht paarigen Markern des internen Teils wurde still abgeschnitten. | `standardVersion(html, &ok)`: Start ohne Ende, Ende ohne Start oder verschachtelt → keine PDF, verständliche Meldung (`archive.pdf_marks`). `internalPart()` entfernt Marker aus dem Inhalt. Die befürchtete Kollision mit Nutzertext war nicht erreichbar (Fragen und Notizen werden escaped), die Absicherung kostet aber nichts. | `tst_notes::archiveStandardVersion` |
+| R8 | DeepSeek | Die Commit-Nummern in §2 waren vor dem Rebase. | Berichtigt. | – |
+| R9 | DeepSeek | Neue Tabellen in Phase 2 könnten im Bestandsvergleich fehlen. | Test: jede synchronisierte Tabelle steht in `Inventory::tables()`. | `tst_core::verifiedBackup` |
+
+Kommentar in `archiveStudent()` präzisiert (SubQ): Ein vom Lehrer gelöschter Eintrag wird ohne Kopie ersetzt.
+
+**Gegenproben:** Für R1–R7 und R9 wurde jede Reparatur einzeln zurückgenommen oder sabotiert; der jeweilige Test scheiterte. **Läufe:** lokal (Qt 6.4) alle 8 Tests ohne Oberfläche grün, die Oberflächenfälle `student-archive-delete`, `takeover-backup-fails`, `booklet-sheet`, `archive-pdf` und die Phase `reset` in beiden Größen grün. Die CI mit Qt 6.8.3 steht im PR.
+
+**Antworten auf die Fragen in §6:**
+1. Rücklesen beweist die Speicherung, nicht die Vollständigkeit; die liefern die Generator-Tests. Mit R3 wird „nicht lesbar“ nicht mehr mit „leer“ verwechselt. Mehr ist für Phase 1 nicht nötig (alle drei Reviews).
+2. Nutzerentscheidung 16.12.2026, **Variante A:** Überspringen ist richtig; die Lehrkraft sieht vorerst nichts, es steht nur im Protokoll. Ein sichtbarer Hinweis bei dauerhaft scheiternder Sicherung kommt mit den Fehlermeldungen in Phase 8.
+3. Keine PDF, sondern eine Meldung (R7).
+
+**Später (nicht blockierend):**
+- `fsync` der Sicherung vor der echten Umstellung in Phase 6 (SubQ).
+- Prüfsumme im Bestandsbericht unterscheidet NULL und leeren Text nicht (SubQ); für den Vergleich derselben Quelle unkritisch.
+- R4: Hat das Gerät inzwischen eine andere Nextcloud als die Kopplung, meldet der falsche Server „nicht gefunden“, und das zählt als entfernt. Phase 5 (`coupling.end_state`) prüft den Server mit.
+- R4: Bestehende, früher mit Nextcloud beendete Kopplungen haben ihre `share_id` noch; beim Löschen wird die Freigabe einmal erneut entfernt (braucht Verbindung zur Nextcloud).
+- P1: Ein dauerhaft verlorenes Schülergerät sperrt das Löschen nicht; nur eine fehlende Nextcloud-Verbindung tut das. Eine erzwungene Variante bleibt eine Produktentscheidung (D-33).
+- Getrennte Ablage von interner und Standardfassung kommt mit Schema 9 (`student_archive.internal_content`, D-34).
+- Lokal läuft Qt 6.4; Qt 6.8.3 prüft die CI auf allen Plattformen.
