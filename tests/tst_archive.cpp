@@ -14,6 +14,8 @@
 #include "DataService.h"
 #include "Database.h"
 #include "DocumentService.h"
+#include "LegacyFixture.h"
+#include "LegacyImporter.h"
 #include "Store.h"
 #include "TextPack.h"
 
@@ -155,6 +157,69 @@ private slots:
             QVERIFY2(pdf.contains(kept), qPrintable(kept));
         for (const QString &internal : { u"Vibrato vorbereiten"_s, u"Welcher Fingersatz?"_s })
             QVERIFY2(!pdf.contains(internal), qPrintable(internal));
+    }
+
+    void legacyThenQupil2ThenArchive()
+    {
+        // Test path B (datenbewahrung §6): data taken over from Qupil 1.4.1, used further in
+        // Qupil 2 (a task with an answer, a plan, questions, a new note), then every student
+        // archived and deleted. Each archive holds what belongs to its student and nothing of
+        // the others; the old 1.x archive entry stays as it was.
+        delete m_docs; delete m_data; delete m_store; delete m_db;
+        m_docs = nullptr; m_data = nullptr; m_store = nullptr;
+        const QString legacy = m_dir.filePath(u"legacy/qupil.db"_s);
+        QDir().mkpath(m_dir.filePath(u"legacy"_s));
+        QCOMPARE(LegacyFixture::create(legacy), QString());
+        QFile::remove(m_dir.filePath(u"b.db"_s));
+        m_db = new Database;
+        QVERIFY(m_db->open(m_dir.filePath(u"b.db"_s)));
+        m_store = new Store(m_db);
+        LegacyImporter importer;
+        const LegacyImporter::Result r = importer.run(legacy, m_store, QString());
+        QVERIFY2(r.ok, qPrintable(r.error));
+        m_data = new DataService(m_store, nullptr);
+        m_docs = new DocumentService(m_data, nullptr);
+
+        const QString lena = m_store->select(u"student"_s, u"forename = 'Lena'"_s).first().value(u"id"_s).toString();
+        const QString jonas = m_store->select(u"student"_s, u"forename = 'Jonas'"_s).first().value(u"id"_s).toString();
+        const QString lenaLesson = m_store->select(u"membership"_s, u"student_id = ? AND end_date = ''"_s, { lena }).first().value(u"id"_s).toString();
+        QVERIFY(!m_store->create(u"task"_s, { { u"membership_id"_s, lenaLesson }, { u"date"_s, u"2026-12-01"_s },
+                                              { u"title"_s, u"Vibrato auf der D-Saite"_s }, { u"feedback"_s, u"{\"practiced\":2}"_s } }).isEmpty());
+        QVERIFY(!m_store->create(u"plan"_s, { { u"membership_id"_s, lenaLesson }, { u"date"_s, u"2026-12-22"_s },
+                                              { u"content"_s, u"Weihnachtslied begleiten"_s } }).isEmpty());
+        QVERIFY(!m_store->create(u"note"_s, { { u"membership_id"_s, lenaLesson }, { u"date"_s, u"2026-12-08"_s },
+                                              { u"content"_s, u"Doppelgriffe langsam"_s } }).isEmpty());
+        QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, lena }, { u"created"_s, u"2026-11-01"_s }, { u"ended"_s, u"2026-12-10"_s },
+                                                  { u"questions"_s, u"[{\"id\":\"q\",\"text\":\"Wie lange üben?\",\"at\":1765000000000}]"_s } }).isEmpty());
+        const QVariantMap oldEntry = m_store->select(u"student_archive"_s).first();
+
+        QMap<QString, QString> archives;
+        for (const QVariantMap &st : m_store->select(u"student"_s, u"deleted = 0"_s)) {
+            const QString id = st.value(u"id"_s).toString();
+            QCOMPARE(m_docs->archiveStudent(id), id);
+            archives.insert(st.value(u"forename"_s).toString(), m_docs->archiveHtml(u"student_archive"_s, id));
+            QVERIFY(m_data->deleteStudent(id));
+        }
+        QCOMPARE(archives.size(), 4);
+        // Lena: 1.x notes and piece, loan, the Qupil 2 additions; internal part not in the PDF
+        const QString l = archives.value(u"Lena"_s);
+        for (const QString &part : { u"G-Dur-Tonleiter"_s, u"Neue Etüde"_s, u"Bourrée"_s, u"Doppelgriffe langsam"_s,
+                                     u"Vibrato auf der D-Saite"_s, u"Weihnachtslied begleiten"_s, u"Wie lange üben?"_s, u"Leihgeige Nr. 7"_s })
+            QVERIFY2(l.contains(part), qPrintable(part));
+        QVERIFY(!ArchiveFormat::standardVersion(l).contains(u"Weihnachtslied begleiten"_s));
+        QVERIFY(!ArchiveFormat::standardVersion(l).contains(u"Wie lange üben?"_s));
+        // Jonas: the group note, nothing of Lena
+        const QString j = archives.value(u"Jonas"_s);
+        QVERIFY(j.contains(u"Bogenwechsel an der Spitze"_s));
+        for (const QString &foreign : { u"G-Dur-Tonleiter"_s, u"Vibrato auf der D-Saite"_s, u"Wie lange üben?"_s, u"Lindenweg"_s })
+            QVERIFY2(!j.contains(foreign), qPrintable(foreign));
+        // Tom: the ended lesson under the name it had then
+        QVERIFY(archives.value(u"Tom"_s).contains(u"EU - 30 Min. - TomPro"_s));
+        // The 1.x archive entry is untouched, the new ones are there and readable after deleting
+        QCOMPARE(m_store->get(u"student_archive"_s, oldEntry.value(u"id"_s).toString()).value(u"content"_s), oldEntry.value(u"content"_s));
+        QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0"_s).size(), 5);
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, lena).contains(u"Vibrato auf der D-Saite"_s));
+        Q_UNUSED(jonas)
     }
 
     void unknownStudentIsNotArchived()
