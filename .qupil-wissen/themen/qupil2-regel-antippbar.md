@@ -1,8 +1,9 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Arbeitsprinzipien: Was antippbar aussieht, reagiert
 
-# Qupil 2 – Arbeitsprinzipien: Was antippbar aussieht, reagiert (25.11.2026)
+**Stand:** 25.11.2026  
+**Status:** Verbindlich für alle, die an der Oberfläche bauen. Ergänzt `qupil2-oberflaeche-grundsaetze.md` (Grundsatz 11).
 
-Gilt für alle Qupil-Chats, für neue Funktionen, Korrekturen und Umbauten. Ergänzt `qupil2-oberflaeche-grundsaetze.md` (dort Grundsatz 11: Kombinationen vorher durchdenken).
+Gilt für neue Funktionen, Korrekturen und Umbauten. Ergänzt `qupil2-oberflaeche-grundsaetze.md` (dort Grundsatz 11: Kombinationen vorher durchdenken).
 
 ## Anlass
 Im Probierstand („Neue Idee ausprobieren“) stand im Fenster „Vorbereiten“/„Stunde“ am Ende jeder Aufgabe ein Pfeil zum Aufklappen. Er war nur ein Bild: Die Tippfläche lag auf dem Titel daneben. Der Nutzer tippte auf den Pfeil, nichts geschah (25.11.2026, Build 61). Seine Frage: Wie kann so etwas durchgehen, und wie wird es künftig verhindert?
@@ -13,7 +14,7 @@ Im Probierstand („Neue Idee ausprobieren“) stand im Fenster „Vorbereiten�
 - Bilder aus den Testläufen wurden nur darauf angesehen, ob sie richtig aussehen.
 
 ## Entscheidung des Nutzers (25.11.2026)
-**Keine zusätzlichen Tests dafür.** Mehr Tests machen jeden Lauf länger. Gewünscht sind Prinzipien, denen Claude beim Arbeiten folgt. Eine automatische Prüfung aller Symbole war vorgeschlagen und ist abgelehnt.
+**Keine zusätzlichen Tests dafür.** Mehr Tests machen jeden Lauf länger. Gewünscht sind Prinzipien, denen der ausführende Agent beim Arbeiten folgt. Eine automatische Prüfung aller Symbole war vorgeschlagen und ist abgelehnt.
 
 ## Prinzipien beim Bauen
 1. **Vor dem Bauen jedes Bedienelement benennen:** Für jedes Symbol und jede Zeile steht fest, was ein Tipp darauf tut. Was nichts tut, sieht nicht wie ein Knopf aus oder kommt nicht hinein.
@@ -29,7 +30,7 @@ Im Probierstand („Neue Idee ausprobieren“) stand im Fenster „Vorbereiten�
 4. **Offen sagen, was nicht geprüft ist** (nur Simulator, nur eine Plattform, Lauf ohne Ergebnis).
 
 ## Stand
-- Der Pfeil ist korrigiert (Zweig `fix/idea-fold-arrow`, 25.11.2026). Der dafür angelegte kleine Testfall `idea-fold-arrow` soll bei nächster Gelegenheit in den vorhandenen Fall `idea-demo` aufgehen (dort den Pfeil statt des Titels antippen), damit kein Fall dazukommt.
+- Der Pfeil ist korrigiert (seit Build 62, Merge `ea506c5`). Offen: Der dafür angelegte kleine Testfall `idea-fold-arrow` soll in den vorhandenen Fall `idea-demo` aufgehen (dort den Pfeil statt des Titels antippen), damit kein Fall dazukommt; mit dem Probierstand entfällt er ohnehin.
 - Durchsicht des Lehrer-Programms am 25.11.: Vier Pfeile lagen nicht direkt in einem Knopf. Drei reagieren, weil die Zeile die Tippfläche ist (Aufgaben auf der Schülerseite des Probierstands, Verlaufseinträge, das „+3“-Schild an Notiz-Blöcken); der vierte war der Fehler.
 
 ## Nebenbefund für die Arbeit am Rechner

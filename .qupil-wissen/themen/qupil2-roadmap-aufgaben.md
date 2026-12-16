@@ -1,6 +1,6 @@
 # Qupil 2 – Roadmap „Aufgaben, Stunde, Verlauf“
 
-**Stand:** 15.12.2026 (Entscheidungen in §7.0).  
+**Stand:** 16.12.2026 (Entscheidungen in §7.0, Verhältnis zu anderen Dokumenten in §11).  
 **Status:** Verbindlicher Arbeitsplan. Maßgeblich bleiben die Leitlinien (`qupil2-entwicklungsleitlinien.md`) und das fachliche Gesamtkonzept; diese Datei legt Reihenfolge, Architektur Weg B und Prüfstellen fest. Fortschritt wird nur in §9 („Stand“ je Phase) knapp nachgetragen, keine Chronik.
 
 Geschrieben von Claude (Opus 5.5) nach Durchsicht aller Branches, der Doku in `.qupil-wissen`, des Machbarkeitstests und der Gespräche vom 14. und 15.12.2026.
@@ -11,42 +11,22 @@ Die fachliche Entscheidung steht. Umgesetzt wird das Gesamtkonzept D-01 bis D-36
 
 ## 1. Kurzfassung
 
-1. **Das Fundament ist besser als vor drei Tagen.**
-   - Es gibt verbindliche Entwicklungsleitlinien mit fünf Sicherheitsgrenzen (S1–S5).
-   - Ein ehrlicher Machbarkeitstest für Weg B liegt vor: 22 Fälle, mit Gegenproben, die einen Fehler gezielt rot machen.
-   - Auf `feature/aufgaben-additiv` gibt es zwei nutzbare Meilensteine im Testmodus.
-2. **Weg B trägt.** Zwei Punkte hat der Test als offen markiert: die Herkunft der Feld-Uhren und den Schutz vor späten Altänderungen. Beide lassen sich ohne neue Sync-Technik lösen (§5.1).
-3. **Der Testmodus-Prototyp ist noch nicht das Zielmodell.** Er hat noch kein Speichern-und-Abschließen, keine Status, keine Übephasen und keine Rückmeldung, die an eine Runde gebunden ist. Er hält einen Abschluss je Tag fest, und das widerspricht D-06. Die Oberfläche ist brauchbar und wird weiterverwendet. Die Tabellen werden vor der produktiven Freigabe einmal endgültig festgelegt (Phase 2).
-4. **Echte Daten sind derzeit sicher.**
-   - Produktiv gilt weiter Schema 8.
-   - Der letzte TestFlight-Build ist Nr. 63 vom 04.12.
-   - Die Änderungen an Store und Datenbank auf `main` vom 06./07.12. sind noch auf keinem Gerät. Sie werden vor allem anderen geprüft und ausgeliefert (Phase 0).
-5. **Roadmap:** acht Phasen.
-   - Datensicherung zuerst und produktiv.
-   - Dann wird das Datenmodell einmal festgelegt.
-   - Lehrer-Oberfläche, Schüler-App, Archiv und Freischaltung folgen in Schritten, die man am Gerät sehen kann.
-   - Etwa 22–30 Arbeitstage für den vollen Umfang des Konzepts.
-   - Erste sichtbare Ergebnisse im Testmodus nach rund 1,5 Wochen, produktive Nutzung auf den eigenen Geräten nach etwa 4–5 Wochen.
-6. **ECC:** Das Paket wird nicht geladen. Seine nützlichen Disziplinen stehen als feste, prüfbare Regeln in den Leitlinien §4.6, abgesichert durch Regelprüfung, Sanitizer-Lauf und Prüfschleife (§8, E7).
+1. **Ziel:** das Gesamtkonzept „Aufgaben, Stunde, Verlauf“ (D-01 bis D-36) vollständig umsetzen, auf dem rein additiven Weg B (§5). Fachliche Entscheidungen werden dabei nicht neu geöffnet; die Technik folgt ihnen.
+2. **Echte Daten bleiben bis Phase 6 auf Schema 8.** Zuerst kommt die Datensicherung (Phase 1, Einzelheiten in `qupil2-datenbewahrung.md`). Erst Phase 6 stellt die echten Daten auf Schema 9 um, mit Sicherung, Probelauf und ausdrücklicher Freigabe.
+3. **Prototyp:** Auf `feature/aufgaben-additiv` gibt es einen Testmodus mit Aufgaben, Punkten und Stundenabschluss. Seine Oberfläche wird weiterverwendet; seine Tabellen werden in Phase 2 durch das Zielmodell ersetzt (§4).
+4. **Umfang:** etwa 22–30 Arbeitstage für den vollen Umfang, 6–8 Wochen Kalenderzeit mit Gerätetests. Erste Ergebnisse im Testmodus nach rund 1,5 Wochen, produktive Nutzung auf den eigenen Geräten nach etwa 4–5 Wochen.
+5. **Qualität:** feste Arbeitsweise und Prüfberichte nach Leitlinien §4.6/§4.7; drei Prüfstellen für den unabhängigen Reviewer (§8).
 
 ---
 
-## 2. Was auf den Branches liegt
+## 2. Branches (Stand 16.12.2026)
 
-| Branch | Stand | Inhalt | Umgang |
-|---|---|---|---|
-| `main` | `739550a` (07.12.) | produktiver Code, Schema 8; Transaktionssicherheit im `Store`, geschützte V9-Testmigration | Grundlage; Leitlinien fehlen hier noch |
-| `docs/entwicklungsleitlinien-2026-12-14` | `39dccb8` | Leitlinien, D-36 kartenbezogen ins Gesamtkonzept übernommen | nach `main` übernehmen (Phase 0) |
-| `experiment/additive-tasks-feasibility` | `704130c` | Machbarkeitstest Weg B, `writeDerived`, versionsabhängige Schema-Suche | Erkenntnisse übernehmen, Branch als Nachweis erhalten |
-| `feature/aufgaben-additiv` | `bf0a4a3` (15.12.) | Testmodus: dauerhafte Testdatenbank, Aufgaben mit Punkten (Schema 9 nur im Testpfad), Sortieren per Griff, „Stunde abschließen“ mit Verlaufskarte; 43 Dateien, +3.774 Zeilen | **Arbeitsbranch**, wird weitergeführt |
-| `feature/entwicklung`, `feature/common-base-v2-protected`, `feature/m1-…`, `feature/m2-…` | 11.–13.12. | Epoch-Unterbau | eingefroren; einzelne Bausteine nur gezielt übernehmen (§6) |
-
-**CI auf `feature/aufgaben-additiv`:**
-- Mobile-Builds sind grün.
-- Der Desktop-Lauf ist rot, aber nicht wegen des Codes: Unter Linux liefert das Paketarchiv von Microsoft beim `apt update` den Fehler 403. Das wird in Phase 0 behoben.
-- Laut Doku waren die lokalen Läufe grün: `ctest` 7/7 und beide UI-Läufe je 81/81.
-
-**Stichprobe zur Textauswahl:** Alle Eingabefelder der neuen Aufgabenoberfläche laufen über `InputField` und haben damit TextTouch. Die Regression vom November wiederholt sich hier also nicht.
+| Branch | Inhalt | Umgang |
+|---|---|---|
+| `main` | produktiver Code, Schema 8; seit Phase 0 mit Leitlinien, Regelprüfung und Roadmap | Grundlage |
+| `feature/aufgaben-additiv` | Testmodus-Prototyp: dauerhafte Testdatenbank, Aufgaben mit Punkten (Schema 9 nur im Testpfad), Sortieren per Griff, „Stunde abschließen“ mit Verlaufskarte | Arbeitsbranch; wird in Phase 2 auf das Zielmodell umgebaut |
+| `experiment/additive-tasks-feasibility` | Machbarkeitstest Weg B (22 Fälle), Bericht `docs/feasibility-additive-tasks-2026-12-14.md` | bleibt als Nachweis; die Fälle werden in Phase 2 Abnahmetests |
+| `feature/entwicklung`, `feature/common-base-v2-protected`, `feature/m1-…`, `feature/m2-…` | eingefrorener Epoch-Unterbau | nur einzelne Bausteine nach §6 |
 
 ---
 
@@ -79,10 +59,10 @@ Maßgeblich ist das Gesamtkonzept `.qupil-wissen/themen/qupil-aufgaben-stunde-ve
 
 **Was verworfen wurde:**
 - Epochen mit Konsens, signierte Gerätezusagen, Quarantäne, Leases, Common Base v2, Re-Origining und Trust-Anchor
-- der harte Umstieg mit koordinierten Updates
+- der harte Umstieg mit koordinierten Updates, eine harte Sync-Sperre und vier Datenbank-Stufen V9–V12
 - eine globale statt kartenbezogene Einstellung
 
-Das steht so in den Leitlinien §5.2 und im README von `.qupil-wissen`.
+Kurz begründet in Leitlinien §5.2 und §11 dieser Roadmap.
 
 ---
 
@@ -103,11 +83,13 @@ Das steht so in den Leitlinien §5.2 und im README von `.qupil-wissen`.
 | Aufgabenzustand | `closed`-Text | geplant/aktiv/pausiert mit „bis etwa“/abgeschlossen (D-02, D-20) |
 | Veröffentlichung | keine | neue Punkte sind bis zum Abschluss Entwurf (D-05, D-25) |
 | Übephasen/Rückmeldung | keine | Runde = Abschluss mit neuer Vergabe; „Geübt/Klappt“ je Aufgabe und Runde (D-11, D-18) |
-| Karte | `membership_id` | Karte = Mitgliedschaft; verbundene Termine über `shared_key`; Einstellung je Karte (D-07, D-30, D-36) |
-| Gruppen | keine | Kopien je Schüler mit `group_key`, individuelle Häkchen (D-12, D-26) |
+| Karte | `membership_id` | eigene Unterrichtskarte mit stabiler ID und genau einer Einstellung; Termine (Mitgliedschaften) verweisen auf ihre Karte; das bestehende Verbinden über `shared_key` bleibt (D-07, D-30, D-36) |
+| Gruppen | keine | individuelle Kopien je Schüler mit `group_key`; gruppenweite und individuelle Änderungen unterscheidbar (D-12, D-26) |
 | Notiz-Privatheit | – | Notizen normal oder „Nur für mich“ (D-35) |
 | Schüler-App | – | `heft2.qupil` „Das läuft“; `heft.qupil` als Abbild für alte Apps |
 | Produktiv | nein | additive Schema-Stufe mit Freischaltung (§5) |
+
+Aus dem Probierstand („Neue Idee ausprobieren“) und dem Prototyp werden **nicht** übernommen, was das Gesamtkonzept verworfen hat: „Alle abhaken“ (D-03), das automatische Schloss beim Vorbereiten (D-05), die Liste „Außerdem · nur für mich“ (D-21), die Schülerkarte „Vorbereitet für …“ (D-08), das Speichern als Abschluss mit Wochensprung (D-10, D-11) und das rückwirkende Ändern von Verlaufseinträgen (D-13).
 
 Die Oberfläche (Karten, Griff, Aufgabenfenster, Verlauf) bleibt erhalten und wird an das Zielmodell angebunden. Neu gebaut werden nur die Tabellen und die Logik dahinter. Weil es nur der Testmodus ist, ist das jetzt noch billig. Nach der produktiven Freigabe wäre jede Änderung eine weitere Schema-Stufe.
 
@@ -150,6 +132,7 @@ Diese Lösung ist kleiner als beide Varianten aus dem Bericht und erfüllt S1–
   - Sie gilt, wenn jedes bekannte, nicht ausdrücklich entfernte Gerät die neue Version meldet, über die Gerätedateien und über `about.schema` per WLAN.
   - Es gibt keine automatische Ausnahme nach 30 Tagen.
   - Bis dahin bleibt die bisherige Bedienung, und ein Hinweis nennt das Gerät, auf das gewartet wird. Normale Eingaben werden nie blockiert.
+  - Der Hinweis bietet nur ungefährliche Schritte an (warten, erneut prüfen, das andere Gerät aktualisieren, ein Gerät ausdrücklich als entfernt markieren, Details anzeigen), nie „Daten ersetzen“ oder Löschen. Das ist die Regel zur Benutzerführung bei Sperren aus der früheren Planung, übertragen auf Weg B.
 - **Übernahme der Beta-Aufgaben:**
   - Feste IDs (UUIDv5) machen die Übernahme wiederholbar.
   - Die Übernahme läuft einmal je Gerät bei der Freischaltung, in einer Transaktion, mit der Regel aus §5.1.
@@ -158,11 +141,15 @@ Diese Lösung ist kleiner als beide Varianten aus dem Bericht und erfüllt S1–
   - `lesson_close` ist nach dem Anlegen unveränderlich. Der Store verweigert Updates, und ein Grabstein ist nur bei einer ausdrücklichen Auswahl erlaubt.
   - Jeder Abschluss hat Vorgänger. Gibt es zwei Enden, ist das ein Konflikt: Beide bleiben erhalten und werden angezeigt, veröffentlicht wird der letzte unbestrittene Stand.
   - Eine Korrektur ist ein neuer Abschluss ohne neue Runde.
+  - Wiederholtes Abschließen derselben Stunde ohne geänderten Inhalt erzeugt nichts Neues (D-10, I-09).
+  - Schließen zwei Geräte dieselbe Stunde offline ab, bleiben beide Abschlüsse erhalten. Sind sie inhaltsgleich, gilt einer als ersetzt; sonst erscheint der Konflikt, und die Lehrkraft wählt. Bis dahin sieht der Schüler den letzten bestätigten Stand. Runden einer verworfenen Fassung bleiben in der Historie, zählen aber nicht als aktive Runde.
+  - Ein Abschluss, den ein Gerät noch unter einem alten Kartenwert „Aufgaben verwenden“ gemacht hat (Mehrgerätefall in D-36), bleibt gültig und sichtbar; er wird nie still gelöscht.
   - Die Vorgänger werden auf Zyklen und Duplikate geprüft.
 - **Schüler-Dateien (S4):**
   - `heft2.qupil` und das Abbild `heft.qupil` entstehen nur aus dem öffentlichen Stand des geltenden Abschlusses.
   - Private Inhalte werden schon beim Schreiben herausgefiltert.
   - Ein automatischer Test vergleicht beide Dateien mit Markierungen, die nur privat vorkommen.
+- **Archiv-Paar:** `content` und `internal_content` eines Archiveintrags tragen dieselbe Archivstand-Kennung (`format_version` plus Prüfsumme des Inhalts). Ändert ein älteres Gerät nur `content` (es kennt `internal_content` nicht), passt das Paar nicht mehr; ein solcher Eintrag gilt als nicht bestätigt und ist nie Grundlage einer Löschung (D-29, I-20).
 - **Cloud-Fehler (S5):** Fehlende, beschädigte oder neuere Dateien in der Cloud führen nie zum Löschen oder Ersetzen lokaler Daten. Dazu gibt es einen eigenen Test.
 - **Datenbank-Umstellung (S2):**
   1. vorher ein Bestandsbericht (Zahlen, Datumsbereiche, Prüfsummen ohne Inhalte) und eine geprüfte Sicherung
@@ -178,14 +165,16 @@ Ein Vorschlag, der aus dem Experiment und dem Prototyp zusammengeführt ist. Die
 
 | Tabelle/Feld | Zweck |
 |---|---|
-| `practice_task` | Hauptaufgabe: Karte (`membership_id`), `group_key`, Titel, Art, Zustand, `paused_until`, Position, privat, `piece_id` (D-14), `edited`, `source_task_id` |
+| `lesson_card` | Unterrichtskarte: stabile zufällige ID, Schüler (Einzel) oder Termin der Gruppe, `tasks_enabled` (genau eine Einstellung je Karte, D-30/D-36). Der Unterrichtsbereich wird aus dem Termin abgeleitet (Fach/Instrument, Einzel oder Gruppe, konkrete Gruppe) und beim Verbinden geprüft; er braucht keine eigene Tabelle |
+| `membership.card_id` | Termin → Karte. Verbinden (D-07) setzt die Karte; bei zwei Karten mit Aufgaben werden die Aufgaben ohne Kopie auf die verbleibende Karte umgehängt. Die Karte überdauert einen Terminwechsel |
+| `practice_task` | Hauptaufgabe: Karte (`card_id`), Schüler, `group_key`, `own_fields` (individuell geänderte Felder einer Gruppenkopie, damit „für alle“ sie nicht überschreibt), Titel, Art, Zustand, `paused_until`, Position, privat, `piece_id` (D-14), `edited`, `source_task_id` |
 | `task_point` | Punkt: Aufgabe, Text, Position, erledigt am, privat, `published_in` (leer = Entwurf, D-05/D-25) |
 | `lesson_entry` | konkrete Stunde: zufällige ID, Karte, Datum, Vorbereitung (Entwurf), „dran“-Liste, Verweis auf Notiz/Planung |
-| `lesson_close` | unveränderlicher Abschluss: Stunde, Vorgänger, Art (Abschluss/Korrektur/Auswahl), öffentlicher und interner Stand, `new_round` |
-| `membership.tasks_enabled` | „Aufgaben verwenden“ je Karte (D-36); gemeinsam geführte Termine (`shared_key`) bekommen denselben Wert |
-| `note.visibility` | normal / „Nur für mich“ (D-35) |
-| `student_archive.internal_content`, `format_version` | vollständiges internes Archiv (D-29), als normale versionierte Felder |
-| Rückmeldung | in der vorhandenen Rückmeldedatei, zusätzlich mit Runde (= ID des Abschlusses) |
+| `lesson_close` | unveränderlicher Abschluss je Schüler: Stunde, Vorgänger, Art (Abschluss / Korrektur / Übernahme bei der Freischaltung / Auswahl bei Konflikt), öffentlicher und interner Stand, `new_round` (nur bei Art Abschluss) |
+| `note.visibility` | normal / „Nur für mich“ für die ganze Notiz (D-35); einzelne Textbereiche „Nur für mich“ als Markierung im Notiztext, ohne eigenes Feld |
+| `student_archive.internal_content`, `format_version` | vollständiges internes Archiv (D-29), als normale versionierte Felder; `content` wird die Standardfassung (D-34) |
+| `coupling.end_state` | „Entkopplung ausstehend“ mit automatischer Wiederholung (D-33); der Schüler wird bis dahin nicht endgültig gelöscht |
+| `task_feedback` | Rückmeldung „Geübt/Klappt“ (bei Erledigungsaufgaben der Schüler-Haken) je Aufgabe und Runde (Runde = ID des Abschlusses) dauerhaft in der Datenbank, damit der Verlauf sie je Übephase zeigt (D-13, D-18). Transportiert wird sie wie bisher über die Rückmeldedatei, zusätzlich mit Runde. Als eigene Datensätze kann ein paralleles Offline-Gerät keine Rundenhistorie mehr überschreiben (heute liegt sie im selben JSON-Feld wie die aktuelle Rückmeldung) |
 
 ---
 
@@ -204,48 +193,25 @@ Ein Vorschlag, der aus dem Experiment und dem Prototyp zusammengeführt ist. Die
 
 ## 7. Entscheidungen
 
-### 7.0 Getroffen am 15.12.2026
+### 7.0 Getroffen am 15. und 16.12.2026
 
 | Nr. | Situation | Entscheidung |
 |---|---|---|
 | E6 | Wer baut die Funktion? | **Nur Claude baut.** OpenCode pausiert für diese Funktion und schreibt nicht auf dieselben Branches. Der Prüfchat prüft an den drei Prüfstellen (§8). |
 | E1 | Das iPad ist umgestellt und hat eine Beta-Aufgabe in eine neue Aufgabe mit Punkten umgewandelt. Danach ändert ein altes Gerät noch den Hinweis der Beta-Aufgabe und synchronisiert. | **Die neueste Änderung gewinnt, dazu ein Hinweis.** Ist die Änderung am alten Gerät später als die letzte Änderung an der neuen Aufgabe, wird sie übernommen, sonst nicht. An der Aufgabe erscheint ein Hinweis mit beiden Fassungen. Technisch wie in §5.1. |
-| E2 (O-17) | Mit welchem Wert startet „Aufgaben verwenden“ nach der Umstellung? | **Überall Ein.** Ein einmaliger Hinweis erklärt, dass die Aufgaben je Unterrichtskarte abschaltbar sind. Im Hinweis gibt es den Knopf „Bei allen nicht gekoppelten Karten ausschalten“. Denselben Einmal-Knopf (eine Aktion, kein Schalter) gibt es dauerhaft in den Einstellungen. Bei gekoppelten Schülern bleibt die Aufgabenführung nach D-36 immer aktiv; der Hinweis und der Knopf betreffen sie nicht. Bestehende Notizen bleiben „normal“ (D-35), Beta-Aufgaben werden zu aktiven Aufgaben mit veröffentlichten Punkten, Beta-Rückmeldungen bleiben Rohdaten (E-03). |
+| E2 (O-17) | Mit welchem Wert startet „Aufgaben verwenden“ nach der Umstellung? | **Überall Ein.** Ein einmaliger Hinweis erklärt, dass die Aufgaben je Unterrichtskarte abschaltbar sind. Im Hinweis gibt es den Knopf „Bei allen nicht gekoppelten Karten ausschalten“. Denselben Einmal-Knopf (eine Aktion, kein Schalter) gibt es dauerhaft in den Einstellungen. Bei gekoppelten Schülern bleibt die Aufgabenführung nach D-36 immer aktiv; der Hinweis und der Knopf betreffen sie nicht. Bestehende Notizen bleiben „normal“ (D-35), Beta-Aufgaben werden zu aktiven Aufgaben mit veröffentlichten Punkten, Beta-Rückmeldungen bleiben Rohdaten; die erste neue Runde beginnt mit dem nächsten Abschluss. |
 | E4 (O-16/O-16a) | Eine Gruppenkarte steht auf „Aus“, ein Mitglied ist gekoppelt, die anderen nicht. | **Aufgaben bleiben sichtbar, mit Hinweis** „aktiv wegen Kopplung (N Mitglieder)“. Neue Runden bekommt nur, wessen Aufgabenführung aktiv ist (D-26). Technisch: Veröffentlichung und Runde je Mitglied getrennt (O-16a). |
+| E8 (16.12.) | Ein Schüler hat über die App Fragen geschickt. Später wird er archiviert und die normale PDF gedruckt, die z. B. an die Eltern gehen kann. | **Nur intern.** Schülerfragen mit Antworten und Gelesen-Status stehen im internen Archiv und in der Privatfassung der PDF, nicht in der Standardfassung (Ergänzung zu D-34). |
 | E5 | Welche Schema-Nummer? | Technisch entschieden: Aufgabenmodell und Archivfelder gemeinsam als produktive Version 9. |
-
-Noch offen, wird vor Phase 7 als Frage zum Ablauf gestellt: **E3 (O-14)**, Verbinden von zwei Karten mit unterschiedlicher Einstellung.
-
 | E7 | Welche ECC-Skills werden übernommen? | Technisch entschieden: Kein ECC-Paket wird installiert. Übernommen sind die Testpraxis aus `cpp-testing` (Regel 2), eine eigene Checkliste S1–S5 statt `security-review` (dessen Inhalt Web-Angriffe behandelt), etwa zehn C++-Punkte aus `cpp-coding-standards` und ein Sanitizer-Lauf in der CI. `search-first` steckt in Regel 1; `coding-standards`, `context-and-decisions`, `context-budget` und `strategic-compact` entfallen. |
 
 **Form künftiger Fragen:** als Situation aus dem Unterricht oder der App, mit Varianten A/B/C und einer Empfehlung. Verständlich ohne Technikwissen. Die Entscheidung kommt danach in die Dokumente.
 
-### 7.1 Ursprüngliche Vorschläge (zur Nachvollziehbarkeit)
-
-Jeweils mit Vorschlag. Diese Entscheidungen legen nur Lücken fest, sie öffnen nichts neu.
-
-- **E1 – Herkunft und späte Altänderungen:** wie §5.1, also importierendes Gerät, neuere Änderung gewinnt und ein sichtbarer Hinweis.
-- **E2 – O-17, Anfangswerte bei der Umstellung:**
-  - Karten mit gekoppeltem Schüler oder vorhandenen Beta-Aufgaben bekommen „Aufgaben verwenden: Ein“, alle anderen „Aus“. Wer nur Notizen führt, merkt so von der Umstellung nichts.
-  - Beta-Aufgaben werden zu aktiven Aufgaben, ihre Hinweiszeilen zu veröffentlichten Punkten.
-  - Bestehende Notizen bleiben „normal“ (D-35).
-  - Die Rückmeldungen aus der Beta bleiben Rohdaten, die nächste Runde beginnt frisch (E-03).
-- **E3 – O-14, Verbinden von Karten mit unterschiedlicher Einstellung:** Beim Verbinden fragt Qupil, welche Einstellung gelten soll. Vorgeschlagen ist „Ein“, wenn eine der beiden Karten „Ein“ ist. Beim Trennen behalten beide Karten den bisherigen Wert.
-- **E4 – O-16/O-16a, gemischt gekoppelte Gruppe auf einer Aus-Karte:** Die Aufgabenoberfläche der Gruppe bleibt sichtbar, mit dem Hinweis „aktiv wegen Kopplung von N Mitgliedern“. Bei der Veröffentlichung bekommen nur Mitglieder mit aktiver Aufgabenführung eine neue Runde, wie in D-26 beschrieben.
-- **E5 – Schema-Nummer:** Aufgabenmodell und Archivfelder kommen zusammen in eine produktive Version 9. Der bisherige V9-Testpfad auf `main` wird dafür umgebaut. Alte Testmodus-Datenbanken werden wie bisher als inkompatibel gemeldet und bewusst zurückgesetzt.
-- **E6 – Rollen:**
-  - Claude (Opus 5.5) wird der ausführende Agent für diese Funktion.
-  - OpenCode schreibt in dieser Zeit nicht parallel auf dieselben Branches, weil das Konflikte erzeugt und doppelte Arbeit macht.
-  - Der Prüfchat prüft gezielt an drei Stellen (§8).
-  - Die Leitlinien (§4.1) werden entsprechend angepasst.
+Noch offen: **E3 (O-14)** vor Phase 7 (§11).
 
 ---
 
 ## 8. Qualität: wie Regressionen und Datenfehler verhindert werden
-
-**Zur Frage, ob ich mir diese Komplexität zutraue:**
-
-Ja, unter den folgenden Bedingungen. Die Regression vom November war kein Mangel an Tiefe, sondern ein Prozessfehler. Eine bekannte, feste Regel (TextTouch an allen Textfeldern) wurde bei einer Änderung nicht geprüft. Die Antwort darauf ist deshalb Mechanik, nicht mehr Vorsicht.
 
 **Feste Arbeitsweise:** Die fünf Regeln, die Checkliste S1–S5 und die Prüfberichte stehen verbindlich in den Leitlinien §4.6 und §4.7. Mechanisch abgesichert durch:
 - `tools/dev/check-rules.py` (CTest `rules`, CI-Job „Project rules“): TextTouch an Textfeldern der Lehrer-App, `Schema::Version` 8 und `SyncFormat::Version` 2 bis zur Freigabe, Warnung bei `src/core` ohne Test
@@ -279,14 +245,15 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** CI grün, die Regeln stehen im Repo, `main` ist auf einem geprüften Build.
 
-**Stand 15.12.2026:** umgesetzt auf `chore/phase-0` (Leitlinien, Regeln, Prüfskripte, CI-Fix, Roadmap). Prüfbericht zu den Änderungen vom 06./07.12.: `.qupil-wissen/pruefberichte/2026-12-15-main-datenbank-0607.md`. Übernahme nach `main` nach Freigabe des Regeltexts.
+**Stand 16.12.2026:** erledigt und auf `main` (PR #21, `249231f`). Prüfbericht zu den Änderungen vom 06./07.12.: `.qupil-wissen/pruefberichte/2026-12-15-main-datenbank-0607.md`.
 
 ### Phase 1 – Datensicherung, produktiv (2–3 Tage)
 - Bestandsbericht als Funktion und geprüfte Sicherung mit Gegenprobe (`integrity_check`, Datei nur lesend öffnen, Zahlen vergleichen)
 - Instanzschutz per Sperrdatei
-- Schülerarchiv vervollständigen: Aufgaben, Planungen, Fragen, Vorspiele, Leihdaten (D-29). Gelöscht wird nur, wenn das Archiv gespeichert und zurückgelesen ist.
+- Schülerarchiv vervollständigen, ohne Schemaänderung: Es fehlen heute Aufgaben mit Hinweisen und Rückmeldungen, offene Planungen, Schülerfragen mit Gelesen-Status, Vorspielteilnahmen und Erinnerungen (D-29). Alles kommt in die bestehende Archivfassung `content`. Die bestehenden Inhalte der PDF bleiben (D-23); Aufgaben und Rückmeldungen kommen in die PDF dazu. Was nach D-34 nur in die Privatfassung gehört – offene Planungen und Vorbereitungstexte –, wird im Archiv als intern markiert und fehlt in der PDF, bis Phase 5 die Privatfassung bringt. Schülerfragen kommen ins Archiv, aber nach E8 nicht in die PDF. Mit Schema 9 (Phase 6) wird die Fassung in `internal_content` (vollständig) und `content` (Standard) getrennt.
+- Löschschutz: „Archivieren und löschen“ löscht nur, wenn das Archiv gespeichert und zurückgelesen ist; sonst bricht der Ablauf mit Meldung ab (D-29, I-20). Dazu die Lücken aus `qupil2-datenbewahrung.md` §5 schließen: geprüfte Rückgabewerte, Kopplung beim Löschen, verwaiste Aufgaben beim Entfernen einer versehentlich angelegten Mitgliedschaft, Nebendateien einer unlesbaren Datenbank (Befund F1).
 - Test für S5 (Cloud-Fehler löschen nichts)
-- Altdaten-Testwege A und B mit `LegacyFixture`
+- Altdaten-Testwege A und B mit `LegacyFixture` (`qupil2-datenbewahrung.md` §6)
 
 **Ergebnis:** Die echten Daten sind schon vor jeder Umstellung besser geschützt. Das kann über den Sammelbuild ausgeliefert werden. Betroffene Grenzen: S1, S2, S5.
 
@@ -311,7 +278,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 - Zustände der Aufgabe: Pausieren „bis etwa“, Wiederaufnehmen, „Pause vorbei“ (D-20); Abschließen einer Aufgabe
 - Unterrichtsverlauf mit kompakter Ansicht, Rückmeldungsbalken je Übephase und Korrektur
 - „Aufgaben verwenden“ in den Karteneinstellungen; der Ablauf mit reiner Notizführung (Paul) bleibt unverändert
-- Notizen mit „Nur für mich“ (D-35)
+- Notizen und einzelne Textbereiche mit „Nur für mich“ (D-35)
 - Die bestehende Planung einbinden (D-28)
 - Probierstand und Prototyp-Oberfläche wiederverwenden, nichts doppelt bauen
 - UI-Fälle für jeden Ablauf
@@ -337,6 +304,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 ### Phase 6 – Produktive Freigabe und Übergang (4–6 Tage plus Kalenderzeit)
 - Schema 9 produktiv mit Bestandsbericht vorher und nachher sowie Rückrollen bei Abweichung
 - Freischaltung `tasksV2Ready()` mit Hinweis „wartet auf …“ und „Gerät entfernen“
+- Unterrichtskarten anlegen: je bestehender Termin-Verbindung (`shared_key`) eine Karte, sonst je Termin eine; feste IDs, damit jedes Gerät dieselben Karten erzeugt
 - Übernahme der Beta-Aufgaben nach E1/E2; alte Aufgaben auf freigeschalteten Geräten nur noch lesbar; Hinweis bei späten Altänderungen
 - Tests mit zwei und drei Geräten im echten Nextcloud-Testordner und über WLAN, dabei auch ein echtes **altes** Build (Nr. 63 oder Nightly) als Altgerät
 - Probelauf an einer Kopie der echten iPad-Daten; erst danach die Umstellung
@@ -346,7 +314,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 **Ergebnis:** Die Aufgaben laufen produktiv auf den eigenen Geräten, die Zehn-Jahres-Daten sind unverändert. Etwa 4–5 Wochen nach Start. Betroffene Grenzen: S1–S5.
 
 ### Phase 7 – Gruppen und verbundene Karten (3–4 Tage), ohne Schema-Änderung
-- Gruppenaufgaben als Kopien je Schüler: „für alle“ ändern, individuelle Häkchen und Abweichungen, Abwesende (D-12, D-26)
+- Gruppenaufgaben als individuelle Kopien je Schüler: „für alle“ ändern (überschreibt nur nicht individuell geänderte Felder), individuelle Häkchen und Abweichungen, Abwesende (D-12, D-26)
 - Verbinden und Trennen von Karten mit E3
 - Gemischt gekoppelte Gruppen nach E4
 - Werk-Verknüpfung (D-14)
@@ -389,4 +357,33 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 ## 10. Offene Punkte
 
 - E3 (O-14) vor Phase 7 als Frage zum Ablauf stellen.
-- Nach Phase 0: die Änderungen vom 06./07.12. mit dem nächsten Sammelbuild ausliefern (nur auf ausdrückliche Ansage).
+- Die Änderungen vom 06./07.12. gehen mit dem regulären Sammellauf auf die Geräte (vom Nutzer eingerichteter Rhythmus, `qupil2-testflight-regeln.md`); Builds von Hand nur auf Ansage.
+- Der Rückmeldungs-Fix „BUG-003“ vom 04.12.2026 (Commit `ca6355a`) ist auf GitHub nicht vorhanden. Der Nutzer verzichtet auf die Suche (16.12.2026); das Zielmodell (`task_feedback` je Runde) ersetzt ihn in Phase 2/6.
+
+## 11. Verhältnis zu anderen Dokumenten und frühere Planungen
+
+**Rangfolge:** Fachlich gilt allein das Gesamtkonzept (D-01 bis D-36, I-01 bis I-29). Technisch gelten diese Roadmap und `qupil2-datenbewahrung.md`. Ergibt sich aus der Technik ein Widerspruch zu einer fachlichen Entscheidung, wird die Technik angepasst oder die Frage dem Nutzer als Situation mit Varianten vorgelegt.
+
+**Frühere Planung (historisch, nicht mehr gültig):** Vom 06. bis 14.12.2026 lag ein technischer Architekturentwurf vor (Epoch-Weg „A“). Er plante vier Datenbank-Stufen V9 bis V12, eine harte Sync-Sperre für ältere Lehrergeräte („Qupil-Sync2“), koordinierte Updates aller Geräte, nur noch das neue Schülerheft-Format und zunächst eine allgemeine statt kartenbezogene Einstellung „Aufgaben verwenden“. Am 14./15.12.2026 wurde stattdessen der additive Weg B entschieden. Der Entwurf wurde am 16.12.2026 entfernt (im Git-Verlauf vorhanden). Seine weiterhin gültigen Teile stehen jetzt hier und in `qupil2-datenbewahrung.md`:
+
+| Aus dem Entwurf | Jetzt |
+|---|---|
+| Archiv: interne und Standardfassung, zusammengehöriger Archivstand, Löschschutz, Umgang mit alten Archiven | `qupil2-datenbewahrung.md` §4 |
+| Bestandsbericht, geprüfte Sicherung, „kopieren statt verschieben“, Testwege A/B, Belastungstest | `qupil2-datenbewahrung.md` §1–3, §6 |
+| unveränderliche Veröffentlichungen je Schüler, öffentlicher und interner Stand, Korrektur ohne neue Runde, paralleler Abschluss als sichtbarer Konflikt | §5.2 „Abschluss-Kette“, §5.3 `lesson_close` |
+| Benutzerführung bei Sperren: nur ungefährliche Schritte | §5.2 „Freischaltung“ |
+| vier Stufen V9–V12 | eine Stufe V9 (E5) |
+| harte Sync-Sperre | Halten und Weiterreichen unbekannter Felder, `tasksV2Ready()`, Archiv-Paar |
+| `teaching_area`, `teaching_card`, `card_unit` | `lesson_card` mit `membership.card_id`; der Bereich wird abgeleitet (D-07, D-30) |
+| gemeinsame Aufgabe mit Empfängerliste | individuelle Kopien je Schüler mit `group_key` und `own_fields` – das Gesamtkonzept spricht selbst von „individuellen Kopien“ (D-26) |
+| Standard-PDF ohne Kontakt-, Eltern- und Verwaltungsdaten | verworfen: D-23 verlangt, dass die bestehenden PDF-Inhalte erhalten bleiben |
+
+**Technische Fragen des Gesamtkonzepts (§8):** O-01 bis O-05, O-07 und O-13 sind durch §5 und `qupil2-datenbewahrung.md` beantwortet. O-06 (Mindestversion der Schüler-App): Es braucht keine, weil das alte Schülerheft `heft.qupil` weiter geschrieben wird; neue Funktionen sehen nur Schüler mit der neuen App. O-08 (Werkzustände) wird in Phase 2 mit `piece_id` gelöst, ohne die Werktabelle zu ändern. O-09 ist erledigt (§10, BUG-003). O-10 ist diese Roadmap, O-11 entsteht in Phase 3–5 mit Bildern vorab.
+
+**Abgleich der Entscheidungen vom 15.12. mit dem Gesamtkonzept:**
+- E1 (neueste Änderung gewinnt, mit Hinweis) berührt keine abgeschlossene Stunde; D-13 und S3 bleiben erfüllt, weil Abschlüsse unveränderlich sind und das Änderungsprotokoll jeden Wert behält. D-24 verlangt Schutz vor *versehentlichem* Überschreiben durch alte Apps; E1 ist die ausdrückliche Nutzerentscheidung für den Fall einer bewussten späteren Eingabe.
+- E2 (alle Karten Ein, Einmal-Knopf) entspricht D-36 (Standard Ein). Der Knopf ist eine bewusste einmalige Handlung, keine Voreinstellung; D-36 verbietet nur, dass eine *Voreinstellung* bestehende Kartenwerte überschreibt. Eine Voreinstellung für neu angelegte Karten (D-36, optional) kann in Phase 3 dazukommen.
+- E4/O-16a (Veröffentlichung je Mitglied) erfüllt D-26: Ruhende Mitglieder bekommen keine Runde.
+
+**Offene Fragen an den Nutzer:**
+- **E3 / O-14:** Verbinden und Trennen von Karten mit unterschiedlicher Einstellung (vor Phase 7).

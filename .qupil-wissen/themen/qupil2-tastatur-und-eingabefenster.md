@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Tastatur und Eingabefenster
 
-# Qupil 2 – Tastatur und Eingabefenster (Konzept, Stand 24.11.2026)
+**Stand:** 24.11.2026  
+**Status:** Verbindliche Grundregel und gebautes Verhalten. Vor jeder Änderung an Tastatur, Eingabefenstern oder Fenstergröße lesen.
 
 Festgehalten nach den Fixes vom 04./05.11.2026 (Flackern unter Android, iPad-Editor aus dem Bild), ergänzt am 21.11.2026 um den automatischen Test aller Eingabefenster. Vor jeder Änderung an Tastatur, Eingabefenstern (Sheets) oder Fenstergröße hier nachlesen und gegen alle drei Plattformen prüfen.
 

@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Zweimal Einzelunterricht pro Woche („gemeinsam führen“)
 
-# Qupil 2 – Zweimal Einzelunterricht pro Woche (Stand 07.11.2026)
+**Stand:** 07.11.2026, Ausblick am 16.12.2026 an die Roadmap angepasst  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 Anlass (07.11.2026): Eine Schülerin hat montags und donnerstags Einzelunterricht. Bisher hatte jeder Unterricht eigene Notizen; gewünscht ist, dass beide Stunden dieselben Notizen zeigen, ohne jedes Mal zu überlegen, für welchen Tag man einträgt. Sonderfall, soll aber berücksichtigt werden – auch später im Übeheft (Aufgaben für beide).
 
@@ -26,5 +27,5 @@ Anlass (07.11.2026): Eine Schülerin hat montags und donnerstags Einzelunterrich
 ## Tests
 - Oberflächentest-Fälle `together` (Karte, gemeinsam führen, Montags-Notiz und -Werk am Dienstag, Planung für die nächste Stunde gehört zum Montag, Schalter im Menü, wieder getrennt) und `together-new` (Unterricht-Editor, Schalter an). Lokal 21/21 (Handy und breit) und Neustart-Hälfte grün; auf GitHub grün: Desktop (Linux, Windows, macOS), Android-Emulator, iOS-Simulator iPhone und iPad (dort brauchte der erste Tipp auf den Suchtreffer im Schülerauswahlfeld einen zweiten Anlauf, weil er nur die Tastatur schloss – der Test tippt nach).
 
-## Später
-- Übeheft: Aufgaben für beide Stunden (siehe qupil-uebeheft-konzept.md).
+## Ausblick
+- Aufgaben: Gemeinsam geführte Stunden bekommen im Zielmodell **eine** Unterrichtskarte je `shared_key`, also dieselben Aufgaben für beide Stunden (Roadmap Phase 6).

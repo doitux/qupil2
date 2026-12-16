@@ -1,10 +1,11 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Geräte nennen ihre Version beim Sync; Geräteliste aufräumen
 
-# Qupil 2 – Geräte nennen ihre Version beim Sync; Geräteliste aufräumen (Stand 19.11.2026, main e55d6c2)
+**Stand:** 19.11.2026, Schema-Angabe am 16.12.2026 aktualisiert  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 ## Anlass
 - Bei einer Kollegin fehlten auf einigen Geräten Einträge. Ursache waren ältere Builds auf diesen Geräten; nichts hatte darauf hingewiesen.
-- Entschieden am 19.11.: Build-Nummern taugen zum Vergleich nicht (iPad-Builds haben eigene Nummern). Entscheidend ist der Datenbankstand (`Schema::Version`, zurzeit 7). Er steigt nur, wenn neue Arten von Daten oder Felder dazukommen.
+- Entschieden am 19.11.: Build-Nummern taugen zum Vergleich nicht (iPad-Builds haben eigene Nummern). Entscheidend ist der Datenbankstand (`Schema::Version`, seit Dezember 2026: 8). Er steigt nur, wenn neue Arten von Daten oder Felder dazukommen.
 
 ## Was vorher schon da war
 - Änderungen von einem neueren Qupil (unbekannte Entität, unbekanntes Feld) bewahrt ein älteres Gerät im Änderungsprotokoll auf. Es reicht sie an andere Geräte weiter und holt sie nach dem Update nach (`Store::catchUp`, `Schema::addedEntities/addedFields`). Verloren geht nichts, aber es war nicht sichtbar.

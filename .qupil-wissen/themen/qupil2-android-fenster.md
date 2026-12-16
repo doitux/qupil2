@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Android: Fenster, Systemleisten, Neustart, Entwürfe
 
-# Qupil 2 – Android: Fenster, Systemleisten, Neustart, Entwürfe (Stand 05.11.2026, abends)
+**Stand:** 05.11.2026  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 Ergänzt qupil2-stand-sync-und-funktionen.md. Gerät des Nutzers: Xiaomi 12, HyperOS 3, Android 15.
 

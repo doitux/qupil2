@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Erinnerungen für einen Unterricht; Unterrichtsauswahl; Leihnoten zurücknehmen
 
-# Qupil 2 – Erinnerungen für einen Unterricht (Stand 09.11.2026)
+**Stand:** 09.11.2026  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 Anlass (09.11.2026): Beim Streichquartett (Ensembleunterricht) ließ sich eine Erinnerung („Vorspiel besprechen“) nur bei einem Schüler eintragen; umgekehrt kam eine Schüler-Erinnerung, die für den Einzelunterricht gedacht war, auch im Quartett. Nach Vorschau mit zwei Varianten wurde **Variante A** gewählt (vierte Art „Bei einem Unterricht“; die Eingrenzung einer Schüler-Erinnerung auf einen seiner Unterrichte, Variante B, wurde nicht gebaut).
 
