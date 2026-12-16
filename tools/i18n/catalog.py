@@ -2263,6 +2263,11 @@ E("archive.doc.read", en="Read", de="Gelesen", fr="Lue", es="Leída", c="Archive
 E("archive.doc.internal", en="For the internal archive only", de="Nur für das interne Archiv", fr="Uniquement pour les archives internes", es="Solo para el archivo interno")
 E("archive.doc.internal_hint", en="This part is not in the PDF.", de="Dieser Teil steht nicht in der PDF.",
   fr="Cette partie ne figure pas dans le PDF.", es="Esta parte no aparece en el PDF.")
+E("backup.safety_failed",
+  en="No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?",
+  de="Von den vorhandenen Daten ließ sich keine geprüfte Sicherung anlegen; deshalb wurde nichts ersetzt. Ist genug Speicherplatz frei?",
+  fr="Aucune sauvegarde vérifiée des données existantes n’a pu être créée ; rien n’a donc été remplacé. Reste-t-il assez d’espace libre ?",
+  es="No se pudo crear una copia de seguridad comprobada de los datos existentes, por lo que no se ha reemplazado nada. ¿Hay suficiente espacio libre?")
 E("archive.failed", en="Archive entry not saved", de="Archiveintrag nicht gespeichert",
   fr="Entrée d’archive non enregistrée", es="Entrada de archivo no guardada", c="Dialog title")
 E("archive.failed_detail", en="The archive entry could not be saved and checked. Nothing was deleted.",

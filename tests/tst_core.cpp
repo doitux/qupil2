@@ -19,6 +19,7 @@
 #include <QWaitCondition>
 #include <QSet>
 #include <QTemporaryDir>
+#include <QCryptographicHash>
 #include <QTest>
 #include <QUuid>
 
@@ -30,6 +31,7 @@
 #include "Crypto.h"
 #include "Csv.h"
 #include "Database.h"
+#include "Inventory.h"
 #include "FolderSync.h"
 #include "DemoData.h"
 #include "Ids.h"
@@ -1049,6 +1051,53 @@ private slots:
         QVERIFY(!QFileInfo::exists(backups));
         const TakeOver::Outcome empty = TakeOver::run(file(u"takeover2/nothing-here"_s), work, backups);
         QVERIFY(!empty.ok);
+    }
+
+    void verifiedBackup()
+    {
+        // datenbewahrung §2: the copy is checked (integrity, same inventory) and hashed; a
+        // backup that cannot be written or checked does not exist afterwards
+        const QString live = file(u"verified-live.db"_s);
+        Database db;
+        QVERIFY(db.open(live));
+        Store s(&db);
+        const QString student = s.create(u"student"_s, { { u"surname"_s, u"Sicher"_s } });
+        const QString lesson = s.create(u"lesson"_s, { { u"kind"_s, 1 } });
+        const QString m = s.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student },
+                                                      { u"start_date"_s, u"2015-09-01"_s } });
+        for (int i = 0; i < 30; ++i)
+            QVERIFY(!s.create(u"note"_s, { { u"membership_id"_s, m }, { u"date"_s, QDate(2016, 1, 1).addDays(i * 90).toString(Qt::ISODate) },
+                                           { u"content"_s, u"Notiz %1"_s.arg(i) } }).isEmpty());
+        QVERIFY(s.remove(u"note"_s, s.select(u"note"_s, u"deleted = 0"_s).first().value(u"id"_s).toString()));
+
+        const QString backup = file(u"verified-backup.db"_s);
+        QString error;
+        QByteArray sha;
+        QVERIFY2(db.verifiedBackupTo(backup, &error, &sha), qPrintable(error));
+        QCOMPARE(sha.size(), 64);
+        QFile f(backup);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(QCryptographicHash::hash(f.readAll(), QCryptographicHash::Sha256).toHex(), sha);
+
+        // The inventory: numbers, dates and hashes only
+        const Inventory inv = Inventory::of(db.connection());
+        QVERIFY(inv.isValid());
+        QCOMPARE(inv.rows.value(u"note"_s), 30);
+        QCOMPARE(inv.visible.value(u"note"_s), 29);
+        QCOMPARE(inv.lastDate.value(u"note.date"_s), QDate(2016, 1, 1).addDays(29 * 90).toString(Qt::ISODate));
+        QVERIFY(!inv.toText().contains(u"Sicher"_s));
+        QVERIFY(!inv.toText().contains(u"Notiz"_s));
+        // A change shows in the inventory: the backup no longer has the same data
+        QVERIFY(s.update(u"student"_s, student, { { u"surname"_s, u"Anders"_s } }));
+        const Inventory changed = Inventory::of(db.connection());
+        QVERIFY(changed != inv);
+        QVERIFY(changed.differences(inv).contains(u"student"_s));
+
+        // Cannot be written: false, and nothing that looks like a backup stays behind
+        const QString nowhere = file(u"no-such-folder/backup.db"_s);
+        QVERIFY(!db.verifiedBackupTo(nowhere, &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!QFileInfo::exists(nowhere));
     }
 
     void backupAndRestore()

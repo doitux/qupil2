@@ -78,6 +78,8 @@ qt_add_library(qupilcore STATIC
     src/core/FolderSync.cpp
     src/core/TextPack.h
     src/core/TextPack.cpp
+    src/core/Inventory.h
+    src/core/Inventory.cpp
     3rdparty/monocypher/monocypher.c
     3rdparty/monocypher/monocypher.h)
 target_include_directories(qupilcore PUBLIC src/core PRIVATE 3rdparty/monocypher)

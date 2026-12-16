@@ -3929,6 +3929,10 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>This part is not in the PDF.</source>
         <translation>Esta parte no aparece en el PDF.</translation>
     </message>
+    <message id="backup.safety_failed">
+        <source>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</source>
+        <translation>No se pudo crear una copia de seguridad comprobada de los datos existentes, por lo que no se ha reemplazado nada. ¿Hay suficiente espacio libre?</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

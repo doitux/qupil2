@@ -3930,6 +3930,10 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>This part is not in the PDF.</source>
         <translation>Dieser Teil steht nicht in der PDF.</translation>
     </message>
+    <message id="backup.safety_failed">
+        <source>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</source>
+        <translation>Von den vorhandenen Daten ließ sich keine geprüfte Sicherung anlegen; deshalb wurde nichts ersetzt. Ist genug Speicherplatz frei?</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

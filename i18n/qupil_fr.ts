@@ -3929,6 +3929,10 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>This part is not in the PDF.</source>
         <translation>Cette partie ne figure pas dans le PDF.</translation>
     </message>
+    <message id="backup.safety_failed">
+        <source>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</source>
+        <translation>Aucune sauvegarde vérifiée des données existantes n’a pu être créée ; rien n’a donc été remplacé. Reste-t-il assez d’espace libre ?</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

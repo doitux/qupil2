@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -15,6 +16,7 @@
 #include <QSysInfo>
 #include <QUuid>
 
+#include "Inventory.h"
 #include "Schema.h"
 
 using namespace Qt::StringLiterals;
@@ -1081,6 +1083,57 @@ bool Database::backupTo(const QString &file, QString *error) const
             *error = q.lastError().text();
         return false;
     }
+    return true;
+}
+
+bool Database::verifiedBackupTo(const QString &file, QString *error, QByteArray *sha256) const
+{
+    const auto fail = [&](const QString &why) {
+        QFile::remove(file);
+        if (error)
+            *error = why;
+        return false;
+    };
+    const Inventory live = Inventory::of(connection());
+    if (!live.isValid())
+        return fail(QStringLiteral("The data could not be read for the check: %1").arg(live.error));
+    QString problem;
+    if (!backupTo(file, &problem))
+        return fail(problem);
+
+    const QString name = u"qupil-backup-check-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    {
+        QSqlDatabase copy = QSqlDatabase::addDatabase(u"QSQLITE"_s, name);
+        copy.setDatabaseName(file);
+        copy.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+        if (!copy.open()) {
+            problem = QStringLiteral("The backup could not be opened: %1").arg(copy.lastError().text());
+        } else {
+            QSqlQuery q(copy);
+            if (!q.exec(u"PRAGMA integrity_check"_s) || !q.next() || q.value(0).toString() != u"ok"_s)
+                problem = QStringLiteral("The backup failed the integrity check.");
+            q.finish();
+            if (problem.isEmpty()) {
+                const Inventory saved = Inventory::of(copy);
+                if (saved != live)
+                    problem = QStringLiteral("The backup differs from the data in: %1")
+                                  .arg(live.differences(saved).join(u", "_s));
+            }
+            copy.close();
+        }
+    }
+    QSqlDatabase::removeDatabase(name);
+    if (!problem.isEmpty())
+        return fail(problem);
+
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly))
+        return fail(QStringLiteral("The backup could not be read back."));
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&f))
+        return fail(QStringLiteral("The backup could not be read back."));
+    if (sha256)
+        *sha256 = hash.result().toHex();
     return true;
 }
 

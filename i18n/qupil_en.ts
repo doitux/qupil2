@@ -3929,6 +3929,10 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>This part is not in the PDF.</source>
         <translation>This part is not in the PDF.</translation>
     </message>
+    <message id="backup.safety_failed">
+        <source>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</source>
+        <translation>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

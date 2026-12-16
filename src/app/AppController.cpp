@@ -273,7 +273,8 @@ int AppController::upgradeNotes()
     if (notes.isEmpty() && log.isEmpty())
         return 0;
 
-    safetyBackup(u"before-notes"_s);
+    if (!safetyBackup(u"before-notes"_s))
+        return 0;   // no checked backup: the notes stay as they are (tried again at the next start)
     m_db->transaction();
     bool ok = true;
     QSqlQuery note(db);
@@ -337,7 +338,8 @@ int AppController::upgradeArchives()
     if (rows.isEmpty() && log.isEmpty())
         return 0;
 
-    safetyBackup(u"before-archives"_s);
+    if (!safetyBackup(u"before-archives"_s))
+        return 0;   // no checked backup: the entries stay as they are (tried again at the next start)
     m_db->transaction();
     bool ok = true;
     // One at a time: the entries can be large
@@ -833,8 +835,12 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
     }
 
     // Keep what was there before, then swap the files
-    if (m_db->isOpen() && !m_db->isEmpty() && !m_testPending)
-        safetyBackup(o.kind == u"legacy"_s ? u"before-import"_s : u"before-restore"_s);
+    if (m_db->isOpen() && !m_db->isEmpty() && !m_testPending
+        && !safetyBackup(o.kind == u"legacy"_s ? u"before-import"_s : u"before-restore"_s)) {
+        // Without a checked copy of the data that is there, nothing is replaced (S1)
+        emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("backup.safety_failed")));
+        return;
+    }
     if (o.kind == u"legacy"_s)
         rotate(u"qupil1-"_s, kKeepLegacyCopies);
     m_db->close();
@@ -1008,7 +1014,7 @@ bool AppController::resetDevice()
     if (m_db->isOpen() && !m_db->isEmpty()) {
         backup = QDir(m_dataDir).filePath(u"backups/before-reset-%1.db"_s.arg(timestamp()));
         QString error;
-        if (!m_db->backupTo(backup, &error)) {
+        if (!m_db->verifiedBackupTo(backup, &error)) {
             QFile::remove(backup);
             //: %1 = technical error message
             emit resetFailed(qtTrId("reset.failed").arg(error));
@@ -1080,8 +1086,11 @@ bool AppController::replaceWithEmpty()
 {
     if (m_busy || m_syncRunning > 0)
         return false;
-    if (m_db->isOpen() && !m_db->isEmpty())
-        safetyBackup(u"before-sync"_s);
+    if (m_db->isOpen() && !m_db->isEmpty() && !safetyBackup(u"before-sync"_s)) {
+        // Without a checked copy the data is not replaced by the folder's (S1)
+        emit takeOverFailed(qtTrId("backup.safety_failed"));
+        return false;
+    }
     m_db->close();
     const QString live = databasePath();
     removeDatabaseFiles(live);
@@ -1153,7 +1162,7 @@ QVariantMap AppController::createBackup(const QUrl &target)
     // VACUUM INTO needs a real file; content:// targets get a copy of it
     const QString temp = QDir(m_dataDir).filePath(u"backup-%1.tmp"_s.arg(timestamp()));
     QString error;
-    bool ok = m_db->backupTo(temp, &error);
+    bool ok = m_db->verifiedBackupTo(temp, &error);
     if (ok) {
         if (QFileInfo(destination).isAbsolute() && !destination.contains(u"://"_s)) {
             QFile::remove(destination);
@@ -1191,7 +1200,7 @@ void AppController::exportBackup()
     QDir().mkpath(dir);
     const QString file = QDir(dir).filePath(suggestedBackupName());
     QString error;
-    if (!m_db->backupTo(file, &error)) {
+    if (!m_db->verifiedBackupTo(file, &error)) {
         QFile::remove(file);
         emit backupExported({ { u"ok"_s, false },
                               { u"message"_s, qtTrId("backup.create.failed").arg(QDir::toNativeSeparators(dir))
@@ -1218,7 +1227,11 @@ bool AppController::safetyBackup(const QString &reason)
     if (m_testMode)
         return true;   // sample data: nothing to keep
     const QString file = QDir(m_dataDir).filePath(u"backups/%1-%2.db"_s.arg(reason, timestamp()));
-    const bool ok = m_db->backupTo(file);
+    // Checked (datenbewahrung §2); a failed one is removed and must stop what needs it
+    QString error;
+    const bool ok = m_db->verifiedBackupTo(file, &error);
+    if (!ok)
+        qWarning("Safety backup %s failed: %s", qPrintable(reason), qPrintable(error));
     rotate(reason + u"-"_s, kKeepSafetyBackups);
     return ok;
 }
@@ -1233,7 +1246,7 @@ bool AppController::autoBackupIfDue()
     const QString file = QDir(m_dataDir).filePath(
         u"backups/auto-%1.db"_s.arg(QDate::currentDate().toString(Qt::ISODate)));
     QFile::remove(file);
-    if (!m_db->backupTo(file))
+    if (!m_db->verifiedBackupTo(file))
         return false;
     m_db->setMeta(u"last_auto_backup"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
     rotate(u"auto-"_s, kKeepAutoBackups);
