@@ -27,6 +27,13 @@ class NextcloudShares
 public:
     NextcloudShares(const QUrl &server, const QString &loginName, const QString &appPassword);
 
+    /*!
+        The same Nextcloud: scheme, host (any case), port and path (without a trailing
+        slash). A share exists only on the Nextcloud it was made on; asked on another one,
+        "not found" must not count as removed.
+    */
+    static bool sameServer(const QString &stored, const QUrl &account);
+
     //! What this Nextcloud allows for links (from its capabilities)
     struct Policy
     {
@@ -59,6 +66,24 @@ public:
     std::optional<QList<Share>> linksFor(const QString &path);
     //! Ends a link: the student app shows "ended by your teacher"
     bool remove(const QString &id);
+
+    //! Whether a student's link still works, asked as the student app asks
+    enum class LinkState { Works, Gone, Unknown };
+    /*!
+        Asks the public link itself (no account): \a server is the Nextcloud the link was
+        made on, \a token and \a password the link's. Gone only on 401, 403 or 404 (after
+        the older public WebDAV of Nextcloud before 29); anything else that is not a
+        working answer (no network, 5xx, a time-out) is Unknown.
+    */
+    static LinkState publicLinkState(const QString &server, const QString &token, const QString &password);
+
+    /*!
+        Ends a student's link and says whether it is gone: removed with this account
+        when the link is on this Nextcloud (on another one it cannot be), then confirmed
+        by asking the link itself (publicLinkState). A "not found" on removing is never
+        taken as proof: the link may belong to another account or another Nextcloud.
+    */
+    LinkState endLink(const QString &linkServer, const QString &shareId, const QString &token, const QString &password);
 
     QString lastError() const { return m_error; }
 

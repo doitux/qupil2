@@ -257,6 +257,8 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Die echten Daten sind schon vor jeder Umstellung besser geschützt. Das kann über den Sammelbuild ausgeliefert werden. Betroffene Grenzen: S1, S2, S5.
 
+**Stand 16.12.2026:** umgesetzt auf `feature/phase-1-datensicherung`, Prüfbericht `.qupil-wissen/pruefberichte/2026-12-16-phase-1-datensicherung.md`; nach `main` nach Freigabe. Offen daraus für später: Bestandsbericht in der Oberfläche (Phase 6), automatischer neuer Versuch bei ausstehender Entkopplung (Phase 5).
+
 ### Phase 2 – Endgültiges Datenmodell und Kernlogik (3–4 Tage)
 - Tabellen nach §5.3 im Schema-9-Testpfad, den Prototyp umbauen
 - Archivfelder als normale versionierte Felder
@@ -327,6 +329,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
   - Jede hat einen Test für `catchUp` und eine Freischaltung, wenn die Oberfläche davon abhängt.
   - Das Sync-Format bleibt eingefroren.
 - Fehlermeldungen und Hinweise verständlich machen, zum Beispiel „Älteres Qupil auf Gerät X“.
+- Sichtbarer Hinweis, wenn die geprüfte Sicherung vor einer einmaligen Umwandlung dauerhaft scheitert (bis dahin nur im Protokoll, Entscheidung 16.12.2026).
 - Testtexte für TestFlight, Store-Texte und Hilfe aktualisieren.
 
 **Ergebnis:** Weitere Lehrkräfte können ohne Begleitung umsteigen, auch mit gemischten App-Versionen.
@@ -359,6 +362,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 - E3 (O-14) vor Phase 7 als Frage zum Ablauf stellen.
 - Die Änderungen vom 06./07.12. gehen mit dem regulären Sammellauf auf die Geräte (vom Nutzer eingerichteter Rhythmus, `qupil2-testflight-regeln.md`); Builds von Hand nur auf Ansage.
 - Der Rückmeldungs-Fix „BUG-003“ vom 04.12.2026 (Commit `ca6355a`) ist auf GitHub nicht vorhanden. Der Nutzer verzichtet auf die Suche (16.12.2026); das Zielmodell (`task_feedback` je Runde) ersetzt ihn in Phase 2/6.
+- Sync-Wege nach Entscheidung A (16.12.2026, Projektentscheidungen): Phase 6 testet die Freischaltung mit Geräten nur per WLAN, nur per Nextcloud und mit beidem. Ohne Verbindung zur Nextcloud zeigt Qupil bei Qupil Üben einen klaren Hinweis (Phase 4). Vor einer Veröffentlichung: WLAN-Sync zwischen iPad und Windows/Android am echten Gerät prüfen; findet die Kopplung im Schul-WLAN nichts, den Handy-Hotspot als Tipp anzeigen.
 
 ## 11. Verhältnis zu anderen Dokumenten und frühere Planungen
 

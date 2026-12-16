@@ -6,7 +6,8 @@ Everything runs with invented sample data (the demo generator), never with real 
 
 | Test | What it checks |
 |---|---|
-| `core`, `notes`, `tasks`, `metronome`, `languagemanager` | unit tests of the data layer, the practice book's tasks and the metronome's timing |
+| `core`, `notes`, `tasks`, `metronome`, `languagemanager` | unit tests of the data layer, the practice book's tasks and the metronome's timing; `core` also checked backups, the inventory (no file names; every synchronised table covered), the instance lock, an unreadable database kept with its WAL (all or nothing), replacing the data all or nothing (`swapInto`, the new data put aside when it cannot go back), `holdsData` (archive entries alone are data to back up) and faults in the Nextcloud folder; `tasks` ending a student's link against a fake Nextcloud (removed, other account, other Nextcloud, old Nextcloud, not reachable); `notes` the standard PDF version (marks that do not pair up: no PDF) |
+| `archive` | archiving a student: read back, earlier content kept, complete (tasks, recitals, loans, reminders; plans and questions internal, not in the PDF), a failed read stops archiving, Qupil 1.x entries converted only when they are in a checked backup as they are (also entries that came later, also with other data), and test path B: Qupil 1.4.1 data used further in Qupil 2, archived and deleted |
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
 | `rules` | fixed project rules (`tools/dev/check-rules.py`): TextTouch on the teacher app's text fields, schema 8 and sync format 2 until their release, a warning when `src/core` changed without a test |

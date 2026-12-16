@@ -61,6 +61,15 @@ public:
     //! Consistent copy of the whole database into a new file (SQLite VACUUM INTO)
     bool backupTo(const QString &file, QString *error = nullptr) const;
 
+    /*!
+        A checked backup (.qupil-wissen/themen/qupil2-datenbewahrung.md §2): the copy is
+        written with VACUUM INTO, opened read only, passes PRAGMA integrity_check and has the
+        same Inventory as this database. \a sha256 gets the hash of the file. When a check
+        fails the copy is removed and false returned: a backup that is not checked does not
+        count, and what needs one must not happen.
+    */
+    bool verifiedBackupTo(const QString &file, QString *error = nullptr, QByteArray *sha256 = nullptr) const;
+
     //! Gives this database a fresh device id (after a restore, so two devices never share one)
     bool resetDeviceId();
 
@@ -76,8 +85,15 @@ public:
     */
     bool compactChangeLog(QString *error = nullptr);
 
-    //! True if the database contains no students, lessons or events yet
+    //! True if the database contains no students, lessons or events yet (for the setup and
+    //! the sync's first steps; never to decide whether something needs a backup: holdsData())
     bool isEmpty() const;
+    /*!
+        True if there is anything to keep: a record in any synchronised table (archive
+        entries, library, settings … too, also deleted ones) or a change in the log. The
+        test for "back it up before it is replaced" (S1); false only for a new, unused file.
+    */
+    bool holdsData() const;
 
     //! Version info of a file without opening it as the live database:
     //! 0 = not a database, 1 = Qupil 1.x, 2 = Qupil 2

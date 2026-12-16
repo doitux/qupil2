@@ -130,13 +130,18 @@ void DataService::bump()
 QVariantList DataService::rows(const QString &sql, const QVariantList &binds) const
 {
     QVariantList out;
-    if (!m_store->database()->isOpen())
+    if (!m_store->database()->isOpen()) {
+        ++m_failedReads;
         return out;
+    }
     QSqlQuery q(m_store->database()->connection());
     q.prepare(sql);
     for (const QVariant &b : binds)
         q.addBindValue(b);
     if (!q.exec()) {
+        // Counted, so a caller that must not mistake "could not read" for "nothing there"
+        // (archiving, S1) can tell the two apart
+        ++m_failedReads;
         qWarning("Data: %s in %s", qPrintable(q.lastError().text()), qPrintable(sql.left(120)));
         return out;
     }
@@ -559,9 +564,12 @@ bool DataService::endMembership(const QString &membershipId, const QString &less
     const QDate start = QDate::fromString(m.value(u"start_date"_s).toString(), Qt::ISODate);
     // Added by mistake (less than 30 days): remove; otherwise keep the history under the old name
     if (!start.isValid() || start.daysTo(Qupil::Clock::today()) <= 30) {
+        // Notes, pieces and practice-book tasks are content and keep the membership; a task
+        // must never be left pointing to a removed membership (S1)
         const bool hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM note WHERE deleted = 0 AND membership_id = ?) + "
-                                       u"(SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id = ?)"_s,
-                                       { membershipId, membershipId }).toInt() > 0;
+                                       u"(SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id = ?) + "
+                                       u"(SELECT COUNT(*) FROM task WHERE deleted = 0 AND membership_id = ?)"_s,
+                                       { membershipId, membershipId, membershipId }).toInt() > 0;
         if (!hasContent) {
             // Its plans go with it (they are not kept like notes and pieces)
             bool ok = true;
@@ -850,6 +858,12 @@ bool DataService::updateStudent(const QString &id, const QVariantMap &fields)
 
 bool DataService::deleteStudent(const QString &id)
 {
+    // A student with an active practice-book coupling is not deleted: the link to the
+    // booklet must be gone first (BookletService::endCoupling), otherwise a working link
+    // stays behind without its student (D-33). The same while an ended coupling has not
+    // confirmed that its share is gone (ended without the Nextcloud). The record stays.
+    if (linkMayRemain(id))
+        return false;
     m_store->beginBatch();
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {

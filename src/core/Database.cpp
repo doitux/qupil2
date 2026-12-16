@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -15,6 +16,7 @@
 #include <QSysInfo>
 #include <QUuid>
 
+#include "Inventory.h"
 #include "Schema.h"
 
 using namespace Qt::StringLiterals;
@@ -428,8 +430,8 @@ bool Database::createSchema(int targetVersion, QString *error)
 
 bool Database::migrate(int from, int to, QString *error)
 {
-    // A copy of the file as it was, in case something goes wrong
-    if (!m_migrationBackup.isEmpty() && !backupTo(m_migrationBackup, error))
+    // A checked copy of the file as it was, in case something goes wrong (S2)
+    if (!m_migrationBackup.isEmpty() && !verifiedBackupTo(m_migrationBackup, error))
         return false;
     if (!transaction()) {
         if (error)
@@ -1084,6 +1086,57 @@ bool Database::backupTo(const QString &file, QString *error) const
     return true;
 }
 
+bool Database::verifiedBackupTo(const QString &file, QString *error, QByteArray *sha256) const
+{
+    const auto fail = [&](const QString &why) {
+        QFile::remove(file);
+        if (error)
+            *error = why;
+        return false;
+    };
+    const Inventory live = Inventory::of(connection());
+    if (!live.isValid())
+        return fail(QStringLiteral("The data could not be read for the check: %1").arg(live.error));
+    QString problem;
+    if (!backupTo(file, &problem))
+        return fail(problem);
+
+    const QString name = u"qupil-backup-check-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    {
+        QSqlDatabase copy = QSqlDatabase::addDatabase(u"QSQLITE"_s, name);
+        copy.setDatabaseName(file);
+        copy.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+        if (!copy.open()) {
+            problem = QStringLiteral("The backup could not be opened: %1").arg(copy.lastError().text());
+        } else {
+            QSqlQuery q(copy);
+            if (!q.exec(u"PRAGMA integrity_check"_s) || !q.next() || q.value(0).toString() != u"ok"_s)
+                problem = QStringLiteral("The backup failed the integrity check.");
+            q.finish();
+            if (problem.isEmpty()) {
+                const Inventory saved = Inventory::of(copy);
+                if (saved != live)
+                    problem = QStringLiteral("The backup differs from the data in: %1")
+                                  .arg(live.differences(saved).join(u", "_s));
+            }
+            copy.close();
+        }
+    }
+    QSqlDatabase::removeDatabase(name);
+    if (!problem.isEmpty())
+        return fail(problem);
+
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly))
+        return fail(QStringLiteral("The backup could not be read back."));
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&f))
+        return fail(QStringLiteral("The backup could not be read back."));
+    if (sha256)
+        *sha256 = hash.result().toHex();
+    return true;
+}
+
 bool Database::resetDeviceId()
 {
     m_localSeq = 0;
@@ -1141,6 +1194,26 @@ bool Database::isEmpty() const
     q.exec(u"SELECT (SELECT COUNT(*) FROM student WHERE deleted = 0) + (SELECT COUNT(*) FROM lesson WHERE deleted = 0)"
            u" + (SELECT COUNT(*) FROM event WHERE deleted = 0)"_s);
     return !q.next() || q.value(0).toInt() == 0;
+}
+
+bool Database::holdsData() const
+{
+    if (!isOpen())
+        return false;
+    const QSqlDatabase db = connection();
+    const QStringList present = db.tables();
+    QStringList tables { u"change_log"_s };
+    for (const EntityDef &e : Schema::entities())
+        tables << e.name;
+    for (const QString &table : tables) {
+        if (!present.contains(table))
+            continue;
+        QSqlQuery q(db);
+        // A table that cannot be read counts as holding data: better a backup too many
+        if (!q.exec(u"SELECT 1 FROM %1 LIMIT 1"_s.arg(table)) || q.next())
+            return true;
+    }
+    return false;
 }
 
 int Database::detectFormat(const QString &file, QString *description)

@@ -19,6 +19,7 @@
 #include <QWaitCondition>
 #include <QSet>
 #include <QTemporaryDir>
+#include <QCryptographicHash>
 #include <QTest>
 #include <QUuid>
 
@@ -30,6 +31,8 @@
 #include "Crypto.h"
 #include "Csv.h"
 #include "Database.h"
+#include "InstanceLock.h"
+#include "Inventory.h"
 #include "FolderSync.h"
 #include "DemoData.h"
 #include "Ids.h"
@@ -1051,6 +1054,91 @@ private slots:
         QVERIFY(!empty.ok);
     }
 
+    void oneQupilPerDataFolder()
+    {
+        // A second Qupil on the same data folder does not start; once the first has ended, it can
+        const QString folder = file(u"lock-folder"_s);
+        auto first = std::make_unique<InstanceLock>();
+        QCOMPARE(first->acquire(folder), InstanceLock::Acquired);
+        InstanceLock second;
+        QCOMPARE(second.acquire(folder), InstanceLock::HeldByAnother);
+        first.reset();
+        InstanceLock third;
+        QCOMPARE(third.acquire(folder), InstanceLock::Acquired);
+        // Another folder is another Qupil (test mode and screenshots use their own)
+        InstanceLock elsewhere;
+        QCOMPARE(elsewhere.acquire(file(u"other-folder"_s)), InstanceLock::Acquired);
+    }
+
+    void verifiedBackup()
+    {
+        // datenbewahrung §2: the copy is checked (integrity, same inventory) and hashed; a
+        // backup that cannot be written or checked does not exist afterwards
+        const QString live = file(u"verified-live.db"_s);
+        Database db;
+        QVERIFY(db.open(live));
+        Store s(&db);
+        const QString student = s.create(u"student"_s, { { u"surname"_s, u"Sicher"_s } });
+        const QString lesson = s.create(u"lesson"_s, { { u"kind"_s, 1 } });
+        const QString m = s.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student },
+                                                      { u"start_date"_s, u"2015-09-01"_s } });
+        for (int i = 0; i < 30; ++i)
+            QVERIFY(!s.create(u"note"_s, { { u"membership_id"_s, m }, { u"date"_s, QDate(2016, 1, 1).addDays(i * 90).toString(Qt::ISODate) },
+                                           { u"content"_s, u"Notiz %1"_s.arg(i) } }).isEmpty());
+        QVERIFY(s.remove(u"note"_s, s.select(u"note"_s, u"deleted = 0"_s).first().value(u"id"_s).toString()));
+
+        const QString backup = file(u"verified-backup.db"_s);
+        QString error;
+        QByteArray sha;
+        QVERIFY2(db.verifiedBackupTo(backup, &error, &sha), qPrintable(error));
+        QCOMPARE(sha.size(), 64);
+        QFile f(backup);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(QCryptographicHash::hash(f.readAll(), QCryptographicHash::Sha256).toHex(), sha);
+
+        // The inventory: numbers, dates and hashes only
+        const Inventory inv = Inventory::of(db.connection());
+        // Restored in a separate place (as a new device would): the same data
+        {
+            const QString restored = file(u"verified-restored.db"_s);
+            QVERIFY(QFile::copy(backup, restored));
+            Database other;
+            QVERIFY(other.open(restored));
+            QVERIFY(other.resetDeviceId());
+            QCOMPARE(Inventory::of(other.connection()), inv);
+        }
+        QVERIFY(inv.isValid());
+        QCOMPARE(inv.rows.value(u"note"_s), 30);
+        QCOMPARE(inv.visible.value(u"note"_s), 29);
+        QCOMPARE(inv.lastDate.value(u"note.date"_s), QDate(2016, 1, 1).addDays(29 * 90).toString(Qt::ISODate));
+        QVERIFY(!inv.toText().contains(u"Sicher"_s));
+        QVERIFY(!inv.toText().contains(u"Notiz"_s));
+        // The origin of imported data: a path or a picked copy's file name can name a person
+        db.setMeta(u"imported_from"_s, u"/home/beispiel/Qupil Lena Sicher"_s);
+        db.setMeta(u"imported_copy"_s, u"Qupil von Lena Sicher.db"_s);
+        const QString origin = Inventory::of(db.connection()).toText();
+        QVERIFY(origin.contains(u"imported_copy: (set)"_s));
+        QVERIFY(!origin.contains(u"Sicher"_s));
+        QVERIFY(!origin.contains(u"Lena"_s));
+        db.setMeta(u"imported_from"_s, QString());
+        db.setMeta(u"imported_copy"_s, QString());
+        // Every synchronised table is in the inventory, so a backup check never misses a
+        // table that a later schema adds (Phase 2)
+        for (const EntityDef &e : Schema::entities())
+            QVERIFY2(Inventory::tables().contains(e.name), qPrintable(e.name));
+        // A change shows in the inventory: the backup no longer has the same data
+        QVERIFY(s.update(u"student"_s, student, { { u"surname"_s, u"Anders"_s } }));
+        const Inventory changed = Inventory::of(db.connection());
+        QVERIFY(changed != inv);
+        QVERIFY(changed.differences(inv).contains(u"student"_s));
+
+        // Cannot be written: false, and nothing that looks like a backup stays behind
+        const QString nowhere = file(u"no-such-folder/backup.db"_s);
+        QVERIFY(!db.verifiedBackupTo(nowhere, &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!QFileInfo::exists(nowhere));
+    }
+
     void backupAndRestore()
     {
         const QString live = file(u"live.db"_s);
@@ -1188,6 +1276,83 @@ private slots:
         const auto a = Crypto::x25519KeyPair();
         const auto b = Crypto::x25519KeyPair();
         QCOMPARE(Crypto::x25519Shared(a.secretKey, b.publicKey), Crypto::x25519Shared(b.secretKey, a.publicKey));
+    }
+
+    void cloudFaultsDeleteNothing()
+    {
+        // S5: missing, broken, foreign or newer files in the Nextcloud folder never delete or
+        // replace local data. Each fault is tried on a device with data; its data afterwards is
+        // exactly what it was (same inventory: rows, dates, hashes)
+        MemoryFolder cloud;
+        Database a, b;
+        QVERIFY(a.open(file(u"s5-a.db"_s)) && b.open(file(u"s5-b.db"_s)));
+        Store sa(&a), sb(&b);
+        const QString lena = sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s } });
+        FolderSync fa(&sa, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fa.unlock(u"Bratsche 4/4"_s, &status);
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        FolderSync fb(&sb, &cloud);
+        QCOMPARE(fb.unlock(u"Bratsche 4/4"_s, &status), key);
+        QCOMPARE(fb.run(key, u"iPad"_s, nullptr), FolderSync::Status::Ok);
+        QVERIFY(sb.update(u"student"_s, lena, { { u"phone"_s, u"0123"_s } }));
+        QVERIFY(!sb.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s } }).isEmpty());
+        const QMap<QString, QByteArray> healthy = cloud.files;
+
+        const auto unchanged = [&](const char *fault, const std::function<void()> &breakIt) {
+            cloud.files = healthy;
+            cloud.offline = false;
+            breakIt();
+            const Inventory before = Inventory::of(b.connection());
+            fb.run(key, u"iPad"_s, nullptr);   // whatever it reports
+            const Inventory after = Inventory::of(b.connection());
+            for (const QString &table : { u"student"_s, u"note"_s, u"membership"_s, u"piece"_s })
+                QVERIFY2(before.rows.value(table) == after.rows.value(table) && before.checksums.value(table) == after.checksums.value(table),
+                         qPrintable(QString::fromLatin1(fault) + u": "_s + table));
+            QCOMPARE(sb.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0123"_s);
+        };
+        // A batch file of the other device is garbage, read by a device that has not seen it yet
+        {
+            cloud.files = healthy;
+            for (auto it = cloud.files.begin(); it != cloud.files.end(); ++it)
+                if (it.key().contains(u"/changes/"_s + a.deviceId()))
+                    it.value() = "not encrypted, not a batch";
+            Database d;
+            QVERIFY(d.open(file(u"s5-d.db"_s)));
+            Store sd(&d);
+            const QString own = sd.create(u"student"_s, { { u"surname"_s, u"Eigen"_s } });
+            FolderSync fd(&sd, &cloud);
+            FolderSync::Status st;
+            QCOMPARE(fd.unlock(u"Bratsche 4/4"_s, &st), key);
+            const Inventory before = Inventory::of(d.connection());
+            QVERIFY(fd.run(key, u"Neues Gerät"_s, nullptr) != FolderSync::Status::Ok);   // reported, not ignored
+            const Inventory after = Inventory::of(d.connection());
+            QCOMPARE(after.checksums.value(u"student"_s), before.checksums.value(u"student"_s));
+            QCOMPARE(sd.get(u"student"_s, own).value(u"surname"_s).toString(), u"Eigen"_s);
+        }
+        // The folder was emptied (key.json and everything gone)
+        unchanged("folder emptied", [&] { cloud.files.clear(); });
+        // key.json of another password (someone started over)
+        unchanged("other password", [&] {
+            MemoryFolder other;
+            Database c;
+            QVERIFY(c.open(file(u"s5-c.db"_s)));
+            Store sc(&c);
+            FolderSync fc(&sc, &other);
+            FolderSync::Status st;
+            const QByteArray otherKey = fc.unlock(u"ganz anders"_s, &st);
+            QCOMPARE(fc.run(otherKey, u"Neu"_s, nullptr), FolderSync::Status::Ok);
+            cloud.files.insert(u"Qupil/key.json"_s, other.files.value(u"Qupil/key.json"_s));
+        });
+        // A device file says: newer Qupil, newer data format
+        unchanged("newer device", [&] {
+            for (auto it = cloud.files.begin(); it != cloud.files.end(); ++it)
+                if (it.key().contains(u"/devices/"_s + a.deviceId()))
+                    it.value() = QByteArray(it.value().size(), '\x7f');
+        });
+        // The server cannot be reached
+        unchanged("offline", [&] { cloud.offline = true; });
+        cloud.offline = false;
     }
 
     void folderSync()
@@ -2204,6 +2369,146 @@ private slots:
         QCOMPARE(changeLogSnapshot(db), changesBefore);
         QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
         QCOMPARE(db.schemaVersion(), 8);
+    }
+
+    void unreadableDatabaseIsKeptWithItsWal()
+    {
+        // F1 (S1): an unreadable database is moved to the backups together with its WAL and
+        // shared memory, byte for byte; the data may be in the WAL alone
+        const QString path = file(u"unreadable.db"_s);
+        const QString keep = file(u"unreadable-kept.db"_s);
+        const QByteArray mainData = "not a database";
+        const QByteArray walData = "the changes of the last hour";
+        for (const auto &[name, data] : { std::pair { path, mainData }, std::pair { path + u"-wal"_s, walData } }) {
+            QFile f(name);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(data), data.size());
+        }
+        QVERIFY(Qupil::TakeOver::keepDatabaseFiles(path, keep));
+        QCOMPARE(contents(keep), mainData);
+        QCOMPARE(contents(keep + u"-wal"_s), walData);
+        QVERIFY(!QFileInfo::exists(path));
+        QVERIFY(!QFileInfo::exists(path + u"-wal"_s));
+
+        // Only a WAL, no main file: the WAL is kept as well
+        const QString walOnly = file(u"wal-only.db"_s);
+        {
+            QFile f(walOnly + u"-wal"_s);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(walData), walData.size());
+        }
+        QVERIFY(Qupil::TakeOver::keepDatabaseFiles(walOnly, file(u"wal-only-kept.db"_s)));
+        QCOMPARE(contents(file(u"wal-only-kept.db"_s) + u"-wal"_s), walData);
+
+        // A file that cannot be moved (the target is taken by a folder): reported, nothing lost
+        const QString blocked = file(u"blocked.db"_s);
+        {
+            QFile f(blocked);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(mainData), mainData.size());
+        }
+        QVERIFY(QDir().mkpath(file(u"blocked-kept.db"_s)));
+        QVERIFY(!Qupil::TakeOver::keepDatabaseFiles(blocked, file(u"blocked-kept.db"_s)));
+        QCOMPARE(contents(blocked), mainData);
+
+        // The second file fails after the main file was moved: the main file comes back, so
+        // the database and its WAL are never split between two places
+        const QString split = file(u"split.db"_s);
+        for (const auto &[name, data] : { std::pair { split, mainData }, std::pair { split + u"-wal"_s, walData } }) {
+            QFile f(name);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(data), data.size());
+        }
+        QVERIFY(QDir().mkpath(file(u"split-kept.db-wal"_s)));
+        QVERIFY(!Qupil::TakeOver::keepDatabaseFiles(split, file(u"split-kept.db"_s)));
+        QCOMPARE(contents(split), mainData);
+        QCOMPARE(contents(split + u"-wal"_s), walData);
+        QVERIFY(!QFileInfo(file(u"split-kept.db"_s)).isFile());
+    }
+
+    void holdsDataDecidesBackups()
+    {
+        // S1: whether data is backed up before it is replaced is not "no students, lessons or
+        // events" (isEmpty): archive entries alone are data to keep
+        Database db;
+        QVERIFY(db.open(file(u"holds-data.db"_s)));
+        QVERIFY(db.isEmpty());
+        QVERIFY(!db.holdsData());   // a new, unused file
+        Store s(&db);
+        QVERIFY(!s.create(u"student_archive"_s, { { u"forename"_s, u"Ida"_s }, { u"content"_s, u"<p>Archiv</p>"_s } }).isEmpty());
+        QVERIFY(db.isEmpty());
+        QVERIFY(db.holdsData());
+    }
+
+    void swapIsAllOrNothing()
+    {
+        // S1: replacing the data moves it aside first; if the new data cannot be moved in or
+        // opened, the data from before comes back byte for byte, with its WAL
+        const QByteArray oldMain = "the data from before";
+        const QByteArray oldWal = "and its last changes";
+        const QByteArray newMain = "the new data";
+        const auto write = [](const QString &name, const QByteArray &data) {
+            QFile f(name);
+            return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
+        };
+        const QString live = file(u"swap/live.db"_s);
+        const QString replacement = file(u"swap/work/import.db"_s);
+        const QString held = file(u"swap/work/previous.db"_s);
+        QVERIFY(QDir().mkpath(file(u"swap/work"_s)));
+        const auto reset = [&] {
+            for (const QString &f : { live, replacement, held })
+                Qupil::TakeOver::removeDatabaseFiles(f);
+            return write(live, oldMain) && write(live + u"-wal"_s, oldWal) && write(replacement, newMain);
+        };
+        using Qupil::TakeOver::Swap;
+
+        // The new data does not open: everything as before, the new data back in its place
+        QVERIFY(reset());
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return false; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(live + u"-wal"_s), oldWal);
+        QCOMPARE(contents(replacement), newMain);
+        QVERIFY(!QFileInfo::exists(held));
+
+        // The new data is not there (cannot be moved in): everything as before
+        QVERIFY(reset());
+        QVERIFY(QFile::remove(replacement));
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(live + u"-wal"_s), oldWal);
+
+        // An empty new file that does not open: removed, the data from before back
+        QVERIFY(reset());
+        QCOMPARE(Qupil::TakeOver::swapInto(live, QString(), held, [&live, &write] { return write(live, "") && false; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+
+        // The data from before cannot even be moved aside: nothing happens
+        QVERIFY(reset());
+        QVERIFY(QDir().mkpath(held));   // the place is taken by a folder
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(replacement), newMain);
+        QVERIFY(QDir(held).removeRecursively());
+
+        // The new data does not open and cannot even go back to its place (taken meanwhile):
+        // it is put aside, never deleted, and the data from before comes back
+        QVERIFY(reset());
+        const QString aside = file(u"swap/not-applied.db"_s);
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [&replacement] { return QDir().mkpath(replacement) && false; }, aside),
+                 Swap::Restored);
+        QCOMPARE(contents(live), oldMain);
+        QCOMPARE(contents(live + u"-wal"_s), oldWal);
+        QCOMPARE(contents(aside), newMain);
+        QVERIFY(QDir(replacement).removeRecursively());
+        Qupil::TakeOver::removeDatabaseFiles(aside);
+
+        // It works: the new data in place, the data from before held for the caller
+        QVERIFY(reset());
+        QCOMPARE(Qupil::TakeOver::swapInto(live, replacement, held, [] { return true; }), Swap::Swapped);
+        QCOMPARE(contents(live), newMain);
+        QVERIFY(!QFileInfo::exists(live + u"-wal"_s));
+        QCOMPARE(contents(held), oldMain);
+        QCOMPARE(contents(held + u"-wal"_s), oldWal);
     }
 
     void emptyDatabaseFileWithSidecarsIsRejected()

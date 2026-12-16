@@ -201,6 +201,8 @@ public:
     Q_INVOKABLE void pickFile(const QString &purpose);
     //! Automatic daily backup into the backups folder, keeps the last 14
     Q_INVOKABLE bool autoBackupIfDue();
+    //! A checked safety backup before data is changed in place (archive upkeep, S2)
+    bool backupBeforeRewrite(const QString &reason) { return safetyBackup(reason); }
 
     //! Readable path for a picked URL (content:// URIs show their file name)
     Q_INVOKABLE QString displayPath(const QUrl &url) const;
@@ -286,6 +288,9 @@ private:
     bool startEmpty(bool awaitingSync);
 
     bool openDatabase(QString *error);
+    //! Files of data that is there but not open moved to backups/unreadable-…; false if
+    //! they cannot be moved (then nothing may replace or delete them)
+    bool keepFilesOfClosedData();
     int upgradeNotes();
     int upgradeArchives();
     bool safetyBackup(const QString &reason);

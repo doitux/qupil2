@@ -6,16 +6,63 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "Clock.h"
 #include "DataService.h"
 #include "Database.h"
+#include "NextcloudShares.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
 using namespace Qupil;
+
+//! A Nextcloud as far as ending a link goes: answers "METHOD path" with a set status
+//! (the longest matching path start wins) and notes every request. Invented data only.
+class FakeNextcloud : public QTcpServer
+{
+public:
+    QHash<QString, int> answers;   // "PROPFIND /nc/public.php/webdav/" -> 207
+    QStringList requests;          // "DELETE /nc/ocs/…/shares/7"
+
+    FakeNextcloud()
+    {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *socket = nextPendingConnection()) {
+                auto buffer = std::make_shared<QByteArray>();
+                connect(socket, &QTcpSocket::readyRead, socket, [this, socket, buffer] {
+                    *buffer += socket->readAll();
+                    const qsizetype end = buffer->indexOf("\r\n\r\n");
+                    if (end < 0)
+                        return;
+                    const QList<QByteArray> line = buffer->left(buffer->indexOf("\r\n")).split(' ');
+                    const QString request = QString::fromLatin1(line.value(0)) + u' '
+                                            + QUrl(QString::fromLatin1(line.value(1))).path();
+                    requests << request;
+                    int status = 404;
+                    qsizetype best = -1;
+                    for (auto it = answers.cbegin(); it != answers.cend(); ++it)
+                        if (request.startsWith(it.key()) && it.key().size() > best) {
+                            best = it.key().size();
+                            status = it.value();
+                        }
+                    const QByteArray body = request.startsWith(u"DELETE"_s)
+                        ? "{\"ocs\":{\"meta\":{\"statuscode\":" + QByteArray::number(status == 200 ? 200 : status) + "}}}"
+                        : QByteArray();
+                    socket->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Length: "
+                                  + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+    }
+    QString url(const QString &path) const { return u"http://127.0.0.1:%1%2"_s.arg(serverPort()).arg(path); }
+};
 
 class TestTasks : public QObject
 {
@@ -180,6 +227,127 @@ private slots:
         // Ended: no longer coupled
         QVERIFY(m_store->update(u"coupling"_s, m_data->coupling(m_student).value(u"id"_s).toString(), { { u"ended"_s, u"2026-11-20"_s } }));
         QVERIFY(!m_data->isCoupled(m_student));
+    }
+
+    void deleteNeedsEndedCoupling()
+    {
+        // S1/D-33: a coupled student is not deleted while the link to the booklet is active;
+        // nothing of the student is touched by the refused attempt
+        QVERIFY(m_data->saveTasks(m_membership, u"2026-11-17"_s, { task(u"Tonleiter"_s) }, false));
+        const QString coupling = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s },
+                                                                  { u"share_id"_s, u"17"_s } });
+        QVERIFY(!coupling.isEmpty());
+        QVERIFY(!m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"membership"_s, m_membership).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_data->tasks(m_membership).size(), 1);
+        // Ended without the Nextcloud: the share may still be there, so still not deleted
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"ended"_s, u"2026-12-16"_s } }));
+        QVERIFY(!m_data->isCoupled(m_student));
+        QVERIFY(m_data->linkMayRemain(m_student));
+        QVERIFY(!m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        // Once the share is confirmed gone (its id cleared), deleting works
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"share_id"_s, QString() } }));
+        QVERIFY(!m_data->linkMayRemain(m_student));
+        QVERIFY(m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void allOpenLinksAreEndedTogether()
+    {
+        // A student coupled again after an ending without the Nextcloud has two links that may
+        // work: both are ended in one attempt, so deleting does not fail on the older one
+        const QString older = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-10-01"_s },
+                                                               { u"share_id"_s, u"11"_s }, { u"ended"_s, u"2026-10-20"_s } });
+        const QString active = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s },
+                                                                { u"share_id"_s, u"12"_s } });
+        const QString confirmed = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-09-01"_s },
+                                                                   { u"ended"_s, u"2026-09-10"_s } });
+        QStringList ids;
+        for (const QVariant &v : m_data->openLinks(m_student))
+            ids << v.toMap().value(u"id"_s).toString();
+        QCOMPARE(ids, (QStringList { active, older }));   // newest first; the confirmed one is done
+        QVERIFY(!confirmed.isEmpty());
+    }
+
+    void sameNextcloud()
+    {
+        // A share is removed only on the Nextcloud it was made on (a "not found" elsewhere
+        // must not count as removed)
+        using Qupil::NextcloudShares;
+        const QUrl account(u"https://cloud.example.org/nextcloud"_s);
+        QVERIFY(NextcloudShares::sameServer(u"https://cloud.example.org/nextcloud"_s, account));
+        QVERIFY(NextcloudShares::sameServer(u"https://Cloud.Example.org/nextcloud/"_s, account));
+        QVERIFY(NextcloudShares::sameServer(u"https://cloud.example.org:443/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"https://other.example.org/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"https://cloud.example.org"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"http://cloud.example.org/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"https://cloud.example.org:8443/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"kaputt"_s, account));
+    }
+
+    void endingConfirmedByTheLinkItself()
+    {
+        // D-33: a student is deleted only when the link no longer works. Removing with this
+        // account is tried on its own Nextcloud; whether it is gone, only the link says
+        // (a "not found" on removing may mean another account or another Nextcloud)
+        using State = NextcloudShares::LinkState;
+        FakeNextcloud nc;
+        QVERIFY(nc.isListening());
+        const QString shares = u"DELETE /nc/ocs/v2.php/apps/files_sharing/api/v1/shares/"_s;
+        NextcloudShares api(QUrl(nc.url(u"/nc"_s)), u"lehrer"_s, u"app-passwort"_s);
+
+        // Removed here: the link answers "gone" (new public WebDAV 404, older one 401)
+        nc.answers = { { shares + u"7"_s, 200 }, { u"PROPFIND /nc/public.php/dav/files/TOKSEVEN/"_s, 404 },
+                       { u"PROPFIND /nc/public.php/webdav/"_s, 401 } };
+        QCOMPARE(api.endLink(nc.url(u"/nc"_s), u"7"_s, u"TOKSEVEN"_s, u"pw"_s), State::Gone);
+        QVERIFY(nc.requests.contains(shares + u"7"_s));
+
+        // Another account on the same Nextcloud: removing says "not found", the link still
+        // works, so it is not gone
+        nc.requests.clear();
+        nc.answers = { { shares + u"8"_s, 404 }, { u"PROPFIND /nc/public.php/dav/files/TOKEIGHT/"_s, 207 } };
+        QCOMPARE(api.endLink(nc.url(u"/nc"_s), u"8"_s, u"TOKEIGHT"_s, u"pw"_s), State::Works);
+
+        // Another Nextcloud: nothing is removed there with this account; the link still works
+        nc.requests.clear();
+        nc.answers = { { u"PROPFIND /other/public.php/dav/files/TOKNINE/"_s, 207 } };
+        QCOMPARE(api.endLink(nc.url(u"/other"_s), u"9"_s, u"TOKNINE"_s, u"pw"_s), State::Works);
+        QVERIFY(std::none_of(nc.requests.cbegin(), nc.requests.cend(), [](const QString &r) { return r.startsWith(u"DELETE"_s); }));
+        // … and when it was ended there before, it counts as gone, still without removing here
+        nc.answers = { { u"PROPFIND /other/public.php/dav/files/TOKNINE/"_s, 404 }, { u"PROPFIND /other/public.php/webdav/"_s, 401 } };
+        QCOMPARE(api.endLink(nc.url(u"/other"_s), u"9"_s, u"TOKNINE"_s, u"pw"_s), State::Gone);
+
+        // A Nextcloud before 29: the older public WebDAV answers
+        nc.answers = { { u"PROPFIND /nc/public.php/dav/files/TOKOLD/"_s, 405 }, { u"PROPFIND /nc/public.php/webdav/"_s, 207 } };
+        QCOMPARE(NextcloudShares::publicLinkState(nc.url(u"/nc"_s), u"TOKOLD"_s, u"pw"_s), State::Works);
+
+        // Not reachable or a server error: unknown, never gone
+        nc.answers = { { u"PROPFIND /nc/public.php/dav/files/TOKDOWN/"_s, 503 } };
+        QCOMPARE(NextcloudShares::publicLinkState(nc.url(u"/nc"_s), u"TOKDOWN"_s, u"pw"_s), State::Unknown);
+        QCOMPARE(NextcloudShares::publicLinkState(u"http://127.0.0.1:1/nc"_s, u"TOK"_s, u"pw"_s), State::Unknown);
+        QCOMPARE(NextcloudShares::publicLinkState(QString(), u"TOK"_s, u"pw"_s), State::Unknown);
+    }
+
+    void endMembershipKeepsTasks()
+    {
+        // A membership added "by mistake" (younger than 30 days) is removed only when it has no
+        // content; a practice-book task is content, so it keeps the membership (no orphan)
+        const QString today = Qupil::Clock::today().toString(Qt::ISODate);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 2 }, { u"start_time"_s, u"16:00"_s },
+                                                             { u"end_time"_s, u"17:00"_s }, { u"active"_s, 1 } });
+        const QString withTask = m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, addStudent(u"Ben"_s) },
+                                                                    { u"start_date"_s, today } });
+        const QString empty = m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, addStudent(u"Ida"_s) },
+                                                                 { u"start_date"_s, today } });
+        QVERIFY(m_data->saveTasks(withTask, today, { task(u"Etüde"_s) }, false));
+        QVERIFY(m_data->deleteLesson(group));
+        QCOMPARE(m_store->get(u"membership"_s, withTask).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"membership"_s, withTask).value(u"end_date"_s).toString(), today);
+        QCOMPARE(m_data->tasks(withTask).size(), 1);
+        // Without any content it still goes, as before
+        QCOMPARE(m_store->get(u"membership"_s, empty).value(u"deleted"_s).toInt(), 1);
     }
 
     void questionsAndRead()

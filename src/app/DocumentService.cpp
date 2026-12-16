@@ -3,12 +3,16 @@
 #include "DocumentService.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDate>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
 #include <QJSEngine>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QPageLayout>
 #include <QPageSize>
@@ -111,6 +115,22 @@ QString table(const QStringList &headers, const QList<QStringList> &rows, bool e
         html += u"</tr>"_s;
     }
     return html + u"</table>"_s;
+}
+
+//! The student's last answer to a task ({practiced, works, done}), in words
+QString taskFeedback(const QString &json)
+{
+    const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
+    QStringList parts;
+    const int practiced = o.value(u"practiced"_s).toInt();
+    const int works = o.value(u"works"_s).toInt();
+    if (practiced >= 1 && practiced <= 3)
+        parts << qtTrId("task.feedback.practiced").arg(qtTrId((QByteArray("task.practiced.") + QByteArray::number(practiced)).constData()));
+    if (works >= 1 && works <= 3)
+        parts << qtTrId("task.feedback.works").arg(qtTrId((QByteArray("task.works.") + QByteArray::number(works)).constData()));
+    if (o.value(u"done"_s).toBool())
+        parts << qtTrId("task.feedback.done");
+    return parts.join(u", "_s);
 }
 
 QString pieceState(int state)
@@ -343,7 +363,15 @@ QUrl DocumentService::archiveEntry(const QString &entity, const QString &id)
                              ? qtTrId("archive.entry") + u' '
                                    + listName(entry.value(u"forename"_s).toString(), entry.value(u"surname"_s).toString())
                              : entry.value(u"title"_s).toString();
-    return writeAndOpen(archiveHtml(entity, id), name, entity == u"event_archive"_s);
+    // The PDF is the standard version: the internal part of the archive stays out (D-34);
+    // with marks that do not pair up, no PDF at all
+    bool marksOk = false;
+    const QString standard = ArchiveFormat::standardVersion(archiveHtml(entity, id), &marksOk);
+    if (!marksOk) {
+        emit failed(qtTrId("archive.pdf_marks"));
+        return {};
+    }
+    return writeAndOpen(standard, name, entity == u"event_archive"_s);
 }
 
 QString DocumentService::compactLegacyArchive(const QString &legacyHtml)
@@ -365,9 +393,41 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
     // so a view that shows it is not changed while it asks)
     const QString compact = compactLegacyArchive(html);
     QTimer::singleShot(0, this, [this, entity, id, stored, compact] {
-        m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(compact));
+        if (mayRewrite(entity, id, stored))
+            m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(compact));
     });
     return ArchiveFormat::withoutAuthor(compact);
+}
+
+bool DocumentService::mayRewrite(const QString &entity, const QString &id, const QString &stored)
+{
+    if (!m_rewriteGuard)
+        return true;
+    const auto hash = [](const QString &content) { return QCryptographicHash::hash(content.toUtf8(), QCryptographicHash::Sha256); };
+    // What was noted holds for the data it was noted for: other data starts afresh
+    const QString key = m_rewriteKey ? m_rewriteKey() : QString();
+    if (key != m_rewriteAskedFor) {
+        m_backedUp.clear();
+        m_backupRefused = false;
+        m_rewriteAskedFor = key;
+    }
+    const QString entry = entity + u'/' + id;
+    if (const auto it = m_backedUp.constFind(entry); it != m_backedUp.cend() && *it == hash(stored))
+        return true;   // in the backup, unchanged since
+    if (m_backupRefused)
+        return false;   // no failing backup again and again
+    if (!m_rewriteGuard()) {
+        m_backupRefused = true;
+        qWarning("Archive upkeep: no checked backup, the entries stay as they are until the next start");
+        return false;
+    }
+    // Right after the backup (nothing runs in between): what it holds
+    m_backedUp.clear();
+    for (const QString &table : { u"student_archive"_s, u"event_archive"_s })
+        for (const QVariant &v : m_data->rows(u"SELECT id, content FROM %1"_s.arg(table), {}))
+            m_backedUp.insert(table + u'/' + v.toMap().value(u"id"_s).toString(), hash(v.toMap().value(u"content"_s).toString()));
+    const auto it = m_backedUp.constFind(entry);
+    return it != m_backedUp.cend() && *it == hash(stored);
 }
 
 void DocumentService::setArchiveUpkeep(bool on)
@@ -396,15 +456,18 @@ void DocumentService::convertLegacyArchives()
     if (m_converter)
         return;   // running; it goes on with the list
     m_legacyArchives.clear();
+    // Each change only for an entry that is in a checked backup as it is (S2, mayRewrite)
     for (const QString &entity : { u"student_archive"_s, u"event_archive"_s }) {
         for (const QVariant &v : m_data->rows(u"SELECT id, content FROM %1 WHERE deleted = 0"_s.arg(entity), {})) {
             const QVariantMap row = v.toMap();
             const QString stored = row.value(u"content"_s).toString();
             const QString id = row.value(u"id"_s).toString();
-            if (ArchiveFormat::isLegacy(TextPack::unpack(stored)))
+            if (ArchiveFormat::isLegacy(TextPack::unpack(stored))) {
                 m_legacyArchives.append({ entity, id });
-            else if (!stored.isEmpty() && !TextPack::isPacked(stored))
-                m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(stored));
+            } else if (!stored.isEmpty() && !TextPack::isPacked(stored)) {
+                if (mayRewrite(entity, id, stored))
+                    m_data->m_store->rewrite(entity, id, u"content"_s, stored, TextPack::pack(stored));
+            }
         }
     }
     convertNext();
@@ -430,7 +493,9 @@ void DocumentService::convertNext()
             // In place, also in the change log: every device converts its own entries, so the
             // old layout does not stay in the log and nothing needs to be sent (only where
             // the entry is still the same)
-            if (!result->isEmpty() && m_data->m_store->rewrite(entity, id, u"content"_s, stored, *result))
+            // Asked when it is written: the data may have changed during the conversion
+            if (!result->isEmpty() && mayRewrite(entity, id, stored)
+                && m_data->m_store->rewrite(entity, id, u"content"_s, stored, *result))
                 ++m_converted;
             QTimer::singleShot(200, this, &DocumentService::convertNext);
         });
@@ -786,8 +851,98 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
                 body += u"<h3>"_s + esc(qtTrId("common.pieces") + u" – "_s + titles.at(i)) + u"</h3>"_s
                         + table({ qtTrId("common.title"), qtTrId("common.genre"), qtTrId("common.duration"),
                                   qtTrId("common.start"), qtTrId("common.end"), qtTrId("common.status") }, pieces);
+            // Practice-book tasks with their hints and the student's last answer (D-29)
+            QList<QStringList> tasks;
+            for (const QVariant &t : m_data->rows(u"SELECT * FROM task WHERE deleted = 0 AND membership_id = ? "
+                                                  u"ORDER BY CASE WHEN since <> '' THEN since ELSE date END, position"_s, { membership })) {
+                const QVariantMap task = t.toMap();
+                QString what = task.value(u"title"_s).toString();
+                const QString hints = task.value(u"hints"_s).toString().trimmed();
+                if (!hints.isEmpty())
+                    what += u'\n' + hints;
+                const QString since = task.value(u"since"_s).toString();
+                tasks << QStringList { m_data->formatDate(since.isEmpty() ? task.value(u"date"_s).toString() : since), what,
+                                       task.value(u"kind"_s).toInt() == 1 ? qtTrId("task.kind.todo") : qtTrId("task.kind.practice"),
+                                       m_data->formatDate(task.value(u"closed"_s).toString()),
+                                       taskFeedback(task.value(u"feedback"_s).toString()) };
+            }
+            if (!tasks.isEmpty())
+                body += u"<h3>"_s + esc(qtTrId("archive.doc.tasks") + u" – "_s + titles.at(i)) + u"</h3>"_s
+                        + table({ qtTrId("archive.doc.given"), qtTrId("task.title"), qtTrId("archive.doc.kind"),
+                                  qtTrId("archive.doc.finished"), qtTrId("archive.doc.feedback") }, tasks);
         }
     }
+    // Recitals and events the student took part in (through their pieces, group copies too)
+    QList<QStringList> events;
+    for (const QVariant &v : m_data->rows(
+             u"SELECT DISTINCT e.date, e.title, p.composer, p.title AS piece FROM event_item i "
+             u"JOIN event e ON e.id = i.event_id AND e.deleted = 0 "
+             u"JOIN piece p ON p.id = i.piece_id "
+             u"WHERE i.deleted = 0 AND (p.membership_id IN (SELECT id FROM membership WHERE student_id = ?) "
+             u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE group_key <> '' AND membership_id IN "
+             u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date"_s, { studentId, studentId })) {
+        const QVariantMap e = v.toMap();
+        const QString composer = e.value(u"composer"_s).toString();
+        events << QStringList { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"title"_s).toString(),
+                                (composer.isEmpty() ? QString() : composer + u": "_s) + e.value(u"piece"_s).toString() };
+    }
+    if (!events.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("archive.doc.events")) + u"</h2>"_s
+                + table({ qtTrId("common.date"), qtTrId("common.event"), qtTrId("common.piece") }, events);
+
+    // Music lent from the library
+    QList<QStringList> loans;
+    for (const QVariant &v : m_data->rows(u"SELECT * FROM library_item WHERE deleted = 0 AND lent_to = ? ORDER BY number"_s, { studentId })) {
+        const QVariantMap l = v.toMap();
+        const QString author = l.value(u"author"_s).toString();
+        loans << QStringList { (author.isEmpty() ? QString() : author + u": "_s) + l.value(u"title"_s).toString(),
+                               m_data->formatDate(l.value(u"lent_since"_s).toString()) };
+    }
+    if (!loans.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("archive.doc.loans")) + u"</h2>"_s
+                + table({ qtTrId("common.title"), qtTrId("archive.doc.lent_since") }, loans);
+
+    // Reminders for the student
+    QList<QStringList> reminders;
+    for (const QVariant &v : m_data->rows(u"SELECT text FROM reminder WHERE deleted = 0 AND mode = 2 AND student_id = ?"_s, { studentId }))
+        reminders << QStringList { v.toMap().value(u"text"_s).toString() };
+    if (!reminders.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("reminders.title")) + u"</h2>"_s + table({}, reminders);
+
+    // Internal part: kept in the archive, left out of the PDF (D-34, E8 of 16.12.2026)
+    QString internal;
+    QList<QStringList> plans;
+    for (const QVariant &v : m_data->rows(u"SELECT p.date, p.content FROM plan p JOIN membership m ON m.id = p.membership_id "
+                                          u"WHERE p.deleted = 0 AND m.student_id = ? ORDER BY p.date"_s, { studentId })) {
+        const QVariantMap plan = v.toMap();
+        plans << QStringList { esc(m_data->formatDate(plan.value(u"date"_s).toString())),
+                               m_data->noteHtml(plan.value(u"content"_s).toString()) };
+    }
+    if (!plans.isEmpty())
+        internal += u"<h3>"_s + esc(qtTrId("archive.doc.open_plans")) + u"</h3>"_s
+                    + table({ qtTrId("common.date"), qtTrId("plan.label") }, plans, false);
+    QList<QStringList> questions;
+    for (const QVariant &c : m_data->rows(u"SELECT questions FROM coupling WHERE deleted = 0 AND student_id = ? "
+                                          u"ORDER BY created, id"_s, { studentId })) {
+        const QJsonArray stored = QJsonDocument::fromJson(c.toMap().value(u"questions"_s).toString().toUtf8()).array();
+        for (const QJsonValue &q : stored) {
+            const QJsonObject o = q.toObject();
+            const QString text = o.value(u"text"_s).toString().trimmed();
+            if (text.isEmpty())
+                continue;
+            const double at = o.value(u"at"_s).toDouble();
+            questions << QStringList { at > 0 ? m_data->formatDate(QDateTime::fromMSecsSinceEpoch(qint64(at)).date().toString(Qt::ISODate))
+                                              : QString(),
+                                       text, o.value(u"read"_s).toBool() ? qtTrId("common.yes") : qtTrId("common.no") };
+        }
+    }
+    if (!questions.isEmpty())
+        internal += u"<h3>"_s + esc(qtTrId("booklet.questions")) + u"</h3>"_s
+                    + table({ qtTrId("common.date"), qtTrId("archive.doc.question"), qtTrId("archive.doc.read") }, questions);
+    if (!internal.isEmpty())
+        body += ArchiveFormat::internalPart(u"<h2>"_s + esc(qtTrId("archive.doc.internal")) + u"</h2><p>"_s
+                                            + esc(qtTrId("archive.doc.internal_hint")) + u"</p>"_s + internal);
+
     return page(qtTrId("archive.entry") + u": "_s + name, body);
 }
 
@@ -796,18 +951,48 @@ QString DocumentService::archiveStudent(const QString &studentId)
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     if (s.isEmpty())
         return {};
+    // A read that failed must not look like "nothing there": the archive would be incomplete
+    // and still read back exactly (S1). Then nothing is archived and nothing deleted.
+    const int failedBefore = m_data->m_failedReads;
+    const QString html = studentArchiveHtml(studentId);
+    if (m_data->m_failedReads != failedBefore) {
+        qWarning("Archive: a read failed, the student is not archived");
+        return {};
+    }
     const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
-                               { u"content"_s, TextPack::pack(studentArchiveHtml(studentId)) },
+                               { u"content"_s, TextPack::pack(html) },
                                { u"archived_on"_s, m_data->today() } };
-    // The archive entry has the student's id: archiving again replaces it (as in Qupil 1.x),
-    // also an entry that was deleted before
-    if (!m_data->m_store->get(u"student_archive"_s, studentId).isEmpty()) {
+    Qupil::Store *store = m_data->m_store;
+    // The archive entry has the student's id: archiving again updates it (as in Qupil 1.x),
+    // also an entry that was deleted before. The earlier content of an entry that is still
+    // there is kept first as an entry of its own, with its own date (S1); an entry the teacher
+    // deleted is replaced without a copy.
+    store->beginBatch();
+    bool ok = true;
+    const QVariantMap earlier = store->get(u"student_archive"_s, studentId);
+    if (!earlier.isEmpty()) {
+        // (unless it is exactly what is written now: then nothing would be lost)
+        if (earlier.value(u"deleted"_s).toInt() == 0 && !earlier.value(u"content"_s).toString().isEmpty()
+            && TextPack::unpack(earlier.value(u"content"_s).toString()) != html) {
+            const QString copy = store->create(u"student_archive"_s, {
+                { u"forename"_s, earlier.value(u"forename"_s) }, { u"surname"_s, earlier.value(u"surname"_s) },
+                { u"content"_s, earlier.value(u"content"_s) }, { u"archived_on"_s, earlier.value(u"archived_on"_s) } });
+            ok = !copy.isEmpty();
+        }
         QVariantMap again = fields;
         again.insert(u"deleted"_s, 0);
-        m_data->m_store->update(u"student_archive"_s, studentId, again);
-        return studentId;
+        ok = ok && store->update(u"student_archive"_s, studentId, again);
+    } else {
+        QVariantMap withId = fields;
+        withId.insert(u"id"_s, studentId);
+        ok = !store->create(u"student_archive"_s, withId).isEmpty();
     }
-    QVariantMap withId = fields;
-    withId.insert(u"id"_s, studentId);
-    return m_data->create(u"student_archive"_s, withId);
+    if (!store->endBatch(ok) || !ok)
+        return {};
+    // Read back what was stored: only an entry that can be unpacked to exactly what was
+    // written counts as archived (D-29, I-20: no deletion on an unconfirmed archive)
+    const QVariantMap stored = store->get(u"student_archive"_s, studentId);
+    if (stored.value(u"deleted"_s).toInt() != 0 || TextPack::unpack(stored.value(u"content"_s).toString()) != html)
+        return {};
+    return studentId;
 }

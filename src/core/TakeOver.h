@@ -44,6 +44,28 @@ bool copyFile(const QString &from, const QString &to, QString *error);
 //! Removes a database file with its WAL, shared memory and journal files
 void removeDatabaseFiles(const QString &path);
 
+/*!
+    Moves a database that cannot be opened to \a keepAs, together with its WAL, shared
+    memory and journal files (keepAs + "-wal" …): the data may be in the WAL alone, when
+    the main file is missing or empty. Returns false when a file that is there could not be
+    moved; then the files already moved are put back, so the set stays together at the old
+    place, and nothing must be deleted. Files that are not there are fine.
+*/
+bool keepDatabaseFiles(const QString &path, const QString &keepAs);
+
+/*!
+    Puts \a replacement (a database file; empty: a new, empty one) in the place of the data
+    at \a live, all or nothing (S1). The data there is first moved aside to \a holdAs with
+    its WAL (keepDatabaseFiles), then the replacement moved in and \a openLive called. When
+    a move or the opening fails, the replacement goes back to its place, or to \a asideAs if
+    that is not possible (a new empty file is removed), and the data from before comes back
+    to \a live. The caller removes \a holdAs after Swapped; after Held the data from before
+    is still there and must be kept.
+*/
+enum class Swap { Swapped, Restored, Held };
+Swap swapInto(const QString &live, const QString &replacement, const QString &holdAs,
+              const std::function<bool()> &openLive, const QString &asideAs = {});
+
 //! Local time for file names: yyyy-MM-dd-HHmmss
 QString timestamp();
 

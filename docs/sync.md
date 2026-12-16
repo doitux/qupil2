@@ -42,7 +42,8 @@ is one row with all its fields.
   sends everything above it. Applying the same changes twice changes nothing.
 
 Databases of earlier builds (schema 2: one log row and one text clock per field)
-are converted once when opened, after a copy in `backups/before-update-*.db`.
+are converted once when opened, after a checked copy in `backups/before-update-*.db`
+(`Database::verifiedBackupTo`; without it nothing is converted).
 Every write keeps its device and number, so devices that were in sync stay in
 sync; the fields of a record written within two seconds become one row. Sync
 files and Wi-Fi messages use format 2; files of format 1 in the Nextcloud folder
@@ -118,6 +119,13 @@ Every device says which Qupil it runs, so a device that holds changes back is vi
   `Database::resetDeviceId`), the old id goes to the settings key `device/remove` and the
   next Nextcloud sync deletes its device file (`FolderSync::setDevicesToRemove`, never the
   own id).
+
+**Data that is there but not open** (unreadable, or as after a crash an empty main file
+with the data in the WAL, or a failed reopen) is never replaced or deleted: before a
+take-over, a restore, replacing with the folder's data, a reset or starting empty its files
+go unchanged to `backups/unreadable-*` (`AppController::keepFilesOfClosedData`); if that
+fails, nothing happens. Open data is backed up when it holds anything
+(`Database::holdsData`), and replacing it is all or nothing (`TakeOver::swapInto`).
 
 **Reset on one device** (Settings › Daten und Backups): a backup first
 (`backups/before-reset-*.db`; nothing is deleted if it fails), then the data, the

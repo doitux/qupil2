@@ -2243,6 +2243,73 @@ E("archive.archived_on", en="Archived on %1", de="Archiviert am %1", fr="Archiv�
   c="%1 = date")
 E("archive.saved", en="Archive entry for %1 saved.", de="Archiveintrag für %1 gespeichert.",
   fr="Entrée d’archive enregistrée pour %1.", es="Entrada de archivo guardada para %1.", c="%1 = name")
+E("setup.error.keep_unreadable",
+  en="The earlier data could not be moved to the backups folder, so nothing was replaced.",
+  de="Die bisherigen Daten ließen sich nicht in den Ordner mit den Sicherungen verschieben; deshalb wurde nichts ersetzt.",
+  fr="Les données précédentes n’ont pas pu être déplacées dans le dossier des sauvegardes ; rien n’a donc été remplacé.",
+  es="No se pudieron mover los datos anteriores a la carpeta de copias de seguridad, por lo que no se ha reemplazado nada.",
+  c="Inserted into setup.error.failed as %1")
+E("archive.doc.tasks", en="Tasks", de="Aufgaben", fr="Devoirs", es="Tareas", c="Archive entry: heading of a lesson's practice-book tasks")
+E("archive.doc.given", en="Given", de="Vergeben am", fr="Donné le", es="Asignada el", c="Archive entry: column, date a task was given")
+E("archive.doc.kind", en="Kind", de="Art", fr="Type", es="Tipo", c="Archive entry: column, practise or to-do")
+E("archive.doc.finished", en="Finished", de="Erledigt am", fr="Terminé le", es="Terminada el", c="Archive entry: column, date a task was finished")
+E("archive.doc.feedback", en="Last answer", de="Letzte Rückmeldung", fr="Dernière réponse", es="Última respuesta", c="Archive entry: column, the student's last feedback")
+E("archive.doc.events", en="Recitals and events", de="Vorspiele und Veranstaltungen", fr="Auditions et événements", es="Audiciones y eventos")
+E("archive.doc.loans", en="Lent music", de="Leihnoten", fr="Partitions prêtées", es="Partituras prestadas")
+E("archive.doc.lent_since", en="Lent since", de="Verliehen seit", fr="Prêtée depuis", es="Prestada desde")
+E("archive.doc.open_plans", en="Open plans", de="Offene Planungen", fr="Préparations ouvertes", es="Planificaciones pendientes")
+E("archive.doc.question", en="Question", de="Frage", fr="Question", es="Pregunta")
+E("archive.doc.read", en="Read", de="Gelesen", fr="Lue", es="Leída", c="Archive entry: column, whether the teacher marked the question as read")
+E("archive.doc.internal", en="For the internal archive only", de="Nur für das interne Archiv", fr="Uniquement pour les archives internes", es="Solo para el archivo interno")
+E("archive.doc.internal_hint", en="This part is not in the PDF.", de="Dieser Teil steht nicht in der PDF.",
+  fr="Cette partie ne figure pas dans le PDF.", es="Esta parte no aparece en el PDF.")
+E("backup.safety_failed",
+  en="No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?",
+  de="Von den vorhandenen Daten ließ sich keine geprüfte Sicherung anlegen; deshalb wurde nichts ersetzt. Ist genug Speicherplatz frei?",
+  fr="Aucune sauvegarde vérifiée des données existantes n’a pu être créée ; rien n’a donc été remplacé. Reste-t-il assez d’espace libre ?",
+  es="No se pudo crear una copia de seguridad comprobada de los datos existentes, por lo que no se ha reemplazado nada. ¿Hay suficiente espacio libre?")
+E("app.already_running",
+  en="Qupil is already open (perhaps in another window, or an older copy). Please use that one; two at the same time could get in each other's way with the data.",
+  de="Qupil ist schon geöffnet (vielleicht in einem anderen Fenster oder als ältere Kopie). Bitte dort weiterarbeiten; zwei gleichzeitig könnten sich bei den Daten in die Quere kommen.",
+  fr="Qupil est déjà ouvert (peut-être dans une autre fenêtre ou une ancienne copie). Veuillez continuer dans celui-ci ; deux en même temps pourraient se gêner avec les données.",
+  es="Qupil ya está abierto (quizá en otra ventana o una copia antigua). Siga en ese; dos a la vez podrían estorbarse con los datos.")
+E("archive.failed", en="Archive entry not saved", de="Archiveintrag nicht gespeichert",
+  fr="Entrée d’archive non enregistrée", es="Entrada de archivo no guardada", c="Dialog title")
+E("archive.failed_detail", en="The archive entry could not be saved and checked. Nothing was deleted.",
+  de="Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.",
+  fr="L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.",
+  es="No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.")
+E("archive.pdf_marks",
+  en="The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.",
+  de="Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.",
+  fr="Le PDF n’a pas été créé : la partie interne de cette entrée d’archive n’est pas clairement marquée et pourrait se retrouver dans le PDF. L’entrée elle-même est inchangée.",
+  es="No se ha creado el PDF: la parte interna de esta entrada de archivo no está marcada con claridad y podría acabar en el PDF. La entrada en sí no ha cambiado.")
+E("student.delete_kept_link_works",
+  en="The student's link to Qupil Practice still works, and this device cannot remove it: it was made with a different Nextcloud or a different Nextcloud account. The student stays for now. Please try again on a device connected to the Nextcloud account the coupling was made with. An archive entry made before is kept.",
+  de="Der Link des Schülers zu Qupil Üben funktioniert noch, und dieses Gerät kann ihn nicht entfernen: Er wurde mit einer anderen Nextcloud oder einem anderen Nextcloud-Konto angelegt. Der Schüler bleibt vorerst erhalten. Bitte auf einem Gerät mit dem Nextcloud-Konto, mit dem gekoppelt wurde, noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="Le lien de l’élève vers Qupil Practice fonctionne encore, et cet appareil ne peut pas le supprimer : il a été créé avec un autre Nextcloud ou un autre compte Nextcloud. L’élève est conservé pour l’instant. Veuillez réessayer sur un appareil connecté au compte Nextcloud utilisé pour le couplage. Une entrée d’archive déjà créée est conservée.",
+  es="El enlace del alumno a Qupil Practice sigue funcionando y este dispositivo no puede eliminarlo: se creó con otro Nextcloud u otra cuenta de Nextcloud. El alumno se conserva por ahora. Vuelva a intentarlo en un dispositivo conectado a la cuenta de Nextcloud con la que se hizo el vínculo. Una entrada de archivo ya creada se conserva.")
+E("booklet.error.link_works",
+  en="The link still works: it was made with a different Nextcloud or a different Nextcloud account and can only be ended there.",
+  de="Der Link funktioniert noch: Er wurde mit einer anderen Nextcloud oder einem anderen Nextcloud-Konto angelegt und lässt sich nur dort beenden.",
+  fr="Le lien fonctionne encore : il a été créé avec un autre Nextcloud ou un autre compte Nextcloud et ne peut être arrêté que là-bas.",
+  es="El enlace sigue funcionando: se creó con otro Nextcloud u otra cuenta de Nextcloud y solo puede terminarse allí.")
+E("student.delete_kept", en="Student not deleted", de="Schüler nicht gelöscht",
+  fr="Élève non supprimé", es="Alumno no eliminado", c="Dialog title")
+E("student.delete_kept_no_cloud",
+  en="The student is coupled with Qupil Practice. This device has no connection to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. Please try again later or on another device. An archive entry made before is kept.",
+  de="Der Schüler ist mit Qupil Üben gekoppelt. Dieses Gerät hat keine Verbindung zur Nextcloud, deshalb lässt sich die Kopplung von hier aus nicht beenden, und der Schüler bleibt vorerst erhalten. Bitte später oder auf einem anderen Gerät noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="L’élève est couplé à Qupil Practice. Cet appareil n’a pas de connexion au Nextcloud ; le couplage ne peut donc pas être arrêté d’ici et l’élève est conservé pour l’instant. Veuillez réessayer plus tard ou sur un autre appareil. Une entrée d’archive déjà créée est conservée.",
+  es="El alumno está vinculado con Qupil Practice. Este dispositivo no tiene conexión con Nextcloud, así que el vínculo no se puede terminar desde aquí y el alumno se conserva por ahora. Vuelva a intentarlo más tarde o en otro dispositivo. Una entrada de archivo ya creada se conserva.")
+E("student.delete_kept_offline",
+  en="The connection to the Nextcloud did not work (no internet?), so the coupling with Qupil Practice could not be ended. The student stays for now; please try again later. An archive entry made before is kept.",
+  de="Die Verbindung zur Nextcloud hat nicht geklappt (kein Internet?), deshalb ließ sich die Kopplung mit Qupil Üben nicht beenden. Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="La connexion au Nextcloud n’a pas fonctionné (pas d’internet ?) ; le couplage avec Qupil Practice n’a donc pas pu être arrêté. L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.",
+  es="La conexión con Nextcloud no funcionó (¿sin internet?), así que no se pudo terminar el vínculo con Qupil Practice. El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.")
+E("student.delete_failed", en="Deleting did not work. The student's data is unchanged.",
+  de="Das Löschen hat nicht geklappt. Die Daten des Schülers sind unverändert.",
+  fr="La suppression n’a pas fonctionné. Les données de l’élève sont inchangées.",
+  es="No se pudo eliminar. Los datos del alumno no han cambiado.")
 E("archive.hint", en="Archive entries are read-only records: personal data, lessons, notes, pieces and activities "
      "at the time of archiving.",
   de="Archiveinträge sind feste Aufzeichnungen: persönliche Daten, Unterricht, Notizen, Werke und Aktivitäten zum "

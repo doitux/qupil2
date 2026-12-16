@@ -60,6 +60,34 @@ class TestNotes : public QObject
     Q_OBJECT
 
 private slots:
+    void archiveStandardVersion()
+    {
+        // D-34: the internal part of an archive entry stays out of the PDF; an unclosed mark
+        // leaves out everything after it rather than print internal content
+        const QString entry = u"<p>Notiz</p>"_s + ArchiveFormat::internalPart(u"<p>Planung</p>"_s) + u"<p>Werk</p>"_s
+                              + ArchiveFormat::internalPart(u"<p>Frage</p>"_s);
+        QCOMPARE(ArchiveFormat::standardVersion(entry), u"<p>Notiz</p><p>Werk</p>"_s);
+        QVERIFY(entry.contains(u"Planung"_s));   // the archive itself keeps everything
+        bool ok = false;
+        QCOMPARE(ArchiveFormat::standardVersion(entry, &ok), u"<p>Notiz</p><p>Werk</p>"_s);
+        QVERIFY(ok);
+        QCOMPARE(ArchiveFormat::standardVersion(u"<p>nichts Internes</p>"_s, &ok), u"<p>nichts Internes</p>"_s);
+        QVERIFY(ok);
+        // Marks that do not pair up: no standard version at all (no PDF), never a part of
+        // the internal content and never a silently shortened PDF
+        for (const QString &broken : { u"<p>a</p><!--qupil-internal--><p>b</p>"_s,
+                                       u"<p>a</p><p>privat</p><!--/qupil-internal--><p>b</p>"_s,
+                                       u"<!--qupil-internal--><p>x</p><!--qupil-internal--><p>y</p><!--/qupil-internal-->"_s,
+                                       u"<p>a</p>"_s + ArchiveFormat::internalPart(u"<p>i</p>"_s) + u"<!--/qupil-internal-->"_s }) {
+            ok = true;
+            QVERIFY(ArchiveFormat::standardVersion(broken, &ok).isEmpty());
+            QVERIFY2(!ok, qPrintable(broken));
+        }
+        // A mark inside the content of an internal part cannot end it early
+        const QString sneaky = ArchiveFormat::internalPart(u"<p>Frage</p><!--/qupil-internal--><p>geheim</p>"_s);
+        QCOMPARE(ArchiveFormat::standardVersion(u"<p>a</p>"_s + sneaky, &ok), u"<p>a</p>"_s);
+        QVERIFY(ok);
+    }
 
     // ---- Format buttons (TextFormatting): the state of a selection and toggling it
 

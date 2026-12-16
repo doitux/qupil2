@@ -3867,6 +3867,115 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <extracomment>%1 = name</extracomment>
         <translation>Archiveintrag für %1 gespeichert.</translation>
     </message>
+    <message id="setup.error.keep_unreadable">
+        <source>The earlier data could not be moved to the backups folder, so nothing was replaced.</source>
+        <extracomment>Inserted into setup.error.failed as %1</extracomment>
+        <translation>Die bisherigen Daten ließen sich nicht in den Ordner mit den Sicherungen verschieben; deshalb wurde nichts ersetzt.</translation>
+    </message>
+    <message id="archive.doc.tasks">
+        <source>Tasks</source>
+        <extracomment>Archive entry: heading of a lesson&apos;s practice-book tasks</extracomment>
+        <translation>Aufgaben</translation>
+    </message>
+    <message id="archive.doc.given">
+        <source>Given</source>
+        <extracomment>Archive entry: column, date a task was given</extracomment>
+        <translation>Vergeben am</translation>
+    </message>
+    <message id="archive.doc.kind">
+        <source>Kind</source>
+        <extracomment>Archive entry: column, practise or to-do</extracomment>
+        <translation>Art</translation>
+    </message>
+    <message id="archive.doc.finished">
+        <source>Finished</source>
+        <extracomment>Archive entry: column, date a task was finished</extracomment>
+        <translation>Erledigt am</translation>
+    </message>
+    <message id="archive.doc.feedback">
+        <source>Last answer</source>
+        <extracomment>Archive entry: column, the student&apos;s last feedback</extracomment>
+        <translation>Letzte Rückmeldung</translation>
+    </message>
+    <message id="archive.doc.events">
+        <source>Recitals and events</source>
+        <translation>Vorspiele und Veranstaltungen</translation>
+    </message>
+    <message id="archive.doc.loans">
+        <source>Lent music</source>
+        <translation>Leihnoten</translation>
+    </message>
+    <message id="archive.doc.lent_since">
+        <source>Lent since</source>
+        <translation>Verliehen seit</translation>
+    </message>
+    <message id="archive.doc.open_plans">
+        <source>Open plans</source>
+        <translation>Offene Planungen</translation>
+    </message>
+    <message id="archive.doc.question">
+        <source>Question</source>
+        <translation>Frage</translation>
+    </message>
+    <message id="archive.doc.read">
+        <source>Read</source>
+        <extracomment>Archive entry: column, whether the teacher marked the question as read</extracomment>
+        <translation>Gelesen</translation>
+    </message>
+    <message id="archive.doc.internal">
+        <source>For the internal archive only</source>
+        <translation>Nur für das interne Archiv</translation>
+    </message>
+    <message id="archive.doc.internal_hint">
+        <source>This part is not in the PDF.</source>
+        <translation>Dieser Teil steht nicht in der PDF.</translation>
+    </message>
+    <message id="backup.safety_failed">
+        <source>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</source>
+        <translation>Von den vorhandenen Daten ließ sich keine geprüfte Sicherung anlegen; deshalb wurde nichts ersetzt. Ist genug Speicherplatz frei?</translation>
+    </message>
+    <message id="app.already_running">
+        <source>Qupil is already open (perhaps in another window, or an older copy). Please use that one; two at the same time could get in each other&apos;s way with the data.</source>
+        <translation>Qupil ist schon geöffnet (vielleicht in einem anderen Fenster oder als ältere Kopie). Bitte dort weiterarbeiten; zwei gleichzeitig könnten sich bei den Daten in die Quere kommen.</translation>
+    </message>
+    <message id="archive.failed">
+        <source>Archive entry not saved</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Archiveintrag nicht gespeichert</translation>
+    </message>
+    <message id="archive.failed_detail">
+        <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
+        <translation>Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.</translation>
+    </message>
+    <message id="archive.pdf_marks">
+        <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
+        <translation>Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.</translation>
+    </message>
+    <message id="student.delete_kept_link_works">
+        <source>The student&apos;s link to Qupil Practice still works, and this device cannot remove it: it was made with a different Nextcloud or a different Nextcloud account. The student stays for now. Please try again on a device connected to the Nextcloud account the coupling was made with. An archive entry made before is kept.</source>
+        <translation>Der Link des Schülers zu Qupil Üben funktioniert noch, und dieses Gerät kann ihn nicht entfernen: Er wurde mit einer anderen Nextcloud oder einem anderen Nextcloud-Konto angelegt. Der Schüler bleibt vorerst erhalten. Bitte auf einem Gerät mit dem Nextcloud-Konto, mit dem gekoppelt wurde, noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+    </message>
+    <message id="booklet.error.link_works">
+        <source>The link still works: it was made with a different Nextcloud or a different Nextcloud account and can only be ended there.</source>
+        <translation>Der Link funktioniert noch: Er wurde mit einer anderen Nextcloud oder einem anderen Nextcloud-Konto angelegt und lässt sich nur dort beenden.</translation>
+    </message>
+    <message id="student.delete_kept">
+        <source>Student not deleted</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Schüler nicht gelöscht</translation>
+    </message>
+    <message id="student.delete_kept_no_cloud">
+        <source>The student is coupled with Qupil Practice. This device has no connection to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. Please try again later or on another device. An archive entry made before is kept.</source>
+        <translation>Der Schüler ist mit Qupil Üben gekoppelt. Dieses Gerät hat keine Verbindung zur Nextcloud, deshalb lässt sich die Kopplung von hier aus nicht beenden, und der Schüler bleibt vorerst erhalten. Bitte später oder auf einem anderen Gerät noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+    </message>
+    <message id="student.delete_kept_offline">
+        <source>The connection to the Nextcloud did not work (no internet?), so the coupling with Qupil Practice could not be ended. The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>Die Verbindung zur Nextcloud hat nicht geklappt (kein Internet?), deshalb ließ sich die Kopplung mit Qupil Üben nicht beenden. Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+    </message>
+    <message id="student.delete_failed">
+        <source>Deleting did not work. The student&apos;s data is unchanged.</source>
+        <translation>Das Löschen hat nicht geklappt. Die Daten des Schülers sind unverändert.</translation>
+    </message>
     <message id="archive.hint">
         <source>Archive entries are read-only records: personal data, lessons, notes, pieces and activities at the time of archiving.</source>
         <translation>Archiveinträge sind feste Aufzeichnungen: persönliche Daten, Unterricht, Notizen, Werke und Aktivitäten zum Zeitpunkt der Archivierung.</translation>
