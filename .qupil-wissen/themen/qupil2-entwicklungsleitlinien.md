@@ -292,6 +292,25 @@ Daten. Inhalt:
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.
 
+**Vor dem Review (Nutzerauftrag 16.12.2026):** Der ausführende Agent prüft
+jede Änderung an Daten-, Lösch- und Sicherungswegen gezielt gegen vier Fälle:
+andere Daten im selben Lauf (Wiederherstellen, Übernehmen, Testmodus), anderer
+Server oder anderes Konto, mehrere Einträge statt einem, Abbruch mittendrin.
+Eigene Befunde zu S1–S5 stuft er nie selbst auf „später“ herab; er legt sie
+dem Nutzer als Situation mit Varianten vor (§4.1).
+
+**Review-Runden mit festem Ende (Nutzerauftrag 16.12.2026):**
+
+1. Erste Runde: der ganze Stand, gern mehrere Reviewer.
+2. Reparaturen daraus sind neuer Code: eine kurze Runde nur auf diesen Commit,
+   ein Reviewer.
+3. Höchstens eine weitere Mini-Runde nur auf die Reparaturen der zweiten, nur
+   Freigabeblocker. „Später“ kommt auf die Liste im Prüfbericht und blockiert
+   nicht.
+4. Danach wird nach Reparatur mit Test gemergt, ohne weitere Runde. Ausnahme:
+   ein neuer Fehler beim Löschschutz oder Datenverlust; dann entscheidet der
+   Nutzer.
+
 ### 4.8 Was ohne Rückfrage behoben wird
 
 Eindeutige Fehler behebt der ausführende Agent selbst (vereinbart 06.11.2026):
