@@ -3866,6 +3866,32 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <extracomment>%1 = name</extracomment>
         <translation>Archive entry for %1 saved.</translation>
     </message>
+    <message id="archive.failed">
+        <source>Archive entry not saved</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Archive entry not saved</translation>
+    </message>
+    <message id="archive.failed_detail">
+        <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
+        <translation>The archive entry could not be saved and checked. Nothing was deleted.</translation>
+    </message>
+    <message id="student.delete_kept">
+        <source>Student not deleted</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Student not deleted</translation>
+    </message>
+    <message id="student.delete_kept_no_cloud">
+        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
+        <translation>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</translation>
+    </message>
+    <message id="student.delete_kept_offline">
+        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</translation>
+    </message>
+    <message id="student.delete_failed">
+        <source>Deleting did not work. The student&apos;s data is unchanged.</source>
+        <translation>Deleting did not work. The student&apos;s data is unchanged.</translation>
+    </message>
     <message id="archive.hint">
         <source>Archive entries are read-only records: personal data, lessons, notes, pieces and activities at the time of archiving.</source>
         <translation>Archive entries are read-only records: personal data, lessons, notes, pieces and activities at the time of archiving.</translation>

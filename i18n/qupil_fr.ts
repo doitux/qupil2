@@ -3866,6 +3866,32 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <extracomment>%1 = name</extracomment>
         <translation>Entrée d’archive enregistrée pour %1.</translation>
     </message>
+    <message id="archive.failed">
+        <source>Archive entry not saved</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Entrée d’archive non enregistrée</translation>
+    </message>
+    <message id="archive.failed_detail">
+        <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
+        <translation>L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.</translation>
+    </message>
+    <message id="student.delete_kept">
+        <source>Student not deleted</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Élève non supprimé</translation>
+    </message>
+    <message id="student.delete_kept_no_cloud">
+        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
+        <translation>L’élève est couplé à Qupil Practice. Sans Nextcloud, le lien ne peut pas être supprimé ; l’élève est donc conservé pour l’instant. Une entrée d’archive déjà créée est conservée.</translation>
+    </message>
+    <message id="student.delete_kept_offline">
+        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>Le lien avec Qupil Practice n’a pas pu être supprimé (pas de connexion ?). L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.</translation>
+    </message>
+    <message id="student.delete_failed">
+        <source>Deleting did not work. The student&apos;s data is unchanged.</source>
+        <translation>La suppression n’a pas fonctionné. Les données de l’élève sont inchangées.</translation>
+    </message>
     <message id="archive.hint">
         <source>Archive entries are read-only records: personal data, lessons, notes, pieces and activities at the time of archiving.</source>
         <translation>Les entrées d’archive sont des relevés figés : données personnelles, cours, notes, œuvres et activités au moment de l’archivage.</translation>

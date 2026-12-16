@@ -182,6 +182,43 @@ private slots:
         QVERIFY(!m_data->isCoupled(m_student));
     }
 
+    void deleteNeedsEndedCoupling()
+    {
+        // S1/D-33: a coupled student is not deleted while the link to the booklet is active;
+        // nothing of the student is touched by the refused attempt
+        QVERIFY(m_data->saveTasks(m_membership, u"2026-11-17"_s, { task(u"Tonleiter"_s) }, false));
+        const QString coupling = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s } });
+        QVERIFY(!coupling.isEmpty());
+        QVERIFY(!m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"membership"_s, m_membership).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_data->tasks(m_membership).size(), 1);
+        // Once the coupling has ended, deleting works
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"ended"_s, u"2026-12-16"_s } }));
+        QVERIFY(m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void endMembershipKeepsTasks()
+    {
+        // A membership added "by mistake" (younger than 30 days) is removed only when it has no
+        // content; a practice-book task is content, so it keeps the membership (no orphan)
+        const QString today = Qupil::Clock::today().toString(Qt::ISODate);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 2 }, { u"start_time"_s, u"16:00"_s },
+                                                             { u"end_time"_s, u"17:00"_s }, { u"active"_s, 1 } });
+        const QString withTask = m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, addStudent(u"Ben"_s) },
+                                                                    { u"start_date"_s, today } });
+        const QString empty = m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, addStudent(u"Ida"_s) },
+                                                                 { u"start_date"_s, today } });
+        QVERIFY(m_data->saveTasks(withTask, today, { task(u"Etüde"_s) }, false));
+        QVERIFY(m_data->deleteLesson(group));
+        QCOMPARE(m_store->get(u"membership"_s, withTask).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"membership"_s, withTask).value(u"end_date"_s).toString(), today);
+        QCOMPARE(m_data->tasks(withTask).size(), 1);
+        // Without any content it still goes, as before
+        QCOMPARE(m_store->get(u"membership"_s, empty).value(u"deleted"_s).toInt(), 1);
+    }
+
     void questionsAndRead()
     {
         // What the student asks: listed with its date, unread until marked; a read mark

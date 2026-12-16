@@ -3867,6 +3867,32 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <extracomment>%1 = name</extracomment>
         <translation>Archiveintrag für %1 gespeichert.</translation>
     </message>
+    <message id="archive.failed">
+        <source>Archive entry not saved</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Archiveintrag nicht gespeichert</translation>
+    </message>
+    <message id="archive.failed_detail">
+        <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
+        <translation>Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.</translation>
+    </message>
+    <message id="student.delete_kept">
+        <source>Student not deleted</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Schüler nicht gelöscht</translation>
+    </message>
+    <message id="student.delete_kept_no_cloud">
+        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
+        <translation>Der Schüler ist mit Qupil Üben gekoppelt. Ohne Nextcloud lässt sich die Verbindung nicht beenden, deshalb bleibt der Schüler vorerst erhalten. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+    </message>
+    <message id="student.delete_kept_offline">
+        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>Die Verbindung zu Qupil Üben ließ sich nicht beenden (keine Verbindung?). Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.</translation>
+    </message>
+    <message id="student.delete_failed">
+        <source>Deleting did not work. The student&apos;s data is unchanged.</source>
+        <translation>Das Löschen hat nicht geklappt. Die Daten des Schülers sind unverändert.</translation>
+    </message>
     <message id="archive.hint">
         <source>Archive entries are read-only records: personal data, lessons, notes, pieces and activities at the time of archiving.</source>
         <translation>Archiveinträge sind feste Aufzeichnungen: persönliche Daten, Unterricht, Notizen, Werke und Aktivitäten zum Zeitpunkt der Archivierung.</translation>

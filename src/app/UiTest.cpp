@@ -2177,6 +2177,52 @@ void UiTest::addCases()
                 << tap(u"^Speichern$"_s) << gone(u"edit:^Vorname$"_s)
                 << check(u"the student is there"_s, [this] { return m_data->students(u"Testmann"_s).size() == 1; });
     }
+    // Archive and delete (D-29, D-33, S1): the archive entry is written and checked first; a
+    // student coupled with Qupil Üben stays while the link cannot be ended (no Nextcloud in
+    // the test) and says so; once the coupling has ended, the student goes
+    {
+        Case &c = add(u"student-archive-delete"_s, u"archive and delete: checked archive; a coupled student stays while the link cannot go"_s);
+        c.steps << act(u"an invented student in a lesson of their own, coupled"_s, [this] {
+                       m_other = m_data->create(u"student"_s, { { u"forename"_s, u"Uta"_s }, { u"surname"_s, u"Löschtest"_s } });
+                       const QString lesson = m_data->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"irregular"_s, 1 }, { u"active"_s, 1 },
+                                                                            { u"auto_name"_s, 0 }, { u"name"_s, u"Löschtest"_s } });
+                       m_data->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, m_other },
+                                                         { u"start_date"_s, m_data->today() } });
+                       m_text = m_data->create(u"coupling"_s, {
+                           { u"student_id"_s, m_other }, { u"server"_s, u"https://cloud.example.org"_s },
+                           { u"folder"_s, u"Qupil Übeheft/uitest-delete"_s }, { u"share_id"_s, u"1"_s },
+                           { u"token"_s, u"UiTestDeleteToken"_s }, { u"password"_s, u"Qp-7UiTestPassword"_s },
+                           { u"key"_s, QString::fromLatin1(QByteArray(32, '\x06').toBase64()) },
+                           { u"created"_s, m_data->today() } });
+                   })
+                << openStudent(u"Uta Löschtest"_s)
+                << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
+                << tap(u"button:^Schüler archivieren und löschen$"_s)
+                << see(u"button:^OK$"_s)   // dialog titles have no accessible name; the dialog is found by its button
+                << snap(u"student-delete-kept"_s)
+                << check(u"archived and checked, but the student and the coupling stay"_s, [this] {
+                       return !m_data->get(u"student"_s, m_other).isEmpty() && m_data->isCoupled(m_other)
+                           && !m_data->get(u"student_archive"_s, m_other).value(u"content"_s).toString().isEmpty();
+                   })
+                << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
+                << act(u"the coupling ended (as another device would sync it)"_s,
+                       [this] { m_data->update(u"coupling"_s, m_text, { { u"ended"_s, m_data->today() } }); })
+                << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
+                << tap(u"button:^Schüler archivieren und löschen$"_s)
+                << check(u"deleted; one archive entry (archiving the same content again adds no copy)"_s, [this] {
+                       int entries = 0;
+                       for (const QVariant &v : m_data->studentArchive())
+                           if (v.toMap().value(u"name"_s).toString().contains(u"Löschtest"_s))
+                               ++entries;
+                       return m_data->get(u"student"_s, m_other).isEmpty() && entries == 1;   // get() leaves deleted records out
+                   })
+                << act(u"tidy up: archive entries and the coupling record"_s, [this] {
+                       for (const QVariant &v : m_data->studentArchive())
+                           if (v.toMap().value(u"name"_s).toString().contains(u"Löschtest"_s))
+                               m_data->remove(u"student_archive"_s, v.toMap().value(u"id"_s).toString());
+                       m_data->remove(u"coupling"_s, m_text);
+                   });
+    }
     // Events: open one and back
     {
         Case &c = add(u"event-open"_s, u"open an event and go back"_s);

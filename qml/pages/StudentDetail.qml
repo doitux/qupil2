@@ -706,8 +706,10 @@ Item {
             iconName: "archive"
             text: qsTrId("student.archive")
             onTriggered: {
-                Docs.archiveStudent(detail.studentId)
-                Nav.toast(qsTrId("archive.saved").arg(detail.student.name || ""))
+                if (Docs.archiveStudent(detail.studentId) === "")
+                    removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
+                else
+                    Nav.toast(qsTrId("archive.saved").arg(detail.student.name || ""))
             }
         }
         AppMenuSeparator {}
@@ -748,15 +750,63 @@ Item {
         text: qsTrId("student.delete.confirm").arg(detail.student.name || "")
         rejectText: qsTrId("common.cancel")
         acceptText: qsTrId("student.archive_delete")
-        onAccepted: {
-            const name = detail.student.name || ""
-            Docs.archiveStudent(detail.studentId)
-            // Practice book: the link goes too (the coupling record stays until it is gone)
-            if (detail.coupled)
-                Booklet.endCoupling(detail.studentId)
-            Data.deleteStudent(detail.studentId)
+        onAccepted: detail.removeStudent(true)
+    }
+
+    // Deleting a student, with or without archiving first (D-29, D-33, S1):
+    // 1. archive and read it back – if that fails, nothing is deleted;
+    // 2. a coupled student's link to the practice book must be gone first – if it cannot
+    //    go (no Nextcloud, offline), the student stays, with a message;
+    // 3. only then the student is deleted, and success is said only when it worked.
+    property var removal: null    // { id, name, archived } while waiting for the coupling
+    function removeStudent(withArchive) {
+        const id = detail.studentId
+        const name = detail.student.name || ""
+        if (withArchive && Docs.archiveStudent(id) === "") {
+            removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
+            return
+        }
+        if (Data.isCoupled(id)) {
+            if (!Booklet.available) {
+                removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_no_cloud"))
+                return
+            }
+            removal = { id: id, name: name, archived: withArchive }
+            Booklet.endCoupling(id)
+            return
+        }
+        finishRemoval(id, name, withArchive)
+    }
+    function finishRemoval(id, name, archived) {
+        if (!Data.deleteStudent(id)) {
+            removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_failed"))
+            return
+        }
+        if (archived)
             Nav.toast(qsTrId("archive.saved").arg(name))
-            detail.back()
+        detail.back()
+    }
+    Connections {
+        target: Booklet
+        function onEnded(studentId, error) {
+            const r = detail.removal
+            if (!r || r.id !== studentId)
+                return
+            detail.removal = null
+            if (error !== "")
+                removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_offline"))
+            else
+                detail.finishRemoval(r.id, r.name, r.archived)
+        }
+    }
+    AppDialog {
+        id: removalProblem
+        objectName: "removalProblem"
+        iconName: "archive"
+        function tell(heading, message) {
+            title = heading
+            text = message
+            open()
         }
     }
 
@@ -928,12 +978,7 @@ Item {
         text: qsTrId("student.delete.confirm").arg(detail.student.name || "")
         rejectText: qsTrId("common.cancel")
         acceptText: qsTrId("common.delete")
-        onAccepted: {
-            if (detail.coupled)
-                Booklet.endCoupling(detail.studentId)
-            Data.deleteStudent(detail.studentId)
-            detail.back()
-        }
+        onAccepted: detail.removeStudent(false)
     }
 
     // ================================================================ notes

@@ -796,18 +796,40 @@ QString DocumentService::archiveStudent(const QString &studentId)
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     if (s.isEmpty())
         return {};
+    const QString html = studentArchiveHtml(studentId);
     const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
-                               { u"content"_s, TextPack::pack(studentArchiveHtml(studentId)) },
+                               { u"content"_s, TextPack::pack(html) },
                                { u"archived_on"_s, m_data->today() } };
-    // The archive entry has the student's id: archiving again replaces it (as in Qupil 1.x),
-    // also an entry that was deleted before
-    if (!m_data->m_store->get(u"student_archive"_s, studentId).isEmpty()) {
+    Qupil::Store *store = m_data->m_store;
+    // The archive entry has the student's id: archiving again updates it (as in Qupil 1.x),
+    // also an entry that was deleted before. The earlier content is never lost: it is kept
+    // first as an entry of its own, with its own date (S1).
+    store->beginBatch();
+    bool ok = true;
+    const QVariantMap earlier = store->get(u"student_archive"_s, studentId);
+    if (!earlier.isEmpty()) {
+        // (unless it is exactly what is written now: then nothing would be lost)
+        if (earlier.value(u"deleted"_s).toInt() == 0 && !earlier.value(u"content"_s).toString().isEmpty()
+            && TextPack::unpack(earlier.value(u"content"_s).toString()) != html) {
+            const QString copy = store->create(u"student_archive"_s, {
+                { u"forename"_s, earlier.value(u"forename"_s) }, { u"surname"_s, earlier.value(u"surname"_s) },
+                { u"content"_s, earlier.value(u"content"_s) }, { u"archived_on"_s, earlier.value(u"archived_on"_s) } });
+            ok = !copy.isEmpty();
+        }
         QVariantMap again = fields;
         again.insert(u"deleted"_s, 0);
-        m_data->m_store->update(u"student_archive"_s, studentId, again);
-        return studentId;
+        ok = ok && store->update(u"student_archive"_s, studentId, again);
+    } else {
+        QVariantMap withId = fields;
+        withId.insert(u"id"_s, studentId);
+        ok = !store->create(u"student_archive"_s, withId).isEmpty();
     }
-    QVariantMap withId = fields;
-    withId.insert(u"id"_s, studentId);
-    return m_data->create(u"student_archive"_s, withId);
+    if (!store->endBatch(ok) || !ok)
+        return {};
+    // Read back what was stored: only an entry that can be unpacked to exactly what was
+    // written counts as archived (D-29, I-20: no deletion on an unconfirmed archive)
+    const QVariantMap stored = store->get(u"student_archive"_s, studentId);
+    if (stored.value(u"deleted"_s).toInt() != 0 || TextPack::unpack(stored.value(u"content"_s).toString()) != html)
+        return {};
+    return studentId;
 }

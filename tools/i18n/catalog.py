@@ -2243,6 +2243,28 @@ E("archive.archived_on", en="Archived on %1", de="Archiviert am %1", fr="Archiv�
   c="%1 = date")
 E("archive.saved", en="Archive entry for %1 saved.", de="Archiveintrag für %1 gespeichert.",
   fr="Entrée d’archive enregistrée pour %1.", es="Entrada de archivo guardada para %1.", c="%1 = name")
+E("archive.failed", en="Archive entry not saved", de="Archiveintrag nicht gespeichert",
+  fr="Entrée d’archive non enregistrée", es="Entrada de archivo no guardada", c="Dialog title")
+E("archive.failed_detail", en="The archive entry could not be saved and checked. Nothing was deleted.",
+  de="Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.",
+  fr="L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.",
+  es="No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.")
+E("student.delete_kept", en="Student not deleted", de="Schüler nicht gelöscht",
+  fr="Élève non supprimé", es="Alumno no eliminado", c="Dialog title")
+E("student.delete_kept_no_cloud",
+  en="The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.",
+  de="Der Schüler ist mit Qupil Üben gekoppelt. Ohne Nextcloud lässt sich die Verbindung nicht beenden, deshalb bleibt der Schüler vorerst erhalten. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="L’élève est couplé à Qupil Practice. Sans Nextcloud, le lien ne peut pas être supprimé ; l’élève est donc conservé pour l’instant. Une entrée d’archive déjà créée est conservée.",
+  es="El alumno está vinculado con Qupil Practice. Sin Nextcloud no se puede terminar el vínculo, así que el alumno se conserva por ahora. Una entrada de archivo ya creada se conserva.")
+E("student.delete_kept_offline",
+  en="The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.",
+  de="Die Verbindung zu Qupil Üben ließ sich nicht beenden (keine Verbindung?). Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="Le lien avec Qupil Practice n’a pas pu être supprimé (pas de connexion ?). L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.",
+  es="No se pudo terminar el vínculo con Qupil Practice (¿sin conexión?). El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.")
+E("student.delete_failed", en="Deleting did not work. The student's data is unchanged.",
+  de="Das Löschen hat nicht geklappt. Die Daten des Schülers sind unverändert.",
+  fr="La suppression n’a pas fonctionné. Les données de l’élève sont inchangées.",
+  es="No se pudo eliminar. Los datos del alumno no han cambiado.")
 E("archive.hint", en="Archive entries are read-only records: personal data, lessons, notes, pieces and activities "
      "at the time of archiving.",
   de="Archiveinträge sind feste Aufzeichnungen: persönliche Daten, Unterricht, Notizen, Werke und Aktivitäten zum "

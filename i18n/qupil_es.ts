@@ -3866,6 +3866,32 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <extracomment>%1 = name</extracomment>
         <translation>Entrada de archivo guardada para %1.</translation>
     </message>
+    <message id="archive.failed">
+        <source>Archive entry not saved</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Entrada de archivo no guardada</translation>
+    </message>
+    <message id="archive.failed_detail">
+        <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
+        <translation>No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.</translation>
+    </message>
+    <message id="student.delete_kept">
+        <source>Student not deleted</source>
+        <extracomment>Dialog title</extracomment>
+        <translation>Alumno no eliminado</translation>
+    </message>
+    <message id="student.delete_kept_no_cloud">
+        <source>The student is coupled with Qupil Practice. Without the Nextcloud the link cannot be ended, so the student stays for now. An archive entry made before is kept.</source>
+        <translation>El alumno está vinculado con Qupil Practice. Sin Nextcloud no se puede terminar el vínculo, así que el alumno se conserva por ahora. Una entrada de archivo ya creada se conserva.</translation>
+    </message>
+    <message id="student.delete_kept_offline">
+        <source>The link to Qupil Practice could not be ended (no connection?). The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>No se pudo terminar el vínculo con Qupil Practice (¿sin conexión?). El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.</translation>
+    </message>
+    <message id="student.delete_failed">
+        <source>Deleting did not work. The student&apos;s data is unchanged.</source>
+        <translation>No se pudo eliminar. Los datos del alumno no han cambiado.</translation>
+    </message>
     <message id="archive.hint">
         <source>Archive entries are read-only records: personal data, lessons, notes, pieces and activities at the time of archiving.</source>
         <translation>Las entradas de archivo son registros fijos: datos personales, clases, notas, obras y actividades en el momento de archivar.</translation>
