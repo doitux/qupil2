@@ -31,6 +31,7 @@
 #include "Crypto.h"
 #include "Csv.h"
 #include "Database.h"
+#include "InstanceLock.h"
 #include "Inventory.h"
 #include "FolderSync.h"
 #include "DemoData.h"
@@ -1051,6 +1052,22 @@ private slots:
         QVERIFY(!QFileInfo::exists(backups));
         const TakeOver::Outcome empty = TakeOver::run(file(u"takeover2/nothing-here"_s), work, backups);
         QVERIFY(!empty.ok);
+    }
+
+    void oneQupilPerDataFolder()
+    {
+        // A second Qupil on the same data folder does not start; once the first has ended, it can
+        const QString folder = file(u"lock-folder"_s);
+        auto first = std::make_unique<InstanceLock>();
+        QCOMPARE(first->acquire(folder), InstanceLock::Acquired);
+        InstanceLock second;
+        QCOMPARE(second.acquire(folder), InstanceLock::HeldByAnother);
+        first.reset();
+        InstanceLock third;
+        QCOMPARE(third.acquire(folder), InstanceLock::Acquired);
+        // Another folder is another Qupil (test mode and screenshots use their own)
+        InstanceLock elsewhere;
+        QCOMPARE(elsewhere.acquire(file(u"other-folder"_s)), InstanceLock::Acquired);
     }
 
     void verifiedBackup()

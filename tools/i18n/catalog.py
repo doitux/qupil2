@@ -2268,6 +2268,11 @@ E("backup.safety_failed",
   de="Von den vorhandenen Daten ließ sich keine geprüfte Sicherung anlegen; deshalb wurde nichts ersetzt. Ist genug Speicherplatz frei?",
   fr="Aucune sauvegarde vérifiée des données existantes n’a pu être créée ; rien n’a donc été remplacé. Reste-t-il assez d’espace libre ?",
   es="No se pudo crear una copia de seguridad comprobada de los datos existentes, por lo que no se ha reemplazado nada. ¿Hay suficiente espacio libre?")
+E("app.already_running",
+  en="Qupil is already open (perhaps in another window, or an older copy). Please use that one; two at the same time could get in each other's way with the data.",
+  de="Qupil ist schon geöffnet (vielleicht in einem anderen Fenster oder als ältere Kopie). Bitte dort weiterarbeiten; zwei gleichzeitig könnten sich bei den Daten in die Quere kommen.",
+  fr="Qupil est déjà ouvert (peut-être dans une autre fenêtre ou une ancienne copie). Veuillez continuer dans celui-ci ; deux en même temps pourraient se gêner avec les données.",
+  es="Qupil ya está abierto (quizá en otra ventana o una copia antigua). Siga en ese; dos a la vez podrían estorbarse con los datos.")
 E("archive.failed", en="Archive entry not saved", de="Archiveintrag nicht gespeichert",
   fr="Entrée d’archive non enregistrée", es="Entrada de archivo no guardada", c="Dialog title")
 E("archive.failed_detail", en="The archive entry could not be saved and checked. Nothing was deleted.",

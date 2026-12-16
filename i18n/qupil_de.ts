@@ -3934,6 +3934,10 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>No checked backup of the data that is there could be made, so nothing was replaced. Is there enough free space?</source>
         <translation>Von den vorhandenen Daten ließ sich keine geprüfte Sicherung anlegen; deshalb wurde nichts ersetzt. Ist genug Speicherplatz frei?</translation>
     </message>
+    <message id="app.already_running">
+        <source>Qupil is already open (perhaps in another window, or an older copy). Please use that one; two at the same time could get in each other&apos;s way with the data.</source>
+        <translation>Qupil ist schon geöffnet (vielleicht in einem anderen Fenster oder als ältere Kopie). Bitte dort weiterarbeiten; zwei gleichzeitig könnten sich bei den Daten in die Quere kommen.</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

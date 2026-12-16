@@ -33,6 +33,7 @@
 #include "DataService.h"
 #include "BookletService.h"
 #include "DocumentService.h"
+#include "InstanceLock.h"
 #include "LanguageManager.h"
 #include "LessonEndAlert.h"
 #include "Metronome.h"
@@ -252,6 +253,20 @@ int main(int argc, char *argv[])
     LanguageManager languages(nullptr);  // translators are installed before any UI exists
     if (args.isSet(langOption))
         languages.setLanguage(args.value(langOption));
+    // One Qupil per data folder: a second one would write into the same database at the same time
+    Qupil::InstanceLock instanceLock;
+    if (instanceLock.acquire(dataDir) == Qupil::InstanceLock::HeldByAnother) {
+        QQmlApplicationEngine notice;
+        notice.setInitialProperties({ { u"message"_s, qtTrId("app.already_running") }, { u"okText"_s, qtTrId("common.ok") } });
+        notice.loadData(QByteArrayLiteral(
+            "import QtQuick\nimport QtQuick.Controls\n"
+            "ApplicationWindow { id: w; visible: true; width: 440; height: 190; title: \"Qupil\"\n"
+            "  required property string message; required property string okText\n"
+            "  Column { anchors.centerIn: parent; width: parent.width - 48; spacing: 18\n"
+            "    Label { width: parent.width; wrapMode: Text.WordWrap; text: w.message; font.pixelSize: 15 }\n"
+            "    Button { text: w.okText; onClicked: Qt.quit() } } }\n"));
+        return notice.rootObjects().isEmpty() ? 1 : app.exec();
+    }
     QUPIL_BOOT("main: opening data");
     AppController controller(dataDir, nullptr);
     QUPIL_BOOT("main: data open, phase %d", int(controller.phase()));
