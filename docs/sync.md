@@ -86,6 +86,45 @@ Schema 7 added `reminder.lesson_id` the same way (`Schema::addedFields()`): a
 reminder of mode 3 belongs to one lesson and comes only there. Older builds keep
 the field in their log and do not show mode-3 reminders until they are updated.
 
+Schema 8 added the practice book: the entities `task` (one record per task of a
+coupled student) and `coupling` (the student's folder, link and key), both through
+`Schema::addedEntities()` like the plans (see `docs/student-app.md`). Schema 8 is the
+productive version (`Schema::Version`); `tools/dev/check-rules.py` fails a change that
+raises it before the release decided in the roadmap. The archive columns and
+`change_log.schema` in `Schema::v9Columns()` exist only on the guarded V9 test path.
+
+**Rule for every later schema:** add, never reinterpret. New data comes as a new
+entity or a new field with its version (`addedEntities` / `addedFields`), so older
+builds keep it in their log, pass it on and catch up after the update. The sync
+format stays at 2: a new format would lock older devices out ("newer version on
+another device").
+
+## Versions of the devices
+
+Every device says which Qupil it runs, so a device that holds changes back is visible
+(since 19.11.2026):
+
+* Nextcloud: the device file `devices/<id>.bin` holds `app` (e.g. "2.0.0 (0c34f48)"),
+  `schema`, `format` and `lastSync`. Wi-Fi: the encrypted greeting and every sync carry
+  `about` (app, schema). A device that says nothing is an older Qupil (schema −1).
+* `Store::heldBack()` counts received changes of an unknown entity or field (meta
+  `held_back` = "<schema>:<count>"; known fields of the same change are applied). After an
+  update `recountHeldBack()` counts again.
+* The sync page shows each device's Qupil, in orange "Älteres Qupil …" / "Neueres Qupil …";
+  a device that holds changes back shows a banner and a toast once per new count.
+* Devices without a sync for 30 days fold under "Nicht mehr aktiv" and can be removed
+  (`Sync.removeDevice`): the next sync deletes only their small device file; their
+  changes stay. When the own device id changes (restored backup, replaced data, reset:
+  `Database::resetDeviceId`), the old id goes to the settings key `device/remove` and the
+  next Nextcloud sync deletes its device file (`FolderSync::setDevicesToRemove`, never the
+  own id).
+
+**Reset on one device** (Settings › Daten und Backups): a backup first
+(`backups/before-reset-*.db`; nothing is deleted if it fails), then the data, the
+Nextcloud sign-in, the Wi-Fi pairings and identity and the drafts go; appearance,
+language and sounds stay. Other devices and the Nextcloud folder are not touched. The
+start screen offers to restore the backup.
+
 Archive entries (`student_archive`, `event_archive`) keep their `content`
 compressed (`qz1:` + base64 of zlib, see `TextPack`). Entries taken over from
 Qupil 1.x are converted to a compact layout in the background (`ArchiveFormat`).
@@ -174,4 +213,6 @@ Automatic sync: when a paired device appears, 15 seconds after a change, every
 The unit tests (`tests/tst_core.cpp`) cover merging, relaying, changes arriving
 before the record they belong to, the update of schema-2 databases and old sync
 files, the folder sync (in memory), pairing and sync over an in-memory
-connection, and the mDNS messages.
+connection, the mDNS messages, held-back changes (`countsHeldBack`), the versions in
+device files and Wi-Fi, and the removal of old device files. The UI test phase `reset`
+covers the reset and its restore.

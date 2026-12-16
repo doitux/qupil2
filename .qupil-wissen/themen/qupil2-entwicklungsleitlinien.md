@@ -183,6 +183,20 @@ Verbindlich für seine Pflege (Nutzerauftrag vom 16.12.2026):
 - **Jede Datei nennt oben ihren Status:** verbindlich, beschreibt gebautes
   Verhalten, oder Nachweis/Prüfbericht. Der Einstieg ist `README.md`.
 
+**Aufteilung zwischen `docs/` und `.qupil-wissen` (Nutzerentscheidung
+16.12.2026, Variante C):**
+
+- `docs/` (Englisch) ist die technische Referenz: wie der Code funktioniert –
+  Formate, Abläufe, Dateien, Tests. Es wird **im selben Commit** wie der Code
+  geändert, den es beschreibt.
+- `.qupil-wissen` (Deutsch) hält die Entscheidungen des Nutzers, die
+  verbindlichen Regeln, den Arbeitsplan und je Thema eine kurze, verständliche
+  Zusammenfassung des gebauten Verhaltens mit Verweis auf `docs/`. Technische
+  Einzelheiten werden dort nicht ein zweites Mal beschrieben.
+- Widersprechen sich beide, gilt für gebautes Verhalten der Code, für
+  Entscheidungen `.qupil-wissen`; die falsche Seite wird im selben Schritt
+  berichtigt.
+
 Bei Kontextkomprimierung oder neuem Agenten-/Chat-Kontext sind die verbindlichen
 Entwicklungsregeln, der aktuelle Branch, die fachlichen Entscheidungen, der
 letzte nachgewiesene Stand und die Freigabegrenzen erneut zu lesen.

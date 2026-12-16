@@ -6,11 +6,19 @@ Everything runs with invented sample data (the demo generator), never with real 
 
 | Test | What it checks |
 |---|---|
-| `core`, `notes`, `languagemanager` | unit tests of the data layer |
+| `core`, `notes`, `tasks`, `metronome`, `languagemanager` | unit tests of the data layer, the practice book's tasks and the metronome's timing |
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
+| `rules` | fixed project rules (`tools/dev/check-rules.py`): TextTouch on the teacher app's text fields, schema 8 and sync format 2 until their release, a warning when `src/core` changed without a test |
 
-Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`.
+Two more CI jobs: **Project rules** (the same check in seconds) and **Sanitizers (Linux)**
+(the data tests again with AddressSanitizer and UBSan). The student app has its own
+tests and workflow (`docs/student-app.md`).
+
+Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`. In a fresh
+Linux environment with Qt 6.4 packages, `tools/dev/check-all.sh` runs the rules, the build
+and the tests without the UI in one go (`tools/dev/README.md`); full UI runs need Qt 6.8,
+because Qt 6.4's software renderer crashes in some of them.
 
 ## The UI test (`--ui-test`)
 
@@ -25,7 +33,9 @@ The folder gets `results.md` / `results.json`, a screenshot at the end of every 
 (`case-*.png`) and, for a failed case, `fail-<case>.png` with `fail-<case>.txt` – the
 list of everything that was on the screen (role, position, name).
 
-**New feature → new case.** Add a case to `UiTest::addCases()` for every new flow:
+**New feature → new case.** Add a case to `UiTest::addCases()` for every new flow. Not
+needed: extra cases only to check single controls (every case makes each run longer);
+tap the icon itself in the existing case instead of the name beside it:
 
 ```cpp
 Case &c = add(u"piece-new"_s, u"add a piece for a student"_s);
@@ -93,6 +103,43 @@ has the input `nightly` (screenshot tour on Linux). The desktop run compares eve
 Each branch holds only the latest run (screenshots, screen dumps, a summary). Start with
 `gh workflow run <workflow> -R doitux/qupil2 --ref main`, read with
 `git fetch origin <branch>` and the branch's `summary.md` (desktop: `README.md`).
+
+### Details of the platform runs
+
+**Android emulator**
+- A test build (`-DQUPIL_ANDROID_TEST_ARGS=ON`) is the only one that takes start
+  arguments from the intent (`--es applicationArguments '…'`); normal builds ignore them,
+  so other apps cannot start Qupil that way. `--load-demo` loads the sample data.
+- Graphics: the ATD image `aosp_atd` API 33 draws cleanly. With google_apis API 34,
+  `swiftshader_indirect` painted stripes and `swangle_indirect` hung before the first
+  frame (Qt's shader disk cache reads compiled programs back over the GL pipe to the
+  host). The test build switches the cache off (`QT_DISABLE_SHADER_DISK_CACHE`,
+  `QSG_RHI_DISABLE_DISK_CACHE`); software rendering is unstable with Qt on Android. A
+  start without a first frame after 25 s is recorded with memory and stacks and ended.
+  Error dialogs are off (`hide_error_dialogs`); after installing, the run waits 40 s.
+- Qt reports its controls to Android (uiautomator dump, `android-ui.py` finds them by
+  name), but not the text in fields. Typing waits for the on-screen keyboard and checks
+  the field. `--ui-test-phase only:a,b,c` runs a part.
+- "Don't keep activities" cannot be switched on in the emulator; "Android ends Qupil"
+  covers it, because Qt ends the whole process when the window closes.
+- The note draft is kept with `App.keepDraft` (QSettings + sync) at once: Qt's `Settings`
+  writes only after 500 ms, and Android may end Qupil in the background before.
+- Never call `QAccessible::setActive(true)`: on Android the start hangs.
+- The `aosp_atd` image has no on-screen keyboard; a test that needs one uses
+  `target: default`.
+
+**iOS simulator**
+- Qt's iOS libraries hold the simulator only as x86_64: built with `ARCHS=x86_64`, it
+  runs under Rosetta and starts slowly.
+- Arguments through `xcrun simctl launch … de.qupil.app --ui-test …`; results in the app
+  container (`simctl get_app_container … data`).
+- idb: `idb ui describe-all`, `idb ui tap`, `idb ui text`; evaluated by
+  `.github/scripts/ios-ui.py`. idb cannot double tap and does not see Safari's page or
+  its alerts; those are found in screenshots. A check that cannot look must fail.
+- All tests share the simulator's clipboard: a tap on the build badge copies
+  "Qupil 2.0.0 (…)", which can show up when another test pastes.
+- Only one iOS run at a time: a new run cancels the running one. Without a free Mac,
+  GitHub cancels a run after about 20 minutes of waiting; that is no failed test.
 
 ## Fixes
 

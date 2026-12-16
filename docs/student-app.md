@@ -28,7 +28,7 @@ No server of Qupil's own and no account. Everything goes through the teacher's
 Nextcloud, end-to-end encrypted:
 
 1. For a coupled student the teacher's Qupil keeps a folder in its Nextcloud
-   (`Qupil/Übeheft/<random>`), shared by a **public link with a password**. The link
+   (`Qupil Übeheft/<random>`, next to the sync folder `Qupil`), shared by a **public link with a password**. The link
    may read and add files, nothing else (permissions 5; read only where the admin
    forbids uploads by link – then no feedback comes back).
 2. The teacher shows a **QR code** (or sends the link). It holds the Nextcloud address,
@@ -228,7 +228,8 @@ round: lime tile, plum figures).
   QR code, link to send (desktop: copied to the clipboard, and said so), switches,
   all questions with their dates, ending (link and folder go).
 - **Questions**: unread ones stand on the card of the newest lesson on the student's
-  page, with their date; "Gelesen" marks them as read (`read` in the coupling's
+  page, with their date; the tick at the end of a question marks that one question as
+  read (`Data.markQuestionsRead(student, question)`, `read` in the coupling's
   `questions`; kept when the answers are fetched again). The pop-up at the start of the
   lesson shows unread ones of the last two weeks.
 - **Booklets**: written after each sync and shortly after changes; answers collected
@@ -238,6 +239,34 @@ round: lime tile, plum figures).
   blocks become tasks; a block with the lock goes into the private note instead; "Edit
   before saving" opens the tasks editor with the new tasks (saved only there).
 - **Homework as a message** (any student): a note through the system's share menu.
+
+## Locally, translations, the web page
+
+- `tools/dev/student-test.sh` builds the student app and runs `tst_booklet`,
+  `tst_teacherside` and `tst_studentapp` (about two minutes); one case:
+  `tools/dev/student-test.sh uiKeepsClearOfTheSystemBars`.
+- The teacher's side is covered by Qupil's UI test (cases `booklet-*`, `tasks-*`,
+  `plan-tasks*`) and `tst_tasks`.
+- Texts: `student/i18n/strings.py` is the app's own catalog (not `tools/i18n`); regenerate
+  with `python3 -I student/i18n/strings.py`.
+- `student/web/` (the page `qupil.de/u`, `assetlinks.json`, the association file) is not
+  deployed by CI: changed files go to qupil.de by hand (FTP).
+
+## Pitfalls
+
+- "This device has the booklet" goes by its own flag `said`, not by the feedback state; a
+  second fetch while the first upload runs does not send again (`sending`).
+- `assetlinks.json` on qupil.de matches the public test key of the APK; a differently
+  signed APK no longer opens links directly. Google Play needs its key's fingerprint added.
+- In Safari, "the address is invalid" after the button on `qupil.de/u` only means the app
+  is not installed.
+- The app reads the clipboard only when "Paste" is tapped.
+- Android build: Maven answers 429 now and then. Not a code fault; re-run only that job.
+- An upload's export writes no `DistributionSummary.plist`; the note about it is no error.
+- Build number = run number of `student.yml`; every push run uses one, only runs with
+  `upload` (the collect run) reach TestFlight. When a new shared folder goes into the
+  student's iOS app, add it to `STUDENT_FILES` in `.github/scripts/testflight-collect.py`.
+- iOS simulator and Android emulator details: `docs/testing.md`.
 
 ## Still to do
 
