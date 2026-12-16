@@ -230,4 +230,25 @@ QString withoutAuthor(const QString &html)
     return out;
 }
 
+namespace {
+const QString kInternalStart = QStringLiteral("<!--qupil-internal-->");
+const QString kInternalEnd = QStringLiteral("<!--/qupil-internal-->");
+}
+
+QString internalPart(const QString &html)
+{
+    return kInternalStart + html + kInternalEnd;
+}
+
+QString standardVersion(const QString &html)
+{
+    QString out = html;
+    for (qsizetype start = out.indexOf(kInternalStart); start >= 0; start = out.indexOf(kInternalStart, start)) {
+        const qsizetype end = out.indexOf(kInternalEnd, start);
+        // An unclosed mark: leave out everything after it rather than print internal content
+        out.remove(start, end < 0 ? out.size() - start : end + kInternalEnd.size() - start);
+    }
+    return out;
+}
+
 } // namespace ArchiveFormat

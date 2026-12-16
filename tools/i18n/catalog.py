@@ -2249,6 +2249,20 @@ E("setup.error.keep_unreadable",
   fr="Les données précédentes n’ont pas pu être déplacées dans le dossier des sauvegardes ; rien n’a donc été remplacé.",
   es="No se pudieron mover los datos anteriores a la carpeta de copias de seguridad, por lo que no se ha reemplazado nada.",
   c="Inserted into setup.error.failed as %1")
+E("archive.doc.tasks", en="Tasks", de="Aufgaben", fr="Devoirs", es="Tareas", c="Archive entry: heading of a lesson's practice-book tasks")
+E("archive.doc.given", en="Given", de="Vergeben am", fr="Donné le", es="Asignada el", c="Archive entry: column, date a task was given")
+E("archive.doc.kind", en="Kind", de="Art", fr="Type", es="Tipo", c="Archive entry: column, practise or to-do")
+E("archive.doc.finished", en="Finished", de="Erledigt am", fr="Terminé le", es="Terminada el", c="Archive entry: column, date a task was finished")
+E("archive.doc.feedback", en="Last answer", de="Letzte Rückmeldung", fr="Dernière réponse", es="Última respuesta", c="Archive entry: column, the student's last feedback")
+E("archive.doc.events", en="Recitals and events", de="Vorspiele und Veranstaltungen", fr="Auditions et événements", es="Audiciones y eventos")
+E("archive.doc.loans", en="Lent music", de="Leihnoten", fr="Partitions prêtées", es="Partituras prestadas")
+E("archive.doc.lent_since", en="Lent since", de="Verliehen seit", fr="Prêtée depuis", es="Prestada desde")
+E("archive.doc.open_plans", en="Open plans", de="Offene Planungen", fr="Préparations ouvertes", es="Planificaciones pendientes")
+E("archive.doc.question", en="Question", de="Frage", fr="Question", es="Pregunta")
+E("archive.doc.read", en="Read", de="Gelesen", fr="Lue", es="Leída", c="Archive entry: column, whether the teacher marked the question as read")
+E("archive.doc.internal", en="For the internal archive only", de="Nur für das interne Archiv", fr="Uniquement pour les archives internes", es="Solo para el archivo interno")
+E("archive.doc.internal_hint", en="This part is not in the PDF.", de="Dieser Teil steht nicht in der PDF.",
+  fr="Cette partie ne figure pas dans le PDF.", es="Esta parte no aparece en el PDF.")
 E("archive.failed", en="Archive entry not saved", de="Archiveintrag nicht gespeichert",
   fr="Entrée d’archive non enregistrée", es="Entrada de archivo no guardada", c="Dialog title")
 E("archive.failed_detail", en="The archive entry could not be saved and checked. Nothing was deleted.",

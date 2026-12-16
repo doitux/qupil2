@@ -60,6 +60,17 @@ class TestNotes : public QObject
     Q_OBJECT
 
 private slots:
+    void archiveStandardVersion()
+    {
+        // D-34: the internal part of an archive entry stays out of the PDF; an unclosed mark
+        // leaves out everything after it rather than print internal content
+        const QString entry = u"<p>Notiz</p>"_s + ArchiveFormat::internalPart(u"<p>Planung</p>"_s) + u"<p>Werk</p>"_s
+                              + ArchiveFormat::internalPart(u"<p>Frage</p>"_s);
+        QCOMPARE(ArchiveFormat::standardVersion(entry), u"<p>Notiz</p><p>Werk</p>"_s);
+        QVERIFY(entry.contains(u"Planung"_s));   // the archive itself keeps everything
+        QCOMPARE(ArchiveFormat::standardVersion(u"<p>a</p><!--qupil-internal--><p>b</p>"_s), u"<p>a</p>"_s);
+        QCOMPARE(ArchiveFormat::standardVersion(u"<p>nichts Internes</p>"_s), u"<p>nichts Internes</p>"_s);
+    }
 
     // ---- Format buttons (TextFormatting): the state of a selection and toggling it
 

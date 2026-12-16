@@ -3871,6 +3871,64 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <extracomment>Inserted into setup.error.failed as %1</extracomment>
         <translation>No se pudieron mover los datos anteriores a la carpeta de copias de seguridad, por lo que no se ha reemplazado nada.</translation>
     </message>
+    <message id="archive.doc.tasks">
+        <source>Tasks</source>
+        <extracomment>Archive entry: heading of a lesson&apos;s practice-book tasks</extracomment>
+        <translation>Tareas</translation>
+    </message>
+    <message id="archive.doc.given">
+        <source>Given</source>
+        <extracomment>Archive entry: column, date a task was given</extracomment>
+        <translation>Asignada el</translation>
+    </message>
+    <message id="archive.doc.kind">
+        <source>Kind</source>
+        <extracomment>Archive entry: column, practise or to-do</extracomment>
+        <translation>Tipo</translation>
+    </message>
+    <message id="archive.doc.finished">
+        <source>Finished</source>
+        <extracomment>Archive entry: column, date a task was finished</extracomment>
+        <translation>Terminada el</translation>
+    </message>
+    <message id="archive.doc.feedback">
+        <source>Last answer</source>
+        <extracomment>Archive entry: column, the student&apos;s last feedback</extracomment>
+        <translation>Última respuesta</translation>
+    </message>
+    <message id="archive.doc.events">
+        <source>Recitals and events</source>
+        <translation>Audiciones y eventos</translation>
+    </message>
+    <message id="archive.doc.loans">
+        <source>Lent music</source>
+        <translation>Partituras prestadas</translation>
+    </message>
+    <message id="archive.doc.lent_since">
+        <source>Lent since</source>
+        <translation>Prestada desde</translation>
+    </message>
+    <message id="archive.doc.open_plans">
+        <source>Open plans</source>
+        <translation>Planificaciones pendientes</translation>
+    </message>
+    <message id="archive.doc.question">
+        <source>Question</source>
+        <translation>Pregunta</translation>
+    </message>
+    <message id="archive.doc.read">
+        <source>Read</source>
+        <extracomment>Archive entry: column, whether the teacher marked the question as read</extracomment>
+        <translation>Leída</translation>
+    </message>
+    <message id="archive.doc.internal">
+        <source>For the internal archive only</source>
+        <translation>Solo para el archivo interno</translation>
+    </message>
+    <message id="archive.doc.internal_hint">
+        <source>This part is not in the PDF.</source>
+        <translation>Esta parte no aparece en el PDF.</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

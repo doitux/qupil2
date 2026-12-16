@@ -634,6 +634,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     target_include_directories(tst_archive PRIVATE src/app src/core)
     target_link_libraries(tst_archive PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     set_target_properties(tst_archive PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_dependencies(tst_archive qupil)   # the .qm files next to it: the archive texts in German
     add_test(NAME archive COMMAND tst_archive)
     set_tests_properties(archive PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 

@@ -9,6 +9,9 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QJSEngine>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QPageLayout>
 #include <QPageSize>
@@ -111,6 +114,22 @@ QString table(const QStringList &headers, const QList<QStringList> &rows, bool e
         html += u"</tr>"_s;
     }
     return html + u"</table>"_s;
+}
+
+//! The student's last answer to a task ({practiced, works, done}), in words
+QString taskFeedback(const QString &json)
+{
+    const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
+    QStringList parts;
+    const int practiced = o.value(u"practiced"_s).toInt();
+    const int works = o.value(u"works"_s).toInt();
+    if (practiced >= 1 && practiced <= 3)
+        parts << qtTrId("task.feedback.practiced").arg(qtTrId((QByteArray("task.practiced.") + QByteArray::number(practiced)).constData()));
+    if (works >= 1 && works <= 3)
+        parts << qtTrId("task.feedback.works").arg(qtTrId((QByteArray("task.works.") + QByteArray::number(works)).constData()));
+    if (o.value(u"done"_s).toBool())
+        parts << qtTrId("task.feedback.done");
+    return parts.join(u", "_s);
 }
 
 QString pieceState(int state)
@@ -343,7 +362,8 @@ QUrl DocumentService::archiveEntry(const QString &entity, const QString &id)
                              ? qtTrId("archive.entry") + u' '
                                    + listName(entry.value(u"forename"_s).toString(), entry.value(u"surname"_s).toString())
                              : entry.value(u"title"_s).toString();
-    return writeAndOpen(archiveHtml(entity, id), name, entity == u"event_archive"_s);
+    // The PDF is the standard version: the internal part of the archive stays out (D-34)
+    return writeAndOpen(ArchiveFormat::standardVersion(archiveHtml(entity, id)), name, entity == u"event_archive"_s);
 }
 
 QString DocumentService::compactLegacyArchive(const QString &legacyHtml)
@@ -786,8 +806,98 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
                 body += u"<h3>"_s + esc(qtTrId("common.pieces") + u" – "_s + titles.at(i)) + u"</h3>"_s
                         + table({ qtTrId("common.title"), qtTrId("common.genre"), qtTrId("common.duration"),
                                   qtTrId("common.start"), qtTrId("common.end"), qtTrId("common.status") }, pieces);
+            // Practice-book tasks with their hints and the student's last answer (D-29)
+            QList<QStringList> tasks;
+            for (const QVariant &t : m_data->rows(u"SELECT * FROM task WHERE deleted = 0 AND membership_id = ? "
+                                                  u"ORDER BY CASE WHEN since <> '' THEN since ELSE date END, position"_s, { membership })) {
+                const QVariantMap task = t.toMap();
+                QString what = task.value(u"title"_s).toString();
+                const QString hints = task.value(u"hints"_s).toString().trimmed();
+                if (!hints.isEmpty())
+                    what += u'\n' + hints;
+                const QString since = task.value(u"since"_s).toString();
+                tasks << QStringList { m_data->formatDate(since.isEmpty() ? task.value(u"date"_s).toString() : since), what,
+                                       task.value(u"kind"_s).toInt() == 1 ? qtTrId("task.kind.todo") : qtTrId("task.kind.practice"),
+                                       m_data->formatDate(task.value(u"closed"_s).toString()),
+                                       taskFeedback(task.value(u"feedback"_s).toString()) };
+            }
+            if (!tasks.isEmpty())
+                body += u"<h3>"_s + esc(qtTrId("archive.doc.tasks") + u" – "_s + titles.at(i)) + u"</h3>"_s
+                        + table({ qtTrId("archive.doc.given"), qtTrId("task.title"), qtTrId("archive.doc.kind"),
+                                  qtTrId("archive.doc.finished"), qtTrId("archive.doc.feedback") }, tasks);
         }
     }
+    // Recitals and events the student took part in (through their pieces, group copies too)
+    QList<QStringList> events;
+    for (const QVariant &v : m_data->rows(
+             u"SELECT DISTINCT e.date, e.title, p.composer, p.title AS piece FROM event_item i "
+             u"JOIN event e ON e.id = i.event_id AND e.deleted = 0 "
+             u"JOIN piece p ON p.id = i.piece_id "
+             u"WHERE i.deleted = 0 AND (p.membership_id IN (SELECT id FROM membership WHERE student_id = ?) "
+             u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE group_key <> '' AND membership_id IN "
+             u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date"_s, { studentId, studentId })) {
+        const QVariantMap e = v.toMap();
+        const QString composer = e.value(u"composer"_s).toString();
+        events << QStringList { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"title"_s).toString(),
+                                (composer.isEmpty() ? QString() : composer + u": "_s) + e.value(u"piece"_s).toString() };
+    }
+    if (!events.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("archive.doc.events")) + u"</h2>"_s
+                + table({ qtTrId("common.date"), qtTrId("common.event"), qtTrId("common.piece") }, events);
+
+    // Music lent from the library
+    QList<QStringList> loans;
+    for (const QVariant &v : m_data->rows(u"SELECT * FROM library_item WHERE deleted = 0 AND lent_to = ? ORDER BY number"_s, { studentId })) {
+        const QVariantMap l = v.toMap();
+        const QString author = l.value(u"author"_s).toString();
+        loans << QStringList { (author.isEmpty() ? QString() : author + u": "_s) + l.value(u"title"_s).toString(),
+                               m_data->formatDate(l.value(u"lent_since"_s).toString()) };
+    }
+    if (!loans.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("archive.doc.loans")) + u"</h2>"_s
+                + table({ qtTrId("common.title"), qtTrId("archive.doc.lent_since") }, loans);
+
+    // Reminders for the student
+    QList<QStringList> reminders;
+    for (const QVariant &v : m_data->rows(u"SELECT text FROM reminder WHERE deleted = 0 AND mode = 2 AND student_id = ?"_s, { studentId }))
+        reminders << QStringList { v.toMap().value(u"text"_s).toString() };
+    if (!reminders.isEmpty())
+        body += u"<h2>"_s + esc(qtTrId("reminders.title")) + u"</h2>"_s + table({}, reminders);
+
+    // Internal part: kept in the archive, left out of the PDF (D-34, E8 of 16.12.2026)
+    QString internal;
+    QList<QStringList> plans;
+    for (const QVariant &v : m_data->rows(u"SELECT p.date, p.content FROM plan p JOIN membership m ON m.id = p.membership_id "
+                                          u"WHERE p.deleted = 0 AND m.student_id = ? ORDER BY p.date"_s, { studentId })) {
+        const QVariantMap plan = v.toMap();
+        plans << QStringList { esc(m_data->formatDate(plan.value(u"date"_s).toString())),
+                               m_data->noteHtml(plan.value(u"content"_s).toString()) };
+    }
+    if (!plans.isEmpty())
+        internal += u"<h3>"_s + esc(qtTrId("archive.doc.open_plans")) + u"</h3>"_s
+                    + table({ qtTrId("common.date"), qtTrId("plan.label") }, plans, false);
+    QList<QStringList> questions;
+    for (const QVariant &c : m_data->rows(u"SELECT questions FROM coupling WHERE deleted = 0 AND student_id = ? "
+                                          u"ORDER BY created, id"_s, { studentId })) {
+        const QJsonArray stored = QJsonDocument::fromJson(c.toMap().value(u"questions"_s).toString().toUtf8()).array();
+        for (const QJsonValue &q : stored) {
+            const QJsonObject o = q.toObject();
+            const QString text = o.value(u"text"_s).toString().trimmed();
+            if (text.isEmpty())
+                continue;
+            const double at = o.value(u"at"_s).toDouble();
+            questions << QStringList { at > 0 ? m_data->formatDate(QDateTime::fromMSecsSinceEpoch(qint64(at)).date().toString(Qt::ISODate))
+                                              : QString(),
+                                       text, o.value(u"read"_s).toBool() ? qtTrId("common.yes") : qtTrId("common.no") };
+        }
+    }
+    if (!questions.isEmpty())
+        internal += u"<h3>"_s + esc(qtTrId("booklet.questions")) + u"</h3>"_s
+                    + table({ qtTrId("common.date"), qtTrId("archive.doc.question"), qtTrId("archive.doc.read") }, questions);
+    if (!internal.isEmpty())
+        body += ArchiveFormat::internalPart(u"<h2>"_s + esc(qtTrId("archive.doc.internal")) + u"</h2><p>"_s
+                                            + esc(qtTrId("archive.doc.internal_hint")) + u"</p>"_s + internal);
+
     return page(qtTrId("archive.entry") + u": "_s + name, body);
 }
 

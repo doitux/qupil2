@@ -31,4 +31,14 @@ QString compactBody(const QString &legacyHtml, QString *title = nullptr);
 */
 QString withoutAuthor(const QString &html);
 
+/*!
+    Marks a part of an entry as internal: it belongs to the teacher's archive and is
+    shown in Qupil, but stays out of the PDF that may be passed on (D-34). The marks are
+    HTML comments, so older versions simply show the part.
+*/
+QString internalPart(const QString &html);
+
+//! The entry without its internal parts: what the standard PDF prints (D-34)
+QString standardVersion(const QString &html);
+
 } // namespace ArchiveFormat

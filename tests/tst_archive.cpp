@@ -7,7 +7,9 @@
 #include <QGuiApplication>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTranslator>
 
+#include "ArchiveFormat.h"
 #include "Clock.h"
 #include "DataService.h"
 #include "Database.h"
@@ -117,6 +119,44 @@ private slots:
         QCOMPARE(m_store->get(u"student_archive"_s, m_student).value(u"deleted"_s).toInt(), 0);
     }
 
+    void archiveIsComplete()
+    {
+        // D-29: tasks with hints and answers, recitals, lent music, reminders; open plans and
+        // the student's questions in the internal part, which the PDF leaves out (D-34, E8)
+        QVERIFY(!m_store->create(u"task"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-10"_s },
+                                              { u"since"_s, u"2026-11-03"_s }, { u"title"_s, u"Bourrée Takt 17–24"_s },
+                                              { u"hints"_s, u"Metronom 60"_s }, { u"kind"_s, 0 },
+                                              { u"feedback"_s, u"{\"practiced\":3,\"works\":2}"_s } }).isEmpty());
+        const QString piece = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"title"_s, u"Menuett G-Dur"_s },
+                                                            { u"composer"_s, u"Petzold"_s }, { u"start_date"_s, u"2026-09-01"_s } });
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Wintervorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        QVERIFY(!m_store->create(u"event_item"_s, { { u"event_id"_s, event }, { u"piece_id"_s, piece } }).isEmpty());
+        QVERIFY(!m_store->create(u"library_item"_s, { { u"title"_s, u"Suzuki Band 2"_s }, { u"lent_to"_s, m_student },
+                                                      { u"lent_since"_s, u"2026-10-01"_s } }).isEmpty());
+        QVERIFY(!m_store->create(u"reminder"_s, { { u"text"_s, u"Anmeldung Wettbewerb"_s }, { u"mode"_s, 2 },
+                                                  { u"student_id"_s, m_student } }).isEmpty());
+        QVERIFY(!m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-22"_s },
+                                              { u"content"_s, u"Vibrato vorbereiten"_s } }).isEmpty());
+        QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s }, { u"ended"_s, u"2026-12-01"_s },
+                                                  { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000,\"read\":true}]"_s } }).isEmpty());
+
+        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
+        const QString html = m_docs->archiveHtml(u"student_archive"_s, m_student);
+        const QString practiced = qtTrId("task.feedback.practiced").arg(qtTrId("task.practiced.3")).toHtmlEscaped();
+        const QString works = qtTrId("task.feedback.works").arg(qtTrId("task.works.2")).toHtmlEscaped();
+        for (const QString &part : { u"Bourrée Takt 17–24"_s, u"Metronom 60"_s, practiced, works,
+                                     u"Wintervorspiel"_s, u"Menuett G-Dur"_s, u"Suzuki Band 2"_s, u"Anmeldung Wettbewerb"_s,
+                                     u"Vibrato vorbereiten"_s, u"Welcher Fingersatz?"_s, u"Tonleiter D-Dur"_s })
+            QVERIFY2(html.contains(part), qPrintable(part));
+
+        const QString pdf = ArchiveFormat::standardVersion(html);
+        for (const QString &kept : { u"Bourrée Takt 17–24"_s, practiced, u"Wintervorspiel"_s, u"Tonleiter D-Dur"_s,
+                                     u"Suzuki Band 2"_s })
+            QVERIFY2(pdf.contains(kept), qPrintable(kept));
+        for (const QString &internal : { u"Vibrato vorbereiten"_s, u"Welcher Fingersatz?"_s })
+            QVERIFY2(!pdf.contains(internal), qPrintable(internal));
+    }
+
     void unknownStudentIsNotArchived()
     {
         QVERIFY(m_docs->archiveStudent(u"no-such-student"_s).isEmpty());
@@ -127,6 +167,10 @@ private slots:
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
+    // The texts of the archive in German, as the teacher sees them (built next to the test)
+    QTranslator german;
+    if (german.load(QCoreApplication::applicationDirPath() + u"/qupil_de.qm"_s))
+        QCoreApplication::installTranslator(&german);
     TestArchive t;
     return QTest::qExec(&t, argc, argv);
 }
