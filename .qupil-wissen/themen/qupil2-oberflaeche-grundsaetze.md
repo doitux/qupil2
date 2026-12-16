@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Grundsätze für eine aufgeräumte Oberfläche
 
-# Qupil 2 – Grundsätze für eine aufgeräumte Oberfläche (Stand 20.11.2026)
+**Stand:** 20.11.2026  
+**Status:** Verbindlich für jede neue oder geänderte Anzeige (Grundsätze 1–11, Entscheidungen des Nutzers); die übrigen Abschnitte beschreiben gebautes Verhalten.
 
 Anlass (03.11.2026): Mit Planung, Geburtstagshinweisen und weiteren geplanten Funktionen droht das Layout zu „zerfasern“; schon die Mockups wirkten teils unübersichtlich. Kolleginnen und Kollegen sollen neue Funktionen nicht als „mehr Durcheinander“ erleben. Diese Grundsätze gelten für jede neue Funktion; Mockups zeigen vorher, wo sie hingehört. Die aufgeräumte Fassung ist die Präferenz („deutlich besser“), umgesetzt in Commit 0a2df04.
 

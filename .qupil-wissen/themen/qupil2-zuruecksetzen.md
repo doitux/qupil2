@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Zurücksetzen auf einem Gerät; Mac-App und iPad-App auf dem Mac
 
-# Qupil 2 – Zurücksetzen auf einem Gerät; Mac-App und iPad-App auf dem Mac (Stand 19.11.2026)
+**Stand:** 19.11.2026  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 ## Anlass
 - Ein Kollege hat ein neues MacBook versehentlich per WLAN mit seinem iPad gekoppelt (der Stundenplan kam vom iPad), wollte aber die Nextcloud nutzen. Danach konnte er in kein Textfeld tippen.
@@ -34,8 +35,4 @@
 - Test: UI-Test-Phase `--ui-test-phase reset` (Desktop über ui-test.cmake, Android und iOS über die Skripte). Geht über die Einstellungen, prüft Startbildschirm, Datenbankdatei, Einstellungen, Sync und WLAN, spielt das Backup zurück und vergleicht Schülerzahl und Geräte-ID. Grün auf Linux, Windows, macOS, Android, iPhone und iPad (19.11.); am Gerät noch nicht ausprobiert.
 - In whats-new.txt mit „bitte am Gerät prüfen“ eingetragen.
 - Hinweis zum UI-Test: Reine Texte (Text ohne Accessible.name), etwa Dialogtitel, sieht der Test nicht; er prüft Dialoge an ihren Knöpfen.
-- iOS-Testlauf 53 (iPad, „Selecting text by touch“) war einmal rot: Beim Einsetzen kam „Qupil 2.0.0 (…)“ aus der Zwischenablage mit (das kopiert ein Tipp auf die Build-Plakette; die Zwischenablage des Simulators teilen sich alle Tests). Der Wiederholungslauf war grün – wackelig, nicht vom Zurücksetzen.
-
-## CI-Störungen am 19.11.
-- Ubuntu-Paketserver (503) und Maven Central („Could not find kotlin-stdlib-jdk8:1.9.20“) waren zeitweise nicht erreichbar; Linux- und Android-Jobs scheiterten daran, nicht am Code. Neu starten genügt. Deshalb blieb die Android-APK auf der Nightly-Seite zunächst auf b925a61.
-- Die lokale Arbeitskopie hatte veraltete Fetch-Einträge für gelöschte Branches (`older-copy-hint` u. a.), `git fetch` brach ab. Jetzt `+refs/heads/*:refs/remotes/origin/*`.
+- Wackelig im iOS-Simulator: Alle Tests teilen sich dessen Zwischenablage; ein Tipp auf die Build-Plakette kopiert „Qupil 2.0.0 (…)“, das dann beim Einsetzen in einem anderen Test auftauchen kann.

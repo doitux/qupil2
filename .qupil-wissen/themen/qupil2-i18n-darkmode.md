@@ -1,12 +1,13 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Sprachen und Dark Mode
 
-# Qupil 2 – Sprachen und Dark Mode (Stand 15.10.2026)
+**Stand:** 15.10.2026  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 ## Sprachen
 - Englisch ist Quellsprache und Fallback (immer als Basis-Übersetzer geladen).
 - Deutsch = Wortlaut aus 1.4.1. Nur technisch bereinigt, dazu 27 Rechtschreibfehler und eine inhaltliche Korrektur (Stimmton „H“ → „B“, die Tondatei hat 466 Hz).
 - Französisch und Spanisch in der Sie-Form (vous / usted).
-- 515 Texte, ID-basiert (qsTrId / qtTrId). Die einzige Quelle ist tools/catalog.py; build.py erzeugt die TS-Dateien.
+- Texte ID-basiert (qsTrId / qtTrId; anfangs 515, inzwischen deutlich mehr). Die einzige Quelle ist der Katalog in `tools/i18n/` (Schüler-App: `student/i18n/strings.py`); daraus entstehen die TS-Dateien.
 - Spracheinstellung: „system“ (Standard) oder en/de/fr/es. Wird pro Gerät gespeichert, nicht synchronisiert, und wechselt live.
 - 32 Texte aus 1.4.1 wurden bewusst nicht übernommen (Tastenkürzel, SDL-Fehler, Konvertierung vor 1.0 usw.).
 

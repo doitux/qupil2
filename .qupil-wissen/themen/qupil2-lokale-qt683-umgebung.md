@@ -1,14 +1,7 @@
 # Qupil 2 – Lokale Build- und Testumgebung mit Qt 6.8.3
 
-Stand 03.12.2026. Hier ist die Umgebung festgehalten, mit der Lehrer- und
-Schüler-App lokal gebaut und alle vorhandenen automatisierten Tests
-ausgeführt wurden. Es gab dabei keine Quellcodeänderung.
-
-## Ausgangsstand
-
-- Branch `test/opencode`, HEAD `ea506c5` (25.11.2026), Arbeitsbaum sauber.
-- Geprüft am 03.12.2026 auf dem lokalen Linux-Rechner.
-- Keine Commits, Pushes oder GitHub-Workflows ausgelöst.
+**Stand:** 03.12.2026  
+**Status:** Anleitung für den lokalen Linux-Rechner des Nutzers mit Qt 6.8.3 (dieselbe Qt-Version wie CI und Geräte). Die Cloud-Umgebung der Agenten baut stattdessen mit Qt 6.4 über `tools/dev/qt64build.sh` bzw. `tools/dev/check-all.sh`.
 
 ## Voraussetzungen (tatsächlich geprüft)
 
@@ -88,20 +81,7 @@ ctest --test-dir "$HOME/Builds/qupil2-qt683/teacher" \
   --output-on-failure --timeout 1800
 ```
 
-Ergebnis vom 03.12.2026 – **8 von 8 bestanden**:
-
-| Test | Ergebnis | Dauer |
-|---|---|---|
-| `languagemanager` | bestanden | 0,07 s |
-| `core` | bestanden | 1,86 s |
-| `metronome` | bestanden | 1,72 s |
-| `notes` | bestanden | 0,06 s |
-| `tasks` | bestanden | 0,10 s |
-| `qml_smoke` | bestanden | 1,70 s |
-| `ui_test_phone` (390x844) | bestanden | 566,84 s |
-| `ui_test_wide` (1280x800) | bestanden | 570,26 s |
-
-Gesamtzeit: 1142,62 s. Die UI-Tests durchlaufen die Phasen `first`,
+Am 03.12.2026 bestanden alle Tests; die beiden Oberflächentests dauern je knapp 10 Minuten. Die UI-Tests durchlaufen die Phasen `first`,
 `restart` und `reset`; Ergebnisse, Screenshots und Fehlerlisten liegen unter
 `$BUILD_ROOT/teacher/ui-test/{phone,wide}/`.
 
@@ -114,19 +94,11 @@ ctest --test-dir "$HOME/Builds/qupil2-qt683/student" \
   --output-on-failure --timeout 600
 ```
 
-Ergebnis vom 03.12.2026 – **3 von 3 bestanden**:
-
-| Test | Ergebnis | Dauer |
-|---|---|---|
-| `tst_teacherside` | bestanden | 0,05 s |
-| `tst_booklet` | bestanden | 0,01 s |
-| `tst_studentapp` | bestanden | 39,71 s |
-
-Gesamtzeit: 39,77 s.
+Am 03.12.2026 bestanden alle drei Tests (zusammen etwa 40 s).
 
 Protokolle: `$BUILD_ROOT/logs/teacher-configure.log`,
 `teacher-build.log`, `teacher-ctest.log`, `student-configure.log`,
-`student-build.log`, `student-ctest.log`. Alle Läufe endeten mit Exit-Code 0.
+`student-build.log`, `student-ctest.log`. 
 
 ## Grenzen dieser Prüfung
 

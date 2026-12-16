@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil – Stundenplanung („Planung“)
 
-# Qupil – Stundenplanung (gebaut, Stand 21.11.2026)
+**Stand:** 21.11.2026, Bedienung am 16.12.2026 an das Menü „⋯“ angepasst  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code. Im Zielmodell „Aufgaben, Stunde, Verlauf“ geht die Planung in der Vorbereitung auf (Gesamtkonzept); bis zur Umstellung gilt das hier Beschriebene.
 
 Idee (02.11.2026): Beim Vorbereiten einer Stunde Notizen schon beim Schüler hinterlegen. Sie sind aber noch keine Unterrichtsnotiz (Dokumentation), sondern eine Planung. Nach der Stunde wird daraus unverändert oder bearbeitet die Notiz bzw. Hausaufgabe; nicht Drangekommenes bleibt Planung.
 
@@ -12,7 +13,7 @@ Ablauf der Abstimmung: Screenshots eines Entwurfs am 02.11. gezeigt, Fragen zu �
 - Eine Planung pro Stunde und Schüler; eine zweite für dieselbe Stunde wird an die vorhandene angehängt. Übrig gebliebene Punkte werden ebenso an eine Planung der nächsten Stunde angehängt.
 - Ein Knopf „Notiz daraus machen“ („Abhaken“ klang zu endgültig; „Abhaken“ und „Übernehmen“ überschnitten sich).
 - Eine übernommene oder geschobene Planung lässt sich jederzeit weiter ergänzen (Antippen oder „⋯ › Planung ändern“, oder erneut „Planung“).
-- Blöcke (02.11.): Notizen mit Blöcken als eine Zeile pro Block (Variante B, nicht gekürzter Text); „aus Notiz planen“ als dritter Knopf beim Wischen; dort zunächst nichts angehakt.
+- Blöcke (02.11.): Notizen mit Blöcken als eine Zeile pro Block (Variante B, nicht gekürzter Text); „aus Notiz planen“ (heute im Menü „⋯“ der Notiz); dort zunächst nichts angehakt.
 - Einzelne Zeilen (20.11.): In „Was war dran?“ und „Nächste Stunde planen“ lassen sich die Zeilen eines aufgeklappten Blocks einzeln anhaken. Die Unterpunkte erscheinen erst nach Tipp auf das Abzeichen „≡ +N“ (so bestätigt). Was von einem Block übrig bleibt, ist wieder ein ausklappbarer Block mit derselben Überschrift, auch wenn er allein übrig bleibt.
 - Unterrichtsansicht (21.11.): Neben „+ Notiz“ der Knopf „Planung“, bei Gruppen und Ensembles „Planung für alle“. Er öffnet den Planungs-Editor für alle Schüler des Unterrichts (wie „für alle“ im Editor). Eine gemeinsame Planung steht dann einmal oben als „Geplant für heute · für alle“ bzw. „Geplant für Di, 24.11. · für alle“ statt unter jedem Schüler.
 
@@ -28,7 +29,7 @@ Ablauf der Abstimmung: Screenshots eines Entwurfs am 02.11. gezeigt, Fragen zu �
   - Er öffnet „Was war dran?“: alle Punkte bzw. Blöcke sind angehakt, man nimmt weg, was nicht dran war. „Als Notiz speichern“ speichert sofort; „Vor dem Speichern noch bearbeiten“ öffnet den Notiz-Editor mit dem Angehakten (Hinweis „Aus der Planung …“).
   - Die Notiz bekommt das Datum der geplanten Stunde. Nicht Angehaktes bleibt als Planung für die nächste Stunde; bei einem Block mit einzeln abgehakten Zeilen gehen die angehakten Zeilen mit der Überschrift in die Notiz, die übrigen mit derselben Überschrift in die Planung.
   - Menü „⋯“: Planung ändern, Auf nächste Stunde schieben, Planung verwerfen (mit Rückfrage).
-- **Hausaufgabe:** Die fertige Notiz kann später über das Übeheft (claude/qupil-uebeheft-konzept.md) bzw. „Hausaufgaben teilen“ an den Schüler gehen. Planungen selbst sind nie für Schüler sichtbar.
+- **Hausaufgabe:** Die fertige Notiz kann später über das Übeheft (`qupil2-schueler-app.md`) bzw. „Hausaufgaben teilen“ an den Schüler gehen. Planungen selbst sind nie für Schüler sichtbar.
 - **Nicht in:** Archiveintrag, Notiz-PDFs, Notizzählung – nur echte Notizen. Schüler löschen oder Unterricht beenden (mit Entfernen) löscht die Planungen mit.
 
 ## Blöcke (gebaut in be93ce0, einzelne Zeilen 20.11.2026)
@@ -36,9 +37,9 @@ Anlass (02.11.): Manche Notizen sind „episch lang“ (ganzes Übeprogramm mit 
 - **Erkennung:** Eine Leerzeile trennt Blöcke, die erste Zeile ist die Überschrift (Doppelpunkt am Ende wird in der einzeiligen Anzeige weggelassen). Ohne Leerzeilen bleibt jede Zeile ein eigener Punkt, außer die erste Zeile ist als Ganzes fett und darunter folgen Zeilen: Das ist ein einzelner Block (seit 20.11., damit ein allein übrig gebliebener Teilblock ein Block bleibt; „**Etüde** Nr. 8“ oder eine fette Zeile mitten in der Liste bleiben Punkte). Ein einzeiliger Absatz zwischen Blöcken ist ein normaler Punkt. Kein neues Datenbankfeld.
 - **Anzeige (Notiz und Planung):** Ein Block = eine Zeile (fette Überschrift, Punkt) mit Abzeichen „≡ +4 ⌄“; Tipp klappt nur diesen Block auf. Lange Notizen ohne Blöcke bleiben gekürzt mit „Mehr anzeigen“ (seit 17de295).
 - **„Was war dran?“:** Ein Haken pro Block; das Abzeichen klappt den Block auf, ohne den Haken zu ändern. Aufgeklappt hat jede Zeile ein eigenes Häkchen. Sind nur manche Zeilen angehakt, zeigt der Haken des Blocks einen Strich; ein Tipp auf die Überschrift hakt den ganzen Block an bzw. ab. Hinweis: „Was angehakt ist, wird zur Notiz vom … Weiter geplant für die nächste Stunde (…): „Sonatine G-Dur, 1. Satz“ (1 von 2 Zeilen).“ Die Überschrift eines geteilten Blocks wird ganz fett geschrieben, damit beide Teile Blöcke bleiben.
-- **Aus einer Notiz planen:** Dritter Knopf (Klemmbrett) beim Wischen bzw. Rechtsklick auf einer Notiz → „Nächste Stunde planen“: Blöcke der Notiz, zunächst keiner angehakt; auch hier lassen sich Zeilen eines aufgeklappten Blocks einzeln anhaken (sie kommen mit der Überschrift in die Planung). Die angehakten kommen zur Planung der nächsten Stunde dazu („Neu in der Planung für …“) bzw. werden sie. Gruppen folgen „Für alle Schüler speichern“. Die Notiz bleibt unverändert.
+- **Aus einer Notiz planen:** Menü „⋯“ einer Notiz (auch Gedrückthalten, Rechtsklick) → „Nächste Stunde planen“: Blöcke der Notiz, zunächst keiner angehakt; auch hier lassen sich Zeilen eines aufgeklappten Blocks einzeln anhaken (sie kommen mit der Überschrift in die Planung). Die angehakten kommen zur Planung der nächsten Stunde dazu („Neu in der Planung für …“) bzw. werden sie. Gruppen folgen „Für alle Schüler speichern“. Die Notiz bleibt unverändert.
 - **Zusammenführen:** Planungen werden blockweise zusammengeführt (NoteFormat::joined); eine einfache Liste wird dabei zu einzelnen Punkten.
-- **Später Schüler-App:** Blöcke sind die Einheit für Rückmeldungen (z. B. „geübt“, „schwierig“, Frage). Dafür bräuchten Blöcke dann eine feste Kennung, damit eine Rückmeldung am richtigen Block hängt, auch wenn der Text geändert wird. Noch nicht gebaut.
+- **Schüler-App:** Die damals erwogene Rückmeldung je Block ist überholt. Rückmeldungen hängen im Zielmodell an Aufgaben (Gesamtkonzept, Roadmap `task_feedback`).
 
 ## Technik
 - Eigene Datensatzart `plan` (membership_id, group_key, date, content), Datenbankschema 5. Bewusst kein Feld „Art“ an der Notiz: Ältere Builds verwerfen unbekannte Felder bekannter Datensätze, Änderungen unbekannter Datensatzarten behalten sie dagegen im Protokoll und reichen sie weiter.

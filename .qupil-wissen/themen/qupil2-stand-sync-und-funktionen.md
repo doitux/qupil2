@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Sync und Funktionen (gebauter Stand)
 
-# Qupil 2 – Stand November 2026 (Sync und Funktionen, zuletzt 05.11.2026)
+**Stand:** 16.12.2026 (Grundlage 05.11.2026, Bedienung der Karten nach Commit `203f85b` vom 23.11. berichtigt)  
+**Status:** Beschreibt gebautes Verhalten. Bei Abweichungen gilt der Code. Aufgaben, Stunde und Verlauf: Gesamtkonzept und Roadmap. Aktuelles Datenbankschema: 8.
 
 Repo: github.com/doitux/qupil2. Die Nightly-Builds für Linux, Windows, macOS, Android und iOS sowie Screenshots und Beispiel-PDFs liegen auf der Release-Seite „nightly“.
 
@@ -36,7 +37,7 @@ Repo: github.com/doitux/qupil2. Die Nightly-Builds für Linux, Windows, macOS, A
 - **Kompakte Sync-Buchführung (Schema 3, Sync-Format 2, seit 9dd3c61):**
   - Ein neuer Datensatz ist eine Zeile im Änderungsprotokoll mit allen Feldern, eine Änderung mehrerer Felder ebenso.
   - Die Uhr ist eine Zahl (ms × 65536 + Zähler), Geräte haben lokale Nummern. Pro Datensatz gibt es eine Uhr, eigene Uhren nur für später geänderte Felder.
-  - Ältere Datenbanken werden beim Öffnen einmal umgestellt (vorher Kopie in backups/before-update-*.db) und verkleinert. Alle Änderungen behalten Gerät und Nummer, synchronisierte Geräte bleiben im Gleichstand.
+  - Ältere Datenbanken wurden beim Öffnen einmal umgestellt (vorher Kopie in backups/before-update-*.db) und verkleinert. Alle Änderungen behalten Gerät und Nummer, synchronisierte Geräte bleiben im Gleichstand.
   - Alte Sync-Dateien (Format 1) im Nextcloud-Ordner werden weiter gelesen. Alte und neue Versionen synchronisieren nicht mehr miteinander; die App sagt das („andere Qupil-Version“).
   - Testdatenbank mit 10 000 Notizen: 24,2 MB → 7,7 MB. Beispieldaten plus 3 000 Notizen: 8,1 MB → 1,5 MB.
 
@@ -72,7 +73,7 @@ Repo: github.com/doitux/qupil2. Die Nightly-Builds für Linux, Windows, macOS, A
 - **Blöcke in Notizen und Planungen (seit be93ce0, entschieden: Variante B):** Eine Leerzeile trennt Blöcke, die erste Zeile ist die Überschrift (Haltung, Technik, Mozart, Jazz, Bach …); ohne Leerzeilen bleibt jede Zeile ein Punkt.
   - Notiz oder Planung mit Blöcken: eine Zeile pro Block (fette Überschrift ohne Doppelpunkt, Abzeichen „≡ +4 ⌄“), ein Tipp öffnet nur diesen Block. Lange Notizen ohne Blöcke bleiben gekürzt mit „Mehr anzeigen“.
   - „Was war dran?“ hakt blockweise ab, das Abzeichen schaut in einen Block, ohne den Haken zu ändern. Nicht angehakte Blöcke bleiben mit allen Zeilen für die nächste Stunde geplant.
-  - Neuer Knopf beim Wischen auf einer Notiz (Klemmbrett, neben Bearbeiten und Löschen): „Nächste Stunde planen“ mit den Blöcken der Notiz, zunächst keiner angehakt; die angehakten kommen zur Planung der nächsten Stunde dazu, die Notiz bleibt unverändert. Gruppen wie bei Notizen („Für alle Schüler speichern“).
+  - Im Menü „⋯“ einer Notiz: „Nächste Stunde planen“ mit den Blöcken der Notiz, zunächst keiner angehakt; die angehakten kommen zur Planung der nächsten Stunde dazu, die Notiz bleibt unverändert. Gruppen wie bei Notizen („Für alle Schüler speichern“).
   - Planungen werden blockweise zusammengeführt; „Geplant für heute“ und die Unterrichtsansicht zeigen die Überschriften. Kein neues Datenbankfeld: ältere Builds zeigen einfach den Text. NoteFormat::blocks/joined, Test in tst_notes.
 - **Geburtstage bei der Stunde (seit 0a2df04, Grundsätze in qupil2-oberflaeche-grundsaetze.md):** „Heute Geburtstag“ oder „Hatte Geburtstag“ seit der letzten Stunde (Tag nach der letzten Notiz des Schülers, mindestens die letzte Woche, höchstens 8 Wochen – Ferien ohne Ferienkalender).
   - Beim Schüler ein limefarbenes Band mit neutralem Satz und Haken „Gratuliert“ (weg bis zum nächsten Geburtstag, auf allen Geräten); in der laufenden Stunde ein Band für alle Geburtstage der Stunde; in Listen eine kleine Torte (lime heute, Pflaume seit der letzten Stunde), bei Ensembles mit Anzahl.
@@ -120,10 +121,10 @@ Repo: github.com/doitux/qupil2. Die Nightly-Builds für Linux, Windows, macOS, A
   - Seitenleiste bleibt oben: Schüler und Unterricht gleiten bei schmalen Fenstern und iPad hochkant darunter herein, nicht darüber (seit 9c5359e).
   - Tagesspalte (iPad, Desktop): Der angetippte Unterricht wird in der Akzentfarbe markiert wie ein Schüler; die Trennlinie unter dem Unterricht unterbricht den Limettenrahmen der laufenden Stunde nicht mehr (seit efcff4c).
   - Tagesspalte: Eine Auswahl gehört sichtbar zur Kachel (seit ac3ff66): Kopf oben rund mit der Kachel und unten eckig, der letzte Schüler unten rund und oben eckig, Schüler dazwischen eckig; ebenso Hover und Drücken. CardRowHighlight.qml (eigene Eckenradien gibt es bei Rectangle erst ab Qt 6.7).
-  - Lange Notizen (z. B. ein ganzes Übeprogramm) zeigen beim Schüler nur die ersten 7 Zeilen, nach unten ausgeblendet, darunter „Mehr anzeigen ⌄“; aufgeklappt „Weniger anzeigen ⌃“. Gekürzt wird erst ab gut 10 Zeilen, damit nicht wegen ein, zwei Zeilen ein Knopf erscheint. Gleiches für lange Planungen; in der laufenden Stunde zeigt „Geplant für heute“ höchstens 4 Punkte und „+ N weitere Punkte“. Aufgeklappt bleibt aufgeklappt, auch wenn die Liste neu geladen wird (Sync); „Weniger anzeigen“ am Ende einer langen Notiz springt zu deren Anfang zurück. Der Tipp auf die Notiz macht wie bisher eine neue Notiz daraus (seit 17de295).
+  - Lange Notizen (z. B. ein ganzes Übeprogramm) zeigen beim Schüler nur die ersten 7 Zeilen, nach unten ausgeblendet, darunter „Mehr anzeigen ⌄“; aufgeklappt „Weniger anzeigen ⌃“. Gekürzt wird erst ab gut 10 Zeilen, damit nicht wegen ein, zwei Zeilen ein Knopf erscheint. Gleiches für lange Planungen; in der laufenden Stunde zeigt „Geplant für heute“ höchstens 4 Punkte und „+ N weitere Punkte“. Aufgeklappt bleibt aufgeklappt, auch wenn die Liste neu geladen wird (Sync); „Weniger anzeigen“ am Ende einer langen Notiz springt zu deren Anfang zurück. Ein Tipp auf eine Notiz klappt nur auf (Zeilen eines Blocks, Hinweise einer Aufgabe). Alle Aktionen stehen im Menü „⋯“ jeder Karte (auch Gedrückthalten, Rechtsklick): Neue Notiz daraus (heute), Nächste Stunde planen, Bearbeiten, Als Nachricht teilen, Löschen (seit `203f85b`, 23.11.2026; vorher machte ein Tipp eine neue Notiz daraus).
   - Erinnerungen für einen Schüler stehen beim Schüler über den Reitern: Pflaume-Zeile, dunkle Glocke auf Limetten-Punkt. Ein Tipp auf den Text bearbeitet die Erinnerung, der Haken fragt „Erledigt? – Erinnerung wird gelöscht!“ (seit 0a945ea). Zum Stundenbeginn poppen sie weiterhin auf; am Tag der Stunde stehen sie bis dahin auch oben in den Hinweisen (seit 0d57e5e).
   - Neue Notiz mit dem Text einer älteren: „Leeren“ leert nur das Feld, Cursor vorn, Tastatur bleibt offen; vorher schloss und öffnete sich die Tastatur und der Dialog sprang (seit c25d019). Ebenso bleibt beim „Hinzufügen“ in den Listen die Tastatur für den nächsten Eintrag offen.
-  - Schülerseite schneller (seit 81ea68c): Die Knöpfe Planen, Bearbeiten und Löschen einer Notiz entstehen erst beim Hereinrollen, nicht für jede Notiz beim Öffnen. Lokal gemessen (30 von 60 Notizen, Qt 6.4 ohne Grafikkarte): Wechsel zum Schüler ca. 240 → 180 ms; der Stand vor Planung und Blöcken lag bei ca. 220 ms.
+  - Schülerseite schneller (seit 81ea68c): Bedienelemente einer Notiz entstehen erst beim Hereinrollen, nicht für jede Notiz beim Öffnen. Lokal gemessen (30 von 60 Notizen, Qt 6.4 ohne Grafikkarte): Wechsel zum Schüler ca. 240 → 180 ms; der Stand vor Planung und Blöcken lag bei ca. 220 ms.
   - Läuft das Metronom, sitzen „+ Notiz“ und „Planung“ über dessen kleinem Player unten rechts statt darunter (seit b9c51e0, Nav.playerInset).
 - **Android-Testbuilds:** Die Datei heißt `Qupil-Android-arm64-test-<Build>-<Commit>.apk`. Bei Play Protect „Weitere Details“ › „Trotzdem installieren“ wählen, „OK“ bricht ab. Ein Update behält die Daten. Ein privater Signaturschlüssel samt Registrierung bei Google ist offen.
 - **Linux-Nightly (seit 62beafe):** `Qupil-Linux-x86_64-nightly-<Commit>.tar.gz` entpackt sich in den Ordner `Qupil-nightly-<Commit>`.
@@ -131,7 +132,7 @@ Repo: github.com/doitux/qupil2. Die Nightly-Builds für Linux, Windows, macOS, A
   - `install-launcher.sh` einmal ausführen: Qupil kommt mit Icon ins Startmenü und als Starter auf den Schreibtisch.
   - Der Starter nimmt immer den neuesten Qupil-Ordner im selben Verzeichnis, neue Nightlys einfach daneben entpacken. `--remove` entfernt beides.
   - Das Icon wird über den Dateipfad geladen, weil Plasma neu angelegte Icon-Ordner bis zur nächsten Anmeldung nicht sieht (KDE-Bug 397109).
-  - Privater Starter (`claude/qupil-starter.sh` im Projekt, liegt dann in ~/Programme): Ein Klick aufs Desktop-Symbol entpackt alle `Qupil-Linux-*.tar.gz` aus ~/Downloads nach ~/Programme, löscht die Archive, behält die neueste und die vorige Qupil-2-Version (nach Buildzeit, Qupil-1.x-Ordner bleiben), startet die neueste und startet kein zweites Qupil, wenn schon eines läuft. Ersetzt Desktop-Symbol und Startmenü-Eintrag von install-launcher.sh.
+  - Privater Starter des Nutzers (`qupil-starter.sh`, liegt nicht im Repo, sondern im claude.ai-Projekt; auf dem Rechner in ~/Programme): Ein Klick aufs Desktop-Symbol entpackt alle `Qupil-Linux-*.tar.gz` aus ~/Downloads nach ~/Programme, löscht die Archive, behält die neueste und die vorige Qupil-2-Version (nach Buildzeit, Qupil-1.x-Ordner bleiben), startet die neueste und startet kein zweites Qupil, wenn schon eines läuft. Ersetzt Desktop-Symbol und Startmenü-Eintrag von install-launcher.sh.
 - **Windows-Installer (seit 63c5faf):** `Qupil-Windows-x64-Setup-nightly-<Commit>.exe` auf der Nightly-Seite; ein ZIP gibt es seit 8c06443 nicht mehr (siehe qupil2-windows-signierung.md).
   - Immer dieselbe AppId: Ein neueres Setup findet das installierte Qupil, zeigt „Qupil <alt> ist installiert und wird auf <neu> aktualisiert“ und aktualisiert im selben Ordner; ein laufendes Qupil wird vorher (nach Rückfrage) geschlossen.
   - Ohne Adminrechte für den aktuellen Benutzer (`%LOCALAPPDATA%\Programs\Qupil`), mit Adminrechten wahlweise für alle; ein Update behält die Wahl. Startmenü, Desktop-Symbol auf Wunsch, Deinstallation unter „Installierte Apps“.
@@ -163,9 +164,6 @@ Repo: github.com/doitux/qupil2. Die Nightly-Builds für Linux, Windows, macOS, A
 ## Offen bzw. bewusst später
 - Echte Gerätetests für den WLAN-Sync zwischen iOS und Windows/Android. Lokal wurde nur gegen python-zeroconf geprüft.
 - Echter Gerätetest der Systemmitteilungen (Unterrichtsende, Erinnerungen) auf iOS und Android. Auf dem Desktop sind Logik und Klang geprüft.
-- Nach dem Update auf Schema 3 alle eigenen Geräte aktualisieren: Geräte mit älterem Build synchronisieren nicht mehr mit neuen.
-- Schema 4 (Eltern-Notiz): Alle Geräte bald aktualisieren, damit die Notiz überall zu sehen ist.
-- Schema 5 (Planung): Alle Geräte bald aktualisieren, damit Planungen überall zu sehen sind; der Sync läuft auch mit älteren Builds weiter.
 - **Unterricht ohne eigenen Namen: verworfen (30.10.2026).** Der Kollege trägt künftig Namen ein; ein leerer eigener Name bleibt unzulässig. Der fertige Vorschlag mit Ersatzanzeigen (Schüler bzw. „Di 14:00“) liegt nur noch als Referenz im Branch `empty-lesson-names` (05ff31c), das Abstimmungspapier als Claude-Doc „Qupil: Unterricht ohne eigenen Namen“.
 
 ## Testen ohne echte Daten

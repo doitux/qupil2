@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Ältere Kopie auf neueren Daten
 
-# Qupil 2 – Ältere Kopie auf neueren Daten (Stand 03.11.2026)
+**Stand:** 03.11.2026  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers. Bei Abweichungen gilt der Code.
 
 Ergänzung zu qupil2-stand-sync-und-funktionen.md (Abschnitt „Daten übernehmen“).
 

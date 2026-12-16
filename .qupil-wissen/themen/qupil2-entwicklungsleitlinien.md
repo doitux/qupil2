@@ -1,6 +1,6 @@
 # Qupil 2 – Verbindliche Entwicklungsleitlinien
 
-**Stand:** 15.12.2026 (Rollen, Arbeitsweise §4.6, Prüfberichte §4.7, Detailfragen §6)  
+**Stand:** 16.12.2026 (Pflege von `.qupil-wissen` §4.5, Auto-Fix §4.8, §5 und §6 gekürzt)  
 **Status:** Verbindlich. Diese Datei ist die maßgebliche Quelle für
 Entwicklungsprioritäten, Sicherheitsgrenzen und den Umgang mit Prüfbefunden.
 Sie ersetzt keine fachlichen Entscheidungen; das fachliche Gesamtkonzept mit
@@ -161,6 +161,28 @@ Dauerhafte Erkenntnisse werden knapp und an einer eindeutigen Stelle
 dokumentiert. Keine wiederholten Gesamtkonzepte, keine immer längeren
 Fortschrittschroniken, keine ungefragten neuen Nummernsysteme.
 
+`.qupil-wissen` sichert die maßgeblichen Entscheidungen und das Wissen aus
+Chats und Sitzungen, das sonst durch Kontextkomprimierung verloren ginge.
+Verbindlich für seine Pflege (Nutzerauftrag vom 16.12.2026):
+
+- **Fachliche Entscheidungen des Nutzers bleiben.** Jede beantwortete Frage
+  zum Ablauf wird festgehalten und nie gelöscht. Technik und Architektur passen
+  sich ihnen an. Ergibt sich ein logischer Widerspruch, wird er dem Nutzer als
+  Situation mit Varianten vorgelegt (§4.1), nicht still aufgelöst.
+- **Jede Entscheidung wird gegen alle Dokumente geprüft.** Was ihr
+  widerspricht, wird im selben Schritt angepasst; es bleiben keine zwei
+  gültigen Fassungen.
+- **Keine Doppelungen.** Jedes Thema hat genau eine gültige Stelle; andere
+  Dateien verweisen dorthin.
+- **Obsoletes kommt heraus.** Abgelehnte oder überholte Planungen werden
+  gelöscht und nur in zwei, drei Sätzen als Historie erwähnt (was es war, dass
+  es erledigt und nicht mehr gültig ist). Der Git-Verlauf bewahrt den Wortlaut.
+  Gutes und Richtiges bleibt, egal welcher Agent es geschrieben hat.
+- **Verständlich:** so technisch genau wie nötig, so verständlich wie möglich –
+  für ein anderes Modell und für einen Menschen ohne Vorwissen.
+- **Jede Datei nennt oben ihren Status:** verbindlich, beschreibt gebautes
+  Verhalten, oder Nachweis/Prüfbericht. Der Einstieg ist `README.md`.
+
 Bei Kontextkomprimierung oder neuem Agenten-/Chat-Kontext sind die verbindlichen
 Entwicklungsregeln, der aktuelle Branch, die fachlichen Entscheidungen, der
 letzte nachgewiesene Stand und die Freigabegrenzen erneut zu lesen.
@@ -196,6 +218,12 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
    Tests ohne Oberfläche, betroffene UI-Fälle im Handy- und Breitformat), die
    Bilder der UI-Fälle ansehen, dann die CI auf dem Branch abwarten. Was nicht
    geprüft wurde, steht ausdrücklich im Bericht.
+
+Zu Tests gelten zwei Nutzerentscheidungen zusammen: Jede neue Funktion bekommt
+einen Oberflächentestfall für ihren Ablauf (06.11.2026). Zusätzliche Testfälle
+nur zum Absichern einzelner Bedienelemente gibt es nicht, weil sie jeden Lauf
+verlängern; dafür gelten die Prinzipien aus `qupil2-regel-antippbar.md`
+(25.11.2026).
 
 **Checkliste S1–S5** – nur bei Änderungen, die eine Sicherheitsgrenze
 berühren (Schema, Migration, Sync, Kopplung, Löschen, Archiv, Verschlüsselung,
@@ -244,50 +272,48 @@ Daten. Inhalt:
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.
 
-## 5. Aktuelle technische Marschrichtung (14.12.2026)
+### 4.8 Was ohne Rückfrage behoben wird
 
-### 5.1 Weg B ist der bevorzugte Entwicklungspfad
+Eindeutige Fehler behebt der ausführende Agent selbst (vereinbart 06.11.2026):
+auf einem Branch `fix/…` mit Testfall; nach `main` erst, wenn alle Läufe grün
+sind. Dazu gehören Abstürze, Hänger, QML-Warnungen, Abweichungen vom
+vereinbarten Verhalten, falsche oder abgeschnittene Texte, Layoutfehler auf
+einer Plattform, fehlende Namen für Screenreader und Reparaturen an Tests.
 
-Der rein additive Weg B ist der bevorzugte Entwicklungspfad für „Aufgaben,
-Stunde, Verlauf“. Er ist durch den Machbarkeitstest auf
-`experiment/additive-tasks-feasibility`, Commit `704130c`, technisch teilweise
-bestätigt, aber **noch nicht produktionsreif und nicht endgültig freigegeben**.
+**Eine Entscheidung des Nutzers brauchen:** neue Funktionen und sichtbar
+andere Bedienung, mehrere vernünftige Lösungen, gespeicherte Daten, Sync-Format
+und Übernahme aus 1.x, TestFlight außerhalb des Sammellaufs, Verteilung an die
+externe Testgruppe, Datenschutz.
 
-Bericht (nur auf dem Experiment-Branch, nicht auf `main`):
-<https://github.com/doitux/qupil2/blob/experiment/additive-tasks-feasibility/docs/feasibility-additive-tasks-2026-12-14.md>
+Vor jedem Commit mit Oberflächenänderungen werden neue Listen, Menüs und
+Pop-ups im Oberflächentest geöffnet, ein Eintrag markiert und das Bild
+angesehen (gewünscht 09.11.2026); die Lesbarkeitsprüfung läuft dabei mit.
 
-Bestätigt wurden im synthetischen Test insbesondere:
+## 5. Aktuelle technische Marschrichtung (16.12.2026)
 
-- additive neue Entitäten/Felder über den bestehenden Sync,
-- Aufbewahren und Weiterreichen unbekannter Änderungen,
-- Nachziehen nach einem Schema-Update,
-- deterministische IDs für die Beta-Übernahme,
-- das Modell einer unveränderlichen Abschluss-Kette,
-- die inhaltliche Trennung zwischen altem und neuem Schülerheft.
+### 5.1 Weg B ist der entschiedene Entwicklungspfad
 
-Offen beziehungsweise als fehlerhaft nachgewiesen sind insbesondere:
+Der rein additive Weg B ist seit 15.12.2026 der entschiedene Entwicklungspfad
+für „Aufgaben, Stunde, Verlauf“: neue Tabellen und Felder kommen dazu, alte
+werden nicht umgedeutet, der vorhandene Sync (Nextcloud und WLAN) trägt sie,
+ältere Geräte reichen Unbekanntes unverändert weiter. Produktiv wird er mit
+Phase 6 der Roadmap (`qupil2-roadmap-aufgaben.md`).
 
-- exakte Weitergabe der ursprünglichen Feld-Herkunft bei der Beta-Übernahme,
-- Schutz offline bearbeiteter neuer Aufgaben vor späteren Alt-Importen,
-- die Sonderbehandlung der bestehenden V9-Archivspalten,
-- echte Schülerheft-Dateien, Verschlüsselung, Feedback-Transport und
-  Geräteprüfungen,
-- die produktive Benutzeroberfläche.
+Grundlage ist der Machbarkeitstest auf `experiment/additive-tasks-feasibility`
+(Commit `704130c`, Bericht `docs/feasibility-additive-tasks-2026-12-14.md` auf
+diesem Branch). Die dort offen gebliebenen Punkte sind in der Roadmap gelöst
+(Feld-Herkunft und späte Altänderungen §5.1, Archivspalten E5) oder als Phase
+eingeplant (Schülerheft und Rückmeldung Phase 4, Oberfläche Phase 3).
 
-Diese Punkte sind gezielte Umsetzungs- und Prüfaufgaben, keine automatische
-Rechtfertigung für die gesamte Epochenarchitektur.
+### 5.2 Das frühere Epoch-Projekt (historisch)
 
-### 5.2 Umgang mit dem bisherigen Epoch-Projekt
-
-Die Entwicklungsstände auf `feature/entwicklung` und
-`feature/common-base-v2-protected` werden vorerst eingefroren und erhalten. Sie
-werden nicht gelöscht und nicht pauschal integriert. Einzelne brauchbare
-Schutzbausteine oder Testfixtures dürfen nach konkretem Bedarf gezielt
-übernommen werden.
-
-Keine eigenständige Fortsetzung von E6–E12, Common Base v2, Re-Origining,
-Trust-Anchor oder parallelen Sync-Transportwegen ohne ausdrücklichen neuen
-Auftrag.
+Vom 06. bis 14.12.2026 wurde ein schwererer Weg „A“ verfolgt: Epochen mit
+Konsens, signierte Gerätezusagen, Common Base v2, eine harte Sync-Sperre,
+koordinierte Updates und vier Datenbank-Stufen. Er wurde am 14.12.2026
+eingefroren und am 15.12.2026 durch Weg B ersetzt, weil er viel Infrastruktur
+ohne nutzbare Funktion erzeugte. Die Branches `feature/entwicklung`,
+`feature/common-base-v2-protected`, `feature/m1-…` und `feature/m2-…` bleiben als
+Archiv; einzelne Bausteine werden nur nach Roadmap §6 übernommen.
 
 ### 5.3 Unveränderte Freigabegrenzen
 
@@ -297,7 +323,9 @@ Auftrag.
 - Keine Epoch-Aktivierung.
 - Keine Änderung echter Nextcloud-Bestände.
 - Keine Veröffentlichung oder TestFlight-Auslieferung ohne ausdrücklichen
-  Auftrag.
+  Auftrag. Der vom Nutzer eingerichtete Sammellauf
+  (`qupil2-testflight-regeln.md`) ist dieser Auftrag für das, was auf
+  `main` liegt; Builds von Hand nur auf ausdrückliche Ansage.
 - Kein Blockieren gewöhnlicher lokaler Eingaben nur deshalb, weil ein anderes
   Gerät noch nicht aktualisiert ist. Neue Funktionen dürfen auf kompatible
   Geräte warten.
@@ -306,35 +334,15 @@ Auftrag.
 - Vor der ersten Berührung echter Daten durch eine neue Schema-/Aufgabenversion
   müssen die passenden Sicherungs- und Migrationsprüfungen umgesetzt sein.
 
-## 6. Fachliche Quelle und D-36
+## 6. Fachliche Quelle
 
-Das fachliche Gesamtkonzept mit den Entscheidungen **D-01 bis D-36** ist
-maßgeblich und wird durch diese Leitlinie nicht stillschweigend geändert:
-
-`.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`
-
-**D-36 ist am 08.12.2026 kartenbezogen entschieden** und am 14.12.2026 in die
-maßgebliche Gesamtkonzeptdatei übernommen:
-
-- „Aufgaben verwenden“ gilt je **Unterrichtskarte**, nicht global.
-- Die **Kopplung** mit der Schüler-App hat Vorrang.
-- Bei Karteneinstellung **Aus** und nicht gekoppeltem Schüler **ruht die
-  Aufgabenführung**: keine neue Aufgabenveröffentlichung, Übephase oder
-  Rückmeldungsrunde.
-- Vorhandene Aufgaben, Notizen und historische Informationen bleiben unverändert
-  erhalten; normale Unterrichtsnotizen bleiben uneingeschränkt möglich.
-- Es gibt keinen fünften Aufgabenstatus und keine gespeicherte Statusvormerkung.
-
-Am 15.12.2026 entschieden: **O-17** (alle Karten starten mit Ein, einmaliger
-Hinweis mit Knopf zum Abschalten bei allen nicht gekoppelten Karten, derselbe
-Knopf dauerhaft in den Einstellungen) und **O-16/O-16a** (Aufgaben bleiben
-sichtbar mit Hinweis „aktiv wegen Kopplung“; Veröffentlichung und Runde je
-Mitglied getrennt). Einzelheiten im Gesamtkonzept §8. Offen bleibt nur die
-Detailfrage **O-14** (Verbinden/Trennen von Karten mit unterschiedlicher
-Einstellung); sie wird vor Phase 7 der Roadmap gestellt.
-
-Wirft der technische Weg B eine weitere offene fachliche Frage auf, wird sie als
-offen benannt; es wird keine Entscheidung erfunden.
+Das fachliche Gesamtkonzept mit den Entscheidungen **D-01 bis D-36**
+(`qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`) ist maßgeblich und wird durch
+diese Leitlinie nicht geändert. Fachlich offen ist nur **O-14** (Verbinden und
+Trennen von Karten mit unterschiedlicher Einstellung „Aufgaben verwenden“); sie
+wird vor Phase 7 der Roadmap gestellt. Wirft die Technik eine weitere
+fachliche Frage auf, wird sie als offen benannt und dem Nutzer vorgelegt; es
+wird keine Entscheidung erfunden.
 
 ## 7. AGENTS.md
 

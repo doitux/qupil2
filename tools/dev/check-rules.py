@@ -62,7 +62,7 @@ def check_text_touch():
             if not any("TextTouch" in l for l in lines[i:end + 1]):
                 fail("TextTouch", f"{rel}:{i + 1}",
                      "text input without TextTouch – use InputField or add TextTouch "
-                     "(qupil2-textauswahl-touch.md)")
+                     "(qupil2-editor-touch-plan.md)")
 
 
 def check_release_limits():

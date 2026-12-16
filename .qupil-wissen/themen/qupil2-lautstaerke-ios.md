@@ -1,6 +1,7 @@
-> Historische Themendatei aus der Claude-Sicherung vom 25.11.2026 (einzelne Angaben sind älter). Nur zur fachlichen Orientierung. Aktuellen Code und AGENTS.md beachten. Alte Freigaben, Build-, Push-, Merge- und Claude-Automatisierungsanweisungen sind keine Aufträge für OpenCode. Nicht enthaltene Referenzen bei Bedarf beim Nutzer erfragen.
+# Qupil 2 – Klänge, Metronom und Lautstärke auf iPad/iPhone
 
-# Qupil 2 – Klänge, Metronom und Lautstärke auf iPad/iPhone (Stand 10.11.2026)
+**Stand:** 10.11.2026, Nachtrag 11.11.2026  
+**Status:** Beschreibt gebautes Verhalten und Entscheidungen des Nutzers.
 
 Anlass (10.11.2026): Am iPad klang „Probehören“ in den Einstellungen sehr laut, die echte Meldung im Unterricht dagegen so leise, dass sie wenig nützte. Der Qupil-Lautstärkeregler passte nicht zur Wirklichkeit.
 
@@ -26,6 +27,7 @@ Anlass (10.11.2026): Am iPad klang „Probehören“ in den Einstellungen sehr l
 ## Metronom (iPad: Knacken, Tempo-Aussetzer, läuft gegen eine Profi-App auseinander, stoppt im Hintergrund)
 - Ursache: QAudioSink lief auf dem Oberflächen-Thread mit 40 ms Puffer; Qt füllt den Puffer per Timer auf dem Thread des Sinks. Ein beschäftigter UI-Thread ließ ihn leerlaufen → Knacken, Lücke, und da das Tempo aus der Samplezahl kommt, rutschten alle späteren Schläge nach hinten.
 - Behoben (a2d7512): Sink und `ClickGenerator` (eigene Datei) auf einem eigenen Thread „metronome audio“ (TimeCriticalPriority, `MetronomeOutput`), 120 ms Puffer; nächster Schlag aus Anker + n × Samples pro Schlag statt aufsummiert. iOS: Audio-Sitzung Playback + MixWithOthers (`AudioSession_ios.mm`), `UIBackgroundModes` audio → spielt im Hintergrund und bei Stummschaltung weiter. Android: unverändert (kein Hintergrund-Dienst).
+- **Nachtrag 11.11.2026:** Am iPad spielte das Metronom im Hintergrund doch nicht weiter. Ursache: Qt stellt die iOS-Audio-Sitzung beim Öffnen jeder Tonausgabe (`QDarwinAudioSink::open`, auch für QSoundEffect) auf „Ambient“ zurück und gewann gegen Qupils „Playback“. Lösung (c5124e99): „Playback“ nach dem Start, zweimal pro Sekunde geprüft und beim Verlassen des Vordergrunds erneut gesetzt. Dabei gefunden: Der Takt-Timer lief auf dem falschen Thread, die Taktanzeige folgte nie dem Ton (behoben, Test „the beat moves“). Im Simulator lässt sich nur die Sitzung prüfen, nicht das Weiterspielen; daraus entstand die Testtext-Regel in `qupil2-testflight-regeln.md`. Am iPad später als funktionierend bestätigt (Testtext Build 47).
 - Tests: `tst_metronome` (10 Minuten bei 60/97/113/240 bpm, jeder Klick auf seinem Sample; Tempowechsel). Alle Plattformen grün. Am echten iPad mit einer Metronom-App vergleichen.
 - Stimmton: Die Frequenz (z. B. 442 Hz) wurde schon gespeichert. Der Nutzer meinte, auf Android sei sie zurückgesprungen, war sich aber nicht sicher und beobachtet es. Neuer Check in den Neustart-Phasen (442 Hz bleibt) ist auf Desktop, Android, iPhone und iPad grün.
 
