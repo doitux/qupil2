@@ -44,6 +44,14 @@ bool copyFile(const QString &from, const QString &to, QString *error);
 //! Removes a database file with its WAL, shared memory and journal files
 void removeDatabaseFiles(const QString &path);
 
+/*!
+    Moves a database that cannot be opened to \a keepAs, together with its WAL, shared
+    memory and journal files (keepAs + "-wal" …): the data may be in the WAL alone, when
+    the main file is missing or empty. Returns false when a file that is there could not be
+    moved; then nothing must be deleted. Files that are not there are fine.
+*/
+bool keepDatabaseFiles(const QString &path, const QString &keepAs);
+
 //! Local time for file names: yyyy-MM-dd-HHmmss
 QString timestamp();
 

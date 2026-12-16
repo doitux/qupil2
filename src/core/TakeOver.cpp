@@ -70,6 +70,17 @@ void removeDatabaseFiles(const QString &path)
         QFile::remove(path + QLatin1StringView(suffix));
 }
 
+bool keepDatabaseFiles(const QString &path, const QString &keepAs)
+{
+    bool ok = true;
+    for (const char *suffix : { "", "-wal", "-shm", "-journal" }) {
+        const QString from = path + QLatin1StringView(suffix);
+        if (QFileInfo::exists(from) && !QFile::rename(from, keepAs + QLatin1StringView(suffix)))
+            ok = false;
+    }
+    return ok;
+}
+
 QString timestamp()
 {
     return QDateTime::currentDateTime().toString(u"yyyy-MM-dd-HHmmss"_s);

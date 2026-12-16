@@ -3867,6 +3867,11 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <extracomment>%1 = name</extracomment>
         <translation>Archiveintrag für %1 gespeichert.</translation>
     </message>
+    <message id="setup.error.keep_unreadable">
+        <source>The earlier data could not be moved to the backups folder, so nothing was replaced.</source>
+        <extracomment>Inserted into setup.error.failed as %1</extracomment>
+        <translation>Die bisherigen Daten ließen sich nicht in den Ordner mit den Sicherungen verschieben; deshalb wurde nichts ersetzt.</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

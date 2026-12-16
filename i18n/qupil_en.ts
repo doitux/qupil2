@@ -3866,6 +3866,11 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <extracomment>%1 = name</extracomment>
         <translation>Archive entry for %1 saved.</translation>
     </message>
+    <message id="setup.error.keep_unreadable">
+        <source>The earlier data could not be moved to the backups folder, so nothing was replaced.</source>
+        <extracomment>Inserted into setup.error.failed as %1</extracomment>
+        <translation>The earlier data could not be moved to the backups folder, so nothing was replaced.</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

@@ -3866,6 +3866,11 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <extracomment>%1 = name</extracomment>
         <translation>Entrada de archivo guardada para %1.</translation>
     </message>
+    <message id="setup.error.keep_unreadable">
+        <source>The earlier data could not be moved to the backups folder, so nothing was replaced.</source>
+        <extracomment>Inserted into setup.error.failed as %1</extracomment>
+        <translation>No se pudieron mover los datos anteriores a la carpeta de copias de seguridad, por lo que no se ha reemplazado nada.</translation>
+    </message>
     <message id="archive.failed">
         <source>Archive entry not saved</source>
         <extracomment>Dialog title</extracomment>

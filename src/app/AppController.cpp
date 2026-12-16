@@ -52,6 +52,7 @@ using Qupil::Database;
 using Qupil::LegacyImporter;
 using Qupil::Store;
 using Qupil::TakeOver::copyFile;
+using Qupil::TakeOver::keepDatabaseFiles;
 using Qupil::TakeOver::removeDatabaseFiles;
 using Qupil::TakeOver::timestamp;
 
@@ -838,9 +839,13 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         rotate(u"qupil1-"_s, kKeepLegacyCopies);
     m_db->close();
     const QString live = databasePath();
-    if (QFileInfo::exists(live) && m_phase == Setup && !m_startupError.isEmpty()) {
-        // Unreadable data from before: keep it, never delete it
-        QFile::rename(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())));
+    if (m_phase == Setup && !m_startupError.isEmpty()) {
+        // Unreadable data from before: keep it with its WAL (the data may be there alone),
+        // never delete it; if it cannot be moved, nothing is replaced (F1, S1)
+        if (!keepDatabaseFiles(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())))) {
+            emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
+            return;
+        }
     }
     removeDatabaseFiles(live);
     QString error;
@@ -925,9 +930,12 @@ bool AppController::startForSync()
 bool AppController::startEmpty(bool awaitingSync)
 {
     const QString live = databasePath();
-    if (!m_db->isOpen() && QFileInfo(live).size() > 0) {
-        // Unreadable data: keep it as a backup, never delete it
-        QFile::rename(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())));
+    if (!m_db->isOpen() && (QFileInfo(live).size() > 0 || QFileInfo::exists(live + u"-wal"_s))) {
+        // Unreadable data: keep it with its WAL as a backup, never delete it (F1, S1)
+        if (!keepDatabaseFiles(live, QDir(m_dataDir).filePath(u"backups/unreadable-%1.db"_s.arg(timestamp())))) {
+            emit takeOverFailed(qtTrId("setup.error.failed").arg(qtTrId("setup.error.keep_unreadable")));
+            return false;
+        }
         removeDatabaseFiles(live);
     }
     QString error;

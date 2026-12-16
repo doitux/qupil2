@@ -2243,6 +2243,12 @@ E("archive.archived_on", en="Archived on %1", de="Archiviert am %1", fr="Archiv�
   c="%1 = date")
 E("archive.saved", en="Archive entry for %1 saved.", de="Archiveintrag für %1 gespeichert.",
   fr="Entrée d’archive enregistrée pour %1.", es="Entrada de archivo guardada para %1.", c="%1 = name")
+E("setup.error.keep_unreadable",
+  en="The earlier data could not be moved to the backups folder, so nothing was replaced.",
+  de="Die bisherigen Daten ließen sich nicht in den Ordner mit den Sicherungen verschieben; deshalb wurde nichts ersetzt.",
+  fr="Les données précédentes n’ont pas pu être déplacées dans le dossier des sauvegardes ; rien n’a donc été remplacé.",
+  es="No se pudieron mover los datos anteriores a la carpeta de copias de seguridad, por lo que no se ha reemplazado nada.",
+  c="Inserted into setup.error.failed as %1")
 E("archive.failed", en="Archive entry not saved", de="Archiveintrag nicht gespeichert",
   fr="Entrée d’archive non enregistrée", es="Entrada de archivo no guardada", c="Dialog title")
 E("archive.failed_detail", en="The archive entry could not be saved and checked. Nothing was deleted.",

@@ -2206,6 +2206,47 @@ private slots:
         QCOMPARE(db.schemaVersion(), 8);
     }
 
+    void unreadableDatabaseIsKeptWithItsWal()
+    {
+        // F1 (S1): an unreadable database is moved to the backups together with its WAL and
+        // shared memory, byte for byte; the data may be in the WAL alone
+        const QString path = file(u"unreadable.db"_s);
+        const QString keep = file(u"unreadable-kept.db"_s);
+        const QByteArray mainData = "not a database";
+        const QByteArray walData = "the changes of the last hour";
+        for (const auto &[name, data] : { std::pair { path, mainData }, std::pair { path + u"-wal"_s, walData } }) {
+            QFile f(name);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(data), data.size());
+        }
+        QVERIFY(Qupil::TakeOver::keepDatabaseFiles(path, keep));
+        QCOMPARE(contents(keep), mainData);
+        QCOMPARE(contents(keep + u"-wal"_s), walData);
+        QVERIFY(!QFileInfo::exists(path));
+        QVERIFY(!QFileInfo::exists(path + u"-wal"_s));
+
+        // Only a WAL, no main file: the WAL is kept as well
+        const QString walOnly = file(u"wal-only.db"_s);
+        {
+            QFile f(walOnly + u"-wal"_s);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(walData), walData.size());
+        }
+        QVERIFY(Qupil::TakeOver::keepDatabaseFiles(walOnly, file(u"wal-only-kept.db"_s)));
+        QCOMPARE(contents(file(u"wal-only-kept.db"_s) + u"-wal"_s), walData);
+
+        // A file that cannot be moved (the target is taken by a folder): reported, nothing lost
+        const QString blocked = file(u"blocked.db"_s);
+        {
+            QFile f(blocked);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QCOMPARE(f.write(mainData), mainData.size());
+        }
+        QVERIFY(QDir().mkpath(file(u"blocked-kept.db"_s)));
+        QVERIFY(!Qupil::TakeOver::keepDatabaseFiles(blocked, file(u"blocked-kept.db"_s)));
+        QCOMPARE(contents(blocked), mainData);
+    }
+
     void emptyDatabaseFileWithSidecarsIsRejected()
     {
         const QString path = file(u"empty-main.db"_s);
