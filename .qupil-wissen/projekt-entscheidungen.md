@@ -9,6 +9,7 @@
 
 - Qupil 2 ist ein kompletter Neubau von Qupil 1.4.1 (Qt/C++ mit QWidgets, nur Desktop) mit einer Codebasis für Windows, Linux, macOS, iPad, iPhone und Android, weiter auf Qt. Alte Abhängigkeiten (TinyXML, Boost, SDL usw.) werden durch Qt-Bordmittel ersetzt. Repo: github.com/doitux/qupil2; frühere Versuche („Qupil-Qt6“) werden ignoriert. GitHub Actions bauen bei jeder Änderung.
 - Sync per WLAN und über Nextcloud, ohne zentralen Server. Externe Backups als Datenbank-Abzug bleiben möglich.
+- **16.12.2026, Variante A:** Die eigenen Geräte gleichen über Nextcloud, über WLAN oder beides ab, wie bisher. Qupil Üben setzt die Nextcloud voraus; die App sagt das ausdrücklich („Für Qupil Üben brauchen Sie eine Nextcloud“). Kein eigener Qupil-Server. Weitere Speicher (WebDAV allgemein, Dropbox, OneDrive, Google Drive, iCloud) werden vorerst nicht verfolgt, weil die großen Anbieter das Hochladen der Schüler ohne Konto nicht oder nur mit Firmen-/Schulkonten erlauben; Merkposten: MagentaCLOUD später einmal mit Qupil ausprobieren.
 - Englisch ist Standardsprache, Deutsch erste Übersetzung mit dem Wortlaut aus 1.4.1, dazu Französisch und Spanisch. Dark Mode folgt dem System.
 - **Qupil wird veröffentlicht** (Store und Website); das bestimmt die Ansprüche an Datensicherheit und Kompatibilität.
 

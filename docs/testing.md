@@ -6,7 +6,8 @@ Everything runs with invented sample data (the demo generator), never with real 
 
 | Test | What it checks |
 |---|---|
-| `core`, `notes`, `tasks`, `metronome`, `languagemanager` | unit tests of the data layer, the practice book's tasks and the metronome's timing |
+| `core`, `notes`, `tasks`, `metronome`, `languagemanager` | unit tests of the data layer, the practice book's tasks and the metronome's timing; `core` also checked backups, the inventory, the instance lock and faults in the Nextcloud folder |
+| `archive` | archiving a student: read back, earlier content kept, complete (tasks, recitals, loans, reminders; plans and questions internal, not in the PDF), and test path B: Qupil 1.4.1 data used further in Qupil 2, archived and deleted |
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
 | `rules` | fixed project rules (`tools/dev/check-rules.py`): TextTouch on the teacher app's text fields, schema 8 and sync format 2 until their release, a warning when `src/core` changed without a test |

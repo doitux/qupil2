@@ -361,6 +361,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 - E3 (O-14) vor Phase 7 als Frage zum Ablauf stellen.
 - Die Änderungen vom 06./07.12. gehen mit dem regulären Sammellauf auf die Geräte (vom Nutzer eingerichteter Rhythmus, `qupil2-testflight-regeln.md`); Builds von Hand nur auf Ansage.
 - Der Rückmeldungs-Fix „BUG-003“ vom 04.12.2026 (Commit `ca6355a`) ist auf GitHub nicht vorhanden. Der Nutzer verzichtet auf die Suche (16.12.2026); das Zielmodell (`task_feedback` je Runde) ersetzt ihn in Phase 2/6.
+- Sync-Wege nach Entscheidung A (16.12.2026, Projektentscheidungen): Phase 6 testet die Freischaltung mit Geräten nur per WLAN, nur per Nextcloud und mit beidem. Ohne Verbindung zur Nextcloud zeigt Qupil bei Qupil Üben einen klaren Hinweis (Phase 4). Vor einer Veröffentlichung: WLAN-Sync zwischen iPad und Windows/Android am echten Gerät prüfen; findet die Kopplung im Schul-WLAN nichts, den Handy-Hotspot als Tipp anzeigen.
 
 ## 11. Verhältnis zu anderen Dokumenten und frühere Planungen
 
