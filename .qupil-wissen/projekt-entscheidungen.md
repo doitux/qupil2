@@ -37,7 +37,8 @@
 - **23.11.2026:** Aufgaben müssen pausieren können („bis etwa …“), sichtbar bleiben, aber nicht wöchentlich abgefragt werden. Aufgaben sollen sich per Einstellung ausblenden lassen, damit „nur Notizen“ parallel möglich bleibt. → Im Gesamtkonzept aufgegangen (Pausieren, D-36).
 - **23.11.2026:** Stufe 1 als Probierstand im normalen Testbuild (erfundene Schüler, nichts gespeichert); die Stufen kommen nicht ins Konzeptpapier (`themen/qupil-idee-probierstand.md`).
 - **04.–08.12.2026:** Fachliche Entscheidungen D-01 bis D-36 und O-Fragen im Gesamtkonzept.
-- **15.12.2026:** Weg B (rein additiv) ist der Entwicklungspfad; O-16/O-16a und O-17 entschieden; technische Entscheidungen E1, E2, E4–E7 (Roadmap §7). Offen: O-14 (vor Phase 7), E8 (vor Phase 1), E3.
+- **15.12.2026:** Weg B (rein additiv) ist der Entwicklungspfad; O-16/O-16a und O-17 entschieden; technische Entscheidungen E1, E2, E4–E7 (Roadmap §7). Offen: O-14 (vor Phase 7, als E3).
+- **16.12.2026:** Schülerfragen gehören nicht in die PDF-Standardfassung, nur ins interne Archiv und die Privatfassung (E8, Ergänzung zu D-34). Auf die Suche nach dem verschwundenen Rückmeldungs-Fix `ca6355a` wird verzichtet (O-09 erledigt).
 
 ## Auslieferung und Tests
 

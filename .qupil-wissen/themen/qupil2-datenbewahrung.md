@@ -39,7 +39,7 @@ Gelingt einer dieser Schritte nicht, gilt die Sicherung als nicht vorhanden. Was
 
 **Inhalt (D-29):** Das interne Archiv eines Schülers enthält alles Verfügbare: Stammdaten und Kontakte, Aktivitäten, Unterrichtszeiträume, Notizen mit Blöcken, Werke, Aufgaben mit Punkten und Zuständen, Rückmeldungen und Runden, Korrekturen, Schülerfragen mit Antworten und Gelesen-Status, „offen seit“, offene Planungen und Vorbereitungstexte, Leihinstrument- und Bibliotheksangaben, Vorspielteilnahmen, Erinnerungen. Fehlende alte Daten werden nicht erfunden.
 
-**Zwei Fassungen:** Ab Schema 9 liegt die vollständige Fassung in `student_archive.internal_content`, die Standardfassung für die PDF in `content` (D-34). Bis dahin gibt es eine Fassung; Teile, die nach D-34 nur in die Privatfassung gehören (Vorbereitungstexte, offene Planungen, später „Nur für mich“), sind darin als intern markiert und fehlen in der PDF (Roadmap Phase 1).
+**Zwei Fassungen:** Ab Schema 9 liegt die vollständige Fassung in `student_archive.internal_content`, die Standardfassung für die PDF in `content` (D-34). Bis dahin gibt es eine Fassung; Teile, die nach D-34 nur in die Privatfassung gehören (Vorbereitungstexte, offene Planungen, Schülerfragen nach E8, später „Nur für mich“), sind darin als intern markiert und fehlen in der PDF (Roadmap Phase 1).
 
 **Zusammengehörigkeit:** Beide Fassungen tragen dieselbe Archivstand-Kennung (`format_version` plus Prüfsumme des Inhalts). Passen sie nach einer Synchronisation nicht zusammen – etwa weil ein älteres Gerät nur `content` geändert hat –, gilt der Eintrag als nicht bestätigt.
 

@@ -193,7 +193,7 @@ Ein Vorschlag, der aus dem Experiment und dem Prototyp zusammengeführt ist. Die
 
 ## 7. Entscheidungen
 
-### 7.0 Getroffen am 15.12.2026
+### 7.0 Getroffen am 15. und 16.12.2026
 
 | Nr. | Situation | Entscheidung |
 |---|---|---|
@@ -201,12 +201,13 @@ Ein Vorschlag, der aus dem Experiment und dem Prototyp zusammengeführt ist. Die
 | E1 | Das iPad ist umgestellt und hat eine Beta-Aufgabe in eine neue Aufgabe mit Punkten umgewandelt. Danach ändert ein altes Gerät noch den Hinweis der Beta-Aufgabe und synchronisiert. | **Die neueste Änderung gewinnt, dazu ein Hinweis.** Ist die Änderung am alten Gerät später als die letzte Änderung an der neuen Aufgabe, wird sie übernommen, sonst nicht. An der Aufgabe erscheint ein Hinweis mit beiden Fassungen. Technisch wie in §5.1. |
 | E2 (O-17) | Mit welchem Wert startet „Aufgaben verwenden“ nach der Umstellung? | **Überall Ein.** Ein einmaliger Hinweis erklärt, dass die Aufgaben je Unterrichtskarte abschaltbar sind. Im Hinweis gibt es den Knopf „Bei allen nicht gekoppelten Karten ausschalten“. Denselben Einmal-Knopf (eine Aktion, kein Schalter) gibt es dauerhaft in den Einstellungen. Bei gekoppelten Schülern bleibt die Aufgabenführung nach D-36 immer aktiv; der Hinweis und der Knopf betreffen sie nicht. Bestehende Notizen bleiben „normal“ (D-35), Beta-Aufgaben werden zu aktiven Aufgaben mit veröffentlichten Punkten, Beta-Rückmeldungen bleiben Rohdaten; die erste neue Runde beginnt mit dem nächsten Abschluss. |
 | E4 (O-16/O-16a) | Eine Gruppenkarte steht auf „Aus“, ein Mitglied ist gekoppelt, die anderen nicht. | **Aufgaben bleiben sichtbar, mit Hinweis** „aktiv wegen Kopplung (N Mitglieder)“. Neue Runden bekommt nur, wessen Aufgabenführung aktiv ist (D-26). Technisch: Veröffentlichung und Runde je Mitglied getrennt (O-16a). |
+| E8 (16.12.) | Ein Schüler hat über die App Fragen geschickt. Später wird er archiviert und die normale PDF gedruckt, die z. B. an die Eltern gehen kann. | **Nur intern.** Schülerfragen mit Antworten und Gelesen-Status stehen im internen Archiv und in der Privatfassung der PDF, nicht in der Standardfassung (Ergänzung zu D-34). |
 | E5 | Welche Schema-Nummer? | Technisch entschieden: Aufgabenmodell und Archivfelder gemeinsam als produktive Version 9. |
 | E7 | Welche ECC-Skills werden übernommen? | Technisch entschieden: Kein ECC-Paket wird installiert. Übernommen sind die Testpraxis aus `cpp-testing` (Regel 2), eine eigene Checkliste S1–S5 statt `security-review` (dessen Inhalt Web-Angriffe behandelt), etwa zehn C++-Punkte aus `cpp-coding-standards` und ein Sanitizer-Lauf in der CI. `search-first` steckt in Regel 1; `coding-standards`, `context-and-decisions`, `context-budget` und `strategic-compact` entfallen. |
 
 **Form künftiger Fragen:** als Situation aus dem Unterricht oder der App, mit Varianten A/B/C und einer Empfehlung. Verständlich ohne Technikwissen. Die Entscheidung kommt danach in die Dokumente.
 
-Noch offen: **E3 (O-14)** vor Phase 7 und **E8** vor Phase 1 (§11).
+Noch offen: **E3 (O-14)** vor Phase 7 (§11).
 
 ---
 
@@ -249,7 +250,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 ### Phase 1 – Datensicherung, produktiv (2–3 Tage)
 - Bestandsbericht als Funktion und geprüfte Sicherung mit Gegenprobe (`integrity_check`, Datei nur lesend öffnen, Zahlen vergleichen)
 - Instanzschutz per Sperrdatei
-- Schülerarchiv vervollständigen, ohne Schemaänderung: Es fehlen heute Aufgaben mit Hinweisen und Rückmeldungen, offene Planungen, Schülerfragen mit Gelesen-Status, Vorspielteilnahmen und Erinnerungen (D-29). Alles kommt in die bestehende Archivfassung `content`. Die bestehenden Inhalte der PDF bleiben (D-23); Aufgaben und Rückmeldungen kommen in die PDF dazu. Was nach D-34 nur in die Privatfassung gehört – offene Planungen und Vorbereitungstexte –, wird im Archiv als intern markiert und fehlt in der PDF, bis Phase 5 die Privatfassung bringt. Schülerfragen: nach Entscheidung E8. Mit Schema 9 (Phase 6) wird die Fassung in `internal_content` (vollständig) und `content` (Standard) getrennt.
+- Schülerarchiv vervollständigen, ohne Schemaänderung: Es fehlen heute Aufgaben mit Hinweisen und Rückmeldungen, offene Planungen, Schülerfragen mit Gelesen-Status, Vorspielteilnahmen und Erinnerungen (D-29). Alles kommt in die bestehende Archivfassung `content`. Die bestehenden Inhalte der PDF bleiben (D-23); Aufgaben und Rückmeldungen kommen in die PDF dazu. Was nach D-34 nur in die Privatfassung gehört – offene Planungen und Vorbereitungstexte –, wird im Archiv als intern markiert und fehlt in der PDF, bis Phase 5 die Privatfassung bringt. Schülerfragen kommen ins Archiv, aber nach E8 nicht in die PDF. Mit Schema 9 (Phase 6) wird die Fassung in `internal_content` (vollständig) und `content` (Standard) getrennt.
 - Löschschutz: „Archivieren und löschen“ löscht nur, wenn das Archiv gespeichert und zurückgelesen ist; sonst bricht der Ablauf mit Meldung ab (D-29, I-20). Dazu die Lücken aus `qupil2-datenbewahrung.md` §5 schließen: geprüfte Rückgabewerte, Kopplung beim Löschen, verwaiste Aufgaben beim Entfernen einer versehentlich angelegten Mitgliedschaft, Nebendateien einer unlesbaren Datenbank (Befund F1).
 - Test für S5 (Cloud-Fehler löschen nichts)
 - Altdaten-Testwege A und B mit `LegacyFixture` (`qupil2-datenbewahrung.md` §6)
@@ -357,8 +358,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 - E3 (O-14) vor Phase 7 als Frage zum Ablauf stellen.
 - Die Änderungen vom 06./07.12. gehen mit dem regulären Sammellauf auf die Geräte (vom Nutzer eingerichteter Rhythmus, `qupil2-testflight-regeln.md`); Builds von Hand nur auf Ansage.
-- E8 (Schülerfragen in der Standard-PDF?) vor Phase 1 stellen.
-- Der Rückmeldungs-Fix „BUG-003“ vom 04.12.2026 (Commit `ca6355a`, Branch `test/feedback-assignment`) ist auf GitHub nicht vorhanden. Klären, ob er lokal noch existiert; das Zielmodell (`task_feedback` je Runde) ersetzt ihn in Phase 2/6 ohnehin.
+- Der Rückmeldungs-Fix „BUG-003“ vom 04.12.2026 (Commit `ca6355a`) ist auf GitHub nicht vorhanden. Der Nutzer verzichtet auf die Suche (16.12.2026); das Zielmodell (`task_feedback` je Runde) ersetzt ihn in Phase 2/6.
 
 ## 11. Verhältnis zu anderen Dokumenten und frühere Planungen
 
@@ -378,7 +378,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 | gemeinsame Aufgabe mit Empfängerliste | individuelle Kopien je Schüler mit `group_key` und `own_fields` – das Gesamtkonzept spricht selbst von „individuellen Kopien“ (D-26) |
 | Standard-PDF ohne Kontakt-, Eltern- und Verwaltungsdaten | verworfen: D-23 verlangt, dass die bestehenden PDF-Inhalte erhalten bleiben |
 
-**Technische Fragen des Gesamtkonzepts (§8):** O-01 bis O-05, O-07 und O-13 sind durch §5 und `qupil2-datenbewahrung.md` beantwortet. O-06 (Mindestversion der Schüler-App): Es braucht keine, weil das alte Schülerheft `heft.qupil` weiter geschrieben wird; neue Funktionen sehen nur Schüler mit der neuen App. O-08 (Werkzustände) wird in Phase 2 mit `piece_id` gelöst, ohne die Werktabelle zu ändern. O-09 siehe §10 (BUG-003). O-10 ist diese Roadmap, O-11 entsteht in Phase 3–5 mit Bildern vorab.
+**Technische Fragen des Gesamtkonzepts (§8):** O-01 bis O-05, O-07 und O-13 sind durch §5 und `qupil2-datenbewahrung.md` beantwortet. O-06 (Mindestversion der Schüler-App): Es braucht keine, weil das alte Schülerheft `heft.qupil` weiter geschrieben wird; neue Funktionen sehen nur Schüler mit der neuen App. O-08 (Werkzustände) wird in Phase 2 mit `piece_id` gelöst, ohne die Werktabelle zu ändern. O-09 ist erledigt (§10, BUG-003). O-10 ist diese Roadmap, O-11 entsteht in Phase 3–5 mit Bildern vorab.
 
 **Abgleich der Entscheidungen vom 15.12. mit dem Gesamtkonzept:**
 - E1 (neueste Änderung gewinnt, mit Hinweis) berührt keine abgeschlossene Stunde; D-13 und S3 bleiben erfüllt, weil Abschlüsse unveränderlich sind und das Änderungsprotokoll jeden Wert behält. D-24 verlangt Schutz vor *versehentlichem* Überschreiben durch alte Apps; E1 ist die ausdrückliche Nutzerentscheidung für den Fall einer bewussten späteren Eingabe.
@@ -387,4 +387,3 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Offene Fragen an den Nutzer:**
 - **E3 / O-14:** Verbinden und Trennen von Karten mit unterschiedlicher Einstellung (vor Phase 7).
-- **E8:** Gehören Schülerfragen (mit Antwort und Gelesen-Status) in die Standard-PDF, oder nur ins interne Archiv und die Privatfassung? D-29 nennt sie für das interne Archiv, D-34 regelt sie für die PDF nicht ausdrücklich (vor Phase 1).
