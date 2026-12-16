@@ -16,7 +16,7 @@
 - Look: Aubergine-Schwarz #121014, Akzent Pflaume aufgehellt #A35C88, Lime #C9F36B bleibt Signalfarbe.
 - Alle Text/Hintergrund-Paare erreichen WCAG AA.
 - Farben, die in Notizen gesetzt wurden, werden beim Anzeigen im Dunkelmodus aufgehellt (Theme.noteColor), nicht beim Speichern.
-- Einstellung unter Mehr → Darstellung: System / Hell / Dunkel, darunter die Sprache.
+- Einstellung unter Einstellungen › Auf diesem Gerät › Darstellung: System / Hell / Dunkel, darunter die Sprache (anfangs unter Mehr › Darstellung).
 
 ## Offen
 - Eigene Farben im Stundenplan (falls übernommen) gegen das Theme abstimmen.

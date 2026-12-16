@@ -67,7 +67,7 @@ docs/           developer documentation
 
 ## Project knowledge
 
-The German project knowledge – working notes, decisions, technical inventory and an architecture draft – is in [`.qupil-wissen/`](.qupil-wissen/README.md). The architecture draft is non-normative and does not authorise implementation.
+The German project knowledge – decisions, binding development guidelines, the roadmap and notes on built behaviour – is in [`.qupil-wissen/`](.qupil-wissen/README.md). Start with its README.
 
 ## Translations
 

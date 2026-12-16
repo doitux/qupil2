@@ -42,7 +42,7 @@
 
 ## Auslieferung und Tests
 
-- **03.11.2026:** Windows nur noch als Setup, kein ZIP; Codesignatur über die SignPath Foundation gewünscht (Datei `qupil2-windows-signierung.md` im claude.ai-Projekt).
+- **03.11.2026:** Windows nur noch als Setup, kein ZIP. Codesignatur über die SignPath Foundation gewünscht – **abgelöst am 04.11.2026:** SignPath hat abgelehnt; Windows-Programme kommen über den Microsoft Store (MSIX, von Microsoft signiert), das unsignierte Setup bleibt für die Nightlys (Technik: `docs/microsoft-store.md`).
 - **06.11.2026:** Dateien auf der Nightly-Seite einheitlich mit „nightly“ und Commit im Namen; keine unsignierte iOS-IPA mehr (iPad/iPhone nur über TestFlight).
 - **06.11.2026:** Automatische Oberflächentests auf allen Plattformen (Desktop, iOS-Simulator, Android-Emulator); der ausführende Agent wertet die Bilder aus. Jede neue Funktion bekommt einen Testfall für ihren Ablauf. Stabile Android-Oberflächentests sind „extrem wichtig“.
   - **Präzisiert 25.11.2026:** keine zusätzlichen Tests nur zum Absichern einzelner Bedienelemente (Leitlinien §4.6).

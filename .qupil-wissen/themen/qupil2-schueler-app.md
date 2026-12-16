@@ -39,7 +39,7 @@ Schülerinnen und Schüler sehen auf dem eigenen Gerät, was sie zum Üben mitbe
 
 - **Heft:** Datei `heft.qupil` im Ordner des Schülers: JSON, komprimiert, verschlüsselt mit XChaCha20-Poly1305 (Monocypher, wie der Sync). Schlüssel 32 Byte je Schüler, in der Qupil-Datenbank, zwischen den Lehrergeräten synchronisiert. Heft-Format 1.
 - **Link:** OCS Share API (`shareType=3`), Abruf ohne Anmeldung über `/public.php/dav/files/<token>/heft.qupil` (ab Nextcloud 29), Hochladen der Rückmeldungen über denselben Link (Feld `uploads`).
-- **QR-Code / Kopplungslink:** `https://qupil.de/u#<server>/<token>/<schlüssel>` – der Teil nach `#` geht nie an einen Server. Universal Links / App Links über qupil.de; Seite `student/web/u/index.html` mit „Noch keine App?“ (TestFlight-Knopf auf iPhone/iPad, Android-Testversion mit festem Dateinamen `Qupil-Practice-Android-arm64.apk`).
+- **QR-Code / Kopplungslink:** `https://qupil.de/u#<base64url eines kurzen JSON>` mit Nextcloud-Adresse, Link-Token, Link-Passwort und Schlüssel (`src/shared/Booklet.h`) – der Teil nach `#` geht nie an einen Server. Universal Links / App Links über qupil.de; Seite `student/web/u/index.html` mit „Noch keine App?“ (TestFlight-Knopf auf iPhone/iPad, Android-Testversion mit festem Dateinamen `Qupil-Practice-Android-arm64.apk`).
 - **Datenbank:** Datensatzarten `task` und `coupling` (Schema 8). Die Geräte stehen bei der Lehrkraft nur lokal (Tabelle `meta`), nichts davon wird synchronisiert.
 - **Formatregel:** Heft-Format 1 und Schema 8 bleiben stabil. Neue Felder nur so, dass ältere Apps sie ignorieren können (Beispiele `uploads`, `since`, `left`, `assigned`).
 

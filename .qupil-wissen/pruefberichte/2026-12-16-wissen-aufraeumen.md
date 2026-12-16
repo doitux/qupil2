@@ -111,3 +111,11 @@ Geprüft wurde, dass jede in den gelöschten Dateien genannte Nutzerentscheidung
 
 - **E3 / O-14** (Verbinden und Trennen von Karten mit unterschiedlicher Einstellung) wird vor Phase 7 gestellt.
 - Die ältere Testdatei `idea-fold-arrow` soll in `idea-demo` aufgehen (klein, entfällt mit dem Probierstand).
+
+## 11. Nachtrag: Abgleich mit `docs/` und der README im Projektstamm
+
+Beim anschließenden Abgleich mit den englischen Technikdokumenten fielen vier Fehler auf, die mit diesem PR entstanden oder stehen geblieben waren. Sie sind berichtigt:
+- Die README im Projektstamm nannte noch „technical inventory and an architecture draft“ in `.qupil-wissen`. Der Satz beschreibt jetzt den neuen Inhalt.
+- `projekt-entscheidungen.md` führte „Codesignatur über SignPath gewünscht“ als gültig. Die Entscheidung wurde am 04.11.2026 abgelöst: Microsoft Store statt SignPath. Das ist jetzt markiert.
+- `qupil2-schueler-app.md` beschrieb den Kopplungslink falsch. Richtig ist base64url-JSON nach `#`, laut `src/shared/Booklet.h`.
+- `qupil2-i18n-darkmode.md` nannte für die Darstellung den alten Ort „Mehr“ statt „Einstellungen“.
