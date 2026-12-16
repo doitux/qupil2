@@ -293,9 +293,13 @@ Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.
 
 **Vor dem Review (Nutzerauftrag 16.12.2026):** Der ausführende Agent prüft
-jede Änderung an Daten-, Lösch- und Sicherungswegen gezielt gegen vier Fälle:
+jede Änderung an Daten-, Lösch- und Sicherungswegen gezielt gegen fünf Fälle:
 andere Daten im selben Lauf (Wiederherstellen, Übernehmen, Testmodus), anderer
-Server oder anderes Konto, mehrere Einträge statt einem, Abbruch mittendrin.
+Server oder anderes Konto, mehrere Einträge statt einem, Abbruch mittendrin, und
+jeder Zustand, in dem die Daten sein können (offen, da aber nicht offen,
+unlesbar, nur WAL nach einem Absturz, leer, Testmodus). Wege, die dasselbe tun,
+werden nebeneinandergelegt: Behandelt einer einen Fall, den der andere nicht
+behandelt, ist das ein Befund.
 Eigene Befunde zu S1–S5 stuft er nie selbst auf „später“ herab; er legt sie
 dem Nutzer als Situation mit Varianten vor (§4.1).
 
