@@ -2282,15 +2282,15 @@ E("archive.failed_detail", en="The archive entry could not be saved and checked.
 E("student.delete_kept", en="Student not deleted", de="Schüler nicht gelöscht",
   fr="Élève non supprimé", es="Alumno no eliminado", c="Dialog title")
 E("student.delete_kept_no_cloud",
-  en="The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.",
-  de="Der Schüler ist mit Qupil Üben gekoppelt. Dieses Gerät ist nicht bei der Nextcloud angemeldet, deshalb lässt sich die Kopplung von hier aus nicht beenden, und der Schüler bleibt vorerst erhalten. Auf einem Gerät mit Nextcloud-Anmeldung klappt es. Ein schon angelegter Archiveintrag bleibt bestehen.",
-  fr="L’élève est couplé à Qupil Practice. Cet appareil n’est pas connecté au Nextcloud ; le couplage ne peut donc pas être arrêté d’ici et l’élève est conservé pour l’instant. Sur un appareil connecté au Nextcloud, cela fonctionne. Une entrée d’archive déjà créée est conservée.",
-  es="El alumno está vinculado con Qupil Practice. Este dispositivo no ha iniciado sesión en Nextcloud, así que el vínculo no se puede terminar desde aquí y el alumno se conserva por ahora. En un dispositivo con sesión en Nextcloud funciona. Una entrada de archivo ya creada se conserva.")
+  en="The student is coupled with Qupil Practice. This device has no connection to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. Please try again later or on another device. An archive entry made before is kept.",
+  de="Der Schüler ist mit Qupil Üben gekoppelt. Dieses Gerät hat keine Verbindung zur Nextcloud, deshalb lässt sich die Kopplung von hier aus nicht beenden, und der Schüler bleibt vorerst erhalten. Bitte später oder auf einem anderen Gerät noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="L’élève est couplé à Qupil Practice. Cet appareil n’a pas de connexion au Nextcloud ; le couplage ne peut donc pas être arrêté d’ici et l’élève est conservé pour l’instant. Veuillez réessayer plus tard ou sur un autre appareil. Une entrée d’archive déjà créée est conservée.",
+  es="El alumno está vinculado con Qupil Practice. Este dispositivo no tiene conexión con Nextcloud, así que el vínculo no se puede terminar desde aquí y el alumno se conserva por ahora. Vuelva a intentarlo más tarde o en otro dispositivo. Una entrada de archivo ya creada se conserva.")
 E("student.delete_kept_offline",
-  en="The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.",
-  de="Die Kopplung mit Qupil Üben ließ sich nicht beenden: Die Nextcloud war nicht erreichbar oder hat den Freigabelink nicht entfernt. Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
-  fr="Le couplage avec Qupil Practice n’a pas pu être arrêté : le Nextcloud n’était pas joignable ou n’a pas supprimé le lien. L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.",
-  es="No se pudo terminar el vínculo con Qupil Practice: no se pudo acceder a Nextcloud o no eliminó el enlace. El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.")
+  en="The connection to the Nextcloud did not work (no internet?), so the coupling with Qupil Practice could not be ended. The student stays for now; please try again later. An archive entry made before is kept.",
+  de="Die Verbindung zur Nextcloud hat nicht geklappt (kein Internet?), deshalb ließ sich die Kopplung mit Qupil Üben nicht beenden. Der Schüler bleibt vorerst erhalten; bitte später noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="La connexion au Nextcloud n’a pas fonctionné (pas d’internet ?) ; le couplage avec Qupil Practice n’a donc pas pu être arrêté. L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.",
+  es="La conexión con Nextcloud no funcionó (¿sin internet?), así que no se pudo terminar el vínculo con Qupil Practice. El alumno se conserva por ahora; vuelva a intentarlo más tarde. Una entrada de archivo ya creada se conserva.")
 E("student.delete_failed", en="Deleting did not work. The student's data is unchanged.",
   de="Das Löschen hat nicht geklappt. Die Daten des Schülers sind unverändert.",
   fr="La suppression n’a pas fonctionné. Les données de l’élève sont inchangées.",

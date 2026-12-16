@@ -3952,12 +3952,12 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>Élève non supprimé</translation>
     </message>
     <message id="student.delete_kept_no_cloud">
-        <source>The student is coupled with Qupil Practice. This device is not signed in to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. On a device signed in to the Nextcloud it works. An archive entry made before is kept.</source>
-        <translation>L’élève est couplé à Qupil Practice. Cet appareil n’est pas connecté au Nextcloud ; le couplage ne peut donc pas être arrêté d’ici et l’élève est conservé pour l’instant. Sur un appareil connecté au Nextcloud, cela fonctionne. Une entrée d’archive déjà créée est conservée.</translation>
+        <source>The student is coupled with Qupil Practice. This device has no connection to the Nextcloud, so the coupling cannot be ended from here, and the student stays for now. Please try again later or on another device. An archive entry made before is kept.</source>
+        <translation>L’élève est couplé à Qupil Practice. Cet appareil n’a pas de connexion au Nextcloud ; le couplage ne peut donc pas être arrêté d’ici et l’élève est conservé pour l’instant. Veuillez réessayer plus tard ou sur un autre appareil. Une entrée d’archive déjà créée est conservée.</translation>
     </message>
     <message id="student.delete_kept_offline">
-        <source>The coupling with Qupil Practice could not be ended: the Nextcloud could not be reached or did not remove the link. The student stays for now; please try again later. An archive entry made before is kept.</source>
-        <translation>Le couplage avec Qupil Practice n’a pas pu être arrêté : le Nextcloud n’était pas joignable ou n’a pas supprimé le lien. L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.</translation>
+        <source>The connection to the Nextcloud did not work (no internet?), so the coupling with Qupil Practice could not be ended. The student stays for now; please try again later. An archive entry made before is kept.</source>
+        <translation>La connexion au Nextcloud n’a pas fonctionné (pas d’internet ?) ; le couplage avec Qupil Practice n’a donc pas pu être arrêté. L’élève est conservé pour l’instant ; veuillez réessayer plus tard. Une entrée d’archive déjà créée est conservée.</translation>
     </message>
     <message id="student.delete_failed">
         <source>Deleting did not work. The student&apos;s data is unchanged.</source>
