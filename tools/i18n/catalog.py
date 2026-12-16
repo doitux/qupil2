@@ -2284,6 +2284,16 @@ E("archive.pdf_marks",
   de="Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.",
   fr="Le PDF n’a pas été créé : la partie interne de cette entrée d’archive n’est pas clairement marquée et pourrait se retrouver dans le PDF. L’entrée elle-même est inchangée.",
   es="No se ha creado el PDF: la parte interna de esta entrada de archivo no está marcada con claridad y podría acabar en el PDF. La entrada en sí no ha cambiado.")
+E("student.delete_kept_other_cloud",
+  en="The coupling with Qupil Practice was made on a different Nextcloud than the one this device is connected to now. The share can only be removed there, so the student stays for now. Please try again on a device connected to that Nextcloud. An archive entry made before is kept.",
+  de="Die Kopplung mit Qupil Üben wurde auf einer anderen Nextcloud angelegt als der, mit der dieses Gerät jetzt verbunden ist. Die Freigabe lässt sich nur dort entfernen, deshalb bleibt der Schüler vorerst erhalten. Bitte auf einem Gerät mit Verbindung zu dieser Nextcloud noch einmal versuchen. Ein schon angelegter Archiveintrag bleibt bestehen.",
+  fr="Le couplage avec Qupil Practice a été créé sur un autre Nextcloud que celui auquel cet appareil est connecté maintenant. Le partage ne peut être supprimé que là-bas ; l’élève est donc conservé pour l’instant. Veuillez réessayer sur un appareil connecté à ce Nextcloud. Une entrée d’archive déjà créée est conservée.",
+  es="El vínculo con Qupil Practice se creó en un Nextcloud distinto del que usa ahora este dispositivo. El enlace solo puede eliminarse allí, así que el alumno se conserva por ahora. Vuelva a intentarlo en un dispositivo conectado a ese Nextcloud. Una entrada de archivo ya creada se conserva.")
+E("booklet.error.other_nextcloud",
+  en="This coupling was made on a different Nextcloud. Ended here; the share can only be removed on that Nextcloud.",
+  de="Diese Kopplung wurde auf einer anderen Nextcloud angelegt. Hier ist sie beendet; die Freigabe lässt sich nur auf dieser Nextcloud entfernen.",
+  fr="Ce couplage a été créé sur un autre Nextcloud. Il est terminé ici ; le partage ne peut être supprimé que sur ce Nextcloud.",
+  es="Este vínculo se creó en otro Nextcloud. Aquí ha terminado; el enlace solo puede eliminarse en ese Nextcloud.")
 E("student.delete_kept", en="Student not deleted", de="Schüler nicht gelöscht",
   fr="Élève non supprimé", es="Alumno no eliminado", c="Dialog title")
 E("student.delete_kept_no_cloud",

@@ -179,6 +179,22 @@ std::optional<QList<NextcloudShares::Share>> NextcloudShares::linksFor(const QSt
     return out;
 }
 
+bool NextcloudShares::sameServer(const QString &stored, const QUrl &account)
+{
+    const QUrl a(stored);
+    const auto path = [](const QUrl &u) {
+        QString p = u.path();
+        while (p.endsWith(u'/'))
+            p.chop(1);
+        return p;
+    };
+    const auto port = [](const QUrl &u) { return u.port(u.scheme().compare(u"http"_s, Qt::CaseInsensitive) == 0 ? 80 : 443); };
+    return !a.host().isEmpty()
+        && a.scheme().compare(account.scheme(), Qt::CaseInsensitive) == 0
+        && a.host().compare(account.host(), Qt::CaseInsensitive) == 0
+        && port(a) == port(account) && path(a) == path(account);
+}
+
 bool NextcloudShares::remove(const QString &id)
 {
     const Reply r = send("DELETE", kShares + u'/' + id);

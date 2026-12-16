@@ -867,6 +867,10 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
     if (m_testPending)
         QDir().mkpath(QFileInfo(live).absolutePath());
     if (!renameWithRetry(o.newDatabase, live) || !openDatabase(&error)) {
+        // Unlike the earlier stops, work/ and the import folder stay: the new database may
+        // still be there (it could not be moved), and the data from before is in the safety
+        // backup. Deleting them could leave nothing but that backup.
+        m_demoPending = false;
         if (m_testPending)
             abandonTestMode();
         setBusy(false);

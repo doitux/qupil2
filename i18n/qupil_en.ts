@@ -3950,6 +3950,14 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
         <translation>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</translation>
     </message>
+    <message id="student.delete_kept_other_cloud">
+        <source>The coupling with Qupil Practice was made on a different Nextcloud than the one this device is connected to now. The share can only be removed there, so the student stays for now. Please try again on a device connected to that Nextcloud. An archive entry made before is kept.</source>
+        <translation>The coupling with Qupil Practice was made on a different Nextcloud than the one this device is connected to now. The share can only be removed there, so the student stays for now. Please try again on a device connected to that Nextcloud. An archive entry made before is kept.</translation>
+    </message>
+    <message id="booklet.error.other_nextcloud">
+        <source>This coupling was made on a different Nextcloud. Ended here; the share can only be removed on that Nextcloud.</source>
+        <translation>This coupling was made on a different Nextcloud. Ended here; the share can only be removed on that Nextcloud.</translation>
+    </message>
     <message id="student.delete_kept">
         <source>Student not deleted</source>
         <extracomment>Dialog title</extracomment>

@@ -400,10 +400,18 @@ QString DocumentService::archiveHtml(const QString &entity, const QString &id)
 
 bool DocumentService::mayRewrite()
 {
-    if (!m_rewriteGuard || m_rewrite == Rewrite::Allowed)
+    if (!m_rewriteGuard)
+        return true;
+    // The answer holds for the data it was given for: other data is asked again
+    const QString key = m_rewriteKey ? m_rewriteKey() : QString();
+    if (key != m_rewriteAskedFor) {
+        m_rewrite = Rewrite::Unasked;
+        m_rewriteAskedFor = key;
+    }
+    if (m_rewrite == Rewrite::Allowed)
         return true;
     if (m_rewrite == Rewrite::Refused)
-        return false;   // asked once in this run: no failing backup again and again
+        return false;   // asked once for this data: no failing backup again and again
     m_rewrite = m_rewriteGuard() ? Rewrite::Allowed : Rewrite::Refused;
     if (m_rewrite == Rewrite::Refused)
         qWarning("Archive upkeep: no checked backup, the entries stay as they are until the next start");

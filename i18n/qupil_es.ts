@@ -3950,6 +3950,14 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
         <translation>No se ha creado el PDF: la parte interna de esta entrada de archivo no está marcada con claridad y podría acabar en el PDF. La entrada en sí no ha cambiado.</translation>
     </message>
+    <message id="student.delete_kept_other_cloud">
+        <source>The coupling with Qupil Practice was made on a different Nextcloud than the one this device is connected to now. The share can only be removed there, so the student stays for now. Please try again on a device connected to that Nextcloud. An archive entry made before is kept.</source>
+        <translation>El vínculo con Qupil Practice se creó en un Nextcloud distinto del que usa ahora este dispositivo. El enlace solo puede eliminarse allí, así que el alumno se conserva por ahora. Vuelva a intentarlo en un dispositivo conectado a ese Nextcloud. Una entrada de archivo ya creada se conserva.</translation>
+    </message>
+    <message id="booklet.error.other_nextcloud">
+        <source>This coupling was made on a different Nextcloud. Ended here; the share can only be removed on that Nextcloud.</source>
+        <translation>Este vínculo se creó en otro Nextcloud. Aquí ha terminado; el enlace solo puede eliminarse en ese Nextcloud.</translation>
+    </message>
     <message id="student.delete_kept">
         <source>Student not deleted</source>
         <extracomment>Dialog title</extracomment>

@@ -30,6 +30,7 @@
 #include "AppController.h"
 #include "BackKey.h"
 #include "Clock.h"
+#include "Database.h"
 #include "DataService.h"
 #include "BookletService.h"
 #include "DocumentService.h"
@@ -328,7 +329,11 @@ int main(int argc, char *argv[])
     // Archive entries of Qupil 1.x get the compact layout, in the background once things are calm
     // (also after an import, a restore or a sync that brought such entries)
     if (!smokeTest && !screenshots) {
-        docs.setRewriteGuard([&controller] { return controller.backupBeforeRewrite(u"before-archives"_s); });
+        docs.setRewriteGuard([&controller] { return controller.backupBeforeRewrite(u"before-archives"_s); },
+                             [&controller] {
+                                 return controller.databasePath() + u'|' + controller.database()->meta(u"device_id"_s)
+                                      + (controller.testMode() ? u"|test"_s : QString());
+                             });
         docs.setArchiveUpkeep(true);
     }
     QUPIL_BOOT("main: services ready");

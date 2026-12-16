@@ -623,9 +623,10 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     qt_add_executable(tst_tasks tests/tst_tasks.cpp src/app/DataService.h src/app/DataService.cpp
         src/app/DataServiceTasks.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp
-        src/app/TextFormatting.h src/app/TextFormatting.cpp)
-    target_include_directories(tst_tasks PRIVATE src/app src/core)
-    target_link_libraries(tst_tasks PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+        src/app/TextFormatting.h src/app/TextFormatting.cpp
+        src/shared/NextcloudShares.h src/shared/NextcloudShares.cpp)
+    target_include_directories(tst_tasks PRIVATE src/app src/core src/shared)
+    target_link_libraries(tst_tasks PRIVATE qupilcore Qt6::Gui Qt6::Network Qt6::Qml Qt6::Test)
     set_target_properties(tst_tasks PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME tasks COMMAND tst_tasks)
 

@@ -152,6 +152,36 @@ private slots:
         m_docs->setRewriteGuard({});
     }
 
+    void rewriteAnswerHoldsOnlyForItsData()
+    {
+        // A checked backup counts for the data it was made of: after a restore, an import or
+        // leaving the test mode (other data), the next change in place asks again (S2)
+        const auto legacyEntry = [this](const QString &name) {
+            return m_store->create(u"student_archive"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s },
+                                                           { u"content"_s, u"<!DOCTYPE HTML><html><body><p>"_s + name + u"</p></body></html>"_s },
+                                                           { u"archived_on"_s, u"2019-07-01"_s } });
+        };
+        const QString first = legacyEntry(u"Ida"_s);
+        QString data = u"sample data|test"_s;
+        bool backupWorks = true;
+        int asked = 0;
+        m_docs->setRewriteGuard([&] { ++asked; return backupWorks; }, [&data] { return data; });
+        m_docs->convertLegacyArchives();
+        QTRY_VERIFY_WITH_TIMEOUT(!ArchiveFormat::isLegacy(TextPack::unpack(m_store->get(u"student_archive"_s, first).value(u"content"_s).toString())), 10000);
+        QCOMPARE(asked, 1);
+
+        // Other data now, and its backup fails: nothing is changed
+        const QString second = legacyEntry(u"Ole"_s);
+        const QString stored = m_store->get(u"student_archive"_s, second).value(u"content"_s).toString();
+        data = u"real data"_s;
+        backupWorks = false;
+        m_docs->convertLegacyArchives();
+        QTest::qWait(400);
+        QCOMPARE(asked, 2);
+        QCOMPARE(m_store->get(u"student_archive"_s, second).value(u"content"_s).toString(), stored);
+        m_docs->setRewriteGuard({});
+    }
+
     void deletedEntryIsReplacedWithoutCopy()
     {
         // An entry the teacher deleted before is not brought back as a copy; archiving again

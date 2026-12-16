@@ -204,8 +204,11 @@ public:
     //! The active coupling of a student ({} when not coupled)
     Q_INVOKABLE QVariantMap coupling(const QString &studentId) const;
     Q_INVOKABLE bool isCoupled(const QString &studentId) const;
-    //! An ended coupling whose share on the Nextcloud was not confirmed gone (ended without it)
-    QVariantMap unconfirmedUncoupling(const QString &studentId) const;
+    /*!
+        Every coupling of the student whose share may still work: the active one and ended
+        ones whose share was not confirmed gone (ended without the Nextcloud). Newest first.
+    */
+    QVariantList openLinks(const QString &studentId) const;
     //! Coupled, or ended without confirming that the link is gone: the student is not deleted (D-33)
     Q_INVOKABLE bool linkMayRemain(const QString &studentId) const;
     //! All active couplings (the booklets to write)

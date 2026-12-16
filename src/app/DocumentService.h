@@ -77,11 +77,18 @@ public:
     void setArchiveUpkeep(bool on);
     /*!
         Archive entries are changed in place (conversion, packing) only after this has
-        returned true once in this run: a checked safety backup (S2). When it fails, the
-        entries stay as they are and are converted only for showing; tried again at the next
-        start. Without a guard (tests) nothing is asked.
+        returned true for the data that is open now: a checked safety backup (S2). \a dataKey
+        names that data (file, device id, test mode); other data (a restore, an import, the
+        test mode left) is asked again. When the backup fails, the entries stay as they are
+        and are converted only for showing; tried again at the next start or with other
+        data. Without a guard (tests) nothing is asked.
     */
-    void setRewriteGuard(std::function<bool()> guard) { m_rewriteGuard = std::move(guard); }
+    void setRewriteGuard(std::function<bool()> guard, std::function<QString()> dataKey = {})
+    {
+        m_rewriteGuard = std::move(guard);
+        m_rewriteKey = std::move(dataKey);
+        m_rewrite = Rewrite::Unasked;
+    }
     //! A Qupil 1.x archive document in the compact layout (a whole page)
     static QString compactLegacyArchive(const QString &legacyHtml);
 
@@ -120,6 +127,8 @@ private:
     QTimer *m_archiveScan = nullptr;
     int m_converted = 0;   // in this run
     std::function<bool()> m_rewriteGuard;
+    std::function<QString()> m_rewriteKey;
+    QString m_rewriteAskedFor;   // the data the answer is for
     enum class Rewrite { Unasked, Allowed, Refused } m_rewrite = Rewrite::Unasked;
     bool mayRewrite();
 };

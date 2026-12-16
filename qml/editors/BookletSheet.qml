@@ -318,6 +318,7 @@ Sheet {
             case "links-disabled": return qsTrId("booklet.error.links")
             case "access": return qsTrId("booklet.error.access")
             case "no-nextcloud": return qsTrId("booklet.needs_nextcloud")
+            case "other-nextcloud": return qsTrId("booklet.error.other_nextcloud")
             default: return qsTrId("booklet.error.offline")
             }
         }

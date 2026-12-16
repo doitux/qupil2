@@ -105,8 +105,20 @@ Kommentar in `archiveStudent()` präzisiert (SubQ): Ein vom Lehrer gelöschter E
 **Später (nicht blockierend):**
 - `fsync` der Sicherung vor der echten Umstellung in Phase 6 (SubQ).
 - Prüfsumme im Bestandsbericht unterscheidet NULL und leeren Text nicht (SubQ); für den Vergleich derselben Quelle unkritisch.
-- R4: Hat das Gerät inzwischen eine andere Nextcloud als die Kopplung, meldet der falsche Server „nicht gefunden“, und das zählt als entfernt. Phase 5 (`coupling.end_state`) prüft den Server mit.
 - R4: Bestehende, früher mit Nextcloud beendete Kopplungen haben ihre `share_id` noch; beim Löschen wird die Freigabe einmal erneut entfernt (braucht Verbindung zur Nextcloud).
 - P1: Ein dauerhaft verlorenes Schülergerät sperrt das Löschen nicht; nur eine fehlende Nextcloud-Verbindung tut das. Eine erzwungene Variante bleibt eine Produktentscheidung (D-33).
 - Getrennte Ablage von interner und Standardfassung kommt mit Schema 9 (`student_archive.internal_content`, D-34).
 - Lokal läuft Qt 6.4; Qt 6.8.3 prüft die CI auf allen Plattformen.
+
+## 8. Nachprüfung der Reparaturen (16.12.2026)
+
+Ein Reviewer (DeepSeek) hat nur den Reparatur-Commit `8f3511b` geprüft. Alle vier Befunde wurden im Code bestätigt und behoben:
+
+| Nr. | Einstufung | Befund | Reparatur | Test (scheitert ohne die Reparatur) |
+|---|---|---|---|---|
+| N1 | Blocker | R4: Die Freigabe wurde immer auf der Nextcloud des aktuellen Kontos entfernt. Hatte die Kopplung eine andere, zählte „nicht gefunden“ als entfernt, und der Schüler wurde gelöscht, obwohl die Freigabe dort weiter funktionieren konnte. In §7 war das nur „später“. | `NextcloudShares::sameServer()`: Eine Kopplung einer anderen Nextcloud wird hier nur unbestätigt beendet; der Schüler bleibt, mit eigener Meldung (`student.delete_kept_other_cloud`, im Kopplungsfenster `booklet.error.other_nextcloud`). | `tst_tasks::sameNextcloud` |
+| N2 | Blocker | R5: Eine erfolgreiche Sicherung galt für die ganze Laufzeit, auch nach dem Testmodus (dort ohne Sicherung) und nach einem Wiederherstellen oder Übernehmen anderer Daten. | Die Antwort gilt nur für die Daten, für die sie gegeben wurde (Datei, Geräte-ID, Testmodus); bei anderen Daten wird neu gesichert. | `tst_archive::rewriteAnswerHoldsOnlyForItsData` |
+| N3 | später | R2: Der letzte Abbruchweg (neue Datei lässt sich nicht an ihren Platz bringen oder nicht öffnen) räumte `work/` und den Importordner nicht auf. | Bewusst so gelassen und kommentiert: Dort liegt dann noch die neue Datenbank, die alte ist schon durch die Sicherung ersetzt; Löschen könnte nur die Sicherung übrig lassen. Zurückgesetzt wird jetzt der Merker für die Beispieldaten. | – (Begründung im Code) |
+| N4 | später | R4: Bei einer aktiven und einer älteren, unbestätigt beendeten Kopplung wurde pro Versuch nur eine beendet; das Löschen scheiterte beim ersten Mal. | `DataService::openLinks()` liefert alle offenen Freigaben; `endCoupling` entfernt alle in einem Durchgang und meldet Erfolg nur, wenn alle weg sind. | `tst_tasks::allOpenLinksAreEndedTogether` |
+
+**Gegenproben:** N1, N2 und N4 einzeln sabotiert, der jeweilige Test scheiterte. **Läufe:** lokal (Qt 6.4) alle 8 Tests ohne Oberfläche grün; `student-archive-delete`, `takeover-backup-fails`, `booklet-sheet`, `archive-pdf` und `reset` in beiden Größen grün. Das Entfernen auf einem echten Server ist nicht automatisch getestet (keine Nextcloud in den Tests); geprüft sind der Serververgleich und die Auswahl der Freigaben.

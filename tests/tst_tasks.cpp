@@ -11,6 +11,7 @@
 
 #include "Clock.h"
 #include "DataService.h"
+#include "NextcloudShares.h"
 #include "Database.h"
 #include "Store.h"
 
@@ -205,6 +206,39 @@ private slots:
         QVERIFY(!m_data->linkMayRemain(m_student));
         QVERIFY(m_data->deleteStudent(m_student));
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void allOpenLinksAreEndedTogether()
+    {
+        // A student coupled again after an ending without the Nextcloud has two links that may
+        // work: both are ended in one attempt, so deleting does not fail on the older one
+        const QString older = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-10-01"_s },
+                                                               { u"share_id"_s, u"11"_s }, { u"ended"_s, u"2026-10-20"_s } });
+        const QString active = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s },
+                                                                { u"share_id"_s, u"12"_s } });
+        const QString confirmed = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-09-01"_s },
+                                                                   { u"ended"_s, u"2026-09-10"_s } });
+        QStringList ids;
+        for (const QVariant &v : m_data->openLinks(m_student))
+            ids << v.toMap().value(u"id"_s).toString();
+        QCOMPARE(ids, (QStringList { active, older }));   // newest first; the confirmed one is done
+        QVERIFY(!confirmed.isEmpty());
+    }
+
+    void sameNextcloud()
+    {
+        // A share is removed only on the Nextcloud it was made on (a "not found" elsewhere
+        // must not count as removed)
+        using Qupil::NextcloudShares;
+        const QUrl account(u"https://cloud.example.org/nextcloud"_s);
+        QVERIFY(NextcloudShares::sameServer(u"https://cloud.example.org/nextcloud"_s, account));
+        QVERIFY(NextcloudShares::sameServer(u"https://Cloud.Example.org/nextcloud/"_s, account));
+        QVERIFY(NextcloudShares::sameServer(u"https://cloud.example.org:443/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"https://other.example.org/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"https://cloud.example.org"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"http://cloud.example.org/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"https://cloud.example.org:8443/nextcloud"_s, account));
+        QVERIFY(!NextcloudShares::sameServer(u"kaputt"_s, account));
     }
 
     void endMembershipKeepsTasks()

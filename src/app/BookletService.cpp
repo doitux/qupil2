@@ -195,51 +195,77 @@ void BookletService::couple(const QString &studentId)
 
 void BookletService::endCoupling(const QString &studentId)
 {
-    // Also an ended coupling whose share was never confirmed gone: try again to remove it
-    QVariantMap c = m_data->coupling(studentId);
-    if (c.isEmpty())
-        c = m_data->unconfirmedUncoupling(studentId);
-    if (c.isEmpty()) {
+    // Every coupling whose share may still work: the active one and ended ones whose share
+    // was never confirmed gone; all of them, so one attempt is enough for deleting
+    const QVariantList open = m_data->openLinks(studentId);
+    if (open.isEmpty()) {
         emit ended(studentId, QString());
         return;
     }
-    const QString couplingId = c.value(u"id"_s).toString();
-    const bool endedBefore = !c.value(u"ended"_s).toString().isEmpty();
     // confirmed: the share is gone, so its id is cleared; until then the student is not
     // deleted (DataService::linkMayRemain, D-33)
-    const auto markEnded = [this, couplingId, endedBefore](bool confirmed) {
+    const auto markEnded = [this](const QVariantMap &c, bool confirmed) {
         QVariantMap fields;
-        if (!endedBefore)
+        if (c.value(u"ended"_s).toString().isEmpty())
             fields.insert(u"ended"_s, Clock::today().toString(Qt::ISODate));
         if (confirmed)
             fields.insert(u"share_id"_s, QString());
         if (!fields.isEmpty())
-            m_data->update(u"coupling"_s, couplingId, fields);
+            m_data->update(u"coupling"_s, c.value(u"id"_s).toString(), fields);
     };
     if (!available()) {
         // Without the Nextcloud the link cannot go: ended here, not confirmed
-        markEnded(false);
+        for (const QVariant &v : open)
+            markEnded(v.toMap(), false);
         emit ended(studentId, u"no-nextcloud"_s);
+        return;
+    }
+    const SyncController::AccountInfo account = m_sync->account();
+    // A share lives on the Nextcloud it was made on: asked on another one, "not found" would
+    // count as removed although it still works there. Such a coupling ends here unconfirmed.
+    QList<QVariantMap> here;
+    bool elsewhere = false;
+    for (const QVariant &v : open) {
+        const QVariantMap c = v.toMap();
+        const QString server = c.value(u"server"_s).toString();
+        if (!server.isEmpty() && !NextcloudShares::sameServer(server, account.server)) {
+            markEnded(c, false);
+            elsewhere = true;
+        } else {
+            here << c;
+        }
+    }
+    if (here.isEmpty()) {
+        emit ended(studentId, u"other-nextcloud"_s);
         return;
     }
     const QString job = u"end:"_s + studentId;
     setRunning(job, true);
-    const SyncController::AccountInfo account = m_sync->account();
-    const QString shareId = c.value(u"share_id"_s).toString();
-    const QString folder = c.value(u"folder"_s).toString();
-    inWorker<bool>(this, [account, shareId, folder] {
+    QList<QPair<QString, QString>> shares;   // share id, folder
+    for (const QVariantMap &c : here)
+        shares.append({ c.value(u"share_id"_s).toString(), c.value(u"folder"_s).toString() });
+    inWorker<QList<bool>>(this, [account, shares] {
         NextcloudShares api(account.server, account.loginName, account.appPassword);
-        const bool removed = shareId.isEmpty() || api.remove(shareId);
-        if (removed && !folder.isEmpty()) {
-            WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
-            dav.remove(folder);
+        QList<bool> removed;
+        for (const auto &[shareId, folder] : shares) {
+            const bool gone = shareId.isEmpty() || api.remove(shareId);
+            if (gone && !folder.isEmpty()) {
+                WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
+                dav.remove(folder);
+            }
+            removed << gone;
         }
         return removed;
-    }, [this, studentId, job, markEnded](bool removed) {
+    }, [this, studentId, job, here, elsewhere, markEnded](const QList<bool> &removed) {
         setRunning(job, false);
-        if (removed)
-            markEnded(true);
-        emit ended(studentId, removed ? QString() : u"offline"_s);
+        bool all = true;
+        for (qsizetype i = 0; i < here.size(); ++i) {
+            if (i < removed.size() && removed.at(i))
+                markEnded(here.at(i), true);
+            else
+                all = false;   // an active coupling stays active, as before
+        }
+        emit ended(studentId, !all ? u"offline"_s : elsewhere ? u"other-nextcloud"_s : QString());
     });
 }
 

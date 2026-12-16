@@ -27,6 +27,13 @@ class NextcloudShares
 public:
     NextcloudShares(const QUrl &server, const QString &loginName, const QString &appPassword);
 
+    /*!
+        The same Nextcloud: scheme, host (any case), port and path (without a trailing
+        slash). A share exists only on the Nextcloud it was made on; asked on another one,
+        "not found" must not count as removed.
+    */
+    static bool sameServer(const QString &stored, const QUrl &account);
+
     //! What this Nextcloud allows for links (from its capabilities)
     struct Policy
     {

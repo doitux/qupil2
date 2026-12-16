@@ -57,17 +57,16 @@ bool DataService::isCoupled(const QString &studentId) const
     return !coupling(studentId).isEmpty();
 }
 
-QVariantMap DataService::unconfirmedUncoupling(const QString &studentId) const
+QVariantList DataService::openLinks(const QString &studentId) const
 {
     // The share id is cleared only once the share is confirmed gone (BookletService::endCoupling)
-    const QVariantList r = rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' "
-                                u"AND share_id <> '' ORDER BY created DESC, id DESC LIMIT 1"_s, { studentId });
-    return r.isEmpty() ? QVariantMap() : r.first().toMap();
+    return rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND (ended = '' OR share_id <> '') "
+                u"ORDER BY created DESC, id DESC"_s, { studentId });
 }
 
 bool DataService::linkMayRemain(const QString &studentId) const
 {
-    return isCoupled(studentId) || !unconfirmedUncoupling(studentId).isEmpty();
+    return !openLinks(studentId).isEmpty();
 }
 
 QVariantList DataService::couplings() const
