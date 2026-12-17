@@ -3,6 +3,8 @@
 
 #include "Inventory.h"
 
+#include "Schema.h"
+
 #include <QCryptographicHash>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -30,11 +32,15 @@ const QList<QPair<QString, QString>> &dateColumns()
 
 const QStringList &Inventory::tables()
 {
-    static const QStringList list {
-        u"student"_s, u"student_archive"_s, u"lesson"_s, u"membership"_s, u"note"_s, u"plan"_s, u"piece"_s,
-        u"task"_s, u"coupling"_s, u"activity"_s, u"library_item"_s, u"event"_s, u"event_archive"_s,
-        u"event_item"_s, u"external_piece"_s, u"reminder"_s, u"instrument"_s, u"setting"_s, u"change_log"_s,
-    };
+    // Every synchronised table of every schema version (also those of a test database with a
+    // newer version), then the change log: derived, so a new table can never be missed
+    static const QStringList list = [] {
+        QStringList l;
+        for (const EntityDef &e : Schema::entities())
+            l << e.name;
+        l << u"change_log"_s;
+        return l;
+    }();
     return list;
 }
 

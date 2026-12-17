@@ -31,6 +31,8 @@ class Store;
     "for all students" share a group_key and are edited and deleted together
     when forAll is true.
 */
+class Practice;
+
 class DataService : public QObject
 {
     Q_OBJECT
@@ -321,6 +323,27 @@ public:
     //! Default lists in the UI language if this database has none yet
     Q_INVOKABLE void ensureDefaults();
 
+    // ------------------------------------------------------------ additive practice tasks
+    //! True only in the isolated test-mode database (schema 9); productive schema 8 stays off
+    Q_INVOKABLE bool practiceTasksAvailable() const;
+    //! Tasks of a lesson card (membership) with their points, in display order
+    Q_INVOKABLE QVariantList practiceTasks(const QString &membershipId) const;
+    //! Creates (id empty) or updates a task and its points; returns the task id or empty
+    Q_INVOKABLE QString savePracticeTask(const QString &studentId, const QString &membershipId,
+                                         const QString &id, const QString &title, const QVariantList &points);
+    //! Moves one practice task one step up/down on its lesson card (order = priority)
+    Q_INVOKABLE bool movePracticeTask(const QString &membershipId, const QString &id, int delta);
+    //! Removes one practice task with its points (tombstones)
+    Q_INVOKABLE bool deletePracticeTask(const QString &id);
+    //! Finishes the lesson of a card on \a date: documents the current task/point state as an
+    //! immutable history entry. Returns the entry id; repeating the same card and day returns
+    //! the existing id without creating a second entry.
+    Q_INVOKABLE QString completePracticeLesson(const QString &studentId, const QString &membershipId,
+                                               const QString &date);
+    //! Finished lessons of a lesson card, newest first:
+    //! id, student_id, membership_id, date, completed_at, tasks [{ id, title, position, points }]
+    Q_INVOKABLE QVariantList practiceLessons(const QString &membershipId) const;
+
     // ------------------------------------------------------------ generic
     Q_INVOKABLE QVariantMap get(const QString &entity, const QString &id) const;
     //! Membership with its lesson and the students currently in that lesson
@@ -354,6 +377,7 @@ signals:
 
 private:
     friend class DocumentService;   // documents read the same data
+    friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;
     QVariant scalar(const QString &sql, const QVariantList &binds = {}) const;
@@ -374,6 +398,7 @@ private:
     void bump();
 
     Qupil::Store *m_store;
+    Practice *m_practice;   // the schema-9 task model (test mode); owned
     int m_revision = 0;
     mutable int m_failedReads = 0;   //!< reads that failed (rows() returned nothing for an error)
     QString m_lastId;

@@ -14,6 +14,7 @@ struct FieldDef
     QString name;
     QString type;          // TEXT or INTEGER
     QString defaultValue;  // SQL literal
+    int version = 1;       // schema version that added the field
 };
 
 /*!
@@ -26,9 +27,14 @@ struct EntityDef
     QString name;
     QList<FieldDef> fields;
     QStringList indexes;   // columns that get an index
+    int version = 1;       // schema version that added the entity
 
     QStringList fieldNames() const;
+    //! The fields a database of \a version knows
+    QStringList fieldNames(int version) const;
     bool hasField(const QString &field) const;
+    //! Whether a database of \a version knows the field
+    bool hasField(const QString &field, int version) const;
 };
 
 namespace Schema {
@@ -41,6 +47,9 @@ namespace Schema {
 //! 6: membership.shared_key (single lessons of a student kept together: same notes, plans, pieces)
 //! 7: reminder.lesson_id (mode 3: a reminder for one lesson)
 //! 8: task and coupling (the practice book: tasks for coupled students, their coupling)
+//! 9: the task model (lesson_card, practice_task, task_point, lesson_entry, lesson_close,
+//!        task_feedback, membership.card_id, note.visibility; docs/tasks-model.md) —
+//!        only the isolated test-mode database opens at 9; productive databases stay at 8.
 constexpr int Version = 8;
 
 //! Entities added after the first version of the sync: an older device kept their changes
@@ -63,8 +72,18 @@ struct AddedField
 };
 const QList<AddedField> &addedFields();
 
+/*!
+    Records that are never changed once made (roadmap §5.2): the store creates them, but refuses
+    any later change, deletion or second creation, locally and from other devices. Changes that
+    arrive for them are still logged for relaying.
+*/
+bool isImmutable(const QString &entity);
+
 const QList<EntityDef> &entities();
+//! The entity with all fields (UI, current database)
 const EntityDef *entity(const QString &name);
+//! The entity as a database of \a version knows it (older builds ignore newer parts)
+const EntityDef *entity(const QString &name, int version);
 
 //! A field that has a new name since a schema version (its values moved there)
 struct RenamedField

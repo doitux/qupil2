@@ -79,6 +79,21 @@ Item {
     //! Notes not shown in a lesson card of the practice book
     readonly property var plainNotes: taskLessons.length === 0 ? notes
                                       : notes.filter(n => !taskLessons.some(l => l.note && l.note.id === n.id))
+    //! Additive practice tasks of the current lesson card (test mode only, schema 9)
+    readonly property var practiceTasks: {
+        if (Data.revision < 0) return undefined
+        if (!App.testMode || !currentMembership)
+            return []
+        return Data.practiceTasks(currentMembership)
+    }
+    //! Finished lessons of the current lesson card (test mode only, schema 9)
+    readonly property var practiceLessons: {
+        if (Data.revision < 0) return undefined
+        if (!App.testMode || !currentMembership)
+            return []
+        return Data.practiceLessons(currentMembership)
+    }
+    readonly property bool practiceLessonCompletedToday: (practiceLessons || []).some(l => l.date === Data.today())
     readonly property var pieces: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieces(currentMembership, pieceFilter) : [] }
     readonly property var pieceCounts: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieceCounts(currentMembership) : [0, 0, 0, 0, 0, 0] }
     readonly property var activities: { if (Data.revision < 0) return undefined; return studentId ? Data.activities(studentId) : [] }
@@ -728,6 +743,19 @@ Item {
     }
 
     AppDialog {
+        id: completePracticeLessonDialog
+        title: qsTrId("practice.lesson.complete")
+        text: qsTrId("practice.lesson.complete.confirm")
+        iconName: "check"
+        rejectText: qsTrId("common.cancel")
+        acceptText: qsTrId("practice.lesson.complete")
+        onAccepted: {
+            if (Data.completePracticeLesson(detail.studentId, detail.currentMembership, Data.today()) !== "")
+                Nav.toast(qsTrId("practice.lesson.finished"))
+        }
+    }
+
+    AppDialog {
         id: reminderDone
         property string reminderId
         function ask(reminder) {
@@ -983,11 +1011,59 @@ Item {
         onAccepted: detail.removeStudent(false)
     }
 
+    QtObject {
+        id: practiceBackend
+        property string membershipId
+        function student(id) {
+            return { id: id, tasks: Data.practiceTasks(membershipId) }
+        }
+        function taskOf(s, id) {
+            return id ? ((s.tasks || []).find(t => t.id === id) || null) : null
+        }
+        function saveTask(studentId, draft) {
+            Data.savePracticeTask(studentId, membershipId, draft.id, draft.title, draft.points)
+        }
+        function deleteTask(studentId, id) {
+            Data.deletePracticeTask(id)
+        }
+    }
+
+    IdeaTaskSheet {
+        id: practiceTaskSheet
+        demo: practiceBackend
+        studentId: detail.studentId
+        forPractice: true
+        requireTitle: true
+    }
+
     // ================================================================ notes
     Component {
         id: notesTab
         ColumnLayout {
             spacing: 10
+            // Additive practice tasks of this lesson card (test mode only)
+            PracticeTasksCard {
+                visible: App.testMode && detail.currentMembership !== ""
+                Layout.fillWidth: true
+                tasks: detail.practiceTasks || []
+                completedToday: detail.practiceLessonCompletedToday
+                onAddRequested: {
+                    practiceBackend.membershipId = detail.currentMembership
+                    practiceTaskSheet.start("")
+                }
+                onEditRequested: taskId => {
+                    practiceBackend.membershipId = detail.currentMembership
+                    practiceTaskSheet.start(taskId)
+                }
+                onMoveRequested: (taskId, delta) => Data.movePracticeTask(detail.currentMembership, taskId, delta)
+                onCompleteRequested: completePracticeLessonDialog.open()
+            }
+            // Finished lessons of this card (test mode only)
+            PracticeHistoryCard {
+                visible: App.testMode && detail.currentMembership !== ""
+                Layout.fillWidth: true
+                lessons: detail.practiceLessons || []
+            }
             // Plans first: what is planned for the next lessons (not notes yet)
             Repeater {
                 model: detail.plans
@@ -1017,6 +1093,7 @@ Item {
             }
             EmptyHint {
                 visible: detail.notes.length === 0 && detail.plans.length === 0 && detail.taskLessons.length === 0
+                         && (detail.practiceTasks || []).length === 0
                 text: detail.memberships.length === 0 ? qsTrId("student.no_lesson") : qsTrId("notes.empty")
             }
             Repeater {

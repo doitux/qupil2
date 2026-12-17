@@ -1291,6 +1291,11 @@
         <extracomment>Button at a student coupled with the practice book (instead of Note)</extracomment>
         <translation>Devoirs</translation>
     </message>
+    <message id="task.none">
+        <source>No tasks yet</source>
+        <extracomment>Empty practice-task card in test mode</extracomment>
+        <translation>Aucune tâche pour l’instant</translation>
+    </message>
     <message id="task.save">
         <source>Save</source>
         <translation>Enregistrer</translation>
@@ -4151,6 +4156,24 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>Sample data: syncing is off, nothing goes to your other devices or Nextcloud.</source>
         <translation>Données d&apos;essai : la synchronisation est désactivée, rien ne va à vos autres appareils ni à Nextcloud.</translation>
     </message>
+    <message id="testmode.reset">
+        <source>Reset sample data</source>
+        <extracomment>Button in the sample-data bar and confirmation title</extracomment>
+        <translation>Réinitialiser les données d&apos;essai</translation>
+    </message>
+    <message id="testmode.reset.confirm">
+        <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
+        <translation>Toutes les modifications des données d&apos;essai inventées seront perdues. Vos vraies données ne sont pas touchées.</translation>
+    </message>
+    <message id="testmode.error.title">
+        <source>Sample data not available</source>
+        <translation>Données d&apos;essai indisponibles</translation>
+    </message>
+    <message id="testmode.error.open">
+        <source>The saved sample data could not be opened and was not deleted. You can reset the sample data deliberately. (%1)</source>
+        <extracomment>%1 = technical reason</extracomment>
+        <translation>Les données d&apos;essai enregistrées n&apos;ont pas pu être ouvertes et n&apos;ont pas été supprimées. Vous pouvez réinitialiser les données d&apos;essai délibérément. (%1)</translation>
+    </message>
     <message id="app.build_copied">
         <source>Copied: Qupil %1</source>
         <extracomment>%1 = version and commit</extracomment>
@@ -4689,6 +4712,50 @@ Auteur : %2</translation>
             <numerusform>%n points ouverts</numerusform>
         </translation>
     </message>
+    <message id="practice.lesson.complete">
+        <source>Finish lesson</source>
+        <translation>Terminer le cours</translation>
+    </message>
+    <message id="practice.lesson.complete.confirm">
+        <source>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</source>
+        <translation>L’état actuel des devoirs et des points est conservé dans l’historique des cours. Les modifications ultérieures ne changent pas cette entrée.</translation>
+    </message>
+    <message id="practice.lesson.completed">
+        <source>Lesson finished today</source>
+        <translation>Cours terminé aujourd’hui</translation>
+    </message>
+    <message id="practice.lesson.finished">
+        <source>Lesson finished</source>
+        <extracomment>Short confirmation after finishing a lesson</extracomment>
+        <translation>Cours terminé</translation>
+    </message>
+    <message id="practice.history.heading">
+        <source>Lesson history</source>
+        <translation>Historique des cours</translation>
+    </message>
+    <message id="practice.history.empty">
+        <source>No finished lessons yet</source>
+        <translation>Aucun cours terminé pour l’instant</translation>
+    </message>
+    <message id="practice.history.entry">
+        <source>Lesson of %1</source>
+        <extracomment>Expandable entry of the lesson history; %1 = its date</extracomment>
+        <translation>Cours du %1</translation>
+    </message>
+    <message id="practice.history.no_tasks">
+        <source>No tasks in this lesson</source>
+        <translation>Aucun devoir dans ce cours</translation>
+    </message>
+    <message id="idea.task.reorder">
+        <source>Move task (drag, or arrow keys): %1</source>
+        <extracomment>Grip at a task; %1 = its title</extracomment>
+        <translation>Déplacer le devoir (glisser ou touches fléchées) : %1</translation>
+    </message>
+    <message id="idea.point.reorder">
+        <source>Move point (drag, or arrow keys): %1</source>
+        <extracomment>Grip at a point; %1 = its text</extracomment>
+        <translation>Déplacer le point (glisser ou touches fléchées) : %1</translation>
+    </message>
     <message id="idea.points_new" numerus="yes">
         <source>%n new point(s)</source>
         <translation>
@@ -5001,6 +5068,16 @@ Auteur : %2</translation>
         <source>Change: %1</source>
         <extracomment>Pencil at a task; %1 = its title</extracomment>
         <translation>Modifier : %1</translation>
+    </message>
+    <message id="idea.task.fold.open">
+        <source>Unfold: %1</source>
+        <extracomment>Chevron at a task; %1 = its title</extracomment>
+        <translation>Déplier : %1</translation>
+    </message>
+    <message id="idea.task.fold.close">
+        <source>Fold: %1</source>
+        <extracomment>Chevron at an open task; %1 = its title</extracomment>
+        <translation>Replier : %1</translation>
     </message>
     <message id="idea.task.edit.hint">
         <source>In between, without a lesson. What is new stands in the entry of the next lesson.</source>

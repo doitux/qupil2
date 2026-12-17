@@ -12,9 +12,16 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSqlError>
+#include <QSet>
 #include <QSqlQuery>
 #include <QSysInfo>
 #include <QUuid>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#else
+#include <sys/stat.h>
+#endif
 
 #include "Inventory.h"
 #include "Schema.h"
@@ -84,11 +91,73 @@ bool addColumnIfMissing(const QSqlDatabase &db, const QString &table, const QStr
     return true;
 }
 
+//! The columns schema 9 adds to existing tables: the change log's and the versioned fields
+QList<Qupil::Schema::V9Column> allV9Columns()
+{
+    QList<Qupil::Schema::V9Column> list = Qupil::Schema::v9Columns();
+    for (const Qupil::Schema::AddedField &added : Qupil::Schema::addedFields()) {
+        if (added.version != 9)
+            continue;
+        const Qupil::EntityDef *def = Qupil::Schema::entity(added.entity);
+        for (const Qupil::FieldDef &f : def->fields)
+            if (f.name == added.field)
+                list.append({ added.entity, f.name, f.type, f.defaultValue, true });
+    }
+    return list;
+}
+
 bool verifyV9Columns(const QSqlDatabase &db, QString *error)
 {
-    for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns())
+    // Every column schema 9 adds, with its exact definition (type, default, NOT NULL)
+    for (const Qupil::Schema::V9Column &column : allV9Columns())
         if (!v9ColumnDefinitionMatches(db, column, error))
             return false;
+    return true;
+}
+
+bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
+{
+    for (const QString &name : { QStringLiteral("lesson_card"), QStringLiteral("practice_task"),
+                                 QStringLiteral("task_point"), QStringLiteral("lesson_entry"),
+                                 QStringLiteral("lesson_close"), QStringLiteral("task_feedback") }) {
+        const Qupil::EntityDef *def = Qupil::Schema::entity(name, 9);
+        if (!def) {
+            if (error)
+                *error = QStringLiteral("Schema 9 is missing the %1 definition.").arg(name);
+            return false;
+        }
+        QSqlQuery q(db);
+        if (!q.exec(u"PRAGMA table_info(%1)"_s.arg(name))) {
+            if (error)
+                *error = q.lastError().text();
+            return false;
+        }
+        QSet<QString> columns;
+        while (q.next())
+            columns.insert(q.value(1).toString());
+        if (columns.isEmpty()) {
+            if (error)
+                *error = QStringLiteral("Schema 9 is missing the %1 table.").arg(name);
+            return false;
+        }
+        if (!columns.contains(QStringLiteral("id")) || !columns.contains(QStringLiteral("deleted"))) {
+            if (error)
+                *error = QStringLiteral("Schema 9 has an incomplete %1 table.").arg(name);
+            return false;
+        }
+        // id and deleted exactly as well
+        if (!v9ColumnDefinitionMatches(db, { name, QStringLiteral("id"), QStringLiteral("TEXT"), QString(), true }, error)
+            || !v9ColumnDefinitionMatches(db, { name, QStringLiteral("deleted"), QStringLiteral("INTEGER"), QStringLiteral("0"), true },
+                                          error))
+            return false;
+        // Every field with its exact definition (type, default, NOT NULL), like the new fields
+        // of existing tables
+        for (const Qupil::FieldDef &field : def->fields)
+            if (field.version <= 9
+                && !v9ColumnDefinitionMatches(db, { name, field.name, field.type, field.defaultValue, true }, error))
+                return false;
+    }
+    // The fields schema 9 adds to existing tables: verifyV9Columns() checks them exactly
     return true;
 }
 
@@ -139,7 +208,7 @@ bool readStoredSchemaVersion(const QSqlDatabase &db, int *version, QString *erro
 bool hasAnyV9Column(const QSqlDatabase &db, bool *present, QString *error)
 {
     *present = false;
-    for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns()) {
+    for (const Qupil::Schema::V9Column &column : allV9Columns()) {
         QString problem;
         if (columnExists(db, column.table, column.name, &problem)) {
             *present = true;
@@ -234,6 +303,78 @@ bool Database::exec(const QString &sql, QString *error)
 bool Database::open(const QString &path, QString *error)
 {
     return openInternal(path, Schema::Version, false, error);
+}
+
+namespace {
+
+//! More than one name for the same file (a hard link): -1 when it cannot be told
+int hardLinkCount(const QString &path)
+{
+#ifdef Q_OS_WIN
+    const HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), 0,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return -1;
+    BY_HANDLE_FILE_INFORMATION info;
+    const bool ok = GetFileInformationByHandle(h, &info);
+    CloseHandle(h);
+    return ok ? int(info.nNumberOfLinks) : -1;
+#else
+    struct stat st;
+    if (::stat(QFile::encodeName(path).constData(), &st) != 0)
+        return -1;
+    return int(st.st_nlink);
+#endif
+}
+
+//! The file as it is: no symbolic link, no second name (hard link)
+bool plainFile(const QString &path)
+{
+    const QFileInfo info(path);
+    if (info.isSymLink())
+        return false;   // also a link whose target is missing
+    return !info.exists() || hardLinkCount(path) == 1;
+}
+
+} // namespace
+
+bool Database::openTestModeDatabase(const QString &path, QString *error)
+{
+    // The sample database is isolated (testmode/qupil.db) and may carry the additive
+    // schema-9 task and history tables. Production data never comes through here.
+    // Only a database in the test-mode folder: real data is never opened as schema 9 here, also
+    // not through a link: neither the test-mode folder nor the file or its companion files
+    // (-wal, -shm, -journal) may be a symbolic or hard link, and the folder is resolved to
+    // where it really is
+    // What is checked is what is opened: no ".." anywhere (a linked folder plus ".." would lead
+    // somewhere else than the cleaned path says), and only the cleaned path is opened
+    const QString absolute = QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath());
+    const QString clean = QDir::cleanPath(absolute);
+    const QFileInfo file(clean);
+    const QFileInfo folderInfo(file.absolutePath());
+    const QString folder = folderInfo.canonicalFilePath();
+    bool refused = QDir::fromNativeSeparators(path).split(u'/').contains(u".."_s) || absolute.split(u'/').contains(u".."_s)
+                   || file.fileName() != u"qupil.db"_s || file.absoluteDir().dirName() != u"testmode"_s
+                   || folderInfo.isSymLink()
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+                   || folderInfo.isJunction() || file.isJunction()
+#endif
+                   || (!folder.isEmpty() && QFileInfo(folder).fileName() != u"testmode"_s)
+                   || (file.exists() && QFileInfo(file.canonicalFilePath()).absoluteDir().dirName() != u"testmode"_s);
+    for (const QString &suffix : { QString(), u"-wal"_s, u"-shm"_s, u"-journal"_s })
+        refused = refused || !plainFile(clean + suffix);
+    if (refused) {
+        if (error)
+            *error = QStringLiteral("Only the sample database in the test-mode folder opens as schema 9.");
+        return false;
+    }
+    if (QFileInfo::exists(path) && QFileInfo(path).size() == 0) {
+        if (error)
+            *error = QStringLiteral("The sample database is empty or damaged.");
+        return false;
+    }
+    return openInternal(clean, 9, true, error);
 }
 
 bool Database::openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error)
@@ -352,7 +493,8 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
                 close();
                 return false;
             }
-        } else if (version >= 9 && !verifyV9Columns(connection(), error)) {
+        } else if (version >= 9
+                   && (!verifyV9Columns(connection(), error) || !verifyPracticeSchema(connection(), error))) {
             // An existing V9 database must be complete before any persistent
             // PRAGMA changes its journal mode.
             close();
@@ -414,7 +556,8 @@ bool Database::createSchema(int targetVersion, QString *error)
             return false;
         }
     }
-    if (targetVersion >= 9 && !verifyV9Columns(connection(), error)) {
+    if (targetVersion >= 9
+        && (!verifyV9Columns(connection(), error) || !verifyPracticeSchema(connection(), error))) {
         rollback();
         return false;
     }
@@ -460,7 +603,7 @@ bool Database::migrate(int from, int to, QString *error)
     // (received while this device was older) are applied by Store::catchUp()
     QStringList catchUp;
     for (const Schema::AddedEntity &added : Schema::addedEntities()) {
-        if (from >= added.version)
+        if (added.version > to || from >= added.version)
             continue;
         for (const QString &sql : Schema::createStatements(to)) {
             if (sql.startsWith(u"CREATE TABLE "_s + added.entity + u" ("_s)
@@ -479,7 +622,7 @@ bool Database::migrate(int from, int to, QString *error)
     // New fields of existing entities: the column, and (entity.field) the values the log
     // already holds for them
     for (const Schema::AddedField &added : Schema::addedFields()) {
-        if (from >= added.version)
+        if (added.version > to || from >= added.version)
             continue;
         const EntityDef *def = Schema::entity(added.entity);
         const auto field = std::find_if(def->fields.cbegin(), def->fields.cend(),
@@ -514,7 +657,7 @@ bool Database::migrate(int from, int to, QString *error)
                 return false;
             }
         }
-        if (!verifyV9Columns(connection(), error)) {
+        if (!verifyV9Columns(connection(), error) || !verifyPracticeSchema(connection(), error)) {
             rollback();
             return false;
         }
@@ -923,7 +1066,8 @@ bool Database::compactChangeLog(QString *error)
             return true;
         QHash<QString, Stamp> rows = clocks;
         if (const EntityDef *def = Schema::entity(entity)) {
-            QStringList fields = def->fieldNames();
+            // the fields up to schema 8: this old migration keeps working exactly as before
+            QStringList fields = def->fieldNames(8);
             fields << u"deleted"_s;
             const bool hasRecord = rows.contains(QString());
             const Stamp record = rows.value(QString());

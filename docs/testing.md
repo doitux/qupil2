@@ -7,6 +7,7 @@ Everything runs with invented sample data (the demo generator), never with real 
 | Test | What it checks |
 |---|---|
 | `core`, `notes`, `tasks`, `metronome`, `languagemanager` | unit tests of the data layer, the practice book's tasks and the metronome's timing; `core` also checked backups, the inventory (no file names; every synchronised table covered), the instance lock, an unreadable database kept with its WAL (all or nothing), replacing the data all or nothing (`swapInto`, the new data put aside when it cannot go back), `holdsData` (archive entries alone are data to back up) and faults in the Nextcloud folder; `tasks` ending a student's link against a fake Nextcloud (removed, other account, other Nextcloud, old Nextcloud, not reachable); `notes` the standard PDF version (marks that do not pair up: no PDF) |
+| `practice` | the schema-9 task model (`docs/tasks-model.md`): the acceptance cases of the concept (Jonas, Mia, Paul, linked and separate cards, Emma's group, moved and cancelled lessons, privacy, correction, pause, card off/on and coupling, change of lesson time), conflicts and the teacher's choice, feedback per round, nothing on schema 8, and the A cases of the feasibility test on the real schema (old devices relay and catch up, archive fields catch up, reception order) |
 | `archive` | archiving a student: read back, earlier content kept, complete (tasks, recitals, loans, reminders; plans and questions internal, not in the PDF), a failed read stops archiving, Qupil 1.x entries converted only when they are in a checked backup as they are (also entries that came later, also with other data), and test path B: Qupil 1.4.1 data used further in Qupil 2, archived and deleted |
 | `qml_smoke` | the whole QML UI loads without a single QML warning |
 | `ui_test_phone`, `ui_test_wide` | the UI test below in a phone and a wide window, without a screen |
@@ -19,7 +20,23 @@ tests and workflow (`docs/student-app.md`).
 Run them locally with `QT_QPA_PLATFORM=offscreen ctest --test-dir build`. In a fresh
 Linux environment with Qt 6.4 packages, `tools/dev/check-all.sh` runs the rules, the build
 and the tests without the UI in one go (`tools/dev/README.md`); full UI runs need Qt 6.8,
-because Qt 6.4's software renderer crashes in some of them.
+because Qt 6.4's software renderer crashes in some of them. On Linux with a running
+PulseAudio/PipeWire server, `ui_test_phone`/`ui_test_wide` start Qupil through
+`tools/dev/with-test-audio-sink.sh`, so the metronome/UI-test audio stays off the physical
+speakers. Without a running audio server (CI), Qupil runs directly.
+
+On Linux, the metronome/UI tests can play on a private null sink instead of the real speakers:
+
+```bash
+tools/dev/with-test-audio-sink.sh   env QT_QPA_PLATFORM=offscreen ./qupil --ui-test <folder> --lang de \
+      --ui-test-size 390x844 --data-dir <folder>/data --ui-test-phase only:metronome
+```
+
+It uses PulseAudio/PipeWire (`pactl`): while the wrapped command runs, the temporary sink is
+the server default; existing streams are moved back to their previous sinks immediately,
+and the normal default is restored and the temporary sink removed afterwards. New streams
+started during the test also go to the null sink. Without a null sink it refuses to start,
+so a test cannot unexpectedly play on the physical output.
 
 ## The UI test (`--ui-test`)
 

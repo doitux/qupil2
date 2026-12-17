@@ -5,6 +5,7 @@
 // student's app): title, where it stands, the weeks so far, and after a tap its points.
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Qupil
 
@@ -116,26 +117,32 @@ ColumnLayout {
                     }
                 }
             }
-            IconButton {
-                visible: block.editable
+            // Expanding is the frequent, safe action: it comes first on the left.
+            // Editing follows; the drag handle of the lesson card is at the far right.
+            // The three targets share the same quiet round highlight and nearly touch.
+            RowLayout {
                 Layout.alignment: Qt.AlignTop
-                Layout.topMargin: -8
-                Layout.bottomMargin: -8
-                Layout.rightMargin: -6
-                size: 36
-                iconName: "edit"
-                text: qsTrId("idea.task.edit.name").arg(block.title)
-                onClicked: block.edit()
-            }
-            Icon {
-                visible: block.foldable
-                Layout.alignment: Qt.AlignTop
-                Layout.topMargin: 3
-                Layout.preferredWidth: 16
-                Layout.preferredHeight: 16
-                name: "chevronDown"
-                color: Theme.icon
-                rotation: block.open ? 180 : 0
+                spacing: 2
+                IconButton {
+                    visible: block.foldable
+                    size: 40
+                    iconSize: 16
+                    quiet: true
+                    iconName: "chevronDown"
+                    iconRotation: block.open ? 180 : 0
+                    text: block.open ? qsTrId("idea.task.fold.close").arg(block.title)
+                                     : qsTrId("idea.task.fold.open").arg(block.title)
+                    onClicked: block.toggled()
+                }
+                IconButton {
+                    visible: block.editable
+                    size: 40
+                    iconSize: 18
+                    quiet: true
+                    iconName: "edit"
+                    text: qsTrId("idea.task.edit.name").arg(block.title)
+                    onClicked: block.edit()
+                }
             }
         }
         TapHandler { onTapped: block.toggled() }

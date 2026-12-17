@@ -88,8 +88,7 @@ AppController::AppController(const QString &dataDir, QObject *parent)
     s_instance = this;
     QDir().mkpath(m_dataDir);
     QDir().mkpath(QDir(m_dataDir).filePath(u"backups"_s));
-    // Test mode never survives a start
-    QDir(testFolder()).removeRecursively();
+    // Test mode is off after every start; its isolated sample database stays on disk
 
     if (QFileInfo(databasePath()).size() > 0) {
         QString error;
@@ -149,12 +148,54 @@ void AppController::setTestMode(bool on)
     if (on == m_testMode || m_busy || m_phase != Ready || m_syncRunning > 0)
         return;
     if (on) {
+        const QString testDb = QDir(testFolder()).filePath(u"qupil.db"_s);
+        const bool testDataExists = QFileInfo::exists(testDb)
+                                    || QFileInfo::exists(testDb + u"-wal"_s)
+                                    || QFileInfo::exists(testDb + u"-shm"_s)
+                                    || QFileInfo::exists(testDb + u"-journal"_s);
+        if (testDataExists) {
+            // Probe the sample database first. The real database stays open and untouched
+            // when the saved sample database is damaged or incompatible.
+            QString probeError;
+            bool usable = false;
+            {
+                Qupil::Database probe;
+                usable = probe.openTestModeDatabase(testDb, &probeError);
+            }
+            if (!usable) {
+                m_testModeError = qtTrId("testmode.error.open").arg(probeError);
+                emit testModeErrorChanged();
+                return;
+            }
+            m_db->close();
+            m_testMode = true;
+            QString error;
+            if (!openDatabase(&error)) {
+                m_testMode = false;
+                QString realError;
+                if (!openDatabase(&realError))
+                    qWarning("Test mode: cannot open the data again: %s", qPrintable(realError));
+                m_testModeError = error;
+                emit testModeErrorChanged();
+                emit testModeChanged();
+                emit infoChanged();
+                return;
+            }
+            m_testModeError.clear();
+            emit testModeErrorChanged();
+            m_store->notifyReset();
+            emit testModeChanged();
+            emit infoChanged();
+            return;
+        }
         // From here on sync stops and nothing is backed up; the real data stays open (and
         // untouched) until the sample data is ready, then Qupil switches to that
-        m_testMode = true;
-        QDir(testFolder()).removeRecursively();
+        m_testModeError.clear();
+        emit testModeErrorChanged();
         QDir().mkpath(testFolder());
+        m_testMode = true;
         m_testPending = true;
+        m_testResetPending = false;
         emit testModeChanged();
         loadDemo();
         if (!m_busy)
@@ -166,26 +207,61 @@ void AppController::setTestMode(bool on)
     QString error;
     if (!openDatabase(&error))
         qWarning("Test mode: cannot open the data again: %s", qPrintable(error));
-    QDir(testFolder()).removeRecursively();
+    // The sample database stays in testmode/ for the next time test mode is switched on.
     m_store->notifyReset();
     emit testModeChanged();
     emit infoChanged();
 }
 
+void AppController::clearTestModeError()
+{
+    if (m_testModeError.isEmpty())
+        return;
+    m_testModeError.clear();
+    emit testModeErrorChanged();
+}
+
+void AppController::resetTestData()
+{
+    if (m_busy || m_phase != Ready || m_syncRunning > 0)
+        return;
+    m_testModeError.clear();
+    emit testModeErrorChanged();
+    // Only the isolated sample database is closed and removed; the real database is never
+    // touched here.
+    const QString testDb = QDir(testFolder()).filePath(u"qupil.db"_s);
+    if (m_db->isOpen() && m_db->path() == testDb)
+        m_db->close();
+    QDir(testFolder()).removeRecursively();
+    QDir().mkpath(testFolder());
+    m_testMode = true;
+    m_testPending = true;
+    m_testResetPending = true;
+    emit testModeChanged();
+    loadDemo();
+    if (!m_busy)
+        abandonTestMode();
+}
+
 void AppController::abandonTestMode()
 {
     m_testPending = false;
+    m_testResetPending = false;
     if (!m_testMode)
         return;
+    const QString testDb = QDir(testFolder()).filePath(u"qupil.db"_s);
+    if (m_db->isOpen() && m_db->path() == testDb)
+        m_db->close();
     m_testMode = false;
     if (!m_db->isOpen()) {
         QString error;
         if (!openDatabase(&error))
             qWarning("Test mode: cannot open the data again: %s", qPrintable(error));
-        m_store->notifyReset();
     }
-    QDir(testFolder()).removeRecursively();
+    // Keep testmode/ so a later activation reopens the sample database.
+    m_store->notifyReset();
     emit testModeChanged();
+    emit infoChanged();
 }
 
 bool AppController::openDatabase(QString *error)
@@ -197,7 +273,7 @@ bool AppController::openDatabase(QString *error)
     if (!backup.isEmpty())
         QDir().mkpath(QFileInfo(backup).absolutePath());
     m_db->setMigrationBackup(backup);
-    const bool opened = m_db->open(path, error);
+    const bool opened = m_testMode ? m_db->openTestModeDatabase(path, error) : m_db->open(path, error);
     m_db->setMigrationBackup({});
     if (!backup.isEmpty() && QFileInfo::exists(backup))
         rotate(u"before-update-"_s, kKeepSafetyBackups);
@@ -213,7 +289,10 @@ bool AppController::openDatabase(QString *error)
     }
     const int version = Database::schemaVersionOf(path);
     m_dataVersion = version;
-    if (version > Qupil::Schema::Version) {
+    if (m_testMode) {
+        //: %1 = technical error message
+        *error = qtTrId("testmode.error.open").arg(*error);
+    } else if (version > Qupil::Schema::Version) {
         //: %1 = data version number
         *error = qtTrId("db.newer_version").arg(version);
     } else {
@@ -877,6 +956,8 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         // Test mode: the sample data is open; no summary, and for sync nothing was replaced
         m_testPending = false;
         m_demoPending = false;
+        m_testModeError.clear();
+        emit testModeErrorChanged();
         m_db->setMeta(u"demo"_s, u"1"_s);
         Qupil::DemoData::addPlans(QDir(m_dataDir).filePath(u"demo-source"_s), m_store.get());
         QDir(QDir(m_dataDir).filePath(u"demo-source"_s)).removeRecursively();
@@ -884,6 +965,10 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         m_store->notifyReset();
         emit infoChanged();
         emit testModeChanged();   // ready (default lists, alerts)
+        if (m_testResetPending) {
+            m_testResetPending = false;
+            emit testDataReset();
+        }
         return;
     }
 

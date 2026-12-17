@@ -67,8 +67,12 @@ SubPage {
                         tapWindow.restart()
                         if (taps >= 7) {
                             taps = 0
-                            Nav.toast(qsTrId(App.testMode ? "testmode.off" : "testmode.on"))
-                            App.setTestMode(!App.testMode)
+                            const wanted = !App.testMode
+                            App.setTestMode(wanted)
+                            if (!wanted)
+                                Nav.toast(qsTrId("testmode.off"))
+                            else if (App.testModeError === "")
+                                Nav.toast(qsTrId("testmode.on"))
                         } else if (taps >= 4) {
                             Nav.toast(qsTrId(App.testMode ? "testmode.taps_off" : "testmode.taps_on", 7 - taps))
                         } else if (taps === 1) {
@@ -206,5 +210,25 @@ SubPage {
             width: parent.width
             spacing: 0
         }
+    }
+
+    Connections {
+        target: App
+        function onTestModeErrorChanged() {
+            if (App.testModeError !== "")
+                testDataError.open()
+        }
+    }
+
+    AppDialog {
+        id: testDataError
+        title: qsTrId("testmode.error.title")
+        text: App.testModeError
+        iconName: "warning"
+        destructive: true
+        rejectText: qsTrId("common.cancel")
+        acceptText: qsTrId("testmode.reset")
+        onAccepted: App.resetTestData()
+        onClosed: App.clearTestModeError()
     }
 }

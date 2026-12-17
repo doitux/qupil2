@@ -91,8 +91,13 @@ Schema 8 added the practice book: the entities `task` (one record per task of a
 coupled student) and `coupling` (the student's folder, link and key), both through
 `Schema::addedEntities()` like the plans (see `docs/student-app.md`). Schema 8 is the
 productive version (`Schema::Version`); `tools/dev/check-rules.py` fails a change that
-raises it before the release decided in the roadmap. The archive columns and
-`change_log.schema` in `Schema::v9Columns()` exist only on the guarded V9 test path.
+raises it before the release decided in the roadmap. Schema 9 exists only on
+the guarded test-mode path (`docs/tasks-model.md`): its entities, its versioned fields on
+existing entities (`membership.card_id`, `note.visibility`, `student_archive.internal_content`
+and `format_version`) and `change_log.schema` (`Schema::v9Columns()`). A database that says
+it is older but already has any of these columns contradicts its version and is never
+opened, migrated or changed; a schema-9 database must have each of them with its exact
+definition.
 
 **Rule for every later schema:** add, never reinterpret. New data comes as a new
 entity or a new field with its version (`addedEntities` / `addedFields`), so older

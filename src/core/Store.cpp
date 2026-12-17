@@ -119,11 +119,13 @@ bool isInteger(const EntityDef *def, const QString &field)
 }
 
 //! A write with every field of the record (a new record): its clock becomes the record's
-bool isComplete(const EntityDef *def, const QVariantMap &fields)
+bool isComplete(const EntityDef *def, const QVariantMap &fields, int version)
 {
     if (!fields.contains(u"deleted"_s))
         return false;
-    return std::all_of(def->fields.cbegin(), def->fields.cend(), [&](const FieldDef &f) { return fields.contains(f.name); });
+    return std::all_of(def->fields.cbegin(), def->fields.cend(), [&](const FieldDef &f) {
+        return f.version > version || fields.contains(f.name);
+    });
 }
 
 } // namespace
@@ -241,28 +243,60 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
     const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
     const QHash<QString, Clock> before = clocks(def->name, id);
     return writeFields(def, id, fields)
-           && setClocks(def, id, fields.keys(), isComplete(def, fields), before, { c.time, m_db->localOrigin() })
+           && setClocks(def, id, fields.keys(), isComplete(def, fields, m_db->schemaVersion()), before,
+                        { c.time, m_db->localOrigin() })
            && logChange(m_db->localOrigin(), c);
+}
+
+bool Store::retire(const QString &entity, const QString &id)
+{
+    if (!Schema::isImmutable(entity))
+        return fail(u"%1 is changed the normal way"_s.arg(entity));
+    const EntityDef *def = Schema::entity(entity, m_db->schemaVersion());
+    const QVariantMap current = get(entity, id);
+    if (!def || current.isEmpty())
+        return fail(u"%1 %2 does not exist"_s.arg(entity, id));
+    if (current.value(u"deleted"_s).toInt() != 0)
+        return true;
+    beginBatch();
+    const bool ok = writeLocal(def, id, { { u"deleted"_s, 1 } });
+    touched(entity);
+    return endBatch(ok) && ok;
+}
+
+bool Store::exists(const QString &entity, const QString &id) const
+{
+    QSqlQuery q(m_db->connection());
+    q.prepare(u"SELECT 1 FROM %1 WHERE id = ?"_s.arg(entity));
+    q.addBindValue(id);
+    return q.exec() && q.next();
 }
 
 QString Store::create(const QString &entity, const QVariantMap &fields)
 {
-    const EntityDef *def = Schema::entity(entity);
+    const int version = m_db->schemaVersion();
+    const EntityDef *def = Schema::entity(entity, version);
     if (!def) {
         fail(u"unknown entity "_s + entity);
         return {};
     }
     for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
-        if (it.key() != u"id"_s && !def->hasField(it.key())) {
+        if (it.key() != u"id"_s && !def->hasField(it.key(), version)) {
             fail(u"unknown field %1.%2"_s.arg(entity, it.key()));
             return {};
         }
     }
     const QString id = fields.value(u"id"_s).toString().isEmpty() ? newId() : fields.value(u"id"_s).toString();
+    if (Schema::isImmutable(entity) && exists(entity, id)) {
+        fail(u"%1 %2 exists and is never changed"_s.arg(entity, id));
+        return {};
+    }
 
     // Every field, also defaults, so the record is complete on other devices
     QVariantMap values;
     for (const FieldDef &f : def->fields) {
+        if (f.version > version)
+            continue;
         values.insert(f.name, fields.contains(f.name) ? fields.value(f.name)
                                                       : (f.type == u"INTEGER"_s ? QVariant(f.defaultValue.toLongLong())
                                                                                 : QVariant(QString())));
@@ -281,16 +315,19 @@ QString Store::create(const QString &entity, const QVariantMap &fields)
 
 bool Store::update(const QString &entity, const QString &id, const QVariantMap &fields)
 {
-    const EntityDef *def = Schema::entity(entity);
+    const int version = m_db->schemaVersion();
+    const EntityDef *def = Schema::entity(entity, version);
     if (!def)
         return fail(u"unknown entity "_s + entity);
     const QVariantMap current = get(entity, id);
     if (current.isEmpty())
         return fail(u"%1 %2 does not exist"_s.arg(entity, id));
+    if (Schema::isImmutable(entity))
+        return fail(u"%1 %2 is never changed"_s.arg(entity, id));
 
     QVariantMap changed;
     for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
-        if (!def->hasField(it.key()))
+        if (!def->hasField(it.key(), version))
             return fail(u"unknown field %1.%2"_s.arg(entity, it.key()));
         const QVariant old = current.value(it.key());
         const QVariant &v = it.value();
@@ -317,8 +354,9 @@ bool Store::remove(const QString &entity, const QString &id)
 bool Store::rewrite(const QString &entity, const QString &id, const QString &field, const QString &from,
                     const QString &to)
 {
-    const EntityDef *def = Schema::entity(entity);
-    if (!def || !def->hasField(field) || field == u"deleted"_s)
+    const int version = m_db->schemaVersion();
+    const EntityDef *def = Schema::entity(entity, version);
+    if (!def || !def->hasField(field, version) || field == u"deleted"_s || Schema::isImmutable(entity))
         return fail(u"cannot rewrite %1.%2"_s.arg(entity, field));
     beginBatch();
     if (!m_batchOk) {
@@ -375,7 +413,7 @@ static QVariantMap recordToMap(const QSqlQuery &q)
 
 QVariantMap Store::get(const QString &entity, const QString &id) const
 {
-    if (!Schema::entity(entity))
+    if (!Schema::entity(entity, m_db->schemaVersion()))
         return {};
     QSqlQuery q(m_db->connection());
     q.prepare(u"SELECT * FROM %1 WHERE id = ?"_s.arg(entity));
@@ -389,7 +427,7 @@ QList<QVariantMap> Store::select(const QString &entity, const QString &where, co
                                  const QString &orderBy) const
 {
     QList<QVariantMap> rows;
-    if (!Schema::entity(entity))
+    if (!Schema::entity(entity, m_db->schemaVersion()))
         return rows;
     QString sql = u"SELECT * FROM %1 WHERE deleted = 0"_s.arg(entity);
     if (!where.isEmpty())
@@ -458,6 +496,19 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
 
 int Store::merge(const EntityDef *def, const Change &c, int origin, const QString &onlyField)
 {
+    // A record that is never changed: only its first arrival counts, and later only a deletion
+    // (Store::retire, one way); the change stays logged for relaying either way
+    if (Schema::isImmutable(c.entity) && exists(c.entity, c.rowId)) {
+        if (c.fields.value(u"deleted"_s).toInt() != 1 || get(c.entity, c.rowId).value(u"deleted"_s).toInt() != 0)
+            return 0;
+        const Clock clock { c.time, origin };
+        const QHash<QString, Clock> before = clocks(c.entity, c.rowId);
+        if (!writeFields(def, c.rowId, { { u"deleted"_s, 1 } })
+            || !setClocks(def, c.rowId, { u"deleted"_s }, false, before, clock))
+            return -1;
+        touched(c.entity);
+        return 1;
+    }
     // Field by field: only what is newer than our value
     const Clock clock { c.time, origin };
     const QHash<QString, Clock> before = clocks(c.entity, c.rowId);
@@ -470,12 +521,14 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
                 newer.insert(it.key(), it.value());
             continue;
         }
-        if (def->hasField(it.key()) && isNewer(clock, before.value(it.key(), record)))
+        if (def->hasField(it.key(), m_db->schemaVersion()) && isNewer(clock, before.value(it.key(), record)))
             newer.insert(it.key(), it.value());
     }
     if (newer.isEmpty())
         return 0;
-    if (!writeFields(def, c.rowId, newer) || !setClocks(def, c.rowId, newer.keys(), onlyField.isEmpty() && isComplete(def, c.fields), before, clock))
+    if (!writeFields(def, c.rowId, newer)
+        || !setClocks(def, c.rowId, newer.keys(),
+                     onlyField.isEmpty() && isComplete(def, c.fields, m_db->schemaVersion()), before, clock))
         return -1;
     touched(c.entity);
     return 1;
@@ -497,8 +550,8 @@ int Store::catchUp()
         // "plan": a whole entity; "membership.shared_key": one field of it
         const QString entity = entry.section(u'.', 0, 0);
         const QString field = entry.section(u'.', 1);
-        const EntityDef *def = Schema::entity(entity);
-        if (!def || (!field.isEmpty() && !def->hasField(field)))
+        const EntityDef *def = Schema::entity(entity, m_db->schemaVersion());
+        if (!def || (!field.isEmpty() && !def->hasField(field, m_db->schemaVersion())))
             continue;
         QSqlQuery q(m_db->connection());
         q.prepare(u"SELECT origin, seq, time, row_id, data FROM change_log WHERE entity = ? ORDER BY time"_s);
@@ -542,7 +595,7 @@ void Store::recountHeldBack()
     QSqlQuery q(m_db->connection());
     if (q.exec(u"SELECT entity, COUNT(*) FROM change_log GROUP BY entity"_s)) {
         while (q.next())
-            if (!Schema::entity(q.value(0).toString()))
+            if (!Schema::entity(q.value(0).toString(), m_db->schemaVersion()))
                 count += q.value(1).toInt();
     }
     m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(count));
@@ -580,14 +633,14 @@ int Store::applyRemote(const QList<Change> &changes)
         m_db->clock().observe(c.time);
         if (!(ok = logChange(origin, c)))
             break;
-        const EntityDef *def = Schema::entity(c.entity);
+        const EntityDef *def = Schema::entity(c.entity, m_db->schemaVersion());
         if (!def || c.rowId.isEmpty()) {
             if (!def)
                 ++held;
             continue;   // from a newer version: kept in the log for relaying, catchUp() after an update
         }
         for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
-            if (!def->hasField(it.key())) {
+            if (!def->hasField(it.key(), m_db->schemaVersion())) {
                 ++held;   // a field of a newer version: merge() leaves it out
                 break;
             }

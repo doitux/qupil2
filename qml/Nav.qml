@@ -97,6 +97,8 @@ QtObject {
     // ------------------------------------------------------------ navigation
     //! Switch the main tab: 0 schedule, 1 students, 2 events, 3 metronome, 4 more
     signal showPage(int index)
+    //! Test mode: the sample data was reset, pages show their first level again
+    signal testDataReset()
     //! Students tab with this student open
     signal showStudent(string studentId, string membershipId)
     //! Students tab with this student's pieces, this piece in view and marked for a moment

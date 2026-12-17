@@ -72,6 +72,13 @@ public:
                  const QString &to);
 
     QVariantMap get(const QString &entity, const QString &id) const;
+    /*!
+        The only way to delete a record that is never changed (Schema::isImmutable): sets
+        deleted, nothing else, one way. Meant for deleting a student with its history.
+    */
+    bool retire(const QString &entity, const QString &id);
+    //! Whether a row with \a id exists in \a entity (also a deleted one)
+    bool exists(const QString &entity, const QString &id) const;
     //! Non-deleted rows; where/order are SQL fragments with ? placeholders
     QList<QVariantMap> select(const QString &entity, const QString &where = {},
                               const QVariantList &binds = {}, const QString &orderBy = {}) const;

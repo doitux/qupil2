@@ -304,6 +304,17 @@ jeder Zustand, in dem die Daten sein können (offen, da aber nicht offen,
 unlesbar, nur WAL nach einem Absturz, leer, Testmodus). Wege, die dasselbe tun,
 werden nebeneinandergelegt: Behandelt einer einen Fall, den der andere nicht
 behandelt, ist das ein Befund.
+
+**Jede Reparatur genauso gründlich wie der erste Stand (Nutzerauftrag
+17.12.2026):** Die Selbstprüfung gilt von Anfang an und für jede Reparatur,
+auch die kleinste am Ende einer Review-Runde. Eine Reparatur sichert nie nur das
+gemeldete Beispiel ab. Zusätzlich zu den fünf Fällen bekommt sie mindestens
+diese Gegenproben, jeweils als Test:
+1. **Zeitpunkt:** vorher, währenddessen und nachher (z. B. vor, während und
+   nach einem offenen Konflikt, vor und nach einer Auswahl oder einem Sync).
+2. **Gegner-Sicht bei Schutzfunktionen:** Wie würde ich meinen eigenen Schutz
+   umgehen? (Link auf Datei oder Ordner, gleicher Name am Ziel, anderer Ordner,
+   anderer Weg zur selben Funktion.)
 Eigene Befunde zu S1–S5 stuft er nie selbst auf „später“ herab; er legt sie
 dem Nutzer als Situation mit Varianten vor (§4.1).
 
@@ -315,9 +326,12 @@ dem Nutzer als Situation mit Varianten vor (§4.1).
 3. Höchstens eine weitere Mini-Runde nur auf die Reparaturen der zweiten, nur
    Freigabeblocker. „Später“ kommt auf die Liste im Prüfbericht und blockiert
    nicht.
-4. Danach wird nach Reparatur mit Test gemergt, ohne weitere Runde. Ausnahme:
-   ein neuer Fehler beim Löschschutz oder Datenverlust; dann entscheidet der
-   Nutzer.
+4. Danach wird nach Reparatur mit Test gemergt. Ausnahme: ein neuer Fehler
+   beim Löschschutz oder Datenverlust; dann entscheidet der Nutzer.
+5. **Mindestens eine Runde ohne Blocker (Nutzerauftrag 17.12.2026):** Gemergt
+   wird erst, wenn ein Reviewer in einer Runde keinen Freigabeblocker mehr
+   feststellt. Findet die Mini-Runde noch Blocker, folgt nach der Reparatur eine
+   weitere Runde mit einem Reviewer, nur auf die Reparaturen.
 
 ### 4.8 Was ohne Rückfrage behoben wird
 

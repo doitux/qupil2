@@ -12,12 +12,31 @@ QStringList EntityDef::fieldNames() const
     return names;
 }
 
+QStringList EntityDef::fieldNames(int version) const
+{
+    QStringList names;
+    for (const FieldDef &f : fields)
+        if (f.version <= version)
+            names << f.name;
+    return names;
+}
+
 bool EntityDef::hasField(const QString &field) const
 {
     if (field == QLatin1String("deleted"))
         return true;
     for (const FieldDef &f : fields)
         if (f.name == field)
+            return true;
+    return false;
+}
+
+bool EntityDef::hasField(const QString &field, int version) const
+{
+    if (field == QLatin1String("deleted"))
+        return true;
+    for (const FieldDef &f : fields)
+        if (f.name == field && f.version <= version)
             return true;
     return false;
 }
@@ -34,6 +53,13 @@ FieldDef text(const char *name, const char *def = "''")
 FieldDef integer(const char *name, int def = 0)
 {
     return { QString::fromLatin1(name), QStringLiteral("INTEGER"), QString::number(def) };
+}
+
+//! A field added to an existing entity in \a version (Schema::addedFields lists it too)
+FieldDef since(FieldDef field, int version)
+{
+    field.version = version;
+    return field;
 }
 
 QList<EntityDef> buildEntities()
@@ -53,8 +79,11 @@ QList<EntityDef> buildEntities()
     }, {} };
 
     // Archived students: a read-only record of everything that was known (HTML)
+    // schema 9 (test mode only): internal_content, the complete internal archive next to the
+    // standard version in content (D-29, D-34); format_version, the layout of both
     list << EntityDef{ QStringLiteral("student_archive"), {
         text("surname"), text("forename"), text("content"), text("archived_on"),
+        since(text("internal_content"), 9), since(integer("format_version"), 9),
     }, {} };
 
     // Lessons. kind: 1 single, 2 group, 3 ensemble. weekday: 0 Monday … 6 Sunday.
@@ -67,6 +96,8 @@ QList<EntityDef> buildEntities()
     list << EntityDef{ QStringLiteral("membership"), {
         text("lesson_id"), text("student_id"), text("start_date"), text("end_date"), text("previous_name"),
         text("shared_key"),
+        // schema 9 (test mode only): the lesson card (docs/tasks-model.md)
+        since(text("card_id"), 9),
     }, { QStringLiteral("lesson_id"), QStringLiteral("student_id") } };
 
     // Pieces. state: 0 planned, 1 in progress, 2 paused, 3 ready for recital, 4 finished.
@@ -79,6 +110,8 @@ QList<EntityDef> buildEntities()
     // Lesson notes (rich text HTML). group_key links the copies of a group note.
     list << EntityDef{ QStringLiteral("note"), {
         text("membership_id"), text("group_key"), text("date"), text("content"),
+        // schema 9 (test mode only): 0 normal, 1 "Nur für mich" (D-35)
+        since(integer("visibility"), 9),
     }, { QStringLiteral("membership_id"), QStringLiteral("group_key") } };
 
     // Lesson plans: written before a lesson, for its date, one point per line. After the lesson
@@ -156,6 +189,53 @@ QList<EntityDef> buildEntities()
         text("value"),
     }, {} };
 
+    // ---------------------------------------------------------------- schema 9 (test mode only)
+    // The task model (docs/tasks-model.md). Productive databases stay at schema 8 and do not
+    // know these tables; the isolated test-mode database opens at schema 9.
+
+    // A lesson card: one or several deliberately linked lessons; "Aufgaben verwenden" (D-30, D-36)
+    // merged_into: linked into another card; its closings stay as they are and count there
+    list << EntityDef{ QStringLiteral("lesson_card"), {
+        integer("tasks_enabled", 1), text("created"), text("merged_into"),
+    }, {}, 9 };
+
+    // A main task (D-02). state: 0 planned, 1 active, 2 paused, 3 finished. kind: 0 practise,
+    // 1 to-do. Group tasks: one copy per member, one group_key; own_fields: changed for one only.
+    list << EntityDef{ QStringLiteral("practice_task"), {
+        text("card_id"), text("student_id"), text("group_key"), text("own_fields"), text("title"),
+        integer("kind"), integer("state", 1), text("paused_until"), integer("position"), integer("private"),
+        text("piece_id"), integer("edited"), text("source_task_id"), text("created"), text("finished"),
+    }, { QStringLiteral("card_id"), QStringLiteral("student_id"), QStringLiteral("group_key") }, 9 };
+
+    // A point of a main task with its own identity (D-03). done_on: the day it was ticked;
+    // published_in: the closing that first published it (empty: a draft, D-05).
+    list << EntityDef{ QStringLiteral("task_point"), {
+        text("task_id"), text("text"), integer("position"), text("done_on"), integer("private"), text("published_in"),
+    }, { QStringLiteral("task_id") }, 9 };
+
+    // A concrete lesson with its own identity (D-06). state: 0 prepared, 1 held, 2 cancelled.
+    // preparation: the private draft; dran: ids of tasks and points planned for it (JSON).
+    list << EntityDef{ QStringLiteral("lesson_entry"), {
+        text("card_id"), text("date"), integer("state"), text("preparation"), text("dran"), text("note_id"),
+        text("plan_id"),
+    }, { QStringLiteral("card_id") }, 9 };
+
+    // The immutable closing of a lesson for one student (D-10). kind: 0 closing, 1 correction,
+    // 2 takeover, 3 choice. public_state / internal_state: JSON. new_round: 1 for a new round.
+    // resolves: the closings a choice settles (JSON list of ids).
+    list << EntityDef{ QStringLiteral("lesson_close"), {
+        text("entry_id"), text("card_id"), text("student_id"), text("predecessor"), integer("kind"),
+        text("public_state"), text("internal_state"), integer("new_round"), text("closed_at"), text("resolves"),
+    }, { QStringLiteral("card_id"), QStringLiteral("student_id"), QStringLiteral("entry_id") }, 9 };
+
+    // One answer of the student for one task in one round (I-12); round: the closing's id. Each
+    // answer is a record of its own that never changes (UUIDv5 of task, student, round and time,
+    // so every device that takes it in has the same record); the newest answer of a round counts.
+    list << EntityDef{ QStringLiteral("task_feedback"), {
+        text("task_id"), text("student_id"), text("round"), integer("practised"), integer("works"), integer("done"),
+        integer("at"),
+    }, { QStringLiteral("task_id") }, 9 };
+
     return list;
 }
 
@@ -171,6 +251,14 @@ const EntityDef *entity(const QString &name)
 {
     for (const EntityDef &e : entities())
         if (e.name == name)
+            return &e;
+    return nullptr;
+}
+
+const EntityDef *entity(const QString &name, int version)
+{
+    for (const EntityDef &e : entities())
+        if (e.name == name && e.version <= version)
             return &e;
     return nullptr;
 }
@@ -202,24 +290,32 @@ QVariantMap currentFields(const QString &entity, const QVariantMap &fields)
 const QList<AddedEntity> &addedEntities()
 {
     static const QList<AddedEntity> list { { QStringLiteral("plan"), 5 }, { QStringLiteral("task"), 8 },
-                                           { QStringLiteral("coupling"), 8 } };
+                                           { QStringLiteral("coupling"), 8 },
+                                           { QStringLiteral("lesson_card"), 9 },
+                                           { QStringLiteral("practice_task"), 9 },
+                                           { QStringLiteral("task_point"), 9 },
+                                           { QStringLiteral("lesson_entry"), 9 },
+                                           { QStringLiteral("lesson_close"), 9 },
+                                           { QStringLiteral("task_feedback"), 9 } };
     return list;
 }
 
 const QList<AddedField> &addedFields()
 {
     static const QList<AddedField> list { { QStringLiteral("membership"), QStringLiteral("shared_key"), 6 },
-                                          { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 } };
+                                          { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 },
+                                          { QStringLiteral("membership"), QStringLiteral("card_id"), 9 },
+                                          { QStringLiteral("note"), QStringLiteral("visibility"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("internal_content"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 } };
     return list;
 }
 
 const QList<V9Column> &v9Columns()
 {
+    // The fields of entities are versioned fields (addedFields); only the change log's column
+    // is not an entity field
     static const QList<V9Column> list {
-        { QStringLiteral("student_archive"), QStringLiteral("internal_content"), QStringLiteral("TEXT"),
-          QStringLiteral("''"), true },
-        { QStringLiteral("student_archive"), QStringLiteral("format_version"), QStringLiteral("INTEGER"),
-          QStringLiteral("0"), true },
         { QStringLiteral("change_log"), QStringLiteral("schema"), QStringLiteral("INTEGER"),
           QStringLiteral("-1"), true },
     };
@@ -230,9 +326,12 @@ QStringList createStatements(int version)
 {
     QStringList sql;
     for (const EntityDef &e : entities()) {
+        if (e.version > version)
+            continue;
         QStringList cols{ QStringLiteral("id TEXT PRIMARY KEY NOT NULL") };
         for (const FieldDef &f : e.fields)
-            cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
+            if (f.version <= version)
+                cols << QStringLiteral("%1 %2 NOT NULL DEFAULT %3").arg(f.name, f.type, f.defaultValue);
         // V9 archive fields stay out of the productive V8 entity definitions.
         if (version >= 9) {
             for (const V9Column &column : v9Columns())
@@ -282,6 +381,11 @@ QStringList createStatements(int version)
                           "platform TEXT NOT NULL DEFAULT '', last_seen TEXT NOT NULL DEFAULT '', "
                           "paired INTEGER NOT NULL DEFAULT 0, secret TEXT NOT NULL DEFAULT '')");
     return sql;
+}
+
+bool isImmutable(const QString &entity)
+{
+    return entity == QLatin1String("lesson_close") || entity == QLatin1String("task_feedback");
 }
 
 } // namespace Schema

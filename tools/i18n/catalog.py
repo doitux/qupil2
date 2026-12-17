@@ -709,6 +709,8 @@ E("task.lesson_of", en="Lesson of %1", de="Stunde vom %1", fr="Cours du %1", es=
   c="Title of the task editor; %1 is the date with weekday")
 E("task.fab", en="Tasks", de="Aufgaben", fr="Devoirs", es="Tareas",
   c="Button at a student coupled with the practice book (instead of Note)")
+E("task.none", en="No tasks yet", de="Noch keine Aufgaben", fr="Aucune tâche pour l’instant",
+  es="Aún no hay tareas", c="Empty practice-task card in test mode")
 E("task.save", en="Save", de="Speichern", fr="Enregistrer", es="Guardar")
 E("task.add", en="Task", de="Aufgabe", fr="Devoir", es="Tarea", c="Button above the keyboard with a plus: a new task")
 E("task.add_more", en="Another task", de="Weitere Aufgabe", fr="Autre devoir", es="Otra tarea")
@@ -2405,6 +2407,22 @@ E("testmode.sync_off", en="Sample data: syncing is off, nothing goes to your oth
   de="Testdaten: Der Abgleich ist aus, nichts geht an Ihre anderen Geräte oder die Nextcloud.",
   fr="Données d'essai : la synchronisation est désactivée, rien ne va à vos autres appareils ni à Nextcloud.",
   es="Datos de prueba: la sincronización está desactivada, nada va a sus otros dispositivos ni a Nextcloud.")
+E("testmode.reset", en="Reset sample data", de="Testdaten zurücksetzen",
+  fr="Réinitialiser les données d'essai", es="Restablecer los datos de prueba",
+  c="Button in the sample-data bar and confirmation title")
+E("testmode.reset.confirm",
+  en="All changes to the invented sample data will be lost. Your real data is not touched.",
+  de="Alle Änderungen an den erfundenen Testdaten gehen verloren. Ihre echten Daten bleiben unberührt.",
+  fr="Toutes les modifications des données d'essai inventées seront perdues. Vos vraies données ne sont pas touchées.",
+  es="Se perderán todos los cambios en los datos de prueba inventados. Sus datos reales no se modifican.")
+E("testmode.error.title", en="Sample data not available", de="Testdaten nicht verfügbar",
+  fr="Données d'essai indisponibles", es="Datos de prueba no disponibles")
+E("testmode.error.open",
+  en="The saved sample data could not be opened and was not deleted. You can reset the sample data deliberately. (%1)",
+  de="Die gespeicherten Testdaten konnten nicht geöffnet werden und wurden nicht gelöscht. Sie können die Testdaten bewusst zurücksetzen. (%1)",
+  fr="Les données d'essai enregistrées n'ont pas pu être ouvertes et n'ont pas été supprimées. Vous pouvez réinitialiser les données d'essai délibérément. (%1)",
+  es="No se pudieron abrir los datos de prueba guardados y no se eliminaron. Puede restablecer los datos de prueba deliberadamente. (%1)",
+  c="%1 = technical reason")
 E("app.build_copied", en="Copied: Qupil %1", de="Kopiert: Qupil %1", fr="Copié : Qupil %1", es="Copiado: Qupil %1",
   c="%1 = version and commit")
 E("setup.sync.title", en="Data from another device", de="Daten von einem anderen Gerät",
@@ -2709,6 +2727,33 @@ E("idea.practised", en="practised", de="geübt", fr="travaillé", es="practicado
   c="Before the small bars of the last weeks (how much was practised)")
 E("idea.points_open", src="%n point(s) open", en=["%n point open", "%n points open"], de=["%n Punkt offen", "%n Punkte offen"],
   fr=["%n point ouvert", "%n points ouverts"], es=["%n punto abierto", "%n puntos abiertos"])
+E("practice.lesson.complete", en="Finish lesson", de="Stunde abschließen",
+  fr="Terminer le cours", es="Finalizar la clase")
+E("practice.lesson.complete.confirm",
+  en="The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.",
+  de="Der aktuelle Stand der Aufgaben und Punkte wird im Unterrichtsverlauf festgehalten. Spätere Änderungen ändern diesen Eintrag nicht.",
+  fr="L’état actuel des devoirs et des points est conservé dans l’historique des cours. Les modifications ultérieures ne changent pas cette entrée.",
+  es="El estado actual de las tareas y puntos se guarda en el historial de clases. Los cambios posteriores no modifican esta entrada.")
+E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
+  fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
+E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",
+  fr="Cours terminé", es="Clase finalizada", c="Short confirmation after finishing a lesson")
+E("practice.history.heading", en="Lesson history", de="Unterrichtsverlauf",
+  fr="Historique des cours", es="Historial de clases")
+E("practice.history.empty", en="No finished lessons yet", de="Noch keine abgeschlossenen Stunden",
+  fr="Aucun cours terminé pour l’instant", es="Todavía no hay clases finalizadas")
+E("practice.history.entry", en="Lesson of %1", de="Stunde vom %1", fr="Cours du %1", es="Clase del %1",
+  c="Expandable entry of the lesson history; %1 = its date")
+E("practice.history.no_tasks", en="No tasks in this lesson", de="Keine Aufgaben in dieser Stunde",
+  fr="Aucun devoir dans ce cours", es="Ninguna tarea en esta clase")
+E("idea.task.reorder", en="Move task (drag, or arrow keys): %1",
+  de="Aufgabe verschieben (ziehen oder Pfeiltasten): %1",
+  fr="Déplacer le devoir (glisser ou touches fléchées) : %1",
+  es="Mover tarea (arrastrar o teclas de flecha): %1", c="Grip at a task; %1 = its title")
+E("idea.point.reorder", en="Move point (drag, or arrow keys): %1",
+  de="Punkt verschieben (ziehen oder Pfeiltasten): %1",
+  fr="Déplacer le point (glisser ou touches fléchées) : %1",
+  es="Mover punto (arrastrar o teclas de flecha): %1", c="Grip at a point; %1 = its text")
 E("idea.points_new", src="%n new point(s)", en=["%n new point", "%n new points"], de=["%n neuer Punkt", "%n neue Punkte"],
   fr=["%n nouveau point", "%n nouveaux points"], es=["%n punto nuevo", "%n puntos nuevos"])
 E("idea.points.done", en="done (%1)", de="erledigt (%1)", fr="terminés (%1)", es="hechos (%1)",
@@ -2816,6 +2861,10 @@ E("idea.pupil.done", en="Done", de="Geschafft", fr="Réussi", es="Logrado")
 # Changing tasks in between and putting the history right (the trial)
 E("idea.task.edit", en="Change the task", de="Aufgabe ändern", fr="Modifier le devoir", es="Cambiar la tarea")
 E("idea.task.edit.name", en="Change: %1", de="Ändern: %1", fr="Modifier : %1", es="Cambiar: %1", c="Pencil at a task; %1 = its title")
+E("idea.task.fold.open", en="Unfold: %1", de="Aufklappen: %1", fr="Déplier : %1", es="Desplegar: %1",
+  c="Chevron at a task; %1 = its title")
+E("idea.task.fold.close", en="Fold: %1", de="Einklappen: %1", fr="Replier : %1", es="Plegar: %1",
+  c="Chevron at an open task; %1 = its title")
 E("idea.task.edit.hint", en="In between, without a lesson. What is new stands in the entry of the next lesson.",
   de="Zwischendurch, ohne Stunde. Was neu dazukommt, steht im Eintrag der nächsten Stunde.",
   fr="Entre deux cours. Ce qui est nouveau figure dans l’entrée du prochain cours.",

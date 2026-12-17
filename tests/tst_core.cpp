@@ -50,6 +50,12 @@
 using namespace Qupil;
 using namespace Qt::StringLiterals;
 
+namespace {
+//! The tables of the schema-9 task model (docs/tasks-model.md)
+const QStringList kPracticeTables { u"lesson_card"_s, u"practice_task"_s, u"task_point"_s,
+                                    u"lesson_entry"_s, u"lesson_close"_s, u"task_feedback"_s };
+} // namespace
+
 namespace Qupil {
 //! Test-only access to Database::openInternal(); no QML or AppController path can reach it.
 class DatabaseTestAccess
@@ -1856,8 +1862,26 @@ private slots:
         QVERIFY(v9.contains(u"internal_content TEXT NOT NULL DEFAULT ''"_s));
         QVERIFY(v9.contains(u"format_version INTEGER NOT NULL DEFAULT 0"_s));
         QVERIFY(v9.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
-        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s));
-        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s));
+        // The archive fields are normal fields of schema 9 (roadmap phase 2)
+        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s, 8));
+        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s, 8));
+        QVERIFY(Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s, 9));
+        QVERIFY(Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s, 9));
+        // The task model exists only in schema 9 (the isolated test-mode database): its tables
+        // and its fields on existing tables (docs/tasks-model.md)
+        for (const QString &table : kPracticeTables) {
+            QVERIFY2(!v8.contains(u"CREATE TABLE %1 "_s.arg(table)), qPrintable(table));
+            QVERIFY2(v9.contains(u"CREATE TABLE %1 "_s.arg(table)), qPrintable(table));
+            QVERIFY(!Schema::entity(table, 8));
+            QVERIFY(Schema::entity(table, 9));
+        }
+        QVERIFY(!v8.contains(u"card_id TEXT"_s));
+        QVERIFY(!v8.contains(u"visibility INTEGER"_s));
+        QVERIFY(v9.contains(u"card_id TEXT NOT NULL DEFAULT ''"_s));
+        QVERIFY(v9.contains(u"visibility INTEGER NOT NULL DEFAULT 0"_s));
+        QVERIFY(!Schema::entity(u"membership"_s, 8)->hasField(u"card_id"_s, 8));
+        QVERIFY(!Schema::entity(u"note"_s, 8)->hasField(u"visibility"_s, 8));
+        QVERIFY(!Schema::entity(u"practice_lesson"_s, 9));   // the prototype's table is gone
 
         Database db;
         QVERIFY(db.open(file(u"v8-new.db"_s)));
@@ -1865,6 +1889,11 @@ private slots:
         QVERIFY(!hasColumn(db, u"student_archive"_s, u"internal_content"_s));
         QVERIFY(!hasColumn(db, u"student_archive"_s, u"format_version"_s));
         QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
+        const QStringList tables = db.connection().tables();
+        for (const QString &table : kPracticeTables)
+            QVERIFY2(!tables.contains(table), qPrintable(table));
+        QVERIFY(!hasColumn(db, u"membership"_s, u"card_id"_s));
+        QVERIFY(!hasColumn(db, u"note"_s, u"visibility"_s));
     }
 
     void refusedProtectedOpenCreatesNoDirectory()
@@ -1898,6 +1927,10 @@ private slots:
         QVERIFY(hasColumn(db, u"student_archive"_s, u"internal_content"_s));
         QVERIFY(hasColumn(db, u"student_archive"_s, u"format_version"_s));
         QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
+        for (const QString &table : kPracticeTables)
+            QVERIFY2(db.connection().tables().contains(table), qPrintable(table));
+        QVERIFY(hasColumn(db, u"membership"_s, u"card_id"_s));
+        QVERIFY(hasColumn(db, u"note"_s, u"visibility"_s));
         db.close();
         QCOMPARE(db.schemaVersion(), 0);
     }
@@ -2153,6 +2186,56 @@ private slots:
         }
     }
 
+    void wrongDefinitionsInNewV9TablesAreRejected()
+    {
+        // Review (SubQ Savant): the new tables of schema 9 are checked as exactly as the new
+        // fields of existing tables (type, default, NOT NULL), not only by column name
+        const QStringList wrong { u"public_state INTEGER NOT NULL DEFAULT 0"_s, u"public_state TEXT NOT NULL DEFAULT 'x'"_s,
+                                  u"public_state TEXT DEFAULT ''"_s };
+        // Fix round (both reviewers): id and deleted are checked exactly as well
+        const QList<QPair<QString, QString>> structural { { u"deleted INTEGER NOT NULL DEFAULT 0"_s, u"deleted INTEGER NOT NULL DEFAULT 1"_s },
+                                                          { u"id TEXT PRIMARY KEY NOT NULL"_s, u"id INTEGER PRIMARY KEY NOT NULL"_s } };
+        for (int i = 0; i < structural.size(); ++i) {
+            const QString path = file(u"v9-wrong-structure-%1.db"_s.arg(i));
+            {
+                Database db;
+                QString error;
+                QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'lesson_close'"_s) && q.next());
+                QString create = q.value(0).toString();
+                QVERIFY(create.contains(structural.at(i).first));
+                create.replace(structural.at(i).first, structural.at(i).second);
+                q.finish();
+                QVERIFY(q.exec(u"DROP TABLE lesson_close"_s));
+                QVERIFY(q.exec(create));
+            }
+            Database db;
+            QString error;
+            QVERIFY2(!DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(u"structure %1"_s.arg(i)));
+        }
+        for (int i = 0; i < wrong.size(); ++i) {
+            const QString path = file(u"v9-wrong-table-%1.db"_s.arg(i));
+            {
+                Database db;
+                QString error;
+                QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'lesson_close'"_s) && q.next());
+                QString create = q.value(0).toString();
+                QVERIFY(create.contains(u"public_state TEXT NOT NULL DEFAULT ''"_s));
+                create.replace(u"public_state TEXT NOT NULL DEFAULT ''"_s, wrong.at(i));
+                q.finish();
+                QVERIFY(q.exec(u"DROP TABLE lesson_close"_s));
+                QVERIFY(q.exec(create));
+            }
+            Database db;
+            QString error;
+            QVERIFY(!DatabaseTestAccess::openV9(db, path, true, &error));
+            QVERIFY(error.contains(u"lesson_close.public_state"_s));
+        }
+    }
+
     void failedV9MigrationRollsBack()
     {
         const QString path = file(u"v9-rollback.db"_s);
@@ -2306,6 +2389,31 @@ private slots:
         QCOMPARE(contents(path), before);
         QCOMPARE(Database::schemaVersionOf(path), 8);
         QCOMPARE(changeLogSchemasAt(path), schemasBefore);
+    }
+
+    void contradictoryV8WithAnyV9FieldIsRejected()
+    {
+        // A schema-8 database that already has a field of schema 9 (the task model, the archive)
+        // contradicts its version: it is never opened, migrated or changed
+        for (const auto &[table, column] : { std::pair { u"membership"_s, u"card_id TEXT NOT NULL DEFAULT ''"_s },
+                                             std::pair { u"note"_s, u"visibility INTEGER NOT NULL DEFAULT 0"_s },
+                                             std::pair { u"student_archive"_s, u"internal_content TEXT NOT NULL DEFAULT ''"_s },
+                                             std::pair { u"student_archive"_s, u"format_version INTEGER NOT NULL DEFAULT 0"_s } }) {
+            const QString path = file(u"v8-with-%1.db"_s.arg(column.section(u' ', 0, 0)));
+            {
+                Database db;
+                QVERIFY(db.open(path));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"PRAGMA journal_mode = DELETE"_s));
+                QVERIFY(q.exec(u"ALTER TABLE %1 ADD COLUMN %2"_s.arg(table, column)));
+            }
+            const QByteArray before = contents(path);
+            Database db;
+            QString error;
+            QVERIFY2(!db.open(path, &error), qPrintable(column));
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(contents(path), before);
+        }
     }
 
     void compactionRejectsPresentSchemaColumn()
