@@ -154,6 +154,17 @@ private slots:
         QCOMPARE(otherPractice.ensureCard(membership), card);
     }
 
+    void deletedCardIsNotUsed()
+    {
+        // A card deleted on another device (a tombstone from the sync) is not handed out again
+        QString student, membership;
+        const QString card = singleCard(u"Ida"_s, &student, &membership);
+        QVERIFY(m_store->remove(u"lesson_card"_s, card));
+        QVERIFY(m_practice->ensureCard(membership).isEmpty());
+        QVERIFY(m_practice->cardOf(membership).isEmpty());
+        QVERIFY(m_practice->addTask(card, student, u"Aufgabe"_s).isEmpty());
+    }
+
     void jonasThreeRounds()
     {
         // §7.1: one long task, points ticked one by one, three rounds; nothing copied, history kept

@@ -127,7 +127,7 @@ QString Practice::ensureCard(const QString &membershipId)
     ok = ok && store->update(u"membership"_s, membershipId, { { u"card_id"_s, id } });
     if (!store->endBatch(ok) || !ok)
         return {};
-    return rootCard(id).isEmpty() ? id : rootCard(id);
+    return rootCard(id);   // empty for a card deleted on another device: no card, nothing written there
 }
 
 QString Practice::cardOf(const QString &membershipId) const
@@ -641,8 +641,8 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     const QString id = Qupil::newId();
     QList<QString> publish;
     QVariantList given;
-    // Only what was given: its current text, state and points (a forgotten point is added,
-    // a withdrawn one goes); a task that came later is not a correction (I-17)
+    // Only what was given: its current text and points (a forgotten point is added, a
+    // withdrawn one goes); a task that came later is not a correction (I-17)
     for (const QVariant &v : previousState.value(u"tasks"_s).toList()) {
         const QVariantMap was = v.toMap();
         const QVariantMap t = task(was.value(u"id"_s).toString());
@@ -657,7 +657,10 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
                 publish << p.value(u"id"_s).toString();
             points << p;
         }
-        given << stateEntry(t, points, was.value(u"round"_s).toBool());   // no new round
+        // The state as given: a state decided since waits for the next closing (I-24)
+        QVariantMap asGiven = t;
+        asGiven.insert(u"state"_s, was.value(u"state"_s));
+        given << stateEntry(asGiven, points, was.value(u"round"_s).toBool());   // no new round
     }
     const QVariantMap publicState { { u"tasks"_s, given } };
     if (toJson(publicState) == toJson(previousState))
