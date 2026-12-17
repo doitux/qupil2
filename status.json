@@ -286,19 +286,22 @@
     "tools/dev/qt64build.sh",
     "tools/i18n/catalog.py"
   ],
-  "result": "started",
+  "result": "uploaded",
   "build": {
     "number": 64,
     "run_id": 49953435598,
     "sha": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
     "url": "https://github.com/doitux/qupil2/actions/runs/49953435598",
     "created": "2026-12-17T01:45:46Z",
-    "status": "in_progress",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "rerun": false,
+    "upload": "success",
+    "whats_new": "success"
   },
-  "written": "2026-12-17T02:45:57+01:00",
-  "headline": "Build 64 gestartet",
+  "written": "2026-12-17T02:57:06+01:00",
+  "headline": "Build 64 hochgeladen",
   "student": {
     "since": "8ea0845df218f43cd26712c70d9a1fd1c8f8553a",
     "since_build": 50,

@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2026-12-16 22:05
 
-**Build 64 gestartet**
+**Build 64 hochgeladen**
 
-- Build 64 (Commit c7950d4): in_progress, Upload: -, Testtext: -
+- Build 64 (Commit c7950d4): success, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/49953435598
 - Seit Build 63 (Commit 6cdb034)
 
