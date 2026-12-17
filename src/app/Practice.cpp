@@ -1246,3 +1246,16 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
     }
     return out;
 }
+
+int Practice::practisedFill(int practised)
+{
+    Q_UNUSED(practised)
+    return -2;   // not yet written (phase 3, test first)
+}
+
+QVariantList Practice::history(const QString &studentId, const QString &cardId) const
+{
+    Q_UNUSED(studentId)
+    Q_UNUSED(cardId)
+    return {};   // not yet written (phase 3, test first)
+}

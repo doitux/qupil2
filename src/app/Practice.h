@@ -30,6 +30,13 @@ public:
     Q_ENUM(CloseKind)
     enum MoveResult { NotMoved = 0, Moved = 1, Merged = 2, NeedsChoice = 3 };
     Q_ENUM(MoveResult)
+    /*!
+        "Geübt" (practised): 0 nothing chosen, 1 a little, 2 some, 3 much – the values old
+        student apps send – and NotAtAll, the fourth level (decision 17.12.2026). "Klappt"
+        (works): 0 nothing chosen, 1 not yet, 2 so-so, 3 well.
+    */
+    enum Practised { NotChosen = 0, Little = 1, Some = 2, Much = 3, NotAtAll = 4 };
+    Q_ENUM(Practised)
 
     explicit Practice(DataService *data, QObject *parent = nullptr);
 
@@ -152,6 +159,23 @@ public:
                         int works, bool done, qint64 at);
     //! The answers of a student for a task, one per round, oldest round first
     QVariantList feedback(const QString &taskId, const QString &studentId) const;
+    //! How many of the three bars "practised" fills: not at all 0 … much 3; -1 nothing chosen
+    Q_INVOKABLE static int practisedFill(int practised);
+
+    // ------------------------------------------------------------ history (phase 3)
+    /*!
+        What happened in each lesson of a student on a card, newest first (decision
+        17.12.2026, as in the trial): per lesson { id (the lesson's closing), entry_id, date,
+        round (the closing's id when it began a round), resting (task management rested),
+        corrected_at, lines, original (the lines before a correction), feedback (task id →
+        { practised, works, done } of the round) }. A line is { task_id, title, kind (new, on,
+        done, paused, resumed), until, private, open (points going on unchanged), changes:
+        [{ kind ("+" new, "✓" done), point_id, text, private }] }. Public parts come from
+        what was given (the public state), private ones from the internal state; a task or
+        point reads as it reads now, one that is gone keeps its words. The history follows
+        the closings that count (a version not chosen is not in it).
+    */
+    QVariantList history(const QString &studentId, const QString &cardId) const;
 
 private:
     QString rootCard(const QString &cardId) const;

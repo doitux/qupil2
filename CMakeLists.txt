@@ -662,6 +662,16 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_practice PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME practice COMMAND tst_practice)
 
+    # Phase 3: the teacher's history per lesson and the feedback levels
+    qt_add_executable(tst_practice_history tests/tst_practice_history.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
+        src/app/TextFormatting.h src/app/TextFormatting.cpp)
+    target_include_directories(tst_practice_history PRIVATE src/app src/core)
+    target_link_libraries(tst_practice_history PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+    set_target_properties(tst_practice_history PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME practice_history COMMAND tst_practice_history)
+
     # Archiving a student: stored, read back, earlier content kept (D-29, I-20, S1)
     qt_add_executable(tst_archive tests/tst_archive.cpp tests/LegacyFixture.h src/app/DocumentService.h src/app/DocumentService.cpp
         src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
