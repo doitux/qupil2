@@ -180,8 +180,9 @@ bool Practice::linkLessons(const QString &membershipId, const QString &otherMemb
     return store->endBatch(ok) && ok;
 }
 
-bool Practice::moveStudent(const QString &oldMembershipId, const QString &newMembershipId)
+int Practice::moveStudent(const QString &oldMembershipId, const QString &newMembershipId, int keepTasksEnabled)
 {
+    Q_UNUSED(keepTasksEnabled)   // test first (Leitlinien rule 2)
     if (!available() || oldMembershipId == newMembershipId)
         return false;
     Store *store = m_data->m_store;
@@ -192,7 +193,7 @@ bool Practice::moveStudent(const QString &oldMembershipId, const QString &newMem
         || !isSingle(to))
         return false;
     const QString card = ensureCard(oldMembershipId);
-    return !card.isEmpty() && store->update(u"membership"_s, newMembershipId, { { u"card_id"_s, card } });
+    return !card.isEmpty() && store->update(u"membership"_s, newMembershipId, { { u"card_id"_s, card } }) ? Moved : NotMoved;
 }
 
 bool Practice::setTasksEnabled(const QString &cardId, bool on)
@@ -792,8 +793,10 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     return made;
 }
 
-QString Practice::correct(const QString &studentId, const QString &cardId, const QDateTime &at)
+QString Practice::correct(const QString &studentId, const QString &cardId, const QDateTime &at,
+                          const QStringList &additions)
 {
+    Q_UNUSED(additions)   // test first (Leitlinien rule 2)
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};

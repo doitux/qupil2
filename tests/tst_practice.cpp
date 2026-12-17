@@ -338,19 +338,85 @@ private slots:
         QVERIFY(m_practice->setPointText(typo, u"Takt 5 langsam"_s));
         QVERIFY(m_practice->removePoint(wrong));
         const QString forgotten = m_practice->addPoint(t, u"Auftakt zählen"_s);
-        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s));
+        const QString idea = m_practice->addPoint(t, u"Mit Metronom 80"_s);   // a new idea for next week
+        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s), { forgotten });
         QVERIFY(!corrected.isEmpty());
         const QVariantMap c = m_practice->closing(corrected);
         QCOMPARE(c.value(u"kind"_s).toInt(), int(Practice::Correction));
         QCOMPARE(c.value(u"new_round"_s).toInt(), 0);   // no new round, no second reset
         QCOMPARE(c.value(u"predecessor"_s).toString(), original);
         QVERIFY(!find(pointsOf(find(tasksOf(m_practice->currentState(mia, card)), t)), forgotten).isEmpty());
+        // A1: only what the teacher marks as really given; the new idea waits for the next closing
+        QVERIFY(find(pointsOf(find(tasksOf(m_practice->currentState(mia, card)), t)), idea).isEmpty());
+        QVERIFY(m_practice->point(idea).value(u"published_in"_s).toString().isEmpty());
+        QCOMPARE(m_practice->point(forgotten).value(u"published_in"_s).toString(), corrected);
         // The original as given stays
         const QVariantList given = pointsOf(find(tasksOf(m_practice->closing(original).value(u"public_state"_s).toMap()), t));
         QCOMPARE(find(given, typo).value(u"text"_s).toString(), u"Tkat 5 langsam"_s);
         QVERIFY(!find(given, wrong).isEmpty());
         // Nothing changed since: no second correction
         QVERIFY(m_practice->correct(mia, card, at(u"2026-11-06"_s)).isEmpty());
+    }
+
+    void correctionAddsAForgottenTaskOnlyWhenChosen()
+    {
+        // Review (SubQ Savant), A1: a whole task really given but not entered can be added by
+        // correction; a task that came later cannot; a task given by mistake can be withdrawn;
+        // the order stays the order as given
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString a = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString b = m_practice->addTask(card, mia, u"Etüde"_s);
+        const QString wrong = m_practice->addTask(card, mia, u"Vibrato"_s);
+        const QString original = hold(card, u"2026-11-04"_s).value(0);
+        QVERIFY(m_practice->moveTask(b, -1));   // reordered for next week: B before A
+        QVERIFY(m_practice->removeTask(wrong));   // given by mistake
+        const QString forgotten = m_practice->addTask(card, mia, u"Tonleiter G-Dur"_s);
+        const QString forgottenPoint = m_practice->addPoint(forgotten, u"zwei Oktaven"_s);
+        const QString later = m_practice->addTask(card, mia, u"Neues Stück"_s);   // a new idea
+        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s), { forgotten, forgottenPoint });
+        QVERIFY(!corrected.isEmpty());
+        const QVariantList given = tasksOf(m_practice->closing(corrected).value(u"public_state"_s).toMap());
+        QStringList ids;
+        for (const QVariant &v : given)
+            ids << v.toMap().value(u"id"_s).toString();
+        QCOMPARE(ids, (QStringList { a, b, forgotten }));   // as given, the forgotten one added, the wrong one gone
+        for (int i = 0; i < given.size(); ++i)
+            QCOMPARE(given.at(i).toMap().value(u"position"_s).toInt(), i);   // order and position agree
+        QVERIFY(!find(pointsOf(find(given, forgotten)), forgottenPoint).isEmpty());
+        QVERIFY(find(given, later).isEmpty());
+        QCOMPARE(m_practice->closing(corrected).value(u"new_round"_s).toInt(), 0);
+        Q_UNUSED(original)
+        // A task of another student or card cannot be slipped in
+        QString ida;
+        const QString other = singleCard(u"Ida"_s, &ida);
+        const QString foreign = m_practice->addTask(other, ida, u"Fremd"_s);
+        m_practice->setTaskTitle(a, u"Menuett G-Dur"_s);
+        const QString again = m_practice->correct(mia, card, at(u"2026-11-06"_s), { foreign });
+        QVERIFY(!again.isEmpty());
+        QVERIFY(find(tasksOf(m_practice->closing(again).value(u"public_state"_s).toMap()), foreign).isEmpty());
+    }
+
+    void finishedTaskReopensOnlyBeforeItWasShown()
+    {
+        // B1 (17.12.2026), D-02: finishing by mistake can be undone until a closing has shown the
+        // task finished; after that a new main task is needed
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        hold(card, u"2026-11-04"_s);
+        QVERIFY(m_practice->setTaskState(t, Practice::Finished));
+        QVERIFY(m_practice->setTaskState(t, Practice::Active));   // a mistake, nothing shown yet
+        QVERIFY(m_practice->setTaskState(t, Practice::Finished));
+        hold(card, u"2026-11-11"_s);   // now the student saw it finished
+        QVERIFY(!m_practice->setTaskState(t, Practice::Active));
+        QVERIFY(!m_practice->setTaskState(t, Practice::Paused));
+        QCOMPARE(m_practice->task(t).value(u"state"_s).toInt(), int(Practice::Finished));
+        // A finished private task that no closing showed can still be reopened
+        const QString p = m_practice->addTask(card, mia, u"Notiz"_s, Practice::Practise, Practice::Active, true);
+        QVERIFY(m_practice->setTaskState(p, Practice::Finished));
+        hold(card, u"2026-11-18"_s);
+        QVERIFY(!m_practice->setTaskState(p, Practice::Active));   // the history (internal) shows it finished
     }
 
     void correctionDoesNotPublishStateChanges()
@@ -1045,6 +1111,77 @@ private slots:
         const QString groupB = join(addLessonRecord(2, 3), ben);
         m_practice->ensureCard(groupA);
         QVERIFY(!m_practice->moveStudent(groupA, groupB));
+    }
+
+    void changeOfLessonJoinsAnOccupiedCard()
+    {
+        // Review (SubQ Savant, ChatGPT), decision 17.12.2026: the timetable change always works.
+        // If the new lesson already has a card with tasks and history, both cards are joined:
+        // nothing disappears, no conflict appears
+        QString lena, oldMembership;
+        const QString card = singleCard(u"Lena"_s, &lena, &oldMembership);
+        const QString a = m_practice->addTask(card, lena, u"Bourrée"_s);
+        const QString roundA = hold(card, u"2026-11-03"_s).value(0);
+        const QString newMembership = join(addLessonRecord(1, 3), lena);
+        const QString target = m_practice->ensureCard(newMembership);
+        const QString b = m_practice->addTask(target, lena, u"Theorie"_s);
+        const QString roundB = hold(target, u"2026-11-05"_s).value(0);
+        QCOMPARE(m_practice->moveStudent(oldMembership, newMembership), int(Practice::Merged));
+        const QString joined = m_practice->cardOf(newMembership);
+        QCOMPARE(joined, m_practice->cardOf(oldMembership));
+        const QVariantList all = m_practice->tasks(joined, lena);
+        QVERIFY(!find(all, a).isEmpty() && !find(all, b).isEmpty());
+        QStringList history;
+        for (const QVariant &v : m_practice->closings(lena, joined))
+            history << v.toMap().value(u"id"_s).toString();
+        QVERIFY(history.contains(roundA) && history.contains(roundB));
+        QVERIFY(m_practice->conflicts(lena, joined).isEmpty());
+        const QVariantList shown = tasksOf(m_practice->currentState(lena, joined));
+        QVERIFY(!find(shown, a).isEmpty() && !find(shown, b).isEmpty());   // both as given so far
+        const QString next = hold(joined, u"2026-11-12"_s).value(0);
+        QVERIFY(m_practice->conflicts(lena, joined).isEmpty());
+        QCOMPARE(m_practice->activeRound(lena, joined), next);
+    }
+
+    void changeOfLessonAsksWhenTheSettingsDiffer()
+    {
+        // One card uses tasks, the other not, and both have content: the teacher says which
+        // setting counts (never decided silently, O-14); an empty card needs no question
+        QString lena, oldMembership;
+        const QString card = singleCard(u"Lena"_s, &lena, &oldMembership);
+        m_practice->addTask(card, lena, u"Bourrée"_s);
+        const QString newMembership = join(addLessonRecord(1, 3), lena);
+        const QString target = m_practice->ensureCard(newMembership);
+        QVERIFY(m_practice->setTasksEnabled(target, false));
+        hold(target, u"2026-11-05"_s);   // a lesson held there: content
+        QCOMPARE(m_practice->moveStudent(oldMembership, newMembership), int(Practice::NeedsChoice));
+        QVERIFY(m_practice->cardOf(newMembership) != m_practice->cardOf(oldMembership));   // nothing changed yet
+        QCOMPARE(m_practice->moveStudent(oldMembership, newMembership, 1), int(Practice::Merged));
+        QVERIFY(m_practice->tasksEnabled(m_practice->cardOf(newMembership)));
+
+        QString ida, idaOld;
+        singleCard(u"Ida"_s, &ida, &idaOld);
+        const QString idaNew = join(addLessonRecord(1, 4), ida);
+        QVERIFY(m_practice->setTasksEnabled(m_practice->ensureCard(idaNew), false));   // empty card
+        QCOMPARE(m_practice->moveStudent(idaOld, idaNew), int(Practice::Moved));
+    }
+
+    void linkedCardsWithHistoryJoinWithoutConflict()
+    {
+        // Linking two lessons that both have closings already: one card, both histories, no
+        // conflict from two chains
+        const QString student = addStudent(u"Ben"_s);
+        const QString monday = join(addLessonRecord(1, 0), student);
+        const QString thursday = join(addLessonRecord(1, 3), student);
+        const QString card = m_practice->ensureCard(monday);
+        const QString otherCard = m_practice->ensureCard(thursday);
+        m_practice->addTask(card, student, u"Sonate"_s);
+        m_practice->addTask(otherCard, student, u"Etüde"_s);
+        hold(card, u"2026-11-02"_s);
+        hold(otherCard, u"2026-11-05"_s);
+        QVERIFY(m_practice->linkLessons(monday, thursday));
+        QVERIFY(m_practice->conflicts(student, card).isEmpty());
+        QCOMPARE(tasksOf(m_practice->currentState(student, card)).size(), 2);
     }
 
     void feedbackOfARoundIsNotOverwrittenByAnother()

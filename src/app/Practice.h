@@ -26,8 +26,10 @@ public:
     Q_ENUM(State)
     enum Kind { Practise = 0, ToDo = 1 };
     Q_ENUM(Kind)
-    enum CloseKind { Closing = 0, Correction = 1, Takeover = 2, Choice = 3 };
+    enum CloseKind { Closing = 0, Correction = 1, Takeover = 2, Choice = 3, Joined = 4 };
     Q_ENUM(CloseKind)
+    enum MoveResult { NotMoved = 0, Moved = 1, Merged = 2, NeedsChoice = 3 };
+    Q_ENUM(MoveResult)
 
     explicit Practice(DataService *data, QObject *parent = nullptr);
 
@@ -51,9 +53,12 @@ public:
     bool linkLessons(const QString &membershipId, const QString &otherMembershipId);
     /*!
         A student moved from one single lesson into another (decision 17.12.2026, variant A):
-        the new lesson takes the card along, with its tasks and history. False for groups.
+        the new lesson takes the card along, with its tasks and history. If the new lesson has
+        a card of its own with content, both cards are joined (Merged, nothing hidden); when
+        their "Aufgaben verwenden" differ, NeedsChoice until \a keepTasksEnabled (0 or 1) says
+        which counts. NotMoved for groups (the timetable change itself is never refused).
     */
-    bool moveStudent(const QString &oldMembershipId, const QString &newMembershipId);
+    int moveStudent(const QString &oldMembershipId, const QString &newMembershipId, int keepTasksEnabled = -1);
     bool setTasksEnabled(const QString &cardId, bool on);
     bool tasksEnabled(const QString &cardId) const;
     //! Task availability: card on or the student coupled (also a pending uncoupling) (I-28)
@@ -69,7 +74,11 @@ public:
     //! The copy of a group task for one student
     QString groupCopy(const QString &groupKey, const QString &studentId) const;
     bool setTaskTitle(const QString &taskId, const QString &title);
-    //! A deliberate state change; a pause may have an end day (no automatic resume, D-31)
+    /*!
+        A deliberate state change; a pause may have an end day (no automatic resume, D-31).
+        A finished task stays finished once a closing has shown it finished (D-02, B1); before
+        that, finishing by mistake can be undone.
+    */
     bool setTaskState(const QString &taskId, int state, const QString &pausedUntil = {});
     /*!
         Makes a task private, or public again (I-06): making it public publishes only the
@@ -106,10 +115,14 @@ public:
     */
     QStringList closeLesson(const QString &entryId, const QDateTime &at);
     /*!
-        A correction after a closing (I-17): a closing of kind Correction with the current
-        state, no new round, the original kept. Empty when nothing changed.
+        A correction after a closing (I-17, A1): a closing of kind Correction, no new round,
+        the original kept. What was given keeps its order and state and gets its current text;
+        a task or point withdrawn (private or removed) goes. \a additions are the tasks and
+        points the teacher marks as really given in that lesson (a forgotten task or point);
+        nothing else new is added. Empty when nothing changed.
     */
-    QString correct(const QString &studentId, const QString &cardId, const QDateTime &at);
+    QString correct(const QString &studentId, const QString &cardId, const QDateTime &at,
+                    const QStringList &additions = {});
     //! The student's current state on the card: the public state of the newest closing
     QVariantMap currentState(const QString &studentId, const QString &cardId) const;
     /*!
