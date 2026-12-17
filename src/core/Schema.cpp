@@ -79,8 +79,11 @@ QList<EntityDef> buildEntities()
     }, {} };
 
     // Archived students: a read-only record of everything that was known (HTML)
+    // schema 9 (test mode only): internal_content, the complete internal archive next to the
+    // standard version in content (D-29, D-34); format_version, the layout of both
     list << EntityDef{ QStringLiteral("student_archive"), {
         text("surname"), text("forename"), text("content"), text("archived_on"),
+        since(text("internal_content"), 9), since(integer("format_version"), 9),
     }, {} };
 
     // Lessons. kind: 1 single, 2 group, 3 ensemble. weekday: 0 Monday … 6 Sunday.
@@ -300,17 +303,17 @@ const QList<AddedField> &addedFields()
     static const QList<AddedField> list { { QStringLiteral("membership"), QStringLiteral("shared_key"), 6 },
                                           { QStringLiteral("reminder"), QStringLiteral("lesson_id"), 7 },
                                           { QStringLiteral("membership"), QStringLiteral("card_id"), 9 },
-                                          { QStringLiteral("note"), QStringLiteral("visibility"), 9 } };
+                                          { QStringLiteral("note"), QStringLiteral("visibility"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("internal_content"), 9 },
+                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 } };
     return list;
 }
 
 const QList<V9Column> &v9Columns()
 {
+    // The fields of entities are versioned fields (addedFields); only the change log's column
+    // is not an entity field
     static const QList<V9Column> list {
-        { QStringLiteral("student_archive"), QStringLiteral("internal_content"), QStringLiteral("TEXT"),
-          QStringLiteral("''"), true },
-        { QStringLiteral("student_archive"), QStringLiteral("format_version"), QStringLiteral("INTEGER"),
-          QStringLiteral("0"), true },
         { QStringLiteral("change_log"), QStringLiteral("schema"), QStringLiteral("INTEGER"),
           QStringLiteral("-1"), true },
     };

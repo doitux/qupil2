@@ -85,9 +85,25 @@ bool addColumnIfMissing(const QSqlDatabase &db, const QString &table, const QStr
     return true;
 }
 
+//! The columns schema 9 adds to existing tables: the change log's and the versioned fields
+QList<Qupil::Schema::V9Column> allV9Columns()
+{
+    QList<Qupil::Schema::V9Column> list = Qupil::Schema::v9Columns();
+    for (const Qupil::Schema::AddedField &added : Qupil::Schema::addedFields()) {
+        if (added.version != 9)
+            continue;
+        const Qupil::EntityDef *def = Qupil::Schema::entity(added.entity);
+        for (const Qupil::FieldDef &f : def->fields)
+            if (f.name == added.field)
+                list.append({ added.entity, f.name, f.type, f.defaultValue, true });
+    }
+    return list;
+}
+
 bool verifyV9Columns(const QSqlDatabase &db, QString *error)
 {
-    for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns())
+    // Every column schema 9 adds, with its exact definition (type, default, NOT NULL)
+    for (const Qupil::Schema::V9Column &column : allV9Columns())
         if (!v9ColumnDefinitionMatches(db, column, error))
             return false;
     return true;
@@ -130,21 +146,7 @@ bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
                 return false;
             }
     }
-    // The fields schema 9 adds to existing tables (an older test database lacks them)
-    for (const Qupil::Schema::AddedField &added : Qupil::Schema::addedFields()) {
-        if (added.version != 9)
-            continue;
-        QSqlQuery q(db);
-        bool there = false;
-        if (q.exec(u"PRAGMA table_info(%1)"_s.arg(added.entity)))
-            while (q.next())
-                there = there || q.value(1).toString() == added.field;
-        if (!there) {
-            if (error)
-                *error = QStringLiteral("Schema 9 is missing %1.%2.").arg(added.entity, added.field);
-            return false;
-        }
-    }
+    // The fields schema 9 adds to existing tables: verifyV9Columns() checks them exactly
     return true;
 }
 
@@ -195,7 +197,7 @@ bool readStoredSchemaVersion(const QSqlDatabase &db, int *version, QString *erro
 bool hasAnyV9Column(const QSqlDatabase &db, bool *present, QString *error)
 {
     *present = false;
-    for (const Qupil::Schema::V9Column &column : Qupil::Schema::v9Columns()) {
+    for (const Qupil::Schema::V9Column &column : allV9Columns()) {
         QString problem;
         if (columnExists(db, column.table, column.name, &problem)) {
             *present = true;
