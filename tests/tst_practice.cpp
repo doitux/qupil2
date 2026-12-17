@@ -987,6 +987,72 @@ private slots:
         QVERIFY(m_practice->recordFeedback(t, mia, r2, 1, 1, false, 5500));   // older than the last
         QCOMPARE(m_practice->feedback(t, mia).last().toMap().value(u"practised"_s).toInt(), 2);
     }
+
+    void feedbackFromTwoDevicesIsOneAnswer()
+    {
+        // I-12 across devices (review: all three reviewers): two devices take in answers for the
+        // same task and round while offline. After the sync there is one answer per round, the
+        // newest, on both devices; the same answer taken in twice is one record
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString round = hold(card, u"2026-11-03"_s).value(0);
+        const QList<Change> shared = m_store->changesSince({});
+        const QString deviceA = m_db->deviceId();
+        const qint64 sharedSeq = m_store->changesOf(deviceA, 0).size();
+        QVERIFY(m_practice->recordFeedback(t, mia, round, 3, 3, false, 3000));   // device A: the newest answer
+        const QList<Change> fromA = m_store->changesOf(deviceA, sharedSeq);
+        QVERIFY(!fromA.isEmpty());
+
+        delete m_practice;   // one DataService at a time: now device B
+        m_practice = nullptr;
+        delete m_data;
+        m_data = nullptr;
+        QList<Change> fromB;
+        {
+            Database b;
+            QVERIFY(DatabaseTestAccess::openTestMode(b, m_dir.filePath(u"feedback-b.db"_s), nullptr));
+            Store sb(&b);
+            QVERIFY(sb.applyRemote(shared) >= 0);
+            DataService dataB(&sb, nullptr);
+            Practice practiceB(&dataB);
+            QVERIFY(practiceB.recordFeedback(t, mia, round, 1, 1, false, 2000));   // an older answer
+            QVERIFY(practiceB.recordFeedback(t, mia, round, 3, 3, false, 3000));   // the same answer as on A
+            fromB = sb.changesOf(b.deviceId(), 0);
+            QVERIFY(sb.applyRemote(fromA) >= 0);
+            const QVariantList answers = practiceB.feedback(t, mia);
+            QCOMPARE(answers.size(), 1);
+            QCOMPARE(answers.first().toMap().value(u"practised"_s).toInt(), 3);
+            QCOMPARE(answers.first().toMap().value(u"at"_s).toLongLong(), 3000);
+            QCOMPARE(sb.select(u"task_feedback"_s, u"at = 3000"_s).size(), 1);   // taken in twice, one record
+        }
+        m_data = new DataService(m_store, nullptr);
+        m_practice = new Practice(m_data);
+        QVERIFY(m_store->applyRemote(fromB) >= 0);
+        const QVariantList answers = m_practice->feedback(t, mia);
+        QCOMPARE(answers.size(), 1);
+        QCOMPARE(answers.first().toMap().value(u"practised"_s).toInt(), 3);
+        QCOMPARE(answers.first().toMap().value(u"at"_s).toLongLong(), 3000);
+        // An answer, once taken in, is never changed
+        const QString id = m_store->select(u"task_feedback"_s, u"at = 3000"_s).value(0).value(u"id"_s).toString();
+        QVERIFY(!m_store->update(u"task_feedback"_s, id, { { u"practised"_s, 1 } }));
+    }
+
+    void feedbackOnlyForTheTasksRoundAndStudent()
+    {
+        // Review (DeepSeek): an answer belongs to a round of this student on the task's card
+        QString mia, ida;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString other = singleCard(u"Ida"_s, &ida);
+        const QString t = m_practice->addTask(card, mia, u"Walzer"_s);
+        m_practice->addTask(other, ida, u"Etüde"_s);
+        const QString round = hold(card, u"2026-11-03"_s).value(0);
+        const QString idasRound = hold(other, u"2026-11-03"_s).value(0);
+        QVERIFY(!m_practice->recordFeedback(t, mia, idasRound, 1, 1, false, 1000));   // another student's round
+        QVERIFY(!m_practice->recordFeedback(t, ida, round, 1, 1, false, 1000));       // not her task
+        QVERIFY(!m_practice->recordFeedback(t, mia, u"no-such-round"_s, 1, 1, false, 1000));
+        QVERIFY(m_practice->recordFeedback(t, mia, round, 1, 1, false, 1000));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestPractice)
