@@ -2,8 +2,8 @@
 
 **Datum:** 17.12.2026  
 **Branch:** `feature/phase-2-datenmodell` (Entwurfs-PR #28), Basis `main` nach Phase 1 (#25) und #26/#27  
-**Status:** Nachweis nach Leitlinien §4.7 für **Prüfstelle 1**. Noch nicht nach `main`.  
-**Für den unabhängigen Reviewer:** Kategorien Blocker / später / akzeptiert; Fragen am Ende (§9).
+**Status:** Prüfstelle 1, Runde 1 erledigt (SubQ Savant, DeepSeek, ChatGPT am Stand `53cc21e`); Befunde behoben, §10. Noch nicht nach `main`.  
+**Für den unabhängigen Reviewer der Fix-Runde:** nur §10 und die dort genannten Commits prüfen (Leitlinien §4.7: eine Runde auf den Fix-Commit).
 
 ## 1. Ergebnis
 
@@ -106,7 +106,7 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 
 ## 7. Läufe
 
-- Lokal (Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` mit 33 Fällen; zusätzlich `tst_testmode` und `tst_practice` mit AddressSanitizer/UBSan ohne Befund.
+- Lokal (Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` mit 50 Fällen (nach Runde 1); zusätzlich `tst_testmode` und `tst_practice` mit AddressSanitizer/UBSan ohne Befund.
 - Oberflächenfälle `test-mode`, `practice-tasks`, `restart-prepare` und die Phase `restart` in beiden Größen grün.
 - **Windows-CI:** `tst_testmode` schlug zweimal fehl. Beim ersten Mal war wegen einer veralteten CI-Liste keine Ausgabe zu sehen (ich hielt es zunächst für einen Absturz); nach der CI-Korrektur zeigte sich der Zeitstempel-Fehler oben.
 - **Einmaliger Absturz:** Im Handyformat ist der erste Lauf einmal mit einem Speicherfehler abgebrochen. In 15 weiteren Läufen (8 davon unter gdb) trat er nicht mehr auf. Er ließ sich nicht nachstellen und nicht zuordnen; Qt 6.4 ist für Abstürze seines Software-Renderers in einzelnen Oberflächenfällen bekannt. Maßgeblich ist die CI mit Qt 6.8.3 auf Linux, Windows und macOS (PR #28).
@@ -120,6 +120,10 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 - **Aufgaben, die nach dem Verbinden noch auf der alten Karte entstehen** (Sync-Wettlauf zweier Geräte): bleiben dort gespeichert, sind aber nicht sichtbar; Behandlung mit Phase 7.
 - **Konflikte** sind über die Schnittstelle lösbar; die Anzeige für die Lehrkraft kommt mit Phase 3.
 - **Archiv-Paar** (gleiche Archivstand-Kennung in `content` und `internal_content`, Roadmap §5.2): die Felder sind angelegt; Kennung und Prüfung kommen mit der Trennung der Fassungen in Phase 5/6.
+- **Testmodus-Hülle** findet die Stunde über Karte und Datum (zwei Stunden am selben Tag): die Lehrer-Oberfläche in Phase 3 arbeitet mit der `lesson_entry`-ID (ChatGPT, später).
+- **Schüler löschen** im Testmodus lässt die neuen Aufgaben- und Abschlussdaten stehen; „Archivieren und löschen" nutzt in Phase 5 `Store::retire()` für Abschlüsse und Rückmeldungen.
+- **Ganz kaputte Kette** (Kreis ohne klaren Stand davor): `currentState()` ist leer; die Schüler-App (Phase 4) muss dann die letzte Schülerdatei stehen lassen, statt eine leere zu schreiben.
+- **`linkLessons`** prüft Schüler und Einzelunterricht; die übrigen Grenzen des Unterrichtsbereichs (D-07) kommen vor der Freigabe der Kartenverbindung in Phase 7 (ChatGPT, später).
 - **Entscheidung E1** (Roadmap §5.1, späte Altänderungen „bewusst akzeptiert“) soll bei der Freigabe von Phase 2 bestätigt werden; der Code dazu kommt in Phase 6.
 
 ## 9. Fragen an den Reviewer
@@ -128,3 +132,33 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 2. Reicht die Konfliktregel (verschiedene Kettenenden mit verschiedenem Inhalt; bis zur Auswahl der letzte unstrittige Stand) für zwei Geräte, die dieselbe Stunde offline abschließen?
 3. Ist die Abweichung bei den 22 Fällen (§6) vertretbar, oder fehlt für Phase 2 ein Fall, der schon jetzt angebunden werden müsste?
 4. Siehst du einen Weg, auf dem eine Schema-8-Datenbank (echte Daten) durch diesen Stand verändert werden könnte?
+
+## 10. Prüfstelle 1, Runde 1: Befunde und Behebung
+
+Geprüft von SubQ Savant, DeepSeek und ChatGPT am Stand `53cc21e`. Jeder Befund wurde im Code nachgeprüft; keiner wurde herabgestuft. Nutzerentscheidungen vom 17.12.2026: **A1** (Korrektur nur mit Häkchen), **B1** (abgeschlossene Aufgabe nur bis zum nächsten Abschluss rückgängig), **C1** (kaputte Kette: letzter klarer Stand plus Konflikt), **Zusammenlegung** beim Terminwechsel in einen Termin mit eigener Karte.
+
+| Befund | Von | Einordnung | Behebung | Test (roter Lauf) |
+|---|---|---|---|---|
+| Abschlüsse nur per Konvention unveränderlich | SubQ, ChatGPT | Blocker, stimmt | Speicher sperrt `lesson_close` und `task_feedback` (Ändern, Löschen, zweites Anlegen, fremde Änderung); Löschen nur über `Store::retire()`, eine Richtung, für „Schüler löschen" | `ab31475`, `dbc6687` (2 rot) |
+| Rückmeldung doppelt bei zwei Geräten, Felder gemischt | alle drei | Blocker, stimmt | Jede Antwort ein eigener, unveränderlicher Datensatz mit fester ID (UUIDv5 aus Aufgabe, Schüler, Runde, Zeit); die neueste zählt | `9338ab7` (Zwei-Datenbanken-Test rot) |
+| Runde/Aufgabe/Schüler bei Rückmeldung nicht geprüft | DeepSeek | später → gleich behoben | Prüfung in `recordFeedback` | `9338ab7` |
+| Scheinkonflikt nach inhaltsgleichen Abschlüssen | SubQ | Blocker, stimmt | Eine Kettenanalyse (`Practice::chain`); der nächste Abschluss erledigt gleiche Enden über `resolves`; gleich heißt: gleicher Stand **und** gleiche Runden-Entscheidung | `cbb8cb6` (2 rot) |
+| Kaputte Kette aktiviert beliebigen Stand | ChatGPT | Blocker, stimmt | C1: ein nicht erledigter Kreis ist ein Konflikt; bis zur Auswahl der letzte klare Stand (oder nichts) | `cbb8cb6` (2 rot) |
+| Vergessene ganze Aufgabe nicht nachtragbar | SubQ | Blocker, stimmt | A1: `correct(..., additions)`; dabei selbst gefunden: neue Punkte gingen bisher automatisch mit (gegen I-25), jetzt nur angehakte | `dc68751` (2 rot) |
+| Reihenfolge in der Korrektur widersprüchlich | SubQ | später → gleich behoben | Reihenfolge wie gegeben, Position = Reihenfolge, auch beim Abschluss | `dc68751` |
+| Terminwechsel verdrängt vorhandene Zielkarte | SubQ, ChatGPT | Blocker, stimmt | Zusammenlegung (`Merged`), bei verschiedener Einstellung Rückfrage (`NeedsChoice`); der Wechsel selbst wird nie verweigert | `dc68751` (2 rot) |
+| (selbst gefunden beim Vergleich mit `linkLessons`) Verbinden zweier Karten mit Verlauf ergibt Dauerkonflikt | – | Blocker | Gemeinsames `mergeCards()` mit Abschluss der Art „verbunden" (kind 4), der die zweite Kette erledigt | `dc68751` (rot) |
+| Abgeschlossene Aufgabe reaktivierbar | SubQ, ChatGPT | Blocker, stimmt | B1 | `dc68751` (rot) |
+| Neue Tabellen nur nach Spaltennamen geprüft | SubQ | später → gleich behoben | Exakte Prüfung aller Felder | `e2c78e8` (rot) |
+| Kein Pfadschutz in `openTestModeDatabase` | alle drei | später → gleich behoben | Nur Datenbanken im Ordner `testmode`; der rote Test zeigte, dass sonst eine echte Schema-8-Datei umgestellt würde | `e2c78e8` (rot) |
+| `ensureCard` schreibt gelöschte Karte | DeepSeek | später → gleich behoben | Nichts geschrieben | `e2c78e8` (rot) |
+| `addTask` ohne Prüfung der Kartenzugehörigkeit | DeepSeek | später → gleich behoben | Prüfung | `e2c78e8` (rot) |
+| Leere Runde | DeepSeek (später), SubQ (akzeptiert) | gleich behoben | Runde nur, wenn etwas zum Üben gegeben wird | `e2c78e8` (rot) |
+| `correct()` veröffentlicht Entwürfe ohne Runde | DeepSeek | geklärt | Nach A1 nur angehakte, wirklich vergebene Nachträge (D-13); `published_in` zeigt auf die Korrektur | – |
+| `recountHeldBack` stempelt `Schema::Version` | DeepSeek | akzeptiert | Kein Fehler: der Stempel steht für die App-Version, damit nach dem Update auf 9 neu gezählt wird; produktiv sind beide 8 | – |
+| Lokale Läufe auf Qt 6.4 / CI nicht selbst geprüft | DeepSeek | akzeptiert | Maßgeblich ist die CI mit Qt 6.8.3 auf drei Systemen | – |
+| Abschluss während offenem Konflikt | SubQ (Frage) | geklärt | Baut auf dem neuesten Ende auf; der Konflikt bleibt bis zur Auswahl (`docs/tasks-model.md`) | – |
+
+Gegenproben: Für jede neue Regel wurde die Prüfung im Code einzeln entfernt (Speichersperre lokal und bei fremden Änderungen, feste Antwort-ID, Erledigen gleicher Enden, Kreis-Erkennung, Runden-Entscheidung im Vergleich, Häkchen bei der Korrektur, B1, Abschluss der Art „verbunden", Rückfrage bei verschiedener Einstellung, Pfadschutz); jedes Mal wurde mindestens der passende Test rot.
+
+Läufe nach Runde 1 (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 50 Fälle; Oberflächenfälle `test-mode`, `practice-tasks`, `restart-prepare` und `restart` in beiden Größen grün.

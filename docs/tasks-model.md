@@ -1,6 +1,6 @@
 # Tasks, points and lesson closings: the data model (schema 9)
 
-Status: **draft for phase 2** (16./17.12.2026). Schema 9 exists only on the guarded test-mode
+Status: **phase 2** (16./17.12.2026, after review round 1). Schema 9 exists only on the guarded test-mode
 path (`Database::openTestModeDatabase`); productive databases stay at schema 8 until the
 release in phase 6. The domain rules are the German concept
 (`.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`, D-01 … D-36,
@@ -18,8 +18,13 @@ The acceptance cases become the core tests (`tests/tst_practice.cpp`).
 - **Deterministic ids where several devices create the same thing** (UUIDv5 of a stable
   name): cards created at activation, tasks taken over from beta tasks. Every device computes
   the same id, so the sync merges instead of duplicating.
-- **Immutable history:** a lesson closing (`lesson_close`) is never updated. A correction is
-  a new closing that points to its predecessor.
+- **Immutable history, enforced by the store** (`Schema::isImmutable`): a lesson closing
+  (`lesson_close`) and a feedback answer (`task_feedback`) are never changed. `Store::update`,
+  `remove`, `rewrite` and a second `create` refuse them; a change from another device is
+  logged for relaying but not applied. The only way out is `Store::retire()`: it sets
+  `deleted` and nothing else, one way, meant for deleting a student with the history
+  (phase 5); another device's deletion arrives the same way, an undelete never. A correction
+  is a new closing that points to its predecessor.
 - **Private stays private when written:** the student files are built only from the public
   state of a closing; private tasks, points, preparations and notes never enter it.
 
@@ -32,8 +37,8 @@ The acceptance cases become the core tests (`tests/tst_practice.cpp`).
 | `practice_task` | `card_id`, `student_id`, `group_key`, `own_fields`, `title`, `kind`, `state`, `paused_until`, `position`, `private`, `piece_id`, `edited`, `source_task_id`, `created`, `finished` | A main task (D-02). `state`: 0 planned, 1 active, 2 paused, 3 finished (four real states; "card off" is not a state, I-29). `kind`: 0 practise, 1 to-do (a tick). Group tasks are one copy per member with a shared `group_key`; `own_fields` lists fields changed for one member only, so "for all" does not overwrite them. `edited` marks a late change from an old device after the takeover (E1, roadmap §5.1). `source_task_id`: the beta task it was taken over from. |
 | `task_point` | `task_id`, `text`, `position`, `done_on`, `private`, `published_in` | A point (D-03) with its own identity. `done_on`: the day it was ticked ('' = open), each point on its own. `published_in`: the closing that first published it ('' = draft, D-05/D-25). A changed exercise is a new point; the old one stays (I-25). |
 | `lesson_entry` | `card_id`, `date`, `state`, `preparation`, `dran`, `note_id`, `plan_id` | A concrete lesson (D-06) with its own identity, independent of its date (moving keeps it, I-01). `state`: 0 prepared, 1 held, 2 cancelled. `preparation`: the private draft (I-07); `dran`: ids of tasks/points planned for it (not a state change, I-13). Two lessons on the same day stay two entries (I-15). |
-| `lesson_close` | `entry_id`, `card_id`, `student_id`, `predecessor`, `kind`, `public_state`, `internal_state`, `new_round`, `closed_at`, `resolves` | The immutable closing of a lesson for one student (D-10). `kind`: 0 closing, 1 correction, 2 takeover at activation, 3 choice after a conflict. `public_state`: JSON of the tasks and public points as given (order, states, ticks) – the student files come only from this. `internal_state`: the same with private parts, for the history and the archive. `new_round`: 1 only for a closing of a held lesson with active task management (I-08, I-10); the round id is the closing's id. `predecessor`: the previous closing of this student on this card ('' for the first). |
-| `task_feedback` | `task_id`, `student_id`, `round`, `practised`, `works`, `done`, `at` | The student's "Geübt/Klappt" (or the tick of a to-do task) per task and round (I-12). One record per task and round, so a parallel offline device cannot overwrite earlier rounds (today the feedback is one JSON field). Transported as before through the feedback file, now with the round. |
+| `lesson_close` | `entry_id`, `card_id`, `student_id`, `predecessor`, `kind`, `public_state`, `internal_state`, `new_round`, `closed_at`, `resolves` | The immutable closing of a lesson for one student (D-10). `kind`: 0 closing, 1 correction, 2 takeover at activation, 3 choice after a conflict, 4 joined (two cards joined, see below). `public_state`: JSON of the tasks and public points as given (order, states, ticks) – the student files come only from this. `internal_state`: the same with private parts, for the history and the archive. `new_round`: 1 only for a closing of a held lesson with active task management that gives at least one task for practice (I-08, I-10; no empty round); the round id is the closing's id. Positions in a state are the order as given (0, 1, 2 …, I-14). `predecessor`: the previous closing of this student on this card ('' for the first). |
+| `task_feedback` | `task_id`, `student_id`, `round`, `practised`, `works`, `done`, `at` | One answer of the student ("Geübt/Klappt", or the tick of a to-do task) for a task in a round (I-12). Each answer is its own immutable record with id = UUIDv5 of task, student, round and `at`, so every device that takes the same answer in has the same record; the newest answer (`at`, then id) of a round counts. Two devices that take in different answers offline end up with the same single answer. `recordFeedback` checks that the task is the student's and the round a closing of this student on the task's card. Transported as before through the feedback file, now with the round. |
 | `note.visibility` | int (v9 field) | 0 normal, 1 "Nur für mich" for the whole note (D-35). Private text ranges are a mark inside the note text, not a field. Existing notes stay normal (I-27). |
 | `student_archive.internal_content`, `format_version` | text, int (v9 fields) | The complete internal archive (D-29) next to `content` (the standard version, D-34), as normal versioned fields (`Schema::addedFields`), so `catchUp()` handles them; only `change_log.schema` stays in `Schema::v9Columns()`. Both carry the same archive mark (format version and a hash of the content): an older device that changes only `content` breaks the pair, and such an entry is never the basis of a deletion (I-20). |
 
@@ -47,8 +52,16 @@ is confirmed gone (`DataService::linkMayRemain`, D-33). "Entkopplung ausstehend"
   `card.tasks_enabled || linkMayRemain(student)` (I-28; a pending uncoupling counts as
   coupled). Two separate functions with the same value today; callers never use one for the
   other.
-- **Current student state:** the `public_state` of the newest undisputed closing of the
-  student on the card.
+- **The chain** (`Practice::chain`, one analysis for every use): closings in chain order
+  (each after its predecessor; time only within a step, never the random part of an id).
+  Ends are closings no other builds on and no choice or join settled. Ends with the same
+  public state and the same round decision are one closing; the next closing or correction
+  builds on the newest and lists the others in `resolves`. A conflict is: ends that differ,
+  or a circle of predecessors (damaged data) no choice has settled (C1, 17.12.2026). A missing
+  predecessor is not damage: it has not arrived yet.
+- **Current student state:** the `public_state` of the closing that counts: without a conflict
+  the newest end; during a conflict the last clear state (the newest end outside any circle,
+  or the newest closing all ends build on; nothing when none is clear).
 - **Active round** (`Practice::activeRound`): from the closing that counts (the newest
   undisputed one, during a conflict the last undisputed state) back along the predecessors to
   the first closing with `new_round = 1`. A correction or a choice is no round of its own, so
@@ -67,14 +80,30 @@ is confirmed gone (`DataService::linkMayRemain`, D-33). "Entkopplung ausstehend"
    it is a correction: a new closing of kind 1, `new_round = 0`, the original stays (I-17).
 5. Only the card of the lesson moves on; other cards stay untouched (I-23).
 
-**Conflicts:** two devices close the same lesson offline. Both closings stay. The ends of the
-chain (`Practice::heads`: closings no other builds on and no choice settled) with different
-content are a conflict (`Practice::conflicts`); equal content counts as one. While it is open,
-`currentState()` is the last undisputed state (the newest closing every end builds on). The
-teacher's choice (`Practice::choose`) is a closing of kind 3 with the chosen state, no round,
-and `resolves` listing the other ends; nothing is deleted. New closings build on the newest
-end. Predecessor walks are guarded against circles; a chain without an end falls back to the
-newest closing.
+**Conflicts:** two devices close the same lesson offline. Both closings stay; equal ones count
+as one (see the chain above). Different ends, or an unsettled circle, are a conflict
+(`Practice::conflicts`); the student sees the last clear state. The teacher's choice
+(`Practice::choose`) is a closing of kind 3 with the chosen state, no round, and `resolves`
+listing the other closings of the conflict; nothing is deleted. A closing or correction made
+during an open conflict builds on the newest end; the conflict stays until the teacher
+chooses. Predecessor walks are guarded against circles.
+
+**Corrections (A1, 17.12.2026, D-13):** what was given keeps its order and state (a state
+decided since waits for the next closing, I-24) and gets its current text; a task or point
+withdrawn (made private or removed) goes. New things enter a correction only when the teacher
+marks them as really given in that lesson (`correct(..., additions)`): a forgotten point or a
+whole forgotten task of this student on this card. A new idea is never a correction (I-17); it
+stays a draft until the next closing.
+
+**Finished stays finished (B1, 17.12.2026, D-02):** a finished task can be set back only while
+no closing has shown it finished (public or internal state); after that a new main task is
+needed.
+
+**Joining two cards** (`linkLessons`, and `moveStudent` into a lesson with its own card): the
+tasks and open lessons of the second card move over, its `merged_into` is set, and per student
+with closings there a closing of kind 4 (joined) builds on the chain of the remaining card,
+holds both states as given (no round) and settles the other chain in `resolves`, so two chains
+never become a lasting conflict. An open conflict on either side stays for the teacher.
 
 ## Decided by the teacher
 
