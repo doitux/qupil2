@@ -227,6 +227,39 @@ private slots:
         QVERIFY(!again.isEmpty() && again != mozart);
     }
 
+    void teacherOrderCountsAndStaysInTheHistory()
+    {
+        // I-14, §7.2: the teacher's order of tasks and points is the student's order and stays
+        // reconstructible for every closing
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString a = m_practice->addTask(card, mia, u"A"_s);
+        const QString b = m_practice->addTask(card, mia, u"B"_s);
+        const QString p1 = m_practice->addPoint(a, u"eins"_s);
+        const QString p2 = m_practice->addPoint(a, u"zwei"_s);
+        const QString first = hold(card, u"2026-11-03"_s).value(0);
+        QVERIFY(m_practice->moveTask(b, -1));    // B before A
+        QVERIFY(m_practice->movePoint(p2, -1));  // "zwei" before "eins"
+        const QString second = hold(card, u"2026-11-10"_s).value(0);
+        const auto order = [this](const QString &closingId) {
+            QStringList ids;
+            for (const QVariant &v : tasksOf(m_practice->closing(closingId).value(u"public_state"_s).toMap()))
+                ids << v.toMap().value(u"id"_s).toString();
+            return ids;
+        };
+        const auto pointOrder = [this, a](const QString &closingId) {
+            QStringList ids;
+            for (const QVariant &v : pointsOf(find(tasksOf(m_practice->closing(closingId).value(u"public_state"_s).toMap()), a)))
+                ids << v.toMap().value(u"id"_s).toString();
+            return ids;
+        };
+        QCOMPARE(order(first), (QStringList { a, b }));
+        QCOMPARE(order(second), (QStringList { b, a }));
+        QCOMPARE(pointOrder(first), (QStringList { p1, p2 }));
+        QCOMPARE(pointOrder(second), (QStringList { p2, p1 }));
+        QVERIFY(!m_practice->moveTask(b, -1));   // already first
+    }
+
     void closingAgainMakesNothing()
     {
         // I-09: closing the same lesson again makes no second round
