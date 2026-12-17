@@ -3,7 +3,7 @@
 **Datum:** 17.12.2026  
 **Branch:** `feature/phase-2-datenmodell` (Entwurfs-PR #28), Basis `main` nach Phase 1 (#25) und #26/#27  
 **Status:** Prüfstelle 1, Runde 1 erledigt (SubQ Savant, DeepSeek, ChatGPT am Stand `53cc21e`); Befunde behoben, §10. Noch nicht nach `main`.  
-**Für den unabhängigen Reviewer der Mini-Runde:** nur §11 und die dort genannten Commits prüfen. Gemergt wird erst nach einer Runde ohne Freigabeblocker (Leitlinien §4.7, Punkt 5).
+**Für den unabhängigen Reviewer der nächsten Runde:** nur §12 und die dort genannten Commits prüfen. Gemergt wird erst nach einer Runde ohne Freigabeblocker (Leitlinien §4.7, Punkt 5).
 
 ## 1. Ergebnis
 
@@ -186,3 +186,20 @@ Geprüft von ChatGPT und SubQ Savant. Jeder Befund im Code nachgeprüft; alle Bl
 Gegenproben: feste ID ohne Inhalt, Zusammenlegen mit leerer Kette wie vorher, gleiche Enden nicht mitgenommen, alle Link-Prüfungen entfernt – jeweils wird der passende Test rot. Zwei Schutzschichten sind doppelt und darum einzeln nicht rot zu bekommen: die Bedingung `new_round = 1` (ein Abschluss ohne Runde ist nie selbst eine Runde, die Prüfung „in dieser Runde gegeben" fängt ihn auch) und `isSymLink` (die Pfadauflösung fängt ihn auch).
 
 Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 59 Fälle.
+
+## 12. Mini-Runde (Stand `8570559`): Befunde und Behebung
+
+Geprüft von ChatGPT; alle übrigen §11-Befunde bestätigt. Zwei Blocker, beide im Code nachgeprüft, beide stimmen.
+
+| Befund | Behebung | Test |
+|---|---|---|
+| B1 im offenen Konflikt: Aufgabe vor der Auswahl wieder zu öffnen, obwohl eine Fassung sie abgeschlossen zeigt | Solange ein Konflikt offen ist, zählt jede seiner Fassungen; nach Auswahl der aktiven Fassung erlaubt, nach Auswahl der abgeschlossenen gesperrt | `finishedInAnOpenConflictLocksUntilTheChoice` (rot in `4b8281f`) |
+| Pfadschutz: Ordner `testmode` als Link auf einen anderen Ordner namens `testmode` | Ein Testmodus-Ordner, der selbst ein Link ist, wird abgelehnt, egal wie sein Ziel heißt | `testModeRefusesALinkToRealData` (Fall `linked3`, rot) |
+
+Warum die Selbstprüfung das nicht verhindert hat: Bei den kleinen Reparaturen der Fix-Runde wurde nur das gemeldete Beispiel abgesichert, nicht die Varianten (Zeitpunkt „Konflikt noch offen"; Gegner-Sicht „gleicher Name am Ziel").
+
+Gegenprobe: ohne die Prüfung auf einen verlinkten Ordner wird der neue Fall rot; ohne die Konflikt-Fassungen war der B1-Test rot (roter Lauf).
+
+**Seltener Absturz im Handyformat (Qt 6.4):** im Oberflächenfall „practice-tasks" etwa 1 von 6 Läufen. Unter dem Debugger: Absturz in Qts eigenem Zeichencode für Formen (`QQuickShape::updatePaintNode` → `QPainterPath::operator=` im Software-Renderer), ausgelöst beim Neuzeichnen der Symbole (`Icon.qml`) auf der Aufgabenkarte; kein Bild unseres Codes im Absturz-Stapel. Mit Qt 6.8.3 (CI, Linux, Windows, macOS, beide Größen) in über 20 Läufen nie aufgetreten. Einordnung: Qt-6.4-Fehler, kein Befund an Qupil; beobachten, falls er je mit 6.8.3 auftritt.
+
+Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 60 Fälle.
