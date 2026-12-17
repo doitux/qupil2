@@ -175,6 +175,8 @@ private:
         QStringList alsoSettles;    // other ends with the same content the next closing settles
     };
     Chain chain(const QString &studentId, const QString &cardId) const;
+    bool cardHasContent(const QString &cardId) const;
+    bool mergeCards(const QString &into, const QString &from);
     QVariantList closingRows(const QString &studentId, const QString &cardId) const;
     static QVariantList heads(const QVariantList &rows);
     static QVariantMap lastUndisputed(const QVariantList &rows, const QVariantList &ends, const QSet<QString> &exclude);
