@@ -43,8 +43,8 @@ Jeder Daten-Pfad hat seinen Test in einem eigenen Commit **vor** dem Code; der r
 | `fac4048` | Code | Archivfelder als Felder, jede v9-Spalte exakt geprüft | – |
 | `73c11cd` | Test | A-Fälle des Machbarkeitstests am echten Schema | (Nachweis nach dem Code, siehe §6) |
 | `bc902c1` | Test | Reihenfolge der Lehrkraft (I-14) bleibt je Abschluss erhalten | nach dem Code geschrieben, sofort grün; Gegenprobe: Sortierung nach `position` entfernt → rot |
-| (Test-Commit) | **Test** | Runden einer nicht gewählten Fassung zählen nie als aktive Runde (Roadmap §5.2) | 2 rot, 28 grün |
-| (Code-Commit) | Code | `activeRound()` | – |
+| `3ae5a9b` | **Test** | Runden einer nicht gewählten Fassung zählen nie als aktive Runde (Roadmap §5.2) | 2 rot, 28 grün |
+| `2323221` | Code | `activeRound()` | – |
 
 ## 4. Akzeptanzfälle (Gesamtkonzept §7) → Tests
 
