@@ -431,6 +431,75 @@ private slots:
         Q_UNUSED(here)
     }
 
+    void closingsAtTheSameInstantKeepTheirOrder()
+    {
+        // Closings within one millisecond (a fast device, a coarse clock): the order comes from
+        // the chain, never from the ids. The ids here run backwards on purpose.
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString same = at(u"2026-11-03"_s).toUTC().toString(Qt::ISODateWithMs);
+        const QVariantMap state = { { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, t }, { u"title"_s, u"Menuett"_s } } } } };
+        QStringList chain;
+        QString previous;
+        for (int i = 0; i < 6; ++i) {
+            const QString id = u"0190f000-0000-7000-8000-00000000000%1"_s.arg(9 - i);
+            QCOMPARE(m_store->create(u"lesson_close"_s,
+                                     { { u"id"_s, id }, { u"entry_id"_s, m_practice->addLesson(card, u"2026-11-0%1"_s.arg(i + 1)) },
+                                       { u"card_id"_s, card }, { u"student_id"_s, mia }, { u"predecessor"_s, previous },
+                                       { u"kind"_s, 0 }, { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(state).toJson()) },
+                                       { u"internal_state"_s, u"{}"_s }, { u"new_round"_s, 1 }, { u"closed_at"_s, same } }),
+                     id);
+            chain << id;
+            previous = id;
+        }
+        QStringList order;
+        for (const QVariant &v : m_practice->closings(mia, card))
+            order << v.toMap().value(u"id"_s).toString();
+        QCOMPARE(order, chain);
+        QCOMPARE(m_practice->activeRound(mia, card), chain.last());
+        for (const QString &round : chain)
+            QVERIFY(m_practice->recordFeedback(t, mia, round, 1, 1, false, 1000));
+        QStringList rounds;
+        for (const QVariant &v : m_practice->feedback(t, mia))
+            rounds << v.toMap().value(u"round"_s).toString();
+        QCOMPARE(rounds, chain);
+        // The next closing builds on the newest of the chain
+        QCOMPARE(m_practice->closing(hold(card, u"2026-11-10"_s).value(0)).value(u"predecessor"_s).toString(), chain.last());
+    }
+
+    void lastUndisputedIsTheNewestOfTheChain()
+    {
+        // A conflict on a chain closed within one millisecond: the student sees the newest
+        // common state, not an older one of the same instant
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Etüde"_s);
+        const QString same = at(u"2026-11-03"_s).toUTC().toString(Qt::ISODateWithMs);
+        const auto stateWith = [t](const QString &title) {
+            return QString::fromUtf8(QJsonDocument::fromVariant(QVariantMap {
+                { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, t }, { u"title"_s, title } } } } }).toJson());
+        };
+        const QString older = u"0190f000-0000-7000-8000-000000000009"_s;   // ids backwards on purpose
+        const QString newer = u"0190f000-0000-7000-8000-000000000001"_s;
+        QString previous;
+        int i = 0;
+        for (const QString &id : { older, newer, u"0190f000-0000-7000-8000-00000000000a"_s, u"0190f000-0000-7000-8000-00000000000b"_s }) {
+            const bool branch = i >= 2;
+            QVERIFY(!m_store->create(u"lesson_close"_s,
+                                     { { u"id"_s, id }, { u"entry_id"_s, m_practice->addLesson(card, u"2026-11-0%1"_s.arg(i + 1)) },
+                                       { u"card_id"_s, card }, { u"student_id"_s, mia }, { u"predecessor"_s, branch ? newer : previous },
+                                       { u"kind"_s, 0 }, { u"public_state"_s, stateWith(u"Fassung %1"_s.arg(i)) },
+                                       { u"internal_state"_s, u"{}"_s }, { u"new_round"_s, 1 }, { u"closed_at"_s, same } })
+                         .isEmpty());
+            previous = id;
+            ++i;
+        }
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+        QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(newer).value(u"public_state"_s).toMap());
+        QCOMPARE(m_practice->activeRound(mia, card), newer);
+    }
+
     void equalClosingsAreNoConflict()
     {
         // The same content from two devices: no conflict, one counts as replaced
