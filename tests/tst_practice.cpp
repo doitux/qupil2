@@ -260,6 +260,31 @@ private slots:
         QVERIFY(!m_practice->moveTask(b, -1));   // already first
     }
 
+    void closingsCannotBeChangedOrDeleted()
+    {
+        // Roadmap §5.2: a closing is never changed after it was made – not through the general
+        // store, not by deleting it, not by creating it again, not by a change from another device
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString closed = hold(card, u"2026-11-03"_s).value(0);
+        const QVariantMap before = m_store->get(u"lesson_close"_s, closed);
+        QVERIFY(!before.isEmpty());
+
+        QVERIFY(!m_store->update(u"lesson_close"_s, closed, { { u"public_state"_s, u"{}"_s } }));
+        QVERIFY(!m_store->remove(u"lesson_close"_s, closed));
+        QVERIFY(m_store->create(u"lesson_close"_s, { { u"id"_s, closed }, { u"card_id"_s, card }, { u"student_id"_s, mia },
+                                                     { u"public_state"_s, u"{}"_s } })
+                    .isEmpty());
+        const Change remote { u"device-other"_s, 1, m_db->clock().now() + 100000, u"lesson_close"_s, closed,
+                              { { u"public_state"_s, u"{}"_s }, { u"deleted"_s, 1 } } };
+        QVERIFY(m_store->applyRemote({ remote }) >= 0);
+        QCOMPARE(m_store->get(u"lesson_close"_s, closed), before);
+        QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(closed).value(u"public_state"_s).toMap());
+        // The change is still kept for relaying to other devices
+        QCOMPARE(m_store->changesOf(u"device-other"_s, 0).size(), 1);
+    }
+
     void closingAgainMakesNothing()
     {
         // I-09: closing the same lesson again makes no second round
