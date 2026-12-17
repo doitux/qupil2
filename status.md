@@ -108,8 +108,8 @@ Für iOS relevante Dateien:
 - tools/dev/qt64build.sh
 - tools/i18n/catalog.py
 
-Schüler-App (Qupil Üben): **Build 61 gestartet**
-- Build 61 (Commit c7950d4): in_progress, Upload: -, Testtext: -
+Schüler-App (Qupil Üben): **Build 61 hochgeladen**
+- Build 61 (Commit c7950d4): failure, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/49953395915
 - Seit Build 50 (Commit 8ea0845)
 - Für die Schüler-App relevante Dateien:

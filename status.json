@@ -300,7 +300,7 @@
     "upload": "success",
     "whats_new": "success"
   },
-  "written": "2026-12-17T02:57:06+01:00",
+  "written": "2026-12-17T03:05:16+01:00",
   "headline": "Build 64 hochgeladen",
   "student": {
     "since": "8ea0845df218f43cd26712c70d9a1fd1c8f8553a",
@@ -309,17 +309,20 @@
       "src/shared/NextcloudShares.cpp",
       "src/shared/NextcloudShares.h"
     ],
-    "result": "started",
+    "result": "uploaded",
     "build": {
       "number": 61,
       "run_id": 49953395915,
       "sha": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
       "url": "https://github.com/doitux/qupil2/actions/runs/49953395915",
       "created": "2026-12-17T01:45:30Z",
-      "status": "in_progress",
-      "conclusion": null,
-      "attempt": 1
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "rerun": false,
+      "upload": "success",
+      "whats_new": "success"
     },
-    "headline": "Build 61 gestartet"
+    "headline": "Build 61 hochgeladen"
   }
 }
