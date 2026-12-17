@@ -1,0 +1,129 @@
+// SPDX-FileCopyrightText: 2006-2026 Felix Hammer
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+
+#pragma once
+
+#include <QDateTime>
+#include <QObject>
+#include <QVariantList>
+#include <QVariantMap>
+
+class DataService;
+
+/*!
+    The task model of schema 9 (docs/tasks-model.md): lesson cards, main tasks with points,
+    concrete lessons and their immutable closings, the student's feedback per round.
+
+    Only on the guarded test-mode path (schema 9); on a productive database (schema 8) every
+    call does nothing and returns an empty or false result. The domain rules are D-01 … D-36
+    and I-01 … I-29 of the German concept; the acceptance cases are tests/tst_practice.cpp.
+*/
+class Practice : public QObject
+{
+    Q_OBJECT
+public:
+    enum State { Planned = 0, Active = 1, Paused = 2, Finished = 3 };
+    Q_ENUM(State)
+    enum Kind { Practise = 0, ToDo = 1 };
+    Q_ENUM(Kind)
+    enum CloseKind { Closing = 0, Correction = 1, Takeover = 2, Choice = 3 };
+    Q_ENUM(CloseKind)
+
+    explicit Practice(DataService *data, QObject *parent = nullptr);
+
+    //! True on a schema-9 database (test mode)
+    bool available() const;
+
+    // ------------------------------------------------------------ cards (D-30, D-36)
+    /*!
+        The card of a lesson (membership); made on first use with an id every device
+        computes the same (UUIDv5): from the membership's shared_key (linked weekdays),
+        for a group lesson from the lesson, otherwise from the membership.
+    */
+    QString ensureCard(const QString &membershipId);
+    //! The card of a lesson, empty if it has none yet
+    QString cardOf(const QString &membershipId) const;
+    /*!
+        Links a second single lesson of the same student to the card of \a membershipId
+        (D-07): the tasks of its card move over without copies. False for lessons of other
+        students, groups, or cards with different "Aufgaben verwenden" (O-14).
+    */
+    bool linkLessons(const QString &membershipId, const QString &otherMembershipId);
+    /*!
+        A student moved from one single lesson into another (decision 17.12.2026, variant A):
+        the new lesson takes the card along, with its tasks and history. False for groups.
+    */
+    bool moveStudent(const QString &oldMembershipId, const QString &newMembershipId);
+    bool setTasksEnabled(const QString &cardId, bool on);
+    bool tasksEnabled(const QString &cardId) const;
+    //! Task availability: card on or the student coupled (also a pending uncoupling) (I-28)
+    bool tasksAvailable(const QString &studentId, const QString &cardId) const;
+    //! Task management: the same value today, a separate question (I-28, I-29)
+    bool taskManagementActive(const QString &studentId, const QString &cardId) const;
+
+    // ------------------------------------------------------------ tasks and points (D-02 … D-05)
+    QString addTask(const QString &cardId, const QString &studentId, const QString &title, int kind = Practise,
+                    int state = Active, bool isPrivate = false);
+    //! A task for all current members of the card's group: one copy each, one group_key; returns it
+    QString addGroupTask(const QString &cardId, const QString &title, int kind = Practise, int state = Active);
+    //! The copy of a group task for one student
+    QString groupCopy(const QString &groupKey, const QString &studentId) const;
+    bool setTaskTitle(const QString &taskId, const QString &title);
+    //! A deliberate state change; a pause may have an end day (no automatic resume, D-31)
+    bool setTaskState(const QString &taskId, int state, const QString &pausedUntil = {});
+    /*!
+        Makes a task private, or public again (I-06): making it public publishes only the
+        points listed in \a publicPointIds; every other point stays private.
+    */
+    bool setTaskPrivate(const QString &taskId, bool isPrivate, const QStringList &publicPointIds = {});
+    bool moveTask(const QString &taskId, int delta);
+    bool removeTask(const QString &taskId);
+    QString addPoint(const QString &taskId, const QString &text, bool isPrivate = false);
+    bool setPointText(const QString &pointId, const QString &text);
+    bool setPointPrivate(const QString &pointId, bool isPrivate);
+    bool tickPoint(const QString &pointId, const QString &date);
+    bool untickPoint(const QString &pointId);
+    bool movePoint(const QString &pointId, int delta);
+    bool removePoint(const QString &pointId);
+    //! The tasks of a student on a card in the teacher's order, each with "points"
+    QVariantList tasks(const QString &cardId, const QString &studentId) const;
+    QVariantMap task(const QString &taskId) const;
+    QVariantMap point(const QString &pointId) const;
+
+    // ------------------------------------------------------------ lessons and closings (D-06, D-10, D-11)
+    //! A concrete lesson on a card; prepared until it is held or cancelled
+    QString addLesson(const QString &cardId, const QString &date, const QString &preparation = {},
+                      const QStringList &dran = {});
+    bool moveLesson(const QString &entryId, const QString &date);
+    bool cancelLesson(const QString &entryId);
+    QVariantMap lesson(const QString &entryId) const;
+    /*!
+        Closes a held lesson (I-24): deliberate state changes are already applied; per
+        student of the card, with active task management the active, student-visible tasks
+        get a new round and draft points are published; with resting task management only
+        the lesson is recorded. Returns the ids of the closings made; empty when nothing is
+        new (closing again, I-09) or the lesson was cancelled.
+    */
+    QStringList closeLesson(const QString &entryId, const QDateTime &at);
+    /*!
+        A correction after a closing (I-17): a closing of kind Correction with the current
+        state, no new round, the original kept. Empty when nothing changed.
+    */
+    QString correct(const QString &studentId, const QString &cardId, const QDateTime &at);
+    //! The student's current state on the card: the public state of the newest closing
+    QVariantMap currentState(const QString &studentId, const QString &cardId) const;
+    //! A closing: kind, predecessor, new_round, closed_at, public_state, internal_state (parsed)
+    QVariantMap closing(const QString &closingId) const;
+    //! The closings of a student on a card, oldest first
+    QVariantList closings(const QString &studentId, const QString &cardId) const;
+
+    // ------------------------------------------------------------ feedback (I-12)
+    //! The student's answer for one task in one round (the round is the closing's id)
+    bool recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
+                        int works, bool done, qint64 at);
+    //! The answers of a student for a task, one per round, oldest round first
+    QVariantList feedback(const QString &taskId, const QString &studentId) const;
+
+private:
+    DataService *m_data;
+};

@@ -449,6 +449,7 @@ qt_add_qml_module(qupil
         src/app/DataService.cpp
         src/app/DataServiceTasks.cpp
         src/app/DataServicePractice.cpp
+        src/app/Practice.h src/app/Practice.cpp
         src/app/BookletService.h
         src/app/BookletService.cpp
         src/shared/Booklet.h
@@ -650,6 +651,16 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     target_link_libraries(tst_tasks PRIVATE qupilcore Qt6::Gui Qt6::Network Qt6::Qml Qt6::Test)
     set_target_properties(tst_tasks PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME tasks COMMAND tst_tasks)
+
+    # The task model of schema 9: the acceptance cases of the concept (docs/tasks-model.md)
+    qt_add_executable(tst_practice tests/tst_practice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
+        src/app/TextFormatting.h src/app/TextFormatting.cpp)
+    target_include_directories(tst_practice PRIVATE src/app src/core)
+    target_link_libraries(tst_practice PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+    set_target_properties(tst_practice PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME practice COMMAND tst_practice)
 
     # Archiving a student: stored, read back, earlier content kept (D-29, I-20, S1)
     qt_add_executable(tst_archive tests/tst_archive.cpp tests/LegacyFixture.h src/app/DocumentService.h src/app/DocumentService.cpp
