@@ -569,29 +569,10 @@ QVariantList Practice::heads(const QVariantList &rows)
     return out;
 }
 
-bool Practice::disputed(const QVariantList &ends)
+QVariantMap Practice::lastUndisputed(const QVariantList &rows, const QVariantList &ends, const QSet<QString> &exclude)
 {
-    // More than one end with different content (equal content: one counts as replaced)
-    QSet<QString> contents;
-    for (const QVariant &v : ends)
-        contents.insert(toJson(fromJson(v.toMap().value(u"public_state"_s).toString())));
-    return contents.size() > 1;
-}
-
-QVariantMap Practice::newestClosing(const QString &studentId, const QString &cardId) const
-{
-    // The newest end of the chain; a chain without an end (a circle from conflicting old
-    // devices) falls back to the newest closing
-    const QVariantList rows = closingRows(studentId, cardId);
-    const QVariantList ends = heads(rows);
-    if (!ends.isEmpty())
-        return ends.first().toMap();
-    return rows.isEmpty() ? QVariantMap() : rows.first().toMap();
-}
-
-QVariantMap Practice::lastUndisputed(const QVariantList &rows, const QVariantList &ends)
-{
-    // The newest closing every end builds on (walking the predecessors, guarded against circles)
+    // The newest closing every end builds on (walking the predecessors, guarded against circles);
+    // closings of a circle never count as clear
     QHash<QString, QVariantMap> byId;
     for (const QVariant &v : rows)
         byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
@@ -607,10 +588,95 @@ QVariantMap Practice::lastUndisputed(const QVariantList &rows, const QVariantLis
         common = firstEnd ? ancestors : common.intersect(ancestors);
         firstEnd = false;
     }
-    for (const QVariant &v : rows)   // newest first
-        if (common.contains(v.toMap().value(u"id"_s).toString()))
+    for (const QVariant &v : rows) {   // newest first
+        const QString id = v.toMap().value(u"id"_s).toString();
+        if (common.contains(id) && !exclude.contains(id))
             return v.toMap();
+    }
     return {};
+}
+
+Practice::Chain Practice::chain(const QString &studentId, const QString &cardId) const
+{
+    Chain out;
+    out.rows = closingRows(studentId, cardId);
+    if (out.rows.isEmpty())
+        return out;
+    QHash<QString, QVariantMap> byId;
+    for (const QVariant &v : std::as_const(out.rows))
+        byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+    const auto walkHits = [&byId](QString id, const QSet<QString> &targets, bool skipSelf) {
+        QSet<QString> seen;
+        if (skipSelf)
+            id = byId.value(id).value(u"predecessor"_s).toString();
+        while (byId.contains(id) && !seen.contains(id)) {
+            if (targets.contains(id))
+                return true;
+            seen.insert(id);
+            id = byId.value(id).value(u"predecessor"_s).toString();
+        }
+        return false;
+    };
+    // Closings in a circle (damaged data) that no choice of the teacher has settled
+    QSet<QString> covered;
+    for (const QVariant &v : std::as_const(out.rows)) {
+        const QVariantMap c = v.toMap();
+        if (c.value(u"kind"_s).toInt() != Choice)
+            continue;
+        covered.insert(c.value(u"predecessor"_s).toString());
+        for (const QVariant &r : fromJson(c.value(u"resolves"_s).toString()).toList())
+            covered.insert(r.toString());
+    }
+    QSet<QString> circle;
+    for (auto it = byId.cbegin(); it != byId.cend(); ++it)
+        if (walkHits(it.key(), { it.key() }, true))
+            circle.insert(it.key());
+    QSet<QString> unclear = circle;
+    unclear.subtract(covered);
+
+    const QVariantList ends = heads(out.rows);
+    QVariantList clearEnds;
+    for (const QVariant &e : ends)
+        if (!walkHits(e.toMap().value(u"id"_s).toString(), unclear, false))
+            clearEnds << e;
+    // The same closing: the same public state and the same round decision
+    const auto key = [](const QVariant &v) {
+        const QVariantMap c = v.toMap();
+        return toJson(fromJson(c.value(u"public_state"_s).toString())) + u'|' + QString::number(c.value(u"new_round"_s).toInt());
+    };
+    const auto distinct = [&key](const QVariantList &list) {
+        QSet<QString> keys;
+        for (const QVariant &v : list)
+            keys.insert(key(v));
+        return keys.size();
+    };
+    out.conflict = distinct(ends) > 1 || !unclear.isEmpty();
+    if (!out.conflict) {
+        out.counts = ends.value(0).toMap();
+        out.continueFrom = out.counts;
+        for (int i = 1; i < ends.size(); ++i)
+            out.alsoSettles << ends.at(i).toMap().value(u"id"_s).toString();
+        return out;
+    }
+    for (const QVariant &v : std::as_const(out.rows)) {
+        const QString id = v.toMap().value(u"id"_s).toString();
+        if (unclear.contains(id) || !findById(ends, id).isEmpty())
+            out.conflictIds << id;
+    }
+    // Until the teacher chooses: the last state that is clear (roadmap §5.2, C1)
+    if (!clearEnds.isEmpty() && distinct(clearEnds) == 1)
+        out.counts = clearEnds.first().toMap();
+    else if (!clearEnds.isEmpty())
+        out.counts = lastUndisputed(out.rows, clearEnds, circle);
+    else {
+        QVariantList all = ends;
+        for (const QString &id : std::as_const(unclear))
+            all << byId.value(id);
+        out.counts = lastUndisputed(out.rows, all, circle);
+    }
+    // The next closing builds on the newest end; the conflict stays until the teacher chooses
+    out.continueFrom = ends.isEmpty() ? out.rows.first().toMap() : ends.first().toMap();
+    return out;
 }
 
 QVariantMap Practice::stateEntry(const QVariantMap &task, const QVariantList &points, bool round)
@@ -672,7 +738,8 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
                           { entryId, student })
                  .isEmpty())
             continue;
-        const QVariantMap previous = newestClosing(student, card);
+        const Chain before = chain(student, card);
+        const QVariantMap previous = before.continueFrom;
         const QVariantMap previousState = fromJson(previous.value(u"public_state"_s).toString()).toMap();
         const bool active = taskManagementActive(student, card);
         const QString id = Qupil::newId();
@@ -711,7 +778,8 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
                                     { u"predecessor"_s, previous.value(u"id"_s).toString() }, { u"kind"_s, int(Closing) },
                                     { u"public_state"_s, toJson(publicState) },
                                     { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internal } }) },
-                                    { u"new_round"_s, active ? 1 : 0 }, { u"closed_at"_s, closedAt } })
+                                    { u"new_round"_s, active ? 1 : 0 }, { u"closed_at"_s, closedAt },
+                                    { u"resolves"_s, before.alsoSettles.isEmpty() ? QString() : toJson(before.alsoSettles) } })
                          .isEmpty();
         made << id;
     }
@@ -729,7 +797,8 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
-    const QVariantMap previous = newestClosing(studentId, card);
+    const Chain before = chain(studentId, card);
+    const QVariantMap previous = before.continueFrom;
     if (previous.isEmpty())
         return {};
     const QVariantMap previousState = fromJson(previous.value(u"public_state"_s).toString()).toMap();
@@ -767,7 +836,8 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
                                { u"student_id"_s, studentId }, { u"predecessor"_s, previous.value(u"id"_s) },
                                { u"kind"_s, int(Correction) }, { u"public_state"_s, toJson(publicState) },
                                { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internalState(card, studentId) } }) },
-                               { u"new_round"_s, 0 }, { u"closed_at"_s, at.toUTC().toString(Qt::ISODateWithMs) } })
+                               { u"new_round"_s, 0 }, { u"closed_at"_s, at.toUTC().toString(Qt::ISODateWithMs) },
+                               { u"resolves"_s, before.alsoSettles.isEmpty() ? QString() : toJson(before.alsoSettles) } })
                    .isEmpty();
     for (const QString &pointId : std::as_const(publish))
         ok = ok && store->update(u"task_point"_s, pointId, { { u"published_in"_s, id } });
@@ -787,11 +857,7 @@ QVariantMap Practice::currentState(const QString &studentId, const QString &card
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
-    const QVariantList rows = closingRows(studentId, card);
-    const QVariantList ends = heads(rows);
-    // An open conflict: the last undisputed state until the teacher chooses (roadmap §5.2)
-    const QVariantMap counts = disputed(ends) ? lastUndisputed(rows, ends) : newestClosing(studentId, card);
-    return fromJson(counts.value(u"public_state"_s).toString()).toMap();
+    return fromJson(chain(studentId, card).counts.value(u"public_state"_s).toString()).toMap();
 }
 
 QString Practice::activeRound(const QString &studentId, const QString &cardId) const
@@ -799,13 +865,12 @@ QString Practice::activeRound(const QString &studentId, const QString &cardId) c
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
-    const QVariantList rows = closingRows(studentId, card);
-    const QVariantList ends = heads(rows);
-    QVariantMap at = disputed(ends) ? lastUndisputed(rows, ends) : newestClosing(studentId, card);
+    const Chain c = chain(studentId, card);
     QHash<QString, QVariantMap> byId;
-    for (const QVariant &v : rows)
+    for (const QVariant &v : c.rows)
         byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
     // Back along the predecessors to the newest round (guarded against circles)
+    QVariantMap at = c.counts;
     QSet<QString> seen;
     while (!at.isEmpty()) {
         const QString id = at.value(u"id"_s).toString();
@@ -824,13 +889,10 @@ QVariantList Practice::conflicts(const QString &studentId, const QString &cardId
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
-    const QVariantList ends = heads(closingRows(studentId, card));
-    if (!disputed(ends))
+    const Chain c = chain(studentId, card);
+    if (!c.conflict)
         return {};
-    QStringList ids;
-    for (const QVariant &v : ends)
-        ids << v.toMap().value(u"id"_s).toString();
-    return { QVariantMap { { u"closings"_s, ids } } };
+    return { QVariantMap { { u"closings"_s, c.conflictIds } } };
 }
 
 QString Practice::choose(const QString &studentId, const QString &cardId, const QString &closingId, const QDateTime &at)
@@ -838,20 +900,12 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
-    const QVariantList ends = heads(closingRows(studentId, card));
-    if (!disputed(ends))
-        return {};
-    QVariantMap chosen;
-    QStringList others;
-    for (const QVariant &v : ends) {
-        const QVariantMap c = v.toMap();
-        if (c.value(u"id"_s).toString() == closingId)
-            chosen = c;
-        else
-            others << c.value(u"id"_s).toString();
-    }
-    if (chosen.isEmpty())
+    const Chain c = chain(studentId, card);
+    if (!c.conflict || !c.conflictIds.contains(closingId))
         return {};   // only a closing of the conflict
+    const QVariantMap chosen = findById(c.rows, closingId);
+    QStringList others = c.conflictIds;
+    others.removeAll(closingId);
     // The chosen state continues; the others stay, settled; no round (roadmap §5.2)
     return m_data->m_store->create(u"lesson_close"_s,
                                    { { u"entry_id"_s, chosen.value(u"entry_id"_s) }, { u"card_id"_s, card },

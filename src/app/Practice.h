@@ -151,11 +151,20 @@ private:
     bool moveRecord(const QString &table, const QString &id, const QString &scope, const QVariantList &binds, int delta);
     static QVariantMap pointRecord(const QVariantMap &row);
     QVariantMap taskRecord(const QVariantMap &row) const;
-    QVariantMap newestClosing(const QString &studentId, const QString &cardId) const;
+    //! What the chain of closings of a student on a card says (one analysis for every use)
+    struct Chain
+    {
+        QVariantList rows;          // newest first, in chain order
+        bool conflict = false;      // different ends, or a circle no choice has settled (C1)
+        QStringList conflictIds;    // the closings the teacher chooses from
+        QVariantMap counts;         // the closing whose state counts now (empty: none is clear)
+        QVariantMap continueFrom;   // the predecessor of the next closing or correction
+        QStringList alsoSettles;    // other ends with the same content the next closing settles
+    };
+    Chain chain(const QString &studentId, const QString &cardId) const;
     QVariantList closingRows(const QString &studentId, const QString &cardId) const;
     static QVariantList heads(const QVariantList &rows);
-    static bool disputed(const QVariantList &ends);
-    static QVariantMap lastUndisputed(const QVariantList &rows, const QVariantList &ends);
+    static QVariantMap lastUndisputed(const QVariantList &rows, const QVariantList &ends, const QSet<QString> &exclude);
     static QVariantMap stateEntry(const QVariantMap &task, const QVariantList &points, bool round);
     static QVariantMap internalEntry(const QVariantMap &task);
     QVariantList internalState(const QString &cardId, const QString &studentId) const;
