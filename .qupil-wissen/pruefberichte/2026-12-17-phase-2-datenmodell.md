@@ -46,8 +46,8 @@ Jeder Daten-Pfad hat seinen Test in einem eigenen Commit **vor** dem Code; der r
 | `3ae5a9b` | **Test** | Runden einer nicht gewählten Fassung zählen nie als aktive Runde (Roadmap §5.2) | 2 rot, 28 grün |
 | `2323221` | Code | `activeRound()` | – |
 | `e21e4c7` | CI | „Show failed unit tests“ zeigt jeden fehlgeschlagenen Unit-Test (vorher feste Liste von drei) | – |
-| `TESTCOMMIT` | **Test** | Abschlüsse in derselben Millisekunde behalten die Kettenreihenfolge | 2 rot, 30 grün |
-| (Code-Commit) | Code | Kettenreihenfolge statt Zeitstempel | – |
+| `5522b41` | **Test** | Abschlüsse in derselben Millisekunde behalten die Kettenreihenfolge | 2 rot, 30 grün |
+| `dc746e0` | Code | Kettenreihenfolge statt Zeitstempel | – |
 
 ## 4. Akzeptanzfälle (Gesamtkonzept §7) → Tests
 
