@@ -6,6 +6,7 @@
 // Invented data only.
 
 #include <QJsonDocument>
+#include <algorithm>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
@@ -368,6 +369,113 @@ private slots:
         m_practice->conflicts(mia, card);   // returns
         m_practice->currentState(mia, card);
         QCOMPARE(m_practice->closings(mia, card).size(), 3);
+    }
+
+    // ------------------------------------------------------------ old and new devices
+    // (the A cases of the feasibility test, experiment/additive-tasks-feasibility, on the
+    // real schema 9)
+
+    void oldDeviceRelaysAndCatchesUpNewRecords()
+    {
+        // A1: a schema-8 device holds a task record it does not know, passes it on, and
+        // applies it after the update
+        const QString path = m_dir.filePath(u"old-device-a1.db"_s);
+        const QString task = u"0190a0b0-1111-7000-8000-000000000001"_s;
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            const Change change { u"device-new"_s, 1, db.clock().now() + 1000, u"practice_task"_s, task,
+                                  { { u"card_id"_s, u"card"_s }, { u"student_id"_s, u"s1"_s }, { u"title"_s, u"Tonleiter"_s },
+                                    { u"state"_s, 1 }, { u"deleted"_s, 0 } } };
+            QCOMPARE(store.applyRemote({ change }), 0);   // held, not applied
+            store.recountHeldBack();
+            QCOMPARE(store.heldBack(), 1);
+            const QList<Change> relayed = store.changesSince({});
+            QVERIFY(std::any_of(relayed.cbegin(), relayed.cend(), [&](const Change &c) { return c.rowId == task; }));
+        }
+        Database db;
+        QVERIFY(DatabaseTestAccess::openTestMode(db, path, nullptr));   // the update
+        Store store(&db);
+        QCOMPARE(store.catchUp(), 1);
+        QCOMPARE(store.get(u"practice_task"_s, task).value(u"title"_s).toString(), u"Tonleiter"_s);
+        QCOMPARE(store.catchUp(), 0);   // once
+    }
+
+    void oldDeviceAppliesKnownFieldsAndCatchesUpNewOnes()
+    {
+        // A2: a change with a field of schema 9 on a known record: the known field is applied at
+        // once, the new one after the update
+        const QString path = m_dir.filePath(u"old-device-a2.db"_s);
+        QString membership;
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            membership = store.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, u"s"_s } });
+            const Change change { u"device-new"_s, 1, db.clock().now() + 1000, u"membership"_s, membership,
+                                  { { u"end_date"_s, u"2026-12-31"_s }, { u"card_id"_s, u"card-1"_s } } };
+            QCOMPARE(store.applyRemote({ change }), 1);
+            QCOMPARE(store.get(u"membership"_s, membership).value(u"end_date"_s).toString(), u"2026-12-31"_s);
+            QVERIFY(!store.get(u"membership"_s, membership).contains(u"card_id"_s));
+        }
+        Database db;
+        QVERIFY(DatabaseTestAccess::openTestMode(db, path, nullptr));
+        Store store(&db);
+        QCOMPARE(store.catchUp(), 1);
+        QCOMPARE(store.get(u"membership"_s, membership).value(u"card_id"_s).toString(), u"card-1"_s);
+    }
+
+    void archiveFieldsCatchUpLikeAnyField()
+    {
+        // A3, red in the feasibility test (the archive fields stayed outside the normal
+        // catch-up): as versioned fields they now catch up after the update
+        const QString path = m_dir.filePath(u"old-device-a3.db"_s);
+        const QString archive = u"0190a0b0-2222-7000-8000-000000000001"_s;
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            Store store(&db);
+            QVERIFY(!store.create(u"student_archive"_s, { { u"id"_s, archive }, { u"surname"_s, u"Alt"_s } }).isEmpty());
+            const Change change { u"device-new"_s, 1, db.clock().now() + 1000, u"student_archive"_s, archive,
+                                  { { u"internal_content"_s, u"<p>intern</p>"_s }, { u"format_version"_s, 2 } } };
+            QCOMPARE(store.applyRemote({ change }), 0);
+        }
+        Database db;
+        QVERIFY(DatabaseTestAccess::openTestMode(db, path, nullptr));
+        Store store(&db);
+        QVERIFY(store.catchUp() >= 1);
+        QCOMPARE(store.get(u"student_archive"_s, archive).value(u"internal_content"_s).toString(), u"<p>intern</p>"_s);
+        QCOMPARE(store.get(u"student_archive"_s, archive).value(u"format_version"_s).toInt(), 2);
+    }
+
+    void receptionOrderDoesNotMatter()
+    {
+        // A4: the changes of a card, its tasks, points and a closing arrive newest first on one
+        // device and oldest first on another: both end up the same
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Gigue"_s);
+        m_practice->addPoint(t, u"Takt 1–4"_s);
+        m_practice->tickPoint(m_practice->addPoint(t, u"Takt 5–8"_s), u"2026-11-10"_s);
+        hold(card, u"2026-11-10"_s);
+        const QList<Change> changes = m_store->changesSince({});
+        QVERIFY(changes.size() >= 6);
+        QList<Change> reversed = changes;
+        std::reverse(reversed.begin(), reversed.end());
+        Database b, c;
+        QVERIFY(DatabaseTestAccess::openTestMode(b, m_dir.filePath(u"order-b.db"_s), nullptr));
+        QVERIFY(DatabaseTestAccess::openTestMode(c, m_dir.filePath(u"order-c.db"_s), nullptr));
+        Store sb(&b), sc(&c);
+        QVERIFY(sb.applyRemote(reversed) >= 0);
+        QVERIFY(sc.applyRemote(changes) >= 0);
+        for (const QString &table : { u"lesson_card"_s, u"practice_task"_s, u"task_point"_s, u"lesson_entry"_s, u"lesson_close"_s,
+                                      u"membership"_s }) {
+            QCOMPARE(sb.select(table).size(), sc.select(table).size());
+            QCOMPARE(sb.select(table, {}, {}, u"id"_s), sc.select(table, {}, {}, u"id"_s));
+            QCOMPARE(sb.select(table).size(), m_store->select(table).size());
+        }
+        QCOMPARE(sb.versionVector(), sc.versionVector());
     }
 
     void pauseAndResume()
