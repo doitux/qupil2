@@ -221,6 +221,24 @@ private slots:
         QDir().mkpath(m_dir.filePath(u"linked2"_s));
         QVERIFY(QFile::link(elsewhere, linkedFolder));
         QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, linkedFolder + u"/qupil.db"_s, &error));
+        // Mini round (ChatGPT): a test-mode folder that is a link to another folder named
+        // "testmode" holding real data is refused, and the data stays as it is
+        const QString outside = m_dir.filePath(u"outside/testmode/qupil.db"_s);
+        QDir().mkpath(QFileInfo(outside).absolutePath());
+        {
+            Database real8;
+            QVERIFY(real8.open(outside));
+        }
+        QFile outsideFile(outside);
+        QVERIFY(outsideFile.open(QIODevice::ReadOnly));
+        const QByteArray outsideContent = outsideFile.readAll();
+        outsideFile.close();
+        QDir().mkpath(m_dir.filePath(u"linked3"_s));
+        QVERIFY(QFile::link(QFileInfo(outside).absolutePath(), m_dir.filePath(u"linked3/testmode"_s)));
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, m_dir.filePath(u"linked3/testmode/qupil.db"_s), &error));
+        QCOMPARE(Database::schemaVersionOf(outside), 8);
+        QVERIFY(outsideFile.open(QIODevice::ReadOnly));
+        QCOMPARE(outsideFile.readAll(), outsideContent);
 #endif
     }
 
@@ -544,6 +562,32 @@ private slots:
         QVERIFY(!m_practice->choose(mia, card, there, at(u"2026-11-12"_s)).isEmpty());
         QVERIFY(m_practice->setTaskState(t, Practice::Active));   // the chosen version has it active
         Q_UNUSED(here)
+    }
+
+    void finishedInAnOpenConflictLocksUntilTheChoice()
+    {
+        // Mini round (ChatGPT): while a conflict is open and one version shows the task finished,
+        // it is not reopened; choosing the active version allows it, choosing the finished one
+        // keeps it locked
+        for (const bool chooseActive : { true, false }) {
+            QString mia;
+            const QString card = singleCard(chooseActive ? u"Mia"_s : u"Ida"_s, &mia);
+            const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+            const QString base = hold(card, u"2026-11-04"_s).value(0);
+            QVERIFY(m_practice->setTaskState(t, Practice::Finished));
+            const QString finishedHere = hold(card, u"2026-11-11"_s).value(0);
+            QVariantMap otherState = m_practice->closing(base).value(u"public_state"_s).toMap();
+            QVariantList otherTasks = otherState.value(u"tasks"_s).toList();
+            QVariantMap first = otherTasks.first().toMap();
+            first.insert(u"title"_s, u"Menuett (anderes Gerät)"_s);
+            otherTasks.replace(0, first);
+            otherState.insert(u"tasks"_s, otherTasks);
+            const QString activeThere = closingFromOtherDevice(mia, card, base, otherState, u"2026-11-11T17:00:00.000Z"_s);
+            QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+            QVERIFY(!m_practice->setTaskState(t, Practice::Active));   // not before the choice
+            QVERIFY(!m_practice->choose(mia, card, chooseActive ? activeThere : finishedHere, at(u"2026-11-12"_s)).isEmpty());
+            QCOMPARE(m_practice->setTaskState(t, Practice::Active), chooseActive);
+        }
     }
 
     void correctionDoesNotPublishStateChanges()
