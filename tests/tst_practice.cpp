@@ -5,6 +5,8 @@
 // the schema-9 model (docs/tasks-model.md). Written before the model (guidelines, rule 2).
 // Invented data only.
 
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <algorithm>
 #include <QSqlQuery>
@@ -23,7 +25,12 @@ namespace Qupil {
 class DatabaseTestAccess
 {
 public:
-    static bool openTestMode(Database &db, const QString &path, QString *error) { return db.openTestModeDatabase(path, error); }
+    //! Schema 9 at any path, for these tests (the app opens only its test-mode folder)
+    static bool openTestMode(Database &db, const QString &path, QString *error) { return db.openInternal(path, 9, true, error); }
+    static bool openTestModeFolder(Database &db, const QString &path, QString *error)
+    {
+        return db.openTestModeDatabase(path, error);
+    }
 };
 } // namespace Qupil
 
@@ -154,6 +161,73 @@ private slots:
         QVERIFY(q.exec(u"INSERT INTO lesson (id, kind) VALUES ('%1', 1)"_s.arg(lesson)));
         QVERIFY(q.exec(u"INSERT INTO membership (id, lesson_id, student_id) VALUES ('%1', '%2', '%3')"_s.arg(membership, lesson, student)));
         QCOMPARE(otherPractice.ensureCard(membership), card);
+    }
+
+    void testModeOpensOnlyItsFolder()
+    {
+        // Review (all three reviewers): the schema-9 opening takes only a database in a
+        // "testmode" folder; real data elsewhere is refused and left untouched
+        const QString real = m_dir.filePath(u"real/qupil.db"_s);
+        QDir().mkpath(QFileInfo(real).absolutePath());
+        {
+            Database db;
+            QVERIFY(db.open(real));
+            Store store(&db);
+            QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Erfunden"_s } }).isEmpty());
+        }
+        QFile before(real);
+        QVERIFY(before.open(QIODevice::ReadOnly));
+        const QByteArray content = before.readAll();
+        before.close();
+        Database db;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, real, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(Database::schemaVersionOf(real), 8);
+        QFile after(real);
+        QVERIFY(after.open(QIODevice::ReadOnly));
+        QCOMPARE(after.readAll(), content);
+        const QString sample = m_dir.filePath(u"testmode/qupil.db"_s);
+        QDir().mkpath(QFileInfo(sample).absolutePath());
+        Database test;
+        QVERIFY2(DatabaseTestAccess::openTestModeFolder(test, sample, &error), qPrintable(error));
+        QCOMPARE(test.schemaVersion(), 9);
+    }
+
+    void cardDeletedElsewhereIsNotWrittenToTheLesson()
+    {
+        // Review (DeepSeek): a lesson without a card whose card was deleted on another device
+        // keeps no reference to the deleted card
+        QString student, membership;
+        const QString card = singleCard(u"Ida"_s, &student, &membership);
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"UPDATE membership SET card_id = '' WHERE id = '%1'"_s.arg(membership)));
+        QVERIFY(m_store->remove(u"lesson_card"_s, card));
+        QVERIFY(m_practice->ensureCard(membership).isEmpty());
+        QVERIFY(m_store->get(u"membership"_s, membership).value(u"card_id"_s).toString().isEmpty());
+    }
+
+    void tasksOnlyForStudentsOfTheCard()
+    {
+        // Review (DeepSeek): a task belongs to a student of the card
+        QString mia, ida;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        singleCard(u"Ida"_s, &ida);
+        QVERIFY(m_practice->addTask(card, ida, u"Fremd"_s).isEmpty());
+        QVERIFY(!m_practice->addTask(card, mia, u"Eigen"_s).isEmpty());
+    }
+
+    void noRoundWithoutATaskGiven()
+    {
+        // Review (DeepSeek, SubQ Savant): a closing with nothing given now (only planned or
+        // paused tasks) records the lesson but makes no empty round
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Später"_s, Practice::Practise, Practice::Planned);
+        const QString closed = hold(card, u"2026-11-03"_s).value(0);
+        QVERIFY(!closed.isEmpty());
+        QCOMPARE(m_practice->closing(closed).value(u"new_round"_s).toInt(), 0);
+        QVERIFY(m_practice->activeRound(mia, card).isEmpty());
     }
 
     void deletedCardIsNotUsed()

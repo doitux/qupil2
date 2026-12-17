@@ -2186,6 +2186,34 @@ private slots:
         }
     }
 
+    void wrongDefinitionsInNewV9TablesAreRejected()
+    {
+        // Review (SubQ Savant): the new tables of schema 9 are checked as exactly as the new
+        // fields of existing tables (type, default, NOT NULL), not only by column name
+        const QStringList wrong { u"public_state INTEGER NOT NULL DEFAULT 0"_s, u"public_state TEXT NOT NULL DEFAULT 'x'"_s,
+                                  u"public_state TEXT DEFAULT ''"_s };
+        for (int i = 0; i < wrong.size(); ++i) {
+            const QString path = file(u"v9-wrong-table-%1.db"_s.arg(i));
+            {
+                Database db;
+                QString error;
+                QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'lesson_close'"_s) && q.next());
+                QString create = q.value(0).toString();
+                QVERIFY(create.contains(u"public_state TEXT NOT NULL DEFAULT ''"_s));
+                create.replace(u"public_state TEXT NOT NULL DEFAULT ''"_s, wrong.at(i));
+                q.finish();
+                QVERIFY(q.exec(u"DROP TABLE lesson_close"_s));
+                QVERIFY(q.exec(create));
+            }
+            Database db;
+            QString error;
+            QVERIFY(!DatabaseTestAccess::openV9(db, path, true, &error));
+            QVERIFY(error.contains(u"lesson_close.public_state"_s));
+        }
+    }
+
     void failedV9MigrationRollsBack()
     {
         const QString path = file(u"v9-rollback.db"_s);
