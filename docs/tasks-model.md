@@ -49,7 +49,11 @@ is confirmed gone (`DataService::linkMayRemain`, D-33). "Entkopplung ausstehend"
   other.
 - **Current student state:** the `public_state` of the newest undisputed closing of the
   student on the card.
-- **Round of a task:** the newest closing with `new_round = 1` that contains it.
+- **Active round** (`Practice::activeRound`): from the closing that counts (the newest
+  undisputed one, during a conflict the last undisputed state) back along the predecessors to
+  the first closing with `new_round = 1`. A correction or a choice is no round of its own, so
+  the round of the chosen version counts; rounds of a version not chosen stay in the history
+  (with their feedback) but are never the active round (roadmap §5.2).
 
 ## Closing a lesson (the core rule, I-24)
 

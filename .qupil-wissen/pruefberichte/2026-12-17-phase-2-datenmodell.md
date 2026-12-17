@@ -42,7 +42,9 @@ Jeder Daten-Pfad hat seinen Test in einem eigenen Commit **vor** dem Code; der r
 | `6a8e9f9` | **Test** | Archivfelder versioniert; v8 mit v9-Feld abgelehnt | 2 rot |
 | `fac4048` | Code | Archivfelder als Felder, jede v9-Spalte exakt geprüft | – |
 | `73c11cd` | Test | A-Fälle des Machbarkeitstests am echten Schema | (Nachweis nach dem Code, siehe §6) |
-| (dieser Commit) | Test | Reihenfolge der Lehrkraft (I-14) bleibt je Abschluss erhalten | nach dem Code geschrieben, sofort grün; Gegenprobe: Sortierung nach `position` entfernt → rot |
+| `bc902c1` | Test | Reihenfolge der Lehrkraft (I-14) bleibt je Abschluss erhalten | nach dem Code geschrieben, sofort grün; Gegenprobe: Sortierung nach `position` entfernt → rot |
+| (Test-Commit) | **Test** | Runden einer nicht gewählten Fassung zählen nie als aktive Runde (Roadmap §5.2) | 2 rot, 28 grün |
+| (Code-Commit) | Code | `activeRound()` | – |
 
 ## 4. Akzeptanzfälle (Gesamtkonzept §7) → Tests
 
@@ -66,6 +68,7 @@ Alle in `tests/tst_practice.cpp`, alle grün.
 | §7.14 A–H Karte Aus/Ein, Kopplung | `cardOffRestsTaskManagement` (A, G, H), `couplingOverridesCardOff` (B, C), `separateCardsStaySeparate` (D), `groupWithMixedCoupling` (E); F über die vorhandenen Notiz-/Archivtests |
 | §7.15 gemischt | Kombination aus §7.4 und §7.14 |
 | I-14 Reihenfolge der Lehrkraft | `teacherOrderCountsAndStaysInTheHistory` |
+| §5.2 aktive Runde nach Konflikt, Auswahl, Korrektur | `roundsOfTheVersionNotChosenDoNotCount`, `choosingTheOtherVersionMakesItsRoundCount` |
 | I-09 erneutes Abschließen | `closingAgainMakesNothing` |
 | Terminwechsel (Entscheidung A) | `changeOfLessonTakesTheCard` |
 | Geräte machen dieselbe Karte | `cardsAreTheSameOnEveryDevice` |
@@ -77,11 +80,12 @@ Gefunden und behoben, jeweils mit Test:
 - **Korrektur gegen Abschluss nebeneinander gelegt:** Eine Korrektur übernahm den aktuellen Aufgabenzustand. Hätte die Lehrkraft nach der Stunde für die nächste Woche pausiert und dann einen Tippfehler korrigiert, hätte der Schüler die Pause zu früh gesehen (I-24). Jetzt behält die Korrektur den Zustand, wie er gegeben wurde.
 - **Zustand „gelöscht“:** `ensureCard` hätte die ID einer auf einem anderen Gerät gelöschten Karte zurückgegeben.
 - **Alte Migration v2→v3:** Sie las alle Felder ohne Versionsangabe; mit v9-Feldern an alten Tabellen hätte sie sich bei sehr alten Datenbanken anders verhalten. Sie liest jetzt die Felder bis Schema 8, also genau wie vorher.
+- **Abgleich mit der Roadmap §5.2:** Die Regel „Runden einer verworfenen Fassung zählen nicht als aktive Runde“ war nicht umgesetzt; die Schüler-App (Phase 4) hätte sie selbst herleiten müssen. Jetzt gibt es `activeRound()`: von dem Abschluss, der gilt, rückwärts zur letzten Runde; während eines Konflikts die Runde des letzten unstrittigen Stands.
 - **Zustand „v8 mit v9-Spalte“:** wurde bisher nur für die Archiv- und Protokollspalten erkannt; jetzt für jede Spalte von Schema 9.
 
 Geprüft, ohne Befund: andere Daten im selben Lauf (`Practice` hält keinen Zustand), mehrere Einträge (Gruppenkopien, mehrere Kettenenden, verbundene Karten über `merged_into`), Abbruch mittendrin (jeder Schreibweg in einer Transaktion), Testmodus gegen die Schutzregeln aus Phase 1 (kein Weg erreicht echte Daten), kaputte Ketten (Kreise werden abgefangen).
 
-**Gegenproben:** Zehn Regeln des Modells einzeln sabotiert (erneutes Abschließen, ruhende Führung, Kopplungsvorrang, private Punkte, Runde für pausierte Aufgaben, Runde bei Korrektur, feste Karten-IDs, ältere Rückmeldung, O-14 beim Verbinden, Gruppenkopien); jede machte mindestens einen Test rot. Ebenso die Konflikterkennung (zwei Sabotagen) und die gelöschte Karte.
+**Gegenproben:** Zehn Regeln des Modells einzeln sabotiert (erneutes Abschließen, ruhende Führung, Kopplungsvorrang, private Punkte, Runde für pausierte Aufgaben, Runde bei Korrektur, feste Karten-IDs, ältere Rückmeldung, O-14 beim Verbinden, Gruppenkopien); jede machte mindestens einen Test rot. Ebenso die Konflikterkennung (zwei Sabotagen), die gelöschte Karte und `activeRound()` (Konflikt nicht beachtet; jeder Abschluss als Runde).
 
 ## 6. Machbarkeitstest (22 Fälle) – Abweichung vom Roadmap-Wortlaut
 
@@ -97,7 +101,7 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 
 ## 7. Läufe
 
-- Lokal (Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` mit 28 Fällen.
+- Lokal (Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` mit 30 Fällen.
 - Oberflächenfälle `test-mode`, `practice-tasks`, `restart-prepare` und die Phase `restart` in beiden Größen grün.
 - **Einmaliger Absturz:** Im Handyformat ist der erste Lauf einmal mit einem Speicherfehler abgebrochen. In 15 weiteren Läufen (8 davon unter gdb) trat er nicht mehr auf. Er ließ sich nicht nachstellen und nicht zuordnen; Qt 6.4 ist für Abstürze seines Software-Renderers in einzelnen Oberflächenfällen bekannt. Maßgeblich ist die CI mit Qt 6.8.3 auf Linux, Windows und macOS (PR #28).
 
@@ -109,6 +113,8 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 - **O-14** (Verbinden bei unterschiedlichen Einstellungen): wird verweigert; die sichere Entscheidung mit der Lehrkraft kommt vor Phase 7.
 - **Aufgaben, die nach dem Verbinden noch auf der alten Karte entstehen** (Sync-Wettlauf zweier Geräte): bleiben dort gespeichert, sind aber nicht sichtbar; Behandlung mit Phase 7.
 - **Konflikte** sind über die Schnittstelle lösbar; die Anzeige für die Lehrkraft kommt mit Phase 3.
+- **Archiv-Paar** (gleiche Archivstand-Kennung in `content` und `internal_content`, Roadmap §5.2): die Felder sind angelegt; Kennung und Prüfung kommen mit der Trennung der Fassungen in Phase 5/6.
+- **Entscheidung E1** (Roadmap §5.1, späte Altänderungen „bewusst akzeptiert“) soll bei der Freigabe von Phase 2 bestätigt werden; der Code dazu kommt in Phase 6.
 
 ## 9. Fragen an den Reviewer
 

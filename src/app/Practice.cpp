@@ -763,9 +763,27 @@ QVariantMap Practice::currentState(const QString &studentId, const QString &card
 
 QString Practice::activeRound(const QString &studentId, const QString &cardId) const
 {
-    Q_UNUSED(studentId)
-    Q_UNUSED(cardId)
-    return {};   // test first (Leitlinien rule 2); implemented in the next commit
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return {};
+    const QVariantList rows = closingRows(studentId, card);
+    const QVariantList ends = heads(rows);
+    QVariantMap at = disputed(ends) ? lastUndisputed(rows, ends) : newestClosing(studentId, card);
+    QHash<QString, QVariantMap> byId;
+    for (const QVariant &v : rows)
+        byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+    // Back along the predecessors to the newest round (guarded against circles)
+    QSet<QString> seen;
+    while (!at.isEmpty()) {
+        const QString id = at.value(u"id"_s).toString();
+        if (seen.contains(id))
+            break;
+        seen.insert(id);
+        if (at.value(u"new_round"_s).toInt() == 1)
+            return id;
+        at = byId.value(at.value(u"predecessor"_s).toString());
+    }
+    return {};
 }
 
 QVariantList Practice::conflicts(const QString &studentId, const QString &cardId) const

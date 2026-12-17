@@ -257,7 +257,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Die echten Daten sind schon vor jeder Umstellung besser geschützt. Das kann über den Sammelbuild ausgeliefert werden. Betroffene Grenzen: S1, S2, S5.
 
-**Stand 16.12.2026:** umgesetzt auf `feature/phase-1-datensicherung`, Prüfbericht `.qupil-wissen/pruefberichte/2026-12-16-phase-1-datensicherung.md`; nach `main` nach Freigabe. Offen daraus für später: Bestandsbericht in der Oberfläche (Phase 6), automatischer neuer Versuch bei ausstehender Entkopplung (Phase 5).
+**Stand 16.12.2026:** auf `main` (PR #25) nach vier Prüfrunden, Prüfbericht `.qupil-wissen/pruefberichte/2026-12-16-phase-1-datensicherung.md`. Offen daraus für später: Bestandsbericht in der Oberfläche (Phase 6), automatischer neuer Versuch bei ausstehender Entkopplung (Phase 5).
 
 ### Phase 2 – Endgültiges Datenmodell und Kernlogik (3–4 Tage)
 - Tabellen nach §5.3 im Schema-9-Testpfad, den Prototyp umbauen
@@ -273,6 +273,8 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
   - aus `feature/aufgaben-additiv` die Testmodus-Tests (Neustart, beschädigte und unpassende Testdatenbank, Unberührtheit echter Daten) unverändert, Reihenfolge und Schema-Abgrenzung angepasst; der Test zum Stundenabschluss wird für `lesson_entry`/`lesson_close` neu geschrieben
 
 **Ergebnis:** Das Datenmodell ist festgelegt und durch die Akzeptanzfälle belegt. Danach folgt **Prüfstelle 1**. Betroffene Grenzen: S3, S4.
+
+**Stand 17.12.2026:** umgesetzt auf `feature/phase-2-datenmodell` (PR #28), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-17-phase-2-datenmodell.md`; wartet auf Prüfstelle 1. Abweichung: von den 22 Fällen des Machbarkeitstests sind A angebunden und D durch die Akzeptanzfälle abgedeckt; B und C folgen mit Phase 6, E mit Phase 4 (Bericht §6).
 
 ### Phase 3 – Lehrer-Oberfläche, Einzelunterricht (4–6 Tage), im Testmodus
 - „+ Stunde“ und „Vorbereiten“ mit laufenden Aufgaben, „dran“ und leeren Eingabefeldern (D-16, D-17)
