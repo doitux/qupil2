@@ -198,7 +198,8 @@ bool Practice::cardHasContent(const QString &cardId) const
     for (const char *table : { "practice_task", "lesson_close" })
         if (!m_data->rows(u"SELECT 1 FROM %1 WHERE deleted = 0 AND %2 LIMIT 1"_s.arg(QLatin1StringView(table), where), binds).isEmpty())
             return true;
-    return !m_data->rows(u"SELECT 1 FROM lesson_entry WHERE deleted = 0 AND state = 1 AND "_s + where + u" LIMIT 1"_s, binds).isEmpty();
+    // Any lesson, prepared ones too (their preparation is content)
+    return !m_data->rows(u"SELECT 1 FROM lesson_entry WHERE deleted = 0 AND "_s + where + u" LIMIT 1"_s, binds).isEmpty();
 }
 
 bool Practice::mergeCards(const QString &into, const QString &from)
@@ -218,8 +219,13 @@ bool Practice::mergeCards(const QString &into, const QString &from)
         const Chain theirs = chain(student, from);
         if (mine.conflict || theirs.conflict || theirs.rows.isEmpty())
             continue;
+        if (mine.rows.isEmpty())
+            continue;   // no chain here yet: the other chain simply goes on, its round keeps running
         QStringList settles = theirs.alsoSettles;
         settles.prepend(theirs.continueFrom.value(u"id"_s).toString());
+        for (const QString &id : mine.alsoSettles)   // equal ends of the remaining card as well
+            if (!settles.contains(id))
+                settles << id;
         QVariantList pub = fromJson(mine.counts.value(u"public_state"_s).toString()).toMap().value(u"tasks"_s).toList();
         QVariantList internal = fromJson(mine.counts.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList();
         for (const QVariant &t : fromJson(theirs.counts.value(u"public_state"_s).toString()).toMap().value(u"tasks"_s).toList())
@@ -401,7 +407,23 @@ bool Practice::setTaskState(const QString &taskId, int state, const QString &pau
     const QVariantMap t = available() ? m_data->m_store->get(u"practice_task"_s, taskId) : QVariantMap();
     if (isLive(t) && t.value(u"state"_s).toInt() == Finished && state != Finished) {
         const QString card = rootCard(t.value(u"card_id"_s).toString());
-        for (const QVariant &v : card.isEmpty() ? QVariantList() : closingRows(t.value(u"student_id"_s).toString(), card)) {
+        // Only the valid chain: the closing that counts and what it builds on, not a version
+        // the teacher did not choose
+        QVariantList valid;
+        if (!card.isEmpty()) {
+            const Chain c = chain(t.value(u"student_id"_s).toString(), card);
+            QHash<QString, QVariantMap> byId;
+            for (const QVariant &v : c.rows)
+                byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+            QVariantMap at = c.counts;
+            QSet<QString> seen;
+            while (!at.isEmpty() && !seen.contains(at.value(u"id"_s).toString())) {
+                seen.insert(at.value(u"id"_s).toString());
+                valid << at;
+                at = byId.value(at.value(u"predecessor"_s).toString());
+            }
+        }
+        for (const QVariant &v : std::as_const(valid)) {
             const QVariantMap c = v.toMap();
             for (const char *field : { "public_state", "internal_state" })
                 if (findById(fromJson(c.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList(), taskId)
@@ -741,10 +763,6 @@ Practice::Chain Practice::chain(const QString &studentId, const QString &cardId)
     unclear.subtract(covered);
 
     const QVariantList ends = heads(out.rows);
-    QVariantList clearEnds;
-    for (const QVariant &e : ends)
-        if (!walkHits(e.toMap().value(u"id"_s).toString(), unclear, false))
-            clearEnds << e;
     // The same closing: the same public state and the same round decision
     const auto key = [](const QVariant &v) {
         const QVariantMap c = v.toMap();
@@ -769,17 +787,12 @@ Practice::Chain Practice::chain(const QString &studentId, const QString &cardId)
         if (unclear.contains(id) || !findById(ends, id).isEmpty())
             out.conflictIds << id;
     }
-    // Until the teacher chooses: the last state that is clear (roadmap §5.2, C1)
-    if (!clearEnds.isEmpty() && distinct(clearEnds) == 1)
-        out.counts = clearEnds.first().toMap();
-    else if (!clearEnds.isEmpty())
-        out.counts = lastUndisputed(out.rows, clearEnds, circle);
-    else {
-        QVariantList all = ends;
-        for (const QString &id : std::as_const(unclear))
-            all << byId.value(id);
-        out.counts = lastUndisputed(out.rows, all, circle);
-    }
+    // Until the teacher chooses: only a state that is certain, the newest closing every end and
+    // every closing of an unsettled circle builds on (roadmap §5.2, C1); often none
+    QVariantList all = ends;
+    for (const QString &id : std::as_const(unclear))
+        all << byId.value(id);
+    out.counts = lastUndisputed(out.rows, all, circle);
     // The next closing builds on the newest end; the conflict stays until the teacher chooses
     out.continueFrom = ends.isEmpty() ? out.rows.first().toMap() : ends.first().toMap();
     return out;
@@ -1101,11 +1114,41 @@ bool Practice::recordFeedback(const QString &taskId, const QString &studentId, c
     const QVariantMap closingRow = store->get(u"lesson_close"_s, round);
     const QString card = rootCard(t.value(u"card_id"_s).toString());
     if (!isLive(closingRow) || closingRow.value(u"student_id"_s).toString() != studentId || card.isEmpty()
-        || rootCard(closingRow.value(u"card_id"_s).toString()) != card)
+        || rootCard(closingRow.value(u"card_id"_s).toString()) != card || closingRow.value(u"new_round"_s).toInt() != 1)
+        return false;   // a real round only, not a correction, choice or closing without a round
+    // The task was given for practice in that round: in its closing or in a correction of it
+    // (a forgotten task added by correction belongs to the round it was corrected into, A1)
+    const QVariantList rows = closingRows(studentId, card);
+    QHash<QString, QVariantMap> byId;
+    for (const QVariant &v : rows)
+        byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+    bool given = false;
+    for (const QVariant &v : rows) {
+        QVariantMap at = v.toMap();
+        const QVariantMap entry = findById(fromJson(at.value(u"public_state"_s).toString()).toMap().value(u"tasks"_s).toList(), taskId);
+        if (!entry.value(u"round"_s).toBool())
+            continue;
+        QSet<QString> seen;   // the round this closing belongs to (guarded against circles)
+        while (!at.isEmpty() && !seen.contains(at.value(u"id"_s).toString()) && at.value(u"new_round"_s).toInt() != 1) {
+            seen.insert(at.value(u"id"_s).toString());
+            at = byId.value(at.value(u"predecessor"_s).toString());
+        }
+        if (at.value(u"id"_s).toString() == round && at.value(u"new_round"_s).toInt() == 1) {
+            given = true;
+            break;
+        }
+    }
+    if (!given)
         return false;
     // Each answer is a record of its own that never changes, with the same id on every device
     // that takes it in; the newest answer of a round counts (feedback())
-    const QString id = QUuid::createUuidV5(kCardNamespace, u"feedback:%1|%2|%3|%4"_s.arg(taskId, studentId, round).arg(at))
+    // The content is part of the name: the same answer is one record everywhere, two different
+    // answers of the same instant are two records and the larger id decides on every device
+    const QString id = QUuid::createUuidV5(kCardNamespace, u"feedback:%1|%2|%3|%4|%5|%6|%7"_s.arg(taskId, studentId, round)
+                                                               .arg(at)
+                                                               .arg(practised)
+                                                               .arg(works)
+                                                               .arg(done ? 1 : 0))
                            .toString(QUuid::WithoutBraces);
     if (store->exists(u"task_feedback"_s, id))
         return true;   // already taken in

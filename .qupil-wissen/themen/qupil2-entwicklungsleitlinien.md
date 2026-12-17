@@ -315,9 +315,12 @@ dem Nutzer als Situation mit Varianten vor (§4.1).
 3. Höchstens eine weitere Mini-Runde nur auf die Reparaturen der zweiten, nur
    Freigabeblocker. „Später“ kommt auf die Liste im Prüfbericht und blockiert
    nicht.
-4. Danach wird nach Reparatur mit Test gemergt, ohne weitere Runde. Ausnahme:
-   ein neuer Fehler beim Löschschutz oder Datenverlust; dann entscheidet der
-   Nutzer.
+4. Danach wird nach Reparatur mit Test gemergt. Ausnahme: ein neuer Fehler
+   beim Löschschutz oder Datenverlust; dann entscheidet der Nutzer.
+5. **Mindestens eine Runde ohne Blocker (Nutzerauftrag 17.12.2026):** Gemergt
+   wird erst, wenn ein Reviewer in einer Runde keinen Freigabeblocker mehr
+   feststellt. Findet die Mini-Runde noch Blocker, folgt nach der Reparatur eine
+   weitere Runde mit einem Reviewer, nur auf die Reparaturen.
 
 ### 4.8 Was ohne Rückfrage behoben wird
 

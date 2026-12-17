@@ -139,6 +139,11 @@ bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
                 *error = QStringLiteral("Schema 9 has an incomplete %1 table.").arg(name);
             return false;
         }
+        // id and deleted exactly as well
+        if (!v9ColumnDefinitionMatches(db, { name, QStringLiteral("id"), QStringLiteral("TEXT"), QString(), true }, error)
+            || !v9ColumnDefinitionMatches(db, { name, QStringLiteral("deleted"), QStringLiteral("INTEGER"), QStringLiteral("0"), true },
+                                          error))
+            return false;
         // Every field with its exact definition (type, default, NOT NULL), like the new fields
         // of existing tables
         for (const Qupil::FieldDef &field : def->fields)
@@ -298,8 +303,13 @@ bool Database::openTestModeDatabase(const QString &path, QString *error)
 {
     // The sample database is isolated (testmode/qupil.db) and may carry the additive
     // schema-9 task and history tables. Production data never comes through here.
-    // Only a database in the test-mode folder: real data is never opened as schema 9 here
-    if (QFileInfo(path).absoluteDir().dirName() != u"testmode"_s) {
+    // Only a database in the test-mode folder: real data is never opened as schema 9 here, also
+    // not through a link (the file or the folder resolved to where they really are)
+    const QFileInfo file(path);
+    const QString folder = QFileInfo(file.absolutePath()).canonicalFilePath();
+    if (file.absoluteDir().dirName() != u"testmode"_s || file.isSymLink()
+        || (!folder.isEmpty() && QFileInfo(folder).fileName() != u"testmode"_s)
+        || (file.exists() && QFileInfo(file.canonicalFilePath()).absoluteDir().dirName() != u"testmode"_s)) {
         if (error)
             *error = QStringLiteral("Only the sample database in the test-mode folder opens as schema 9.");
         return false;

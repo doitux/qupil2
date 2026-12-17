@@ -3,7 +3,7 @@
 **Datum:** 17.12.2026  
 **Branch:** `feature/phase-2-datenmodell` (Entwurfs-PR #28), Basis `main` nach Phase 1 (#25) und #26/#27  
 **Status:** Prüfstelle 1, Runde 1 erledigt (SubQ Savant, DeepSeek, ChatGPT am Stand `53cc21e`); Befunde behoben, §10. Noch nicht nach `main`.  
-**Für den unabhängigen Reviewer der Fix-Runde:** nur §10 und die dort genannten Commits prüfen (Leitlinien §4.7: eine Runde auf den Fix-Commit).
+**Für den unabhängigen Reviewer der Mini-Runde:** nur §11 und die dort genannten Commits prüfen. Gemergt wird erst nach einer Runde ohne Freigabeblocker (Leitlinien §4.7, Punkt 5).
 
 ## 1. Ergebnis
 
@@ -162,3 +162,27 @@ Geprüft von SubQ Savant, DeepSeek und ChatGPT am Stand `53cc21e`. Jeder Befund 
 Gegenproben: Für jede neue Regel wurde die Prüfung im Code einzeln entfernt (Speichersperre lokal und bei fremden Änderungen, feste Antwort-ID, Erledigen gleicher Enden, Kreis-Erkennung, Runden-Entscheidung im Vergleich, Häkchen bei der Korrektur, B1, Abschluss der Art „verbunden", Rückfrage bei verschiedener Einstellung, Pfadschutz); jedes Mal wurde mindestens der passende Test rot.
 
 Läufe nach Runde 1 (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 50 Fälle; Oberflächenfälle `test-mode`, `practice-tasks`, `restart-prepare` und `restart` in beiden Größen grün.
+
+## 11. Fix-Runde (Stand `5f56a34`): Befunde und Behebung
+
+Geprüft von ChatGPT und SubQ Savant. Jeder Befund im Code nachgeprüft; alle Blocker stimmen.
+
+| Befund | Von | Behebung | Test |
+|---|---|---|---|
+| Verschiedene Antworten zur exakt gleichen Zeit: Geräte werden nie einig | beide | Der Inhalt gehört zum Namen der festen ID; gleiche Antwort = ein Datensatz, verschiedene = zwei, die größere ID entscheidet überall | `feedbackAtTheSameInstantFromTwoDevicesAgrees` (rot in `874cbbf`) |
+| Rückmeldung an Korrektur/Auswahl/Abschluss ohne Runde oder für nicht vergebene Aufgabe | ChatGPT (Blocker), SubQ (später) | Nur eine echte Runde (`new_round = 1`), und die Aufgabe wurde in dieser Runde zum Üben gegeben – im Abschluss selbst oder per Korrektur nachgetragen (A1) | `feedbackOnlyForARoundTheTaskWasGivenIn` (rot) |
+| Zusammenlegen: alte Karte ohne Abschluss, neue mit laufender Runde → Runde weg | beide | Keine eigene Kette: die andere Kette läuft einfach weiter, ohne Abschluss „verbunden" | `changeFromACardWithoutHistoryKeepsTheRunningRound` (rot) |
+| Zusammenlegen: gleiche Enden der bleibenden Karte nicht erledigt | SubQ | `resolves` nimmt sie mit | `joiningSettlesEqualEndsOfTheRemainingCard` (rot) |
+| Kreis plus intakter Zweig: Zweig galt als klarer Stand | ChatGPT | Während eines unerledigten Kreises zählt nur, was alle Enden und alle Kreis-Abschlüsse gemeinsam haben, sonst nichts Neues (die Schüler-App behält ihren Stand); der bisherige Test wurde entsprechend angepasst | `circleWithAnIntactBranchShowsNothingNew`, `brokenChainsShowTheLastClearState` (rot) |
+| Pfadschutz über Link umgehbar | ChatGPT (Blocker), SubQ (später) | Datei und Ordner werden aufgelöst; ein Link oder ein Ordner, der woanders hinzeigt, wird abgelehnt | `testModeRefusesALinkToRealData` (rot; unter Windows übersprungen) |
+| B1 sperrt wegen verworfener Fassung | SubQ (später) | Nur die gültige Kette zählt | `finishedOnlyInADiscardedVersionDoesNotLock` (rot) |
+| Vorbereitete Stunde beim Zusammenlegen unsichtbar | SubQ (später) | Jede Stunde zählt als Inhalt und geht mit | `preparedLessonOfTheNewLessonIsJoinedToo` (rot) |
+| „Verbunden" als Stunde ohne Datum im Verlauf | SubQ (später) | Abschlüsse ohne Stunde erscheinen nicht im Verlauf | `joinIsNoLessonInTheHistory` (rot) |
+| `id`/`deleted` nicht exakt geprüft | beide (später) | Exakte Prüfung | `tst_core wrongDefinitionsInNewV9TablesAreRejected` (rot) |
+| `Store::retire()` nicht an den Schüler gebunden | SubQ (später) | bleibt später: in Phase 5 nur über „Schüler löschen" erreichbar; heute nicht in QML | – |
+| `addTask` lässt ehemalige Mitgliedschaft zu | SubQ (Hinweis) | später, Phase 3 (Oberfläche) | – |
+| Geplante Aufgabe vor dem Nachtrag aktivieren | ChatGPT (Hinweis) | Phase 3 (Bedienung) | – |
+
+Gegenproben: feste ID ohne Inhalt, Zusammenlegen mit leerer Kette wie vorher, gleiche Enden nicht mitgenommen, alle Link-Prüfungen entfernt – jeweils wird der passende Test rot. Zwei Schutzschichten sind doppelt und darum einzeln nicht rot zu bekommen: die Bedingung `new_round = 1` (ein Abschluss ohne Runde ist nie selbst eine Runde, die Prüfung „in dieser Runde gegeben" fängt ihn auch) und `isSymLink` (die Pfadauflösung fängt ihn auch).
+
+Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 59 Fälle.

@@ -65,6 +65,7 @@
 - **17.12.2026, beschädigte Abschlusskette (C1):** Der Schüler sieht den letzten eindeutig gültigen Stand; die Lehrkraft bekommt einen Konflikt zur Auswahl. Nichts geht verloren.
 - **17.12.2026, späte Altänderungen (E1, Variante A):** Ändert ein Gerät, das die Umstellung noch nicht kennt, offline eine alte Aufgabe, gewinnt wie überall die spätere Änderung. An der Aufgabe erscheint ein Hinweis mit beiden Werten; nichts geht verloren (Roadmap §5.1, „bewusst akzeptiert"). Umsetzung in Phase 6.
 - **16.12.2026, dauerhaft:** Review-Runden haben ein festes Ende (erste Runde, kurze Runde auf die Reparaturen, höchstens eine Mini-Runde nur mit Blockern, dann Merge). Vor dem Review prüft der Agent Daten-, Lösch- und Sicherungswege gegen fünf Fälle (der fünfte: jeder Zustand, in dem die Daten sein können) und legt gleichartige Wege nebeneinander; Befunde zu S1–S5 werden nie selbst herabgestuft, sondern vorgelegt (Leitlinien §4.7).
+- **17.12.2026, dauerhaft (ergänzt 16.12.):** Gemergt wird erst, wenn mindestens eine Review-Runde mit einem Reviewer keinen Freigabeblocker mehr findet (Leitlinien §4.7, Punkt 5).
 - **16.12.2026, dauerhaft:** Sprache auf GitHub nach Variante A: PR-Titel und -Beschreibungen, PR-Vorlage, Commits, Issues und Code-Kommentare auf Englisch; `.qupil-wissen`, Prüfberichte und alles für den Nutzer im Chat bleiben Deutsch (Leitlinien §4.5).
 
 ## Website (eigenes Projekt)

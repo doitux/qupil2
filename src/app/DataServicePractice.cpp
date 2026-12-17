@@ -191,6 +191,8 @@ QVariantList DataService::practiceLessons(const QString &membershipId) const
     const QVariantList list = m_practice->closings(student, card);
     for (auto it = list.crbegin(); it != list.crend(); ++it) {   // newest first
         const QVariantMap c = it->toMap();
+        if (c.value(u"entry_id"_s).toString().isEmpty())
+            continue;   // no lesson (joining two cards, or a correction of that): not in the history
         QVariantList tasks;
         for (const QVariant &v : c.value(u"internal_state"_s).toMap().value(u"tasks"_s).toList()) {
             QVariantMap t = v.toMap();

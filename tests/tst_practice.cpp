@@ -685,7 +685,8 @@ private slots:
         const QString card = singleCard(u"Mia"_s, &mia);
         const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
         const QString same = at(u"2026-11-03"_s).toUTC().toString(Qt::ISODateWithMs);
-        const QVariantMap state = { { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, t }, { u"title"_s, u"Menuett"_s } } } } };
+        const QVariantMap state = { { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, t }, { u"title"_s, u"Menuett"_s },
+                                                                                 { u"round"_s, true } } } } };
         QStringList chain;
         QString previous;
         for (int i = 0; i < 6; ++i) {
