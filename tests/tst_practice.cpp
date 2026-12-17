@@ -254,6 +254,27 @@ private slots:
         QVERIFY(m_practice->correct(mia, card, at(u"2026-11-06"_s)).isEmpty());
     }
 
+    void correctionDoesNotPublishStateChanges()
+    {
+        // I-17, I-24: a state decided after the closing waits for the next closing; correcting
+        // a typo meanwhile does not show the student the pause early
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Etüde"_s);
+        const QString typo = m_practice->addPoint(t, u"Tkat 3"_s);
+        hold(card, u"2026-11-04"_s);
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused));   // for next week
+        QVERIFY(m_practice->setPointText(typo, u"Takt 3"_s));
+        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s));
+        QVERIFY(!corrected.isEmpty());
+        const QVariantMap given = find(tasksOf(m_practice->closing(corrected).value(u"public_state"_s).toMap()), t);
+        QCOMPARE(given.value(u"state"_s).toInt(), int(Practice::Active));   // as given
+        QCOMPARE(find(pointsOf(given), typo).value(u"text"_s).toString(), u"Takt 3"_s);   // the typo fixed
+        // At the next closing the pause counts
+        const QVariantMap next = m_practice->closing(hold(card, u"2026-11-11"_s).value(0));
+        QCOMPARE(find(tasksOf(next.value(u"public_state"_s).toMap()), t).value(u"state"_s).toInt(), int(Practice::Paused));
+    }
+
     void pauseAndResume()
     {
         // §7.9: deliberate changes first; a paused task gets no round, a resumed one does;
