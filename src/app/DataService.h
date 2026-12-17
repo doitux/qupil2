@@ -389,6 +389,12 @@ public:
     Q_INVOKABLE QString correctPracticeLesson(const QString &studentId, const QString &membershipId,
                                               const QStringList &additions);
     /*!
+        What a correction can add (A1): public tasks and points of the card that the newest
+        lesson did not give, each { id, kind ("task" or "point"), title (of the task), text }.
+        The teacher marks which were really given in that lesson.
+    */
+    Q_INVOKABLE QVariantList practiceCorrectionCandidates(const QString &membershipId) const;
+    /*!
         Two devices closed differently: the versions to choose from, newest first, each
         { id, closed_at, date, lines } (lines as in the history); empty without a conflict.
     */

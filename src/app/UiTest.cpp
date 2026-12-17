@@ -2644,7 +2644,10 @@ void UiTest::addCases()
                 << see(u"^UI-Test Tonleiter$"_s)
                 << tap(u"^Aufklappen: UI-Test Tonleiter$"_s, u"unfold the points"_s)
                 << see(u"^Einklappen: UI-Test Tonleiter$"_s)
-                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker$"_s)
+                << see(u"^Bogen locker$"_s)
+                // The done point is folded into one line (decision 17.12.2026, variant A)
+                << gone(u"^Metronom 60$"_s) << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s)
+                << see(u"^Metronom 60$"_s)
                 << snap(u"practice-card-open"_s)
                 << check(u"saved with two stable point ids"_s, [this, membership, taskId, pointIds] {
                        const QVariantList tasks = m_data->practiceTasks(*membership);
@@ -2663,7 +2666,7 @@ void UiTest::addCases()
                               && !ps.at(1).toMap().value(u"done"_s).toBool();
                    })
                 // Edit title and point text, add a point, tick/un-tick and save again.
-                << tap(u"^Ändern: UI-Test Tonleiter$"_s) << see(u"edit:^Aufgabe$"_s)
+                << tap(u"^Aktionen: UI-Test Tonleiter$"_s) << tap(u"^Bearbeiten$"_s) << see(u"edit:^Aufgabe$"_s)
                 << tap(u"edit:^Aufgabe$"_s) << clearField() << type(u"UI-Test Tonleiter neu"_s)
                 << tap(u"edit:^Punkt$"_s) << clearField() << type(u"Bogen locker ergänzt"_s)
                 << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Tonleiter G-Dur"_s)
@@ -2674,7 +2677,8 @@ void UiTest::addCases()
                 << snap(u"practice-edit-again"_s)
                 << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
                 << see(u"^UI-Test Tonleiter neu$"_s)
-                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s) << see(u"^Bogen locker ergänzt$"_s)
                 << check(u"edited: same task and point ids, one new point, check marks toggled"_s,
                          [this, membership, taskId, pointIds] {
                              const QVariantList tasks = m_data->practiceTasks(*membership);
@@ -2712,7 +2716,8 @@ void UiTest::addCases()
                 << openStudent(u"Lena Muster"_s)
                 << see(u"^UI-Test Tonleiter neu$"_s)
                 << tap(u"^UI-Test Tonleiter neu$"_s, u"unfold the saved task again"_s)
-                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s) << see(u"^Bogen locker ergänzt$"_s)
                 << snap(u"practice-reentered"_s)
                 << check(u"same ids and check marks after leaving and re-entering"_s,
                          [this, membership, taskId, pointIds] {
@@ -2774,7 +2779,7 @@ void UiTest::addCases()
                 << check(u"task controls are compact, ordered unfold, edit, grip and do not overlap"_s, [this] {
                        Node fold, edit, grip;
                        const bool found = find(u"^(Aufklappen|Einklappen): UI-Test Priorität$"_s, &fold)
-                                          && find(u"^Ändern: UI-Test Priorität$"_s, &edit)
+                                          && find(u"^Aktionen: UI-Test Priorität$"_s, &edit)
                                           && find(u"^Aufgabe verschieben.*: UI-Test Priorität$"_s, &grip);
                        if (!found || fold.rect.isEmpty() || edit.rect.isEmpty() || grip.rect.isEmpty())
                            return false;
@@ -2799,20 +2804,20 @@ void UiTest::addCases()
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return tasks.size() == 2 && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;
                    })
-                // Finish the lesson: cancel keeps everything; confirming documents the current state.
-                << tap(u"^Stunde abschließen$"_s, u"open the finish lesson dialog"_s)
-                << see(u"^Abbrechen$"_s)
-                << tap(u"^Abbrechen$"_s) << gone(u"^Abbrechen$"_s)
-                << check(u"cancelling the finish dialog created no lesson"_s, [this, membership] {
+                // "+ Stunde" (phase 3): cancel keeps everything; "Stunde abschließen" closes the lesson
+                << tap(u"^Stunde$"_s, u"open the lesson window"_s)
+                << see(u"^(Stunde abschließen|Abschließen)$"_s) << see(u"^Abbrechen$"_s)
+                << snap(u"practice-lesson-window"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"cancelling the lesson window created no lesson"_s, [this, membership] {
                        return m_data->practiceLessons(*membership).isEmpty();
                    })
                 << see(u"^Noch keine abgeschlossenen Stunden$"_s)
                 << snap(u"practice-history-empty"_s)
-                << tap(u"^Stunde abschließen$"_s, u"open the finish lesson dialog again"_s)
-                << tap(u"button:^Stunde abschließen$"_s, u"confirm finishing the lesson"_s)
-                << see(u"^Stunde heute abgeschlossen$"_s)
-                << gone(u"^Stunde abschließen$"_s)
-                << see(u"^Unterrichtsverlauf$"_s) << see(u"^Stunde vom "_s)
+                << tap(u"^Stunde$"_s, u"open the lesson window again"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"finish the lesson"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << see(u"^Unterrichtsverlauf$"_s) << see(u"^Einklappen: "_s)
                 << snap(u"practice-history-collapsed"_s)
                 << check(u"finished lesson stores the current task and point snapshot"_s, [this, membership] {
                        const QVariantList lessons = m_data->practiceLessons(*membership);
@@ -2836,9 +2841,9 @@ void UiTest::addCases()
                               && p2.at(1).toMap().value(u"done"_s).toBool()
                               && !p2.at(2).toMap().value(u"done"_s).toBool();
                    })
-                << tap(u"^Stunde vom "_s, u"unfold the lesson history entry"_s)
-                << see(u"^Weniger wichtig$"_s) << see(u"^Wichtig$"_s)
-                << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                // The newest lesson is open: what came new and what was done in it
+                << see(u"^neu aufgegeben: Weniger wichtig$"_s) << see(u"^neu aufgegeben: Wichtig$"_s)
+                << see(u"^erledigt: Bogen locker ergänzt$"_s) << see(u"^neu aufgegeben: Tonleiter G-Dur$"_s)
                 << snap(u"practice-history-open"_s)
                 << check(u"finishing the same day again is not offered"_s, [this] {
                        return !find(u"^Stunde abschließen$"_s);
@@ -2892,10 +2897,9 @@ void UiTest::addCases()
                               && tasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
                    })
                 // Finish this lesson too, so the restart phase can check the history survives.
-                << tap(u"^Stunde abschließen$"_s, u"finish the restart lesson"_s)
-                << see(u"^Abbrechen$"_s)
-                << tap(u"button:^Stunde abschließen$"_s, u"confirm finishing the restart lesson"_s)
-                << see(u"^Stunde heute abgeschlossen$"_s)
+                << tap(u"^Stunde$"_s, u"open the lesson window for the restart lesson"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"finish the restart lesson"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
                 << check(u"lesson history for the restart is saved"_s, [this, membership] {
                        const QVariantList lessons = m_data->practiceLessons(*membership);
                        if (lessons.size() != 1)

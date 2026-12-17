@@ -337,6 +337,8 @@ set(QUPIL_QML_FILES
     qml/components/LessonBadge.qml
     qml/components/TaskLessonCard.qml
     qml/components/PracticeTasksCard.qml
+    qml/components/FeedbackBars.qml
+    qml/components/PracticeAdapter.qml
     qml/components/PracticeHistoryCard.qml
     qml/components/LineScroll.qml
     qml/components/TextTouch.qml
@@ -389,6 +391,7 @@ set(QUPIL_QML_FILES
     qml/idea/IdeaPage.qml
     qml/idea/IdeaStudentPage.qml
     qml/idea/IdeaLessonSheet.qml
+    qml/idea/IdeaLessonTasks.qml
     qml/idea/IdeaPupilSheet.qml
     qml/idea/IdeaTaskSheet.qml
     qml/idea/IdeaEntrySheet.qml

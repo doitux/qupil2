@@ -30,9 +30,10 @@ QtObject {
         }
     }
 
-    //! Practice book: what the student answered ("a lot", "some", "hardly"; 3 … 1)
+    //! Practice book: what the student answered ("a lot", "some", "hardly"; 3 … 1; 4 "not at all")
     function practiced(value) {
         switch (value) {
+        case 4: return qsTrId("task.practiced.4")
         case 3: return qsTrId("task.practiced.3")
         case 2: return qsTrId("task.practiced.2")
         default: return qsTrId("task.practiced.1")

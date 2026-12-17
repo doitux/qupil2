@@ -4720,6 +4720,332 @@ Autor: %2</translation>
         <source>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</source>
         <translation>El estado actual de las tareas y puntos se guarda en el historial de clases. Los cambios posteriores no modifican esta entrada.</translation>
     </message>
+    <message id="practice.lesson.complete.short">
+        <source>Finish</source>
+        <translation>Finalizar</translation>
+    </message>
+    <message id="practice.lesson.title">
+        <source>Lesson</source>
+        <translation>Clase</translation>
+    </message>
+    <message id="practice.fab.lesson">
+        <source>Lesson</source>
+        <translation>Clase</translation>
+    </message>
+    <message id="practice.prepare">
+        <source>Prepare</source>
+        <translation>Preparar</translation>
+    </message>
+    <message id="practice.lesson.close_failed">
+        <source>The lesson could not be finished. What you entered is saved.</source>
+        <translation>No se pudo finalizar la clase. Lo introducido está guardado.</translation>
+    </message>
+    <message id="practice.lesson.save_failed">
+        <source>The tasks could not be saved.</source>
+        <translation>No se pudieron guardar las tareas.</translation>
+    </message>
+    <message id="practice.since">
+        <source>Practice phase since %1</source>
+        <extracomment>%1 = day of the lesson</extracomment>
+        <translation>Fase de práctica desde %1</translation>
+    </message>
+    <message id="practice.task.menu">
+        <source>Actions: %1</source>
+        <extracomment>%1 = task</extracomment>
+        <translation>Acciones: %1</translation>
+    </message>
+    <message id="practice.points_done" numerus="yes">
+        <source>%n point(s) done</source>
+        <translation>
+            <numerusform>%n punto hecho</numerusform>
+            <numerusform>%n puntos hechos</numerusform>
+        </translation>
+    </message>
+    <message id="practice.points_unchanged" numerus="yes">
+        <source>%n point(s) unchanged</source>
+        <translation>
+            <numerusform>%n punto sin cambios</numerusform>
+            <numerusform>%n puntos sin cambios</numerusform>
+        </translation>
+    </message>
+    <message id="practice.fb.practised">
+        <source>practised: %1</source>
+        <extracomment>%1 = level</extracomment>
+        <translation>practicado: %1</translation>
+    </message>
+    <message id="practice.fb.works">
+        <source>works: %1</source>
+        <extracomment>%1 = level</extracomment>
+        <translation>sale: %1</translation>
+    </message>
+    <message id="practice.fb.practised.short">
+        <source>practised</source>
+        <translation>practicado</translation>
+    </message>
+    <message id="practice.fb.works.short">
+        <source>works</source>
+        <translation>sale</translation>
+    </message>
+    <message id="task.practiced.4">
+        <source>not at all</source>
+        <translation>nada</translation>
+    </message>
+    <message id="practice.feedback.waiting">
+        <source>%1’s feedback on this practice phase is still to come</source>
+        <extracomment>%1 = first name</extracomment>
+        <translation>La respuesta de %1 sobre esta fase de práctica aún no ha llegado</translation>
+    </message>
+    <message id="practice.conflict.hint">
+        <source>Two devices finished this lesson differently. Choose which version counts.</source>
+        <translation>Dos dispositivos finalizaron esta clase de forma distinta. Elige qué versión vale.</translation>
+    </message>
+    <message id="practice.conflict.choose">
+        <source>Choose</source>
+        <translation>Elegir</translation>
+    </message>
+    <message id="practice.conflict.title">
+        <source>Which version counts?</source>
+        <translation>¿Qué versión vale?</translation>
+    </message>
+    <message id="practice.conflict.explain">
+        <source>Until you choose, the student sees the last state both versions agree on. Nothing is deleted.</source>
+        <translation>Hasta que elijas, el alumno ve el último estado en que coinciden ambas versiones. No se borra nada.</translation>
+    </message>
+    <message id="practice.conflict.version">
+        <source>Version %1 · %2</source>
+        <extracomment>%1 = number, %2 = day</extracomment>
+        <translation>Versión %1 · %2</translation>
+    </message>
+    <message id="practice.conflict.take">
+        <source>Use this version</source>
+        <translation>Usar esta versión</translation>
+    </message>
+    <message id="practice.correct">
+        <source>Correct</source>
+        <translation>Corregir</translation>
+    </message>
+    <message id="practice.correct.title">
+        <source>Correct the lesson</source>
+        <translation>Corregir la clase</translation>
+    </message>
+    <message id="practice.correct.save">
+        <source>Save correction</source>
+        <translation>Guardar corrección</translation>
+    </message>
+    <message id="practice.correct.hint">
+        <source>Typos are put right at the task itself. Here you mark what was really given in this lesson but not entered. The version before stays visible.</source>
+        <translation>Las erratas se corrigen en la propia tarea. Aquí marcas lo que de verdad se puso en esta clase pero no se anotó. La versión anterior sigue visible.</translation>
+    </message>
+    <message id="practice.correct.forgotten">
+        <source>Really given, not entered</source>
+        <translation>Realmente puesto, no anotado</translation>
+    </message>
+    <message id="practice.correct.nothing">
+        <source>Nothing changed: no correction needed.</source>
+        <translation>Nada ha cambiado: no hace falta corregir.</translation>
+    </message>
+    <message id="practice.corrected_on">
+        <source>corrected on %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>corregido el %1</translation>
+    </message>
+    <message id="practice.original.show">
+        <source>See the version before the correction</source>
+        <translation>Ver la versión antes de la corrección</translation>
+    </message>
+    <message id="practice.original.hide">
+        <source>Back to the corrected version</source>
+        <translation>Volver a la versión corregida</translation>
+    </message>
+    <message id="practice.original.shown">
+        <source>Version before the correction</source>
+        <translation>Versión antes de la corrección</translation>
+    </message>
+    <message id="practice.delete.title">
+        <source>Delete the task?</source>
+        <translation>¿Borrar la tarea?</translation>
+    </message>
+    <message id="practice.delete.text">
+        <source>“%1” is deleted. Lessons already finished keep it in the history.</source>
+        <extracomment>%1 = task</extracomment>
+        <translation>Se borra «%1». Las clases ya finalizadas la conservan en el historial.</translation>
+    </message>
+    <message id="practice.finish">
+        <source>Finished</source>
+        <translation>Conseguido</translation>
+    </message>
+    <message id="practice.finished_on">
+        <source>finished on %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>conseguido el %1</translation>
+    </message>
+    <message id="practice.start">
+        <source>Start</source>
+        <translation>Empezar</translation>
+    </message>
+    <message id="practice.group.planned">
+        <source>Planned</source>
+        <translation>Previstas</translation>
+    </message>
+    <message id="practice.group.paused">
+        <source>Paused</source>
+        <translation>En pausa</translation>
+    </message>
+    <message id="practice.group.finished">
+        <source>Finished</source>
+        <translation>Conseguidas</translation>
+    </message>
+    <message id="practice.pause">
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message id="practice.pause.hint">
+        <source>Nothing resumes by itself: when the day has come, the task card reminds you.</source>
+        <translation>Nada se reanuda solo: llegado el día, la tarjeta de tareas te lo recuerda.</translation>
+    </message>
+    <message id="practice.pause.2w">
+        <source>2 weeks</source>
+        <translation>2 semanas</translation>
+    </message>
+    <message id="practice.pause.4w">
+        <source>4 weeks</source>
+        <translation>4 semanas</translation>
+    </message>
+    <message id="practice.pause.day">
+        <source>Date</source>
+        <translation>Fecha</translation>
+    </message>
+    <message id="practice.pause.open">
+        <source>open</source>
+        <translation>abierto</translation>
+    </message>
+    <message id="practice.pause.over">
+        <source>%1: the pause is over</source>
+        <extracomment>%1 = task</extracomment>
+        <translation>%1: la pausa ha terminado</translation>
+    </message>
+    <message id="practice.history.fold">
+        <source>Fold: %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>Plegar: %1</translation>
+    </message>
+    <message id="practice.history.unfold">
+        <source>Unfold: %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>Desplegar: %1</translation>
+    </message>
+    <message id="practice.history.lesson">
+        <source>Lesson</source>
+        <translation>Clase</translation>
+    </message>
+    <message id="practice.history.resting">
+        <source>without tasks – task management rested</source>
+        <translation>sin tareas – el seguimiento de tareas estaba en pausa</translation>
+    </message>
+    <message id="practice.history.older" numerus="yes">
+        <source>%n older lesson(s)</source>
+        <translation>
+            <numerusform>%n clase anterior</numerusform>
+            <numerusform>%n clases anteriores</numerusform>
+        </translation>
+    </message>
+    <message id="practice.kind.new">
+        <source>new</source>
+        <translation>nueva</translation>
+    </message>
+    <message id="practice.kind.on">
+        <source>goes on</source>
+        <translation>sigue</translation>
+    </message>
+    <message id="practice.kind.done">
+        <source>finished</source>
+        <translation>conseguida</translation>
+    </message>
+    <message id="practice.kind.paused">
+        <source>paused</source>
+        <translation>en pausa</translation>
+    </message>
+    <message id="practice.kind.paused_until">
+        <source>paused until about %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>en pausa hasta aprox. %1</translation>
+    </message>
+    <message id="practice.kind.resumed">
+        <source>resumed</source>
+        <translation>retomada</translation>
+    </message>
+    <message id="practice.change.done">
+        <source>done: %1</source>
+        <extracomment>%1 = point</extracomment>
+        <translation>hecho: %1</translation>
+    </message>
+    <message id="practice.change.new">
+        <source>newly given: %1</source>
+        <extracomment>%1 = point</extracomment>
+        <translation>nuevo: %1</translation>
+    </message>
+    <message id="practice.change.done.short">
+        <source>done</source>
+        <translation>hecho</translation>
+    </message>
+    <message id="practice.change.new.short">
+        <source>newly given</source>
+        <translation>nuevo</translation>
+    </message>
+    <message id="practice.summary.new">
+        <source>New</source>
+        <translation>Nuevo</translation>
+    </message>
+    <message id="practice.summary.on">
+        <source>Goes on</source>
+        <translation>Sigue</translation>
+    </message>
+    <message id="practice.summary.finished">
+        <source>Finished</source>
+        <translation>Conseguido</translation>
+    </message>
+    <message id="practice.summary.paused">
+        <source>Paused</source>
+        <translation>En pausa</translation>
+    </message>
+    <message id="practice.summary.resumed">
+        <source>Resumed</source>
+        <translation>Retomado</translation>
+    </message>
+    <message id="practice.summary.feedback">
+        <source>Feedback</source>
+        <translation>Respuesta</translation>
+    </message>
+    <message id="practice.summary.added" numerus="yes">
+        <source>+%n point(s)</source>
+        <translation>
+            <numerusform>+%n punto</numerusform>
+            <numerusform>+%n puntos</numerusform>
+        </translation>
+    </message>
+    <message id="practice.summary.done" numerus="yes">
+        <source>%n done</source>
+        <translation>
+            <numerusform>%n hecho</numerusform>
+            <numerusform>%n hechos</numerusform>
+        </translation>
+    </message>
+    <message id="practice.note.heading">
+        <source>Note of the lesson</source>
+        <translation>Nota de la clase</translation>
+    </message>
+    <message id="practice.use_tasks">
+        <source>Use tasks</source>
+        <translation>Usar tareas</translation>
+    </message>
+    <message id="practice.use_tasks.hint">
+        <source>Off: this lesson keeps plain notes</source>
+        <translation>Desactivado: esta clase sigue con notas</translation>
+    </message>
+    <message id="practice.use_tasks.coupled">
+        <source>The student reads along in the app: tasks stay on</source>
+        <translation>El alumno lo sigue en la app: las tareas siguen activas</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Clase finalizada hoy</translation>

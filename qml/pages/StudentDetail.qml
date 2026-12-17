@@ -86,14 +86,18 @@ Item {
             return []
         return Data.practiceTasks(currentMembership)
     }
-    //! Finished lessons of the current lesson card (test mode only, schema 9)
-    readonly property var practiceLessons: {
+    //! The lesson card's history and what the task card needs (test mode only, schema 9)
+    readonly property bool practiceOn: App.testMode && currentMembership !== "" && Data.practiceTasksAvailable()
+    readonly property var practiceInfo: {
         if (Data.revision < 0) return undefined
-        if (!App.testMode || !currentMembership)
-            return []
-        return Data.practiceLessons(currentMembership)
+        return practiceOn ? Data.practiceCardInfo(currentMembership) : ({})
     }
-    readonly property bool practiceLessonCompletedToday: (practiceLessons || []).some(l => l.date === Data.today())
+    readonly property var practiceHistory: {
+        if (Data.revision < 0) return undefined
+        return practiceOn ? Data.practiceHistory(currentMembership) : []
+    }
+    //! "+ Stunde" and "Vorbereiten" with the lesson's tasks (phase 3): task management on
+    readonly property bool lessonWithTasks: practiceOn && !!practiceInfo.managed
     readonly property var pieces: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieces(currentMembership, pieceFilter) : [] }
     readonly property var pieceCounts: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieceCounts(currentMembership) : [0, 0, 0, 0, 0, 0] }
     readonly property var activities: { if (Data.revision < 0) return undefined; return studentId ? Data.activities(studentId) : [] }
@@ -447,6 +451,19 @@ Item {
                         checked: !!detail.togetherSwitch && detail.togetherSwitch.on
                         onTriggered: Data.keepTogether(detail.togetherSwitch.ids, !detail.togetherSwitch.on)
                     }
+                    // "Aufgaben verwenden" of this lesson's card (test mode, D-36; decision 17.12.2026)
+                    AppMenuSeparator {
+                        visible: detail.practiceOn
+                    }
+                    AppMenuItem {
+                        visible: detail.practiceOn
+                        text: qsTrId("practice.use_tasks")
+                        subtitle: (detail.practiceInfo || {}).coupled ? qsTrId("practice.use_tasks.coupled") : qsTrId("practice.use_tasks.hint")
+                        checkable: true
+                        toggle: true
+                        checked: (detail.practiceInfo || {}).enabled !== false
+                        onTriggered: Data.setPracticeTasksEnabled(detail.currentMembership, (detail.practiceInfo || {}).enabled === false)
+                    }
                     AppMenuSeparator {
                         visible: detail.currentLessonId !== ""
                     }
@@ -663,7 +680,8 @@ Item {
         anchors.bottomMargin: 12
         outlined: true
         iconName: "plan"
-        text: qsTrId("plan.label")
+        // Test mode with tasks: "Planung" becomes "Vorbereiten" (decision 17.12.2026)
+        text: detail.lessonWithTasks ? qsTrId("practice.prepare") : qsTrId("plan.label")
         onClicked: Nav.editPlan(detail.currentMembership, "")
     }
     Fab {
@@ -674,12 +692,15 @@ Item {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 20
         // Above the running metronome at the bottom right, not under it
-        anchors.bottomMargin: 20 + Nav.playerInset
+        // (and above the test-mode label: the lesson window starts here, phase 3)
+        anchors.bottomMargin: 20 + Math.max(Nav.playerInset, Nav.testInset)
         Behavior on anchors.bottomMargin { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         // Coupled with the practice book: "Tasks" (and the private note with them)
-        text: detail.tab === 0 ? (detail.coupled ? qsTrId("task.fab") : qsTrId("common.note")) : qsTrId("common.piece")
-        onClicked: detail.tab === 0 ? (detail.coupled ? Nav.editTasks(detail.currentMembership, "")
-                                                      : Nav.editNote(detail.currentMembership, ""))
+        // Test mode with tasks: "+ Notiz" becomes "+ Stunde" (decision 17.12.2026)
+        text: detail.tab === 0 ? (detail.lessonWithTasks ? qsTrId("practice.fab.lesson")
+                                  : detail.coupled ? qsTrId("task.fab") : qsTrId("common.note")) : qsTrId("common.piece")
+        onClicked: detail.tab === 0 ? (detail.coupled && !detail.practiceOn ? Nav.editTasks(detail.currentMembership, "")
+                                                                         : Nav.editNote(detail.currentMembership, ""))
                                     : Nav.editPiece(detail.currentMembership, "")
     }
 
@@ -739,19 +760,6 @@ Item {
             destructive: true
             text: qsTrId("student.delete")
             onTriggered: deleteStudent.open()
-        }
-    }
-
-    AppDialog {
-        id: completePracticeLessonDialog
-        title: qsTrId("practice.lesson.complete")
-        text: qsTrId("practice.lesson.complete.confirm")
-        iconName: "check"
-        rejectText: qsTrId("common.cancel")
-        acceptText: qsTrId("practice.lesson.complete")
-        onAccepted: {
-            if (Data.completePracticeLesson(detail.studentId, detail.currentMembership, Data.today()) !== "")
-                Nav.toast(qsTrId("practice.lesson.finished"))
         }
     }
 
@@ -1036,17 +1044,227 @@ Item {
         requireTitle: true
     }
 
+    // ---------------------------------------------------------------- tasks (test mode, phase 3)
+    AppMenu {
+        id: practiceTaskMenu
+        property var task: ({})
+        function show(taskId, anchor) {
+            task = (detail.practiceTasks || []).find(t => t.id === taskId) || ({})
+            if (task.id)
+                popup(anchor, anchor.width - width, anchor.height + 4)
+        }
+        AppMenuItem {
+            iconName: "edit"
+            text: qsTrId("common.edit")
+            onTriggered: {
+                practiceBackend.membershipId = detail.currentMembership
+                practiceTaskSheet.start(practiceTaskMenu.task.id)
+            }
+        }
+        AppMenuItem {
+            visible: practiceTaskMenu.task.state === "run"
+            iconName: "pause"
+            text: qsTrId("practice.pause")
+            onTriggered: practicePauseSheet.start(practiceTaskMenu.task)
+        }
+        AppMenuItem {
+            visible: practiceTaskMenu.task.state === "pause" || practiceTaskMenu.task.state === "plan"
+            iconName: "play"
+            text: practiceTaskMenu.task.state === "plan" ? qsTrId("practice.start") : qsTrId("idea.resume")
+            onTriggered: Data.setPracticeTaskState(detail.currentMembership, practiceTaskMenu.task.id, "run", "")
+        }
+        AppMenuItem {
+            visible: practiceTaskMenu.task.state !== "done"
+            iconName: "check"
+            text: qsTrId("practice.finish")
+            onTriggered: Data.setPracticeTaskState(detail.currentMembership, practiceTaskMenu.task.id, "done", "")
+        }
+        AppMenuSeparator {}
+        AppMenuItem {
+            iconName: "trash"
+            destructive: true
+            text: qsTrId("common.delete")
+            onTriggered: practiceDeleteDialog.open()
+        }
+    }
+    AppDialog {
+        id: practiceDeleteDialog
+        title: qsTrId("practice.delete.title")
+        text: qsTrId("practice.delete.text").arg(practiceTaskMenu.task.title || "")
+        iconName: "trash"
+        rejectText: qsTrId("common.cancel")
+        acceptText: qsTrId("common.delete")
+        onAccepted: Data.deletePracticeTask(practiceTaskMenu.task.id)
+    }
+    // Pause "until about": 2 weeks, 4 weeks, a day, open (decision 17.12.2026)
+    Sheet {
+        id: practicePauseSheet
+        property var task: ({})
+        property string choice: "open"
+        property string day
+        function plusDays(n) {
+            const d = new Date(Data.today() + "T12:00:00")
+            d.setDate(d.getDate() + n)
+            return Qt.formatDate(d, "yyyy-MM-dd")
+        }
+        function start(t) {
+            task = t
+            choice = "open"
+            day = plusDays(14)
+            open()
+        }
+        readonly property string until: choice === "2w" ? plusDays(14)
+                                       : choice === "4w" ? plusDays(28)
+                                       : choice === "day" ? day : ""
+        title: qsTrId("practice.pause")
+        onAccepted: Data.setPracticeTaskState(detail.currentMembership, task.id, "pause", until)
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: (practicePauseSheet.task.title || "") + "\n" + qsTrId("practice.pause.hint")
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+        }
+        FieldLabel { label: qsTrId("idea.pause.until") }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [{ key: "2w", label: qsTrId("practice.pause.2w") }, { key: "4w", label: qsTrId("practice.pause.4w") },
+                        { key: "day", label: qsTrId("practice.pause.day") }, { key: "open", label: qsTrId("practice.pause.open") }]
+                Chip {
+                    required property var modelData
+                    kind: "filter"
+                    text: modelData.label
+                    selected: practicePauseSheet.choice === modelData.key
+                    onClicked: practicePauseSheet.choice = modelData.key
+                }
+            }
+        }
+        DateField {
+            visible: practicePauseSheet.choice === "day"
+            label: qsTrId("practice.pause.day")
+            date: practicePauseSheet.day
+            onPicked: value => practicePauseSheet.day = value
+        }
+    }
+    // A correction of the newest lesson (A1): what was really given and not entered
+    Sheet {
+        id: practiceCorrectionSheet
+        property var candidates: []
+        property var chosen: ({})
+        function start() {
+            candidates = Data.practiceCorrectionCandidates(detail.currentMembership)
+            chosen = ({})
+            open()
+        }
+        title: qsTrId("practice.correct.title")
+        acceptText: qsTrId("practice.correct.save")
+        onAccepted: {
+            if (Data.correctPracticeLesson(detail.studentId, detail.currentMembership,
+                                           Object.keys(chosen).filter(k => chosen[k])) === "")
+                Nav.toast(qsTrId("practice.correct.nothing"))
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTrId("practice.correct.hint")
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+        }
+        SectionLabel {
+            visible: practiceCorrectionSheet.candidates.length > 0
+            text: qsTrId("practice.correct.forgotten")
+        }
+        Repeater {
+            model: practiceCorrectionSheet.candidates
+            SwitchRow {
+                required property var modelData
+                Layout.fillWidth: true
+                text: modelData.kind === "task" ? modelData.text : modelData.title + ": " + modelData.text
+                checked: !!practiceCorrectionSheet.chosen[modelData.id]
+                onToggled: {
+                    const next = Object.assign({}, practiceCorrectionSheet.chosen)
+                    next[modelData.id] = checked
+                    practiceCorrectionSheet.chosen = next
+                }
+            }
+        }
+    }
+    // Two devices closed differently: the teacher chooses the version that counts
+    Sheet {
+        id: practiceConflictSheet
+        property var versions: []
+        property string chosen
+        function start() {
+            versions = Data.practiceConflict(detail.currentMembership)
+            chosen = ""
+            open()
+        }
+        title: qsTrId("practice.conflict.title")
+        acceptText: qsTrId("practice.conflict.take")
+        canAccept: chosen !== ""
+        onAccepted: Data.choosePracticeVersion(detail.studentId, detail.currentMembership, chosen)
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTrId("practice.conflict.explain")
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+        }
+        Repeater {
+            model: practiceConflictSheet.versions
+            Card {
+                id: versionCard
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                border.width: practiceConflictSheet.chosen === modelData.id ? 2 : 1
+                border.color: practiceConflictSheet.chosen === modelData.id ? Theme.accent : Theme.border
+                spacing: 6
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: practiceConflictSheet.chosen === modelData.id
+                Accessible.name: qsTrId("practice.conflict.version").arg(index + 1).arg(Data.formatDate(modelData.date || "", true))
+                Accessible.onPressAction: practiceConflictSheet.chosen = modelData.id
+                Text {
+                    text: qsTrId("practice.conflict.version").arg(versionCard.index + 1).arg(Data.formatDate(versionCard.modelData.date || "", true))
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                    font.weight: Font.Bold
+                }
+                Repeater {
+                    model: versionCard.modelData.lines
+                    Text {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: modelData.title + (modelData.changes.length > 0
+                              ? ": " + modelData.changes.map(c => c.kind + " " + c.text).join(", ") : "")
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 14
+                    }
+                }
+                TapHandler { onTapped: practiceConflictSheet.chosen = versionCard.modelData.id }
+            }
+        }
+    }
+
     // ================================================================ notes
     Component {
         id: notesTab
         ColumnLayout {
             spacing: 10
-            // Additive practice tasks of this lesson card (test mode only)
+            // The lesson card's tasks (test mode only, phase 3)
             PracticeTasksCard {
-                visible: App.testMode && detail.currentMembership !== ""
+                visible: detail.practiceOn
                 Layout.fillWidth: true
                 tasks: detail.practiceTasks || []
-                completedToday: detail.practiceLessonCompletedToday
+                info: detail.practiceInfo || ({})
                 onAddRequested: {
                     practiceBackend.membershipId = detail.currentMembership
                     practiceTaskSheet.start("")
@@ -1056,13 +1274,18 @@ Item {
                     practiceTaskSheet.start(taskId)
                 }
                 onMoveRequested: (taskId, delta) => Data.movePracticeTask(detail.currentMembership, taskId, delta)
-                onCompleteRequested: completePracticeLessonDialog.open()
+                onMenuRequested: (taskId, anchor) => practiceTaskMenu.show(taskId, anchor)
+                onStateRequested: (taskId, state) => Data.setPracticeTaskState(detail.currentMembership, taskId, state, "")
+                onChooseRequested: practiceConflictSheet.start()
             }
-            // Finished lessons of this card (test mode only)
+            // The history of the card (test mode only, phase 3)
             PracticeHistoryCard {
-                visible: App.testMode && detail.currentMembership !== ""
+                visible: detail.practiceOn
                 Layout.fillWidth: true
-                lessons: detail.practiceLessons || []
+                entries: detail.practiceHistory || []
+                coupled: !!(detail.practiceInfo || {}).coupled
+                firstName: detail.student.forename || ""
+                onCorrectRequested: practiceCorrectionSheet.start()
             }
             // Plans first: what is planned for the next lessons (not notes yet)
             Repeater {
@@ -1093,7 +1316,7 @@ Item {
             }
             EmptyHint {
                 visible: detail.notes.length === 0 && detail.plans.length === 0 && detail.taskLessons.length === 0
-                         && (detail.practiceTasks || []).length === 0
+                         && (detail.practiceTasks || []).length === 0 && (detail.practiceHistory || []).length === 0
                 text: detail.memberships.length === 0 ? qsTrId("student.no_lesson") : qsTrId("notes.empty")
             }
             Repeater {

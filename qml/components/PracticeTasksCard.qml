@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
-// The lesson card's tasks in test mode: additive practice tasks stored in the isolated
-// test-mode database (practice_task / task_point). A tap unfolds the points; the pencil
-// opens the editor; "Neue Aufgabe" creates one on this lesson card. The grip on the
-// right moves a task: the list order is the priority, the most important task is on top.
+// The lesson card's tasks in test mode (phase 3, schema 9): the running tasks with their
+// open points, the done points folded into one line, the student's newest feedback as fill
+// bars, "⋯" for the task's menu (edit, pause until about, finish, delete). Below: paused
+// tasks whose pause is over, "Neue Aufgabe", and chips that unfold the planned, paused and
+// finished tasks. A conflict of two devices is shown here only (decision 17.12.2026).
+// The grip on the right moves a task: the list order is the priority.
 
 import QtQuick
 import QtQuick.Controls
@@ -15,16 +17,26 @@ Card {
     id: card
     objectName: "practiceTasksCard"
 
-    //! Tasks of this lesson card: [{ id, title, points: [{ id, text, done, priv }] }]
+    //! Tasks of this lesson card, every state: [{ id, title, state (run, pause, done, plan),
+    //! until, finished, feedback, points: [{ id, text, done, priv }] }]
     property var tasks: []
+    //! Data.practiceCardInfo: managed, coupled, since, conflict, pauseOver
+    property var info: ({})
+    readonly property var running: tasks.filter(t => t.state === "run")
+    readonly property var planned: tasks.filter(t => t.state === "plan")
+    readonly property var paused: tasks.filter(t => t.state === "pause")
+    readonly property var finished: tasks.filter(t => t.state === "done")
+    readonly property var pauseOver: tasks.filter(t => (info.pauseOver || []).indexOf(t.id) >= 0)
     //! Task ids whose points are unfolded
     property var opened: ({})
-    //! The lesson of this card was already finished today
-    property bool completedToday: false
+    //! Which of the chips is unfolded: "plan", "pause", "done" or ""
+    property string shownGroup
     signal addRequested()
     signal editRequested(string taskId)
     signal moveRequested(string taskId, int delta)
-    signal completeRequested()
+    signal menuRequested(string taskId, Item anchor)
+    signal stateRequested(string taskId, string state)
+    signal chooseRequested()
 
     function toggle(taskId) {
         const next = Object.assign({}, opened)
@@ -55,7 +67,7 @@ Card {
         return null
     }
     function startDrag(index, sceneY) {
-        if (dragIndex >= 0 || tasks.length < 2)
+        if (dragIndex >= 0 || running.length < 2)
             return
         const row = taskRows.itemAt(index)
         if (!row)
@@ -86,7 +98,7 @@ Card {
         const top = row.y + dragOffset
         const bottom = top + row.height
         let place = 0
-        for (let i = 0; i < tasks.length; ++i) {
+        for (let i = 0; i < running.length; ++i) {
             const other = taskRows.itemAt(i)
             if (i === dragIndex || !other)
                 continue
@@ -105,12 +117,18 @@ Card {
             return dragHeight
         return 0
     }
-    function moveTaskBy(index, delta) {
-        const task = tasks[index]
-        const to = index + delta
-        if (!task || to < 0 || to >= tasks.length)
+    //! Moves running task \a from to the place of running task \a to; paused, planned and
+    //! finished tasks keep their places in between (the whole list is the order)
+    function moveTo(from, to) {
+        const task = running[from]
+        const target = running[to]
+        if (!task || !target || from === to)
             return
-        moveRequested(task.id, delta)
+        const at = id => tasks.findIndex(t => t.id === id)
+        moveRequested(task.id, at(target.id) - at(task.id))
+    }
+    function moveTaskBy(index, delta) {
+        moveTo(index, index + delta)
     }
     function resetDrag() {
         if (dragFlick)
@@ -125,11 +143,8 @@ Card {
             return
         const from = dragIndex
         const to = dropIndex
-        const task = tasks[from]
-        const taskId = task ? task.id : ""
         resetDrag()
-        if (taskId !== "" && to >= 0 && to < tasks.length && from !== to)
-            moveRequested(taskId, to - from)
+        moveTo(from, to)
     }
     onTasksChanged: resetDrag()
 
@@ -171,8 +186,6 @@ Card {
             color: Theme.accentText
         }
         Text {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
             text: qsTrId("idea.tasks.heading")
             color: Theme.text
             font.family: Theme.fontFamily
@@ -181,10 +194,49 @@ Card {
             Accessible.role: Accessible.StaticText
             Accessible.name: text
         }
+        Text {
+            visible: (card.info.since || "") !== ""
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            text: qsTrId("practice.since").arg(Data.formatDate(card.info.since || "", true))
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+        }
+        Item { visible: (card.info.since || "") === ""; Layout.fillWidth: true }
+    }
+
+    // Two devices closed differently: shown here only, the teacher chooses
+    Rectangle {
+        visible: !!card.info.conflict
+        Layout.fillWidth: true
+        implicitHeight: conflictRow.implicitHeight + 20
+        radius: Theme.radiusSmall
+        color: Theme.accentSoft
+        RowLayout {
+            id: conflictRow
+            x: 12
+            y: 10
+            width: parent.width - 24
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTrId("practice.conflict.hint")
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: 14
+            }
+            IdeaLink {
+                text: qsTrId("practice.conflict.choose")
+                onClicked: card.chooseRequested()
+            }
+        }
     }
 
     Text {
-        visible: card.tasks.length === 0
+        visible: card.running.length === 0
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: qsTrId("task.none")
@@ -197,7 +249,7 @@ Card {
 
     Repeater {
         id: taskRows
-        model: card.tasks || []
+        model: card.running
         delegate: Item {
             id: taskItem
             required property var modelData
@@ -250,17 +302,20 @@ Card {
                     Layout.fillWidth: true
                     title: taskItem.modelData.title
                     status: taskItem.openPoints > 0 ? qsTrId("idea.points_open", taskItem.openPoints) : ""
+                    feedback: taskItem.modelData.feedback || null
+                    feedbackNone: card.info.coupled ? qsTrId("idea.fb.none") : ""
                     points: taskItem.modelData.points || []
+                    foldDone: true
                     open: card.opened[taskItem.modelData.id] === true
-                    editable: true
+                    menuable: true
                     onToggled: card.toggle(taskItem.modelData.id)
-                    onEdit: card.editRequested(taskItem.modelData.id)
+                    onMenu: anchor => card.menuRequested(taskItem.modelData.id, anchor)
                 }
 
                 // Handle: drags at once (mouse and finger); arrow keys move it too
                 Item {
                     id: grip
-                    visible: card.tasks.length > 1
+                    visible: card.running.length > 1
                     Layout.alignment: Qt.AlignTop
                     implicitWidth: 40
                     implicitHeight: 40
@@ -309,6 +364,45 @@ Card {
         }
     }
 
+    // A pause whose "until about" has come: nothing resumes by itself (D-20, D-31)
+    Repeater {
+        model: card.pauseOver
+        Rectangle {
+            id: overRow
+            required property var modelData
+            Layout.fillWidth: true
+            implicitHeight: overLine.implicitHeight + 16
+            radius: Theme.radiusSmall
+            color: Theme.surfaceSunken
+            RowLayout {
+                id: overLine
+                x: 12
+                y: 8
+                width: parent.width - 24
+                spacing: 8
+                Icon {
+                    Layout.preferredWidth: 16
+                    Layout.preferredHeight: 16
+                    name: "clock"
+                    color: Theme.icon
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: qsTrId("practice.pause.over").arg(overRow.modelData.title)
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                }
+                IdeaLink {
+                    text: qsTrId("idea.resume")
+                    Accessible.name: qsTrId("idea.resume.name").arg(overRow.modelData.title)
+                    onClicked: card.stateRequested(overRow.modelData.id, "run")
+                }
+            }
+        }
+    }
+
     IdeaLink {
         iconName: "plus"
         text: qsTrId("idea.task.add")
@@ -316,42 +410,82 @@ Card {
     }
 
     Rectangle {
+        visible: card.planned.length + card.paused.length + card.finished.length > 0
         Layout.fillWidth: true
         Layout.topMargin: 2
         implicitHeight: 1
-        color: Theme.border
+        color: Theme.divider
     }
 
-    ActionButton {
-        visible: !card.completedToday
-        Layout.fillWidth: true
-        kind: "secondary"
-        iconName: "check"
-        text: qsTrId("practice.lesson.complete")
-        onClicked: card.completeRequested()
-    }
-
-    RowLayout {
-        visible: card.completedToday
+    // Planned, paused, finished: chips that unfold their tasks
+    Flow {
+        visible: card.planned.length + card.paused.length + card.finished.length > 0
         Layout.fillWidth: true
         spacing: 8
-        Icon {
-            Layout.preferredWidth: 18
-            Layout.preferredHeight: 18
-            name: "check"
-            color: Theme.accentText
-            strokeWidth: 2.4
+        Repeater {
+            model: [{ key: "plan", label: qsTrId("practice.group.planned"), count: card.planned.length },
+                    { key: "pause", label: qsTrId("practice.group.paused"), count: card.paused.length },
+                    { key: "done", label: qsTrId("practice.group.finished"), count: card.finished.length }]
+            Chip {
+                required property var modelData
+                visible: modelData.count > 0
+                kind: "filter"
+                text: modelData.label + "  " + modelData.count
+                selected: card.shownGroup === modelData.key
+                onClicked: card.shownGroup = card.shownGroup === modelData.key ? "" : modelData.key
+            }
         }
-        Text {
+    }
+
+    Repeater {
+        model: card.shownGroup === "plan" ? card.planned : card.shownGroup === "pause" ? card.paused
+                                                       : card.shownGroup === "done" ? card.finished : []
+        RowLayout {
+            id: restRow
+            required property var modelData
             Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: qsTrId("practice.lesson.completed")
-            color: Theme.accentText
-            font.family: Theme.fontFamily
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
+            Layout.leftMargin: 4
+            spacing: 8
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: restRow.modelData.title
+                    color: card.shownGroup === "done" ? Theme.textMuted : Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    visible: text !== ""
+                    text: card.shownGroup === "pause" && restRow.modelData.until
+                          ? qsTrId("idea.until").arg(Data.formatDate(restRow.modelData.until))
+                          : card.shownGroup === "done" && restRow.modelData.finished
+                            ? qsTrId("practice.finished_on").arg(Data.formatDate(restRow.modelData.finished)) : ""
+                    color: Theme.textMuted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                }
+            }
+            IdeaLink {
+                visible: card.shownGroup !== "done"
+                iconName: "play"
+                text: card.shownGroup === "plan" ? qsTrId("practice.start") : qsTrId("idea.resume")
+                Accessible.name: (card.shownGroup === "plan" ? qsTrId("practice.start") : qsTrId("idea.resume"))
+                                 + ": " + restRow.modelData.title
+                onClicked: card.stateRequested(restRow.modelData.id, "run")
+            }
+            IconButton {
+                id: restMenu
+                size: 40
+                iconSize: 18
+                quiet: true
+                iconName: "more"
+                text: qsTrId("practice.task.menu").arg(restRow.modelData.title)
+                onClicked: card.menuRequested(restRow.modelData.id, restMenu)
+            }
         }
     }
 }

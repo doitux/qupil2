@@ -4720,6 +4720,332 @@ Author: %2</translation>
         <source>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</source>
         <translation>The current state of the tasks and points will be kept in the lesson history. Later changes do not change this entry.</translation>
     </message>
+    <message id="practice.lesson.complete.short">
+        <source>Finish</source>
+        <translation>Finish</translation>
+    </message>
+    <message id="practice.lesson.title">
+        <source>Lesson</source>
+        <translation>Lesson</translation>
+    </message>
+    <message id="practice.fab.lesson">
+        <source>Lesson</source>
+        <translation>Lesson</translation>
+    </message>
+    <message id="practice.prepare">
+        <source>Prepare</source>
+        <translation>Prepare</translation>
+    </message>
+    <message id="practice.lesson.close_failed">
+        <source>The lesson could not be finished. What you entered is saved.</source>
+        <translation>The lesson could not be finished. What you entered is saved.</translation>
+    </message>
+    <message id="practice.lesson.save_failed">
+        <source>The tasks could not be saved.</source>
+        <translation>The tasks could not be saved.</translation>
+    </message>
+    <message id="practice.since">
+        <source>Practice phase since %1</source>
+        <extracomment>%1 = day of the lesson</extracomment>
+        <translation>Practice phase since %1</translation>
+    </message>
+    <message id="practice.task.menu">
+        <source>Actions: %1</source>
+        <extracomment>%1 = task</extracomment>
+        <translation>Actions: %1</translation>
+    </message>
+    <message id="practice.points_done" numerus="yes">
+        <source>%n point(s) done</source>
+        <translation>
+            <numerusform>%n point done</numerusform>
+            <numerusform>%n points done</numerusform>
+        </translation>
+    </message>
+    <message id="practice.points_unchanged" numerus="yes">
+        <source>%n point(s) unchanged</source>
+        <translation>
+            <numerusform>%n point unchanged</numerusform>
+            <numerusform>%n points unchanged</numerusform>
+        </translation>
+    </message>
+    <message id="practice.fb.practised">
+        <source>practised: %1</source>
+        <extracomment>%1 = level</extracomment>
+        <translation>practised: %1</translation>
+    </message>
+    <message id="practice.fb.works">
+        <source>works: %1</source>
+        <extracomment>%1 = level</extracomment>
+        <translation>works: %1</translation>
+    </message>
+    <message id="practice.fb.practised.short">
+        <source>practised</source>
+        <translation>practised</translation>
+    </message>
+    <message id="practice.fb.works.short">
+        <source>works</source>
+        <translation>works</translation>
+    </message>
+    <message id="task.practiced.4">
+        <source>not at all</source>
+        <translation>not at all</translation>
+    </message>
+    <message id="practice.feedback.waiting">
+        <source>%1’s feedback on this practice phase is still to come</source>
+        <extracomment>%1 = first name</extracomment>
+        <translation>%1’s feedback on this practice phase is still to come</translation>
+    </message>
+    <message id="practice.conflict.hint">
+        <source>Two devices finished this lesson differently. Choose which version counts.</source>
+        <translation>Two devices finished this lesson differently. Choose which version counts.</translation>
+    </message>
+    <message id="practice.conflict.choose">
+        <source>Choose</source>
+        <translation>Choose</translation>
+    </message>
+    <message id="practice.conflict.title">
+        <source>Which version counts?</source>
+        <translation>Which version counts?</translation>
+    </message>
+    <message id="practice.conflict.explain">
+        <source>Until you choose, the student sees the last state both versions agree on. Nothing is deleted.</source>
+        <translation>Until you choose, the student sees the last state both versions agree on. Nothing is deleted.</translation>
+    </message>
+    <message id="practice.conflict.version">
+        <source>Version %1 · %2</source>
+        <extracomment>%1 = number, %2 = day</extracomment>
+        <translation>Version %1 · %2</translation>
+    </message>
+    <message id="practice.conflict.take">
+        <source>Use this version</source>
+        <translation>Use this version</translation>
+    </message>
+    <message id="practice.correct">
+        <source>Correct</source>
+        <translation>Correct</translation>
+    </message>
+    <message id="practice.correct.title">
+        <source>Correct the lesson</source>
+        <translation>Correct the lesson</translation>
+    </message>
+    <message id="practice.correct.save">
+        <source>Save correction</source>
+        <translation>Save correction</translation>
+    </message>
+    <message id="practice.correct.hint">
+        <source>Typos are put right at the task itself. Here you mark what was really given in this lesson but not entered. The version before stays visible.</source>
+        <translation>Typos are put right at the task itself. Here you mark what was really given in this lesson but not entered. The version before stays visible.</translation>
+    </message>
+    <message id="practice.correct.forgotten">
+        <source>Really given, not entered</source>
+        <translation>Really given, not entered</translation>
+    </message>
+    <message id="practice.correct.nothing">
+        <source>Nothing changed: no correction needed.</source>
+        <translation>Nothing changed: no correction needed.</translation>
+    </message>
+    <message id="practice.corrected_on">
+        <source>corrected on %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>corrected on %1</translation>
+    </message>
+    <message id="practice.original.show">
+        <source>See the version before the correction</source>
+        <translation>See the version before the correction</translation>
+    </message>
+    <message id="practice.original.hide">
+        <source>Back to the corrected version</source>
+        <translation>Back to the corrected version</translation>
+    </message>
+    <message id="practice.original.shown">
+        <source>Version before the correction</source>
+        <translation>Version before the correction</translation>
+    </message>
+    <message id="practice.delete.title">
+        <source>Delete the task?</source>
+        <translation>Delete the task?</translation>
+    </message>
+    <message id="practice.delete.text">
+        <source>“%1” is deleted. Lessons already finished keep it in the history.</source>
+        <extracomment>%1 = task</extracomment>
+        <translation>“%1” is deleted. Lessons already finished keep it in the history.</translation>
+    </message>
+    <message id="practice.finish">
+        <source>Finished</source>
+        <translation>Finished</translation>
+    </message>
+    <message id="practice.finished_on">
+        <source>finished on %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>finished on %1</translation>
+    </message>
+    <message id="practice.start">
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message id="practice.group.planned">
+        <source>Planned</source>
+        <translation>Planned</translation>
+    </message>
+    <message id="practice.group.paused">
+        <source>Paused</source>
+        <translation>Paused</translation>
+    </message>
+    <message id="practice.group.finished">
+        <source>Finished</source>
+        <translation>Finished</translation>
+    </message>
+    <message id="practice.pause">
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message id="practice.pause.hint">
+        <source>Nothing resumes by itself: when the day has come, the task card reminds you.</source>
+        <translation>Nothing resumes by itself: when the day has come, the task card reminds you.</translation>
+    </message>
+    <message id="practice.pause.2w">
+        <source>2 weeks</source>
+        <translation>2 weeks</translation>
+    </message>
+    <message id="practice.pause.4w">
+        <source>4 weeks</source>
+        <translation>4 weeks</translation>
+    </message>
+    <message id="practice.pause.day">
+        <source>Date</source>
+        <translation>Date</translation>
+    </message>
+    <message id="practice.pause.open">
+        <source>open</source>
+        <translation>open</translation>
+    </message>
+    <message id="practice.pause.over">
+        <source>%1: the pause is over</source>
+        <extracomment>%1 = task</extracomment>
+        <translation>%1: the pause is over</translation>
+    </message>
+    <message id="practice.history.fold">
+        <source>Fold: %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>Fold: %1</translation>
+    </message>
+    <message id="practice.history.unfold">
+        <source>Unfold: %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>Unfold: %1</translation>
+    </message>
+    <message id="practice.history.lesson">
+        <source>Lesson</source>
+        <translation>Lesson</translation>
+    </message>
+    <message id="practice.history.resting">
+        <source>without tasks – task management rested</source>
+        <translation>without tasks – task management rested</translation>
+    </message>
+    <message id="practice.history.older" numerus="yes">
+        <source>%n older lesson(s)</source>
+        <translation>
+            <numerusform>%n older lesson</numerusform>
+            <numerusform>%n older lessons</numerusform>
+        </translation>
+    </message>
+    <message id="practice.kind.new">
+        <source>new</source>
+        <translation>new</translation>
+    </message>
+    <message id="practice.kind.on">
+        <source>goes on</source>
+        <translation>goes on</translation>
+    </message>
+    <message id="practice.kind.done">
+        <source>finished</source>
+        <translation>finished</translation>
+    </message>
+    <message id="practice.kind.paused">
+        <source>paused</source>
+        <translation>paused</translation>
+    </message>
+    <message id="practice.kind.paused_until">
+        <source>paused until about %1</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>paused until about %1</translation>
+    </message>
+    <message id="practice.kind.resumed">
+        <source>resumed</source>
+        <translation>resumed</translation>
+    </message>
+    <message id="practice.change.done">
+        <source>done: %1</source>
+        <extracomment>%1 = point</extracomment>
+        <translation>done: %1</translation>
+    </message>
+    <message id="practice.change.new">
+        <source>newly given: %1</source>
+        <extracomment>%1 = point</extracomment>
+        <translation>newly given: %1</translation>
+    </message>
+    <message id="practice.change.done.short">
+        <source>done</source>
+        <translation>done</translation>
+    </message>
+    <message id="practice.change.new.short">
+        <source>newly given</source>
+        <translation>newly given</translation>
+    </message>
+    <message id="practice.summary.new">
+        <source>New</source>
+        <translation>New</translation>
+    </message>
+    <message id="practice.summary.on">
+        <source>Goes on</source>
+        <translation>Goes on</translation>
+    </message>
+    <message id="practice.summary.finished">
+        <source>Finished</source>
+        <translation>Finished</translation>
+    </message>
+    <message id="practice.summary.paused">
+        <source>Paused</source>
+        <translation>Paused</translation>
+    </message>
+    <message id="practice.summary.resumed">
+        <source>Resumed</source>
+        <translation>Resumed</translation>
+    </message>
+    <message id="practice.summary.feedback">
+        <source>Feedback</source>
+        <translation>Feedback</translation>
+    </message>
+    <message id="practice.summary.added" numerus="yes">
+        <source>+%n point(s)</source>
+        <translation>
+            <numerusform>+%n point</numerusform>
+            <numerusform>+%n points</numerusform>
+        </translation>
+    </message>
+    <message id="practice.summary.done" numerus="yes">
+        <source>%n done</source>
+        <translation>
+            <numerusform>%n done</numerusform>
+            <numerusform>%n done</numerusform>
+        </translation>
+    </message>
+    <message id="practice.note.heading">
+        <source>Note of the lesson</source>
+        <translation>Note of the lesson</translation>
+    </message>
+    <message id="practice.use_tasks">
+        <source>Use tasks</source>
+        <translation>Use tasks</translation>
+    </message>
+    <message id="practice.use_tasks.hint">
+        <source>Off: this lesson keeps plain notes</source>
+        <translation>Off: this lesson keeps plain notes</translation>
+    </message>
+    <message id="practice.use_tasks.coupled">
+        <source>The student reads along in the app: tasks stay on</source>
+        <translation>The student reads along in the app: tasks stay on</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Lesson finished today</translation>

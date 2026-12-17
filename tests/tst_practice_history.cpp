@@ -585,6 +585,14 @@ private slots:
         const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
         hold(card, u"2026-11-04"_s);
         const QString forgotten = m_practice->addPoint(t, u"Auftakt zählen"_s);
+        const QString mine = m_practice->addPoint(t, u"Nur für mich"_s, true);
+        const QString later = m_practice->addTask(card, mia, u"Gigue"_s);
+        // What a correction can add: the public points and tasks the lesson did not give
+        QStringList offered;
+        for (const QVariant &v : m_data->practiceCorrectionCandidates(m))
+            offered << v.toMap().value(u"id"_s).toString();
+        QVERIFY(offered.contains(forgotten) && offered.contains(later));
+        QVERIFY(!offered.contains(mine) && !offered.contains(t));
         const QString corrected = m_data->correctPracticeLesson(mia, m, { forgotten });
         QVERIFY(!corrected.isEmpty());
         QVERIFY(!m_data->practiceHistory(m).value(0).toMap().value(u"corrected_at"_s).toString().isEmpty());

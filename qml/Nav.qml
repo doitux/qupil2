@@ -10,6 +10,8 @@ QtObject {
     //! Height taken at the bottom right by the running metronome (Main.qml): floating
     //! buttons of a page ("+ Note") sit above it instead of under it
     property real playerInset: 0
+    //! Room the test-mode label takes at the bottom (floating buttons stay above it)
+    property real testInset: 0
     //! Height of the on-screen keyboard over the window (set by Main.qml): Android and iOS
     property real keyboardInset: 0
     //! iOS: an editor opened for typing, the keyboard is about to come (Main.qml makes room)

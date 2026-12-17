@@ -860,6 +860,11 @@ ApplicationWindow {
     }
     Binding {
         target: Nav
+        property: "testInset"
+        value: testLabel.visible ? testLabel.height + 8 : 0
+    }
+    Binding {
+        target: Nav
         property: "playerInset"
         value: miniPlayer.visible ? miniPlayer.height + miniPlayer.anchors.bottomMargin - 8 : 0
     }

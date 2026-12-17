@@ -5,6 +5,10 @@
 // chosen under Appearance).
 // In group lessons it can be saved for all students of the lesson.
 // Also the plan of a lesson (editPlan) and a note made from a plan (fromPlan).
+// Test mode with tasks (phase 3): "+ Stunde" is this window with the lesson's tasks above the
+// note, "Speichern" (only saves) and "Stunde abschließen" (publishes); "Vorbereiten" is the
+// plan with the tasks to mark as due (decisions 17.12.2026). A card without task management
+// keeps the plain note window (3A).
 
 import QtQuick
 import QtQuick.Controls
@@ -16,6 +20,9 @@ Sheet {
 
     property string membershipId
     property string noteId
+    //! The lesson's tasks above the note (test mode, task management on, a single lesson)
+    property bool withTasks: false
+    property string studentId
     property string date
     property bool forAll: true
     property var info: ({})
@@ -59,14 +66,52 @@ Sheet {
             noteText.text = ""
             forAll = defaultForAll
         }
+        setupTasks(false)
         open()
-        noteText.forceActiveFocus()
+        // With tasks the list comes first: the keyboard stays down until one types
+        if (!withTasks)
+            noteText.forceActiveFocus()
+    }
+
+    //! Test mode: the lesson's tasks come into the window (a new lesson note or the plan)
+    function setupTasks(asPrepare) {
+        studentId = Data.get("membership", membershipId).student_id || ""
+        withTasks = App.testMode && Data.practiceTasksAvailable() && studentId !== "" && groupSize <= 1
+                    && (asPrepare || noteId === "") && !!Data.practiceCardInfo(membershipId).managed
+        if (!withTasks)
+            return
+        const lesson = Data.practiceLesson(membershipId, date)
+        // "+ Stunde" again the same day: the lesson's note, not a second one
+        if (!asPrepare && noteId === "" && lesson.note_id && Data.get("note", lesson.note_id).id) {
+            noteId = lesson.note_id
+            noteText.text = Data.noteHtml(Data.get("note", noteId).content || "", Theme.noteMark)
+        }
+        practiceAdapter.membershipId = membershipId
+        practiceAdapter.name = Data.get("student", studentId).forename || ""
+        practiceAdapter.date = date
+        practiceAdapter.due = lesson.due || []
+        lessonTasks.load(asPrepare)
+    }
+    //! Saves the tasks of the window (after the note or plan is saved)
+    function saveTasks(savedNote, savedPlan, close) {
+        const d = practiceAdapter.lessonDraft(lessonTasks.draft())
+        if (plan) {
+            const due = lessonTasks.draft().tasks.filter(t => t.due && t.state === "run" && !t.isNew).map(t => t.id)
+            Data.savePracticeLesson(studentId, membershipId, date, d, "", false)
+            Data.savePracticePreparation(membershipId, date, due, savedPlan)
+            return
+        }
+        if (Data.savePracticeLesson(studentId, membershipId, date, d, savedNote, close) === "")
+            Nav.toast(close ? qsTrId("practice.lesson.close_failed") : qsTrId("practice.lesson.save_failed"))
+        else if (close)
+            Nav.toast(qsTrId("practice.lesson.finished"))
     }
 
     //! New note for today with the text of an older one, to adjust for the next lesson
     function copy(membership, sourceNote) {
         const n = Data.get("note", sourceNote)
         edit(membership, "")
+        withTasks = false
         copiedFrom = n.date || ""
         noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
@@ -89,11 +134,13 @@ Sheet {
             forAll = Data.setting("save_for_all_students", 1) !== 0 && p.shared > 1
         }
         noteText.cursorPosition = noteText.length
+        setupTasks(true)
     }
 
     //! The note made from the ticked points of a plan, to adjust before saving
     function fromPlan(membership, id, content, restContent, restCount) {
         edit(membership, "")
+        withTasks = false
         const p = Data.plans(membership).find(x => x.id === id) || {}
         fromPlanId = id
         rest = restContent
@@ -148,21 +195,34 @@ Sheet {
     // Saved, cancelled or closed: no draft any more
     onClosed: if (!quitting) Nav.clearNoteDraft()
 
-    title: plan ? (planId ? qsTrId("plan.edit") : qsTrId("plan.new")) : noteId ? qsTrId("note.edit") : qsTrId("note.new")
-    acceptText: plan ? qsTrId("plan.save") : qsTrId("note.save")
-    canAccept: noteText.length > 0
+    title: withTasks ? (plan ? qsTrId("practice.prepare") : qsTrId("practice.lesson.title"))
+                     : plan ? (planId ? qsTrId("plan.edit") : qsTrId("plan.new")) : noteId ? qsTrId("note.edit") : qsTrId("note.new")
+    acceptText: plan ? qsTrId("plan.save") : withTasks ? qsTrId("common.save") : qsTrId("note.save")
+    canAccept: noteText.length > 0 || withTasks
+    // "+ Stunde": "Stunde abschließen" publishes (decision 17.12.2026, Tastatur B)
+    secondText: withTasks && !plan ? qsTrId("practice.lesson.complete") : ""
+    secondShortText: qsTrId("practice.lesson.complete.short")
     onAccepted: {
         // Stored compactly: **bold**, *italic*, ++underlined++, ==marked==
         const content = formatter.markup()
-        if (plan)
-            Data.savePlan(membershipId, planId, date, content, forAll && groupSize > 1)
-        else if (fromPlanId)
-            Data.planToNote(fromPlanId, content, rest, forAll && groupSize > 1)
-        else if (noteId)
-            Data.updateNote(noteId, date, content, forAll && groupSize > 1)
-        else
-            Data.addNote(membershipId, date, content, forAll && groupSize > 1)
+        const shared = forAll && groupSize > 1
+        let savedNote = noteId
+        let savedPlan = planId
+        if (noteText.length > 0 || !withTasks) {
+            if (plan)
+                savedPlan = Data.savePlan(membershipId, planId, date, content, shared) || planId
+            else if (fromPlanId)
+                Data.planToNote(fromPlanId, content, rest, shared)
+            else if (noteId)
+                Data.updateNote(noteId, date, content, shared)
+            else
+                savedNote = Data.addNote(membershipId, date, content, shared)
+        }
+        if (withTasks)
+            saveTasks(savedNote, savedPlan, secondPending)
     }
+
+    PracticeAdapter { id: practiceAdapter }
 
     //! Phones: lesson and date in one line, the shorter hint, no "Note" label, so the
     //! text has room above the keyboard
@@ -363,6 +423,15 @@ Sheet {
             }
         }
     ]
+
+    // The lesson's tasks (test mode, phase 3): the same list as in the trial
+    IdeaLessonTasks {
+        id: lessonTasks
+        visible: editor.withTasks
+        demo: practiceAdapter
+        studentId: editor.studentId
+        extraAllowed: false
+    }
 
     ColumnLayout {
         Layout.fillWidth: true

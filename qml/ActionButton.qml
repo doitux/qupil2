@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
 // Button in the Qupil look.
-//   kind: "primary" (filled accent), "secondary" (tinted), "danger", "quiet" (text only)
+//   kind: "primary" (filled accent), "secondary" (tinted), "danger", "quiet" (text only),
+//         "lime" (the highlight colour: "Stunde abschließen", the step that publishes)
 // Usage: ActionButton { kind: "primary"; iconName: "import"; text: qsTrId("…") }
 
 import QtQuick
@@ -18,9 +19,11 @@ AbstractButton {
     readonly property color fill: kind === "primary" ? Theme.accent
                                 : kind === "danger" ? Theme.dangerFill
                                 : kind === "quiet" ? "transparent"
+                                : kind === "lime" ? Theme.lime
                                 : Theme.accentSoft
     readonly property color ink: kind === "primary" ? Theme.textOnAccent
                                : kind === "danger" ? Theme.textOnDanger
+                               : kind === "lime" ? Theme.textOnLime
                                : Theme.accentText
 
     implicitHeight: Theme.touchTarget

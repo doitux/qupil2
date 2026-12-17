@@ -66,8 +66,14 @@ QVariantList DataService::practiceTasks(const QString &membershipId) const
         return {};
     QVariantList out;
     const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
-    for (const QVariant &v : m_practice->tasks(card, student))
-        out << screenTask(v.toMap());
+    for (const QVariant &v : m_practice->tasks(card, student)) {
+        QVariantMap t = screenTask(v.toMap());
+        // The student's newest answer (phase 3: fill bars on the task card)
+        const QVariantList answers = m_practice->feedback(t.value(u"id"_s).toString(), student);
+        if (!answers.isEmpty())
+            t.insert(u"feedback"_s, answers.last());
+        out << t;
+    }
     return out;
 }
 
@@ -486,6 +492,39 @@ QString DataService::correctPracticeLesson(const QString &studentId, const QStri
         return {};
     const QString card = m_practice->cardOf(membershipId);
     return card.isEmpty() ? QString() : m_practice->correct(studentId, card, Qupil::Clock::now(), additions);
+}
+
+QVariantList DataService::practiceCorrectionCandidates(const QString &membershipId) const
+{
+    const QString card = m_practice->cardOf(membershipId);
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (card.isEmpty() || student.isEmpty() || m_practice->closings(student, card).isEmpty())
+        return {};
+    const QVariantList given = m_practice->currentState(student, card).value(u"tasks"_s).toList();
+    QVariantList out;
+    for (const QVariant &v : m_practice->tasks(card, student)) {
+        const QVariantMap t = v.toMap();
+        if (t.value(u"private"_s).toBool() || t.value(u"state"_s).toInt() == Practice::Planned)
+            continue;
+        QVariantMap was;
+        for (const QVariant &g : given)
+            if (g.toMap().value(u"id"_s) == t.value(u"id"_s))
+                was = g.toMap();
+        if (was.isEmpty())
+            out << QVariantMap { { u"id"_s, t.value(u"id"_s) }, { u"kind"_s, u"task"_s }, { u"title"_s, t.value(u"title"_s) },
+                                 { u"text"_s, t.value(u"title"_s) } };
+        QSet<QString> givenPoints;
+        for (const QVariant &p : was.value(u"points"_s).toList())
+            givenPoints.insert(p.toMap().value(u"id"_s).toString());
+        for (const QVariant &pv : t.value(u"points"_s).toList()) {
+            const QVariantMap p = pv.toMap();
+            if (p.value(u"private"_s).toBool() || givenPoints.contains(p.value(u"id"_s).toString()))
+                continue;
+            out << QVariantMap { { u"id"_s, p.value(u"id"_s) }, { u"kind"_s, u"point"_s }, { u"title"_s, t.value(u"title"_s) },
+                                 { u"text"_s, p.value(u"text"_s) } };
+        }
+    }
+    return out;
 }
 
 QVariantList DataService::practiceConflict(const QString &membershipId) const
