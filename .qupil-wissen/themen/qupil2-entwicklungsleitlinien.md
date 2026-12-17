@@ -304,6 +304,17 @@ jeder Zustand, in dem die Daten sein können (offen, da aber nicht offen,
 unlesbar, nur WAL nach einem Absturz, leer, Testmodus). Wege, die dasselbe tun,
 werden nebeneinandergelegt: Behandelt einer einen Fall, den der andere nicht
 behandelt, ist das ein Befund.
+
+**Jede Reparatur genauso gründlich wie der erste Stand (Nutzerauftrag
+17.12.2026):** Die Selbstprüfung gilt von Anfang an und für jede Reparatur,
+auch die kleinste am Ende einer Review-Runde. Eine Reparatur sichert nie nur das
+gemeldete Beispiel ab. Zusätzlich zu den fünf Fällen bekommt sie mindestens
+diese Gegenproben, jeweils als Test:
+1. **Zeitpunkt:** vorher, währenddessen und nachher (z. B. vor, während und
+   nach einem offenen Konflikt, vor und nach einer Auswahl oder einem Sync).
+2. **Gegner-Sicht bei Schutzfunktionen:** Wie würde ich meinen eigenen Schutz
+   umgehen? (Link auf Datei oder Ordner, gleicher Name am Ziel, anderer Ordner,
+   anderer Weg zur selben Funktion.)
 Eigene Befunde zu S1–S5 stuft er nie selbst auf „später“ herab; er legt sie
 dem Nutzer als Situation mit Varianten vor (§4.1).
 

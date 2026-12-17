@@ -5,6 +5,9 @@
 // the schema-9 model (docs/tasks-model.md). Written before the model (guidelines, rule 2).
 // Invented data only.
 
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -239,6 +242,20 @@ private slots:
         QCOMPARE(Database::schemaVersionOf(outside), 8);
         QVERIFY(outsideFile.open(QIODevice::ReadOnly));
         QCOMPARE(outsideFile.readAll(), outsideContent);
+        outsideFile.close();
+        // Self-check, opponent's view: a hard link to the real database, a linked companion file
+        // ("-wal") and a path with ".." are refused as well
+        const QString hard = m_dir.filePath(u"hard/testmode/qupil.db"_s);
+        QDir().mkpath(QFileInfo(hard).absolutePath());
+        QCOMPARE(::link(QFile::encodeName(outside).constData(), QFile::encodeName(hard).constData()), 0);
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, hard, &error));
+        QCOMPARE(Database::schemaVersionOf(outside), 8);
+        const QString companion = m_dir.filePath(u"companion/testmode/qupil.db"_s);
+        QDir().mkpath(QFileInfo(companion).absolutePath());
+        QVERIFY(QFile::link(outside + u"-wal"_s, companion + u"-wal"_s));
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, companion, &error));
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, m_dir.filePath(u"outside/testmode/../qupil.db"_s), &error));
+        QCOMPARE(Database::schemaVersionOf(outside), 8);
 #endif
     }
 
@@ -588,6 +605,29 @@ private slots:
             QVERIFY(!m_practice->choose(mia, card, chooseActive ? activeThere : finishedHere, at(u"2026-11-12"_s)).isEmpty());
             QCOMPARE(m_practice->setTaskState(t, Practice::Active), chooseActive);
         }
+    }
+
+    void choosingTheFinishedVersionFinishesTheTask()
+    {
+        // Self-check, time "after": the task was reopened here before the other device's closing
+        // (showing it finished) arrived; the teacher then chooses that version. The task follows
+        // the choice and stays finished (B1), so the next closing does not show it active again
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-04"_s).value(0);
+        m_practice->addPoint(t, u"Takt 1–8"_s);
+        hold(card, u"2026-11-11"_s);   // here: still active, with a new point
+        QVariantMap finishedState = m_practice->closing(base).value(u"public_state"_s).toMap();
+        QVariantList list = finishedState.value(u"tasks"_s).toList();
+        QVariantMap entry = list.first().toMap();
+        entry.insert(u"state"_s, int(Practice::Finished));
+        list.replace(0, entry);
+        finishedState.insert(u"tasks"_s, list);
+        const QString there = closingFromOtherDevice(mia, card, base, finishedState, u"2026-11-11T17:00:00.000Z"_s);
+        QVERIFY(!m_practice->choose(mia, card, there, at(u"2026-11-12"_s)).isEmpty());
+        QCOMPARE(m_practice->task(t).value(u"state"_s).toInt(), int(Practice::Finished));
+        QVERIFY(!m_practice->setTaskState(t, Practice::Active));
     }
 
     void correctionDoesNotPublishStateChanges()
