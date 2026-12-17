@@ -116,6 +116,14 @@ public:
     QVariantMap closing(const QString &closingId) const;
     //! The closings of a student on a card, oldest first
     QVariantList closings(const QString &studentId, const QString &cardId) const;
+    /*!
+        Closings that two devices made from the same state (offline) with different content
+        and no choice yet: each conflict is { "closings": [ids, newest first] }. Equal content
+        is no conflict. While a conflict is open, currentState() is the last undisputed state.
+    */
+    QVariantList conflicts(const QString &studentId, const QString &cardId) const;
+    //! The teacher's choice in a conflict: a closing of kind Choice with \a closingId's state
+    QString choose(const QString &studentId, const QString &cardId, const QString &closingId, const QDateTime &at);
 
     // ------------------------------------------------------------ feedback (I-12)
     //! The student's answer for one task in one round (the round is the closing's id)

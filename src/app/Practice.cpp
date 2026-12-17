@@ -727,6 +727,9 @@ QVariantList Practice::closings(const QString &studentId, const QString &cardId)
 
 // ------------------------------------------------------------------ feedback
 
+QVariantList Practice::conflicts(const QString &, const QString &) const { return {}; }
+QString Practice::choose(const QString &, const QString &, const QString &, const QDateTime &) { return {}; }
+
 bool Practice::recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
                               int works, bool done, qint64 at)
 {

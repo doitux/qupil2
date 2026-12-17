@@ -5,6 +5,7 @@
 // the schema-9 model (docs/tasks-model.md). Written before the model (guidelines, rule 2).
 // Invented data only.
 
+#include <QJsonDocument>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
@@ -284,6 +285,89 @@ private slots:
         // At the next closing the pause counts
         const QVariantMap next = m_practice->closing(hold(card, u"2026-11-11"_s).value(0));
         QCOMPARE(find(tasksOf(next.value(u"public_state"_s).toMap()), t).value(u"state"_s).toInt(), int(Practice::Paused));
+    }
+
+    //! A closing as another device made it offline (as the sync brings it)
+    QString closingFromOtherDevice(const QString &student, const QString &card, const QString &predecessor,
+                                   const QVariantMap &publicState, const QString &closedAt)
+    {
+        return m_store->create(u"lesson_close"_s,
+                               { { u"entry_id"_s, m_practice->addLesson(card, closedAt.left(10)) }, { u"card_id"_s, card },
+                                 { u"student_id"_s, student }, { u"predecessor"_s, predecessor }, { u"kind"_s, 0 },
+                                 { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(publicState).toJson()) },
+                                 { u"internal_state"_s, u"{}"_s }, { u"new_round"_s, 1 }, { u"closed_at"_s, closedAt } });
+    }
+
+    void conflictingClosingsWaitForAChoice()
+    {
+        // Roadmap §5.2: two devices close offline from the same state. Different content: both
+        // stay, the student sees the last undisputed state until the teacher chooses
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        m_practice->addPoint(t, u"Takt 1–8"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        const QVariantMap undisputed = m_practice->currentState(mia, card);
+        m_practice->addPoint(t, u"Takt 9–16"_s);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        QCOMPARE(m_practice->closing(here).value(u"predecessor"_s).toString(), base);
+        QVariantMap otherState = undisputed;   // the other device: something else, from the same base
+        QVariantList otherTasks = otherState.value(u"tasks"_s).toList();
+        QVariantMap first = otherTasks.first().toMap();
+        first.insert(u"title"_s, u"Menuett (anderes Gerät)"_s);
+        otherTasks.replace(0, first);
+        otherState.insert(u"tasks"_s, otherTasks);
+        const QString there = closingFromOtherDevice(mia, card, base, otherState, u"2026-11-10T17:00:00.000Z"_s);
+        QVERIFY(!there.isEmpty());
+
+        const QVariantList open = m_practice->conflicts(mia, card);
+        QCOMPARE(open.size(), 1);
+        const QStringList both = open.first().toMap().value(u"closings"_s).toStringList();
+        QVERIFY(both.contains(here) && both.contains(there));
+        QCOMPARE(m_practice->currentState(mia, card), undisputed);   // the last undisputed state
+
+        const QString chosen = m_practice->choose(mia, card, here, at(u"2026-11-11"_s));
+        QVERIFY(!chosen.isEmpty());
+        QCOMPARE(m_practice->closing(chosen).value(u"kind"_s).toInt(), int(Practice::Choice));
+        QCOMPARE(m_practice->closing(chosen).value(u"new_round"_s).toInt(), 0);   // a choice is no round
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(here).value(u"public_state"_s).toMap());
+        QCOMPARE(m_practice->closings(mia, card).size(), 4);   // nothing deleted
+        // The next closing builds on the choice
+        QCOMPARE(m_practice->closing(hold(card, u"2026-11-17"_s).value(0)).value(u"predecessor"_s).toString(), chosen);
+        // Only a closing of the conflict can be chosen
+        QVERIFY(m_practice->choose(mia, card, base, at(u"2026-11-18"_s)).isEmpty());
+    }
+
+    void equalClosingsAreNoConflict()
+    {
+        // The same content from two devices: no conflict, one counts as replaced
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        closingFromOtherDevice(mia, card, base, m_practice->closing(here).value(u"public_state"_s).toMap(),
+                               u"2026-11-10T17:00:00.000Z"_s);
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(here).value(u"public_state"_s).toMap());
+    }
+
+    void brokenChainsDoNotHang()
+    {
+        // Predecessors that point in a circle or to nothing (conflicting old devices): no endless
+        // loop, nothing is lost, and the newest closing still counts
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Polka"_s);
+        const QString a = hold(card, u"2026-11-03"_s).value(0);
+        const QString b = hold(card, u"2026-11-10"_s).value(0);
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));   // a circle
+        closingFromOtherDevice(mia, card, u"does-not-exist"_s, {}, u"2026-11-12T17:00:00.000Z"_s);
+        m_practice->conflicts(mia, card);   // returns
+        m_practice->currentState(mia, card);
+        QCOMPARE(m_practice->closings(mia, card).size(), 3);
     }
 
     void pauseAndResume()
