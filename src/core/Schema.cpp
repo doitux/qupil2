@@ -219,9 +219,10 @@ QList<EntityDef> buildEntities()
 
     // The immutable closing of a lesson for one student (D-10). kind: 0 closing, 1 correction,
     // 2 takeover, 3 choice. public_state / internal_state: JSON. new_round: 1 for a new round.
+    // resolves: the closings a choice settles (JSON list of ids).
     list << EntityDef{ QStringLiteral("lesson_close"), {
         text("entry_id"), text("card_id"), text("student_id"), text("predecessor"), integer("kind"),
-        text("public_state"), text("internal_state"), integer("new_round"), text("closed_at"),
+        text("public_state"), text("internal_state"), integer("new_round"), text("closed_at"), text("resolves"),
     }, { QStringLiteral("card_id"), QStringLiteral("student_id"), QStringLiteral("entry_id") }, 9 };
 
     // The student's answer for one task in one round (I-12); round: the closing's id

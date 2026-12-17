@@ -144,6 +144,10 @@ private:
     static QVariantMap pointRecord(const QVariantMap &row);
     QVariantMap taskRecord(const QVariantMap &row) const;
     QVariantMap newestClosing(const QString &studentId, const QString &cardId) const;
+    QVariantList closingRows(const QString &studentId, const QString &cardId) const;
+    static QVariantList heads(const QVariantList &rows);
+    static bool disputed(const QVariantList &ends);
+    static QVariantMap lastUndisputed(const QVariantList &rows, const QVariantList &ends);
     static QVariantMap stateEntry(const QVariantMap &task, const QVariantList &points, bool round);
     static QVariantMap internalEntry(const QVariantMap &task);
     QVariantList internalState(const QString &cardId, const QString &studentId) const;

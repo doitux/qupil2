@@ -8,6 +8,7 @@
 #include "Ids.h"
 #include "Store.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -508,14 +509,75 @@ QVariantMap Practice::lesson(const QString &entryId) const
              { u"dran"_s, fromJson(row.value(u"dran"_s).toString()).toStringList() } };
 }
 
-QVariantMap Practice::newestClosing(const QString &studentId, const QString &cardId) const
+QVariantList Practice::closingRows(const QString &studentId, const QString &cardId) const
 {
     QVariantList binds { studentId };
     const QString where = inFamily(u"card_id"_s, cardFamily(cardId), &binds);
-    const QVariantList r = m_data->rows(u"SELECT * FROM lesson_close WHERE deleted = 0 AND student_id = ? AND "_s + where
-                                            + u" ORDER BY closed_at DESC, id DESC LIMIT 1"_s,
-                                        binds);
-    return r.isEmpty() ? QVariantMap() : r.first().toMap();
+    return m_data->rows(u"SELECT * FROM lesson_close WHERE deleted = 0 AND student_id = ? AND "_s + where
+                            + u" ORDER BY closed_at DESC, id DESC"_s,
+                        binds);
+}
+
+QVariantList Practice::heads(const QVariantList &rows)
+{
+    // The ends of the chain: closings no other closing builds on and no choice settled,
+    // newest first (rows come newest first)
+    QSet<QString> settled;
+    for (const QVariant &v : rows) {
+        const QVariantMap c = v.toMap();
+        settled.insert(c.value(u"predecessor"_s).toString());
+        for (const QVariant &r : fromJson(c.value(u"resolves"_s).toString()).toList())
+            settled.insert(r.toString());
+    }
+    QVariantList out;
+    for (const QVariant &v : rows)
+        if (!settled.contains(v.toMap().value(u"id"_s).toString()))
+            out << v;
+    return out;
+}
+
+bool Practice::disputed(const QVariantList &ends)
+{
+    // More than one end with different content (equal content: one counts as replaced)
+    QSet<QString> contents;
+    for (const QVariant &v : ends)
+        contents.insert(toJson(fromJson(v.toMap().value(u"public_state"_s).toString())));
+    return contents.size() > 1;
+}
+
+QVariantMap Practice::newestClosing(const QString &studentId, const QString &cardId) const
+{
+    // The newest end of the chain; a chain without an end (a circle from conflicting old
+    // devices) falls back to the newest closing
+    const QVariantList rows = closingRows(studentId, cardId);
+    const QVariantList ends = heads(rows);
+    if (!ends.isEmpty())
+        return ends.first().toMap();
+    return rows.isEmpty() ? QVariantMap() : rows.first().toMap();
+}
+
+QVariantMap Practice::lastUndisputed(const QVariantList &rows, const QVariantList &ends)
+{
+    // The newest closing every end builds on (walking the predecessors, guarded against circles)
+    QHash<QString, QVariantMap> byId;
+    for (const QVariant &v : rows)
+        byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+    QSet<QString> common;
+    bool firstEnd = true;
+    for (const QVariant &e : ends) {
+        QSet<QString> ancestors;
+        QString id = e.toMap().value(u"predecessor"_s).toString();
+        while (byId.contains(id) && !ancestors.contains(id)) {
+            ancestors.insert(id);
+            id = byId.value(id).value(u"predecessor"_s).toString();
+        }
+        common = firstEnd ? ancestors : common.intersect(ancestors);
+        firstEnd = false;
+    }
+    for (const QVariant &v : rows)   // newest first
+        if (common.contains(v.toMap().value(u"id"_s).toString()))
+            return v.toMap();
+    return {};
 }
 
 QVariantMap Practice::stateEntry(const QVariantMap &task, const QVariantList &points, bool round)
@@ -690,7 +752,56 @@ QVariantList Practice::internalState(const QString &cardId, const QString &stude
 QVariantMap Practice::currentState(const QString &studentId, const QString &cardId) const
 {
     const QString card = available() ? rootCard(cardId) : QString();
-    return card.isEmpty() ? QVariantMap() : fromJson(newestClosing(studentId, card).value(u"public_state"_s).toString()).toMap();
+    if (card.isEmpty())
+        return {};
+    const QVariantList rows = closingRows(studentId, card);
+    const QVariantList ends = heads(rows);
+    // An open conflict: the last undisputed state until the teacher chooses (roadmap §5.2)
+    const QVariantMap counts = disputed(ends) ? lastUndisputed(rows, ends) : newestClosing(studentId, card);
+    return fromJson(counts.value(u"public_state"_s).toString()).toMap();
+}
+
+QVariantList Practice::conflicts(const QString &studentId, const QString &cardId) const
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return {};
+    const QVariantList ends = heads(closingRows(studentId, card));
+    if (!disputed(ends))
+        return {};
+    QStringList ids;
+    for (const QVariant &v : ends)
+        ids << v.toMap().value(u"id"_s).toString();
+    return { QVariantMap { { u"closings"_s, ids } } };
+}
+
+QString Practice::choose(const QString &studentId, const QString &cardId, const QString &closingId, const QDateTime &at)
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return {};
+    const QVariantList ends = heads(closingRows(studentId, card));
+    if (!disputed(ends))
+        return {};
+    QVariantMap chosen;
+    QStringList others;
+    for (const QVariant &v : ends) {
+        const QVariantMap c = v.toMap();
+        if (c.value(u"id"_s).toString() == closingId)
+            chosen = c;
+        else
+            others << c.value(u"id"_s).toString();
+    }
+    if (chosen.isEmpty())
+        return {};   // only a closing of the conflict
+    // The chosen state continues; the others stay, settled; no round (roadmap §5.2)
+    return m_data->m_store->create(u"lesson_close"_s,
+                                   { { u"entry_id"_s, chosen.value(u"entry_id"_s) }, { u"card_id"_s, card },
+                                     { u"student_id"_s, studentId }, { u"predecessor"_s, closingId }, { u"kind"_s, int(Choice) },
+                                     { u"public_state"_s, chosen.value(u"public_state"_s) },
+                                     { u"internal_state"_s, chosen.value(u"internal_state"_s) }, { u"new_round"_s, 0 },
+                                     { u"closed_at"_s, at.toUTC().toString(Qt::ISODateWithMs) },
+                                     { u"resolves"_s, toJson(others) } });
 }
 
 QVariantMap Practice::closing(const QString &closingId) const
@@ -726,9 +837,6 @@ QVariantList Practice::closings(const QString &studentId, const QString &cardId)
 }
 
 // ------------------------------------------------------------------ feedback
-
-QVariantList Practice::conflicts(const QString &, const QString &) const { return {}; }
-QString Practice::choose(const QString &, const QString &, const QString &, const QDateTime &) { return {}; }
 
 bool Practice::recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
                               int works, bool done, qint64 at)
