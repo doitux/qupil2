@@ -53,6 +53,15 @@ QVariantList numbered(QVariantList list, bool withPoints)
     return list;
 }
 
+//! The internal state of a closing; "resting": the lesson was held with resting task management
+QVariantMap internalOf(const QVariantList &tasks, bool active)
+{
+    QVariantMap out { { u"tasks"_s, tasks } };
+    if (!active)
+        out.insert(u"resting"_s, true);
+    return out;
+}
+
 QVariantMap findById(const QVariantList &list, const QString &id)
 {
     for (const QVariant &v : list)
@@ -826,6 +835,7 @@ QVariantMap Practice::internalEntry(const QVariantMap &task)
 {
     QVariantMap entry = stateEntry(task, {}, false);
     entry.insert(u"private"_s, task.value(u"private"_s));
+    entry.insert(u"paused_until"_s, task.value(u"paused_until"_s));
     QVariantList points;
     for (const QVariant &v : task.value(u"points"_s).toList()) {
         const QVariantMap p = v.toMap();
@@ -904,7 +914,7 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
                                   { { u"id"_s, id }, { u"entry_id"_s, entryId }, { u"card_id"_s, card }, { u"student_id"_s, student },
                                     { u"predecessor"_s, previous.value(u"id"_s).toString() }, { u"kind"_s, int(Closing) },
                                     { u"public_state"_s, toJson(publicState) },
-                                    { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internal } }) },
+                                    { u"internal_state"_s, toJson(internalOf(internal, active)) },
                                     { u"new_round"_s, active && anyRound ? 1 : 0 }, { u"closed_at"_s, closedAt },
                                     { u"resolves"_s, before.alsoSettles.isEmpty() ? QString() : toJson(before.alsoSettles) } })
                          .isEmpty();
@@ -1148,6 +1158,8 @@ bool Practice::recordFeedback(const QString &taskId, const QString &studentId, c
 {
     if (!available() || round.isEmpty())
         return false;
+    if (practised < NotChosen || practised > NotAtAll || works < 0 || works > 3)
+        return false;   // outside the scales (Practised; works 0 … 3)
     Store *store = m_data->m_store;
     const QVariantMap t = store->get(u"practice_task"_s, taskId);
     if (!isLive(t) || t.value(u"student_id"_s).toString() != studentId)
@@ -1249,13 +1261,177 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
 
 int Practice::practisedFill(int practised)
 {
-    Q_UNUSED(practised)
-    return -2;   // not yet written (phase 3, test first)
+    if (practised == NotAtAll)
+        return 0;
+    return practised >= Little && practised <= Much ? practised : -1;
 }
+
+// ------------------------------------------------------------------ history (phase 3)
 
 QVariantList Practice::history(const QString &studentId, const QString &cardId) const
 {
-    Q_UNUSED(studentId)
-    Q_UNUSED(cardId)
-    return {};   // not yet written (phase 3, test first)
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return {};
+    Store *store = m_data->m_store;
+    const Chain c = chain(studentId, card);
+    QHash<QString, QVariantMap> byId;
+    for (const QVariant &v : c.rows)
+        byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+    // The closings that count: back from the one that counts along the predecessors (guarded
+    // against circles); a join also brings the history of the card that joined (its resolves).
+    // A version not chosen is settled by a choice, not joined: it stays out.
+    QSet<QString> counted;
+    QStringList todo { c.counts.value(u"id"_s).toString() };
+    while (!todo.isEmpty()) {
+        const QVariantMap at = byId.value(todo.takeLast());
+        const QString id = at.value(u"id"_s).toString();
+        if (at.isEmpty() || counted.contains(id))
+            continue;
+        counted.insert(id);
+        todo << at.value(u"predecessor"_s).toString();
+        if (at.value(u"kind"_s).toInt() == Joined)
+            for (const QVariant &r : fromJson(at.value(u"resolves"_s).toString()).toList())
+                todo << r.toString();
+    }
+    // One lesson: its closing, then corrections or a choice of it; it starts from the state of
+    // its closing's predecessor. Joining two cards or a takeover is no lesson.
+    struct Lesson { QVariantMap first, last, base; QString correctedAt; };
+    QList<Lesson> lessons;
+    QHash<QString, int> lessonOf;   // entry id -> index
+    for (auto it = c.rows.crbegin(); it != c.rows.crend(); ++it) {   // oldest first, chain order
+        const QVariantMap row = it->toMap();
+        const QString entry = row.value(u"entry_id"_s).toString();
+        if (entry.isEmpty() || !counted.contains(row.value(u"id"_s).toString()))
+            continue;
+        if (!lessonOf.contains(entry)) {
+            lessonOf.insert(entry, lessons.size());
+            lessons << Lesson { row, row, byId.value(row.value(u"predecessor"_s).toString()), {} };
+            continue;
+        }
+        Lesson &l = lessons[lessonOf.value(entry)];
+        l.last = row;
+        if (row.value(u"kind"_s).toInt() == Correction)
+            l.correctedAt = row.value(u"closed_at"_s).toString();
+    }
+
+    // A task or point reads as it reads now; one that is gone keeps its words
+    const auto title = [store](const QVariantMap &t) {
+        const QVariantMap now = store->get(u"practice_task"_s, t.value(u"id"_s).toString());
+        return isLive(now) ? now.value(u"title"_s).toString() : t.value(u"title"_s).toString();
+    };
+    const auto text = [store](const QVariantMap &p) {
+        const QVariantMap now = store->get(u"task_point"_s, p.value(u"id"_s).toString());
+        return isLive(now) ? now.value(u"text"_s).toString() : p.value(u"text"_s).toString();
+    };
+    const auto tasksIn = [](const QVariantMap &row, const char *field) {
+        return fromJson(row.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList();
+    };
+    // What a lesson did, against the state it started from
+    const auto linesOf = [&](const QVariantMap &row, const QVariantMap &base) {
+        QVariantList lines;
+        const QVariantList given = tasksIn(row, "public_state");
+        const QVariantList internal = tasksIn(row, "internal_state");
+        const QVariantList baseGiven = tasksIn(base, "public_state");
+        const QVariantList baseInternal = tasksIn(base, "internal_state");
+        // Teacher's order: the internal state has every task; a public task counts as given
+        QStringList order;
+        for (const QVariant &v : internal)
+            order << v.toMap().value(u"id"_s).toString();
+        for (const QVariant &v : given)
+            if (!order.contains(v.toMap().value(u"id"_s).toString()))
+                order << v.toMap().value(u"id"_s).toString();
+        for (const QString &id : std::as_const(order)) {
+            const QVariantMap inside = findById(internal, id);
+            const bool isPrivate = inside.value(u"private"_s).toBool();
+            const QVariantMap now = isPrivate ? inside : findById(given, id);
+            if (now.isEmpty())
+                continue;   // not given (planned, or only a draft)
+            const QVariantMap before = isPrivate ? findById(baseInternal, id) : findById(baseGiven, id);
+            const int state = now.value(u"state"_s).toInt();
+            const int was = before.isEmpty() ? Planned : before.value(u"state"_s).toInt();
+            QString kind;
+            if (was == Planned)
+                kind = state == Active ? u"new"_s : state == Finished ? u"done"_s : QString();
+            else if (state == Finished && was != Finished)
+                kind = u"done"_s;
+            else if (state == Paused && was != Paused)
+                kind = u"paused"_s;
+            else if (state == Active)
+                kind = was == Paused ? u"resumed"_s : u"on"_s;
+            if (kind.isEmpty())
+                continue;   // nothing new about it (still paused, finished earlier, planned)
+            // The points as given, then the teacher's own points of the task
+            QVariantList points;
+            QVariantList beforePoints = before.value(u"points"_s).toList();
+            for (const QVariant &pv : now.value(u"points"_s).toList()) {
+                QVariantMap p = pv.toMap();
+                p.insert(u"private"_s, isPrivate || p.value(u"private"_s).toBool());
+                points << p;
+            }
+            if (!isPrivate) {
+                for (const QVariant &pv : inside.value(u"points"_s).toList())
+                    if (pv.toMap().value(u"private"_s).toBool())
+                        points << pv;
+                for (const QVariant &pv : findById(baseInternal, id).value(u"points"_s).toList())
+                    if (pv.toMap().value(u"private"_s).toBool())
+                        beforePoints << pv;
+            }
+            QVariantList changes;
+            int open = 0;
+            for (const QVariant &pv : std::as_const(points)) {
+                const QVariantMap p = pv.toMap();
+                const QVariantMap had = findById(beforePoints, p.value(u"id"_s).toString());
+                const bool done = !p.value(u"done_on"_s).toString().isEmpty();
+                QString mark;
+                if (done && (had.isEmpty() || had.value(u"done_on"_s).toString().isEmpty()))
+                    mark = u"✓"_s;
+                else if (had.isEmpty() && !done)
+                    mark = u"+"_s;
+                else if (!done)
+                    ++open;   // goes on unchanged
+                if (!mark.isEmpty())
+                    changes << QVariantMap { { u"kind"_s, mark }, { u"point_id"_s, p.value(u"id"_s) }, { u"text"_s, text(p) },
+                                             { u"private"_s, p.value(u"private"_s).toBool() } };
+            }
+            lines << QVariantMap { { u"task_id"_s, id },
+                                   { u"title"_s, title(now) },
+                                   { u"kind"_s, kind },
+                                   { u"until"_s, kind == u"paused"_s ? inside.value(u"paused_until"_s).toString() : QString() },
+                                   { u"private"_s, isPrivate },
+                                   { u"open"_s, open },
+                                   { u"changes"_s, changes } };
+        }
+        return lines;
+    };
+
+    QHash<QString, QVariantList> answers;   // task id -> feedback, read once
+    QVariantList out;
+    for (auto it = lessons.crbegin(); it != lessons.crend(); ++it) {   // newest first
+        const QVariantMap &first = it->first;
+        const bool resting = fromJson(first.value(u"internal_state"_s).toString()).toMap().value(u"resting"_s).toBool();
+        const QString round = first.value(u"new_round"_s).toInt() == 1 ? first.value(u"id"_s).toString() : QString();
+        const QVariantList lines = resting ? QVariantList() : linesOf(it->last, it->base);
+        QVariantMap feedback;
+        if (!round.isEmpty()) {
+            for (const QVariant &lv : lines) {
+                const QString task = lv.toMap().value(u"task_id"_s).toString();
+                if (!answers.contains(task))
+                    answers.insert(task, this->feedback(task, studentId));
+                for (const QVariant &a : answers.value(task))
+                    if (a.toMap().value(u"round"_s).toString() == round)
+                        feedback.insert(task, a);
+            }
+        }
+        out << QVariantMap { { u"id"_s, first.value(u"id"_s) },
+                             { u"entry_id"_s, first.value(u"entry_id"_s) },
+                             { u"date"_s, lesson(first.value(u"entry_id"_s).toString()).value(u"date"_s) },
+                             { u"round"_s, round },
+                             { u"resting"_s, resting },
+                             { u"corrected_at"_s, it->correctedAt },
+                             { u"lines"_s, lines },
+                             { u"original"_s, it->correctedAt.isEmpty() || resting ? QVariantList() : linesOf(first, it->base) },
+                             { u"feedback"_s, feedback } };
+    }
+    return out;
 }

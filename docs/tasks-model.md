@@ -1,6 +1,6 @@
 # Tasks, points and lesson closings: the data model (schema 9)
 
-Status: **phase 2** (16./17.12.2026, after review round 1). Schema 9 exists only on the guarded test-mode
+Status: **phase 2** (16./17.12.2026, after review round 1), history and feedback levels added in **phase 3** (18.12.2026). Schema 9 exists only on the guarded test-mode
 path (`Database::openTestModeDatabase`); productive databases stay at schema 8 until the
 release in phase 6. The domain rules are the German concept
 (`.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md`, D-01 … D-36,
@@ -113,6 +113,28 @@ never become a lasting conflict. An open conflict on either side stays for the t
   membership ends, a new one starts), the new membership gets the old card: tasks, points and
   history go along. A move from one group into another group does not take group tasks along:
   groups are never mixed (I-23); the old group card keeps its history.
+
+## The teacher's history (phase 3)
+
+`Practice::history()` says per lesson what happened, newest first (decision 17.12.2026, as in
+the trial): new tasks with their points (`+`), points and tasks done in that lesson (`✓`,
+single points too), paused (with "until about") and resumed tasks, running tasks with the
+number of points going on unchanged, and the student's feedback of the round that lesson
+began. It is computed, never stored: each lesson is compared with the state its closing builds
+on (its predecessor). Public parts come from the public state (what was given, so a later
+idea or a state decided after the lesson never shows in a corrected lesson), private parts
+from the internal state. A corrected lesson shows the corrected version and keeps the
+original lines (`original`); a choice is no correction. The history follows the closings
+that count: a version not chosen is not in it, a join brings the history of the joined card
+(its `resolves`), and while a conflict is open it ends at the last undisputed lesson. Since
+phase 3 the internal state also carries `paused_until` per task and `"resting": true` when
+the lesson was held with resting task management (I-10); older closings simply lack both.
+
+Feedback levels: "Geübt" is 0 nothing chosen, 1 a little, 2 some, 3 much (what old student
+apps send) and 4 not at all (`Practice::NotAtAll`, decision 17.12.2026); "Klappt" 0 nothing
+chosen, 1 not yet, 2 so-so, 3 well. `recordFeedback` refuses values outside these scales.
+The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()` gives
+0 … 3 filled bars, -1 for nothing chosen.
 
 ## Still open
 

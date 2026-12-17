@@ -6,6 +6,7 @@
 // on, and the feedback of the practice phase after it) and the feedback level "not at all"
 // (decision 17.12.2026). Written before the code (guidelines, rule 2). Invented data only.
 
+#include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -36,13 +37,15 @@ class TestPracticeHistory : public QObject
     DataService *m_data = nullptr;
     Practice *m_practice = nullptr;
 
-    QString singleCard(const QString &name, QString *student)
+    QString singleCard(const QString &name, QString *student, QString *membership = nullptr)
     {
         *student = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s } });
         const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 },
                                                              { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s } });
         const QString m = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, *student },
                                                              { u"start_date"_s, u"2026-09-01"_s } });
+        if (membership)
+            *membership = m;
         return m_practice->ensureCard(m);
     }
     static QDateTime at(const QString &day) { return QDateTime(QDate::fromString(day, Qt::ISODate), QTime(16, 0)); }
@@ -302,6 +305,89 @@ private slots:
         QCOMPARE(Practice::practisedFill(1), 1);
         QCOMPARE(Practice::practisedFill(3), 3);
         QCOMPARE(Practice::practisedFill(0), -1);
+    }
+
+    void historyFollowsTheVersionThatCounts()
+    {
+        // Two devices closed offline from the same state: until the teacher chooses, the history
+        // ends at the last undisputed lesson; then it shows the chosen version, once
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-03"_s);
+        QVariantMap other = m_practice->currentState(mia, card);
+        const QString here = (m_practice->addPoint(t, u"Takt 9–16"_s), hold(card, u"2026-11-10"_s));
+        QVariantList tasks = other.value(u"tasks"_s).toList();
+        QVariantMap first = tasks.first().toMap();
+        first.insert(u"title"_s, u"Menuett (anderes Gerät)"_s);
+        tasks.replace(0, first);
+        other.insert(u"tasks"_s, tasks);
+        const QString there = m_store->create(u"lesson_close"_s,
+            { { u"entry_id"_s, m_practice->addLesson(card, u"2026-11-10"_s) }, { u"card_id"_s, card }, { u"student_id"_s, mia },
+              { u"predecessor"_s, base }, { u"kind"_s, 0 },
+              { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(other).toJson()) },
+              { u"internal_state"_s, u"{}"_s }, { u"new_round"_s, 1 }, { u"closed_at"_s, u"2026-11-10T17:00:00.000Z"_s } });
+        QVERIFY(!there.isEmpty());
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+        QVariantList history = m_practice->history(mia, card);
+        QCOMPARE(history.size(), 1);
+        QCOMPARE(history.first().toMap().value(u"id"_s).toString(), base);
+
+        QVERIFY(!m_practice->choose(mia, card, here, at(u"2026-11-11"_s)).isEmpty());
+        history = m_practice->history(mia, card);
+        QCOMPARE(history.size(), 2);
+        const QVariantMap chosen = history.first().toMap();
+        QCOMPARE(chosen.value(u"id"_s).toString(), here);
+        QCOMPARE(changes(line(chosen, t)), QStringList { u"+ Takt 9–16"_s });
+        QVERIFY(chosen.value(u"corrected_at"_s).toString().isEmpty());   // a choice is no correction
+    }
+
+    void historyIsEachStudentsOwn()
+    {
+        // A group card: every member has their own history, with their own ticks
+        const QString emma = m_store->create(u"student"_s, { { u"forename"_s, u"Emma"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 2 } });
+        const QString emmaIn = m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, emma },
+                                                                 { u"start_date"_s, u"2026-09-01"_s } });
+        m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, ben }, { u"start_date"_s, u"2026-09-01"_s } });
+        const QString card = m_practice->ensureCard(emmaIn);
+        const QString key = m_practice->addGroupTask(card, u"Kanon"_s);
+        const QString benCopy = m_practice->groupCopy(key, ben);
+        const QString benPoint = m_practice->addPoint(benCopy, u"Einsatz zählen"_s);
+        m_practice->addPoint(m_practice->groupCopy(key, emma), u"Einsatz zählen"_s);
+        hold(card, u"2026-11-11"_s);
+        QVERIFY(m_practice->tickPoint(benPoint, u"2026-11-18"_s));
+        hold(card, u"2026-11-18"_s);
+        QCOMPARE(changes(line(m_practice->history(ben, card).value(0).toMap(), benCopy)), QStringList { u"✓ Einsatz zählen"_s });
+        const QVariantMap emmaNewest = m_practice->history(emma, card).value(0).toMap();
+        QVERIFY(line(emmaNewest, benCopy).isEmpty());   // Ben's task is not in Emma's history
+        QVERIFY(line(emmaNewest, m_practice->groupCopy(key, emma)).value(u"changes"_s).toList().isEmpty());
+    }
+
+    void joiningTwoCardsIsNoLesson()
+    {
+        // A change of lesson joins the new lesson's card: the join is no lesson in the history,
+        // and the next lesson builds on the joined state (nothing shows as new again)
+        QString lena;
+        QString memberOld;
+        const QString card = singleCard(u"Lena"_s, &lena, &memberOld);
+        const QString t = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        hold(card, u"2026-11-03"_s);
+        const QString lesson2 = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 3 } });
+        const QString memberNew = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson2 }, { u"student_id"_s, lena },
+                                                                    { u"start_date"_s, u"2026-11-05"_s } });
+        const QString other = m_practice->ensureCard(memberNew);
+        const QString u = m_practice->addTask(other, lena, u"Lied"_s);
+        hold(other, u"2026-11-04"_s);
+        QCOMPARE(m_practice->moveStudent(memberOld, memberNew), int(Practice::Merged));
+        const QString remaining = m_practice->cardOf(memberNew);
+        hold(remaining, u"2026-11-12"_s);
+        const QVariantList history = m_practice->history(lena, remaining);
+        QCOMPARE(history.size(), 3);   // three lessons, the join is none
+        const QVariantMap newest = history.first().toMap();
+        QCOMPARE(line(newest, t).value(u"kind"_s).toString(), u"on"_s);
+        QCOMPARE(line(newest, u).value(u"kind"_s).toString(), u"on"_s);
     }
 
     void productiveSchemaHasNoHistory()
