@@ -9,6 +9,8 @@
 #include "DataService.h"
 
 #include <QDate>
+#include <QJsonArray>
+#include <QJsonDocument>
 
 #include "Clock.h"
 #include "Practice.h"
@@ -214,17 +216,300 @@ QVariantList DataService::practiceLessons(const QString &membershipId) const
 
 // ------------------------------------------------------------------ teacher screen, phase 3
 
-QVariantMap DataService::practiceCardInfo(const QString &) const { return {}; }
-bool DataService::setPracticeTasksEnabled(const QString &, bool) { return false; }
-QVariantList DataService::practiceHistory(const QString &) const { return {}; }
-bool DataService::setPracticeTaskState(const QString &, const QString &, const QString &, const QString &) { return false; }
-QVariantMap DataService::practiceLesson(const QString &, const QString &) const { return {}; }
-QString DataService::savePracticeLesson(const QString &, const QString &, const QString &, const QVariantMap &, const QString &,
-                                        bool)
+namespace {
+
+int stateValue(const QString &name)
 {
-    return {};
+    if (name == u"run"_s)
+        return Practice::Active;
+    if (name == u"pause"_s)
+        return Practice::Paused;
+    if (name == u"done"_s)
+        return Practice::Finished;
+    if (name == u"plan"_s)
+        return Practice::Planned;
+    return -1;
 }
-bool DataService::savePracticePreparation(const QString &, const QString &, const QStringList &, const QString &) { return false; }
-QString DataService::correctPracticeLesson(const QString &, const QString &, const QStringList &) { return {}; }
-QVariantList DataService::practiceConflict(const QString &) const { return {}; }
-QString DataService::choosePracticeVersion(const QString &, const QString &, const QString &) { return {}; }
+
+} // namespace
+
+QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
+{
+    QVariantMap info { { u"available"_s, m_practice->available() }, { u"enabled"_s, true }, { u"managed"_s, false },
+                       { u"coupled"_s, false }, { u"since"_s, QString() }, { u"conflict"_s, false },
+                       { u"pauseOver"_s, QStringList() } };
+    if (!m_practice->available())
+        return info;
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (student.isEmpty())
+        return info;
+    const bool coupled = linkMayRemain(student);
+    info.insert(u"coupled"_s, coupled);
+    const QString card = m_practice->cardOf(membershipId);
+    if (card.isEmpty()) {
+        info.insert(u"managed"_s, true);   // a new card has "Aufgaben verwenden" on (D-36)
+        return info;
+    }
+    info.insert(u"enabled"_s, m_practice->tasksEnabled(card));
+    info.insert(u"managed"_s, m_practice->taskManagementActive(student, card));
+    const QString round = m_practice->activeRound(student, card);
+    if (!round.isEmpty())
+        info.insert(u"since"_s,
+                    m_practice->lesson(m_practice->closing(round).value(u"entry_id"_s).toString()).value(u"date"_s).toString());
+    info.insert(u"conflict"_s, !m_practice->conflicts(student, card).isEmpty());
+    QStringList over;
+    const QString day = today();
+    for (const QVariant &v : m_practice->tasks(card, student)) {
+        const QVariantMap t = v.toMap();
+        const QString until = t.value(u"paused_until"_s).toString();
+        if (t.value(u"state"_s).toInt() == Practice::Paused && !until.isEmpty() && until <= day)
+            over << t.value(u"id"_s).toString();
+    }
+    info.insert(u"pauseOver"_s, over);
+    return info;
+}
+
+bool DataService::setPracticeTasksEnabled(const QString &membershipId, bool on)
+{
+    const QString card = m_practice->ensureCard(membershipId);
+    return !card.isEmpty() && m_practice->setTasksEnabled(card, on);
+}
+
+QVariantList DataService::practiceHistory(const QString &membershipId) const
+{
+    const QString card = m_practice->cardOf(membershipId);
+    if (card.isEmpty())
+        return {};
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    QVariantList out;
+    for (const QVariant &v : m_practice->history(student, card)) {
+        QVariantMap e = v.toMap();
+        const QString noteId = m_store->get(u"lesson_entry"_s, e.value(u"entry_id"_s).toString()).value(u"note_id"_s).toString();
+        const QVariantMap note = noteId.isEmpty() ? QVariantMap() : m_store->get(u"note"_s, noteId);
+        if (!note.isEmpty() && note.value(u"deleted"_s).toInt() == 0)
+            e.insert(u"note"_s, QVariantMap { { u"id"_s, noteId },
+                                              { u"content"_s, note.value(u"content"_s).toString() },
+                                              { u"private"_s, note.value(u"visibility"_s).toInt() == 1 } });
+        // Only the newest lesson can be corrected (decision 17.12.2026)
+        e.insert(u"correctable"_s, out.isEmpty() && !e.value(u"resting"_s).toBool());
+        out << e;
+    }
+    return out;
+}
+
+bool DataService::setPracticeTaskState(const QString &membershipId, const QString &taskId, const QString &state,
+                                       const QString &until)
+{
+    const int value = stateValue(state);
+    const QString card = m_practice->cardOf(membershipId);
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (value < 0 || card.isEmpty() || student.isEmpty())
+        return false;
+    bool ours = false;
+    for (const QVariant &v : m_practice->tasks(card, student))
+        ours = ours || v.toMap().value(u"id"_s).toString() == taskId;
+    return ours && m_practice->setTaskState(taskId, value, value == Practice::Paused ? until : QString());
+}
+
+QVariantMap DataService::practiceLesson(const QString &membershipId, const QString &date) const
+{
+    QVariantMap out { { u"entry_id"_s, QString() }, { u"state"_s, -1 }, { u"closed"_s, false }, { u"due"_s, QStringList() },
+                      { u"note_id"_s, QString() }, { u"plan_id"_s, QString() } };
+    const QString card = m_practice->cardOf(membershipId);
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (card.isEmpty() || student.isEmpty())
+        return out;
+    const QVariantList found = rows(u"SELECT id, state, dran, note_id, plan_id FROM lesson_entry WHERE deleted = 0 AND card_id = ? "
+                                    u"AND date = ? AND state <> 2 ORDER BY id LIMIT 1"_s,
+                                    { card, date });
+    if (found.isEmpty())
+        return out;
+    const QVariantMap e = found.first().toMap();
+    out.insert(u"entry_id"_s, e.value(u"id"_s));
+    out.insert(u"state"_s, e.value(u"state"_s).toInt());
+    out.insert(u"due"_s, m_practice->lesson(e.value(u"id"_s).toString()).value(u"dran"_s).toStringList());
+    out.insert(u"note_id"_s, e.value(u"note_id"_s).toString());
+    out.insert(u"plan_id"_s, e.value(u"plan_id"_s).toString());
+    out.insert(u"closed"_s, !rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? AND student_id = ? LIMIT 1"_s,
+                                  { e.value(u"id"_s), student })
+                                 .isEmpty());
+    return out;
+}
+
+QString DataService::savePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date,
+                                        const QVariantMap &draft, const QString &noteId, bool close)
+{
+    if (!m_practice->available() || studentId.isEmpty() || !QDate::fromString(date, Qt::ISODate).isValid()
+        || m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString() != studentId)
+        return {};
+    // The note must be one of this student's notes
+    if (!noteId.isEmpty()) {
+        const QVariantMap note = m_store->get(u"note"_s, noteId);
+        if (note.isEmpty()
+            || m_store->get(u"membership"_s, note.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString() != studentId)
+            return {};
+    }
+    const QString card = m_practice->ensureCard(membershipId);
+    if (card.isEmpty())
+        return {};
+    QSet<QString> ours;
+    for (const QVariant &v : m_practice->tasks(card, studentId))
+        ours.insert(v.toMap().value(u"id"_s).toString());
+
+    m_store->beginBatch();
+    bool ok = true;
+    for (const QVariant &tv : draft.value(u"tasks"_s).toList()) {
+        if (!ok)
+            break;
+        const QVariantMap d = tv.toMap();
+        QString taskId = d.value(u"id"_s).toString();
+        const QString title = d.value(u"title"_s).toString().trimmed();
+        if (taskId.isEmpty() || taskId.startsWith(u"new:"_s)) {
+            if (title.isEmpty())
+                continue;
+            taskId = m_practice->addTask(card, studentId, title);
+            ok = !taskId.isEmpty();
+            if (!ok)
+                break;
+            ours.insert(taskId);
+        } else if (!ours.contains(taskId)) {
+            ok = false;   // a task of another card or student: nothing of the window is saved
+            break;
+        } else if (!title.isEmpty() && m_practice->task(taskId).value(u"title"_s).toString() != title) {
+            ok = m_practice->setTaskTitle(taskId, title);
+        }
+        for (const QVariant &pv : d.value(u"points"_s).toList()) {
+            if (!ok)
+                break;
+            const QVariantMap p = pv.toMap();
+            const QString text = p.value(u"text"_s).toString().trimmed();
+            const bool priv = p.value(u"priv"_s).toBool();
+            QString pointId = p.value(u"id"_s).toString();
+            if (pointId.isEmpty() || pointId.startsWith(u"new:"_s)) {
+                if (text.isEmpty())
+                    continue;
+                pointId = m_practice->addPoint(taskId, text, priv);
+                ok = !pointId.isEmpty();
+            } else {
+                const QVariantMap now = m_practice->point(pointId);
+                if (now.value(u"task_id"_s).toString() != taskId) {
+                    ok = false;   // a point of another task
+                    break;
+                }
+                if (!text.isEmpty() && now.value(u"text"_s).toString() != text)
+                    ok = m_practice->setPointText(pointId, text);
+                if (ok && now.value(u"private"_s).toBool() != priv)
+                    ok = m_practice->setPointPrivate(pointId, priv);
+            }
+            if (!ok)
+                break;
+            const bool done = p.value(u"done"_s).toBool();
+            const bool wasDone = !m_practice->point(pointId).value(u"done_on"_s).toString().isEmpty();
+            if (done && !wasDone)
+                ok = m_practice->tickPoint(pointId, date);
+            else if (!done && wasDone)
+                ok = m_practice->untickPoint(pointId);
+        }
+        if (!ok)
+            break;
+        // The state decided in the window: finished, paused (until about), running again
+        const int now = m_practice->task(taskId).value(u"state"_s).toInt();
+        const QString until = d.value(u"until"_s).toString();
+        if (d.value(u"ticked"_s).toBool()) {
+            if (now != Practice::Finished)
+                ok = m_practice->setTaskState(taskId, Practice::Finished);
+        } else if (d.value(u"state"_s).toString() == u"pause"_s) {
+            if (now != Practice::Paused || m_practice->task(taskId).value(u"paused_until"_s).toString() != until)
+                ok = m_practice->setTaskState(taskId, Practice::Paused, until);
+        } else if (d.value(u"state"_s).toString() == u"run"_s && now == Practice::Paused) {
+            ok = m_practice->setTaskState(taskId, Practice::Active);
+        }
+    }
+    // The lesson of that day (prepared or new), with its note
+    QString entry = ok ? practiceLesson(membershipId, date).value(u"entry_id"_s).toString() : QString();
+    if (ok && entry.isEmpty()) {
+        entry = m_practice->addLesson(card, date);
+        ok = !entry.isEmpty();
+    }
+    if (ok && !noteId.isEmpty() && m_store->get(u"lesson_entry"_s, entry).value(u"note_id"_s).toString() != noteId)
+        ok = m_store->update(u"lesson_entry"_s, entry, { { u"note_id"_s, noteId } });
+    const bool committed = m_store->endBatch(ok);
+    if (!ok || !committed)
+        return {};
+    if (close) {
+        m_practice->closeLesson(entry, Qupil::Clock::now());   // closing again makes nothing new (I-09)
+        if (!practiceLesson(membershipId, date).value(u"closed"_s).toBool())
+            return {};
+    }
+    return entry;
+}
+
+bool DataService::savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
+                                          const QString &planId)
+{
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (!m_practice->available() || student.isEmpty() || !QDate::fromString(date, Qt::ISODate).isValid())
+        return false;
+    if (!planId.isEmpty()
+        && m_store->get(u"membership"_s, m_store->get(u"plan"_s, planId).value(u"membership_id"_s).toString())
+                   .value(u"student_id"_s)
+                   .toString()
+               != student)
+        return false;
+    const QString card = m_practice->ensureCard(membershipId);
+    if (card.isEmpty())
+        return false;
+    QSet<QString> ours;
+    for (const QVariant &v : m_practice->tasks(card, student))
+        ours.insert(v.toMap().value(u"id"_s).toString());
+    for (const QString &id : due)
+        if (!ours.contains(id))
+            return false;   // only tasks of this card are due here
+    m_store->beginBatch();
+    QString entry = practiceLesson(membershipId, date).value(u"entry_id"_s).toString();
+    bool ok = true;
+    if (entry.isEmpty()) {
+        entry = m_practice->addLesson(card, date, {}, due);
+        ok = !entry.isEmpty();
+    } else {
+        ok = m_store->update(u"lesson_entry"_s, entry,
+                             { { u"dran"_s, QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(due)).toJson(QJsonDocument::Compact)) } });
+    }
+    if (ok && m_store->get(u"lesson_entry"_s, entry).value(u"plan_id"_s).toString() != planId)
+        ok = m_store->update(u"lesson_entry"_s, entry, { { u"plan_id"_s, planId } });
+    return m_store->endBatch(ok) && ok;
+}
+
+QString DataService::correctPracticeLesson(const QString &studentId, const QString &membershipId, const QStringList &additions)
+{
+    if (studentId.isEmpty() || m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString() != studentId)
+        return {};
+    const QString card = m_practice->cardOf(membershipId);
+    return card.isEmpty() ? QString() : m_practice->correct(studentId, card, Qupil::Clock::now(), additions);
+}
+
+QVariantList DataService::practiceConflict(const QString &membershipId) const
+{
+    const QString card = m_practice->cardOf(membershipId);
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (card.isEmpty() || student.isEmpty())
+        return {};
+    QVariantList out;
+    for (const QVariant &c : m_practice->conflicts(student, card))
+        for (const QString &id : c.toMap().value(u"closings"_s).toStringList()) {
+            const QVariantMap closing = m_practice->closing(id);
+            out << QVariantMap { { u"id"_s, id },
+                                 { u"closed_at"_s, closing.value(u"closed_at"_s) },
+                                 { u"date"_s, m_practice->lesson(closing.value(u"entry_id"_s).toString()).value(u"date"_s) },
+                                 { u"lines"_s, m_practice->closingLines(id) } };
+        }
+    return out;
+}
+
+QString DataService::choosePracticeVersion(const QString &studentId, const QString &membershipId, const QString &closingId)
+{
+    if (studentId.isEmpty() || m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString() != studentId)
+        return {};
+    const QString card = m_practice->cardOf(membershipId);
+    return card.isEmpty() ? QString() : m_practice->choose(studentId, card, closingId, Qupil::Clock::now());
+}

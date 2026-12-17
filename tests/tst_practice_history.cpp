@@ -495,6 +495,17 @@ private slots:
         QVERIFY(m_practice->closings(lena, m_practice->cardOf(m)).isEmpty());   // nothing half done
         QVERIFY(m_data->savePracticeLesson(mia, m, u"2026-12-15"_s, QVariantMap(), QString(), false).isEmpty());   // wrong student
         QVERIFY(!m_data->setPracticeTaskState(m, foreign, u"done"_s));
+        // A point of another student's task inside one's own task, or another student's note
+        const QString own = m_practice->addTask(m_practice->cardOf(m), lena, u"Tonleiter"_s);
+        const QString foreignPoint = m_practice->addPoint(foreign, u"Takt 1–8"_s);
+        const QVariantMap smuggled { { u"tasks"_s, QVariantList { QVariantMap {
+            { u"id"_s, own }, { u"title"_s, u"Tonleiter"_s }, { u"state"_s, u"run"_s },
+            { u"points"_s, QVariantList { QVariantMap { { u"id"_s, foreignPoint }, { u"text"_s, u"Takt 1–8"_s }, { u"done"_s, true } } } } } } } };
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, smuggled, QString(), false).isEmpty());
+        QVERIFY(m_practice->point(foreignPoint).value(u"done_on"_s).toString().isEmpty());
+        const QString miasNote = m_data->addNote(other, u"2026-12-15"_s, u"Mias Notiz"_s, false);
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, QVariantMap(), miasNote, false).isEmpty());
+        QVERIFY(m_data->practiceLesson(m, u"2026-12-15"_s).value(u"entry_id"_s).toString().isEmpty());   // no lesson made
     }
 
     void taskCardChangesStates()

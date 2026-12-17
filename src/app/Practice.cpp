@@ -1315,96 +1315,6 @@ QVariantList Practice::history(const QString &studentId, const QString &cardId) 
             l.correctedAt = row.value(u"closed_at"_s).toString();
     }
 
-    // A task or point reads as it reads now; one that is gone keeps its words
-    const auto title = [store](const QVariantMap &t) {
-        const QVariantMap now = store->get(u"practice_task"_s, t.value(u"id"_s).toString());
-        return isLive(now) ? now.value(u"title"_s).toString() : t.value(u"title"_s).toString();
-    };
-    const auto text = [store](const QVariantMap &p) {
-        const QVariantMap now = store->get(u"task_point"_s, p.value(u"id"_s).toString());
-        return isLive(now) ? now.value(u"text"_s).toString() : p.value(u"text"_s).toString();
-    };
-    const auto tasksIn = [](const QVariantMap &row, const char *field) {
-        return fromJson(row.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList();
-    };
-    // What a lesson did, against the state it started from
-    const auto linesOf = [&](const QVariantMap &row, const QVariantMap &base) {
-        QVariantList lines;
-        const QVariantList given = tasksIn(row, "public_state");
-        const QVariantList internal = tasksIn(row, "internal_state");
-        const QVariantList baseGiven = tasksIn(base, "public_state");
-        const QVariantList baseInternal = tasksIn(base, "internal_state");
-        // Teacher's order: the internal state has every task; a public task counts as given
-        QStringList order;
-        for (const QVariant &v : internal)
-            order << v.toMap().value(u"id"_s).toString();
-        for (const QVariant &v : given)
-            if (!order.contains(v.toMap().value(u"id"_s).toString()))
-                order << v.toMap().value(u"id"_s).toString();
-        for (const QString &id : std::as_const(order)) {
-            const QVariantMap inside = findById(internal, id);
-            const bool isPrivate = inside.value(u"private"_s).toBool();
-            const QVariantMap now = isPrivate ? inside : findById(given, id);
-            if (now.isEmpty())
-                continue;   // not given (planned, or only a draft)
-            const QVariantMap before = isPrivate ? findById(baseInternal, id) : findById(baseGiven, id);
-            const int state = now.value(u"state"_s).toInt();
-            const int was = before.isEmpty() ? Planned : before.value(u"state"_s).toInt();
-            QString kind;
-            if (was == Planned)
-                kind = state == Active ? u"new"_s : state == Finished ? u"done"_s : QString();
-            else if (state == Finished && was != Finished)
-                kind = u"done"_s;
-            else if (state == Paused && was != Paused)
-                kind = u"paused"_s;
-            else if (state == Active)
-                kind = was == Paused ? u"resumed"_s : u"on"_s;
-            if (kind.isEmpty())
-                continue;   // nothing new about it (still paused, finished earlier, planned)
-            // The points as given, then the teacher's own points of the task
-            QVariantList points;
-            QVariantList beforePoints = before.value(u"points"_s).toList();
-            for (const QVariant &pv : now.value(u"points"_s).toList()) {
-                QVariantMap p = pv.toMap();
-                p.insert(u"private"_s, isPrivate || p.value(u"private"_s).toBool());
-                points << p;
-            }
-            if (!isPrivate) {
-                for (const QVariant &pv : inside.value(u"points"_s).toList())
-                    if (pv.toMap().value(u"private"_s).toBool())
-                        points << pv;
-                for (const QVariant &pv : findById(baseInternal, id).value(u"points"_s).toList())
-                    if (pv.toMap().value(u"private"_s).toBool())
-                        beforePoints << pv;
-            }
-            QVariantList changes;
-            int open = 0;
-            for (const QVariant &pv : std::as_const(points)) {
-                const QVariantMap p = pv.toMap();
-                const QVariantMap had = findById(beforePoints, p.value(u"id"_s).toString());
-                const bool done = !p.value(u"done_on"_s).toString().isEmpty();
-                QString mark;
-                if (done && (had.isEmpty() || had.value(u"done_on"_s).toString().isEmpty()))
-                    mark = u"✓"_s;
-                else if (had.isEmpty() && !done)
-                    mark = u"+"_s;
-                else if (!done)
-                    ++open;   // goes on unchanged
-                if (!mark.isEmpty())
-                    changes << QVariantMap { { u"kind"_s, mark }, { u"point_id"_s, p.value(u"id"_s) }, { u"text"_s, text(p) },
-                                             { u"private"_s, p.value(u"private"_s).toBool() } };
-            }
-            lines << QVariantMap { { u"task_id"_s, id },
-                                   { u"title"_s, title(now) },
-                                   { u"kind"_s, kind },
-                                   { u"until"_s, kind == u"paused"_s ? inside.value(u"paused_until"_s).toString() : QString() },
-                                   { u"private"_s, isPrivate },
-                                   { u"open"_s, open },
-                                   { u"changes"_s, changes } };
-        }
-        return lines;
-    };
-
     QHash<QString, QVariantList> answers;   // task id -> feedback, read once
     QVariantList out;
     for (auto it = lessons.crbegin(); it != lessons.crend(); ++it) {   // newest first
@@ -1434,4 +1344,106 @@ QVariantList Practice::history(const QString &studentId, const QString &cardId) 
                              { u"feedback"_s, feedback } };
     }
     return out;
+}
+
+QVariantList Practice::linesOf(const QVariantMap &row, const QVariantMap &base) const
+{
+    Store *store = m_data->m_store;
+    // A task or point reads as it reads now; one that is gone keeps its words
+    const auto title = [store](const QVariantMap &t) {
+        const QVariantMap now = store->get(u"practice_task"_s, t.value(u"id"_s).toString());
+        return isLive(now) ? now.value(u"title"_s).toString() : t.value(u"title"_s).toString();
+    };
+    const auto text = [store](const QVariantMap &p) {
+        const QVariantMap now = store->get(u"task_point"_s, p.value(u"id"_s).toString());
+        return isLive(now) ? now.value(u"text"_s).toString() : p.value(u"text"_s).toString();
+    };
+    const auto tasksIn = [](const QVariantMap &closing, const char *field) {
+        return fromJson(closing.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList();
+    };
+    QVariantList lines;
+    const QVariantList given = tasksIn(row, "public_state");
+    const QVariantList internal = tasksIn(row, "internal_state");
+    const QVariantList baseGiven = tasksIn(base, "public_state");
+    const QVariantList baseInternal = tasksIn(base, "internal_state");
+    // Teacher's order: the internal state has every task; a public task counts as given
+    QStringList order;
+    for (const QVariant &v : internal)
+        order << v.toMap().value(u"id"_s).toString();
+    for (const QVariant &v : given)
+        if (!order.contains(v.toMap().value(u"id"_s).toString()))
+            order << v.toMap().value(u"id"_s).toString();
+    for (const QString &id : std::as_const(order)) {
+        const QVariantMap inside = findById(internal, id);
+        const bool isPrivate = inside.value(u"private"_s).toBool();
+        const QVariantMap now = isPrivate ? inside : findById(given, id);
+        if (now.isEmpty())
+            continue;   // not given (planned, or only a draft)
+        const QVariantMap before = isPrivate ? findById(baseInternal, id) : findById(baseGiven, id);
+        const int state = now.value(u"state"_s).toInt();
+        const int was = before.isEmpty() ? Planned : before.value(u"state"_s).toInt();
+        QString kind;
+        if (was == Planned)
+            kind = state == Active ? u"new"_s : state == Finished ? u"done"_s : QString();
+        else if (state == Finished && was != Finished)
+            kind = u"done"_s;
+        else if (state == Paused && was != Paused)
+            kind = u"paused"_s;
+        else if (state == Active)
+            kind = was == Paused ? u"resumed"_s : u"on"_s;
+        if (kind.isEmpty())
+            continue;   // nothing new about it (still paused, finished earlier, planned)
+        // The points as given, then the teacher's own points of the task
+        QVariantList points;
+        QVariantList beforePoints = before.value(u"points"_s).toList();
+        for (const QVariant &pv : now.value(u"points"_s).toList()) {
+            QVariantMap p = pv.toMap();
+            p.insert(u"private"_s, isPrivate || p.value(u"private"_s).toBool());
+            points << p;
+        }
+        if (!isPrivate) {
+            for (const QVariant &pv : inside.value(u"points"_s).toList())
+                if (pv.toMap().value(u"private"_s).toBool())
+                    points << pv;
+            for (const QVariant &pv : findById(baseInternal, id).value(u"points"_s).toList())
+                if (pv.toMap().value(u"private"_s).toBool())
+                    beforePoints << pv;
+        }
+        QVariantList changes;
+        int open = 0;
+        for (const QVariant &pv : std::as_const(points)) {
+            const QVariantMap p = pv.toMap();
+            const QVariantMap had = findById(beforePoints, p.value(u"id"_s).toString());
+            const bool done = !p.value(u"done_on"_s).toString().isEmpty();
+            QString mark;
+            if (done && (had.isEmpty() || had.value(u"done_on"_s).toString().isEmpty()))
+                mark = u"✓"_s;
+            else if (had.isEmpty() && !done)
+                mark = u"+"_s;
+            else if (!done)
+                ++open;   // goes on unchanged
+            if (!mark.isEmpty())
+                changes << QVariantMap { { u"kind"_s, mark }, { u"point_id"_s, p.value(u"id"_s) }, { u"text"_s, text(p) },
+                                         { u"private"_s, p.value(u"private"_s).toBool() } };
+        }
+        lines << QVariantMap { { u"task_id"_s, id },
+                               { u"title"_s, title(now) },
+                               { u"kind"_s, kind },
+                               { u"until"_s, kind == u"paused"_s ? inside.value(u"paused_until"_s).toString() : QString() },
+                               { u"private"_s, isPrivate },
+                               { u"open"_s, open },
+                               { u"changes"_s, changes } };
+    }
+    return lines;
+}
+
+QVariantList Practice::closingLines(const QString &closingId) const
+{
+    if (!available())
+        return {};
+    const QVariantMap row = m_data->m_store->get(u"lesson_close"_s, closingId);
+    if (!isLive(row))
+        return {};
+    const QVariantMap base = m_data->m_store->get(u"lesson_close"_s, row.value(u"predecessor"_s).toString());
+    return linesOf(row, isLive(base) ? base : QVariantMap());
 }
