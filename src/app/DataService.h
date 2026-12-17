@@ -344,6 +344,58 @@ public:
     //! id, student_id, membership_id, date, completed_at, tasks [{ id, title, position, points }]
     Q_INVOKABLE QVariantList practiceLessons(const QString &membershipId) const;
 
+    // ------------------------------------------------------------ teacher screen, phase 3 (test mode)
+    /*!
+        What the task card of a lesson needs besides the tasks: { available, enabled ("Aufgaben
+        verwenden"), managed (task management active: card on or the student coupled), coupled,
+        since (the day of the lesson that began the running round), conflict (two devices closed
+        differently), pauseOver (ids of paused tasks whose "until about" has come) }.
+    */
+    Q_INVOKABLE QVariantMap practiceCardInfo(const QString &membershipId) const;
+    //! "Aufgaben verwenden" of the lesson's card (D-36)
+    Q_INVOKABLE bool setPracticeTasksEnabled(const QString &membershipId, bool on);
+    /*!
+        The history of the lesson's card for its student, newest first (Practice::history),
+        each entry with its date, the lesson's note ({ id, content, private }) and
+        "correctable" (only the newest lesson can be corrected, decision 17.12.2026).
+    */
+    Q_INVOKABLE QVariantList practiceHistory(const QString &membershipId) const;
+    /*!
+        A deliberate state change from the task card: \a state "run", "pause" (with an "until
+        about" day or empty), "done" or "plan". Only a task of the lesson's card.
+    */
+    Q_INVOKABLE bool setPracticeTaskState(const QString &membershipId, const QString &taskId, const QString &state,
+                                          const QString &until = {});
+    /*!
+        The lesson of a card on a day as "+ Stunde" and "Vorbereiten" see it: { entry_id, state
+        (0 prepared, 1 held, 2 cancelled; -1 none yet), closed (closed for the student), due (ids
+        of tasks planned for it), note_id, plan_id }.
+    */
+    Q_INVOKABLE QVariantMap practiceLesson(const QString &membershipId, const QString &date) const;
+    /*!
+        Saves the window "+ Stunde" (decision 17.12.2026: "Speichern" only saves, "Stunde
+        abschließen" publishes). \a draft: { tasks: [{ id (empty or "new:…" for a new task),
+        title, ticked (finished), state ("run" or "pause"), until, points: [{ id (empty for a
+        new point), text, done, priv }] }] }. The changes are applied in one batch; \a noteId
+        (the lesson's note, may be empty) is linked to the lesson. With \a close the lesson is
+        closed (Practice::closeLesson). Returns the lesson's entry id, empty on failure.
+    */
+    Q_INVOKABLE QString savePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date,
+                                           const QVariantMap &draft, const QString &noteId, bool close);
+    //! "Vorbereiten": the tasks planned for the lesson on \a date and the plan linked to it
+    Q_INVOKABLE bool savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
+                                             const QString &planId);
+    //! A correction of the newest lesson (A1): only \a additions marked as really given come in
+    Q_INVOKABLE QString correctPracticeLesson(const QString &studentId, const QString &membershipId,
+                                              const QStringList &additions);
+    /*!
+        Two devices closed differently: the versions to choose from, newest first, each
+        { id, closed_at, date, lines } (lines as in the history); empty without a conflict.
+    */
+    Q_INVOKABLE QVariantList practiceConflict(const QString &membershipId) const;
+    Q_INVOKABLE QString choosePracticeVersion(const QString &studentId, const QString &membershipId,
+                                              const QString &closingId);
+
     // ------------------------------------------------------------ generic
     Q_INVOKABLE QVariantMap get(const QString &entity, const QString &id) const;
     //! Membership with its lesson and the students currently in that lesson

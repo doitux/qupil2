@@ -211,3 +211,20 @@ QVariantList DataService::practiceLessons(const QString &membershipId) const
     }
     return out;
 }
+
+// ------------------------------------------------------------------ teacher screen, phase 3
+
+QVariantMap DataService::practiceCardInfo(const QString &) const { return {}; }
+bool DataService::setPracticeTasksEnabled(const QString &, bool) { return false; }
+QVariantList DataService::practiceHistory(const QString &) const { return {}; }
+bool DataService::setPracticeTaskState(const QString &, const QString &, const QString &, const QString &) { return false; }
+QVariantMap DataService::practiceLesson(const QString &, const QString &) const { return {}; }
+QString DataService::savePracticeLesson(const QString &, const QString &, const QString &, const QVariantMap &, const QString &,
+                                        bool)
+{
+    return {};
+}
+bool DataService::savePracticePreparation(const QString &, const QString &, const QStringList &, const QString &) { return false; }
+QString DataService::correctPracticeLesson(const QString &, const QString &, const QStringList &) { return {}; }
+QVariantList DataService::practiceConflict(const QString &) const { return {}; }
+QString DataService::choosePracticeVersion(const QString &, const QString &, const QString &) { return {}; }

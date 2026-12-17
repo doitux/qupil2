@@ -176,6 +176,8 @@ public:
         the closings that count (a version not chosen is not in it).
     */
     QVariantList history(const QString &studentId, const QString &cardId) const;
+    //! What one closing did against its predecessor (the lines of a version to choose from)
+    QVariantList closingLines(const QString &closingId) const;
 
 private:
     QString rootCard(const QString &cardId) const;
@@ -207,6 +209,8 @@ private:
     static QVariantMap stateEntry(const QVariantMap &task, const QVariantList &points, bool round);
     static QVariantMap internalEntry(const QVariantMap &task);
     QVariantList internalState(const QString &cardId, const QString &studentId) const;
+    //! The lines of a lesson: what \a row did against \a base (history)
+    QVariantList linesOf(const QVariantMap &row, const QVariantMap &base) const;
 
     DataService *m_data;
 };
