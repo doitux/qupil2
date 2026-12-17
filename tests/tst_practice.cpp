@@ -256,6 +256,21 @@ private slots:
         QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, companion, &error));
         QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, m_dir.filePath(u"outside/testmode/../qupil.db"_s), &error));
         QCOMPARE(Database::schemaVersionOf(outside), 8);
+        // Review (ChatGPT): a linked folder inside testmode plus ".." – the path that is checked
+        // must be the path that is opened. Any ".." is refused, and only "qupil.db" opens
+        const QString realData = m_dir.filePath(u"real-data/qupil.db"_s);
+        QDir().mkpath(m_dir.filePath(u"real-data/sub"_s));
+        {
+            Database real8;
+            QVERIFY(real8.open(realData));
+        }
+        QDir().mkpath(m_dir.filePath(u"app/testmode"_s));
+        QVERIFY(QFile::link(m_dir.filePath(u"real-data/sub"_s), m_dir.filePath(u"app/testmode/alias"_s)));
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, m_dir.filePath(u"app/testmode/alias/../qupil.db"_s), &error));
+        QCOMPARE(Database::schemaVersionOf(realData), 8);
+        QVERIFY(!QFileInfo::exists(m_dir.filePath(u"app/testmode/qupil.db"_s)));   // nothing opened elsewhere either
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, m_dir.filePath(u"app/testmode/other.db"_s), &error));
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, m_dir.filePath(u"app/testmode/./sub/../qupil.db"_s), &error));
 #endif
     }
 
@@ -628,6 +643,50 @@ private slots:
         QVERIFY(!m_practice->choose(mia, card, there, at(u"2026-11-12"_s)).isEmpty());
         QCOMPARE(m_practice->task(t).value(u"state"_s).toInt(), int(Practice::Finished));
         QVERIFY(!m_practice->setTaskState(t, Practice::Active));
+    }
+
+    void choosingAVersionSettlesTheStatesItDecides()
+    {
+        // Review (ChatGPT): the choice decides the states in which the versions differ; the task
+        // follows it without a further step – also at the next closing. A state the teacher set
+        // after both closings (neither version has it) stays, except finished (B1). States in
+        // which the versions agree are not touched.
+        struct Case { int rowAfter; bool chooseFinished; int expected; };
+        const QList<Case> cases {
+            { Practice::Finished, false, Practice::Active },     // row from the discarded version → the chosen one
+            { Practice::Active, true, Practice::Finished },      // chosen finished (B1)
+            { Practice::Paused, false, Practice::Paused },       // decided later: stays
+            { Practice::Paused, true, Practice::Finished },      // finished wins (B1)
+        };
+        int n = 0;
+        for (const Case &c : cases) {
+            QString mia;
+            const QString card = singleCard(u"Schüler %1"_s.arg(++n), &mia);
+            const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+            const QString other = m_practice->addTask(card, mia, u"Tonleiter"_s);
+            const QString base = hold(card, u"2026-11-04"_s).value(0);
+            QVERIFY(m_practice->setTaskState(t, Practice::Finished));
+            const QString finishedHere = hold(card, u"2026-11-11"_s).value(0);
+            QVariantMap otherState = m_practice->closing(base).value(u"public_state"_s).toMap();
+            QVariantList otherTasks = otherState.value(u"tasks"_s).toList();
+            QVariantMap first = otherTasks.first().toMap();
+            first.insert(u"title"_s, u"Menuett (anderes Gerät)"_s);   // still active there
+            otherTasks.replace(0, first);
+            otherState.insert(u"tasks"_s, otherTasks);
+            const QString activeThere = closingFromOtherDevice(mia, card, base, otherState, u"2026-11-11T17:00:00.000Z"_s);
+            if (c.rowAfter != Practice::Finished) {   // the row as it stands when the teacher chooses
+                QSqlQuery q(m_db->connection());
+                QVERIFY(q.exec(u"UPDATE practice_task SET state = %1 WHERE id = '%2'"_s.arg(c.rowAfter).arg(t)));
+            }
+            QVERIFY(m_practice->setTaskState(other, Practice::Paused));   // agreed in both versions: untouched
+            QVERIFY(!m_practice->choose(mia, card, c.chooseFinished ? finishedHere : activeThere, at(u"2026-11-12"_s)).isEmpty());
+            QCOMPARE(m_practice->task(t).value(u"state"_s).toInt(), c.expected);
+            QCOMPARE(m_practice->task(other).value(u"state"_s).toInt(), int(Practice::Paused));
+            // The next closing shows the task as the choice left it
+            const QVariantMap next = m_practice->closing(hold(card, u"2026-11-18"_s).value(0));
+            const QVariantMap shown = find(tasksOf(next.value(u"internal_state"_s).toMap()), t);
+            QCOMPARE(shown.value(u"state"_s).toInt(), c.expected);
+        }
     }
 
     void correctionDoesNotPublishStateChanges()
