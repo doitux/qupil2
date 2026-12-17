@@ -194,6 +194,36 @@ private slots:
         QCOMPARE(test.schemaVersion(), 9);
     }
 
+    void testModeRefusesALinkToRealData()
+    {
+        // Fix round (ChatGPT, SubQ Savant): a "testmode/qupil.db" that is a link to the real
+        // database is refused; the real file stays as it is
+#ifdef Q_OS_WIN
+        QSKIP("symbolic links need extra rights on Windows");
+#else
+        const QString real = m_dir.filePath(u"real-linked/qupil.db"_s);
+        QDir().mkpath(QFileInfo(real).absolutePath());
+        {
+            Database db;
+            QVERIFY(db.open(real));
+        }
+        const QString link = m_dir.filePath(u"linked/testmode/qupil.db"_s);
+        QDir().mkpath(QFileInfo(link).absolutePath());
+        QVERIFY(QFile::link(real, link));
+        Database db;
+        QString error;
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, link, &error));
+        QCOMPARE(Database::schemaVersionOf(real), 8);
+        // A test-mode folder that is itself a link elsewhere is refused too
+        const QString elsewhere = m_dir.filePath(u"elsewhere"_s);
+        QDir().mkpath(elsewhere);
+        const QString linkedFolder = m_dir.filePath(u"linked2/testmode"_s);
+        QDir().mkpath(m_dir.filePath(u"linked2"_s));
+        QVERIFY(QFile::link(elsewhere, linkedFolder));
+        QVERIFY(!DatabaseTestAccess::openTestModeFolder(db, linkedFolder + u"/qupil.db"_s, &error));
+#endif
+    }
+
     void cardDeletedElsewhereIsNotWrittenToTheLesson()
     {
         // Review (DeepSeek): a lesson without a card whose card was deleted on another device
@@ -493,6 +523,29 @@ private slots:
         QVERIFY(!m_practice->setTaskState(p, Practice::Active));   // the history (internal) shows it finished
     }
 
+    void finishedOnlyInADiscardedVersionDoesNotLock()
+    {
+        // Fix round (SubQ Savant): B1 looks at the valid chain, not at a version the teacher
+        // did not choose
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-04"_s).value(0);
+        QVERIFY(m_practice->setTaskState(t, Practice::Finished));
+        const QString here = hold(card, u"2026-11-11"_s).value(0);   // shows it finished
+        QVariantMap otherState = m_practice->closing(base).value(u"public_state"_s).toMap();
+        QVariantList otherTasks = otherState.value(u"tasks"_s).toList();
+        QVariantMap first = otherTasks.first().toMap();
+        first.insert(u"title"_s, u"Menuett (anderes Gerät)"_s);   // the other device: still active
+        otherTasks.replace(0, first);
+        otherState.insert(u"tasks"_s, otherTasks);
+        const QString there = closingFromOtherDevice(mia, card, base, otherState, u"2026-11-11T17:00:00.000Z"_s);
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+        QVERIFY(!m_practice->choose(mia, card, there, at(u"2026-11-12"_s)).isEmpty());
+        QVERIFY(m_practice->setTaskState(t, Practice::Active));   // the chosen version has it active
+        Q_UNUSED(here)
+    }
+
     void correctionDoesNotPublishStateChanges()
     {
         // I-17, I-24: a state decided after the closing waits for the next closing; correcting
@@ -763,8 +816,7 @@ private slots:
     void brokenChainsShowTheLastClearState()
     {
         // C1 (17.12.2026): predecessors in a circle (damaged data): no endless loop, nothing is
-        // lost, the student sees the last state that is clear, and the teacher gets a conflict
-        // to choose from
+        // lost, only a state that is certain counts, and the teacher gets a conflict to choose from
         QString mia;
         const QString card = singleCard(u"Mia"_s, &mia);
         const QString t = m_practice->addTask(card, mia, u"Polka"_s);
@@ -781,13 +833,38 @@ private slots:
         QCOMPARE(open.size(), 1);
         const QStringList ids = open.first().toMap().value(u"closings"_s).toStringList();
         QVERIFY(ids.contains(a) && ids.contains(b));
-        QCOMPARE(m_practice->currentState(mia, card), clear);
-        QCOMPARE(m_practice->activeRound(mia, card), base);
+        // Fix round (ChatGPT): it is not certain that the intact closing is newer than the circle,
+        // so nothing new counts until the teacher chooses (the student keeps what he has)
+        Q_UNUSED(clear)
+        QVERIFY(m_practice->currentState(mia, card).isEmpty());
+        QVERIFY(m_practice->activeRound(mia, card).isEmpty());
         // The teacher chooses: that state counts, the conflict is settled
         QVERIFY(!m_practice->choose(mia, card, b, at(u"2026-11-18"_s)).isEmpty());
         QVERIFY(m_practice->conflicts(mia, card).isEmpty());
         QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(b).value(u"public_state"_s).toMap());
         QCOMPARE(m_practice->activeRound(mia, card), b);
+    }
+
+    void circleWithAnIntactBranchShowsNothingNew()
+    {
+        // Fix round (ChatGPT): a circle A/B and an intact branch C on G0. C is not proven to be
+        // the newest common state: the conflict shows, nothing new counts
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Polka"_s);
+        const QString g0 = hold(card, u"2026-11-03"_s).value(0);
+        m_practice->addPoint(t, u"Takt 1–8"_s);
+        const QString a = hold(card, u"2026-11-10"_s).value(0);
+        m_practice->addPoint(t, u"Takt 9–16"_s);
+        const QString b = hold(card, u"2026-11-17"_s).value(0);
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));
+        const QString c = closingFromOtherDevice(mia, card, g0, m_practice->closing(g0).value(u"public_state"_s).toMap(),
+                                                 u"2026-11-24T17:00:00.000Z"_s);
+        const QStringList ids = m_practice->conflicts(mia, card).value(0).toMap().value(u"closings"_s).toStringList();
+        QVERIFY(ids.contains(a) && ids.contains(b) && ids.contains(c));
+        QVERIFY(m_practice->currentState(mia, card).isEmpty());
+        QVERIFY(m_practice->activeRound(mia, card).isEmpty());
     }
 
     void aWholeCircleShowsNothingNew()
@@ -1240,6 +1317,81 @@ private slots:
         QCOMPARE(m_practice->moveStudent(idaOld, idaNew), int(Practice::Moved));
     }
 
+    void changeFromACardWithoutHistoryKeepsTheRunningRound()
+    {
+        // Fix round (both reviewers): the old lesson has no closing yet, the new one a running
+        // round. After joining, that round keeps running until the next closing
+        QString lena, oldMembership;
+        const QString card = singleCard(u"Lena"_s, &lena, &oldMembership);
+        const QString a = m_practice->addTask(card, lena, u"Bourrée"_s);
+        const QString newMembership = join(addLessonRecord(1, 3), lena);
+        const QString target = m_practice->ensureCard(newMembership);
+        const QString b = m_practice->addTask(target, lena, u"Theorie"_s);
+        const QString round = hold(target, u"2026-11-05"_s).value(0);
+        QCOMPARE(m_practice->moveStudent(oldMembership, newMembership), int(Practice::Merged));
+        const QString joined = m_practice->cardOf(newMembership);
+        QVERIFY(m_practice->conflicts(lena, joined).isEmpty());
+        QCOMPARE(m_practice->activeRound(lena, joined), round);
+        QVERIFY(!find(tasksOf(m_practice->currentState(lena, joined)), b).isEmpty());
+        QVERIFY(find(tasksOf(m_practice->currentState(lena, joined)), a).isEmpty());   // not given yet
+    }
+
+    void joiningSettlesEqualEndsOfTheRemainingCard()
+    {
+        // Fix round (SubQ Savant): the remaining card has two equal ends from two devices; the
+        // join settles both, no conflict afterwards
+        QString lena, oldMembership;
+        const QString card = singleCard(u"Lena"_s, &lena, &oldMembership);
+        const QString a = m_practice->addTask(card, lena, u"Bourrée"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        closingFromOtherDevice(lena, card, base, m_practice->closing(here).value(u"public_state"_s).toMap(),
+                               u"2026-11-10T17:00:00.000Z"_s);
+        const QString newMembership = join(addLessonRecord(1, 3), lena);
+        const QString target = m_practice->ensureCard(newMembership);
+        const QString b = m_practice->addTask(target, lena, u"Theorie"_s);
+        hold(target, u"2026-11-05"_s);
+        QCOMPARE(m_practice->moveStudent(oldMembership, newMembership), int(Practice::Merged));
+        const QString joined = m_practice->cardOf(newMembership);
+        QVERIFY(m_practice->conflicts(lena, joined).isEmpty());
+        const QVariantList shown = tasksOf(m_practice->currentState(lena, joined));
+        QVERIFY(!find(shown, a).isEmpty() && !find(shown, b).isEmpty());
+    }
+
+    void preparedLessonOfTheNewLessonIsJoinedToo()
+    {
+        // Fix round (SubQ Savant): a prepared lesson is content as well; it stays reachable
+        QString lena, oldMembership;
+        const QString card = singleCard(u"Lena"_s, &lena, &oldMembership);
+        m_practice->addTask(card, lena, u"Bourrée"_s);
+        const QString newMembership = join(addLessonRecord(1, 3), lena);
+        const QString target = m_practice->ensureCard(newMembership);
+        const QString prepared = m_practice->addLesson(target, u"2026-11-20"_s);
+        QVERIFY(!prepared.isEmpty());
+        QVERIFY(m_practice->moveStudent(oldMembership, newMembership) != int(Practice::NotMoved));
+        QCOMPARE(m_practice->lesson(prepared).value(u"card_id"_s).toString(), m_practice->cardOf(newMembership));
+    }
+
+    void joinIsNoLessonInTheHistory()
+    {
+        // Fix round (SubQ Savant): the joined closing is no lesson; the test-mode history shows
+        // only real lessons with their date
+        const QString student = addStudent(u"Ben"_s);
+        const QString monday = join(addLessonRecord(1, 0), student);
+        const QString thursday = join(addLessonRecord(1, 3), student);
+        const QString card = m_practice->ensureCard(monday);
+        const QString otherCard = m_practice->ensureCard(thursday);
+        m_practice->addTask(card, student, u"Sonate"_s);
+        m_practice->addTask(otherCard, student, u"Etüde"_s);
+        hold(card, u"2026-11-02"_s);
+        hold(otherCard, u"2026-11-05"_s);
+        QVERIFY(m_practice->linkLessons(monday, thursday));
+        const QVariantList lessons = m_data->practiceLessons(monday);
+        QCOMPARE(lessons.size(), 2);
+        for (const QVariant &v : lessons)
+            QVERIFY(!v.toMap().value(u"date"_s).toString().isEmpty());
+    }
+
     void linkedCardsWithHistoryJoinWithoutConflict()
     {
         // Linking two lessons that both have closings already: one card, both histories, no
@@ -1328,6 +1480,67 @@ private slots:
         // An answer, once taken in, is never changed
         const QString id = m_store->select(u"task_feedback"_s, u"at = 3000"_s).value(0).value(u"id"_s).toString();
         QVERIFY(!m_store->update(u"task_feedback"_s, id, { { u"practised"_s, 1 } }));
+    }
+
+    void feedbackAtTheSameInstantFromTwoDevicesAgrees()
+    {
+        // Fix round (both reviewers): two devices take in different answers with the same time
+        // for the same round. Both end up with the same single answer
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString round = hold(card, u"2026-11-03"_s).value(0);
+        const QList<Change> shared = m_store->changesSince({});
+        const QString deviceA = m_db->deviceId();
+        const qint64 sharedSeq = m_store->changesOf(deviceA, 0).size();
+        QVERIFY(m_practice->recordFeedback(t, mia, round, 3, 3, false, 1000));
+        const QList<Change> fromA = m_store->changesOf(deviceA, sharedSeq);
+        QVariantMap seenOnB;
+        delete m_practice;
+        m_practice = nullptr;
+        delete m_data;
+        m_data = nullptr;
+        QList<Change> fromB;
+        {
+            Database b;
+            QVERIFY(DatabaseTestAccess::openTestMode(b, m_dir.filePath(u"feedback-same-b.db"_s), nullptr));
+            Store sb(&b);
+            QVERIFY(sb.applyRemote(shared) >= 0);
+            DataService dataB(&sb, nullptr);
+            Practice practiceB(&dataB);
+            QVERIFY(practiceB.recordFeedback(t, mia, round, 1, 1, false, 1000));
+            fromB = sb.changesOf(b.deviceId(), 0);
+            QVERIFY(sb.applyRemote(fromA) >= 0);
+            QCOMPARE(practiceB.feedback(t, mia).size(), 1);
+            seenOnB = practiceB.feedback(t, mia).first().toMap();
+        }
+        m_data = new DataService(m_store, nullptr);
+        m_practice = new Practice(m_data);
+        QVERIFY(m_store->applyRemote(fromB) >= 0);
+        QCOMPARE(m_practice->feedback(t, mia).size(), 1);
+        QCOMPARE(m_practice->feedback(t, mia).first().toMap(), seenOnB);
+    }
+
+    void feedbackOnlyForARoundTheTaskWasGivenIn()
+    {
+        // Fix round (ChatGPT; SubQ Savant: later): an answer belongs to a real round in which the
+        // task was given – not to a correction, a choice or a closing without a round; a task
+        // added by correction (A1) belongs to the round it was corrected into
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString round = hold(card, u"2026-11-03"_s).value(0);
+        const QString later = m_practice->addTask(card, mia, u"Später dazu"_s);   // not given in that round
+        const QString forgotten = m_practice->addTask(card, mia, u"Vergessen"_s);
+        const QString correction = m_practice->correct(mia, card, at(u"2026-11-04"_s), { forgotten });
+        QVERIFY(!correction.isEmpty());
+        QVERIFY(!m_practice->recordFeedback(t, mia, correction, 1, 1, false, 1000));
+        QVERIFY(!m_practice->recordFeedback(later, mia, round, 1, 1, false, 1000));
+        QVERIFY(m_practice->recordFeedback(forgotten, mia, round, 1, 1, false, 1000));
+        QVERIFY(m_practice->recordFeedback(t, mia, round, 1, 1, false, 1000));
+        QVERIFY(m_practice->setTasksEnabled(card, false));
+        const QString resting = hold(card, u"2026-11-10"_s).value(0);   // no round
+        QVERIFY(!m_practice->recordFeedback(t, mia, resting, 1, 1, false, 2000));
     }
 
     void feedbackOnlyForTheTasksRoundAndStudent()

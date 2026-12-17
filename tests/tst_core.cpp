@@ -2192,6 +2192,28 @@ private slots:
         // fields of existing tables (type, default, NOT NULL), not only by column name
         const QStringList wrong { u"public_state INTEGER NOT NULL DEFAULT 0"_s, u"public_state TEXT NOT NULL DEFAULT 'x'"_s,
                                   u"public_state TEXT DEFAULT ''"_s };
+        // Fix round (both reviewers): id and deleted are checked exactly as well
+        const QList<QPair<QString, QString>> structural { { u"deleted INTEGER NOT NULL DEFAULT 0"_s, u"deleted INTEGER NOT NULL DEFAULT 1"_s },
+                                                          { u"id TEXT PRIMARY KEY NOT NULL"_s, u"id INTEGER PRIMARY KEY NOT NULL"_s } };
+        for (int i = 0; i < structural.size(); ++i) {
+            const QString path = file(u"v9-wrong-structure-%1.db"_s.arg(i));
+            {
+                Database db;
+                QString error;
+                QVERIFY2(DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(error));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'lesson_close'"_s) && q.next());
+                QString create = q.value(0).toString();
+                QVERIFY(create.contains(structural.at(i).first));
+                create.replace(structural.at(i).first, structural.at(i).second);
+                q.finish();
+                QVERIFY(q.exec(u"DROP TABLE lesson_close"_s));
+                QVERIFY(q.exec(create));
+            }
+            Database db;
+            QString error;
+            QVERIFY2(!DatabaseTestAccess::openV9(db, path, true, &error), qPrintable(u"structure %1"_s.arg(i)));
+        }
         for (int i = 0; i < wrong.size(); ++i) {
             const QString path = file(u"v9-wrong-table-%1.db"_s.arg(i));
             {
