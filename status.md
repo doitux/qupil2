@@ -1,6 +1,122 @@
-# TestFlight-Sammellauf 2026-12-16 13:05
+# TestFlight-Sammellauf 2026-12-16 22:05
 
-**Mittags Mo–Do kein Build**
+**Build 64 gestartet**
 
-Montag bis Donnerstag kein Mittags-Build; die Änderungen kommen um 22:05.
+- Build 64 (Commit c7950d4): in_progress, Upload: -, Testtext: -
+- https://github.com/doitux/qupil2/actions/runs/49953435598
+- Seit Build 63 (Commit 6cdb034)
 
+Commits:
+- 9704af9 Docs: publish project knowledge in .qupil-wissen
+- b2be1cf docs: Architektur Aufgaben Stunde Verlauf nach Review aktualisieren
+- 1dc6878 Merge pull request #12 from doitux/docs/qupil-wissen
+- 7519652 fix: handle transaction and commit failures safely
+- 14f3f5f Merge pull request #13 from doitux/fix/store-transaction-safety
+- c211111 feat: add isolated sync format 3 codec
+- 153e83d Merge pull request #14 from doitux/feature/sync-format3
+- 5c472a1 docs: require safe user guidance for sync blocks
+- e6beb8f Merge pull request #15 from doitux/docs/sync-safety-ux
+- 76eb014 feat(db): add protected V9 test migration and WAL safety checks
+- ae08045 test(db): keep V8 WAL helper alive until killed
+- 739550a Merge pull request #16 from doitux/feature/v9-protected-migration
+- 4385176 Document binding development guidelines and freeze epoch work
+- 39dccb8 Carry confirmed card-based D-36 into the concept
+- 05dcd2e ci: drop the flaky Microsoft apt source; keep QtCore in the Qt 6.4 local build
+- f5c5228 Phase 0: working rules, rule checks, roadmap and review report
+- 249231f Merge pull request #21 from doitux/feature/phase-0-grundlage
+- bc8ef63 docs: clean up .qupil-wissen – one valid place per topic, no contradictions
+- 7f3302e docs: record E8 and O-09 decisions; add review report for the cleanup
+- 0b1744a docs: fix stale statements found while comparing with docs/
+- 38ab8d2 docs: split docs/ and .qupil-wissen (option C), bring docs/ up to date
+- 1e9a9c4 docs: record the docs/.qupil-wissen split decision
+- 14e26f4 ci: run the required checks on every pull request, also documentation-only ones
+- dbf585d Merge pull request #24 from doitux/fix/ci-docs-prs
+- e81c8e0 Merge branch 'main' into feature/wissen-aufraeumen
+- 1f76b8a Merge pull request #22 from doitux/feature/wissen-aufraeumen
+- 58d240a Merge branch 'main' into feature/docs-aufteilung
+- e00a0d6 Merge pull request #23 from doitux/feature/docs-aufteilung
+- 1a3100e Archive and delete only with a checked archive; coupled students stay until the link is gone
+- 2ca2df7 Keep an unreadable database together with its WAL (F1)
+- 721f26c Archive: tasks, recitals, lent music, reminders; plans and questions only internally
+- 19d53da Checked backups: inventory, integrity check, read-only comparison, SHA-256
+- 48ca327 One Qupil per data folder
+- fd0fb0a Test S5: faults in the Nextcloud folder never delete or replace local data
+- 26b657c Test path B: Qupil 1.4.1 data, used further in Qupil 2, archived and deleted
+- 6d2813b Test: a checked backup restored elsewhere has the same inventory
+- 473af84 Phase 1: review report, roadmap and data-preservation status
+- fa19b55 Delete messages: not signed in to the Nextcloud vs. not reachable
+- 640bf07 Delete messages: say 'no connection to the Nextcloud', as people understand it
+- 2d395c8 Docs for phase 1 and decision A (sync ways)
+- d04e4e0 docs: use English for everything visible on GitHub
+- 8f3511b Phase 1 review fixes: seven confirmed findings, each with a failing-first test
+- 4ca6a1c Docs: phase 1 review round, decision on skipped conversions
+- 6d95a7c Merge pull request #26 from doitux/fix/english-github
+- 1f66824 Phase 1 re-review: shares only removed on their own Nextcloud, backups per data
+- cfb3967 docs: review rounds with a fixed end; self-check before review
+- 87b191f Phase 1 final round: ask the link itself, back up whatever holds data, swap all or nothing
+- d95f77f Phase 1 last round: data that is there but not open is never replaced
+- eef8c7e docs: fifth self-check case: every state the data can be in
+- ecbaa49 docs: test-first for data paths made verifiable
+- 8630f77 Merge pull request #25 from doitux/feature/phase-1-datensicherung
+- c7950d4 Merge pull request #27 from doitux/docs/review-rules
+
+Für iOS relevante Dateien:
+- .github/workflows/android-test.yml
+- .github/workflows/ui-test.yml
+- CMakeLists.txt
+- i18n/qupil_de.ts
+- i18n/qupil_en.ts
+- i18n/qupil_es.ts
+- i18n/qupil_fr.ts
+- qml/editors/BookletSheet.qml
+- qml/pages/StudentDetail.qml
+- src/app/AppController.cpp
+- src/app/AppController.h
+- src/app/ArchiveFormat.cpp
+- src/app/ArchiveFormat.h
+- src/app/BookletService.cpp
+- src/app/DataService.cpp
+- src/app/DataService.h
+- src/app/DataServiceTasks.cpp
+- src/app/DocumentService.cpp
+- src/app/DocumentService.h
+- src/app/UiTest.cpp
+- src/core/Database.cpp
+- src/core/Database.h
+- src/core/FolderSync.cpp
+- src/core/FolderSync.h
+- src/core/InstanceLock.cpp
+- src/core/InstanceLock.h
+- src/core/Inventory.cpp
+- src/core/Inventory.h
+- src/core/Schema.cpp
+- src/core/Schema.h
+- src/core/Store.cpp
+- src/core/Store.h
+- src/core/TakeOver.cpp
+- src/core/TakeOver.h
+- src/main.cpp
+- src/shared/NextcloudShares.cpp
+- src/shared/NextcloudShares.h
+- tests/tst_archive.cpp
+- tests/tst_core.cpp
+- tests/tst_notes.cpp
+- tests/tst_tasks.cpp
+- tests/tst_v8_wal_writer.cpp
+- tools/dev/check-all.sh
+- tools/dev/check-rules.py
+- tools/dev/qt64build.sh
+- tools/i18n/catalog.py
+
+Schüler-App (Qupil Üben): **Build 61 gestartet**
+- Build 61 (Commit c7950d4): in_progress, Upload: -, Testtext: -
+- https://github.com/doitux/qupil2/actions/runs/49953395915
+- Seit Build 50 (Commit 8ea0845)
+- Für die Schüler-App relevante Dateien:
+  - src/shared/NextcloudShares.cpp
+  - src/shared/NextcloudShares.h
+
+Nächtliche Tests:
+- Android: gestartet (seit dbf585d, letzter Lauf: failure)
+- Desktop: gestartet (seit dbf585d, letzter Lauf: success)
+- iOS: gestartet (seit dbf585d, letzter Lauf: success)
