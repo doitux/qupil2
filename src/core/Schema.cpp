@@ -228,7 +228,9 @@ QList<EntityDef> buildEntities()
         text("public_state"), text("internal_state"), integer("new_round"), text("closed_at"), text("resolves"),
     }, { QStringLiteral("card_id"), QStringLiteral("student_id"), QStringLiteral("entry_id") }, 9 };
 
-    // The student's answer for one task in one round (I-12); round: the closing's id
+    // One answer of the student for one task in one round (I-12); round: the closing's id. Each
+    // answer is a record of its own that never changes (UUIDv5 of task, student, round and time,
+    // so every device that takes it in has the same record); the newest answer of a round counts.
     list << EntityDef{ QStringLiteral("task_feedback"), {
         text("task_id"), text("student_id"), text("round"), integer("practised"), integer("works"), integer("done"),
         integer("at"),
@@ -383,7 +385,7 @@ QStringList createStatements(int version)
 
 bool isImmutable(const QString &entity)
 {
-    return entity == QLatin1String("lesson_close");
+    return entity == QLatin1String("lesson_close") || entity == QLatin1String("task_feedback");
 }
 
 } // namespace Schema

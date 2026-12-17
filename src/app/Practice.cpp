@@ -896,25 +896,28 @@ QVariantList Practice::closings(const QString &studentId, const QString &cardId)
 bool Practice::recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
                               int works, bool done, qint64 at)
 {
-    if (!available() || !isLive(m_data->m_store->get(u"practice_task"_s, taskId)) || round.isEmpty())
+    if (!available() || round.isEmpty())
         return false;
     Store *store = m_data->m_store;
-    const QVariantList existing = m_data->rows(
-        u"SELECT id, at FROM task_feedback WHERE deleted = 0 AND task_id = ? AND student_id = ? AND round = ?"_s,
-        { taskId, studentId, round });
-    const QVariantMap fields { { u"practised"_s, practised }, { u"works"_s, works }, { u"done"_s, done ? 1 : 0 }, { u"at"_s, at } };
-    if (existing.isEmpty()) {
-        QVariantMap all = fields;
-        all.insert(u"task_id"_s, taskId);
-        all.insert(u"student_id"_s, studentId);
-        all.insert(u"round"_s, round);
-        return !store->create(u"task_feedback"_s, all).isEmpty();
-    }
-    // The same round answered again: only a newer answer counts; an older one is ignored
-    const QVariantMap e = existing.first().toMap();
-    if (e.value(u"at"_s).toLongLong() >= at)
-        return true;
-    return store->update(u"task_feedback"_s, e.value(u"id"_s).toString(), fields);
+    const QVariantMap t = store->get(u"practice_task"_s, taskId);
+    if (!isLive(t) || t.value(u"student_id"_s).toString() != studentId)
+        return false;   // not this student's task
+    // The round: a closing of this student on the task's card (or a card linked with it)
+    const QVariantMap closingRow = store->get(u"lesson_close"_s, round);
+    const QString card = rootCard(t.value(u"card_id"_s).toString());
+    if (!isLive(closingRow) || closingRow.value(u"student_id"_s).toString() != studentId || card.isEmpty()
+        || rootCard(closingRow.value(u"card_id"_s).toString()) != card)
+        return false;
+    // Each answer is a record of its own that never changes, with the same id on every device
+    // that takes it in; the newest answer of a round counts (feedback())
+    const QString id = QUuid::createUuidV5(kCardNamespace, u"feedback:%1|%2|%3|%4"_s.arg(taskId, studentId, round).arg(at))
+                           .toString(QUuid::WithoutBraces);
+    if (store->exists(u"task_feedback"_s, id))
+        return true;   // already taken in
+    return !store->create(u"task_feedback"_s, { { u"id"_s, id }, { u"task_id"_s, taskId }, { u"student_id"_s, studentId },
+                                                { u"round"_s, round }, { u"practised"_s, practised }, { u"works"_s, works },
+                                                { u"done"_s, done ? 1 : 0 }, { u"at"_s, at } })
+                .isEmpty();
 }
 
 QVariantList Practice::feedback(const QString &taskId, const QString &studentId) const
@@ -929,9 +932,26 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
     const QVariantList chain = card.isEmpty() ? QVariantList() : closingRows(studentId, rootCard(card));
     for (int i = 0; i < chain.size(); ++i)
         position.insert(chain.at(i).toMap().value(u"id"_s).toString(), chain.size() - i);
-    QVariantList rows = m_data->rows(u"SELECT round, practised, works, done, at FROM task_feedback "
+    QVariantList rows = m_data->rows(u"SELECT id, round, practised, works, done, at FROM task_feedback "
                                      u"WHERE deleted = 0 AND task_id = ? AND student_id = ? ORDER BY at, round"_s,
                                      { taskId, studentId });
+    // One answer per round: the newest (the same instant: the larger id, the same on every device)
+    QHash<QString, QVariantMap> newest;
+    for (const QVariant &v : std::as_const(rows)) {
+        const QVariantMap r = v.toMap();
+        const QString key = r.value(u"round"_s).toString();
+        const QVariantMap kept = newest.value(key);
+        if (kept.isEmpty() || r.value(u"at"_s).toLongLong() > kept.value(u"at"_s).toLongLong()
+            || (r.value(u"at"_s).toLongLong() == kept.value(u"at"_s).toLongLong()
+                && r.value(u"id"_s).toString() > kept.value(u"id"_s).toString()))
+            newest.insert(key, r);
+    }
+    rows.clear();
+    for (const QVariantMap &r : std::as_const(newest))
+        rows << r;
+    std::sort(rows.begin(), rows.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(u"round"_s).toString() < b.toMap().value(u"round"_s).toString();
+    });
     std::stable_sort(rows.begin(), rows.end(), [&position](const QVariant &a, const QVariant &b) {
         return position.value(a.toMap().value(u"round"_s).toString(), INT_MAX)
                < position.value(b.toMap().value(u"round"_s).toString(), INT_MAX);
