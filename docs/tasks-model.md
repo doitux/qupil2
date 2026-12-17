@@ -68,11 +68,17 @@ one counts as replaced. Different content: both are shown, the teacher chooses (
 kind 3); until then the student sees the last undisputed state (roadmap §5.2). The
 predecessors are checked for cycles and duplicates.
 
-## Open for the teacher (asked as situations, not decided here)
+## Decided by the teacher
 
-- **Change of lesson time** (a student moves from Monday to Tuesday): do the card, its tasks
-  and history go along? The roadmap proposes yes ("die Karte überdauert einen Terminwechsel");
-  this needs the teacher's decision before the change-of-lesson code is written.
+- **Change of lesson time** (decision 17.12.2026, variant A): changing a lesson's day or time
+  edits the `lesson` record; the membership and with it the card stay (as in Qupil 1.4). When
+  a student is moved from one single lesson into another existing single lesson (the old
+  membership ends, a new one starts), the new membership gets the old card: tasks, points and
+  history go along. A move from one group into another group does not take group tasks along:
+  groups are never mixed (I-23); the old group card keeps its history.
+
+## Still open
+
 - `O-14` (linking cards with different settings) stays open until phase 7.
 
 ## What the prototype had and what changes
