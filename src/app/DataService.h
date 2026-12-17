@@ -31,6 +31,8 @@ class Store;
     "for all students" share a group_key and are edited and deleted together
     when forAll is true.
 */
+class Practice;
+
 class DataService : public QObject
 {
     Q_OBJECT
@@ -375,6 +377,7 @@ signals:
 
 private:
     friend class DocumentService;   // documents read the same data
+    friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;
     QVariant scalar(const QString &sql, const QVariantList &binds = {}) const;
@@ -395,6 +398,7 @@ private:
     void bump();
 
     Qupil::Store *m_store;
+    Practice *m_practice;   // the schema-9 task model (test mode); owned
     int m_revision = 0;
     mutable int m_failedReads = 0;   //!< reads that failed (rows() returned nothing for an error)
     QString m_lastId;

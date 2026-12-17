@@ -110,6 +110,10 @@ private slots:
     void productiveSchemaDoesNothing()
     {
         // Schema 8 (real data): the model is not there, nothing is written
+        delete m_practice;   // one DataService at a time
+        m_practice = nullptr;
+        delete m_data;
+        m_data = nullptr;
         Database db;
         QVERIFY(db.open(m_dir.filePath(u"productive.db"_s)));
         Store store(&db);
@@ -133,13 +137,17 @@ private slots:
         QVERIFY(!card.isEmpty());
         QCOMPARE(m_practice->ensureCard(membership), card);   // made once
         QCOMPARE(m_practice->cardOf(membership), card);
+        const QString lesson = m_store->get(u"membership"_s, membership).value(u"lesson_id"_s).toString();
+        delete m_practice;   // one DataService at a time: now the other device
+        m_practice = nullptr;
+        delete m_data;
+        m_data = nullptr;
         Database other;
         QVERIFY(DatabaseTestAccess::openTestMode(other, m_dir.filePath(u"other.db"_s), nullptr));
         Store otherStore(&other);
         DataService otherData(&otherStore, nullptr);
         Practice otherPractice(&otherData);
         // The same lesson on the other device, as the sync brings it (same ids)
-        const QString lesson = m_store->get(u"membership"_s, membership).value(u"lesson_id"_s).toString();
         QSqlQuery q(other.connection());
         QVERIFY(q.exec(u"INSERT INTO lesson (id, kind) VALUES ('%1', 1)"_s.arg(lesson)));
         QVERIFY(q.exec(u"INSERT INTO membership (id, lesson_id, student_id) VALUES ('%1', '%2', '%3')"_s.arg(membership, lesson, student)));

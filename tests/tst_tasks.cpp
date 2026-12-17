@@ -123,11 +123,10 @@ private slots:
         QVERIFY(m_data->completePracticeLesson(m_student, m_membership, u"2026-12-15"_s).isEmpty());
         QVERIFY(m_store->create(u"practice_task"_s, { { u"student_id"_s, m_student },
                                                       { u"membership_id"_s, m_membership } }).isEmpty());
-        QVERIFY(m_store->create(u"practice_lesson"_s, { { u"student_id"_s, m_student },
-                                                        { u"membership_id"_s, m_membership } }).isEmpty());
+        QVERIFY(m_store->create(u"lesson_close"_s, { { u"student_id"_s, m_student } }).isEmpty());
         QVERIFY(!m_db->connection().tables().contains(u"practice_task"_s));
         QVERIFY(!m_db->connection().tables().contains(u"task_point"_s));
-        QVERIFY(!m_db->connection().tables().contains(u"practice_lesson"_s));
+        QVERIFY(!m_db->connection().tables().contains(u"lesson_close"_s));
     }
 
     void saveAndEdit()

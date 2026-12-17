@@ -1425,7 +1425,7 @@ void UiTest::addRestartPhase()
             << check(u"no old sample task or lesson history left"_s, [this] {
                    return m_app->store()->select(u"practice_task"_s).isEmpty()
                           && m_app->store()->select(u"task_point"_s).isEmpty()
-                          && m_app->store()->select(u"practice_lesson"_s).isEmpty();
+                          && m_app->store()->select(u"lesson_close"_s).isEmpty();
                })
             << check(u"overview shown after the reset"_s,
                      [this] { return windowProperty("currentPage").toInt() == 0; })
@@ -2866,7 +2866,7 @@ void UiTest::addCases()
                 << check(u"all sample tasks and lesson history were removed"_s, [this] {
                        return m_app->store()->select(u"practice_task"_s).isEmpty()
                               && m_app->store()->select(u"task_point"_s).isEmpty()
-                              && m_app->store()->select(u"practice_lesson"_s).isEmpty();
+                              && m_app->store()->select(u"lesson_close"_s).isEmpty();
                    })
                 << check(u"back on the overview after the reset"_s,
                          [this] { return windowProperty("currentPage").toInt() == 0; })

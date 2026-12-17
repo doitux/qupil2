@@ -95,8 +95,9 @@ bool verifyV9Columns(const QSqlDatabase &db, QString *error)
 
 bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
 {
-    for (const QString &name : { QStringLiteral("practice_task"), QStringLiteral("task_point"),
-                                 QStringLiteral("practice_lesson") }) {
+    for (const QString &name : { QStringLiteral("lesson_card"), QStringLiteral("practice_task"),
+                                 QStringLiteral("task_point"), QStringLiteral("lesson_entry"),
+                                 QStringLiteral("lesson_close"), QStringLiteral("task_feedback") }) {
         const Qupil::EntityDef *def = Qupil::Schema::entity(name, 9);
         if (!def) {
             if (error)
@@ -128,6 +129,21 @@ bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
                     *error = QStringLiteral("Schema 9 is missing %1.%2.").arg(name, field.name);
                 return false;
             }
+    }
+    // The fields schema 9 adds to existing tables (an older test database lacks them)
+    for (const Qupil::Schema::AddedField &added : Qupil::Schema::addedFields()) {
+        if (added.version != 9)
+            continue;
+        QSqlQuery q(db);
+        bool there = false;
+        if (q.exec(u"PRAGMA table_info(%1)"_s.arg(added.entity)))
+            while (q.next())
+                there = there || q.value(1).toString() == added.field;
+        if (!there) {
+            if (error)
+                *error = QStringLiteral("Schema 9 is missing %1.%2.").arg(added.entity, added.field);
+            return false;
+        }
     }
     return true;
 }
@@ -977,7 +993,8 @@ bool Database::compactChangeLog(QString *error)
             return true;
         QHash<QString, Stamp> rows = clocks;
         if (const EntityDef *def = Schema::entity(entity)) {
-            QStringList fields = def->fieldNames();
+            // the fields up to schema 8: this old migration keeps working exactly as before
+            QStringList fields = def->fieldNames(8);
             fields << u"deleted"_s;
             const bool hasRecord = rows.contains(QString());
             const Stamp record = rows.value(QString());

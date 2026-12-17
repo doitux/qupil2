@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "DataService.h"
+#include "Practice.h"
 
 #include <QCollator>
 #include <QFile>
@@ -98,6 +99,7 @@ DataService::DataService(Qupil::Store *store, QObject *parent)
 {
     Q_ASSERT_X(!s_instance, "DataService", "only one instance allowed");
     s_instance = this;
+    m_practice = new Practice(this, this);
     connect(m_store, &Qupil::Store::dataChanged, this, &DataService::bump);
 }
 

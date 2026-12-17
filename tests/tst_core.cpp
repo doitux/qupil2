@@ -50,6 +50,12 @@
 using namespace Qupil;
 using namespace Qt::StringLiterals;
 
+namespace {
+//! The tables of the schema-9 task model (docs/tasks-model.md)
+const QStringList kPracticeTables { u"lesson_card"_s, u"practice_task"_s, u"task_point"_s,
+                                    u"lesson_entry"_s, u"lesson_close"_s, u"task_feedback"_s };
+} // namespace
+
 namespace Qupil {
 //! Test-only access to Database::openInternal(); no QML or AppController path can reach it.
 class DatabaseTestAccess
@@ -1858,19 +1864,21 @@ private slots:
         QVERIFY(v9.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
         QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s));
         QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s));
-        // Additive task tables exist only in schema 9 (the isolated test-mode database).
-        QVERIFY(!v8.contains(u"CREATE TABLE practice_task"_s));
-        QVERIFY(!v8.contains(u"CREATE TABLE task_point"_s));
-        QVERIFY(!v8.contains(u"CREATE TABLE practice_lesson"_s));
-        QVERIFY(v9.contains(u"CREATE TABLE practice_task"_s));
-        QVERIFY(v9.contains(u"CREATE TABLE task_point"_s));
-        QVERIFY(v9.contains(u"CREATE TABLE practice_lesson"_s));
-        QVERIFY(!Schema::entity(u"practice_task"_s, 8));
-        QVERIFY(!Schema::entity(u"task_point"_s, 8));
-        QVERIFY(!Schema::entity(u"practice_lesson"_s, 8));
-        QVERIFY(Schema::entity(u"practice_task"_s, 9));
-        QVERIFY(Schema::entity(u"task_point"_s, 9));
-        QVERIFY(Schema::entity(u"practice_lesson"_s, 9));
+        // The task model exists only in schema 9 (the isolated test-mode database): its tables
+        // and its fields on existing tables (docs/tasks-model.md)
+        for (const QString &table : kPracticeTables) {
+            QVERIFY2(!v8.contains(u"CREATE TABLE %1 "_s.arg(table)), qPrintable(table));
+            QVERIFY2(v9.contains(u"CREATE TABLE %1 "_s.arg(table)), qPrintable(table));
+            QVERIFY(!Schema::entity(table, 8));
+            QVERIFY(Schema::entity(table, 9));
+        }
+        QVERIFY(!v8.contains(u"card_id TEXT"_s));
+        QVERIFY(!v8.contains(u"visibility INTEGER"_s));
+        QVERIFY(v9.contains(u"card_id TEXT NOT NULL DEFAULT ''"_s));
+        QVERIFY(v9.contains(u"visibility INTEGER NOT NULL DEFAULT 0"_s));
+        QVERIFY(!Schema::entity(u"membership"_s, 8)->hasField(u"card_id"_s, 8));
+        QVERIFY(!Schema::entity(u"note"_s, 8)->hasField(u"visibility"_s, 8));
+        QVERIFY(!Schema::entity(u"practice_lesson"_s, 9));   // the prototype's table is gone
 
         Database db;
         QVERIFY(db.open(file(u"v8-new.db"_s)));
@@ -1879,9 +1887,10 @@ private slots:
         QVERIFY(!hasColumn(db, u"student_archive"_s, u"format_version"_s));
         QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
         const QStringList tables = db.connection().tables();
-        QVERIFY(!tables.contains(u"practice_task"_s));
-        QVERIFY(!tables.contains(u"task_point"_s));
-        QVERIFY(!tables.contains(u"practice_lesson"_s));
+        for (const QString &table : kPracticeTables)
+            QVERIFY2(!tables.contains(table), qPrintable(table));
+        QVERIFY(!hasColumn(db, u"membership"_s, u"card_id"_s));
+        QVERIFY(!hasColumn(db, u"note"_s, u"visibility"_s));
     }
 
     void refusedProtectedOpenCreatesNoDirectory()
@@ -1915,9 +1924,10 @@ private slots:
         QVERIFY(hasColumn(db, u"student_archive"_s, u"internal_content"_s));
         QVERIFY(hasColumn(db, u"student_archive"_s, u"format_version"_s));
         QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
-        QVERIFY(db.connection().tables().contains(u"practice_task"_s));
-        QVERIFY(db.connection().tables().contains(u"task_point"_s));
-        QVERIFY(db.connection().tables().contains(u"practice_lesson"_s));
+        for (const QString &table : kPracticeTables)
+            QVERIFY2(db.connection().tables().contains(table), qPrintable(table));
+        QVERIFY(hasColumn(db, u"membership"_s, u"card_id"_s));
+        QVERIFY(hasColumn(db, u"note"_s, u"visibility"_s));
         db.close();
         QCOMPARE(db.schemaVersion(), 0);
     }

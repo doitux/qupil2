@@ -125,5 +125,20 @@ public:
     QVariantList feedback(const QString &taskId, const QString &studentId) const;
 
 private:
+    QString rootCard(const QString &cardId) const;
+    QStringList cardFamily(const QString &cardId) const;
+    static QString inFamily(const QString &column, const QStringList &family, QVariantList *binds);
+    bool isSingle(const QVariantMap &membership) const;
+    QStringList studentsOf(const QString &cardId);
+    int nextPosition(const QString &table, const QString &where, const QVariantList &binds) const;
+    bool updateLive(const QString &table, const QString &id, const QVariantMap &fields);
+    bool moveRecord(const QString &table, const QString &id, const QString &scope, const QVariantList &binds, int delta);
+    static QVariantMap pointRecord(const QVariantMap &row);
+    QVariantMap taskRecord(const QVariantMap &row) const;
+    QVariantMap newestClosing(const QString &studentId, const QString &cardId) const;
+    static QVariantMap stateEntry(const QVariantMap &task, const QVariantList &points, bool round);
+    static QVariantMap internalEntry(const QVariantMap &task);
+    QVariantList internalState(const QString &cardId, const QString &studentId) const;
+
     DataService *m_data;
 };
