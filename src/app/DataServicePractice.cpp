@@ -174,7 +174,9 @@ QString DataService::completePracticeLesson(const QString &studentId, const QStr
     if (entry.isEmpty())
         return {};
     m_practice->closeLesson(entry, Qupil::Clock::now());
-    const QVariantList made = rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? AND student_id = ? LIMIT 1"_s,
+    // The closing of the lesson itself, not a correction or choice that refers to the same lesson
+    const QVariantList made = rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? AND student_id = ? AND kind = 0 "
+                                   u"ORDER BY closed_at, id LIMIT 1"_s,
                                    { entry, studentId });
     return made.isEmpty() ? QString() : made.first().toMap().value(u"id"_s).toString();
 }

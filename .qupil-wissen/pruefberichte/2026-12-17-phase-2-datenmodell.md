@@ -45,6 +45,9 @@ Jeder Daten-Pfad hat seinen Test in einem eigenen Commit **vor** dem Code; der r
 | `bc902c1` | Test | Reihenfolge der Lehrkraft (I-14) bleibt je Abschluss erhalten | nach dem Code geschrieben, sofort grün; Gegenprobe: Sortierung nach `position` entfernt → rot |
 | `3ae5a9b` | **Test** | Runden einer nicht gewählten Fassung zählen nie als aktive Runde (Roadmap §5.2) | 2 rot, 28 grün |
 | `2323221` | Code | `activeRound()` | – |
+| `e21e4c7` | CI | „Show failed unit tests“ zeigt jeden fehlgeschlagenen Unit-Test (vorher feste Liste von drei) | – |
+| `TESTCOMMIT` | **Test** | Abschlüsse in derselben Millisekunde behalten die Kettenreihenfolge | 2 rot, 30 grün |
+| (Code-Commit) | Code | Kettenreihenfolge statt Zeitstempel | – |
 
 ## 4. Akzeptanzfälle (Gesamtkonzept §7) → Tests
 
@@ -69,6 +72,7 @@ Alle in `tests/tst_practice.cpp`, alle grün.
 | §7.15 gemischt | Kombination aus §7.4 und §7.14 |
 | I-14 Reihenfolge der Lehrkraft | `teacherOrderCountsAndStaysInTheHistory` |
 | §5.2 aktive Runde nach Konflikt, Auswahl, Korrektur | `roundsOfTheVersionNotChosenDoNotCount`, `choosingTheOtherVersionMakesItsRoundCount` |
+| Gleiche Zeitstempel (Windows-CI) | `closingsAtTheSameInstantKeepTheirOrder`, `lastUndisputedIsTheNewestOfTheChain`, `screenReturnsTheClosingNotItsCorrection` |
 | I-09 erneutes Abschließen | `closingAgainMakesNothing` |
 | Terminwechsel (Entscheidung A) | `changeOfLessonTakesTheCard` |
 | Geräte machen dieselbe Karte | `cardsAreTheSameOnEveryDevice` |
@@ -81,11 +85,12 @@ Gefunden und behoben, jeweils mit Test:
 - **Zustand „gelöscht“:** `ensureCard` hätte die ID einer auf einem anderen Gerät gelöschten Karte zurückgegeben.
 - **Alte Migration v2→v3:** Sie las alle Felder ohne Versionsangabe; mit v9-Feldern an alten Tabellen hätte sie sich bei sehr alten Datenbanken anders verhalten. Sie liest jetzt die Felder bis Schema 8, also genau wie vorher.
 - **Abgleich mit der Roadmap §5.2:** Die Regel „Runden einer verworfenen Fassung zählen nicht als aktive Runde“ war nicht umgesetzt; die Schüler-App (Phase 4) hätte sie selbst herleiten müssen. Jetzt gibt es `activeRound()`: von dem Abschluss, der gilt, rückwärts zur letzten Runde; während eines Konflikts die Runde des letzten unstrittigen Stands.
+- **Gleiche Zeitstempel (gefunden durch die Windows-CI):** Zwei Abschlüsse in derselben Millisekunde wurden nach dem Zufallsteil der ID sortiert. Folgen: falsche Reihenfolge im Verlauf und – schwerer – bei einem Konflikt konnte ein älterer statt des neuesten gemeinsamen Stands als „letzter unstrittiger Stand“ gelten. Jetzt gilt überall die Kette (jeder Abschluss nach seinem Vorgänger), die Zeit nur noch innerhalb gleicher Stufe; Rückmeldungen folgen derselben Reihenfolge. Die Testmodus-Hülle liefert zudem beim erneuten Abschließen sicher den Abschluss der Stunde, nicht eine Korrektur dazu (dieser Test war schon vorher grün, weil SQLite zufällig richtig lieferte; er sichert das ab).
 - **Zustand „v8 mit v9-Spalte“:** wurde bisher nur für die Archiv- und Protokollspalten erkannt; jetzt für jede Spalte von Schema 9.
 
 Geprüft, ohne Befund: andere Daten im selben Lauf (`Practice` hält keinen Zustand), mehrere Einträge (Gruppenkopien, mehrere Kettenenden, verbundene Karten über `merged_into`), Abbruch mittendrin (jeder Schreibweg in einer Transaktion), Testmodus gegen die Schutzregeln aus Phase 1 (kein Weg erreicht echte Daten), kaputte Ketten (Kreise werden abgefangen).
 
-**Gegenproben:** Zehn Regeln des Modells einzeln sabotiert (erneutes Abschließen, ruhende Führung, Kopplungsvorrang, private Punkte, Runde für pausierte Aufgaben, Runde bei Korrektur, feste Karten-IDs, ältere Rückmeldung, O-14 beim Verbinden, Gruppenkopien); jede machte mindestens einen Test rot. Ebenso die Konflikterkennung (zwei Sabotagen), die gelöschte Karte und `activeRound()` (Konflikt nicht beachtet; jeder Abschluss als Runde).
+**Gegenproben:** Zehn Regeln des Modells einzeln sabotiert (erneutes Abschließen, ruhende Führung, Kopplungsvorrang, private Punkte, Runde für pausierte Aufgaben, Runde bei Korrektur, feste Karten-IDs, ältere Rückmeldung, O-14 beim Verbinden, Gruppenkopien); jede machte mindestens einen Test rot. Ebenso die Konflikterkennung (zwei Sabotagen), die gelöschte Karte, `activeRound()` (Konflikt nicht beachtet; jeder Abschluss als Runde) und die Kettenreihenfolge (Vorgänger nicht beachtet → beide neuen Tests rot).
 
 ## 6. Machbarkeitstest (22 Fälle) – Abweichung vom Roadmap-Wortlaut
 
@@ -101,8 +106,9 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 
 ## 7. Läufe
 
-- Lokal (Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` mit 30 Fällen.
+- Lokal (Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` mit 33 Fällen; zusätzlich `tst_testmode` und `tst_practice` mit AddressSanitizer/UBSan ohne Befund.
 - Oberflächenfälle `test-mode`, `practice-tasks`, `restart-prepare` und die Phase `restart` in beiden Größen grün.
+- **Windows-CI:** `tst_testmode` schlug zweimal fehl. Beim ersten Mal war wegen einer veralteten CI-Liste keine Ausgabe zu sehen (ich hielt es zunächst für einen Absturz); nach der CI-Korrektur zeigte sich der Zeitstempel-Fehler oben.
 - **Einmaliger Absturz:** Im Handyformat ist der erste Lauf einmal mit einem Speicherfehler abgebrochen. In 15 weiteren Läufen (8 davon unter gdb) trat er nicht mehr auf. Er ließ sich nicht nachstellen und nicht zuordnen; Qt 6.4 ist für Abstürze seines Software-Renderers in einzelnen Oberflächenfällen bekannt. Maßgeblich ist die CI mit Qt 6.8.3 auf Linux, Windows und macOS (PR #28).
 
 ## 8. Offen und bewusst später

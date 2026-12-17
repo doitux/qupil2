@@ -500,6 +500,21 @@ private slots:
         QCOMPARE(m_practice->activeRound(mia, card), newer);
     }
 
+    void screenReturnsTheClosingNotItsCorrection()
+    {
+        // The test-mode screen closes "today's lesson" again: it gets the closing of the lesson,
+        // never a correction that refers to the same lesson
+        QString mia, membership;
+        const QString card = singleCard(u"Mia"_s, &mia, &membership);
+        const QString t = m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString closed = m_data->completePracticeLesson(mia, membership, u"2026-11-03"_s);
+        QVERIFY(!closed.isEmpty());
+        m_practice->setTaskTitle(t, u"Walzer A-Dur"_s);
+        const QString correction = m_practice->correct(mia, card, at(u"2026-11-04"_s));
+        QVERIFY(!correction.isEmpty());
+        QCOMPARE(m_data->completePracticeLesson(mia, membership, u"2026-11-03"_s), closed);
+    }
+
     void equalClosingsAreNoConflict()
     {
         // The same content from two devices: no conflict, one counts as replaced

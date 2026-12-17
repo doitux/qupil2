@@ -3,6 +3,10 @@
 
 #include "Practice.h"
 
+#include <climits>
+
+#include <functional>
+
 #include "DataService.h"
 #include "Database.h"
 #include "Ids.h"
@@ -513,9 +517,38 @@ QVariantList Practice::closingRows(const QString &studentId, const QString &card
 {
     QVariantList binds { studentId };
     const QString where = inFamily(u"card_id"_s, cardFamily(cardId), &binds);
-    return m_data->rows(u"SELECT * FROM lesson_close WHERE deleted = 0 AND student_id = ? AND "_s + where
-                            + u" ORDER BY closed_at DESC, id DESC"_s,
-                        binds);
+    const QVariantList byTime = m_data->rows(u"SELECT * FROM lesson_close WHERE deleted = 0 AND student_id = ? AND "_s + where
+                                                 + u" ORDER BY closed_at, id"_s,
+                                             binds);
+    // Chain order: every closing after its predecessor, otherwise by time. Closings of the same
+    // millisecond (a fast device, a coarse clock) must not fall back to the random part of
+    // the id. A predecessor that is missing or part of a circle does not hold anything back.
+    QSet<QString> known;
+    for (const QVariant &v : byTime)
+        known.insert(v.toMap().value(u"id"_s).toString());
+    QHash<QString, QVariantList> waiting;   // predecessor id -> closings, in time order
+    QSet<QString> done;
+    QVariantList order;
+    const std::function<void(const QVariant &)> emitWithFollowers = [&](const QVariant &v) {
+        const QString id = v.toMap().value(u"id"_s).toString();
+        if (done.contains(id))
+            return;
+        done.insert(id);
+        order << v;
+        for (const QVariant &next : waiting.take(id))
+            emitWithFollowers(next);
+    };
+    for (const QVariant &v : byTime) {
+        const QString predecessor = v.toMap().value(u"predecessor"_s).toString();
+        if (predecessor.isEmpty() || !known.contains(predecessor) || done.contains(predecessor))
+            emitWithFollowers(v);
+        else
+            waiting[predecessor] << v;
+    }
+    for (const QVariant &v : byTime)   // a circle: by time
+        emitWithFollowers(v);
+    std::reverse(order.begin(), order.end());   // newest first
+    return order;
 }
 
 QVariantList Practice::heads(const QVariantList &rows)
@@ -851,13 +884,10 @@ QVariantList Practice::closings(const QString &studentId, const QString &cardId)
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
-    QVariantList binds { studentId };
-    const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
     QVariantList out;
-    for (const QVariant &v : m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND student_id = ? AND "_s + where
-                                              + u" ORDER BY closed_at, id"_s,
-                                          binds))
-        out << closing(v.toMap().value(u"id"_s).toString());
+    const QVariantList rows = closingRows(studentId, card);   // newest first, in chain order
+    for (auto it = rows.crbegin(); it != rows.crend(); ++it)
+        out << closing(it->toMap().value(u"id"_s).toString());
     return out;
 }
 
@@ -892,11 +922,21 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
     if (!available())
         return {};
     QVariantList out;
-    // In the order of the rounds (the closings), not of the arrival
-    for (const QVariant &v : m_data->rows(u"SELECT f.round, f.practised, f.works, f.done, f.at FROM task_feedback f "
-                                          u"LEFT JOIN lesson_close c ON c.id = f.round "
-                                          u"WHERE f.deleted = 0 AND f.task_id = ? AND f.student_id = ? ORDER BY c.closed_at, f.round"_s,
-                                          { taskId, studentId })) {
+    // In the order of the rounds (the chain of closings), not of the arrival; an answer for a
+    // round this device does not know yet comes last
+    QHash<QString, int> position;
+    const QString card = m_data->m_store->get(u"practice_task"_s, taskId).value(u"card_id"_s).toString();
+    const QVariantList chain = card.isEmpty() ? QVariantList() : closingRows(studentId, rootCard(card));
+    for (int i = 0; i < chain.size(); ++i)
+        position.insert(chain.at(i).toMap().value(u"id"_s).toString(), chain.size() - i);
+    QVariantList rows = m_data->rows(u"SELECT round, practised, works, done, at FROM task_feedback "
+                                     u"WHERE deleted = 0 AND task_id = ? AND student_id = ? ORDER BY at, round"_s,
+                                     { taskId, studentId });
+    std::stable_sort(rows.begin(), rows.end(), [&position](const QVariant &a, const QVariant &b) {
+        return position.value(a.toMap().value(u"round"_s).toString(), INT_MAX)
+               < position.value(b.toMap().value(u"round"_s).toString(), INT_MAX);
+    });
+    for (const QVariant &v : std::as_const(rows)) {
         const QVariantMap r = v.toMap();
         out << QVariantMap { { u"round"_s, r.value(u"round"_s) },
                              { u"practised"_s, r.value(u"practised"_s).toInt() },
