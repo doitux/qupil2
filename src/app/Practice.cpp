@@ -761,6 +761,13 @@ QVariantMap Practice::currentState(const QString &studentId, const QString &card
     return fromJson(counts.value(u"public_state"_s).toString()).toMap();
 }
 
+QString Practice::activeRound(const QString &studentId, const QString &cardId) const
+{
+    Q_UNUSED(studentId)
+    Q_UNUSED(cardId)
+    return {};   // test first (Leitlinien rule 2); implemented in the next commit
+}
+
 QVariantList Practice::conflicts(const QString &studentId, const QString &cardId) const
 {
     const QString card = available() ? rootCard(cardId) : QString();

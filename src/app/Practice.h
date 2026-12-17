@@ -112,6 +112,14 @@ public:
     QString correct(const QString &studentId, const QString &cardId, const QDateTime &at);
     //! The student's current state on the card: the public state of the newest closing
     QVariantMap currentState(const QString &studentId, const QString &cardId) const;
+    /*!
+        The round the student is in on the card: the id of the newest closing with a new round
+        on the way back from the closing that counts (roadmap §5.2). A correction or a choice
+        is no round of its own; rounds of a version not chosen stay in the history but are
+        never the active round. While a conflict is open, the round of the last undisputed
+        state counts. Empty before the first round.
+    */
+    QString activeRound(const QString &studentId, const QString &cardId) const;
     //! A closing: kind, predecessor, new_round, closed_at, public_state, internal_state (parsed)
     QVariantMap closing(const QString &closingId) const;
     //! The closings of a student on a card, oldest first

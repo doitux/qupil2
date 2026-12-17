@@ -373,6 +373,64 @@ private slots:
         QVERIFY(m_practice->choose(mia, card, base, at(u"2026-11-18"_s)).isEmpty());
     }
 
+    void roundsOfTheVersionNotChosenDoNotCount()
+    {
+        // Roadmap §5.2: rounds of a discarded version stay in the history but are never the
+        // active round; a correction or a choice is no round of its own
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        QVERIFY(m_practice->activeRound(mia, card).isEmpty());   // before the first round
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        QCOMPARE(m_practice->activeRound(mia, card), base);
+        m_practice->addPoint(t, u"Takt 9–16"_s);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        QCOMPARE(m_practice->activeRound(mia, card), here);
+        QVariantMap otherState = m_practice->closing(base).value(u"public_state"_s).toMap();
+        QVariantList otherTasks = otherState.value(u"tasks"_s).toList();
+        QVariantMap first = otherTasks.first().toMap();
+        first.insert(u"title"_s, u"Menuett (anderes Gerät)"_s);
+        otherTasks.replace(0, first);
+        otherState.insert(u"tasks"_s, otherTasks);
+        const QString there = closingFromOtherDevice(mia, card, base, otherState, u"2026-11-10T17:00:00.000Z"_s);
+        QCOMPARE(m_practice->activeRound(mia, card), base);   // open conflict: the undisputed round
+        QVERIFY(m_practice->recordFeedback(t, mia, there, 2, 1, false, 1000));
+
+        const QString chosen = m_practice->choose(mia, card, here, at(u"2026-11-13"_s));
+        QVERIFY(!chosen.isEmpty());
+        QCOMPARE(m_practice->activeRound(mia, card), here);   // the chosen version's round, not the choice
+        QCOMPARE(m_practice->feedback(t, mia).size(), 1);     // the discarded round's answer stays
+
+        // A correction keeps the round
+        m_practice->setTaskTitle(t, u"Menuett G-Dur"_s);
+        QVERIFY(!m_practice->correct(mia, card, at(u"2026-11-14"_s)).isEmpty());
+        QCOMPARE(m_practice->activeRound(mia, card), here);
+        // The next closing with a new round is the new active round
+        const QString next = hold(card, u"2026-11-17"_s).value(0);
+        QCOMPARE(m_practice->activeRound(mia, card), next);
+    }
+
+    void choosingTheOtherVersionMakesItsRoundCount()
+    {
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Etüde"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        m_practice->addPoint(t, u"Tempo 80"_s);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        QVariantMap otherState = m_practice->closing(base).value(u"public_state"_s).toMap();
+        QVariantList otherTasks = otherState.value(u"tasks"_s).toList();
+        QVariantMap first = otherTasks.first().toMap();
+        first.insert(u"title"_s, u"Etüde (anderes Gerät)"_s);
+        otherTasks.replace(0, first);
+        otherState.insert(u"tasks"_s, otherTasks);
+        const QString there = closingFromOtherDevice(mia, card, base, otherState, u"2026-11-10T17:00:00.000Z"_s);
+        QVERIFY(!m_practice->choose(mia, card, there, at(u"2026-11-11"_s)).isEmpty());
+        QCOMPARE(m_practice->activeRound(mia, card), there);
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        Q_UNUSED(here)
+    }
+
     void equalClosingsAreNoConflict()
     {
         // The same content from two devices: no conflict, one counts as replaced
