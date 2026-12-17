@@ -274,7 +274,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Das Datenmodell ist festgelegt und durch die Akzeptanzfälle belegt. Danach folgt **Prüfstelle 1**. Betroffene Grenzen: S3, S4.
 
-**Stand 17.12.2026:** umgesetzt auf `feature/phase-2-datenmodell` (PR #28), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-17-phase-2-datenmodell.md`; wartet auf Prüfstelle 1. Abweichung: von den 22 Fällen des Machbarkeitstests sind A angebunden und D durch die Akzeptanzfälle abgedeckt; B und C folgen mit Phase 6, E mit Phase 4 (Bericht §6).
+**Stand 17.12.2026:** umgesetzt auf `feature/phase-2-datenmodell` (PR #28), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-17-phase-2-datenmodell.md`; **Prüfstelle 1 bestanden** nach vier Runden (letzte Runde ohne Blocker); Merge nach Freigabe. Abweichung: von den 22 Fällen des Machbarkeitstests sind A angebunden und D durch die Akzeptanzfälle abgedeckt; B und C folgen mit Phase 6, E mit Phase 4 (Bericht §6).
 
 ### Phase 3 – Lehrer-Oberfläche, Einzelunterricht (4–6 Tage), im Testmodus
 - „+ Stunde“ und „Vorbereiten“ mit laufenden Aufgaben, „dran“ und leeren Eingabefeldern (D-16, D-17)

@@ -3,7 +3,7 @@
 **Datum:** 17.12.2026  
 **Branch:** `feature/phase-2-datenmodell` (Entwurfs-PR #28), Basis `main` nach Phase 1 (#25) und #26/#27  
 **Status:** Prüfstelle 1, Runde 1 erledigt (SubQ Savant, DeepSeek, ChatGPT am Stand `53cc21e`); Befunde behoben, §10. Noch nicht nach `main`.  
-**Für den unabhängigen Reviewer der nächsten Runde:** nur §13 und die dort genannten Commits prüfen. Gemergt wird erst nach einer Runde ohne Freigabeblocker (Leitlinien §4.7, Punkt 5).
+**Prüfstelle 1 bestanden (17.12.2026):** Die Runde auf §13 (ChatGPT, Stand `13cde48`) fand keinen Freigabeblocker (Leitlinien §4.7, Punkt 5). Merge nach `main` nach Freigabe des Nutzers.
 
 ## 1. Ergebnis
 
@@ -227,3 +227,5 @@ Gegner-Sicht, weiter durchgespielt: Groß-/Kleinschreibung oder Windows-Kurzname
 Gegenproben: ohne die `..`-Sperre entsteht im Testordner eine Datei (Test rot); ohne die Regel „Zeile im Zustand einer verworfenen Fassung" bleibt der Fall „aktiv gewählt" abgeschlossen (Test rot).
 
 Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 62 Fälle; Oberflächenfälle des Testmodus grün.
+
+**Ergebnis der Runde auf §13 (ChatGPT, Stand `13cde48`):** keine Freigabeblocker. Beide Reparaturen akzeptiert, Test-vor-Code-Reihenfolge bestätigt, der bewusst akzeptierte Austausch zwischen Prüfung und Öffnen bestätigt. Hinweis ohne Blocker: Die Link-Tests laufen unter Windows nicht (fehlende Rechte); die Windows-Prüfung ist im Code und baut, ein eigener Lauf dieser Tests unter Windows ist nicht belegt. Empfehlung des Reviewers: Prüfstelle 1 abschließen, PR #28 nach `main`.
