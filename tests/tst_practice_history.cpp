@@ -543,6 +543,22 @@ private slots:
         QVERIFY(!info.value(u"managed"_s).toBool());
     }
 
+    void forgottenClosingIsPointedOut()
+    {
+        // "Speichern" without "Stunde abschließen": a gentle hint on the card (roadmap phase 3)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QVariantMap empty { { u"tasks"_s, QVariantList() } };
+        QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosed"_s).toString(), QString());
+        QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, empty, QString(), false).isEmpty());
+        QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosed"_s).toString(), u"2026-12-15"_s);
+        QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, empty, QString(), true).isEmpty());
+        QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosed"_s).toString(), QString());
+        // A lesson prepared for later is no forgotten closing
+        QVERIFY(m_data->savePracticePreparation(m, u"2099-01-05"_s, {}, QString()));
+        QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosed"_s).toString(), QString());
+    }
+
     void sinceIsTheDayTheRoundBegan()
     {
         QString lena;
