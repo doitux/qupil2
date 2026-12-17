@@ -124,7 +124,7 @@ Die Roadmap sah vor, alle 22 Fälle aus `experiment/additive-tasks-feasibility` 
 - **Schüler löschen** im Testmodus lässt die neuen Aufgaben- und Abschlussdaten stehen; „Archivieren und löschen" nutzt in Phase 5 `Store::retire()` für Abschlüsse und Rückmeldungen.
 - **Ganz kaputte Kette** (Kreis ohne klaren Stand davor): `currentState()` ist leer; die Schüler-App (Phase 4) muss dann die letzte Schülerdatei stehen lassen, statt eine leere zu schreiben.
 - **`linkLessons`** prüft Schüler und Einzelunterricht; die übrigen Grenzen des Unterrichtsbereichs (D-07) kommen vor der Freigabe der Kartenverbindung in Phase 7 (ChatGPT, später).
-- **Entscheidung E1** (Roadmap §5.1, späte Altänderungen „bewusst akzeptiert“) soll bei der Freigabe von Phase 2 bestätigt werden; der Code dazu kommt in Phase 6.
+- **Entscheidung E1** (Roadmap §5.1, späte Altänderungen „bewusst akzeptiert“): am 17.12.2026 bestätigt (Variante A); der Code dazu kommt in Phase 6.
 
 ## 9. Fragen an den Reviewer
 
