@@ -17,6 +17,12 @@
 #include <QSysInfo>
 #include <QUuid>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#else
+#include <sys/stat.h>
+#endif
+
 #include "Inventory.h"
 #include "Schema.h"
 
@@ -299,18 +305,57 @@ bool Database::open(const QString &path, QString *error)
     return openInternal(path, Schema::Version, false, error);
 }
 
+namespace {
+
+//! More than one name for the same file (a hard link): -1 when it cannot be told
+int hardLinkCount(const QString &path)
+{
+#ifdef Q_OS_WIN
+    const HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), 0,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return -1;
+    BY_HANDLE_FILE_INFORMATION info;
+    const bool ok = GetFileInformationByHandle(h, &info);
+    CloseHandle(h);
+    return ok ? int(info.nNumberOfLinks) : -1;
+#else
+    struct stat st;
+    if (::stat(QFile::encodeName(path).constData(), &st) != 0)
+        return -1;
+    return int(st.st_nlink);
+#endif
+}
+
+//! The file as it is: no symbolic link, no second name (hard link)
+bool plainFile(const QString &path)
+{
+    const QFileInfo info(path);
+    if (info.isSymLink())
+        return false;   // also a link whose target is missing
+    return !info.exists() || hardLinkCount(path) == 1;
+}
+
+} // namespace
+
 bool Database::openTestModeDatabase(const QString &path, QString *error)
 {
     // The sample database is isolated (testmode/qupil.db) and may carry the additive
     // schema-9 task and history tables. Production data never comes through here.
     // Only a database in the test-mode folder: real data is never opened as schema 9 here, also
-    // not through a link (neither the file nor the test-mode folder may be a link, and both are
-    // resolved to where they really are)
-    const QFileInfo file(path);
+    // not through a link: neither the test-mode folder nor the file or its companion files
+    // (-wal, -shm, -journal) may be a symbolic or hard link, and the folder is resolved to
+    // where it really is
+    const QString clean = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    const QFileInfo file(clean);
     const QString folder = QFileInfo(file.absolutePath()).canonicalFilePath();
-    if (file.absoluteDir().dirName() != u"testmode"_s || file.isSymLink() || QFileInfo(file.absolutePath()).isSymLink()
-        || (!folder.isEmpty() && QFileInfo(folder).fileName() != u"testmode"_s)
-        || (file.exists() && QFileInfo(file.canonicalFilePath()).absoluteDir().dirName() != u"testmode"_s)) {
+    bool refused = file.absoluteDir().dirName() != u"testmode"_s || QFileInfo(file.absolutePath()).isSymLink()
+                   || (!folder.isEmpty() && QFileInfo(folder).fileName() != u"testmode"_s)
+                   || (file.exists() && QFileInfo(file.canonicalFilePath()).absoluteDir().dirName() != u"testmode"_s);
+    for (const QString &suffix : { QString(), u"-wal"_s, u"-shm"_s, u"-journal"_s })
+        refused = refused || !plainFile(clean + suffix);
+    if (refused) {
         if (error)
             *error = QStringLiteral("Only the sample database in the test-mode folder opens as schema 9.");
         return false;

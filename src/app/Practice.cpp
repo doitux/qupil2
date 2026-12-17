@@ -1064,14 +1064,29 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
     const QVariantMap chosen = findById(c.rows, closingId);
     QStringList others = c.conflictIds;
     others.removeAll(closingId);
-    // The chosen state continues; the others stay, settled; no round (roadmap §5.2)
-    return m_data->m_store->create(u"lesson_close"_s,
+    // The chosen state continues; the others stay, settled; no round (roadmap §5.2). A task the
+    // chosen version shows finished is finished (B1): the next closing does not show it again
+    Store *store = m_data->m_store;
+    store->beginBatch();
+    bool ok = true;
+    for (const char *field : { "public_state", "internal_state" })
+        for (const QVariant &v : fromJson(chosen.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList()) {
+            const QVariantMap entry = v.toMap();
+            const QVariantMap row = store->get(u"practice_task"_s, entry.value(u"id"_s).toString());
+            if (entry.value(u"state"_s).toInt() == Finished && isLive(row) && row.value(u"state"_s).toInt() != Finished)
+                ok = ok && store->update(u"practice_task"_s, row.value(u"id"_s).toString(),
+                                         { { u"state"_s, int(Finished) }, { u"paused_until"_s, QString() },
+                                           { u"finished"_s, m_data->today() } });
+        }
+    const QString made = ok ? store->create(u"lesson_close"_s,
                                    { { u"entry_id"_s, chosen.value(u"entry_id"_s) }, { u"card_id"_s, card },
                                      { u"student_id"_s, studentId }, { u"predecessor"_s, closingId }, { u"kind"_s, int(Choice) },
                                      { u"public_state"_s, chosen.value(u"public_state"_s) },
                                      { u"internal_state"_s, chosen.value(u"internal_state"_s) }, { u"new_round"_s, 0 },
                                      { u"closed_at"_s, at.toUTC().toString(Qt::ISODateWithMs) },
-                                     { u"resolves"_s, toJson(others) } });
+                                     { u"resolves"_s, toJson(others) } })
+                            : QString();
+    return store->endBatch(ok && !made.isEmpty()) && ok ? made : QString();
 }
 
 QVariantMap Practice::closing(const QString &closingId) const

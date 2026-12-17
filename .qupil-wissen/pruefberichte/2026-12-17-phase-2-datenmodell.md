@@ -196,10 +196,19 @@ Geprüft von ChatGPT; alle übrigen §11-Befunde bestätigt. Zwei Blocker, beide
 | B1 im offenen Konflikt: Aufgabe vor der Auswahl wieder zu öffnen, obwohl eine Fassung sie abgeschlossen zeigt | Solange ein Konflikt offen ist, zählt jede seiner Fassungen; nach Auswahl der aktiven Fassung erlaubt, nach Auswahl der abgeschlossenen gesperrt | `finishedInAnOpenConflictLocksUntilTheChoice` (rot in `4b8281f`) |
 | Pfadschutz: Ordner `testmode` als Link auf einen anderen Ordner namens `testmode` | Ein Testmodus-Ordner, der selbst ein Link ist, wird abgelehnt, egal wie sein Ziel heißt | `testModeRefusesALinkToRealData` (Fall `linked3`, rot) |
 
+Nachgezogen nach den neuen Gegenproben (Leitlinien §4.7, Nutzerauftrag 17.12.2026), bevor der Stand zum Reviewer ging:
+
+| Gegenprobe | Lücke | Behebung | Test |
+|---|---|---|---|
+| Zeitpunkt „nachher" bei B1 | Aufgabe hier wieder geöffnet, bevor die abgeschlossene Fassung des anderen Geräts ankam; die Lehrkraft wählt diese Fassung, die Aufgabe bliebe aktiv und käme mit dem nächsten Abschluss wieder | `choose()` setzt Aufgaben, die die gewählte Fassung abgeschlossen zeigt, auf abgeschlossen | `choosingTheFinishedVersionFinishesTheTask` (rot) |
+| Gegner-Sicht beim Pfadschutz | harter Link auf die echte Datenbank; verlinkte Begleitdatei (`-wal`); Pfad mit `..` | Datei und Begleitdateien dürfen weder symbolischer noch harter Link sein; der Pfad wird bereinigt | `testModeRefusesALinkToRealData` (Fälle `hard`, `companion`, `..`; rot beim harten Link) |
+
+Gegenprobe: ohne die Prüfung auf harte Links wird der Fall `hard` rot.
+
 Warum die Selbstprüfung das nicht verhindert hat: Bei den kleinen Reparaturen der Fix-Runde wurde nur das gemeldete Beispiel abgesichert, nicht die Varianten (Zeitpunkt „Konflikt noch offen"; Gegner-Sicht „gleicher Name am Ziel").
 
 Gegenprobe: ohne die Prüfung auf einen verlinkten Ordner wird der neue Fall rot; ohne die Konflikt-Fassungen war der B1-Test rot (roter Lauf).
 
 **Seltener Absturz im Handyformat (Qt 6.4):** im Oberflächenfall „practice-tasks" etwa 1 von 6 Läufen. Unter dem Debugger: Absturz in Qts eigenem Zeichencode für Formen (`QQuickShape::updatePaintNode` → `QPainterPath::operator=` im Software-Renderer), ausgelöst beim Neuzeichnen der Symbole (`Icon.qml`) auf der Aufgabenkarte; kein Bild unseres Codes im Absturz-Stapel. Mit Qt 6.8.3 (CI, Linux, Windows, macOS, beide Größen) in über 20 Läufen nie aufgetreten. Einordnung: Qt-6.4-Fehler, kein Befund an Qupil; beobachten, falls er je mit 6.8.3 auftritt.
 
-Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 60 Fälle.
+Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 61 Fälle.
