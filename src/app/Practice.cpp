@@ -1069,15 +1069,38 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
     Store *store = m_data->m_store;
     store->beginBatch();
     bool ok = true;
-    for (const char *field : { "public_state", "internal_state" })
-        for (const QVariant &v : fromJson(chosen.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList()) {
-            const QVariantMap entry = v.toMap();
-            const QVariantMap row = store->get(u"practice_task"_s, entry.value(u"id"_s).toString());
-            if (entry.value(u"state"_s).toInt() == Finished && isLive(row) && row.value(u"state"_s).toInt() != Finished)
-                ok = ok && store->update(u"practice_task"_s, row.value(u"id"_s).toString(),
-                                         { { u"state"_s, int(Finished) }, { u"paused_until"_s, QString() },
-                                           { u"finished"_s, m_data->today() } });
-        }
+    // The choice decides the states in which the versions differ, and the tasks follow it:
+    // a task the chosen version shows finished is finished (B1); otherwise a task still in the
+    // state of a version not chosen takes the chosen state; a state set after the closings
+    // (none of the versions has it) stays. States the versions agree on are not touched.
+    const auto statesIn = [](const QVariantMap &closingRow) {
+        QHash<QString, int> states;
+        for (const char *field : { "internal_state", "public_state" })   // public wins: what was given
+            for (const QVariant &v : fromJson(closingRow.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList())
+                states.insert(v.toMap().value(u"id"_s).toString(), v.toMap().value(u"state"_s).toInt());
+        return states;
+    };
+    const QHash<QString, int> chosenStates = statesIn(chosen);
+    QList<QHash<QString, int>> otherStates;
+    for (const QString &id : std::as_const(others))
+        otherStates << statesIn(findById(c.rows, id));
+    for (auto it = chosenStates.cbegin(); it != chosenStates.cend(); ++it) {
+        QSet<int> discarded;
+        for (const QHash<QString, int> &states : std::as_const(otherStates))
+            if (states.contains(it.key()) && states.value(it.key()) != it.value())
+                discarded.insert(states.value(it.key()));
+        if (discarded.isEmpty())
+            continue;   // the versions agree on this task: not decided here
+        const QVariantMap row = store->get(u"practice_task"_s, it.key());
+        if (!isLive(row) || row.value(u"state"_s).toInt() == it.value())
+            continue;
+        const int now = row.value(u"state"_s).toInt();
+        if (it.value() != Finished && !discarded.contains(now))
+            continue;   // decided after the closings: stays
+        ok = ok && store->update(u"practice_task"_s, it.key(),
+                                 { { u"state"_s, it.value() }, { u"paused_until"_s, QString() },
+                                   { u"finished"_s, it.value() == Finished ? m_data->today() : QString() } });
+    }
     const QString made = ok ? store->create(u"lesson_close"_s,
                                    { { u"entry_id"_s, chosen.value(u"entry_id"_s) }, { u"card_id"_s, card },
                                      { u"student_id"_s, studentId }, { u"predecessor"_s, closingId }, { u"kind"_s, int(Choice) },

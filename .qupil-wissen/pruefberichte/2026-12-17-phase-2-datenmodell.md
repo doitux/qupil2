@@ -3,7 +3,7 @@
 **Datum:** 17.12.2026  
 **Branch:** `feature/phase-2-datenmodell` (Entwurfs-PR #28), Basis `main` nach Phase 1 (#25) und #26/#27  
 **Status:** Prüfstelle 1, Runde 1 erledigt (SubQ Savant, DeepSeek, ChatGPT am Stand `53cc21e`); Befunde behoben, §10. Noch nicht nach `main`.  
-**Für den unabhängigen Reviewer der nächsten Runde:** nur §12 und die dort genannten Commits prüfen. Gemergt wird erst nach einer Runde ohne Freigabeblocker (Leitlinien §4.7, Punkt 5).
+**Für den unabhängigen Reviewer der nächsten Runde:** nur §13 und die dort genannten Commits prüfen. Gemergt wird erst nach einer Runde ohne Freigabeblocker (Leitlinien §4.7, Punkt 5).
 
 ## 1. Ergebnis
 
@@ -212,3 +212,18 @@ Gegenprobe: ohne die Prüfung auf einen verlinkten Ordner wird der neue Fall rot
 **Seltener Absturz im Handyformat (Qt 6.4):** im Oberflächenfall „practice-tasks" etwa 1 von 6 Läufen. Unter dem Debugger: Absturz in Qts eigenem Zeichencode für Formen (`QQuickShape::updatePaintNode` → `QPainterPath::operator=` im Software-Renderer), ausgelöst beim Neuzeichnen der Symbole (`Icon.qml`) auf der Aufgabenkarte; kein Bild unseres Codes im Absturz-Stapel. Mit Qt 6.8.3 (CI, Linux, Windows, macOS, beide Größen) in über 20 Läufen nie aufgetreten. Einordnung: Qt-6.4-Fehler, kein Befund an Qupil; beobachten, falls er je mit 6.8.3 auftritt.
 
 Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 61 Fälle.
+
+## 13. Reparaturrunde (Stand `114db56`): Befunde und Behebung
+
+Geprüft von ChatGPT; die übrigen §12-Reparaturen bestätigt. Zwei Blocker, beide im Code nachvollzogen, beide stimmen. Diesmal mit allen Gegenproben aus Leitlinien §4.7 (Zeitpunkt, Gegner-Sicht) vor dem Code.
+
+| Befund | Behebung | Test (rot in `20b47ad`) |
+|---|---|---|
+| Auswahl der aktiven Fassung ließ die Aufgabe abgeschlossen; der nächste Abschluss hätte „abgeschlossen" gezeigt | `choose()` entscheidet die Zustände, in denen sich die Fassungen unterscheiden: gewählte Fassung „abgeschlossen" → abgeschlossen (B1); sonst übernimmt eine Aufgabe, die noch im Zustand einer nicht gewählten Fassung steht, den gewählten Zustand; ein nach den Abschlüssen bewusst gesetzter Zustand (keine Fassung hat ihn) bleibt; worin die Fassungen übereinstimmen, wird nicht angefasst | `choosingAVersionSettlesTheStatesItDecides`: vier Fälle (Zeile wie verworfene Fassung, gewählt abgeschlossen, später pausiert, später pausiert und gewählt abgeschlossen), eine unberührte zweite Aufgabe, jeweils auch der nächste Abschluss |
+| Geprüfter und geöffneter Pfad verschieden: verlinkter Ordner in `testmode` plus `..` erreichte die echte Datei | Kein `..` im Pfad; geöffnet wird genau der geprüfte, bereinigte Pfad; nur der Dateiname `qupil.db`; unter Windows auch keine Verbindungspunkte (Junctions) | `testModeRefusesALinkToRealData`, Fälle `alias/..`, `./sub/..`, anderer Dateiname; die echte Datei bleibt Schema 8, im Testordner entsteht nichts |
+
+Gegner-Sicht, weiter durchgespielt: Groß-/Kleinschreibung oder Windows-Kurznamen des Ordners (`TestMode`, `TESTMO~1`) werden abgelehnt, weil der Name exakt `testmode` sein muss; Ordner oberhalb von `testmode` dürfen Links sein (das Datenverzeichnis liegt auf manchen Systemen hinter einem Link, etwa `/var` → `/private/var` unter macOS). **Bewusst akzeptiert:** Wer Dateien genau zwischen Prüfung und Öffnen austauschen kann, kann die echte Datenbank auch direkt ändern; dagegen schützt keine Pfadprüfung.
+
+Gegenproben: ohne die `..`-Sperre entsteht im Testordner eine Datei (Test rot); ohne die Regel „Zeile im Zustand einer verworfenen Fassung" bleibt der Fall „aktiv gewählt" abgeschlossen (Test rot).
+
+Läufe (lokal, Qt 6.4): alle 10 Testprogramme ohne Oberfläche grün, `tst_practice` 62 Fälle; Oberflächenfälle des Testmodus grün.

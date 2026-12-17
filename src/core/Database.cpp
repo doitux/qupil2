@@ -347,10 +347,19 @@ bool Database::openTestModeDatabase(const QString &path, QString *error)
     // not through a link: neither the test-mode folder nor the file or its companion files
     // (-wal, -shm, -journal) may be a symbolic or hard link, and the folder is resolved to
     // where it really is
-    const QString clean = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    // What is checked is what is opened: no ".." anywhere (a linked folder plus ".." would lead
+    // somewhere else than the cleaned path says), and only the cleaned path is opened
+    const QString absolute = QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath());
+    const QString clean = QDir::cleanPath(absolute);
     const QFileInfo file(clean);
-    const QString folder = QFileInfo(file.absolutePath()).canonicalFilePath();
-    bool refused = file.absoluteDir().dirName() != u"testmode"_s || QFileInfo(file.absolutePath()).isSymLink()
+    const QFileInfo folderInfo(file.absolutePath());
+    const QString folder = folderInfo.canonicalFilePath();
+    bool refused = QDir::fromNativeSeparators(path).split(u'/').contains(u".."_s) || absolute.split(u'/').contains(u".."_s)
+                   || file.fileName() != u"qupil.db"_s || file.absoluteDir().dirName() != u"testmode"_s
+                   || folderInfo.isSymLink()
+#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
+                   || folderInfo.isJunction() || file.isJunction()
+#endif
                    || (!folder.isEmpty() && QFileInfo(folder).fileName() != u"testmode"_s)
                    || (file.exists() && QFileInfo(file.canonicalFilePath()).absoluteDir().dirName() != u"testmode"_s);
     for (const QString &suffix : { QString(), u"-wal"_s, u"-shm"_s, u"-journal"_s })
@@ -365,7 +374,7 @@ bool Database::openTestModeDatabase(const QString &path, QString *error)
             *error = QStringLiteral("The sample database is empty or damaged.");
         return false;
     }
-    return openInternal(path, 9, true, error);
+    return openInternal(clean, 9, true, error);
 }
 
 bool Database::openInternal(const QString &path, int targetVersion, bool allowProtectedMigration, QString *error)
