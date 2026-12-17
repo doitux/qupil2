@@ -376,13 +376,13 @@ private slots:
 
     //! A closing as another device made it offline (as the sync brings it)
     QString closingFromOtherDevice(const QString &student, const QString &card, const QString &predecessor,
-                                   const QVariantMap &publicState, const QString &closedAt)
+                                   const QVariantMap &publicState, const QString &closedAt, int newRound = 1)
     {
         return m_store->create(u"lesson_close"_s,
                                { { u"entry_id"_s, m_practice->addLesson(card, closedAt.left(10)) }, { u"card_id"_s, card },
                                  { u"student_id"_s, student }, { u"predecessor"_s, predecessor }, { u"kind"_s, 0 },
                                  { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(publicState).toJson()) },
-                                 { u"internal_state"_s, u"{}"_s }, { u"new_round"_s, 1 }, { u"closed_at"_s, closedAt } });
+                                 { u"internal_state"_s, u"{}"_s }, { u"new_round"_s, newRound }, { u"closed_at"_s, closedAt } });
     }
 
     void conflictingClosingsWaitForAChoice()
@@ -582,21 +582,102 @@ private slots:
         QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(here).value(u"public_state"_s).toMap());
     }
 
-    void brokenChainsDoNotHang()
+    void equalClosingsStayOneAfterTheNextStep()
     {
-        // Predecessors that point in a circle or to nothing (conflicting old devices): no endless
-        // loop, nothing is lost, and the newest closing still counts
+        // Review (SubQ Savant): two devices close the same lesson with the same content. The
+        // next correction or closing settles both, so no conflict appears afterwards
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        const QString there = closingFromOtherDevice(mia, card, base, m_practice->closing(here).value(u"public_state"_s).toMap(),
+                                                     u"2026-11-10T17:00:00.000Z"_s);
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        m_practice->setTaskTitle(t, u"Walzer A-Dur"_s);
+        const QString correction = m_practice->correct(mia, card, at(u"2026-11-11"_s));
+        QVERIFY(!correction.isEmpty());
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(correction).value(u"public_state"_s).toMap());
+        QCOMPARE(m_practice->activeRound(mia, card).isEmpty(), false);
+        QVERIFY(m_practice->activeRound(mia, card) == here || m_practice->activeRound(mia, card) == there);
+        const QString next = hold(card, u"2026-11-17"_s).value(0);
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        QCOMPARE(m_practice->activeRound(mia, card), next);
+    }
+
+    void sameContentButOnlyOneRoundIsAConflict()
+    {
+        // The same tasks, but one device made a round and the other did not (task management
+        // resting there): not the same closing, the teacher chooses
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Walzer"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        const QString here = hold(card, u"2026-11-10"_s).value(0);
+        closingFromOtherDevice(mia, card, base, m_practice->closing(here).value(u"public_state"_s).toMap(),
+                               u"2026-11-10T17:00:00.000Z"_s, 0);
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+    }
+
+    void brokenChainsShowTheLastClearState()
+    {
+        // C1 (17.12.2026): predecessors in a circle (damaged data): no endless loop, nothing is
+        // lost, the student sees the last state that is clear, and the teacher gets a conflict
+        // to choose from
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Polka"_s);
+        const QString base = hold(card, u"2026-11-03"_s).value(0);
+        const QVariantMap clear = m_practice->currentState(mia, card);
+        m_practice->addPoint(t, u"Takt 1–8"_s);
+        const QString a = hold(card, u"2026-11-10"_s).value(0);
+        m_practice->addPoint(t, u"Takt 9–16"_s);
+        const QString b = hold(card, u"2026-11-17"_s).value(0);
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));   // a circle
+        QCOMPARE(m_practice->closings(mia, card).size(), 3);
+        const QVariantList open = m_practice->conflicts(mia, card);
+        QCOMPARE(open.size(), 1);
+        const QStringList ids = open.first().toMap().value(u"closings"_s).toStringList();
+        QVERIFY(ids.contains(a) && ids.contains(b));
+        QCOMPARE(m_practice->currentState(mia, card), clear);
+        QCOMPARE(m_practice->activeRound(mia, card), base);
+        // The teacher chooses: that state counts, the conflict is settled
+        QVERIFY(!m_practice->choose(mia, card, b, at(u"2026-11-18"_s)).isEmpty());
+        QVERIFY(m_practice->conflicts(mia, card).isEmpty());
+        QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(b).value(u"public_state"_s).toMap());
+        QCOMPARE(m_practice->activeRound(mia, card), b);
+    }
+
+    void aWholeCircleShowsNothingNew()
+    {
+        // A circle with nothing clear before it: no state is chosen by chance
         QString mia;
         const QString card = singleCard(u"Mia"_s, &mia);
         m_practice->addTask(card, mia, u"Polka"_s);
         const QString a = hold(card, u"2026-11-03"_s).value(0);
         const QString b = hold(card, u"2026-11-10"_s).value(0);
         QSqlQuery q(m_db->connection());
-        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));   // a circle
-        closingFromOtherDevice(mia, card, u"does-not-exist"_s, {}, u"2026-11-12T17:00:00.000Z"_s);
-        m_practice->conflicts(mia, card);   // returns
-        m_practice->currentState(mia, card);
-        QCOMPARE(m_practice->closings(mia, card).size(), 3);
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+        QVERIFY(m_practice->currentState(mia, card).isEmpty());
+        QVERIFY(m_practice->activeRound(mia, card).isEmpty());
+    }
+
+    void missingPredecessorIsOnlyWaiting()
+    {
+        // A predecessor that has not arrived yet (sync order) is not damage: the newer closing
+        // counts, no conflict
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Polka"_s);
+        hold(card, u"2026-11-03"_s);
+        const QVariantMap state = m_practice->currentState(mia, card);
+        const QString later = closingFromOtherDevice(mia, card, u"0190f000-0000-7000-8000-0000000000ff"_s, state,
+                                                     u"2026-11-20T17:00:00.000Z"_s);
+        Q_UNUSED(later)
+        QVERIFY(m_practice->closings(mia, card).size() == 2);
     }
 
     // ------------------------------------------------------------ old and new devices
