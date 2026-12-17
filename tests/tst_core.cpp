@@ -1862,8 +1862,11 @@ private slots:
         QVERIFY(v9.contains(u"internal_content TEXT NOT NULL DEFAULT ''"_s));
         QVERIFY(v9.contains(u"format_version INTEGER NOT NULL DEFAULT 0"_s));
         QVERIFY(v9.contains(u"schema INTEGER NOT NULL DEFAULT -1"_s));
-        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s));
-        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s));
+        // The archive fields are normal fields of schema 9 (roadmap phase 2)
+        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s, 8));
+        QVERIFY(!Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s, 8));
+        QVERIFY(Schema::entity(u"student_archive"_s)->hasField(u"internal_content"_s, 9));
+        QVERIFY(Schema::entity(u"student_archive"_s)->hasField(u"format_version"_s, 9));
         // The task model exists only in schema 9 (the isolated test-mode database): its tables
         // and its fields on existing tables (docs/tasks-model.md)
         for (const QString &table : kPracticeTables) {
@@ -2336,6 +2339,31 @@ private slots:
         QCOMPARE(contents(path), before);
         QCOMPARE(Database::schemaVersionOf(path), 8);
         QCOMPARE(changeLogSchemasAt(path), schemasBefore);
+    }
+
+    void contradictoryV8WithAnyV9FieldIsRejected()
+    {
+        // A schema-8 database that already has a field of schema 9 (the task model, the archive)
+        // contradicts its version: it is never opened, migrated or changed
+        for (const auto &[table, column] : { std::pair { u"membership"_s, u"card_id TEXT NOT NULL DEFAULT ''"_s },
+                                             std::pair { u"note"_s, u"visibility INTEGER NOT NULL DEFAULT 0"_s },
+                                             std::pair { u"student_archive"_s, u"internal_content TEXT NOT NULL DEFAULT ''"_s },
+                                             std::pair { u"student_archive"_s, u"format_version INTEGER NOT NULL DEFAULT 0"_s } }) {
+            const QString path = file(u"v8-with-%1.db"_s.arg(column.section(u' ', 0, 0)));
+            {
+                Database db;
+                QVERIFY(db.open(path));
+                QSqlQuery q(db.connection());
+                QVERIFY(q.exec(u"PRAGMA journal_mode = DELETE"_s));
+                QVERIFY(q.exec(u"ALTER TABLE %1 ADD COLUMN %2"_s.arg(table, column)));
+            }
+            const QByteArray before = contents(path);
+            Database db;
+            QString error;
+            QVERIFY2(!db.open(path, &error), qPrintable(column));
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(contents(path), before);
+        }
     }
 
     void compactionRejectsPresentSchemaColumn()
