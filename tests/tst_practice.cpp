@@ -277,12 +277,40 @@ private slots:
                                                      { u"public_state"_s, u"{}"_s } })
                     .isEmpty());
         const Change remote { u"device-other"_s, 1, m_db->clock().now() + 100000, u"lesson_close"_s, closed,
-                              { { u"public_state"_s, u"{}"_s }, { u"deleted"_s, 1 } } };
+                              { { u"public_state"_s, u"{}"_s } } };
         QVERIFY(m_store->applyRemote({ remote }) >= 0);
         QCOMPARE(m_store->get(u"lesson_close"_s, closed), before);
         QCOMPARE(m_practice->currentState(mia, card), m_practice->closing(closed).value(u"public_state"_s).toMap());
         // The change is still kept for relaying to other devices
         QCOMPARE(m_store->changesOf(u"device-other"_s, 0).size(), 1);
+    }
+
+    void closingsGoOnlyWithTheirStudent()
+    {
+        // Deleting a student (archive and delete, phase 5) must be able to remove the closings:
+        // only through the explicit path, only one way, never changing their content; another
+        // device's deletion arrives the same way, an undelete never
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString closed = hold(card, u"2026-11-03"_s).value(0);
+        const QString other = hold(card, u"2026-11-10"_s).value(0);
+        const QVariantMap before = m_store->get(u"lesson_close"_s, closed);
+        QVERIFY(m_store->retire(u"lesson_close"_s, closed));
+        QVariantMap after = m_store->get(u"lesson_close"_s, closed);
+        QCOMPARE(after.value(u"deleted"_s).toInt(), 1);
+        after.insert(u"deleted"_s, 0);
+        QCOMPARE(after, before);   // nothing else changed
+        QVERIFY(!m_store->update(u"lesson_close"_s, closed, { { u"deleted"_s, 0 } }));   // no way back
+        const qint64 later = m_db->clock().now() + 100000;
+        QVERIFY(m_store->applyRemote({ Change { u"device-other"_s, 1, later, u"lesson_close"_s, closed, { { u"deleted"_s, 0 } } },
+                                       Change { u"device-other"_s, 2, later + 1, u"lesson_close"_s, other,
+                                                { { u"deleted"_s, 1 }, { u"public_state"_s, u"{}"_s } } } })
+                >= 0);
+        QCOMPARE(m_store->get(u"lesson_close"_s, closed).value(u"deleted"_s).toInt(), 1);   // stays deleted
+        QCOMPARE(m_store->get(u"lesson_close"_s, other).value(u"deleted"_s).toInt(), 1);    // the deletion arrives
+        QVERIFY(m_store->get(u"lesson_close"_s, other).value(u"public_state"_s).toString() != u"{}"_s);   // content kept
+        QVERIFY(!m_store->retire(u"student"_s, mia));   // the explicit path is for records that never change
     }
 
     void closingAgainMakesNothing()

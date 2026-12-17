@@ -381,5 +381,10 @@ QStringList createStatements(int version)
     return sql;
 }
 
+bool isImmutable(const QString &entity)
+{
+    return entity == QLatin1String("lesson_close");
+}
+
 } // namespace Schema
 } // namespace Qupil

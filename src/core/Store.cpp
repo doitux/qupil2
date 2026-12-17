@@ -248,6 +248,19 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
            && logChange(m_db->localOrigin(), c);
 }
 
+bool Store::retire(const QString &entity, const QString &id)
+{
+    return fail(u"not implemented"_s + entity + id);   // test first (Leitlinien rule 2)
+}
+
+bool Store::exists(const QString &entity, const QString &id) const
+{
+    QSqlQuery q(m_db->connection());
+    q.prepare(u"SELECT 1 FROM %1 WHERE id = ?"_s.arg(entity));
+    q.addBindValue(id);
+    return q.exec() && q.next();
+}
+
 QString Store::create(const QString &entity, const QVariantMap &fields)
 {
     const int version = m_db->schemaVersion();
@@ -263,6 +276,10 @@ QString Store::create(const QString &entity, const QVariantMap &fields)
         }
     }
     const QString id = fields.value(u"id"_s).toString().isEmpty() ? newId() : fields.value(u"id"_s).toString();
+    if (Schema::isImmutable(entity) && exists(entity, id)) {
+        fail(u"%1 %2 exists and is never changed"_s.arg(entity, id));
+        return {};
+    }
 
     // Every field, also defaults, so the record is complete on other devices
     QVariantMap values;
@@ -294,6 +311,8 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
     const QVariantMap current = get(entity, id);
     if (current.isEmpty())
         return fail(u"%1 %2 does not exist"_s.arg(entity, id));
+    if (Schema::isImmutable(entity))
+        return fail(u"%1 %2 is never changed"_s.arg(entity, id));
 
     QVariantMap changed;
     for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
@@ -326,7 +345,7 @@ bool Store::rewrite(const QString &entity, const QString &id, const QString &fie
 {
     const int version = m_db->schemaVersion();
     const EntityDef *def = Schema::entity(entity, version);
-    if (!def || !def->hasField(field, version) || field == u"deleted"_s)
+    if (!def || !def->hasField(field, version) || field == u"deleted"_s || Schema::isImmutable(entity))
         return fail(u"cannot rewrite %1.%2"_s.arg(entity, field));
     beginBatch();
     if (!m_batchOk) {
@@ -466,6 +485,9 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
 
 int Store::merge(const EntityDef *def, const Change &c, int origin, const QString &onlyField)
 {
+    // A record that is never changed: only its first arrival counts (the change stays logged)
+    if (Schema::isImmutable(c.entity) && exists(c.entity, c.rowId))
+        return 0;
     // Field by field: only what is newer than our value
     const Clock clock { c.time, origin };
     const QHash<QString, Clock> before = clocks(c.entity, c.rowId);

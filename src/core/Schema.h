@@ -72,6 +72,13 @@ struct AddedField
 };
 const QList<AddedField> &addedFields();
 
+/*!
+    Records that are never changed once made (roadmap §5.2): the store creates them, but refuses
+    any later change, deletion or second creation, locally and from other devices. Changes that
+    arrive for them are still logged for relaying.
+*/
+bool isImmutable(const QString &entity);
+
 const QList<EntityDef> &entities();
 //! The entity with all fields (UI, current database)
 const EntityDef *entity(const QString &name);
