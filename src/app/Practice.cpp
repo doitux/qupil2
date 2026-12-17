@@ -422,6 +422,10 @@ bool Practice::setTaskState(const QString &taskId, int state, const QString &pau
                 valid << at;
                 at = byId.value(at.value(u"predecessor"_s).toString());
             }
+            // While a conflict is open, every version of it counts: the teacher may still
+            // choose the one that shows the task finished
+            for (const QString &id : c.conflictIds)
+                valid << byId.value(id);
         }
         for (const QVariant &v : std::as_const(valid)) {
             const QVariantMap c = v.toMap();

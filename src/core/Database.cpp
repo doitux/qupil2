@@ -304,10 +304,11 @@ bool Database::openTestModeDatabase(const QString &path, QString *error)
     // The sample database is isolated (testmode/qupil.db) and may carry the additive
     // schema-9 task and history tables. Production data never comes through here.
     // Only a database in the test-mode folder: real data is never opened as schema 9 here, also
-    // not through a link (the file or the folder resolved to where they really are)
+    // not through a link (neither the file nor the test-mode folder may be a link, and both are
+    // resolved to where they really are)
     const QFileInfo file(path);
     const QString folder = QFileInfo(file.absolutePath()).canonicalFilePath();
-    if (file.absoluteDir().dirName() != u"testmode"_s || file.isSymLink()
+    if (file.absoluteDir().dirName() != u"testmode"_s || file.isSymLink() || QFileInfo(file.absolutePath()).isSymLink()
         || (!folder.isEmpty() && QFileInfo(folder).fileName() != u"testmode"_s)
         || (file.exists() && QFileInfo(file.canonicalFilePath()).absoluteDir().dirName() != u"testmode"_s)) {
         if (error)
