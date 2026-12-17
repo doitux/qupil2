@@ -5,7 +5,7 @@
 // the schema-9 model (docs/tasks-model.md). Written before the model (guidelines, rule 2).
 // Invented data only.
 
-#ifndef Q_OS_WIN
+#ifndef _WIN32
 #include <unistd.h>
 #endif
 #include <QDir>
