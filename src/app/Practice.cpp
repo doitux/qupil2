@@ -140,6 +140,10 @@ QString Practice::ensureCard(const QString &membershipId)
     store->beginBatch();
     bool ok = true;
     const QVariantMap existing = store->get(u"lesson_card"_s, id);
+    if (!existing.isEmpty() && !isLive(existing)) {
+        store->endBatch(false);
+        return {};   // deleted on another device: no card, nothing written to the lesson
+    }
     if (existing.isEmpty())
         ok = !store->create(u"lesson_card"_s, { { u"id"_s, id }, { u"tasks_enabled"_s, 1 }, { u"created"_s, m_data->today() } })
                   .isEmpty();
@@ -338,6 +342,10 @@ QString Practice::addTask(const QString &cardId, const QString &studentId, const
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty() || studentId.isEmpty() || title.trimmed().isEmpty() || state < Planned || state > Finished)
         return {};
+    QVariantList binds { studentId };
+    const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
+    if (m_data->rows(u"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND "_s + where + u" LIMIT 1"_s, binds).isEmpty())
+        return {};   // not a student of this card
     return m_data->m_store->create(u"practice_task"_s,
                                    { { u"card_id"_s, card }, { u"student_id"_s, studentId }, { u"title"_s, title.trimmed() },
                                      { u"kind"_s, kind == ToDo ? 1 : 0 }, { u"state"_s, state }, { u"private"_s, isPrivate ? 1 : 0 },
@@ -869,6 +877,10 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
             }
             given << stateEntry(t, points, round);
         }
+        // A round only when something is given for practice now (no empty round)
+        bool anyRound = false;
+        for (const QVariant &g : std::as_const(given))
+            anyRound = anyRound || g.toMap().value(u"round"_s).toBool();
         // Resting task management: the lesson is recorded, the student's state stays (I-10)
         const QVariantMap publicState = active ? QVariantMap { { u"tasks"_s, numbered(given, true) } } : previousState;
         ok = ok && !store->create(u"lesson_close"_s,
@@ -876,7 +888,7 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
                                     { u"predecessor"_s, previous.value(u"id"_s).toString() }, { u"kind"_s, int(Closing) },
                                     { u"public_state"_s, toJson(publicState) },
                                     { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internal } }) },
-                                    { u"new_round"_s, active ? 1 : 0 }, { u"closed_at"_s, closedAt },
+                                    { u"new_round"_s, active && anyRound ? 1 : 0 }, { u"closed_at"_s, closedAt },
                                     { u"resolves"_s, before.alsoSettles.isEmpty() ? QString() : toJson(before.alsoSettles) } })
                          .isEmpty();
         made << id;

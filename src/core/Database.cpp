@@ -139,12 +139,12 @@ bool verifyPracticeSchema(const QSqlDatabase &db, QString *error)
                 *error = QStringLiteral("Schema 9 has an incomplete %1 table.").arg(name);
             return false;
         }
+        // Every field with its exact definition (type, default, NOT NULL), like the new fields
+        // of existing tables
         for (const Qupil::FieldDef &field : def->fields)
-            if (field.version <= 9 && !columns.contains(field.name)) {
-                if (error)
-                    *error = QStringLiteral("Schema 9 is missing %1.%2.").arg(name, field.name);
+            if (field.version <= 9
+                && !v9ColumnDefinitionMatches(db, { name, field.name, field.type, field.defaultValue, true }, error))
                 return false;
-            }
     }
     // The fields schema 9 adds to existing tables: verifyV9Columns() checks them exactly
     return true;
@@ -298,6 +298,12 @@ bool Database::openTestModeDatabase(const QString &path, QString *error)
 {
     // The sample database is isolated (testmode/qupil.db) and may carry the additive
     // schema-9 task and history tables. Production data never comes through here.
+    // Only a database in the test-mode folder: real data is never opened as schema 9 here
+    if (QFileInfo(path).absoluteDir().dirName() != u"testmode"_s) {
+        if (error)
+            *error = QStringLiteral("Only the sample database in the test-mode folder opens as schema 9.");
+        return false;
+    }
     if (QFileInfo::exists(path) && QFileInfo(path).size() == 0) {
         if (error)
             *error = QStringLiteral("The sample database is empty or damaged.");
