@@ -250,7 +250,18 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
 
 bool Store::retire(const QString &entity, const QString &id)
 {
-    return fail(u"not implemented"_s + entity + id);   // test first (Leitlinien rule 2)
+    if (!Schema::isImmutable(entity))
+        return fail(u"%1 is changed the normal way"_s.arg(entity));
+    const EntityDef *def = Schema::entity(entity, m_db->schemaVersion());
+    const QVariantMap current = get(entity, id);
+    if (!def || current.isEmpty())
+        return fail(u"%1 %2 does not exist"_s.arg(entity, id));
+    if (current.value(u"deleted"_s).toInt() != 0)
+        return true;
+    beginBatch();
+    const bool ok = writeLocal(def, id, { { u"deleted"_s, 1 } });
+    touched(entity);
+    return endBatch(ok) && ok;
 }
 
 bool Store::exists(const QString &entity, const QString &id) const
@@ -485,9 +496,19 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
 
 int Store::merge(const EntityDef *def, const Change &c, int origin, const QString &onlyField)
 {
-    // A record that is never changed: only its first arrival counts (the change stays logged)
-    if (Schema::isImmutable(c.entity) && exists(c.entity, c.rowId))
-        return 0;
+    // A record that is never changed: only its first arrival counts, and later only a deletion
+    // (Store::retire, one way); the change stays logged for relaying either way
+    if (Schema::isImmutable(c.entity) && exists(c.entity, c.rowId)) {
+        if (c.fields.value(u"deleted"_s).toInt() != 1 || get(c.entity, c.rowId).value(u"deleted"_s).toInt() != 0)
+            return 0;
+        const Clock clock { c.time, origin };
+        const QHash<QString, Clock> before = clocks(c.entity, c.rowId);
+        if (!writeFields(def, c.rowId, { { u"deleted"_s, 1 } })
+            || !setClocks(def, c.rowId, { u"deleted"_s }, false, before, clock))
+            return -1;
+        touched(c.entity);
+        return 1;
+    }
     // Field by field: only what is newer than our value
     const Clock clock { c.time, origin };
     const QHash<QString, Clock> before = clocks(c.entity, c.rowId);
