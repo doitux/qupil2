@@ -29,6 +29,8 @@ Sheet {
     property bool notePrivate: false
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
+    //! The lesson the window was opened for (two on one day stay two, I-15)
+    property string lessonEntry
     property string date
     property bool forAll: true
     property var info: ({})
@@ -104,6 +106,7 @@ Sheet {
             return
         const lesson = Data.practiceLesson(membershipId, date)
         lessonClosed = !asPrepare && !!lesson.closed
+        lessonEntry = lesson.entry_id || ""
         // "+ Stunde" again the same day: the lesson's note, not a second one
         if (!asPrepare && noteId === "" && lesson.note_id && Data.get("note", lesson.note_id).id) {
             noteId = lesson.note_id
@@ -133,12 +136,12 @@ Sheet {
         const d = practiceAdapter.lessonDraft(lessonTasks.draft())
         if (plan) {
             const due = lessonTasks.draft().tasks.filter(t => t.due && t.state === "run" && !t.isNew).map(t => t.id)
-            if (Data.savePracticeLesson(studentId, membershipId, date, d, "", false) === ""
+            if (Data.savePracticeLesson(studentId, membershipId, date, d, "", false, lessonEntry) === ""
                 || !Data.savePracticePreparation(membershipId, date, due, savedPlan))
                 Nav.toast(qsTrId("practice.prepare.failed"))
             return
         }
-        if (Data.savePracticeLesson(studentId, membershipId, date, d, savedNote, close) === "")
+        if (Data.savePracticeLesson(studentId, membershipId, date, d, savedNote, close, lessonEntry) === "")
             Nav.toast(close ? qsTrId("practice.lesson.close_failed") : qsTrId("practice.lesson.save_failed"))
         else if (close)
             Nav.toast(qsTrId("practice.lesson.finished"))

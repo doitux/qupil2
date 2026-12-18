@@ -98,6 +98,7 @@ Item {
     }
     //! "+ Stunde" and "Vorbereiten" with the lesson's tasks (phase 3): task management on
     readonly property bool lessonWithTasks: practiceOn && !!practiceInfo.managed && !!membership && membership.kind === 1
+                                            && !!membership.active
     readonly property var pieces: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieces(currentMembership, pieceFilter) : [] }
     readonly property var pieceCounts: { if (Data.revision < 0) return undefined; return currentMembership ? Data.pieceCounts(currentMembership) : [0, 0, 0, 0, 0, 0] }
     readonly property var activities: { if (Data.revision < 0) return undefined; return studentId ? Data.activities(studentId) : [] }
