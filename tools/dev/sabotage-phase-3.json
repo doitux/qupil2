@@ -540,5 +540,243 @@
    "binary": "tst_practice_history",
    "test": "lessonPreviewLeavesOutWhatIsOnlyForMe"
   }
+ },
+ {
+  "name": "R2 UI format bar stays clear of 'Abschließen'",
+  "edits": [
+   {
+    "file": "qml/components/Sheet.qml",
+    "find": "width: (secondSmall.visible ? secondSmall.x - 8 : parent.width - 20) - x",
+    "replace": "width: contentWidth"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R2 UI card hidden with tasks off",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "            PracticeTasksCard {\n                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed",
+    "replace": "            PracticeTasksCard {\n                visible: detail.practiceOn"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R2 UI 'Doch nicht geschafft' only when allowed",
+  "edits": [
+   {
+    "file": "qml/components/PracticeTasksCard.qml",
+    "find": "visible: !card.readOnly && (card.shownGroup !== \"done\" || !!restRow.modelData.reopenable)",
+    "replace": "visible: !card.readOnly && card.shownGroup !== \"done\""
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R2 UI no 'Nur für mich' in a group",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "!plan && singleLesson\n",
+    "replace": "!plan\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R2 UI note from a plan keeps 'Nur für mich'",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "savedNote = Data.planToNote(fromPlanId, content, rest, shared)",
+    "replace": "Data.planToNote(fromPlanId, content, rest, shared)"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R2 UI no pause while preparing",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTaskEdit.qml",
+    "find": "visible: !task.isNew && !task.win.statesLocked\n            iconName: \"pause\"",
+    "replace": "visible: !task.isNew\n            iconName: \"pause\""
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI window sends its base values",
+  "edits": [
+   {
+    "file": "qml/components/PracticeAdapter.qml",
+    "find": "baseTitle: t.baseTitle, baseState: t.baseState, baseUntil: t.baseUntil || \"\",",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI task sheet sends what it loaded",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTaskSheet.qml",
+    "find": "                 base: { title: baseTitle, pointIds: basePointIds } }",
+    "replace": "                 base: {} }"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI ended lesson: ticks only",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "lessonTasks.ticksOnly = lessonEnded",
+    "replace": "lessonTasks.ticksOnly = false"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI ended lesson: hint still closes",
+  "edits": [
+   {
+    "file": "qml/components/PracticeTasksCard.qml",
+    "find": "        // Also for an ended lesson: a lesson before the end may still be closed (decision A)\n        IdeaLink {",
+    "replace": "        IdeaLink {\n            visible: !card.readOnly"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI choosing a day opens that day",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "            noteText.text = \"\"\n            date = day\n            setupTasks(false)",
+    "replace": "            noteText.text = \"\"\n            date = day"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI the day stays once something changed",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "        if (changed()) {\n            Nav.toast(qsTrId(\"practice.lesson.date_first\"))\n            return false\n        }",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI 'Nur für mich' needs one student",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "&& singleLesson\n                                           && groupSize === 1",
+    "replace": "&& singleLesson"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI task editor marks the private block",
+  "edits": [
+   {
+    "file": "qml/editors/TaskEditor.qml",
+    "find": "Data.markedPrivate(privatePart.trim())",
+    "replace": "privatePart.trim()"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI plan from a private note stays private",
+  "edits": [
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "const planned = source.visibility === 1 ? Data.markedPrivate(done) : done",
+    "replace": "const planned = done"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI deletion refused with its reason",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "        if (Data.hasPracticeData(id)) {\n            removalProblem.tell(qsTrId(\"student.delete_kept\"), qsTrId(\"student.delete_kept_practice\"))\n            return\n        }",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
+ },
+ {
+  "name": "R3 UI failed lesson save keeps the card setting",
+  "edits": [
+   {
+    "file": "qml/editors/LessonEditor.qml",
+    "find": "            Nav.toast(result)\n            return   // the lesson was not saved: neither is its card's setting (review round 2)",
+    "replace": "            Nav.toast(result)"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844"
+  }
  }
 ]

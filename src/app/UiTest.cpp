@@ -3375,7 +3375,8 @@ void UiTest::addCases()
                 << check(u"the card's tasks stay on"_s, [this, flowMembership] {
                        return m_data->practiceCardInfo(*flowMembership).value(u"enabled"_s).toBool();
                    })
-                << backIfThere(u"^Abbrechen$"_s);
+                << backIfThere(u"^Abbrechen$"_s)
+                << wait(7000);   // the long message of the failed save goes away (it lies over the next case's buttons)
     }
     // A plan for the next lesson, from the student page
     {

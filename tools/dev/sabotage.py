@@ -61,7 +61,10 @@ def run_case(case):
         ui = case["ui"]
         r = subprocess.run([str(HERE / "local-test.sh"), "--no-build", ui["case"], ui.get("size", "390x844"), "sabotage"],
                            capture_output=True, text=True)
-        return "caught" if r.returncode != 0 and "FAILED" in r.stdout else "NOT CAUGHT"
+        if r.returncode != 0 and "FAILED" in r.stdout:
+            step = next((l.split("FAILED", 1)[1].strip(" –") for l in r.stdout.splitlines() if "FAILED –" in l), "")
+            return "caught" + (f" at {step}" if step else "")
+        return "NOT CAUGHT"
     finally:
         for path, text in originals.items():
             path.write_text(text, encoding="utf-8")
@@ -84,10 +87,11 @@ def main():
             continue
         result = run_case(case)
         where = case["unit"]["test"] if "unit" in case else "UI " + case["ui"]["case"]
-        line = f"{result:12} {case['name']}  ({where})"
+        line = f"{result if not result.startswith('caught at') else 'caught':12} {case['name']}  ({where})" + \
+            (f" – {result[len('caught at '):]}" if result.startswith("caught at") else "")
         print(line, flush=True)
         lines.append(line)
-        bad += result != "caught"
+        bad += not result.startswith("caught")
     restored = build()
     lines.append(f"{len(lines) - 1 - bad} of {len(lines) - 1} caught; build restored: {'ok' if restored.returncode == 0 else 'FAILED'}")
     print(lines[-1])
