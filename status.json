@@ -290,19 +290,22 @@
     "tools/dev/with-test-audio-sink.sh",
     "tools/i18n/catalog.py"
   ],
-  "result": "started",
+  "result": "uploaded",
   "build": {
     "number": 65,
     "run_id": 50191909808,
     "sha": "0e4ae7b8f072efec1b9e3e7a2fce7ecac840ac21",
     "url": "https://github.com/doitux/qupil2/actions/runs/50191909808",
     "created": "2026-12-18T00:23:46Z",
-    "status": "in_progress",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "rerun": false,
+    "upload": "success",
+    "whats_new": "success"
   },
-  "written": "2026-12-18T01:23:57+01:00",
-  "headline": "Build 65 gestartet",
+  "written": "2026-12-18T01:35:03+01:00",
+  "headline": "Build 65 hochgeladen",
   "student": {
     "since": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
     "since_build": 61,

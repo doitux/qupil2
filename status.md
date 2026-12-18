@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2026-12-17 22:05
 
-**Build 65 gestartet**
+**Build 65 hochgeladen**
 
-- Build 65 (Commit 0e4ae7b): in_progress, Upload: -, Testtext: -
+- Build 65 (Commit 0e4ae7b): success, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/50191909808
 - Seit Build 64 (Commit c7950d4)
 
