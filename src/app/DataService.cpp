@@ -239,8 +239,12 @@ QString DataService::plainLines(const QString &note) const
 
 QString DataService::shareableHomework(const QString &noteId) const
 {
-    Q_UNUSED(noteId)
-    return {};   // red: not yet
+    // As the note is now: a menu opened before must not send a note made private or deleted
+    // meanwhile (S4, review round 5); schema 8 has no visibility (0)
+    const QVariantMap note = m_store->get(u"note"_s, noteId);
+    if (note.isEmpty() || note.value(u"deleted"_s).toInt() != 0 || note.value(u"visibility"_s).toInt() == 1)
+        return {};
+    return homeworkText(note.value(u"content"_s).toString(), note.value(u"date"_s).toString());
 }
 
 QString DataService::homeworkText(const QString &note, const QString &date) const
@@ -1230,6 +1234,8 @@ QString DataService::lastLessonBeforeEnd(const QString &membershipId) const
     // "Stunde nachtragen" (decision 18.12.2026): the end day is the first day without the
     // student, so the day before it at the latest, back to the lesson's weekday
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
+    if (!lessonEnded(membership, today()))
+        return {};   // an end planned for later: the lesson still runs (review round 5)
     const QDate end = QDate::fromString(membership.value(u"end_date"_s).toString(), Qt::ISODate);
     if (!end.isValid())
         return {};

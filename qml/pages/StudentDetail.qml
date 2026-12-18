@@ -909,8 +909,14 @@ Item {
             iconName: "share"
             text: qsTrId("note.share")
             onTriggered: {
-                const note = noteMenu.note
-                const text = Data.homeworkText(note.content, note.date)
+                // The note as it is now: made private or deleted since the menu opened, nothing
+                // is sent (S4, review round 5)
+                const note = Data.get("note", noteMenu.note.id || "")
+                const text = Data.shareableHomework(noteMenu.note.id || "")
+                if (!note.id || text === "") {
+                    Nav.toast(qsTrId("note.share.unavailable"))
+                    return
+                }
                 if (!App.shareText(text, qsTrId("note.share.heading").arg(Data.formatDate(note.date, true))))
                     Nav.toast(qsTrId("note.share.copied"))
             }
@@ -1280,6 +1286,8 @@ Item {
             PracticeTasksCard {
                 visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed
                 readOnly: !(detail.membership && detail.membership.active)
+                // The lesson window with tasks is for single lessons only (groups: phase 7)
+                catchUp: !!detail.membership && detail.membership.kind === 1
                 Layout.fillWidth: true
                 tasks: detail.practiceTasks || []
                 info: detail.practiceInfo || ({})

@@ -3092,6 +3092,10 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>Edit note</source>
         <translation>Edit note</translation>
     </message>
+    <message id="note.share.unavailable">
+        <source>This note is now only for you or deleted: it is not shared.</source>
+        <translation>This note is now only for you or deleted: it is not shared.</translation>
+    </message>
     <message id="note.share">
         <source>Share as a message</source>
         <extracomment>Sends the note to the student through the system&apos;s share menu (Messages, WhatsApp …)</extracomment>

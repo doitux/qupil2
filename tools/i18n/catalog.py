@@ -1733,6 +1733,10 @@ E("task.delete.private", en="The private note of this lesson goes with them.",
   de="Die private Notiz dieser Stunde wird mit gelöscht.", fr="La note privée de ce cours est supprimée avec eux.",
   es="La nota privada de esta clase se elimina con ellas.")
 E("note.edit", en="Edit note", de="Notiz bearbeiten", fr="Modifier la note", es="Editar nota")
+E("note.share.unavailable", en="This note is now only for you or deleted: it is not shared.",
+  de="Diese Notiz ist inzwischen nur für dich oder gelöscht: sie wird nicht geteilt.",
+  fr="Cette note est désormais réservée à vous ou supprimée : elle n’est pas partagée.",
+  es="Esta nota ahora es solo para ti o se ha eliminado: no se comparte.")
 E("note.share", en="Share as a message", de="Als Nachricht teilen", fr="Partager comme message",
   es="Compartir como mensaje", c="Sends the note to the student through the system's share menu (Messages, WhatsApp …)")
 E("note.share.heading", en="Homework from %1", de="Hausaufgaben vom %1", fr="Devoirs du %1", es="Tareas del %1",

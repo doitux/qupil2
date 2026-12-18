@@ -1092,6 +1092,11 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
         return states;
     };
     const QHash<QString, int> chosenStates = statesIn(chosen);
+    // The end day of a pause in the chosen version (internal state; older closings have none:
+    // then none, as before – review round 5)
+    QHash<QString, QString> chosenUntil;
+    for (const QVariant &v : fromJson(chosen.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList())
+        chosenUntil.insert(v.toMap().value(u"id"_s).toString(), v.toMap().value(u"paused_until"_s).toString());
     QList<QHash<QString, int>> otherStates;
     for (const QString &id : std::as_const(others))
         otherStates << statesIn(findById(c.rows, id));
@@ -1109,7 +1114,8 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
         if (it.value() != Finished && !discarded.contains(now))
             continue;   // decided after the closings: stays
         ok = ok && store->update(u"practice_task"_s, it.key(),
-                                 { { u"state"_s, it.value() }, { u"paused_until"_s, QString() },
+                                 { { u"state"_s, it.value() },
+                                   { u"paused_until"_s, it.value() == Paused ? chosenUntil.value(it.key()) : QString() },
                                    { u"finished"_s, it.value() == Finished ? m_data->today() : QString() } });
     }
     const QString made = ok ? store->create(u"lesson_close"_s,

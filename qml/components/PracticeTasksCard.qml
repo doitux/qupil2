@@ -24,6 +24,8 @@ Card {
     property var info: ({})
     //! An ended lesson: the tasks to read, nothing to add or change (OP-02)
     property bool readOnly: false
+    //! "Stunde nachtragen" may be offered (a single lesson: its window has the tasks)
+    property bool catchUp: true
     readonly property var running: tasks.filter(t => t.state === "run")
     readonly property var planned: tasks.filter(t => t.state === "plan")
     readonly property var paused: tasks.filter(t => t.state === "pause")
@@ -455,7 +457,7 @@ Card {
     }
     // "Stunde nachtragen" (decision 18.12.2026): also a lesson that was never saved
     IdeaLink {
-        visible: card.readOnly
+        visible: card.readOnly && card.catchUp
         iconName: "plus"
         text: qsTrId("practice.catch_up")
         Accessible.name: qsTrId("practice.catch_up.name")

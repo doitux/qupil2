@@ -28,6 +28,9 @@ Sheet {
     readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan && singleLesson
                                            && groupSize === 1
     property bool notePrivate: false
+    //! "Nur für mich" as the window loaded it: only a change in the window is written (another
+    //! device may have made the note private meanwhile, S4, review round 5)
+    property bool loadedPrivate: false
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
     //! The lesson the window was opened for (two on one day stay two, I-15)
@@ -111,6 +114,7 @@ Sheet {
         return true
     }
     function rememberLoaded() {
+        loadedPrivate = notePrivate
         loadedNote = formatter.markup()
         loadedTasks = withTasks ? lessonTasks.snapshot() : ""
     }
@@ -343,8 +347,8 @@ Sheet {
         if (savedNote && notePrivate) {
             if (!Data.keepNotePrivate(membershipId, savedNote))
                 Nav.toast(qsTrId("note.private.failed"))
-        } else if (privateAllowed && savedNote && !Data.setNoteVisibility(membershipId, savedNote, false)) {
-            Nav.toast(qsTrId("note.private.failed"))
+        } else if (privateAllowed && savedNote && loadedPrivate && !Data.setNoteVisibility(membershipId, savedNote, false)) {
+            Nav.toast(qsTrId("note.private.failed"))   // made public in this window, and that failed
         }
         if (withTasks)
             saveTasks(savedNote, savedPlan, secondPending)

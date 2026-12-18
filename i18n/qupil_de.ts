@@ -3093,6 +3093,10 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>Edit note</source>
         <translation>Notiz bearbeiten</translation>
     </message>
+    <message id="note.share.unavailable">
+        <source>This note is now only for you or deleted: it is not shared.</source>
+        <translation>Diese Notiz ist inzwischen nur für dich oder gelöscht: sie wird nicht geteilt.</translation>
+    </message>
     <message id="note.share">
         <source>Share as a message</source>
         <extracomment>Sends the note to the student through the system&apos;s share menu (Messages, WhatsApp …)</extracomment>

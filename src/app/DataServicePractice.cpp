@@ -340,8 +340,14 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
         return true;
     if (!NoteFormat::privateRanges())
         return false;   // real notes know neither (schema 8)
-    const QString marked = NoteFormat::markedPrivate(NoteFormat::normalized(note.value(u"content"_s).toString()));
-    return updateNote(id, note.value(u"date"_s).toString(), marked, groupCopies(u"note"_s, id).size() > 1);
+    // Each copy keeps its own text (copies edited one by one may differ, S1, review round 5)
+    m_store->beginBatch();
+    bool ok = true;
+    for (const QString &copy : groupCopies(u"note"_s, id)) {
+        const QString own = m_store->get(u"note"_s, copy).value(u"content"_s).toString();
+        ok = ok && m_store->update(u"note"_s, copy, { { u"content"_s, NoteFormat::markedPrivate(NoteFormat::normalized(own)) } });
+    }
+    return m_store->endBatch(ok) && ok;
 }
 
 namespace {
@@ -696,18 +702,27 @@ bool DataService::savePracticePreparation(const QString &membershipId, const QSt
     QSet<QString> ours;
     for (const QVariant &v : m_practice->tasks(card, student))
         ours.insert(v.toMap().value(u"id"_s).toString());
-    for (const QString &id : due)
-        ok = ok && ours.contains(id);   // only tasks of this card are due here
+    // Only tasks of this card are due here; one deleted elsewhere meanwhile (this card's and
+    // student's) is left out, the rest is prepared (review round 5)
+    QStringList kept;
+    for (const QString &id : due) {
+        const QVariantMap gone = m_store->get(u"practice_task"_s, id);
+        if (!ours.contains(id) && gone.value(u"deleted"_s).toInt() != 0 && gone.value(u"card_id"_s).toString() == card
+            && gone.value(u"student_id"_s).toString() == student)
+            continue;
+        ok = ok && ours.contains(id);
+        kept << id;
+    }
     // The lesson the window showed (I-15), else that day's
     ok = ok && (entryId.isEmpty() || isLessonOf(entryId, card, date));
     QString entry = !ok ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;
     if (!ok) {
     } else if (entry.isEmpty()) {
-        entry = m_practice->addLesson(card, date, {}, due);
+        entry = m_practice->addLesson(card, date, {}, kept);
         ok = !entry.isEmpty();
     } else {
         ok = m_store->update(u"lesson_entry"_s, entry,
-                             { { u"dran"_s, QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(due)).toJson(QJsonDocument::Compact)) } });
+                             { { u"dran"_s, QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(kept)).toJson(QJsonDocument::Compact)) } });
     }
     if (ok && m_store->get(u"lesson_entry"_s, entry).value(u"plan_id"_s).toString() != planId)
         ok = m_store->update(u"lesson_entry"_s, entry, { { u"plan_id"_s, planId } });

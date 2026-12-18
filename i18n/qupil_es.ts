@@ -3092,6 +3092,10 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>Edit note</source>
         <translation>Editar nota</translation>
     </message>
+    <message id="note.share.unavailable">
+        <source>This note is now only for you or deleted: it is not shared.</source>
+        <translation>Esta nota ahora es solo para ti o se ha eliminado: no se comparte.</translation>
+    </message>
     <message id="note.share">
         <source>Share as a message</source>
         <extracomment>Sends the note to the student through the system&apos;s share menu (Messages, WhatsApp …)</extracomment>

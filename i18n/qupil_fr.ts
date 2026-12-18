@@ -3092,6 +3092,10 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>Edit note</source>
         <translation>Modifier la note</translation>
     </message>
+    <message id="note.share.unavailable">
+        <source>This note is now only for you or deleted: it is not shared.</source>
+        <translation>Cette note est désormais réservée à vous ou supprimée : elle n’est pas partagée.</translation>
+    </message>
     <message id="note.share">
         <source>Share as a message</source>
         <extracomment>Sends the note to the student through the system&apos;s share menu (Messages, WhatsApp …)</extracomment>

@@ -138,9 +138,17 @@ Sheet {
         const hidden = []
         blocks.forEach((b, i) => {
             const state = blockState(i)
-            const into = privates[i] === true ? hidden : done
+            // Locked blocks go into the private note only on the coupled way (tasks); as a note
+            // they stay in it with their private ranges (review round 5: they were lost there)
+            const locked = coupled && privates[i] === true
+            const into = locked ? hidden : done
+            // A locked block left for the next lesson stays private there too (review round 5)
+            const keep = text => locked ? Data.markedPrivate(text) : text
             if (state !== 1) {
-                (state === 2 ? into : left).push(b.text)
+                if (state === 2)
+                    into.push(b.text)
+                else
+                    left.push(keep(b.text))
                 return
             }
             // The heading bold as a whole: alone, the part stays a block (NoteFormat::blocks)
@@ -149,7 +157,7 @@ Sheet {
                           ? t : "**" + t.replace(/\*\*/g, "") + "**"
             const lines = linesOf(i)
             into.push([title].concat(lines.filter((x, j) => lineTicked(i, j))).join("\n"))
-            left.push([title].concat(lines.filter((x, j) => !lineTicked(i, j))).join("\n"))
+            left.push(keep([title].concat(lines.filter((x, j) => !lineTicked(i, j))).join("\n")))
         })
         const sep = grouped ? "\n\n" : "\n"
         return [done.join(sep), left.join(sep), left.length, hidden.join(sep)]
@@ -229,7 +237,10 @@ Sheet {
             // From a note "Nur für mich": the plan keeps it so (its ranges come along as they are);
             // otherwise the note made from the plan later would be public (S4, own review round 3)
             const source = fromTasks ? ({}) : (Data.get("note", fromNoteId) || {})
-            const planned = sourcePrivate || source.visibility === 1 ? Data.markedPrivate(done) : done
+            // Private when it was or is now – or when the note is gone meanwhile (it may have been
+            // made private before it was deleted, review round 5)
+            const gone = !fromTasks && !source.id
+            const planned = sourcePrivate || gone || source.visibility === 1 ? Data.markedPrivate(done) : done
             if (Data.savePlan(membershipId, "", nextDate, planned, forAll))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
         } else if (coupled) {

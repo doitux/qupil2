@@ -574,18 +574,31 @@ QString DocumentService::dayOverviewHtml(const QString &dateIso, int notesPerLes
                 const QStringList all = m_data->together(student.value(u"membership_id"_s).toString());
                 // The overview lies on the music stand: nothing "Nur für mich" (S4, review round 2;
                 // SELECT *: schema 8 has no visibility)
-                const QVariantList latest = m_data->rows(
-                    u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) ORDER BY date DESC"_s
-                        .arg(DataService::placeholders(all.size())),
-                    QVariantList(all.cbegin(), all.cend()));
-                int shown = 0;
-                for (const QVariant &n : latest) {
-                    QVariantMap note = n.toMap();
-                    if (note.value(u"visibility"_s).toInt() == 1)
-                        continue;
-                    if (shown++ >= notesPerLesson)
+                // Read page by page until enough notes with something to show (review round 5: not
+                // all notes of a long lesson, and a note that is all private takes no place)
+                QList<QVariantMap> picked;
+                const int page = std::max(notesPerLesson * 2, 10);
+                for (int offset = 0; picked.size() < notesPerLesson; offset += page) {
+                    QVariantList binds(all.cbegin(), all.cend());
+                    binds << page << offset;
+                    const QVariantList latest = m_data->rows(
+                        u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) ORDER BY date DESC, id LIMIT ? OFFSET ?"_s
+                            .arg(DataService::placeholders(all.size())),
+                        binds);
+                    for (const QVariant &n : latest) {
+                        QVariantMap note = n.toMap();
+                        if (note.value(u"visibility"_s).toInt() == 1)
+                            continue;
+                        note.insert(u"content"_s, NoteFormat::withoutPrivate(note.value(u"content"_s).toString()));
+                        if (m_data->plainText(note.value(u"content"_s).toString()).trimmed().isEmpty())
+                            continue;
+                        if (picked.size() < notesPerLesson)
+                            picked << note;
+                    }
+                    if (latest.size() < page)
                         break;
-                    note.insert(u"content"_s, NoteFormat::withoutPrivate(note.value(u"content"_s).toString()));
+                }
+                for (const QVariantMap &note : std::as_const(picked)) {
                     QString when = u"<u>"_s + esc(m_data->formatDate(note.value(u"date"_s).toString())) + u"</u>"_s;
                     if (!shared || whose.size() > 1)
                         when += u"<br><i>"_s + esc(student.value(u"listName"_s).toString()) + u"</i>"_s;
