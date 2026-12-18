@@ -5060,6 +5060,18 @@ Autor: %2</translation>
         <source>Finish the saved lesson</source>
         <translation>Gespeicherte Stunde abschließen</translation>
     </message>
+    <message id="format.private">
+        <source>Mark as only for me</source>
+        <translation>Stelle nur für mich</translation>
+    </message>
+    <message id="note.only_for_me">
+        <source>Only for me</source>
+        <translation>Nur für mich</translation>
+    </message>
+    <message id="note.only_for_me.hint">
+        <source>Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.</source>
+        <translation>Nie in der Schüler-App, einer Nachricht oder der PDF. Einzelne Stellen: markieren und das Schloss tippen.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Stunde heute abgeschlossen</translation>

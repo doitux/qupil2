@@ -624,6 +624,20 @@ private slots:
         QVERIFY(!text.contains(u"Mutter"_s));
     }
 
+    void wholeNoteOnlyForMe()
+    {
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString note = m_data->addNote(m, u"2026-12-15"_s, u"Gespräch mit der Mutter"_s, false);
+        QVERIFY(m_data->setNoteVisibility(note, true));
+        QCOMPARE(m_store->get(u"note"_s, note).value(u"visibility"_s).toInt(), 1);
+        m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, QVariantMap { { u"tasks"_s, QVariantList() } }, note, true);
+        QVERIFY(m_data->practiceHistory(m).value(0).toMap().value(u"note"_s).toMap().value(u"private"_s).toBool());
+        QVERIFY(m_data->setNoteVisibility(note, false));
+        QCOMPARE(m_store->get(u"note"_s, note).value(u"visibility"_s).toInt(), 0);
+        QVERIFY(!m_data->setNoteVisibility(u"unknown"_s, true));
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;
@@ -636,6 +650,9 @@ private slots:
         DataService data(&store, nullptr);
         Practice practice(&data);
         QVERIFY(practice.history(u"s"_s, u"c"_s).isEmpty());
+        // A note "only for me" needs the field of schema 9: nothing is written
+        const QString m = store.create(u"membership"_s, { { u"student_id"_s, store.create(u"student"_s, {}) } });
+        QVERIFY(!data.setNoteVisibility(data.addNote(m, u"2026-12-15"_s, u"Notiz"_s, false), true));
     }
 };
 

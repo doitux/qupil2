@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "DocumentService.h"
 
+#include "NoteFormat.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDate>
@@ -825,11 +827,15 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
         for (int i = 0; i < memberships.size(); ++i) {
             const QString membership = memberships.at(i).toMap().value(u"id"_s).toString();
             QList<QStringList> notes;
-            for (const QVariant &n : m_data->rows(u"SELECT date, content FROM note WHERE deleted = 0 AND membership_id = ? "
+            for (const QVariant &n : m_data->rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id = ? "
                                                   u"ORDER BY date"_s, { membership })) {
                 const QVariantMap note = n.toMap();
+                // The student's PDF: nothing "Nur für mich" (D-34/D-35; a note marked so as a
+                // whole, and marked ranges); the internal version follows in phase 5
+                if (note.value(u"visibility"_s).toInt() == 1)
+                    continue;
                 notes << QStringList { esc(m_data->formatDate(note.value(u"date"_s).toString())),
-                                       m_data->noteHtml(note.value(u"content"_s).toString()) };
+                                       m_data->noteHtml(NoteFormat::withoutPrivate(note.value(u"content"_s).toString())) };
             }
             if (!notes.isEmpty())
                 body += u"<h3>"_s + esc(qtTrId("common.lesson_notes") + u" – "_s + titles.at(i)) + u"</h3>"_s

@@ -3003,6 +3003,31 @@ void UiTest::addCases()
                        return history.size() == *closingsBefore + 1
                               && !history.value(0).toMap().value(u"corrected_at"_s).toString().isEmpty();
                    });
+
+        // "Nur für mich" for a whole note (D-35, test mode): never in a message
+        Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
+        n.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                << act(u"Lena's lesson"_s, [sampleMembership, flowMembership] { sampleMembership(u"Lena Muster"_s, flowMembership.get()); })
+                << act(u"the card without task management: the plain note window (3A)"_s,
+                       [this, flowMembership] { m_data->setPracticeTasksEnabled(*flowMembership, false); })
+                << openStudent(u"Lena Muster"_s)
+                << tap(u"^Notiz$"_s, u"open the note window"_s) << see(u"^Nur für mich$"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Gespräch mit der Mutter"_s)
+                // The lock marks the word under the cursor as a range only for me
+                << tap(u"^Stelle nur für mich$"_s, u"mark the last word as only for me"_s)
+                << tap(u"^Nur für mich$"_s, u"the whole note only for me"_s)
+                << snap(u"practice-private-note"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Nur für mich$"_s)
+                << check(u"the note is only for me"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->notes(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString() == u"UI-Gespräch mit der %%Mutter%%"_s)
+                               return v.toMap().value(u"visibility"_s).toInt() == 1
+                                      && !m_data->homeworkText(v.toMap().value(u"content"_s).toString(), m_data->today()).contains(u"Mutter"_s);
+                       return false;
+                   })
+                << act(u"task management on again"_s, [this, flowMembership] { m_data->setPracticeTasksEnabled(*flowMembership, true); });
     }
     // A plan for the next lesson, from the student page
     {

@@ -2860,6 +2860,12 @@ E("practice.unclosed", en="Lesson of %1 saved, not finished yet", de="Stunde vom
   fr="Cours du %1 enregistré, pas encore terminé", es="Clase del %1 guardada, aún sin finalizar", c="%1 = day")
 E("practice.unclosed.close", en="Finish the saved lesson", de="Gespeicherte Stunde abschließen",
   fr="Terminer le cours enregistré", es="Finalizar la clase guardada")
+E("format.private", en="Mark as only for me", de="Stelle nur für mich", fr="Passage pour moi seul", es="Parte solo para mí")
+E("note.only_for_me", en="Only for me", de="Nur für mich", fr="Pour moi seul", es="Solo para mí")
+E("note.only_for_me.hint", en="Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.",
+  de="Nie in der Schüler-App, einer Nachricht oder der PDF. Einzelne Stellen: markieren und das Schloss tippen.",
+  fr="Jamais dans l’appli de l’élève, un message ou le PDF. Passages isolés : les sélectionner et toucher le cadenas.",
+  es="Nunca en la app del alumno, un mensaje o el PDF. Partes sueltas: márcalas y toca el candado.")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",

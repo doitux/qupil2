@@ -486,7 +486,8 @@ Card {
                             Accessible.name: text
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            textFormat: Text.StyledText
+                            // (rich text: the ranges "Nur für mich" keep their tint)
+                            textFormat: Text.RichText
                             text: entry.modelData.note ? Data.noteHtml(entry.modelData.note.content, Theme.noteMark) : ""
                             color: Theme.text
                             font.family: Theme.fontFamily

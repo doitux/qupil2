@@ -239,7 +239,8 @@ QString DataService::plainLines(const QString &note) const
 
 QString DataService::homeworkText(const QString &note, const QString &date) const
 {
-    QStringList lines = NoteFormat::toPlainText(note).split(u'\n');
+    // It leaves the device: without what is "Nur für mich" (D-35)
+    QStringList lines = NoteFormat::publicText(note).split(u'\n');
     for (QString &line : lines)
         line = line.trimmed();
     QString body = lines.join(u'\n').trimmed();

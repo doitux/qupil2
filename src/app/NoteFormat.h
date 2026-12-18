@@ -51,6 +51,8 @@ QString toPlainText(const QString &note);
     "Nur für mich" (%%…%%, D-35), spaces left by them tidied. Phase 3, test mode.
 */
 QString publicText(const QString &note);
+//! The note without its ranges "Nur für mich", formats kept (the student's PDF, D-34)
+QString withoutPrivate(const QString &note);
 //! The note has a range marked "Nur für mich"
 bool hasPrivate(const QString &note);
 

@@ -5059,6 +5059,18 @@ Autor: %2</translation>
         <source>Finish the saved lesson</source>
         <translation>Finalizar la clase guardada</translation>
     </message>
+    <message id="format.private">
+        <source>Mark as only for me</source>
+        <translation>Parte solo para mí</translation>
+    </message>
+    <message id="note.only_for_me">
+        <source>Only for me</source>
+        <translation>Solo para mí</translation>
+    </message>
+    <message id="note.only_for_me.hint">
+        <source>Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.</source>
+        <translation>Nunca en la app del alumno, un mensaje o el PDF. Partes sueltas: márcalas y toca el candado.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Clase finalizada hoy</translation>

@@ -909,6 +909,9 @@ Item {
         // book app; nothing is synchronised
         AppMenuItem {
             objectName: "noteShare"
+            // A note "Nur für mich" never leaves the device (D-35); marked ranges stay out of
+            // the message (homeworkText)
+            visible: noteMenu.note.visibility !== 1
             iconName: "share"
             text: qsTrId("note.share")
             onTriggered: {

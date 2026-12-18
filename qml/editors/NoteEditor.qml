@@ -23,6 +23,10 @@ Sheet {
     //! The lesson's tasks above the note (test mode, task management on, a single lesson)
     property bool withTasks: false
     property string studentId
+    //! "Nur für mich" (D-35): whole notes and marked ranges, in test mode (schema 9) only –
+    //! older devices know neither, so it waits for the release (phase 6)
+    readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan
+    property bool notePrivate: false
     property string date
     property bool forAll: true
     property var info: ({})
@@ -62,8 +66,10 @@ Sheet {
         rest = ""
         info = Data.membershipInfo(membership)
         const defaultForAll = Data.setting("save_for_all_students", 1) !== 0
+        notePrivate = false
         if (note) {
             const n = Data.get("note", note)
+            notePrivate = n.visibility === 1
             date = n.date || Data.today()
             noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
             const copies = Data.notes(membership).find(x => x.id === note)
@@ -236,6 +242,8 @@ Sheet {
             else
                 savedNote = Data.addNote(membershipId, date, content, shared)
         }
+        if (privateAllowed && savedNote !== "" && !fromPlanId)
+            Data.setNoteVisibility(savedNote, notePrivate)
         if (withTasks)
             saveTasks(savedNote, savedPlan, secondPending)
     }
@@ -439,6 +447,20 @@ Sheet {
                 radius: 9
                 color: Theme.noteMark
             }
+        },
+        // A range "Nur für mich" (D-35): stays out of everything that leaves the device
+        FormatButton {
+            visible: editor.privateAllowed && (!editor.withTasks || noteText.activeFocus)
+            checked: formatter.privateRange
+            Accessible.name: qsTrId("format.private")
+            onClicked: { editor.commitComposing(); formatter.togglePrivate() }
+            Icon {
+                anchors.centerIn: parent
+                width: 18
+                height: 18
+                name: "lock"
+                color: parent.checked ? Theme.textOnInverse : Theme.text
+            }
         }
     ]
 
@@ -512,6 +534,14 @@ Sheet {
             selectionEnd: noteText.selectionEnd
             cursorPosition: noteText.cursorPosition
         }
+    }
+
+    SwitchRow {
+        visible: editor.privateAllowed
+        text: qsTrId("note.only_for_me")
+        hint: qsTrId("note.only_for_me.hint")
+        checked: editor.notePrivate
+        onToggled: editor.notePrivate = checked
     }
 
     SwitchRow {

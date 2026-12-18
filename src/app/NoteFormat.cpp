@@ -434,6 +434,36 @@ QString publicText(const QString &note)
     return out.join(u'\n');
 }
 
+QString withoutPrivate(const QString &note)
+{
+    if (!hasPrivate(note))
+        return note;
+    QList<Line> lines;
+    for (Line line : parse(note)) {
+        bool hadPrivate = false;
+        Line kept;
+        for (const Run &run : std::as_const(line)) {
+            if (run.styles & Private)
+                hadPrivate = true;
+            else
+                kept.append(run);
+        }
+        if (hadPrivate) {
+            // the spaces around a range that went: one; a line that was only private goes
+            QString all;
+            for (const Run &run : std::as_const(kept))
+                all += run.text;
+            if (all.trimmed().isEmpty())
+                continue;
+            for (qsizetype i = 0; i + 1 < kept.size(); ++i)
+                if (kept[i].text.endsWith(u' ') && kept[i + 1].text.startsWith(u' '))
+                    kept[i + 1].text.remove(0, 1);
+        }
+        lines.append(kept);
+    }
+    return write(lines);
+}
+
 bool hasPrivate(const QString &note)
 {
     if (isHtml(note))

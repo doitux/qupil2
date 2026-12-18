@@ -222,6 +222,16 @@ QVariantList DataService::practiceLessons(const QString &membershipId) const
 
 // ------------------------------------------------------------------ teacher screen, phase 3
 
+bool DataService::setNoteVisibility(const QString &id, bool onlyForMe)
+{
+    const QVariantMap note = m_store->get(u"note"_s, id);
+    if (!m_practice->available() || note.isEmpty() || note.value(u"deleted"_s).toInt() != 0)
+        return false;   // schema 8 has no such field
+    if (note.value(u"visibility"_s).toInt() == (onlyForMe ? 1 : 0))
+        return true;
+    return m_store->update(u"note"_s, id, { { u"visibility"_s, onlyForMe ? 1 : 0 } });
+}
+
 namespace {
 
 int stateValue(const QString &name)

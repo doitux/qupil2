@@ -225,6 +225,8 @@ private slots:
         QCOMPARE(NoteFormat::fromHtml(html), note);
         QCOMPARE(NoteFormat::toPlainText(note), u"Ton ruhiger. Mutter wirkt überlastet. Weiter so.\nGanz privat"_s);
         QCOMPARE(NoteFormat::publicText(note), u"Ton ruhiger. Weiter so."_s);
+        // The same for the student's PDF, with the formats kept
+        QCOMPARE(NoteFormat::withoutPrivate(u"**Ton** ruhiger. %%Mutter krank.%% Weiter.\n%%privat%%"_s), u"**Ton** ruhiger. Weiter."_s);
         QVERIFY(NoteFormat::hasPrivate(note));
         QVERIFY(!NoteFormat::hasPrivate(u"**fett** und ==rot=="_s));
         // Formats inside a private range stay
