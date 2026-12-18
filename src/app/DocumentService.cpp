@@ -590,8 +590,8 @@ QString DocumentService::dayOverviewHtml(const QString &dateIso, int notesPerLes
                         if (note.value(u"visibility"_s).toInt() == 1)
                             continue;
                         note.insert(u"content"_s, NoteFormat::withoutPrivate(note.value(u"content"_s).toString()));
-                        if (m_data->plainText(note.value(u"content"_s).toString()).trimmed().isEmpty())
-                            continue;
+                        if (NoteFormat::privateRanges() && m_data->plainText(note.value(u"content"_s).toString()).trimmed().isEmpty())
+                            continue;   // (real data: as before)
                         if (picked.size() < notesPerLesson)
                             picked << note;
                     }

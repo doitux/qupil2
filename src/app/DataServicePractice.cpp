@@ -353,15 +353,20 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
 bool DataService::updateNoteFrom(const QString &id, const QString &date, const QString &content, bool forAll,
                                  const QString &loaded)
 {
-    Q_UNUSED(loaded)   // red: not yet
+    // The note got a range "Nur für mich" elsewhere since the window loaded it: the old text would
+    // make it public again (S4, round 6) – refused, the window opens again
+    if (changedToPrivate(m_store->get(u"note"_s, id).value(u"content"_s).toString(), loaded))
+        return false;
     return updateNote(id, date, content, forAll);
 }
 
 bool DataService::changedToPrivate(const QString &current, const QString &loaded) const
 {
-    Q_UNUSED(current)
-    Q_UNUSED(loaded)
-    return false;   // red: not yet
+    // Real data know no ranges (schema 8): never (their behaviour stays as it was)
+    if (!NoteFormat::privateRanges())
+        return false;
+    const QString now = NoteFormat::normalized(current);
+    return now != NoteFormat::normalized(loaded) && NoteFormat::hasPrivate(now);
 }
 
 namespace {

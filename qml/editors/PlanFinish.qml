@@ -37,6 +37,9 @@ Sheet {
     //! That note was "Nur für mich" when the sheet opened (another device may delete it
     //! meanwhile: the plan stays private all the same, review round 4)
     property bool sourcePrivate: false
+    //! That note's text when the sheet opened: a range "Nur für mich" added elsewhere meanwhile
+    //! makes the plan private too (round 6)
+    property string sourceLoaded
     //! … from a lesson's tasks (startFromTasks) instead of a note
     property bool fromTasks: false
     property bool forAll: false
@@ -102,6 +105,7 @@ Sheet {
         fromTasks = false
         const n = Data.notes(membership).find(x => x.id === noteId) || ({})
         sourcePrivate = n.visibility === 1
+        sourceLoaded = n.content || ""
         plan = ({ id: "", date: n.date || "" })
         blocks = Data.blocks(n.content || "")
         checks = blocks.map(() => false)
@@ -240,13 +244,17 @@ Sheet {
             // Private when it was or is now – or when the note is gone meanwhile (it may have been
             // made private before it was deleted, review round 5)
             const gone = !fromTasks && !source.id
-            const planned = sourcePrivate || gone || source.visibility === 1 ? Data.markedPrivate(done) : done
+            const newRange = !fromTasks && !!source.id && Data.changedToPrivate(source.content || "", sourceLoaded)
+            const planned = sourcePrivate || gone || newRange || source.visibility === 1 ? Data.markedPrivate(done) : done
             if (Data.savePlan(membershipId, "", nextDate, planned, forAll))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
         } else if (coupled) {
-            Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3], plan.content || "")
+            // Refused when the plan got a range "Nur für mich" elsewhere meanwhile: said so (round 6)
+            if (!Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3], plan.content || ""))
+                Nav.toast(qsTrId("plan.changed_elsewhere"))
         } else {
-            Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1, plan.content || "")
+            if (Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1, plan.content || "") === "")
+                Nav.toast(qsTrId("plan.changed_elsewhere"))
         }
     }
 
@@ -487,8 +495,11 @@ Sheet {
             const id = sheet.plan.id
             const coupled = sheet.coupled
             sheet.close()
+            // Coupled: the private ranges of unlocked blocks go into the note too – the tasks editor
+            // leaves them out of the tasks (blocksAsTasks), they must not get lost (round 6)
+            const ranges = coupled ? Data.blocks(done).filter(b => Data.hasPrivate(b.text)).map(b => Data.markedPrivate(b.text)) : []
             if (coupled)
-                sheet.editTasksRequested(membership, id, done, hidden, left)
+                sheet.editTasksRequested(membership, id, done, [hidden].concat(ranges).filter(x => x !== "").join("\n\n"), left)
             else
                 sheet.editRequested(membership, id, done, left, count)
         }

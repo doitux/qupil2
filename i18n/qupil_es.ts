@@ -3092,6 +3092,14 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>Edit note</source>
         <translation>Editar nota</translation>
     </message>
+    <message id="note.changed_elsewhere">
+        <source>This note got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Esta nota recibió entretanto un pasaje «Solo para mí» en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
+    </message>
+    <message id="plan.changed_elsewhere">
+        <source>This plan got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Esta planificación recibió entretanto un pasaje «Solo para mí» en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
+    </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
         <translation>Esta nota ahora es solo para ti o se ha eliminado: no se comparte.</translation>

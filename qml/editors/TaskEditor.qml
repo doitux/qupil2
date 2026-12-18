@@ -39,6 +39,9 @@ Sheet {
     property string planId
     //! Made from this plan: what is left of it stays planned (planRest)
     property string fromPlanId
+    //! The plan's text when the editor took it over (a range "Nur für mich" added elsewhere
+    //! meanwhile refuses the save, round 6)
+    property string fromPlanLoaded
     property string planRest
     property string fromText
 
@@ -108,6 +111,7 @@ Sheet {
         const p = Data.plans(membership).find(x => x.id === id) || {}
         edit(membership, p.date || Data.today())
         fromPlanId = id
+        fromPlanLoaded = p.content || ""
         planRest = rest
         forAll = (p.shared || 1) > 1
         fromText = qsTrId("plan.from_all").arg(Data.formatDate(date))
@@ -215,6 +219,10 @@ Sheet {
         return !editor.planMode && (privateText.length > 0 || editor.noteId !== "")
     }
     onAccepted: {
+        if (fromPlanId !== "" && Data.changedToPrivate((Data.get("plan", fromPlanId) || {}).content || "", fromPlanLoaded)) {
+            Nav.toast(qsTrId("plan.changed_elsewhere"))
+            return
+        }
         const list = []
         for (let i = 0; i < tasks.count; ++i) {
             const t = tasks.get(i)

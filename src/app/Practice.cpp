@@ -1098,16 +1098,30 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
     for (const QVariant &v : fromJson(chosen.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList())
         chosenUntil.insert(v.toMap().value(u"id"_s).toString(), v.toMap().value(u"paused_until"_s).toString());
     QList<QHash<QString, int>> otherStates;
-    for (const QString &id : std::as_const(others))
-        otherStates << statesIn(findById(c.rows, id));
+    QHash<QString, QSet<QString>> otherUntil;   // the pause ends of the versions not chosen
+    for (const QString &id : std::as_const(others)) {
+        const QVariantMap row = findById(c.rows, id);
+        otherStates << statesIn(row);
+        for (const QVariant &v : fromJson(row.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList())
+            otherUntil[v.toMap().value(u"id"_s).toString()].insert(v.toMap().value(u"paused_until"_s).toString());
+    }
     for (auto it = chosenStates.cbegin(); it != chosenStates.cend(); ++it) {
         QSet<int> discarded;
         for (const QHash<QString, int> &states : std::as_const(otherStates))
             if (states.contains(it.key()) && states.value(it.key()) != it.value())
                 discarded.insert(states.value(it.key()));
+        const QVariantMap row = store->get(u"practice_task"_s, it.key());
+        // Paused already, with the end day of a version not chosen: the chosen day (both versions
+        // paused until different days, or the row has the chosen state already, round 6)
+        const QString chosenDay = chosenUntil.value(it.key());
+        const QString nowDay = row.value(u"paused_until"_s).toString();
+        if (it.value() == Paused && isLive(row) && row.value(u"state"_s).toInt() == Paused && !chosenDay.isEmpty()
+            && nowDay != chosenDay && otherUntil.value(it.key()).contains(nowDay)) {
+            ok = ok && store->update(u"practice_task"_s, it.key(), { { u"paused_until"_s, chosenDay } });
+            continue;
+        }
         if (discarded.isEmpty())
             continue;   // the versions agree on this task: not decided here
-        const QVariantMap row = store->get(u"practice_task"_s, it.key());
         if (!isLive(row) || row.value(u"state"_s).toInt() == it.value())
             continue;
         const int now = row.value(u"state"_s).toInt();

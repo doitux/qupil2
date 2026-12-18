@@ -3092,6 +3092,14 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>Edit note</source>
         <translation>Edit note</translation>
     </message>
+    <message id="note.changed_elsewhere">
+        <source>This note got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>This note got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</translation>
+    </message>
+    <message id="plan.changed_elsewhere">
+        <source>This plan got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>This plan got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</translation>
+    </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
         <translation>This note is now only for you or deleted: it is not shared.</translation>

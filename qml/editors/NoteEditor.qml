@@ -31,6 +31,9 @@ Sheet {
     //! "Nur für mich" as the window loaded it: only a change in the window is written (another
     //! device may have made the note private meanwhile, S4, review round 5)
     property bool loadedPrivate: false
+    //! The note's stored text when the window loaded it: a range "Nur für mich" added elsewhere
+    //! meanwhile refuses the old text (S4, round 6)
+    property string loadedStored
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
     //! The lesson the window was opened for (two on one day stay two, I-15)
@@ -117,6 +120,7 @@ Sheet {
     }
     function rememberLoaded() {
         loadedPrivate = notePrivate
+        loadedStored = noteId ? (Data.get("note", noteId).content || "") : ""
         loadedNote = formatter.markup()
         loadedTasks = withTasks ? lessonTasks.snapshot() : ""
     }
@@ -342,7 +346,12 @@ Sheet {
                     Nav.toast(qsTrId("note.from_plan.failed"))
             }
             else if (noteId)
-                Data.updateNote(noteId, date, content, shared)
+            {
+                if (!Data.updateNoteFrom(noteId, date, content, shared, loadedStored)) {
+                    Nav.toast(qsTrId("note.changed_elsewhere"))
+                    return   // nothing of the window is saved; opened again, it shows the new state
+                }
+            }
             else
                 savedNote = Data.addNote(membershipId, date, content, shared)
         }

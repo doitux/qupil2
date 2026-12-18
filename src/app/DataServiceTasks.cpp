@@ -591,9 +591,9 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || plan.value(u"deleted"_s).toInt() != 0)
         return false;
-    // The plan as the sheet loaded it: changed meanwhile (perhaps marked private elsewhere), the
-    // old text must not become tasks – the sheet loads again (S4, review round 5)
-    if (NoteFormat::normalized(plan.value(u"content"_s).toString()) != NoteFormat::normalized(loaded))
+    // The plan got a range "Nur für mich" since the sheet loaded it: the old text must not become
+    // tasks (S4, review round 5); real data (no ranges) as before (round 6)
+    if (changedToPrivate(plan.value(u"content"_s).toString(), loaded))
         return false;
     const QString membership = plan.value(u"membership_id"_s).toString();
     const QString date = plan.value(u"date"_s).toString();

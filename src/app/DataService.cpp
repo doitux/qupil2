@@ -481,8 +481,8 @@ QVariantMap DataService::lessonSummary(const QVariantMap &row, bool withDetails)
                                           u"ORDER BY date DESC LIMIT 20"_s.arg(in), ids)) {
                 const QVariantMap n = v.toMap();
                 const QString shown = NoteFormat::withoutPrivate(n.value(u"content"_s).toString());
-                if (n.value(u"visibility"_s).toInt() == 1 || shown.trimmed().isEmpty())
-                    continue;
+                if (n.value(u"visibility"_s).toInt() == 1 || (NoteFormat::privateRanges() && shown.trimmed().isEmpty()))
+                    continue;   // (real data: the newest note, as before)
                 st.insert(u"lastNoteDate"_s, n.value(u"date"_s));
                 st.insert(u"lastNote"_s, plainText(shown, 90));
                 break;
@@ -1155,9 +1155,14 @@ QVariantList DataService::plans(const QString &membershipId) const
         p.insert(u"shared"_s, key.isEmpty() ? 1 : scalar(u"SELECT COUNT(*) FROM plan WHERE deleted = 0 AND group_key = ?"_s, { key }).toInt());
         // Blocks (heading and lines), or one per line; points: their headings as plain text
         const QVariantList list = blocks(p.value(u"content"_s).toString());
+        // The points lie open on the timetable and the lesson page: nothing "Nur für mich" in them
+        // (S4, fresh agent before round 6); the blocks keep everything for "Planen"
         QStringList points;
-        for (const QVariant &b : list)
-            points << b.toMap().value(u"heading"_s).toString();
+        for (const QVariant &b : blocks(NoteFormat::withoutPrivate(NoteFormat::normalized(p.value(u"content"_s).toString())))) {
+            const QString h = b.toMap().value(u"heading"_s).toString();
+            if (!h.trimmed().isEmpty())
+                points << h;
+        }
         p.insert(u"blocks"_s, list);
         p.insert(u"points"_s, points);
         p.insert(u"time"_s, start);
@@ -1357,9 +1362,12 @@ QString DataService::postponePlan(const QString &id, bool forAll)
 QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
                                 const QString &loaded)
 {
-    Q_UNUSED(loaded)   // red: not yet
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || NoteFormat::normalized(noteContent).trimmed().isEmpty())
+        return {};
+    // Made private elsewhere since the sheet loaded it: the old blocks must not become a public
+    // note (S4, round 6); real data know no ranges and are not checked
+    if (changedToPrivate(plan.value(u"content"_s).toString(), loaded))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     m_store->beginBatch();

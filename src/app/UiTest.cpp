@@ -3588,7 +3588,7 @@ void UiTest::addCases()
                        return content.contains(u"UI-Bereich-alt"_s)
                               && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bereich-alt"_s);
                    })
-                << wait(6000)   // the message that it was changed elsewhere goes away
+                << wait(10000)   // the (long) message that it was changed elsewhere goes away
                 // "Planen" from a note that got a range "Nur für mich" elsewhere meanwhile
                 << act(u"plan from a note, a range added elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
                        *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
