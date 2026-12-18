@@ -357,6 +357,14 @@ des Reviewers.
   `no – Grund` oder `n/a – Grund`) und einem Test. Ein neuer Schreibweg ohne
   Zeile lässt die Regelprüfung scheitern – so wird jede Schutzprüfung beim Bauen
   bedacht, nicht erst im Review.
+- **Vorprüfung durch einen frischen Agenten (Nutzerentscheidung 18.12.2026, nach Review-Runde 5):**
+  Bevor ein Prüfauftrag an die Reviewer geht, prüft ein frisch gestarteter Agent, der die Arbeit nicht
+  geschrieben und nicht begleitet hat, den ganzen neuen Code nach derselben Vorlage. Seine Befunde und was
+  daraus wurde (repariert, als offener Punkt, begründet abgelehnt) stehen im Bericht unter „## Vorprüfung
+  durch einen frischen Agenten“; fehlt der Abschnitt, scheitert die Regelprüfung. Die Reviewer (andere
+  Modelle) bleiben die eigentliche Prüfung.
+- Ergänzt nach Review-Runde 5: `--strict` ohne `--base` ist ein Aufruffehler; ein Test- oder Code-Name,
+  der nur in einem Text (String) steht, zählt nicht als Beleg.
 Die Prüfung selbst hat Gegentests (`tools/dev/test_check_rules.py`): Berichte,
 die durchfallen müssen.
 

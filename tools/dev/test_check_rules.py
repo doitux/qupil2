@@ -34,6 +34,7 @@ TESTS = """// invented
 void lessonKeepsItsDay() {}
 void archiveKeepsEverything() {}
 // lessonOnlyInAComment: named here, defined nowhere
+const char *fake = "void lessonOnlyInAString() {}";
 """
 
 
@@ -46,6 +47,12 @@ Bitte prüft den ganzen neuen Code in der Tiefe.
 
 - OP-01 | Stand: erledigt | Nachweis: `lessonKeepsItsDay` in Commit `{commit}`
 - OP-02 | Stand: verschoben | Grund: braucht Phase 5 (Entscheidung des Nutzers am 18.12.2026)
+
+
+## Vorprüfung durch einen frischen Agenten
+
+Ein frischer Agent ohne Kenntnis der Arbeit hat alles Neue geprüft. Zwei Befunde, beide repariert
+(`lessonKeepsItsDay`); einer war keiner.
 
 ## Abgleich mit den Leitlinien
 
@@ -417,14 +424,32 @@ def _(root):
     return write_paths_repo(root, ROW_NEW + ROW_THING)
 
 
+# ---------------------------------------------------------------- review round 5
+
+
+@case("a test named only in a string fails", "`lessonOnlyInAString` is no test")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `lessonOnlyInAString` in Commit"))
+
+
+@case("--strict without --base fails", "--strict needs --base")
+def _(root):
+    return {"argv": ["--strict"]}
+
+
 def main():
     failed = 0
     for name, expect, build in CASES:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             options = build(root) or {}
-            problems = run(options.get("root", root), options.get("base"), options.get("strict", False),
-                           options.get("skip_commits", False), options.get("extra", ()))
+            if "argv" in options:   # the checker's own command line
+                r = subprocess.run([sys.executable, "-I", str(HERE / "check-rules.py"), *options["argv"]],
+                                   capture_output=True, text=True)
+                problems = [r.stdout + r.stderr] if r.returncode else []
+            else:
+                problems = run(options.get("root", root), options.get("base"), options.get("strict", False),
+                               options.get("skip_commits", False), options.get("extra", ()))
             ok = (not problems) if expect == "" else any(expect in p for p in problems)
             if not ok:
                 failed += 1

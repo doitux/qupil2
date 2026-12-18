@@ -166,6 +166,8 @@ REPORT_POINT = re.compile(r"^- (OP-\d{2,}) \| Stand: (erledigt|verschoben) \| (N
 REPORT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-phase-(\d+)-[a-z0-9-]+\.md$")
 # Reports from this day on follow Leitlinien §4.7 as of 18.12.2026 (whole code, rule check)
 REPORT_RULES_SINCE = "2026-12-18"
+PRE_REVIEW_HEADING = "## Vorprüfung durch einen frischen Agenten"
+PRE_REVIEW_REQUIRED = False   # on with the first report that has the section (round 5)
 
 
 def prose_lines(text):
@@ -238,7 +240,9 @@ def sources(kind):
         parts = []
         for folder, pattern in globs:
             for path in sorted((ROOT / folder).glob(pattern)):
-                parts.append(without_comments(path.read_text(encoding="utf-8", errors="replace")))
+                # A test or code name only inside a string is none (review round 5); the UI cases
+                # are named in strings (add(u"name"…)), so those keep theirs
+                parts.append(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=kind != "ui"))
         _sources[kind] = "\n".join(parts)
     return _sources[kind]
 
@@ -407,6 +411,11 @@ def check_reports():
             fail("pruefbericht", report.name, "name it JJJJ-MM-TT-phase-N-thema.md, or say 'Phase: keine'")
         if not any("ganzen neuen Code" in l for l in lines):
             fail("pruefbericht", report.name, "no request to review the whole new code in depth (§4.7)")
+        # Before the review request: a fresh agent that did not write the code checked it (user's
+        # decision 18.12.2026, review round 5); its findings and what became of them
+        pre = section(lines, PRE_REVIEW_HEADING)
+        if PRE_REVIEW_REQUIRED and (pre is None or len(" ".join(pre).strip()) < 80):
+            fail("pruefbericht", report.name, f"no section '{PRE_REVIEW_HEADING}' with its findings (§4.7)")
         body = section(lines, "## Abgleich mit den Leitlinien")
         if body is None:
             fail("pruefbericht", report.name, "no section '## Abgleich mit den Leitlinien' (§4.7)")
@@ -500,6 +509,8 @@ def main():
     ap.add_argument("--skip-commit-check", action="store_true",
                     help="do not check commits named as evidence (only for a shallow build checkout, CTest)")
     args = ap.parse_args()
+    if args.strict and not args.base:   # strict without a base would check no data path (review round 5)
+        ap.error("--strict needs --base REF")
     global SKIP_COMMIT_CHECK
     SKIP_COMMIT_CHECK = args.skip_commit_check
     check_text_touch()
