@@ -329,7 +329,12 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
     // The whole-note switch where it is allowed; else all of the text as a range "Nur für mich"
     // (a group lesson, two copies), in every copy. Never a public copy (S4, review round 4)
     const QVariantMap note = m_store->get(u"note"_s, id);
-    if (note.isEmpty() || note.value(u"deleted"_s).toInt() != 0)
+    if (!m_practice->available() || note.isEmpty() || note.value(u"deleted"_s).toInt() != 0)
+        return false;
+    // Only a note of the lesson's student (another student's note is not touched)
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (student.isEmpty()
+        || m_store->get(u"membership"_s, note.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString() != student)
         return false;
     if (note.value(u"visibility"_s).toInt() == 1 || setNoteVisibility(membershipId, id, true))
         return true;
