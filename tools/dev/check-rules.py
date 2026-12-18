@@ -86,12 +86,59 @@ def warn_core_without_tests(base):
     except (OSError, subprocess.CalledProcessError) as e:
         print(f"note: could not compare with {base}: {e}")
         return
-    core = [f for f in out if f.startswith("src/core/")]
+    # The data core and the app's data paths (tasks, notes, archive, documents)
+    data_paths = ("src/core/", "src/app/Practice", "src/app/DataService", "src/app/NoteFormat",
+                  "src/app/ArchiveFormat", "src/app/DocumentService", "src/app/BookletService")
+    core = [f for f in out if f.startswith(data_paths)]
     tests = [f for f in out if f.startswith("tests/")]
     if core and not tests:
-        msg = "src/core changed without a change in tests/: " + ", ".join(core)
+        msg = "data paths changed without a change in tests/: " + ", ".join(core)
         print(f"::warning title=Data core without test::{msg}")
         print("warning:", msg)
+
+
+KNOWLEDGE = ROOT / ".qupil-wissen"
+OPEN_POINT = re.compile(r"^- (OP-\d+) \| Ziel: Phase (\d+) \| Stand: (offen|erledigt|verschoben) \| \S")
+# Reports from this day on follow Leitlinien §4.7 as of 18.12.2026 (whole code, rule check)
+REPORT_RULES_SINCE = "2026-12-18"
+
+
+def check_open_points():
+    """Leitlinien §4.7 (user's request 18.12.2026): every point deferred to a phase is named by
+    its number in that phase's report, so none is overlooked."""
+    path = KNOWLEDGE / "themen" / "qupil2-offene-punkte.md"
+    if not path.exists():
+        fail("offene-punkte", str(path), "missing")
+        return
+    seen = {}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.startswith("- OP-"):
+            continue
+        m = OPEN_POINT.match(line)
+        if not m:
+            fail("offene-punkte", f"{path.name}:{n}", "line does not follow '- OP-NN | Ziel: Phase N | Stand: … | …'")
+            continue
+        if m.group(1) in seen:
+            fail("offene-punkte", f"{path.name}:{n}", f"{m.group(1)} used twice")
+        seen[m.group(1)] = int(m.group(2))
+    reports = sorted((KNOWLEDGE / "pruefberichte").glob("*.md"))
+    for point, phase in sorted(seen.items()):
+        for report in reports:
+            if re.search(rf"-phase-{phase}-", report.name) and point not in report.read_text(encoding="utf-8"):
+                fail("offene-punkte", report.name, f"{point} (target phase {phase}) is not named in this report")
+
+
+def check_reports():
+    """Leitlinien §4.7: a report invites the whole new code in depth and holds the check against
+    the guidelines (reports from 18.12.2026 on)."""
+    for report in sorted((KNOWLEDGE / "pruefberichte").glob("*.md")):
+        if report.name[:10] < REPORT_RULES_SINCE:
+            continue
+        text = report.read_text(encoding="utf-8")
+        if "ganzen neuen Code" not in text:
+            fail("pruefbericht", report.name, "no request to review the whole new code in depth (§4.7)")
+        if "## Abgleich mit den Leitlinien" not in text:
+            fail("pruefbericht", report.name, "no section '## Abgleich mit den Leitlinien' (§4.7)")
 
 
 def main():
@@ -100,6 +147,8 @@ def main():
     args = ap.parse_args()
     check_text_touch()
     check_release_limits()
+    check_open_points()
+    check_reports()
     if args.base:
         warn_core_without_tests(args.base)
     for p in problems:

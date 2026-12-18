@@ -1,0 +1,21 @@
+# Qupil 2 – Start for Claude
+
+Read these before any change; they are binding (German, in this repository):
+
+1. `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` – safety limits S1–S5, how every change is
+   made (§4.6), review reports (§4.7), release limits (§5.3)
+2. `.qupil-wissen/themen/qupil2-roadmap-aufgaben.md` – the current plan
+3. `.qupil-wissen/themen/qupil2-offene-punkte.md` – points deferred to a phase: read all points of the
+   phase before starting it; its report names each by number
+4. `.qupil-wissen/projekt-entscheidungen.md` – the user's decisions; never delete one, contradictions go
+   to the user as scenarios with variants
+
+Hard rules, short:
+- Only invented data in tests, pictures and documents; no tokens, passwords or coupling links anywhere.
+- Data paths test-first: the failing test in its own commit before the code, then a sabotage check.
+- Real data stay on schema 8 until phase 6; nothing changes real notes or real Nextcloud data.
+- Merge to `main` only with the user's approval and after a review round without blockers.
+- Review reports invite the whole new code in depth and hold "## Abgleich mit den Leitlinien".
+- A promise to do something later names what makes sure of it (rule check, test, list), or says there
+  is nothing.
+- Before "done": `python3 -I tools/dev/check-rules.py` and `tools/dev/check-all.sh`.

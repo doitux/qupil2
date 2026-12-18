@@ -135,3 +135,29 @@ aus dem Probierstand).
 Läufe: alle Tests ohne Oberfläche grün; UI-Fälle `practice-lesson-flow`, `practice-tasks`, `practice-private-note`,
 `plan-save`, `note-share` (Handy), `practice-lesson-flow`, `practice-private-note`, `dialogs-*`, `idea-demo`
 (Tablet) grün.
+
+## 9. Offene Punkte dieser Phase (`qupil2-offene-punkte.md`)
+
+Auf Rückfrage des Nutzers (18.12.2026) habe ich die „später“-Punkte aller Berichte gesammelt. Zwei waren
+ausdrücklich für Phase 3 notiert und von mir übersehen:
+
+- **OP-01** (Stundenfenster über die `lesson_entry`-ID statt Karte und Datum): erledigt. Rot `lessonWindowSavesIntoTheLessonItShowed`, dann `savePracticeLesson(…, entryId)`; das Fenster gibt die Stunde zurück, die es geladen hat.
+- **OP-02** (keine neuen Aufgaben für eine beendete Unterrichtszuordnung): erledigt. Rot `endedLessonGetsNoNewTasks`; Speichern und Vorbereiten lehnen eine Stunde nach dem Ende ab, „+ Stunde“ gibt es nur für eine laufende Einzelstunde.
+
+## Abgleich mit den Leitlinien
+
+Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
+
+
+| Regel | Erfüllt durch | Nachweis |
+|---|---|---|
+| §4.6.1 Erst suchen, dann bauen | Liste des Probierstands wiederverwendet (`IdeaLessonTasks`, `IdeaTask`), vorhandenes `Sheet`, `NoteEditor`, `TextFormatting` erweitert statt neu | Commit „Teacher screen (test mode)…“ |
+| §4.6.2 Datenpfade zuerst mit Test, eigener roter Commit | `b278257`, `e64518c`, Hinweis „nicht abgeschlossen“, Bereiche „Nur für mich“, Hausaufgaben-Nachricht, `93c444d` (Review), OP-01/OP-02; Gegenproben in den Commits | §3, §8, §9. Abweichung offen benannt: `practiceCorrectionCandidates`, `setNoteVisibility` (erster Stand) mit Test im selben Commit |
+| §4.6.3 Auswirkung benennen | PR #29 nach Vorlage | PR-Beschreibung |
+| §4.6.4 Regelprüfung grün | `check-rules.py` lokal und CI-Job „Project rules“; seit 18.12. auch offene Punkte und Berichtsform | CI |
+| §4.6.5 Prüfschleife vor „fertig“ | betroffene UI-Fälle Handy und Tablet, Bilder angesehen, CI abgewartet; `tools/dev/check-all.sh` erst am 18.12. vor dem zweiten Review gelaufen (vorher nur seine Teile einzeln): Regeln, Bau, 11 Testprogramme, 12 UI-Fälle je Handy und Tablet grün | §5, §8 |
+| Oberflächentest je neuer Funktion | `practice-lesson-flow`, `practice-private-note`, `dialogs-lesson-window`, `practice-tasks` angepasst | UiTest.cpp |
+| Checkliste S1, S3, S4 | S1: Archiv behält Privates (§8); S3: Abschlüsse nur über `closeLesson`/`correct`/`choose`, Korrektur nach Zusammenlegung abgelehnt; S4: Hausaufgabe, PDF, Teilen, Gruppen, Altnotizen (§8) | Tests in §8 |
+| §4.7 Fünf Fälle, Zeitpunkt, Gegner-Sicht | §4 dieses Berichts; Reparaturen mit Gegenproben (§8) | — |
+| §4.7 Auftrag „ganzer Code“ | §7 | — |
+| §4.7 Offene Punkte genannt | §9 | Regelprüfung |

@@ -234,7 +234,8 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
 4. **Regelprüfung bleibt grün.** `tools/dev/check-rules.py` (CTest `rules`,
    CI-Job „Project rules“) prüft in Sekunden: Textfelder der Lehrer-App haben
    TextTouch; `Schema::Version` bleibt 8 und `SyncFormat::Version` bleibt 2,
-   bis sie ausdrücklich freigegeben werden. Ändert sich `src/core` ohne Test,
+   bis sie ausdrücklich freigegeben werden; offene Punkte stehen im Bericht
+   ihrer Phase, Prüfberichte haben Auftrag „ganzer Code“ und Abgleich (§4.7). Ändert sich `src/core` ohne Test,
    gibt es eine Warnung. Eine Regel ändert sich nur zusammen mit diesem
    Abschnitt. Eine automatische Prüfung aller Symbole auf eine Tippfunktion ist
    am 25.11.2026 abgelehnt und gehört nicht hinein.
@@ -293,15 +294,37 @@ Daten. Inhalt:
 5. eigene Befunde mit Kategorie (Freigabeblocker / Später / Bewusst akzeptiert),
 6. konkrete Prüffragen an den Reviewer.
 
-**Auftrag an den Reviewer: der ganze neue Code, in der Tiefe (Nutzerauftrag
-18.12.2026).** Der Bericht lädt den Reviewer ausdrücklich ein, sich den
-gesamten neuen und geänderten Code der Prüfung anzusehen (vollständiger Diff
-gegen `main`), nicht nur die Stellen, die der Bericht nennt. Die Prüffragen
+**Auftrag an den Reviewer: immer der ganze neue Code, in der Tiefe
+(Nutzerauftrag 18.12.2026, ausdrücklich bekräftigt).** Jeder Prüfauftrag – im
+Bericht und in dem Text, den der Nutzer dem Reviewer gibt – umfasst immer den
+gesamten neuen und geänderten Code der Prüfung (vollständiger Diff gegen
+`main`), nie nur einzelne Stellen. Verdachtsmomente des Agenten werden
+zusätzlich genannt. Vorlage: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md`. Die Prüffragen
 sind zusätzliche Hinweise, wo der ausführende Agent selbst etwas vermutet; sie
 begrenzen den Umfang nicht. Wert hat das Review gerade dort, wo der Agent
 nichts vermutet hat. Der Bericht nennt dazu den Umfang (Commits, Dateien) und
 bittet den Reviewer, am Ende anzugeben, was er tatsächlich gelesen hat und was
 nicht.
+
+**Offene Punkte gehen nicht verloren (Nutzerauftrag 18.12.2026).** Jeder als
+„später“ eingestufte Punkt kommt mit Nummer, Herkunft und Zielphase in
+`.qupil-wissen/themen/qupil2-offene-punkte.md`. Vor dem Start einer Phase liest
+der Agent alle Punkte dieser Phase und nimmt sie in seine Aufgabenliste auf; der
+Prüfbericht der Phase nennt jeden mit Nummer und Stand. Verschieben entscheidet
+der Nutzer.
+
+**Abgleich mit den Leitlinien (Nutzerauftrag 18.12.2026).** Jeder Prüfbericht
+hat einen Abschnitt „## Abgleich mit den Leitlinien“: jede Regel aus §4.6 und
+§4.7, wie sie erfüllt wurde, mit Commit oder Test, und wo nicht. So kann der
+Reviewer nachprüfen, statt zu glauben.
+
+**Zusagen nur mit Absicherung (Nutzerauftrag 18.12.2026).** Sagt der Agent zu,
+etwas künftig zu tun, nennt er, was das sicherstellt (Regelprüfung, Test, Liste,
+Leitlinie). Gibt es keine Absicherung, sagt er das.
+
+Die Regelprüfung schlägt fehl, wenn ein offener Punkt im Bericht seiner Phase
+fehlt oder einem Bericht (ab 18.12.2026) der Auftrag „ganzer Code“ oder der
+Abgleich fehlt.
 
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.
