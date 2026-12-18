@@ -1,0 +1,88 @@
+# Prüfbericht: Phase 3 – Lehrer-Oberfläche, Einzelunterricht (Testmodus)
+
+Stand: 18.12.2026, Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
+`Schema::Version` bleibt 8, echte Daten werden nicht berührt. Gebaut nach den abgenommenen Bildern
+(Bild 1–9, Tastatur B, Bild 5 neu, Varianten A „erledigte Punkte“ und B „Füllstand-Balken“); die Entscheidungen
+stehen in `.qupil-wissen/projekt-entscheidungen.md` (17./18.12.2026).
+
+## 1. Ergebnis
+
+Der ganze Lehrerablauf für Einzelunterricht lässt sich im Testmodus ausprobieren: Aufgabenkarte, „+ Stunde“ mit
+„Speichern“ und „Stunde abschließen“, „Vorbereiten“, Pausieren „bis etwa“, Wiederaufnehmen, Abschließen einer
+Aufgabe, Unterrichtsverlauf mit Rückmeldungsbalken, Korrektur der neuesten Stunde, Konfliktauswahl,
+„Aufgaben verwenden“, „Nur für mich“ für ganze Notizen und markierte Stellen. Alle Tests ohne Oberfläche und die
+betroffenen UI-Fälle laufen lokal (Qt 6.4) grün; CI läuft auf PR #29. Noch offen: die Prüfrunde mit einem
+externen Reviewer (Leitlinien §4.7, Punkt 5).
+
+## 2. Was gebaut wurde
+
+| Teil | Wo | Kurz |
+|---|---|---|
+| Verlauf je Stunde | `Practice::history`, `linesOf`, `closingLines` | Jede Stunde gegen den Stand, auf dem ihr Abschluss aufbaut: neu (+), erledigt (✓, auch einzelne Punkte), pausiert (mit „bis etwa“), wieder aufgenommen, läuft weiter mit unveränderten Punkten; korrigierte Fassung mit Original; ruhende Aufgabenführung; Rückmeldung der Runde. Öffentliches aus dem Gegebenen, Privates aus dem internen Stand. Folgt den gültigen Abschlüssen; eine Zusammenlegung bringt den Verlauf der anderen Karte mit. |
+| Rückmeldestufe „gar nicht“ | `Practice::Practised` | 0 nichts gewählt, 1–3 wie bisher, 4 „gar nicht“; `recordFeedback` weist Werte außerhalb der Skalen ab. Anzeige als Füllstand-Balken (`FeedbackBars`). |
+| Funktionen der Seite | `DataServicePractice.cpp` | Karteninfo (an, Aufgabenführung, gekoppelt, „Übephase seit“, Konflikt, Pause vorbei, gespeichert aber nicht abgeschlossen), Verlauf mit Notiz, Zustandswechsel, Stunde eines Tages, Speichern des Stundenfensters (ein Batch, Abschluss danach), Vorbereitung (dran + Planung), Korrekturkandidaten, Korrektur, Konfliktfassungen, Auswahl, Sichtbarkeit einer Notiz. Jede Funktion prüft, dass Aufgaben, Punkte, Notizen und Planungen dem Schüler des Unterrichts gehören. |
+| Aufgabenkarte | `PracticeTasksCard.qml`, `IdeaTask.qml` | Offene Punkte, erledigte als eine graue Zeile (Variante A), neueste Rückmeldung als Balken (Variante B), Menü je Aufgabe, Pause-vorbei-Hinweis, Chips Geplant/Pausiert/Geschafft, Konflikthinweis (nur hier), Hinweis „gespeichert, noch nicht abgeschlossen“. |
+| Verlauf | `PracticeHistoryCard.qml` | Neueste Stunde offen, ältere zugeklappt (eine Zeile je Art und die Rückmeldung), Notiz der Stunde, „Korrigieren“ nur bei der neuesten, „Fassung vor der Korrektur ansehen“, „N ältere Stunden“. |
+| „+ Stunde“ / „Vorbereiten“ | `NoteEditor.qml`, `IdeaLessonTasks.qml`, `PracticeAdapter.qml` | Das Notizfenster mit den Aufgaben der Stunde darüber. Die Liste ist die des Probierstands, aus `IdeaLessonSheet` herausgelöst und dort weiter benutzt (nichts doppelt gebaut). Ohne Aufgabenführung bleibt das bisherige Notizfenster (3A). |
+| Tastatur B | `Sheet.qml` | Zweite, veröffentlichende Aktion: am Handy unten nebeneinander, am Tablet groß unten, beim Tippen klein rechts in der Leiste über der Tastatur; nie scrollend. Teil des Tastaturtests aller Eingabefenster (`dialogs-lesson-window`). |
+| „Nur für mich“ | `NoteFormat`, `TextFormatting`, `NoteEditor.qml` | Ganze Notiz (`note.visibility`) und markierte Stellen (`%%…%%`, Schloss-Knopf). Nicht in der Hausaufgaben-Nachricht (`publicText`), nicht in der Schüler-PDF (`withoutPrivate`); eine Notiz „nur für mich“ hat keine Teilen-Aktion. |
+
+## 3. Arbeitsweise: Test zuerst
+
+Rote Commits vor dem Code: `b278257` (Verlauf, Stufe „gar nicht“: 8 von 13 rot), `e64518c` (Funktionen der Seite:
+7 von 24 rot), Hinweis auf nicht abgeschlossene Stunde, Bereiche „Nur für mich“ (`privateRanges` rot),
+Hausaufgaben-Nachricht. Gegenproben (Sabotage) stehen in den Commits: Ruhe-Markierung weglassen, Gegebenes
+aus dem internen Stand lesen, gespeicherten statt aktuellen Titel nehmen, Punkt- oder Notizprüfung weglassen –
+jeweils wird ein Fall rot.
+
+Ehrlich vermerkt: `practiceCorrectionCandidates` (nur lesend) und `setNoteVisibility` habe ich mit ihrem Test im
+selben Commit geschrieben, nicht rot zuerst. Bei `setNoteVisibility` fängt die Gegenprobe „Schema-Prüfung
+weglassen“ nichts, weil der Store das unbekannte Feld auf Schema 8 ohnehin ablehnt (doppelter Schutz).
+
+## 4. Eigene Prüfung nach Leitlinien §4.7
+
+Fünf Fälle für die schreibenden Wege (Speichern des Stundenfensters, Vorbereitung, Zustandswechsel, Korrektur,
+Sichtbarkeit):
+
+1. **Andere Daten im selben Lauf:** fremde Aufgabe, fremder Punkt in eigener Aufgabe, fremde Notiz, fremde
+   Planung, falscher Schüler → abgewiesen, nichts halb gespeichert (Batch zurückgerollt). Getestet.
+2. **Anderer Server/anderes Konto:** nicht betroffen (keine Cloud-Wege geändert).
+3. **Mehrere Einträge:** zwei Stunden am selben Tag – das Fenster nimmt immer dieselbe (die erste nach id);
+   I-15 (zwei bleiben zwei) gilt weiter. Gruppen: Phase 7.
+4. **Abbruch mittendrin:** Fehler im Batch → nichts gespeichert. Scheitert nach dem Speichern der Abschluss,
+   bleibt das Gespeicherte (wie „Speichern“) und es kommt eine Meldung.
+5. **Jeder Zustand:** abgesagte Stunde wird nicht benutzt; erneutes Abschließen erzeugt nichts (I-09);
+   pausierte Aufgabe mit „läuft“ im Fenster wird wieder aufgenommen; geplante Aufgaben bleiben unberührt;
+   ruhende Aufgabenführung; offener Konflikt (Verlauf endet beim letzten unstrittigen Stand).
+
+**Zeitpunkt (vorher/während/nachher):** Speichern vor einer Stunde (Vorbereitung), am Tag (Fenster), danach
+(Hinweis „gespeichert, noch nicht abgeschlossen“, Korrektur nur der neuesten Stunde).
+
+**Gegner-Sicht für „Nur für mich“:** Wege, auf denen Notiztext das Gerät verlässt: Hausaufgaben-Nachricht
+(abgedeckt, getestet), Schüler-PDF (abgedeckt, Einheitstest für `withoutPrivate`, die PDF selbst ohne eigenen
+Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Geräten (siehe §6, offen).
+
+## 5. Läufe
+
+- Lokal Qt 6.4: alle Tests ohne Oberfläche grün (`tst_practice` 62, `tst_practice_history` 27, `tst_notes` 33 …).
+- UI-Fälle Handy und Tablet: `practice-tasks`, `practice-lesson-flow`, `practice-private-note`,
+  `dialogs-lesson-window`, `dialogs-lesson`, `dialogs-note`, `idea-demo`, `idea-point-wrap`, `idea-fold-arrow`.
+- Vollständiger UI-Lauf und CI (Qt 6.8, alle Plattformen): siehe PR #29.
+
+## 6. Offen und bewusst später
+
+- **„Nur für mich“ auf älteren Geräten:** Ältere Builds kennen weder `note.visibility` noch `%%…%%`; sie würden
+  solche Notizen normal zeigen und teilen. Heute nur im Testmodus. Vor der Freigabe (Phase 6) braucht es eine
+  Regel – Frage an den Nutzer folgt als Situation mit Varianten.
+- Gruppenunterricht (Phase 7): das Fenster legt Einzelaufgaben an.
+- Interne PDF-Fassung mit Privatem (Phase 5).
+- Ein Abschluss einer Aufgabe, die nie gegeben wurde und in ihrer ersten Stunde „geschafft“ ist, steht nicht
+  im Verlauf (sie war nie öffentlich). Bewusst so; falls gewünscht, als eigene Zeile nachrüstbar.
+- Schriftgröße/Abstände der Karten am echten iPad ansehen.
+
+## 7. Fragen an den Reviewer
+
+1. Ist der Verlauf (Vergleich jeder Stunde mit dem Abschluss, auf dem sie aufbaut; Joined bringt `resolves`
+   mit) in allen Kettenzuständen richtig, besonders nach Auswahl und Zusammenlegung?
+2. Ist `savePracticeLesson` (Batch, Abschluss danach) gegen halbe Zustände sicher genug?
+3. Gibt es einen weiteren Weg, auf dem Text „Nur für mich“ das Gerät verlassen kann?

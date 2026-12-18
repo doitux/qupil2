@@ -289,6 +289,8 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Im Testmodus lässt sich der ganze Lehrerablauf am iPad ausprobieren, auch für die Kollegen über den Testmodus-Build. Erstes Ausliefern nach rund 1,5 Wochen ab Start.
 
+**Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29, Entwurf), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. Offen: Prüfrunde mit externem Reviewer; Regel für „Nur für mich“ auf älteren Geräten vor Phase 6.
+
 ### Phase 4 – Schüler-App „Das läuft“ und Rückmeldung (3–4 Tage)
 - `heft2.qupil`: je Karte die laufenden Aufgaben mit öffentlichen Punkten, Runde und „Geübt/Klappt“; pausierte und abgeschlossene Aufgaben nachrangig (D-15)
 - Abbild `heft.qupil` für alte Schüler-Apps
