@@ -67,9 +67,14 @@ Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Gerä
 - Lokal Qt 6.4: alle Tests ohne Oberfläche grün (`tst_practice` 62, `tst_practice_history` 27, `tst_notes` 33 …).
 - UI-Fälle Handy und Tablet: `practice-tasks`, `practice-lesson-flow`, `practice-private-note`,
   `dialogs-lesson-window`, `dialogs-lesson`, `dialogs-note`, `idea-demo`, `idea-point-wrap`, `idea-fold-arrow`.
-- Vollständiger UI-Lauf und CI (Qt 6.8, alle Plattformen): siehe PR #29.
+- CI auf `c2bb15a` (Qt 6.8): Linux (mit allen UI-Fällen), Windows, Sanitizer, Projektregeln, Mobile, Übersetzungen grün; macOS bekam keinen Runner (abgebrochen ohne Schritt) und läuft mit dem nächsten Stand erneut.
+- Ein voller lokaler UI-Lauf mit Qt 6.4 brach nach 8 Fällen mit dem bekannten Zufallsabsturz (139) ab; stattdessen die betroffenen Fälle einzeln, Handy und Tablet, alle grün.
 
 ## 6. Offen und bewusst später
+
+- „+ Stunde“ an einem Tag, dessen Stunde schon abgeschlossen ist: kein zweiter Abschluss (I-09), ein Satz sagt,
+  dass Änderungen ab der nächsten Stunde gelten und Fehlendes im Verlauf korrigiert wird.
+- Noch nicht veröffentlichte Punkte tragen auf der Karte „neu“ (Bild 1).
 
 - **„Nur für mich“ auf älteren Geräten:** Ältere Builds kennen weder `note.visibility` noch `%%…%%`; sie würden
   solche Notizen normal zeigen und teilen. Heute nur im Testmodus. Vor der Freigabe (Phase 6) braucht es eine
