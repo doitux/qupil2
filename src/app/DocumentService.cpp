@@ -724,6 +724,9 @@ QString DocumentService::archiveEvent(const QString &eventId)
 
 QString DocumentService::studentArchiveHtml(const QString &studentId) const
 {
+    // Notes "Nur für mich" (whole, or with marked ranges): kept complete in the internal part,
+    // which the student's PDF leaves out (D-34/D-35; review phase 3: S1)
+    QList<QStringList> privateNotes;
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     const QString forename = s.value(u"forename"_s).toString();
     const QString surname = s.value(u"surname"_s).toString();
@@ -830,9 +833,13 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
             for (const QVariant &n : m_data->rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id = ? "
                                                   u"ORDER BY date"_s, { membership })) {
                 const QVariantMap note = n.toMap();
-                // The student's PDF: nothing "Nur für mich" (D-34/D-35; a note marked so as a
-                // whole, and marked ranges); the internal version follows in phase 5
-                if (note.value(u"visibility"_s).toInt() == 1)
+                const QString content = note.value(u"content"_s).toString();
+                const bool whole = note.value(u"visibility"_s).toInt() == 1;
+                if (whole || NoteFormat::hasPrivate(content))
+                    privateNotes << QStringList { esc(m_data->formatDate(note.value(u"date"_s).toString())),
+                                                  esc(titles.at(i)), m_data->noteHtml(content) };
+                // The standard part: nothing "Nur für mich"
+                if (whole)
                     continue;
                 notes << QStringList { esc(m_data->formatDate(note.value(u"date"_s).toString())),
                                        m_data->noteHtml(NoteFormat::withoutPrivate(note.value(u"content"_s).toString())) };
@@ -917,6 +924,9 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
 
     // Internal part: kept in the archive, left out of the PDF (D-34, E8 of 16.12.2026)
     QString internal;
+    if (!privateNotes.isEmpty())
+        internal += u"<h3>"_s + esc(qtTrId("archive.doc.private_notes")) + u"</h3>"_s
+                    + table({ qtTrId("common.date"), qtTrId("common.lesson"), qtTrId("common.note") }, privateNotes, false);
     QList<QStringList> plans;
     for (const QVariant &v : m_data->rows(u"SELECT p.date, p.content FROM plan p JOIN membership m ON m.id = p.membership_id "
                                           u"WHERE p.deleted = 0 AND m.student_id = ? ORDER BY p.date"_s, { studentId })) {

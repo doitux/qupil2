@@ -278,6 +278,8 @@ bool AppController::openDatabase(QString *error)
     if (!backup.isEmpty() && QFileInfo::exists(backup))
         rotate(u"before-update-"_s, kKeepSafetyBackups);
     if (opened) {
+        // "Nur für mich" in notes: only the test-mode database until the release (decision A)
+        NoteFormat::setPrivateRanges(m_testMode);
         // Changes for data this device did not know before the update (e.g. lesson plans)
         m_store->catchUp();
         // What came from a newer Qupil and is not shown here (counted again after an update)

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "TextFormatting.h"
 
+#include "NoteFormat.h"
+
 #include <QFont>
 #include <QTextCharFormat>
 #include <QTextCursor>
@@ -40,7 +42,7 @@ bool formatHas(const QTextCharFormat &f, Attribute attribute)
     case Attribute::Colored:
         return f.hasProperty(QTextFormat::ForegroundBrush);
     case Attribute::Private:
-        return f.hasProperty(QTextFormat::BackgroundBrush) && f.background().color() == privateTint();
+        return NoteFormat::privateRanges() && f.hasProperty(QTextFormat::BackgroundBrush) && f.background().color() == privateTint();
     }
     return false;
 }

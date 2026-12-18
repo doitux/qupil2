@@ -226,10 +226,16 @@ QVariantList DataService::practiceLessons(const QString &membershipId) const
 
 bool DataService::setNoteVisibility(const QString &membershipId, const QString &id, bool onlyForMe)
 {
-    Q_UNUSED(membershipId)   // not yet checked (test first)
     const QVariantMap note = m_store->get(u"note"_s, id);
     if (!m_practice->available() || note.isEmpty() || note.value(u"deleted"_s).toInt() != 0)
         return false;   // schema 8 has no such field
+    // Only a note of the lesson's student, and not in group lessons yet (phase 7: the copies of
+    // a note for all must never differ)
+    const QVariantMap owner = m_store->get(u"membership"_s, note.value(u"membership_id"_s).toString());
+    const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    if (student.isEmpty() || owner.value(u"student_id"_s).toString() != student
+        || m_store->get(u"lesson"_s, owner.value(u"lesson_id"_s).toString()).value(u"kind"_s).toInt() != 1)
+        return false;
     if (note.value(u"visibility"_s).toInt() == (onlyForMe ? 1 : 0))
         return true;
     return m_store->update(u"note"_s, id, { { u"visibility"_s, onlyForMe ? 1 : 0 } });
@@ -315,7 +321,7 @@ QVariantList DataService::practiceHistory(const QString &membershipId) const
                                               { u"content"_s, note.value(u"content"_s).toString() },
                                               { u"private"_s, note.value(u"visibility"_s).toInt() == 1 } });
         // Only the newest lesson can be corrected (decision 17.12.2026)
-        e.insert(u"correctable"_s, out.isEmpty() && !e.value(u"resting"_s).toBool());
+        e.insert(u"correctable"_s, out.isEmpty() && !e.value(u"resting"_s).toBool() && m_practice->canCorrect(student, card));
         out << e;
     }
     return out;
@@ -369,19 +375,17 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
     // The note must be one of this student's notes
     if (!noteId.isEmpty()) {
         const QVariantMap note = m_store->get(u"note"_s, noteId);
-        if (note.isEmpty()
+        if (note.isEmpty() || note.value(u"deleted"_s).toInt() != 0
             || m_store->get(u"membership"_s, note.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString() != studentId)
             return {};
     }
+    // The card too in the batch: a refused save leaves nothing behind
+    m_store->beginBatch();
     const QString card = m_practice->ensureCard(membershipId);
-    if (card.isEmpty())
-        return {};
+    bool ok = !card.isEmpty();
     QSet<QString> ours;
     for (const QVariant &v : m_practice->tasks(card, studentId))
         ours.insert(v.toMap().value(u"id"_s).toString());
-
-    m_store->beginBatch();
-    bool ok = true;
     for (const QVariant &tv : draft.value(u"tasks"_s).toList()) {
         if (!ok)
             break;

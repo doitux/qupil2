@@ -937,6 +937,9 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
         return {};
     const Chain before = chain(studentId, card);
     const QVariantMap previous = before.continueFrom;
+    // A join or a takeover is no lesson: nothing to correct until the next lesson
+    if (previous.value(u"entry_id"_s).toString().isEmpty())
+        return {};
     if (previous.isEmpty())
         return {};
     const QVariantMap previousState = fromJson(previous.value(u"public_state"_s).toString()).toMap();
@@ -1446,4 +1449,10 @@ QVariantList Practice::closingLines(const QString &closingId) const
         return {};
     const QVariantMap base = m_data->m_store->get(u"lesson_close"_s, row.value(u"predecessor"_s).toString());
     return linesOf(row, isLive(base) ? base : QVariantMap());
+}
+
+bool Practice::canCorrect(const QString &studentId, const QString &cardId) const
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    return !card.isEmpty() && !chain(studentId, card).continueFrom.value(u"entry_id"_s).toString().isEmpty();
 }

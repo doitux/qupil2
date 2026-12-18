@@ -2871,6 +2871,8 @@ E("practice.lesson.already_closed",
   de="Diese Stunde ist schon abgeschlossen. Was du jetzt änderst, gilt ab der nächsten Stunde; fehlt etwas, korrigiere sie im Verlauf.",
   fr="Ce cours est déjà terminé. Ce que vous changez maintenant compte à partir du prochain cours ; s’il manque quelque chose, corrigez-le dans l’historique.",
   es="Esta clase ya está finalizada. Lo que cambies ahora cuenta desde la próxima clase; si falta algo, corrígela en el historial.")
+E("archive.doc.private_notes", en="Notes only for me", de="Notizen nur für mich", fr="Notes pour moi seul",
+  es="Notas solo para mí")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",

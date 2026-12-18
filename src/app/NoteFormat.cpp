@@ -47,10 +47,14 @@ struct Run
 };
 using Line = QList<Run>;
 
-//! The tint of a range "Nur für mich" (rgba 128,128,128 at 0.22): grey, readable light and dark
+//! %%…%% means "Nur für mich" (test mode only until the release; real notes never had it)
+bool g_privateRanges = false;
+
+//! The tint of a range "Nur für mich" (rgba 128,128,128 at 0.22): grey, readable light and dark;
+//! only exactly this one (another grey background is no mark)
 bool isPrivateTint(const QColor &c)
 {
-    return c.isValid() && c.red() == 128 && c.green() == 128 && c.blue() == 128 && c.alpha() >= 40 && c.alpha() <= 72;
+    return c.isValid() && c.red() == 128 && c.green() == 128 && c.blue() == 128 && c.alpha() == 56;
 }
 
 //! A colour someone chose on purpose: not black, white or grey
@@ -63,7 +67,7 @@ int stylesOf(const QTextCharFormat &format)
 {
     int styles = 0;
     // "Nur für mich": the grey tint of the editor (not colourful, so never read as marked)
-    if (format.hasProperty(QTextFormat::BackgroundBrush) && isPrivateTint(format.background().color()))
+    if (g_privateRanges && format.hasProperty(QTextFormat::BackgroundBrush) && isPrivateTint(format.background().color()))
         styles |= Private;
     if (format.fontWeight() >= QFont::DemiBold)
         styles |= Bold;
@@ -129,7 +133,7 @@ QString writeLine(const Line &line, bool first)
                                      : QChar();
         bool escape = a.c == u'\\' || a.c == u'*';
         // "+", "=" and "%" only next to another one ("x+y" stays as it is, "C++" becomes "C\+\+")
-        if ((a.c == u'+' || a.c == u'=' || a.c == u'%') && (next == a.c || previous == a.c))
+        if ((a.c == u'+' || a.c == u'=' || (a.c == u'%' && g_privateRanges)) && (next == a.c || previous == a.c))
             escape = true;
         if (first && out.isEmpty() && a.c == u'<')
             escape = true;   // a note never starts with "<": that is HTML
@@ -159,7 +163,7 @@ QList<Line> parse(const QString &note)
             if (c == u'\\' && !next.isNull()) {
                 buffer += next;
                 ++i;
-            } else if ((c == u'*' || c == u'+' || c == u'=' || c == u'%') && next == c) {
+            } else if ((c == u'*' || c == u'+' || c == u'=' || (c == u'%' && g_privateRanges)) && next == c) {
                 flush();
                 styles ^= c == u'*' ? Bold : c == u'+' ? Underline : c == u'%' ? Private : Mark;
                 ++i;
@@ -434,8 +438,15 @@ QString publicText(const QString &note)
     return out.join(u'\n');
 }
 
-void setPrivateRanges(bool) {}   // not yet written (test first)
-bool privateRanges() { return true; }
+void setPrivateRanges(bool on)
+{
+    g_privateRanges = on;
+}
+
+bool privateRanges()
+{
+    return g_privateRanges;
+}
 
 QString withoutPrivate(const QString &note)
 {

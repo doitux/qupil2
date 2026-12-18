@@ -5075,6 +5075,10 @@ Auteur : %2</translation>
         <source>This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.</source>
         <translation>Ce cours est déjà terminé. Ce que vous changez maintenant compte à partir du prochain cours ; s’il manque quelque chose, corrigez-le dans l’historique.</translation>
     </message>
+    <message id="archive.doc.private_notes">
+        <source>Notes only for me</source>
+        <translation>Notes pour moi seul</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Cours terminé aujourd’hui</translation>

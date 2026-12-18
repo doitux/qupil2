@@ -176,6 +176,9 @@ public:
         the closings that count (a version not chosen is not in it).
     */
     QVariantList history(const QString &studentId, const QString &cardId) const;
+    //! The newest lesson can be corrected: the closing that counts belongs to a lesson (not a
+    //! join or a takeover, after which a correction would attach to nothing)
+    bool canCorrect(const QString &studentId, const QString &cardId) const;
     //! What one closing did against its predecessor (the lines of a version to choose from)
     QVariantList closingLines(const QString &closingId) const;
 

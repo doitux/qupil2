@@ -621,10 +621,15 @@ private slots:
 
     void privateTextNeverLeavesWithTheHomework()
     {
-        // The homework message (sent from the device) leaves out what is "Nur für mich" (D-35)
+        // The homework message (sent from the device) leaves out what is "Nur für mich" (D-35;
+        // the mark-up is read in test mode only)
+        NoteFormat::setPrivateRanges(true);
         const QString text = m_data->homeworkText(u"Tonleiter G-Dur. %%Mutter wirkt überlastet.%% Etüde Nr. 3"_s, u"2026-12-15"_s);
+        NoteFormat::setPrivateRanges(false);
         QVERIFY(text.contains(u"Tonleiter G-Dur. Etüde Nr. 3"_s));
         QVERIFY(!text.contains(u"Mutter"_s));
+        // Real notes: an old "%%" is text
+        QVERIFY(m_data->homeworkText(u"Rabatt 20%% heute"_s, u"2026-12-15"_s).contains(u"Rabatt 20%% heute"_s));
     }
 
     void wholeNoteOnlyForMe()
@@ -720,7 +725,7 @@ private slots:
         const QString remaining = m_practice->cardOf(memberNew);
         QVERIFY(!m_data->practiceHistory(memberNew).value(0).toMap().value(u"correctable"_s).toBool());
         const int closings = m_practice->closings(lena, remaining).size();
-        m_practice->addPoint(t, u"vergessen"_s);
+        QVERIFY(m_practice->setTaskTitle(t, u"Tonleiter D-Dur"_s));   // a typo put right: would be a correction
         QVERIFY(m_practice->correct(lena, remaining, at(u"2026-11-06"_s), {}).isEmpty());
         QCOMPARE(m_practice->closings(lena, remaining).size(), closings);
         // After the next lesson it can be corrected again
