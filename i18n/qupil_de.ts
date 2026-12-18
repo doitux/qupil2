@@ -5084,6 +5084,22 @@ Autor: %2</translation>
         <source>The preparation could not be saved completely.</source>
         <translation>Die Vorbereitung konnte nicht vollständig gespeichert werden.</translation>
     </message>
+    <message id="practice.task.save_failed">
+        <source>The task could not be saved.</source>
+        <translation>Die Aufgabe konnte nicht gespeichert werden.</translation>
+    </message>
+    <message id="practice.lesson.date_first">
+        <source>Choose the day first, then make the entries: save or cancel to change the day.</source>
+        <translation>Erst den Tag wählen, dann eintragen: zum Wechseln speichern oder abbrechen.</translation>
+    </message>
+    <message id="practice.lesson.date_after_end">
+        <source>The lesson has ended by then: there is no lesson on that day.</source>
+        <translation>Der Unterricht ist an diesem Tag schon beendet: dafür gibt es keine Stunde.</translation>
+    </message>
+    <message id="note.from_plan.failed">
+        <source>The note could not be made from the plan (it may have changed on another device).</source>
+        <translation>Aus der Planung ließ sich keine Notiz machen (vielleicht wurde sie auf einem anderen Gerät geändert).</translation>
+    </message>
     <message id="practice.reopen">
         <source>Not finished after all</source>
         <extracomment>takes back a task marked finished by mistake</extracomment>

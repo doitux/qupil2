@@ -264,8 +264,8 @@ Card {
             font.family: Theme.fontFamily
             font.pixelSize: 13
         }
+        // Also for an ended lesson: a lesson before the end may still be closed (decision A)
         IdeaLink {
-            visible: !card.readOnly
             text: qsTrId("practice.lesson.complete.short")
             Accessible.name: qsTrId("practice.unclosed.close")
             onClicked: card.closeRequested()

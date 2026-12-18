@@ -219,7 +219,11 @@ Sheet {
     onAccepted: {
         const [done, left] = parts()
         if (fromNoteId) {
-            if (Data.savePlan(membershipId, "", nextDate, done, forAll))
+            // From a note "Nur für mich": the plan keeps it so (its ranges come along as they are);
+            // otherwise the note made from the plan later would be public (S4, own review round 3)
+            const source = fromTasks ? ({}) : (Data.get("note", fromNoteId) || {})
+            const planned = source.visibility === 1 ? Data.markedPrivate(done) : done
+            if (Data.savePlan(membershipId, "", nextDate, planned, forAll))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
         } else if (coupled) {
             Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3])

@@ -121,7 +121,9 @@ Sheet {
         // Marked private: into the note of the lesson
         if (privatePart.trim() !== "") {
             const note = Data.notes(membershipId).find(n => n.date === date)
-            const content = (note ? (note.content || "").trim() + "\n\n" : "") + privatePart.trim()
+            // In test mode the block becomes a range "Nur für mich" (S4, review round 3); real notes
+            // know no ranges and keep the old way
+            const content = (note ? (note.content || "").trim() + "\n\n" : "") + Data.markedPrivate(privatePart.trim())
             privateText.text = Data.noteHtml(content, Theme.noteMark)
             privateOpen = true
         }

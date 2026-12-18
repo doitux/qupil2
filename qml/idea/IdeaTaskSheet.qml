@@ -30,6 +30,8 @@ Sheet {
 
     canAccept: !sheet.requireTitle || sheet.taskTitle.trim() !== ""
 
+    property string baseTitle
+    property var basePointIds: []
     function start(id) {
         if (visible)
             return
@@ -44,16 +46,21 @@ Sheet {
         sure = false
         resetDrag()
         pointsM.clear()
+        // What the sheet loaded: saving keeps what another device changed meanwhile (round 3)
+        baseTitle = taskTitle
+        basePointIds = t ? t.points.map(p => p.id) : []
         if (t)
             for (const p of t.points)
-                pointsM.append({ pid: p.id, text: p.text, done: p.done, priv: p.priv })
+                pointsM.append({ pid: p.id, text: p.text, done: p.done, priv: p.priv,
+                                 baseText: p.text, baseDone: p.done, basePriv: p.priv, loaded: true })
         open()
     }
     function addPoint() {
         const text = pending.trim()
         if (text === "")
             return
-        pointsM.append({ pid: "", text: text, done: false, priv: pendingPriv })
+        pointsM.append({ pid: "", text: text, done: false, priv: pendingPriv, baseText: "", baseDone: false, basePriv: false,
+                         loaded: false })
         pending = ""
     }
     function draft() {
@@ -61,9 +68,12 @@ Sheet {
         const points = []
         for (let i = 0; i < pointsM.count; ++i) {
             const p = pointsM.get(i)
-            points.push({ id: p.pid, text: p.text, done: p.done, priv: p.priv })
+            points.push(p.loaded ? { id: p.pid, text: p.text, done: p.done, priv: p.priv,
+                                     baseText: p.baseText, baseDone: p.baseDone, basePriv: p.basePriv }
+                                 : { id: p.pid, text: p.text, done: p.done, priv: p.priv })
         }
-        return { id: taskId, title: taskTitle, state: phase, until: until, points: points }
+        return { id: taskId, title: taskTitle, state: phase, until: until, points: points,
+                 base: { title: baseTitle, pointIds: basePointIds } }
     }
 
     // ---------------------------------------------------------------- drag to reorder

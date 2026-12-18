@@ -29,7 +29,9 @@ ColumnLayout {
     property bool prepareLocks: true
     //! Preparing may pause and resume (the trial); the real window: no state changes (D-27)
     property bool prepareStates: true
-    readonly property bool statesLocked: prepare && !prepareStates
+    readonly property bool statesLocked: (prepare && !prepareStates) || ticksOnly
+    //! An ended lesson (decision 18.12.2026, A): ticks and "geschafft" only, nothing new
+    property bool ticksOnly: false
     property string newTitle
     property string newExtra
     //! Counts up when tasks come, go or change their group
@@ -67,14 +69,17 @@ ColumnLayout {
             if (t.state === "done")
                 continue
             const due = dueIds.indexOf(t.id) >= 0
+            // base…: what the window loaded, so that saving sends only its own changes (round 3)
             tasksM.append({ tid: t.id, title: t.title, phase: t.state, ticked: false, due: due, until: t.until,
+                            baseTitle: t.title, basePhase: t.state, baseUntil: t.until,
                             open: !asPrepare && due && t.points.some(p => p.priv && !p.done),
                             status: demo.status(s, t),
                             fbText: s.coupled && t.feedback ? qsTrId("idea.fb.of").arg(first).arg(demo.feedbackText(t.feedback)) : "",
                             isNew: false, pending: "", pendingPriv: asPrepare && prepareLocks,
                             oldDone: t.points.filter(p => p.done).length })
             for (const p of t.points)
-                pointsM.append({ pid: p.id, tid: t.id, text: p.text, done: p.done, priv: p.priv, isNew: false, hidden: p.done })
+                pointsM.append({ pid: p.id, tid: t.id, text: p.text, done: p.done, priv: p.priv, isNew: false, hidden: p.done,
+                                 baseText: p.text, baseDone: p.done, basePriv: p.priv })
         }
         for (const e of s.extra)
             extraM.append({ text: e, done: false })
@@ -90,7 +95,8 @@ ColumnLayout {
         const text = t.pending.trim()
         if (text === "")
             return
-        pointsM.append({ pid: demo.newId(), tid: t.tid, text: text, done: false, priv: t.pendingPriv, isNew: true, hidden: false })
+        pointsM.append({ pid: demo.newId(), tid: t.tid, text: text, done: false, priv: t.pendingPriv, isNew: true, hidden: false,
+                         baseText: "", baseDone: false, basePriv: false })
         tasksM.setProperty(index, "pending", "")
     }
     function addTask() {
@@ -98,6 +104,7 @@ ColumnLayout {
         if (title === "")
             return
         tasksM.append({ tid: demo.newId(), title: title, phase: "run", ticked: false, due: false, until: "", open: true,
+                        baseTitle: title, basePhase: "run", baseUntil: "",
                         status: "", fbText: "", isNew: true, pending: "", pendingPriv: false, oldDone: 0 })
         newTitle = ""
         rev++
@@ -124,6 +131,20 @@ ColumnLayout {
                 tasksM.setProperty(i, "ticked", to)
         rev++
     }
+    //! What the list shows now, without changing anything (draft() takes in what is still typed):
+    //! the window compares it with the loaded state to know whether something changed
+    function snapshot() {
+        const out = [newTitle, newExtra]
+        for (let i = 0; i < tasksM.count; ++i) {
+            const t = tasksM.get(i)
+            out.push([t.tid, t.title, t.phase, t.until, t.ticked, t.due, t.pending].join("|"))
+        }
+        for (let k = 0; k < pointsM.count; ++k) {
+            const p = pointsM.get(k)
+            out.push([p.pid, p.text, p.done, p.priv].join("|"))
+        }
+        return out.join("\n")
+    }
     //! What the list holds, for IdeaModel or the real lesson. What is still in a line to type counts too
     function draft() {
         for (let i = 0; i < tasksM.count; ++i)
@@ -137,10 +158,11 @@ ColumnLayout {
             for (let k = 0; k < pointsM.count; ++k) {
                 const p = pointsM.get(k)
                 if (p.tid === t.tid)
-                    points.push({ id: p.pid, text: p.text, done: p.done, priv: p.priv, isNew: p.isNew })
+                    points.push({ id: p.pid, text: p.text, done: p.done, priv: p.priv, isNew: p.isNew,
+                                  baseText: p.baseText, baseDone: p.baseDone, basePriv: p.basePriv })
             }
             tasks.push({ id: t.tid, title: t.title, ticked: t.ticked, state: t.phase, until: t.until, isNew: t.isNew,
-                         due: t.due, points: points })
+                         due: t.due, points: points, baseTitle: t.baseTitle, baseState: t.basePhase, baseUntil: t.baseUntil })
         }
         const extra = []
         for (let i = 0; i < extraM.count; ++i)
@@ -224,7 +246,7 @@ ColumnLayout {
         }
     }
     RowLayout {
-        visible: list.tasksShown && !list.prepare
+        visible: list.tasksShown && !list.prepare && !list.ticksOnly
         Layout.fillWidth: true
         spacing: 6
         InputField {

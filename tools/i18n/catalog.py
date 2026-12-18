@@ -2876,6 +2876,20 @@ E("archive.doc.private_notes", en="Notes only for me", de="Notizen nur für mich
 E("practice.prepare.failed", en="The preparation could not be saved completely.",
   de="Die Vorbereitung konnte nicht vollständig gespeichert werden.",
   fr="La préparation n’a pas pu être enregistrée entièrement.", es="No se pudo guardar toda la preparación.")
+E("practice.task.save_failed", en="The task could not be saved.", de="Die Aufgabe konnte nicht gespeichert werden.",
+  fr="Le devoir n’a pas pu être enregistré.", es="No se pudo guardar la tarea.")
+E("practice.lesson.date_first", en="Choose the day first, then make the entries: save or cancel to change the day.",
+  de="Erst den Tag wählen, dann eintragen: zum Wechseln speichern oder abbrechen.",
+  fr="Choisissez d’abord le jour, puis saisissez : enregistrez ou annulez pour changer de jour.",
+  es="Primero elige el día y luego anota: guarda o cancela para cambiar de día.")
+E("practice.lesson.date_after_end", en="The lesson has ended by then: there is no lesson on that day.",
+  de="Der Unterricht ist an diesem Tag schon beendet: dafür gibt es keine Stunde.",
+  fr="Le cours est déjà terminé ce jour-là : il n’y a pas de cours.",
+  es="La clase ya ha terminado ese día: no hay clase.")
+E("note.from_plan.failed", en="The note could not be made from the plan (it may have changed on another device).",
+  de="Aus der Planung ließ sich keine Notiz machen (vielleicht wurde sie auf einem anderen Gerät geändert).",
+  fr="Impossible de créer la note à partir de la préparation (elle a peut-être changé sur un autre appareil).",
+  es="No se pudo crear la nota a partir de la planificación (quizá cambió en otro dispositivo).")
 E("practice.reopen", en="Not finished after all", de="Doch nicht geschafft", fr="Finalement pas réussi",
   es="Al final no conseguido", c="takes back a task marked finished by mistake")
 E("practice.read_only", en="This lesson has ended: its tasks are for reading only.",

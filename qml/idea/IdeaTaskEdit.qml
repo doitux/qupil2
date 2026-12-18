@@ -193,7 +193,9 @@ ColumnLayout {
             text: qsTrId("idea.points.done").arg(task.oldDone)
             onClicked: task.showDone = !task.showDone
         }
+        // An ended lesson: no new point (decision 18.12.2026, A)
         RowLayout {
+            visible: !task.win.ticksOnly
             Layout.fillWidth: true
             spacing: 2
             InputField {

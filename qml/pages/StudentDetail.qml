@@ -1025,7 +1025,8 @@ Item {
             return id ? ((s.tasks || []).find(t => t.id === id) || null) : null
         }
         function saveTask(studentId, draft) {
-            Data.savePracticeTask(studentId, membershipId, draft.id, draft.title, draft.points)
+            if (Data.savePracticeTask(studentId, membershipId, draft.id, draft.title, draft.points, draft.base || {}) === "")
+                Nav.toast(qsTrId("practice.task.save_failed"))
         }
         function deleteTask(studentId, id) {
             Data.deletePracticeTask(membershipId, id)

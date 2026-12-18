@@ -46,8 +46,12 @@ QtObject {
     }
     //! What the list holds (IdeaLessonTasks.draft) as Data.savePracticeLesson takes it
     function lessonDraft(d) {
+        // With what the window loaded (base…): only its own changes count (review round 3)
         return { tasks: d.tasks.map(t => ({
             id: t.id, title: t.title, ticked: t.ticked, state: t.state, until: t.until,
-            points: t.points.map(p => ({ id: p.isNew ? "" : p.id, text: p.text, done: p.done, priv: p.priv })) })) }
+            baseTitle: t.baseTitle, baseState: t.baseState, baseUntil: t.baseUntil || "",
+            points: t.points.map(p => p.isNew ? { id: "", text: p.text, done: p.done, priv: p.priv }
+                                              : { id: p.id, text: p.text, done: p.done, priv: p.priv,
+                                                  baseText: p.baseText, baseDone: p.baseDone, basePriv: p.basePriv }) })) }
     }
 }
