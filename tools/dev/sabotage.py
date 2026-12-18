@@ -18,7 +18,8 @@ The repository must be clean: the tool copies HEAD into $QUPIL_WORK/qt64test (to
 and names that commit in its result. Each case changes the copy (never the repository), builds,
 runs the named test and restores the file.
 
-"caught" means: the unit test failed (with "expect": a FAIL! line contains that text), or the UI
+"caught" means: the unit test failed with the failure named by "expect" (a part of the FAIL! line or of
+its Actual/Expected lines; without "expect" the case is not counted), or the UI
 case failed at the step named by "step" (a part of the step's text in results.md). A UI case
 failing at another step is "WRONG STEP" – an unrelated failure proves nothing (review round 4). A
 pattern not found exactly once is reported, not guessed. A failing restore build fails the run.
@@ -38,6 +39,7 @@ REPO = HERE.parents[1]
 WORK = Path(os.environ.get("QUPIL_WORK", "/home/claude/work"))
 TREE = WORK / "qt64test" / "src-tree"
 BUILD = WORK / "qt64test" / "build"
+RECORD = False
 
 
 def build(target=None):
@@ -45,14 +47,29 @@ def build(target=None):
     return subprocess.run(cmd, cwd=BUILD, capture_output=True, text=True)
 
 
+def failures(output):
+    """The failures of a Qt test's output: each FAIL! line with its indented lines (Actual,
+    Expected, Loc), as one text."""
+    blocks = []
+    for line in output.splitlines():
+        if line.startswith("FAIL!"):
+            blocks.append(line.strip())
+        elif blocks and line.startswith((" ", "\t")) and not line.strip().startswith("Loc:"):
+            blocks[-1] += " " + line.strip()
+    return blocks
+
+
 def unit_result(output, expect=""):
-    """'caught …' or 'NOT CAUGHT …' from a Qt test's output."""
-    fails = [l.strip() for l in output.splitlines() if l.startswith("FAIL!")]
+    """'caught …', 'WRONG FAILURE …' or 'NOT CAUGHT' from a Qt test's output. \a expect: a part of
+    the failure the mutation must cause (the assertion that guards the repair, review round 5)."""
+    fails = failures(output)
     if not fails:
         return "NOT CAUGHT"
-    if expect and not any(expect in l for l in fails):
+    if not expect:
+        return "NO EXPECT NAMED: " + fails[0][:160]
+    if not any(expect in f for f in fails):
         return "WRONG FAILURE: " + fails[0][:160]
-    return "caught: " + re.sub(r"^FAIL!\s*:\s*\S+\s*", "", fails[0])[:160]
+    return "caught: " + re.sub(r"^FAIL!\s*:\s*\S+\s*", "", next(f for f in fails if expect in f))[:160]
 
 
 def ui_result(results_md, case, step):
@@ -87,6 +104,8 @@ def run_case(case):
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
             r = subprocess.run([f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=BUILD, env=env,
                                capture_output=True, text=True)
+            if RECORD:
+                return "RECORD: " + " || ".join(failures(r.stdout))
             return unit_result(r.stdout, case["unit"].get("expect", ""))
         if build("qupil").returncode:   # the app only: the UI test runs in it
             return "BUILD FAILED"
@@ -109,11 +128,17 @@ def main():
     ap.add_argument("cases")
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--out")
+    ap.add_argument("--record", action="store_true",
+                    help="print each unit case's whole failure, to choose its 'expect' (no result file)")
     args = ap.parse_args()
     # The commit the result is about: a clean repository, copied and built as it is
-    if git("status", "--porcelain"):
+    if args.record:
+        args.out = None
+    elif git("status", "--porcelain"):
         print("the repository has uncommitted changes: commit first, the result names one commit")
         return 2
+    global RECORD
+    RECORD = args.record
     commit = git("rev-parse", "--short=8", "HEAD")
     if subprocess.run([str(HERE / "qt64build.sh")], capture_output=True, text=True).returncode:
         print(f"the build of {commit} fails: no sabotage check on a broken build")

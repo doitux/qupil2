@@ -163,7 +163,7 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "                    if (note.value(u\"visibility\"_s).toInt() == 1)\n                        continue;\n",
+    "find": "                        if (note.value(u\"visibility\"_s).toInt() == 1)\n                            continue;\n",
     "replace": ""
    }
   ],
@@ -771,7 +771,7 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = sourcePrivate || source.visibility === 1 ? Data.markedPrivate(done) : done",
+    "find": "const planned = sourcePrivate || gone || source.visibility === 1 ? Data.markedPrivate(done) : done",
     "replace": "const planned = done"
    }
   ],
@@ -844,8 +844,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return updateNote(id, note.value(u\"date\"_s).toString(), marked, groupCopies(u\"note\"_s, id).size() > 1);",
-    "replace": "return true;"
+    "find": "ok = ok && m_store->update(u\"note\"_s, copy, { { u\"content\"_s, NoteFormat::markedPrivate(NoteFormat::normalized(own)) } });",
+    "replace": "Q_UNUSED(own);"
    }
   ],
   "unit": {
@@ -1122,6 +1122,179 @@
    "case": "practice-lesson-flow",
    "size": "390x844",
    "step": "the lesson window opened from 'Stunde nachtragen'"
+  }
+ },
+ {
+  "name": "R5 choice takes the pause end",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "{ u\"paused_until\"_s, it.value() == Paused ? chosenUntil.value(it.key()) : QString() },",
+    "replace": "{ u\"paused_until\"_s, QString() },"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "choosingAPausedVersionKeepsItsEnd"
+  }
+ },
+ {
+  "name": "R5 each copy keeps its own text",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const QString own = m_store->get(u\"note\"_s, copy).value(u\"content\"_s).toString();",
+    "replace": "const QString own = note.value(u\"content\"_s).toString();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "keepingPrivateKeepsEachCopysText"
+  }
+ },
+ {
+  "name": "R5 preparation leaves out a due task deleted elsewhere",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (!ours.contains(id) && gone.value(u\"deleted\"_s).toInt() != 0",
+    "replace": "if (false && gone.value(u\"deleted\"_s).toInt() != 0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationSkipsATaskDeletedElsewhere"
+  }
+ },
+ {
+  "name": "R5 catch-up only for an ended lesson",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (!lessonEnded(membership, today()))\n        return {};   // an end planned for later",
+    "replace": "    if (false)\n        return {};   // an end planned for later"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "catchUpNeedsAnEndedLesson"
+  }
+ },
+ {
+  "name": "R5 planToTasks refuses a changed plan",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (NoteFormat::normalized(plan.value(u\"content\"_s).toString()) != NoteFormat::normalized(loaded))",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "planToTasksRefusesAPlanChangedMeanwhile"
+  }
+ },
+ {
+  "name": "R5 a note all private takes no place in the day overview",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "if (m_data->plainText(note.value(u\"content\"_s).toString()).trimmed().isEmpty())\n                            continue;",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dayOverviewShowsTheNewestPublicNote"
+  }
+ },
+ {
+  "name": "R5 sharing: nothing once private",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (note.isEmpty() || note.value(u\"deleted\"_s).toInt() != 0 || note.value(u\"visibility\"_s).toInt() == 1)",
+    "replace": "if (note.isEmpty() || note.value(u\"deleted\"_s).toInt() != 0)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "sharingReadsTheNoteAsItIsNow"
+  }
+ },
+ {
+  "name": "R5 UI no 'Stunde nachtragen' on a group card",
+  "edits": [
+   {
+    "file": "qml/components/PracticeTasksCard.qml",
+    "find": "visible: card.readOnly && card.catchUp",
+    "replace": "visible: card.readOnly"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "no 'Stunde nachtragen' on the ended group card"
+  }
+ },
+ {
+  "name": "R5 UI plan from a note gone meanwhile stays private",
+  "edits": [
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "const planned = sourcePrivate || gone || source.visibility === 1",
+    "replace": "const planned = sourcePrivate || source.visibility === 1"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the plan from a note gone meanwhile is not public"
+  }
+ },
+ {
+  "name": "R5 UI locked blocks go aside only on the coupled way",
+  "edits": [
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "const locked = coupled && privates[i] === true",
+    "replace": "const locked = privates[i] === true"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the private blocks are in the note, private, and the plan is done"
+  }
+ },
+ {
+  "name": "R5 UI an old note window keeps 'Nur für mich'",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "privateAllowed && savedNote && loadedPrivate &&",
+    "replace": "privateAllowed && savedNote &&"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the note stays only for me"
+  }
+ },
+ {
+  "name": "R5 UI share reads the note as it is now",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "const text = Data.shareableHomework(noteMenu.note.id || \"\")",
+    "replace": "const text = Data.homeworkText(noteMenu.note.content, noteMenu.note.date)"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "nothing of the private note was shared"
   }
  }
 ]
