@@ -45,6 +45,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: python3 -I tools/dev/test_check_rules.py
+      - run: python3 -I tools/dev/test_sabotage.py
       - run: python3 -I tools/dev/check-rules.py --base origin/main --strict
 
   sanitizers:

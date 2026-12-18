@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Qupil contributors
+# SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+"""Counter-tests of tools/dev/sabotage.py (review round 4): what must not count as caught.
+
+    python3 -I tools/dev/test_sabotage.py      # exit 1 when the tool counts a wrong failure
+"""
+import importlib.util
+import sys
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("sabotage", Path(__file__).resolve().parent / "sabotage.py")
+sabotage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sabotage)
+
+RESULTS = """| | Case | Time | Failure / note |
+|---|---|---|---|
+| ✅ | start – close the reminders | 10.4 s |  |
+| {mark} | practice-lesson-flow – test mode, phase 3 | 61.7 s | {failure} |
+"""
+
+CASES = [
+    ("a UI case failing at the step it guards is caught", "caught at",
+     lambda: sabotage.ui_result(RESULTS.format(mark="❌", failure="step 156: before the start is refused too"),
+                                "practice-lesson-flow", "before the start is refused")),
+    ("a UI case failing at another step is not caught", "WRONG STEP",
+     lambda: sabotage.ui_result(RESULTS.format(mark="❌", failure='step 11: see "^Aufgaben verwenden$"'),
+                                "practice-lesson-flow", "before the start is refused")),
+    ("a UI case that passes is not caught", "NOT CAUGHT",
+     lambda: sabotage.ui_result(RESULTS.format(mark="✅", failure=""), "practice-lesson-flow", "before the start")),
+    ("a UI case without a named step is not caught", "NO STEP NAMED",
+     lambda: sabotage.ui_result(RESULTS.format(mark="❌", failure="step 3: x"), "practice-lesson-flow", "")),
+    ("a UI case that did not run is not caught", "NOT CAUGHT",
+     lambda: sabotage.ui_result("", "practice-lesson-flow", "x")),
+    ("a unit test failing is caught", "caught",
+     lambda: sabotage.unit_result("PASS   : T::a()\nFAIL!  : T::b() 'x' returned FALSE.\n")),
+    ("a unit test failing for another reason than expected is not caught", "WRONG FAILURE",
+     lambda: sabotage.unit_result("FAIL!  : T::b() 'y' returned FALSE.\n", "'x'")),
+    ("a unit test that passes is not caught", "NOT CAUGHT",
+     lambda: sabotage.unit_result("PASS   : T::b()\nTotals: 1 passed\n")),
+]
+
+
+def main():
+    failed = 0
+    for name, expect, run in CASES:
+        got = run()
+        ok = got.startswith(expect)
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {got[:80]}")
+    print(f"sabotage counter-tests: {len(CASES) - failed} of {len(CASES)} as expected")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

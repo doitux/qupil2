@@ -16,6 +16,7 @@ base=${2:-origin/main}
 
 echo "== rules"
 python3 -I "$HERE/test_check_rules.py" > "$S/check-rules-selftest.log" || { cat "$S/check-rules-selftest.log"; exit 1; }
+python3 -I "$HERE/test_sabotage.py" > "$S/sabotage-selftest.log" || { cat "$S/sabotage-selftest.log"; exit 1; }
 python3 -I "$HERE/check-rules.py" --base "$base" --strict || exit 1
 
 echo "== build"

@@ -345,8 +345,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "if (lessonEnded(membership, date) || lessonEnded(membership, today()))",
-    "replace": "if (lessonEnded(membership, date))"
+    "find": "if (lessonEnded(membership, date) || lessonEnded(membership, today()) || lessonNotYet(membership, date))",
+    "replace": "if (lessonEnded(membership, date) || lessonNotYet(membership, date))"
    }
   ],
   "unit": {
@@ -373,8 +373,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))",
-    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)"
+    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->correct",
+    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->correct"
    },
    {
     "file": "src/app/Practice.cpp",
@@ -420,8 +420,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "                                              + u\" AND (end_date = '' OR end_date > ?)\"_s,",
-    "replace": "                                              + u\" AND end_date = '' AND ? <> ''\"_s,"
+    "find": "+ u\" AND (end_date = '' OR end_date > ?) AND (start_date = '' OR start_date <= ?)\"_s,",
+    "replace": "+ u\" AND end_date = '' AND ? <> '' AND (start_date = '' OR start_date <= ?)\"_s,"
    }
   ],
   "unit": {
@@ -552,7 +552,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the format buttons stay clear of 'Abschließen'"
   }
  },
  {
@@ -566,7 +567,8 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "no more \"^Neue Aufgabe$\""
   }
  },
  {
@@ -580,7 +582,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "Doch nicht geschafft: UI-Tonleiter"
   }
  },
  {
@@ -594,7 +597,8 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "no more \"^Nur für mich$\""
   }
  },
  {
@@ -608,7 +612,8 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the note from the plan is only for me"
   }
  },
  {
@@ -622,7 +627,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "Pausieren: UI-Lied"
   }
  },
  {
@@ -636,7 +642,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the pause from the other device is kept"
   }
  },
  {
@@ -650,7 +657,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the point from the other device is still there"
   }
  },
  {
@@ -664,7 +672,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "edit:^Weitere Aufgabe$"
   }
  },
  {
@@ -678,7 +687,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "Stunde vom .+ gespeichert"
   }
  },
  {
@@ -692,7 +702,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the window shows yesterday, not closed"
   }
  },
  {
@@ -706,7 +717,8 @@
   ],
   "ui": {
    "case": "practice-lesson-flow",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the day stays once something is typed"
   }
  },
  {
@@ -720,7 +732,8 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "no more \"^Nur für mich$\""
   }
  },
  {
@@ -734,7 +747,8 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the private block is private in the note"
   }
  },
  {
@@ -742,13 +756,14 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = source.visibility === 1 ? Data.markedPrivate(done) : done",
+    "find": "const planned = sourcePrivate || source.visibility === 1 ? Data.markedPrivate(done) : done",
     "replace": "const planned = done"
    }
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the plan is private too"
   }
  },
  {
@@ -762,7 +777,8 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the reason is said"
   }
  },
  {
@@ -776,7 +792,321 @@
   ],
   "ui": {
    "case": "practice-private-note",
-   "size": "390x844"
+   "size": "390x844",
+   "step": "the card's tasks stay on"
+  }
+ },
+ {
+  "name": "R4 private block never a task (blocksAsTasks)",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (!NoteFormat::hasPrivate(whole.text()))",
+    "replace": "if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "privatePlanNeverBecomesATask"
+  }
+ },
+ {
+  "name": "R4 private block into the private note",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "hidden = NoteFormat::joined(hidden, b.text());",
+    "replace": "(void)b;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "privatePlanNeverBecomesATask"
+  }
+ },
+ {
+  "name": "R4 keepNotePrivate marks where the switch cannot",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return updateNote(id, note.value(u\"date\"_s).toString(), marked, groupCopies(u\"note\"_s, id).size() > 1);",
+    "replace": "return true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "privateNoteStaysPrivateWhereTheSwitchCannot"
+  }
+ },
+ {
+  "name": "R4 keepNotePrivate only the lesson's own student",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "\n        || m_store->get(u\"membership\"_s, note.value(u\"membership_id\"_s).toString()).value(u\"student_id\"_s).toString() != student)\n        return false;\n    if (note.value(u\"visibility\"_s)",
+    "replace": "\n        )\n        return false;\n    if (note.value(u\"visibility\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "privateNoteStaysPrivateWhereTheSwitchCannot"
+  }
+ },
+ {
+  "name": "R4 window skips a task deleted elsewhere",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (gone.value(u\"deleted\"_s).toInt() != 0 && gone.value(u\"card_id\"_s).toString() == card",
+    "replace": "if (false && gone.value(u\"card_id\"_s).toString() == card"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "deletedElsewhereIsSkipped"
+  }
+ },
+ {
+  "name": "R4 window skips a point deleted elsewhere",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "                    if (gone.value(u\"deleted\"_s).toInt() != 0 && gone.value(u\"task_id\"_s).toString() == taskId)",
+    "replace": "                    if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "deletedElsewhereIsSkipped"
+  }
+ },
+ {
+  "name": "R4 sheet skips a point deleted elsewhere",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (loaded.contains(pointId) && gone.value(u\"deleted\"_s).toInt() != 0",
+    "replace": "if (false && gone.value(u\"deleted\"_s).toInt() != 0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "deletedElsewhereIsSkipped"
+  }
+ },
+ {
+  "name": "R4 sheet writes the order only when it changed it",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "bool reordered = !base.contains(u\"pointIds\"_s);",
+    "replace": "bool reordered = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "taskSheetKeepsAnOrderChangedElsewhere"
+  }
+ },
+ {
+  "name": "R4 closing counts the first day",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "u\"AND (end_date = '' OR end_date > ?) AND (start_date = '' OR start_date <= ?)\"_s,",
+    "replace": "u\"AND (end_date = '' OR end_date > ?) AND (start_date = '' OR ? <> '')\"_s,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closingCountsOnlyWhoHadTheLesson"
+  }
+ },
+ {
+  "name": "R4 window refuses a day before the start",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (lessonEnded(membership, date) || lessonNotYet(membership, date))\n        return {};   // ... and none before",
+    "replace": "if (lessonEnded(membership, date))\n        return {};   // ... and none before"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closingCountsOnlyWhoHadTheLesson"
+  }
+ },
+ {
+  "name": "R4 preparation refuses a day before the start",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "|| lessonEnded(membership, today()) || lessonNotYet(membership, date))",
+    "replace": "|| lessonEnded(membership, today()))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closingCountsOnlyWhoHadTheLesson"
+  }
+ },
+ {
+  "name": "R4 older API refuses an ended lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (lessonEnded(membership, date) || lessonNotYet(membership, date))\n        return {};\n    const QString card",
+    "replace": "if (false)\n        return {};\n    const QString card"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonRefusesTheLastWays"
+  }
+ },
+ {
+  "name": "R4 card setting not through an ended lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (lessonEnded(m_store->get(u\"membership\"_s, membershipId), today()))\n        return false;",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonRefusesTheLastWays"
+  }
+ },
+ {
+  "name": "R4 choice not through an ended lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->choose",
+    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->choose"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonRefusesTheLastWays"
+  }
+ },
+ {
+  "name": "R4 model: no choice on a card nobody has",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (!stillHasLesson(card, studentId))\n        return {};\n    const Chain c = chain(studentId, card);",
+    "replace": "    const Chain c = chain(studentId, card);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonRefusesTheLastWays"
+  }
+ },
+ {
+  "name": "R4 move only the lesson's own student's task",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "&& task.value(u\"student_id\"_s).toString() == student && m_practice->moveTask(id, delta)",
+    "replace": "&& m_practice->moveTask(id, delta)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingTakesOnlyTheStudentsOwnTask"
+  }
+ },
+ {
+  "name": "R4 catch-up: the last lesson day before the end",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "QDate date = end.addDays(-1);",
+    "replace": "QDate date = end;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "catchUpOffersTheLastLessonBeforeTheEnd"
+  }
+ },
+ {
+  "name": "R4 UI no day before the start",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "if (member.start_date && day < member.start_date) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "before the start is refused too"
+  }
+ },
+ {
+  "name": "R4 UI ended card: conflict shown, not chosen",
+  "edits": [
+   {
+    "file": "qml/components/PracticeTasksCard.qml",
+    "find": "            IdeaLink {\n                visible: !card.readOnly\n",
+    "replace": "            IdeaLink {\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "no more \"^Auswählen$\""
+  }
+ },
+ {
+  "name": "R4 UI copy of a private note stays private",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "if (savedNote && notePrivate) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the copy is not public"
+  }
+ },
+ {
+  "name": "R4 UI plan remembers its private note",
+  "edits": [
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "sourcePrivate = n.visibility === 1",
+    "replace": "sourcePrivate = false"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the plan is private although its note is gone"
+  }
+ },
+ {
+  "name": "R4 UI 'Stunde nachtragen' on the ended card",
+  "edits": [
+   {
+    "file": "qml/components/PracticeTasksCard.qml",
+    "find": "onClicked: card.catchUpRequested()",
+    "replace": "onClicked: {}"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the window shows the last lesson day before the end"
   }
  }
 ]
