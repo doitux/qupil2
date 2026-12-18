@@ -293,6 +293,16 @@ Daten. Inhalt:
 5. eigene Befunde mit Kategorie (Freigabeblocker / Später / Bewusst akzeptiert),
 6. konkrete Prüffragen an den Reviewer.
 
+**Auftrag an den Reviewer: der ganze neue Code, in der Tiefe (Nutzerauftrag
+18.12.2026).** Der Bericht lädt den Reviewer ausdrücklich ein, sich den
+gesamten neuen und geänderten Code der Prüfung anzusehen (vollständiger Diff
+gegen `main`), nicht nur die Stellen, die der Bericht nennt. Die Prüffragen
+sind zusätzliche Hinweise, wo der ausführende Agent selbst etwas vermutet; sie
+begrenzen den Umfang nicht. Wert hat das Review gerade dort, wo der Agent
+nichts vermutet hat. Der Bericht nennt dazu den Umfang (Commits, Dateien) und
+bittet den Reviewer, am Ende anzugeben, was er tatsächlich gelesen hat und was
+nicht.
+
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.
 

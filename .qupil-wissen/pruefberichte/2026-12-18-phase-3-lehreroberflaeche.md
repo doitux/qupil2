@@ -85,7 +85,15 @@ Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Gerä
   im Verlauf (sie war nie öffentlich). Bewusst so; falls gewünscht, als eigene Zeile nachrüstbar.
 - Schriftgröße/Abstände der Karten am echten iPad ansehen.
 
-## 7. Fragen an den Reviewer
+## 7. Auftrag und Fragen an den Reviewer
+
+**Bitte den ganzen neuen Code prüfen, in der Tiefe** (Leitlinien §4.7, Nutzerauftrag 18.12.2026): den
+vollständigen Diff `main...feature/phase-3-lehreroberflaeche` (rund 42 Dateien, +5400/−520 Zeilen, ohne die
+erzeugten Übersetzungsdateien in `i18n/`), C++ wie QML wie Tests. Die Fragen unten sind nur zusätzliche
+Hinweise, wo ich selbst etwas vermute; sie begrenzen den Umfang nicht. Bitte am Ende angeben, was gelesen
+wurde und was nicht.
+
+Zusätzliche Fragen:
 
 1. Ist der Verlauf (Vergleich jeder Stunde mit dem Abschluss, auf dem sie aufbaut; Joined bringt `resolves`
    mit) in allen Kettenzuständen richtig, besonders nach Auswahl und Zusammenlegung?
