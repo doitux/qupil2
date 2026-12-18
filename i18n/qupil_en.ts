@@ -5071,6 +5071,10 @@ Author: %2</translation>
         <source>Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.</source>
         <translation>Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.</translation>
     </message>
+    <message id="practice.lesson.already_closed">
+        <source>This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.</source>
+        <translation>This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Lesson finished today</translation>

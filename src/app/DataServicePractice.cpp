@@ -37,6 +37,8 @@ QVariantMap screenPoint(const QVariantMap &p)
              { u"text"_s, p.value(u"text"_s).toString() },
              { u"done"_s, !p.value(u"done_on"_s).toString().isEmpty() },
              { u"priv"_s, p.value(u"private"_s).toBool() },
+             // Not published yet: goes out with the next closing (D-05)
+             { u"draft"_s, p.value(u"published_in"_s).toString().isEmpty() && !p.value(u"private"_s).toBool() },
              { u"position"_s, p.value(u"position"_s).toInt() } };
 }
 

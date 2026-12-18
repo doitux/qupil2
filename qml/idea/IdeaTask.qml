@@ -198,6 +198,8 @@ ColumnLayout {
                 text: modelData.text
                 done: modelData.done
                 priv: modelData.priv
+                // The task card: a point not published yet goes out with the next closing
+                isNew: block.foldDone && !!modelData.draft && !modelData.done
                 mark: modelData.done ? "✓" : "–"
             }
         }

@@ -10,7 +10,7 @@ stehen in `.qupil-wissen/projekt-entscheidungen.md` (17./18.12.2026).
 Der ganze Lehrerablauf für Einzelunterricht lässt sich im Testmodus ausprobieren: Aufgabenkarte, „+ Stunde“ mit
 „Speichern“ und „Stunde abschließen“, „Vorbereiten“, Pausieren „bis etwa“, Wiederaufnehmen, Abschließen einer
 Aufgabe, Unterrichtsverlauf mit Rückmeldungsbalken, Korrektur der neuesten Stunde, Konfliktauswahl,
-„Aufgaben verwenden“, „Nur für mich“ für ganze Notizen und markierte Stellen. Alle Tests ohne Oberfläche und die
+„Aufgaben verwenden“ (in „Unterricht bearbeiten“), „Nur für mich“ für ganze Notizen und markierte Stellen. Alle Tests ohne Oberfläche und die
 betroffenen UI-Fälle laufen lokal (Qt 6.4) grün; CI läuft auf PR #29. Noch offen: die Prüfrunde mit einem
 externen Reviewer (Leitlinien §4.7, Punkt 5).
 

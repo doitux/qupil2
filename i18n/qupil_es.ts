@@ -5071,6 +5071,10 @@ Autor: %2</translation>
         <source>Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.</source>
         <translation>Nunca en la app del alumno, un mensaje o el PDF. Partes sueltas: márcalas y toca el candado.</translation>
     </message>
+    <message id="practice.lesson.already_closed">
+        <source>This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.</source>
+        <translation>Esta clase ya está finalizada. Lo que cambies ahora cuenta desde la próxima clase; si falta algo, corrígela en el historial.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Clase finalizada hoy</translation>

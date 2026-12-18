@@ -2929,6 +2929,10 @@ void UiTest::addCases()
                        const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
                        for (const QVariant &v : m_data->practiceTasks(*flowMembership))
                            m_data->deletePracticeTask(v.toMap().value(u"id"_s).toString());
+                       // A lesson of today closed by a case before: cancelled, so today's lesson is new
+                       const QString today = m_data->practiceLesson(*flowMembership, m_data->today()).value(u"entry_id"_s).toString();
+                       if (!today.isEmpty())
+                           m_app->store()->update(u"lesson_entry"_s, today, { { u"state"_s, 2 } });
                        m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Etüde"_s,
                                                 { QVariantMap { { u"text"_s, u"UI-Takt 1–8"_s } }, QVariantMap { { u"text"_s, u"UI-Takt 9–16"_s } } });
                        m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Tonleiter"_s, {});
@@ -2997,6 +3001,11 @@ void UiTest::addCases()
                 << see(u"^korrigiert am "_s) << see(u"^neu aufgegeben: UI-Vergessen$"_s)
                 << tap(u"^Fassung vor der Korrektur ansehen$"_s) << gone(u"^neu aufgegeben: UI-Vergessen$"_s)
                 << snap(u"practice-flow-original"_s)
+                // The same day again: the lesson is closed, the window says so and offers no
+                // second closing (I-09)
+                << tap(u"^Stunde$"_s, u"the lesson window again"_s) << see(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
                 << check(u"the correction is a closing of its own, the lesson count stays"_s, [this, flowMembership, closingsBefore] {
                        // (practiceLessons lists every closing with a lesson, the correction too)
                        const QVariantList history = m_data->practiceHistory(*flowMembership);

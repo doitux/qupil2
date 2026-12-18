@@ -27,6 +27,8 @@ Sheet {
     //! older devices know neither, so it waits for the release (phase 6)
     readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan
     property bool notePrivate: false
+    //! The lesson of that day is already closed: no second closing (I-09)
+    property bool lessonClosed: false
     property string date
     property bool forAll: true
     property var info: ({})
@@ -67,6 +69,7 @@ Sheet {
         info = Data.membershipInfo(membership)
         const defaultForAll = Data.setting("save_for_all_students", 1) !== 0
         notePrivate = false
+        lessonClosed = false
         if (note) {
             const n = Data.get("note", note)
             notePrivate = n.visibility === 1
@@ -95,6 +98,7 @@ Sheet {
         if (!withTasks)
             return
         const lesson = Data.practiceLesson(membershipId, date)
+        lessonClosed = !asPrepare && !!lesson.closed
         // "+ Stunde" again the same day: the lesson's note, not a second one
         if (!asPrepare && noteId === "" && lesson.note_id && Data.get("note", lesson.note_id).id) {
             noteId = lesson.note_id
@@ -224,7 +228,7 @@ Sheet {
     acceptText: plan ? qsTrId("plan.save") : withTasks ? qsTrId("common.save") : qsTrId("note.save")
     canAccept: noteText.length > 0 || withTasks
     // "+ Stunde": "Stunde abschließen" publishes (decision 17.12.2026, Tastatur B)
-    secondText: withTasks && !plan ? qsTrId("practice.lesson.complete") : ""
+    secondText: withTasks && !plan && !lessonClosed ? qsTrId("practice.lesson.complete") : ""
     secondShortText: qsTrId("practice.lesson.complete.short")
     onAccepted: {
         // Stored compactly: **bold**, *italic*, ++underlined++, ==marked==
@@ -463,6 +467,18 @@ Sheet {
             }
         }
     ]
+
+    Text {
+        visible: editor.withTasks && editor.lessonClosed
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: qsTrId("practice.lesson.already_closed")
+        color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: 14
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
 
     // The lesson's tasks (test mode, phase 3): the same list as in the trial
     IdeaLessonTasks {

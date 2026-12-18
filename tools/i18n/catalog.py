@@ -2866,6 +2866,11 @@ E("note.only_for_me.hint", en="Never in the student’s app, a message or the PD
   de="Nie in der Schüler-App, einer Nachricht oder der PDF. Einzelne Stellen: markieren und das Schloss tippen.",
   fr="Jamais dans l’appli de l’élève, un message ou le PDF. Passages isolés : les sélectionner et toucher le cadenas.",
   es="Nunca en la app del alumno, un mensaje o el PDF. Partes sueltas: márcalas y toca el candado.")
+E("practice.lesson.already_closed",
+  en="This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.",
+  de="Diese Stunde ist schon abgeschlossen. Was du jetzt änderst, gilt ab der nächsten Stunde; fehlt etwas, korrigiere sie im Verlauf.",
+  fr="Ce cours est déjà terminé. Ce que vous changez maintenant compte à partir du prochain cours ; s’il manque quelque chose, corrigez-le dans l’historique.",
+  es="Esta clase ya está finalizada. Lo que cambies ahora cuenta desde la próxima clase; si falta algo, corrígela en el historial.")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",
