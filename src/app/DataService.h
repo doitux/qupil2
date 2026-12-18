@@ -108,6 +108,9 @@ public:
         Only a note of the lesson's student, and not in group lessons yet (phase 7).
     */
     Q_INVOKABLE bool setNoteVisibility(const QString &membershipId, const QString &id, bool onlyForMe);
+    //! A note made from one "Nur für mich" (a copy, a plan) stays private: the whole-note switch
+    //! where it is allowed, else as a range; false if neither can keep it private (review round 4)
+    Q_INVOKABLE bool keepNotePrivate(const QString &membershipId, const QString &id);
     Q_INVOKABLE bool deleteNote(const QString &id, bool forAll);
 
     // ------------------------------------------------------------ lesson plans

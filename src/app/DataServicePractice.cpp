@@ -290,6 +290,13 @@ bool DataService::setNoteVisibility(const QString &membershipId, const QString &
     return m_store->update(u"note"_s, id, { { u"visibility"_s, onlyForMe ? 1 : 0 } });
 }
 
+bool DataService::keepNotePrivate(const QString &membershipId, const QString &id)
+{
+    Q_UNUSED(membershipId)
+    Q_UNUSED(id)
+    return false;   // red: not yet
+}
+
 namespace {
 
 int stateValue(const QString &name)
