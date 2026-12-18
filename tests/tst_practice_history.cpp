@@ -616,6 +616,14 @@ private slots:
         QVERIFY(m_data->correctPracticeLesson(u"someone"_s, m, {}).isEmpty());
     }
 
+    void privateTextNeverLeavesWithTheHomework()
+    {
+        // The homework message (sent from the device) leaves out what is "Nur für mich" (D-35)
+        const QString text = m_data->homeworkText(u"Tonleiter G-Dur. %%Mutter wirkt überlastet.%% Etüde Nr. 3"_s, u"2026-12-15"_s);
+        QVERIFY(text.contains(u"Tonleiter G-Dur. Etüde Nr. 3"_s));
+        QVERIFY(!text.contains(u"Mutter"_s));
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;
