@@ -3009,9 +3009,15 @@ void UiTest::addCases()
         n.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
                 << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
                 << act(u"Lena's lesson"_s, [sampleMembership, flowMembership] { sampleMembership(u"Lena Muster"_s, flowMembership.get()); })
-                << act(u"the card without task management: the plain note window (3A)"_s,
-                       [this, flowMembership] { m_data->setPracticeTasksEnabled(*flowMembership, false); })
                 << openStudent(u"Lena Muster"_s)
+                // "Aufgaben verwenden" off in the lesson's editor (Bild 8): the plain note window (3A)
+                << tap(u"^Unterricht wählen$"_s, u"open the lesson menu"_s) << tap(u"menuitem:^Unterricht bearbeiten$"_s)
+                << see(u"^Aufgaben verwenden$"_s) << tap(u"^Aufgaben verwenden$"_s, u"tasks off for this lesson"_s)
+                << snap(u"practice-card-setting"_s)
+                << tap(u"^Speichern$"_s) << gone(u"^Aufgaben verwenden$"_s)
+                << check(u"the card's tasks are off"_s, [this, flowMembership] {
+                       return m_data->practiceCardInfo(*flowMembership).value(u"enabled"_s).toBool() == false;
+                   })
                 << tap(u"^Notiz$"_s, u"open the note window"_s) << see(u"^Nur für mich$"_s)
                 << gone(u"^(Stunde abschließen|Abschließen)$"_s)
                 << tap(u"edit:^Notiz$"_s) << type(u"UI-Gespräch mit der Mutter"_s)

@@ -451,19 +451,6 @@ Item {
                         checked: !!detail.togetherSwitch && detail.togetherSwitch.on
                         onTriggered: Data.keepTogether(detail.togetherSwitch.ids, !detail.togetherSwitch.on)
                     }
-                    // "Aufgaben verwenden" of this lesson's card (test mode, D-36; decision 17.12.2026)
-                    AppMenuSeparator {
-                        visible: detail.practiceOn
-                    }
-                    AppMenuItem {
-                        visible: detail.practiceOn
-                        text: qsTrId("practice.use_tasks")
-                        subtitle: (detail.practiceInfo || {}).coupled ? qsTrId("practice.use_tasks.coupled") : qsTrId("practice.use_tasks.hint")
-                        checkable: true
-                        toggle: true
-                        checked: (detail.practiceInfo || {}).enabled !== false
-                        onTriggered: Data.setPracticeTasksEnabled(detail.currentMembership, (detail.practiceInfo || {}).enabled === false)
-                    }
                     AppMenuSeparator {
                         visible: detail.currentLessonId !== ""
                     }
