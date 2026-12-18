@@ -1,0 +1,104 @@
+## Screens changed since the run before
+
+- unchanged: 1134, changed: 100, new: 81
+
+- `desktop/linux/phone/first/case-more-pages.png` – 1.1 % (`visual-diff/desktop_linux_phone_first_case-more-pages.png`)
+- `desktop/linux/phone/first/date-calendar.png` – 0.7 % (`visual-diff/desktop_linux_phone_first_date-calendar.png`)
+- `desktop/linux/phone/first/dialog-plan-keyboard-844x390.png` – 1.9 % (`visual-diff/desktop_linux_phone_first_dialog-plan-keyboard-844x390.png`)
+- `desktop/linux/phone/first/idea-history.png` – 0.5 % (`visual-diff/desktop_linux_phone_first_idea-history.png`)
+- `desktop/linux/phone/first/idea-lesson-prepared.png` – 0.4 % (`visual-diff/desktop_linux_phone_first_idea-lesson-prepared.png`)
+- `desktop/linux/phone/first/idea-point-wrapped.png` – 2.3 % (`visual-diff/desktop_linux_phone_first_idea-point-wrapped.png`)
+- `desktop/linux/phone/first/idea-prepare.png` – 0.6 % (`visual-diff/desktop_linux_phone_first_idea-prepare.png`)
+- `desktop/linux/phone/first/idea-student.png` – 13.1 % (`visual-diff/desktop_linux_phone_first_idea-student.png`)
+- `desktop/linux/phone/first/idea-task-edit.png` – 0.9 % (`visual-diff/desktop_linux_phone_first_idea-task-edit.png`)
+- `desktop/linux/phone/first/takeover-archive-only.png` – 0.4 % (`visual-diff/desktop_linux_phone_first_takeover-archive-only.png`)
+- `desktop/linux/phone/first/test-mode.png` – 2.4 % (`visual-diff/desktop_linux_phone_first_test-mode.png`)
+- `desktop/linux/phone/restart/case-restart-draft.png` – 9.8 % (`visual-diff/desktop_linux_phone_restart_case-restart-draft.png`)
+- `desktop/linux/tour/01-older-copy-light.png` – 0.4 % (`visual-diff/desktop_linux_tour_01-older-copy-light.png`)
+- `desktop/linux/tour/01-older-copy-phone.png` – 0.5 % (`visual-diff/desktop_linux_tour_01-older-copy-phone.png`)
+- `desktop/linux/tour/02-older-copy-dark.png` – 0.4 % (`visual-diff/desktop_linux_tour_02-older-copy-dark.png`)
+- `desktop/linux/tour/1-desktop-light-11-pairing.png` – 0.6 % (`visual-diff/desktop_linux_tour_1-desktop-light-11-pairing.png`)
+- `desktop/linux/tour/2-desktop-dark-11-pairing.png` – 0.6 % (`visual-diff/desktop_linux_tour_2-desktop-dark-11-pairing.png`)
+- `desktop/linux/tour/3-phone-light-11-pairing.png` – 1.6 % (`visual-diff/desktop_linux_tour_3-phone-light-11-pairing.png`)
+- `desktop/linux/tour/3-phone-light-17e-data.png` – 0.4 % (`visual-diff/desktop_linux_tour_3-phone-light-17e-data.png`)
+- `desktop/linux/tour/4-phone-dark-11-pairing.png` – 1.5 % (`visual-diff/desktop_linux_tour_4-phone-dark-11-pairing.png`)
+- `desktop/linux/tour/4-phone-dark-17e-data.png` – 0.4 % (`visual-diff/desktop_linux_tour_4-phone-dark-17e-data.png`)
+- `desktop/linux/wide/first/case-more-pages.png` – 0.7 % (`visual-diff/desktop_linux_wide_first_case-more-pages.png`)
+- `desktop/linux/wide/first/date-calendar.png` – 0.4 % (`visual-diff/desktop_linux_wide_first_date-calendar.png`)
+- `desktop/linux/wide/first/idea-lesson-points.png` – 0.4 % (`visual-diff/desktop_linux_wide_first_idea-lesson-points.png`)
+- `desktop/linux/wide/first/idea-lesson-prepared.png` – 0.7 % (`visual-diff/desktop_linux_wide_first_idea-lesson-prepared.png`)
+- `desktop/linux/wide/first/idea-point-wrapped.png` – 0.9 % (`visual-diff/desktop_linux_wide_first_idea-point-wrapped.png`)
+- `desktop/linux/wide/first/idea-prepare.png` – 1.2 % (`visual-diff/desktop_linux_wide_first_idea-prepare.png`)
+- `desktop/linux/wide/first/idea-pupil.png` – 0.5 % (`visual-diff/desktop_linux_wide_first_idea-pupil.png`)
+- `desktop/linux/wide/first/idea-student.png` – 1.3 % (`visual-diff/desktop_linux_wide_first_idea-student.png`)
+- `desktop/linux/wide/first/idea-task-edit.png` – 3.5 % (`visual-diff/desktop_linux_wide_first_idea-task-edit.png`)
+- `desktop/linux/wide/first/takeover-archive-only.png` – 0.3 % (`visual-diff/desktop_linux_wide_first_takeover-archive-only.png`)
+- `desktop/linux/wide/first/test-mode.png` – 1.2 % (`visual-diff/desktop_linux_wide_first_test-mode.png`)
+- `desktop/linux/wide/restart/case-restart-draft.png` – 5.9 % (`visual-diff/desktop_linux_wide_restart_case-restart-draft.png`)
+- `desktop/macos/phone/first/case-card-long-texts.png` – 4.9 % (`visual-diff/desktop_macos_phone_first_case-card-long-texts.png`)
+- `desktop/macos/phone/first/case-idea-demo.png` – 0.3 % (`visual-diff/desktop_macos_phone_first_case-idea-demo.png`)
+- `desktop/macos/phone/first/case-idea-fold-arrow.png` – 0.3 % (`visual-diff/desktop_macos_phone_first_case-idea-fold-arrow.png`)
+- `desktop/macos/phone/first/case-idea-point-wrap.png` – 0.3 % (`visual-diff/desktop_macos_phone_first_case-idea-point-wrap.png`)
+- `desktop/macos/phone/first/case-more-pages.png` – 1.7 % (`visual-diff/desktop_macos_phone_first_case-more-pages.png`)
+- `desktop/macos/phone/first/case-plan-finish-lines.png` – 1.6 % (`visual-diff/desktop_macos_phone_first_case-plan-finish-lines.png`)
+- `desktop/macos/phone/first/case-plan-from-note-lines.png` – 2.1 % (`visual-diff/desktop_macos_phone_first_case-plan-from-note-lines.png`)
+- `desktop/macos/phone/first/date-calendar.png` – 0.9 %
+- `desktop/macos/phone/first/idea-lesson-prepared.png` – 0.6 %
+- `desktop/macos/phone/first/idea-point-wrapped.png` – 3.0 %
+- `desktop/macos/phone/first/idea-prepare.png` – 0.4 %
+- `desktop/macos/phone/first/idea-student.png` – 6.4 %
+- `desktop/macos/phone/first/idea-task-edit.png` – 1.4 %
+- `desktop/macos/phone/first/takeover-archive-only.png` – 0.5 %
+- `desktop/macos/phone/first/test-mode.png` – 3.1 %
+- `desktop/macos/phone/restart/case-restart-draft.png` – 11.3 %
+- `desktop/macos/wide/first/case-card-long-texts.png` – 0.4 %
+- `desktop/macos/wide/first/case-more-pages.png` – 1.4 %
+- `desktop/macos/wide/first/case-note-share.png` – 1.4 %
+- `desktop/macos/wide/first/case-text-field.png` – 0.4 %
+- `desktop/macos/wide/first/date-calendar.png` – 0.4 %
+- `desktop/macos/wide/first/idea-lesson-points.png` – 0.4 %
+- `desktop/macos/wide/first/idea-lesson-prepared.png` – 0.7 %
+- `desktop/macos/wide/first/idea-point-wrapped.png` – 0.9 %
+- `desktop/macos/wide/first/idea-prepare.png` – 1.2 %
+- `desktop/macos/wide/first/idea-pupil.png` – 0.4 %
+- `desktop/macos/wide/first/idea-student.png` – 1.3 %
+- `desktop/macos/wide/first/idea-task-edit.png` – 3.4 %
+- `desktop/macos/wide/first/takeover-archive-only.png` – 0.4 %
+- `desktop/macos/wide/first/test-mode.png` – 1.2 %
+- `desktop/macos/wide/restart/case-restart-draft.png` – 6.0 %
+- `desktop/windows/phone/first/booklet-devices-all-left.png` – 12.2 %
+- `desktop/windows/phone/first/booklet-devices-none.png` – 12.2 %
+- `desktop/windows/phone/first/booklet-devices-one-left.png` – 12.2 %
+- `desktop/windows/phone/first/booklet-devices-one.png` – 12.2 %
+- `desktop/windows/phone/first/booklet-devices-two.png` – 12.2 %
+- `desktop/windows/phone/first/case-booklet-devices.png` – 87.2 %
+- `desktop/windows/phone/first/case-plan-tasks-edit.png` – 87.2 %
+- `desktop/windows/phone/first/case-plan-tasks.png` – 87.2 %
+- `desktop/windows/phone/first/case-text-field-wipe.png` – 4.1 %
+- `desktop/windows/phone/first/idea-entry-edit.png` – 0.4 %
+- `desktop/windows/phone/first/idea-history.png` – 0.6 %
+- `desktop/windows/phone/first/idea-lesson-prepared.png` – 1.2 %
+- `desktop/windows/phone/first/idea-point-wrapped.png` – 2.6 %
+- `desktop/windows/phone/first/idea-prepare.png` – 1.6 %
+- `desktop/windows/phone/first/idea-student.png` – 9.2 %
+- `desktop/windows/phone/first/idea-task-edit.png` – 1.9 %
+- `desktop/windows/phone/first/plan-tasks-private.png` – 3.3 %
+- `desktop/windows/phone/first/plan-tasks.png` – 3.3 %
+- `desktop/windows/phone/first/test-mode.png` – 2.8 %
+- `desktop/windows/wide/first/case-more-pages.png` – 0.6 %
+- `desktop/windows/wide/first/case-plan-finish-lines.png` – 4.4 %
+- `desktop/windows/wide/first/case-plan-from-note-lines.png` – 3.3 %
+- `desktop/windows/wide/first/case-tasks-enter.png` – 0.9 %
+- `desktop/windows/wide/first/case-text-field.png` – 2.7 %
+- `desktop/windows/wide/first/date-calendar.png` – 0.4 %
+- `desktop/windows/wide/first/idea-history.png` – 0.3 %
+- `desktop/windows/wide/first/idea-lesson-end.png` – 0.3 %
+- `desktop/windows/wide/first/idea-lesson-points.png` – 0.4 %
+- `desktop/windows/wide/first/idea-lesson-prepared.png` – 0.8 %
+- `desktop/windows/wide/first/idea-point-wrapped.png` – 0.9 %
+- `desktop/windows/wide/first/idea-prepare.png` – 1.2 %
+- `desktop/windows/wide/first/idea-pupil.png` – 0.4 %
+- `desktop/windows/wide/first/idea-student.png` – 1.5 %
+- `desktop/windows/wide/first/idea-task-edit.png` – 3.4 %
+- `desktop/windows/wide/first/test-mode.png` – 1.2 %
+- `desktop/windows/wide/restart/case-restart-draft.png` – 5.8 %

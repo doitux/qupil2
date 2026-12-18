@@ -1,0 +1,858 @@
+{
+    "cases": [
+        {
+            "failure": "",
+            "ms": 10350,
+            "name": "start",
+            "note": "",
+            "passed": true,
+            "title": "close the reminders shown at the start",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 10099,
+            "name": "pages",
+            "note": "",
+            "passed": true,
+            "title": "every page opens",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 2896,
+            "name": "today",
+            "note": "",
+            "passed": true,
+            "title": "today with the running lesson, switching days",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 4673,
+            "name": "note-save",
+            "note": "",
+            "passed": true,
+            "title": "write and save a note for the running lesson",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 3382,
+            "name": "note-cancel",
+            "note": "",
+            "passed": true,
+            "title": "cancel a note: nothing saved, no draft",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 8404,
+            "name": "note-touch-select",
+            "note": "",
+            "passed": true,
+            "title": "double tap with a finger selects a word, B makes it bold",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 12100,
+            "name": "text-tap",
+            "note": "",
+            "passed": true,
+            "title": "finger: a tap places the cursor; a tap on the cursor shows and hides the menu",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 7025,
+            "name": "text-double-tap",
+            "note": "",
+            "passed": true,
+            "title": "finger: a double tap selects the word at the second touch; B and B again",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 5732,
+            "name": "text-triple-tap",
+            "note": "",
+            "passed": true,
+            "title": "finger: a triple tap selects the paragraph (without its end); B, B again",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 13229,
+            "name": "text-long-press",
+            "note": "",
+            "passed": true,
+            "title": "finger: a long press selects the word while the finger is down",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 8102,
+            "name": "text-handles",
+            "note": "",
+            "passed": true,
+            "title": "finger: the handles make the selection longer at either end",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 12873,
+            "name": "text-tap-selection",
+            "note": "",
+            "passed": true,
+            "title": "finger: a tap into the selection hides/shows the menu, outside ends it",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 10806,
+            "name": "text-menu",
+            "note": "",
+            "passed": true,
+            "title": "finger: Kopieren, Einsetzen, Alles auswählen, Ausschneiden",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 7549,
+            "name": "text-menu-paste-unasked",
+            "note": "",
+            "passed": true,
+            "title": "finger: Einsetzen is offered without reading the clipboard; empty, it changes nothing",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 8869,
+            "name": "text-menu-narrow",
+            "note": "",
+            "passed": true,
+            "title": "finger: the menu fits the window, wiping the bar shows the rest",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 5868,
+            "name": "text-wipe",
+            "note": "",
+            "passed": true,
+            "title": "finger: wiping over the text scrolls and selects nothing",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 9015,
+            "name": "text-field",
+            "note": "",
+            "passed": true,
+            "title": "finger: the same in a one-line field (title of a piece)",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20342,
+            "name": "text-field-wipe",
+            "note": "",
+            "passed": true,
+            "title": "finger: wiping sideways moves a long text in a one-line field; without focus it shows its start",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 6604,
+            "name": "text-mouse",
+            "note": "",
+            "passed": true,
+            "title": "mouse: double click at the start of a paragraph takes the word; B, B again; triple click",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 1273,
+            "name": "dialogs-all",
+            "note": "",
+            "passed": true,
+            "title": "every editor sheet is in the keyboard test",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 1619,
+            "name": "dialogs-prepare",
+            "note": "",
+            "passed": true,
+            "title": "sample data for the editors",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 24223,
+            "name": "dialogs-note",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "NoteEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 24207,
+            "name": "dialogs-plan",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "NoteEditor (editPlan) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 25991,
+            "name": "dialogs-tasks",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "TaskEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20844,
+            "name": "dialogs-plan-finish",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "PlanFinish (start) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20841,
+            "name": "dialogs-plan-from-note",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "PlanFinish (startFromNote) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 24171,
+            "name": "dialogs-booklet",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "BookletSheet (show) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 25985,
+            "name": "dialogs-piece",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "PieceEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 25965,
+            "name": "dialogs-student",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "NewStudent (start) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 26011,
+            "name": "dialogs-lesson",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "LessonEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 24204,
+            "name": "dialogs-activity",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "ActivityEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 24216,
+            "name": "dialogs-reminder",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "ReminderEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 25522,
+            "name": "dialogs-event",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "EventEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 25535,
+            "name": "dialogs-external",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "ExternalEditor (start) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20432,
+            "name": "dialogs-ready-pieces",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "ReadyPiecesPicker (start) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 25522,
+            "name": "dialogs-library",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "LibraryItemEditor (edit) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20532,
+            "name": "dialogs-pairing",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "PairingSheet (start) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20380,
+            "name": "dialogs-day-overview",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "DayOverviewSheet (start) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 20386,
+            "name": "dialogs-csv-import",
+            "note": "The window cannot be 844×390 here (it stays 844×560): that size left out. ",
+            "passed": true,
+            "title": "CsvImportSheet (picked) with the keyboard: Save and the cursor stay in view, no jumping",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 1660,
+            "name": "dialogs-cleanup",
+            "note": "",
+            "passed": true,
+            "title": "the editors' sample data goes again",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 15539,
+            "name": "note-menu",
+            "note": "",
+            "passed": true,
+            "title": "a note: a tap only shows a block, the menu has new note, plan, edit, share, delete",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 13037,
+            "name": "tasks-menu",
+            "note": "",
+            "passed": true,
+            "title": "tasks of a coupled student: a tap shows the hints, the menu plans, edits and deletes",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 46617,
+            "name": "idea-demo",
+            "note": "",
+            "passed": true,
+            "title": "The trial of the new idea: a lesson, the history, preparing, pausing; nothing is stored",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 9568,
+            "name": "idea-point-wrap",
+            "note": "",
+            "passed": true,
+            "title": "trial: a long point wraps in its field while it is written",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 6962,
+            "name": "idea-fold-arrow",
+            "note": "",
+            "passed": true,
+            "title": "trial: the arrow of a task unfolds it in the window of a lesson",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 6997,
+            "name": "student-search",
+            "note": "",
+            "passed": true,
+            "title": "search a student, open and close the student page",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 5073,
+            "name": "student-new",
+            "note": "",
+            "passed": true,
+            "title": "add a student",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 9814,
+            "name": "student-archive-delete",
+            "note": "",
+            "passed": true,
+            "title": "archive and delete: checked archive; a coupled student stays while the link cannot go",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 4621,
+            "name": "takeover-backup-fails",
+            "note": "",
+            "passed": true,
+            "title": "restore with a failing safety backup: nothing replaced, the app stays usable",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 4897,
+            "name": "takeover-archive-only",
+            "note": "",
+            "passed": true,
+            "title": "restore over data with archive entries only: backed up first, then replaced",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 3618,
+            "name": "takeover-closed-data",
+            "note": "",
+            "passed": true,
+            "title": "restore over data that is not open (data only in the WAL): its files are kept",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 3856,
+            "name": "event-open",
+            "note": "",
+            "passed": true,
+            "title": "open an event and go back",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 3234,
+            "name": "metronome",
+            "note": "no sound: Konnte die Soundkarte nicht initialisieren.",
+            "passed": true,
+            "title": "start and stop the metronome",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 4524,
+            "name": "appearance",
+            "note": "",
+            "passed": true,
+            "title": "switch to dark and back to light",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 6430,
+            "name": "language",
+            "note": "",
+            "passed": true,
+            "title": "switch the language to English and back",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 4715,
+            "name": "reminders",
+            "note": "",
+            "passed": true,
+            "title": "open the reminders",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 6892,
+            "name": "test-mode",
+            "note": "",
+            "passed": true,
+            "title": "switch the test mode on (7 taps on the version) and off",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 154: see \"^Weniger wichtig$\"",
+            "ms": 62233,
+            "name": "practice-tasks",
+            "note": "",
+            "passed": false,
+            "title": "test mode: create and edit a task with points, leave and re-enter, reset the sample data",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9603,
+            "name": "plan-save",
+            "note": "",
+            "passed": false,
+            "title": "plan the next lesson of a student",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9576,
+            "name": "plan-finish-lines",
+            "note": "",
+            "passed": false,
+            "title": "what was covered: single lines of a block into the note, the rest planned",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9564,
+            "name": "plan-from-note-lines",
+            "note": "",
+            "passed": false,
+            "title": "plan the next lesson from a note: one line of a block",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9554,
+            "name": "note-share",
+            "note": "",
+            "passed": false,
+            "title": "share a note as a message (homework for a student without the app)",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Stundenplan\"",
+            "ms": 9579,
+            "name": "tasks-enter",
+            "note": "",
+            "passed": false,
+            "title": "tasks of a coupled student with the keyboard: title, hints, next task",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Stundenplan\"",
+            "ms": 9577,
+            "name": "tasks-text-touch",
+            "note": "",
+            "passed": false,
+            "title": "tasks: a double tap selects a word in the title and the hint, a triple tap the whole field; cut, copy and paste",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Stundenplan\"",
+            "ms": 9578,
+            "name": "tasks-long-texts",
+            "note": "",
+            "passed": false,
+            "title": "tasks: a long hint wraps in its field, a long title is wiped sideways and shows its start",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9691,
+            "name": "card-long-texts",
+            "note": "",
+            "passed": false,
+            "title": "student page: a long private note and a long block heading wrap instead of being cut",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: see \"^Koppeln$\"",
+            "ms": 9608,
+            "name": "booklet-sheet",
+            "note": "",
+            "passed": false,
+            "title": "practice book sheet: QR code of a coupled student, ending asks first",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9651,
+            "name": "booklet-questions",
+            "note": "",
+            "passed": false,
+            "title": "practice book: the student's questions on the lesson's card, \"Gelesen\" takes them away; link copied is said",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 10222,
+            "name": "booklet-devices",
+            "note": "",
+            "passed": true,
+            "title": "practice book sheet: how many devices have the booklet, where it was removed, the last feedback",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 8009,
+            "name": "plan-tasks",
+            "note": "",
+            "passed": true,
+            "title": "coupled: plan as tasks, then tasks from it with one block kept private",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "",
+            "ms": 3367,
+            "name": "plan-tasks-edit",
+            "note": "",
+            "passed": true,
+            "title": "coupled: covered blocks into the tasks editor before saving",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 1: tab \"Stundenplan\"",
+            "ms": 9299,
+            "name": "plan-icon-coming",
+            "note": "",
+            "passed": false,
+            "title": "a plan for next week shows in the schedule of this week, next to a birthday too",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Schüler\"",
+            "ms": 9520,
+            "name": "piece-new",
+            "note": "",
+            "passed": false,
+            "title": "add a piece for a student",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 1: tab \"Schüler\"",
+            "ms": 9273,
+            "name": "date-calendar",
+            "note": "",
+            "passed": false,
+            "title": "the calendar of a date field is on the screen as a whole",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tap \"^Neu$\"",
+            "ms": 9543,
+            "name": "lesson-new",
+            "note": "",
+            "passed": false,
+            "title": "add a lesson from the schedule",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tap \"^Neu$\"",
+            "ms": 9539,
+            "name": "lesson-times",
+            "note": "",
+            "passed": false,
+            "title": "a lesson of 11 minutes, times typed and saved at once",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 3: tab \"Schüler\"",
+            "ms": 9903,
+            "name": "together",
+            "note": "",
+            "passed": false,
+            "title": "two individual lessons of a student kept together",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tap \"^Neu$\"",
+            "ms": 9546,
+            "name": "together-new",
+            "note": "",
+            "passed": false,
+            "title": "new lesson for a student who has one: kept together",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tab \"Mehr\"",
+            "ms": 9534,
+            "name": "reminder-new",
+            "note": "",
+            "passed": false,
+            "title": "add a reminder",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 1: tab \"Stundenplan\"",
+            "ms": 9274,
+            "name": "lesson-plan-for-all",
+            "note": "",
+            "passed": false,
+            "title": "plan for a whole ensemble from the lesson view",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 3: tap \"Streicherensemble\"",
+            "ms": 9768,
+            "name": "lesson-reminder",
+            "note": "",
+            "passed": false,
+            "title": "reminders for one lesson",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 3: tab \"Schüler\"",
+            "ms": 9774,
+            "name": "loan-return",
+            "note": "",
+            "passed": false,
+            "title": "return sheet music from the student's page",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 1: tab \"Mehr\"",
+            "ms": 9280,
+            "name": "more-pages",
+            "note": "",
+            "passed": false,
+            "title": "birthdays and data pages open",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 1: tab \"Mehr\"",
+            "ms": 9275,
+            "name": "alert-volume",
+            "note": "",
+            "passed": false,
+            "title": "volume of alert sounds (iOS: hint to the system setting)",
+            "warnings": [
+            ]
+        },
+        {
+            "failure": "step 2: tap \"^Notiz$\"",
+            "ms": 9524,
+            "name": "restart-prepare",
+            "note": "",
+            "passed": false,
+            "title": "an unsaved note when Qupil quits",
+            "warnings": [
+            ]
+        }
+    ],
+    "failed": 25,
+    "platform": "Windows Server 2022 Version 21H2",
+    "qpa": "windows",
+    "qt": "6.8.3"
+}

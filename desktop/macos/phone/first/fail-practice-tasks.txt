@@ -1,0 +1,41 @@
+button       12    12    95    44  Schüler
+button      326    12    44    44  Weitere Aktionen
+combobox     20   142   350    54  Unterricht wählen
+tab          20   210    82    38  Notizen
+tab         110   210    72    38  Werke
+tab         191   210   102    38  Aktivitäten
+tab         301   210    70    38  Daten
+tab         380   210    10    38  Leihnoten
+text         64   280   288    20  Aufgaben
+button       38   308   286    40  UI-Test Tonleiter neu
+button      242   308    40    40  Einklappen: UI-Test Tonleiter neu
+button      284   308    40    40  Ändern: UI-Test Tonleiter neu
+text         55   355   269    18  Metronom 60
+text         55   379   269    18  Bogen locker ergänzt
+text         55   403   269    18  Tonleiter G-Dur
+button      326   308    40    40  Aufgabe verschieben (ziehen oder Pfeiltasten): UI-Test Tonleiter neu
+button       38   429   286    40  UI-Test Priorität
+button      242   429    40    40  Aufklappen: UI-Test Priorität
+button      284   429    40    40  Ändern: UI-Test Priorität
+button      326   429    40    40  Aufgabe verschieben (ziehen oder Pfeiltasten): UI-Test Priorität
+button       38   477   118    34  Neue Aufgabe
+button       38   530   314    44  Stunde abschließen
+text         64   620   288    20  Unterrichtsverlauf  (scrolled out of sight)
+text         38   648   314    17  Noch keine abgeschlossenen Stunden  (scrolled out of sight)
+button       20   693   350   123  08.12.2026 G-Dur-Tonleiter über zwei Oktaven, langsam mit Metronom (60). Bourrée: Takt 9–16 auswendig.  (scrolled out of sight)
+button      326   701    36    36  Weitere Aktionen  (scrolled out of sight)
+button       20   826   350    98  01.12.2026 Bogeneinteilung im Mittelteil geklärt. Sehr schöner Ton!  (scrolled out of sight)
+button      326   834    36    36  Weitere Aktionen  (scrolled out of sight)
+button       20   934   350    98  24.11.2026 Lagenwechsel 1.–3. Lage üben, jeden Tag 5 Minuten.  (scrolled out of sight)
+button      326   942    36    36  Weitere Aktionen  (scrolled out of sight)
+button       20  1042   350    98  17.11.2026 Neues Stück ausgesucht. Noten bis nächste Woche besorgen.  (scrolled out of sight)
+button      326  1050    36    36  Weitere Aktionen  (scrolled out of sight)
+button      241   445   129    56  Planung
+button      260   513   110    56  Notiz
+tab           4   593    76    60  Stundenplan
+tab          80   593    77    60  Schüler
+tab         157   593    76    60  Veranstaltungen
+tab         233   593    77    60  Metronom
+tab         310   593    76    60  Mehr
+button       98   540    77    30  Beenden
+button      181   540   173    30  Testdaten zurücksetzen
