@@ -83,8 +83,9 @@ QVariantList DataService::practiceTasks(const QString &membershipId) const
 }
 
 QString DataService::savePracticeTask(const QString &studentId, const QString &membershipId, const QString &id,
-                                       const QString &title, const QVariantList &points)
+                                       const QString &title, const QVariantList &points, const QVariantMap &base)
 {
+    Q_UNUSED(base)
     if (!m_practice->available() || studentId.isEmpty() || title.trimmed().isEmpty())
         return {};
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
@@ -163,13 +164,16 @@ bool DataService::movePracticeTask(const QString &membershipId, const QString &i
     return !card.isEmpty() && m_practice->task(id).value(u"card_id"_s).toString() == card && m_practice->moveTask(id, delta);
 }
 
-bool DataService::deletePracticeTask(const QString &id)
+bool DataService::deletePracticeTask(const QString &membershipId, const QString &id)
 {
+    Q_UNUSED(membershipId)
     return m_practice->removeTask(id);
 }
 
-QString DataService::completePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date)
+QString DataService::completePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date,
+                                            const QString &entryId)
 {
+    Q_UNUSED(entryId)
     if (!m_practice->available() || !QDate::fromString(date, Qt::ISODate).isValid()
         || m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString() != studentId)
         return {};
@@ -624,4 +628,9 @@ QString DataService::choosePracticeVersion(const QString &studentId, const QStri
         return {};
     const QString card = m_practice->cardOf(membershipId);
     return card.isEmpty() ? QString() : m_practice->choose(studentId, card, closingId, Qupil::Clock::now());
+}
+
+QString DataService::markedPrivate(const QString &text) const
+{
+    return text;
 }

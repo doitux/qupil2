@@ -2934,7 +2934,7 @@ void UiTest::addCases()
                            return;
                        const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
                        for (const QVariant &v : m_data->practiceTasks(*flowMembership))
-                           m_data->deletePracticeTask(v.toMap().value(u"id"_s).toString());
+                           m_data->deletePracticeTask(*flowMembership, v.toMap().value(u"id"_s).toString());
                        // A lesson of today closed by a case before: cancelled, so today's lesson is new
                        const QString today = m_data->practiceLesson(*flowMembership, m_data->today()).value(u"entry_id"_s).toString();
                        if (!today.isEmpty())

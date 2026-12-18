@@ -673,6 +673,11 @@ private slots:
         const QString pdf = ArchiveFormat::standardVersion(html);
         QVERIFY(pdf.contains(u"Ton ruhiger."_s));
         QVERIFY(!pdf.contains(u"Mutter"_s));
+        // … and then delete: the student goes, the archive with everything stays (review round 3)
+        QVERIFY(m_data->deleteStudent(lena));
+        QCOMPARE(m_store->get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+        const QString kept = docs.archiveHtml(u"student_archive"_s, lena);
+        QVERIFY(kept.contains(u"Gespräch mit der Mutter"_s) && kept.contains(u"Mutter krank."_s));
         NoteFormat::setPrivateRanges(false);
     }
 
@@ -788,15 +793,16 @@ private slots:
         QVERIFY(m_practice->addTask(card, lena, u"Neu"_s).isEmpty());                    // the model itself
         QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, draft, QString(), false).isEmpty());
         QCOMPARE(m_practice->tasks(card, lena).size(), 1);
-        // Before the end: ticks still go in, and the task can still be put right
+        // Before the end: ticks still go in
         const QVariantMap tick { { u"tasks"_s, QVariantList { QVariantMap {
             { u"id"_s, t }, { u"title"_s, u"Tonleiter"_s }, { u"state"_s, u"run"_s },
             { u"points"_s, QVariantList { QVariantMap { { u"id"_s, p }, { u"text"_s, u"Metronom 60"_s }, { u"done"_s, true } } } } } } } };
         QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, tick, QString(), false).isEmpty());
         QVERIFY(!m_practice->point(p).value(u"done_on"_s).toString().isEmpty());
-        QCOMPARE(m_data->savePracticeTask(lena, m, t, u"Tonleiter G-Dur"_s,
-                                          { QVariantMap { { u"id"_s, p }, { u"text"_s, u"Metronom 60"_s }, { u"done"_s, true } } }),
-                 t);
+        // … but the card is a record now: no edit (decision 18.12.2026, A)
+        QVERIFY(m_data->savePracticeTask(lena, m, t, u"Tonleiter G-Dur"_s,
+                                         { QVariantMap { { u"id"_s, p }, { u"text"_s, u"Metronom 60"_s }, { u"done"_s, true } } })
+                    .isEmpty());
         // A lesson that ends later is still the student's
         QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2099-01-01"_s } }));
         QVERIFY(!m_data->savePracticeTask(lena, m, QString(), u"Neu"_s, {}).isEmpty());
@@ -1038,6 +1044,279 @@ private slots:
         hold(card, u"2026-12-15"_s);
         QVERIFY(!byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
         QVERIFY(!m_data->setPracticeTaskState(m, t, u"run"_s, QString()));
+    }
+
+    // ---------------------------------------------------------------- review round 3
+
+    //! A task of the lesson window's draft as the window sends it: what it shows now and what it
+    //! loaded (base), so that only its own changes count
+    static QVariantMap windowTask(const QString &id, const QString &title, const QString &state, const QVariantList &points,
+                                  const QString &baseState = QString(), const QString &baseTitle = QString())
+    {
+        return { { u"id"_s, id }, { u"title"_s, title }, { u"baseTitle"_s, baseTitle.isEmpty() ? title : baseTitle },
+                 { u"state"_s, state }, { u"baseState"_s, baseState.isEmpty() ? state : baseState },
+                 { u"until"_s, QString() }, { u"baseUntil"_s, QString() }, { u"ticked"_s, false }, { u"points"_s, points } };
+    }
+    static QVariantMap windowPoint(const QString &id, const QString &text, bool done, bool baseDone)
+    {
+        return { { u"id"_s, id }, { u"text"_s, text }, { u"baseText"_s, text }, { u"done"_s, done }, { u"baseDone"_s, baseDone },
+                 { u"priv"_s, false }, { u"basePriv"_s, false } };
+    }
+
+    void staleWindowKeepsWhatChangedElsewhere()
+    {
+        // Another device changed tasks while the lesson window was open here: what the window
+        // did not change itself stays as it is now; what it changed counts (review round 3)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
+        const QString p = m_practice->addPoint(etude, u"Takt 1–8"_s);
+        const QString scale = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        const QString q = m_practice->addPoint(scale, u"G-Dur"_s);
+        // Meanwhile, synchronised from another device
+        QVERIFY(m_practice->setTaskState(etude, Practice::Paused, u"2027-01-15"_s));
+        QVERIFY(m_practice->tickPoint(p, u"2026-12-14"_s));
+        QVERIFY(m_practice->setTaskTitle(scale, u"Tonleiter G-Dur"_s));
+        // The window saves what it loaded, only the point of the scale ticked here
+        const QVariantMap draft { { u"tasks"_s, QVariantList {
+            windowTask(etude, u"Etüde"_s, u"run"_s, { windowPoint(p, u"Takt 1–8"_s, false, false) }),
+            windowTask(scale, u"Tonleiter"_s, u"run"_s, { windowPoint(q, u"G-Dur"_s, true, false) }) } } };
+        QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty());
+        QCOMPARE(m_practice->task(etude).value(u"state"_s).toInt(), int(Practice::Paused));
+        QCOMPARE(m_practice->task(etude).value(u"paused_until"_s).toString(), u"2027-01-15"_s);
+        QCOMPARE(m_practice->point(p).value(u"done_on"_s).toString(), u"2026-12-14"_s);
+        QCOMPARE(m_practice->task(scale).value(u"title"_s).toString(), u"Tonleiter G-Dur"_s);
+        QVERIFY(!m_practice->point(q).value(u"done_on"_s).toString().isEmpty());   // ticked here
+        // A pause decided in the window counts
+        QVariantMap pause = windowTask(scale, u"Tonleiter"_s, u"pause"_s, {}, u"run"_s);
+        pause.insert(u"until"_s, u"2027-02-01"_s);
+        QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, QVariantMap { { u"tasks"_s, QVariantList { pause } } },
+                                            QString(), false).isEmpty());
+        QCOMPARE(m_practice->task(scale).value(u"state"_s).toInt(), int(Practice::Paused));
+        QCOMPARE(m_practice->task(scale).value(u"paused_until"_s).toString(), u"2027-02-01"_s);
+    }
+
+    void taskSheetKeepsWhatChangedElsewhere()
+    {
+        // The sheet "Aufgabe bearbeiten" was open while another device added a point, ticked one
+        // and renamed the task: saving keeps all of that, and removes only what the sheet removed
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Etüde"_s);
+        const QString a = m_practice->addPoint(t, u"Takt 1–8"_s);
+        const QString b = m_practice->addPoint(t, u"Takt 9–16"_s);
+        const QVariantMap base { { u"title"_s, u"Etüde"_s }, { u"pointIds"_s, QStringList { a, b } } };
+        const QString c = m_practice->addPoint(t, u"Takt 17–24"_s);   // elsewhere
+        QVERIFY(m_practice->tickPoint(a, u"2026-12-14"_s));
+        QVERIFY(m_practice->setTaskTitle(t, u"Etüde Nr. 3"_s));
+        // The sheet: b removed on purpose, a as loaded, one point added
+        const QVariantList points { windowPoint(a, u"Takt 1–8"_s, false, false), QVariantMap { { u"text"_s, u"Takt 25–32"_s } } };
+        QCOMPARE(m_data->savePracticeTask(lena, m, t, u"Etüde"_s, points, base), t);
+        QStringList texts;
+        for (const QVariant &v : m_practice->task(t).value(u"points"_s).toList())
+            texts << v.toMap().value(u"text"_s).toString();
+        QVERIFY2(texts.contains(u"Takt 1–8"_s) && texts.contains(u"Takt 17–24"_s) && texts.contains(u"Takt 25–32"_s)
+                     && !texts.contains(u"Takt 9–16"_s),
+                 qPrintable(texts.join(u", "_s)));
+        QCOMPARE(m_practice->point(a).value(u"done_on"_s).toString(), u"2026-12-14"_s);
+        QCOMPARE(m_practice->task(t).value(u"title"_s).toString(), u"Etüde Nr. 3"_s);
+        Q_UNUSED(c)
+    }
+
+    void endedLessonIsReadOnly()
+    {
+        // Decision 18.12.2026 (A): after the end the card is a record. For a lesson before the
+        // end: ticks, finishing by a tick, the note, closing. Nothing new, no correction, no other
+        // change – by any way, the model included (review round 3)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        const QString p = m_practice->addPoint(t, u"G-Dur"_s);
+        const QString u = m_practice->addTask(card, lena, u"Etüde"_s);
+        hold(card, u"2026-11-17"_s);
+        const QString later = m_practice->addPoint(t, u"A-Dur"_s);   // not given yet
+        QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2026-11-30"_s } }));
+        // The card: no edit, no state, no order, no delete
+        QVERIFY(m_data->savePracticeTask(lena, m, t, u"Tonleiter neu"_s, {}).isEmpty());
+        QVERIFY(!m_data->setPracticeTaskState(m, u, u"pause"_s, u"2027-01-01"_s));
+        QVERIFY(!m_data->movePracticeTask(m, u, -1));
+        QVERIFY(!m_data->deletePracticeTask(m, u));
+        QVERIFY(!m_practice->task(u).isEmpty());
+        // No preparation, no correction (screen and model)
+        QVERIFY(!m_data->savePracticePreparation(m, u"2026-11-24"_s, { t }, QString()));
+        QVERIFY(!m_data->practiceHistory(m).value(0).toMap().value(u"correctable"_s).toBool());
+        QVERIFY(m_data->practiceCorrectionCandidates(m).isEmpty());
+        const int closings = m_practice->closings(lena, card).size();
+        QVERIFY(m_data->correctPracticeLesson(lena, m, { later }).isEmpty());
+        QVERIFY(m_practice->correct(lena, card, at(u"2026-12-18"_s), { later }).isEmpty());
+        QCOMPARE(m_practice->closings(lena, card).size(), closings);
+        QVERIFY(m_practice->addPoint(t, u"Neu"_s).isEmpty());
+        // A lesson before the end: a new point, a new title, a pause are refused
+        const auto lessonWith = [&](const QVariantMap &task) {
+            return m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, QVariantMap { { u"tasks"_s, QVariantList { task } } }, QString(),
+                                              false);
+        };
+        QVERIFY(lessonWith(windowTask(t, u"Tonleiter"_s, u"run"_s, { QVariantMap { { u"text"_s, u"Neu"_s } } })).isEmpty());
+        QVERIFY(lessonWith(windowTask(t, u"Tonleiter D-Dur"_s, u"run"_s, {}, QString(), u"Tonleiter"_s)).isEmpty());
+        QVERIFY(lessonWith(windowTask(u, u"Etüde"_s, u"pause"_s, {}, u"run"_s)).isEmpty());
+        QCOMPARE(m_practice->task(t).value(u"points"_s).toList().size(), 2);
+        // Ticks, "geschafft", the note and the closing go in
+        const QString note = m_data->addNote(m, u"2026-11-24"_s, u"Abschied, Noten zurück"_s, false);
+        QVariantMap finished = windowTask(u, u"Etüde"_s, u"run"_s, {});
+        finished.insert(u"ticked"_s, true);
+        const QVariantMap ticks { { u"tasks"_s, QVariantList {
+            windowTask(t, u"Tonleiter"_s, u"run"_s, { windowPoint(p, u"G-Dur"_s, true, false) }), finished } } };
+        QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, ticks, note, true).isEmpty());
+        QVERIFY(!m_practice->point(p).value(u"done_on"_s).toString().isEmpty());
+        QCOMPARE(m_practice->task(u).value(u"state"_s).toInt(), int(Practice::Finished));
+        QCOMPARE(m_practice->closings(lena, card).size(), closings + 1);
+    }
+
+    void linkedLessonEndedKeepsTheOtherOpen()
+    {
+        // Two lessons of the student share one card (D-07); one has ended: through it nothing
+        // new, through the running one everything (review round 3)
+        QString lena;
+        const QString ended = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(ended);
+        const QString friday = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 4 }, { u"start_time"_s, u"16:00"_s },
+                                                              { u"end_time"_s, u"16:45"_s } });
+        const QString running = m_store->create(u"membership"_s, { { u"lesson_id"_s, friday }, { u"student_id"_s, lena },
+                                                                   { u"start_date"_s, u"2026-09-01"_s }, { u"card_id"_s, card } });
+        QCOMPARE(m_practice->cardOf(running), card);
+        const QString t = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        QVERIFY(m_store->update(u"membership"_s, ended, { { u"end_date"_s, u"2026-11-30"_s } }));
+        const QVariantMap newTask { { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, u"new:1"_s }, { u"title"_s, u"Neu"_s },
+                                                                                { u"state"_s, u"run"_s }, { u"points"_s, QVariantList() } } } } };
+        QVERIFY(m_data->savePracticeTask(lena, ended, QString(), u"Neu"_s, {}).isEmpty());
+        QVERIFY(m_data->savePracticeLesson(lena, ended, u"2026-11-24"_s, newTask, QString(), false).isEmpty());
+        QVERIFY(!m_data->setPracticeTaskState(ended, t, u"pause"_s, QString()));
+        QVERIFY(!m_data->savePracticeTask(lena, running, QString(), u"Neu"_s, {}).isEmpty());
+        QVERIFY(m_data->setPracticeTaskState(running, t, u"pause"_s, QString()));
+    }
+
+    void onlyForMeNeedsASingleCopy()
+    {
+        // A single lesson that ended up with two students (offline changes merged): a note for
+        // all has two copies, and "Nur für mich" would make only one private. Refused (S4)
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 } });
+        const QString lena = m_store->create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        const QString mia = m_store->create(u"student"_s, { { u"forename"_s, u"Mia"_s } });
+        const QString mLena = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, lena },
+                                                                 { u"start_date"_s, u"2026-09-01"_s } });
+        const QString mMia = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, mia },
+                                                                { u"start_date"_s, u"2026-09-01"_s } });
+        const QString note = m_data->addNote(mLena, u"2026-12-15"_s, u"Gespräch mit der Mutter"_s, true);
+        QCOMPARE(m_data->notes(mMia).size(), 1);   // the copy
+        QVERIFY(!m_data->setNoteVisibility(mLena, note, true));
+        QCOMPARE(m_data->notes(mLena).first().toMap().value(u"visibility"_s).toInt(), 0);
+        QCOMPARE(m_data->notes(mMia).first().toMap().value(u"visibility"_s).toInt(), 0);
+        QVERIFY(m_data->setNoteVisibility(mLena, note, false));   // public is always fine
+    }
+
+    void privateBlockWithItsOwnMarksStaysPrivate()
+    {
+        // The private block of a plan with its own "%%" (a range inside it): every part of it
+        // stays private, nothing reaches the homework or the PDF (S4, review round 3)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter"_s, false);
+        const bool done = m_data->planToTasks(plan, u"Tonleiter"_s, QString(), false, u"Geheim %%Steuer\nZweite %%Zeile%% Ende"_s);
+        QString content;
+        for (const QVariant &v : m_data->notes(m))
+            if (v.toMap().value(u"date"_s).toString() == u"2026-12-15"_s)
+                content = v.toMap().value(u"content"_s).toString();
+        const QString shown = NoteFormat::publicText(content);
+        const QString pdf = NoteFormat::withoutPrivate(content);
+        const QString marked = m_data->markedPrivate(u"Frei %%halb"_s);
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(done);
+        QVERIFY2(content.contains(u"Steuer"_s) && content.contains(u"Ende"_s), qPrintable(content));
+        for (const QString &word : { u"Geheim"_s, u"Steuer"_s, u"Zweite"_s, u"Zeile"_s, u"Ende"_s }) {
+            QVERIFY2(!shown.contains(word), qPrintable(shown));
+            QVERIFY2(!pdf.contains(word), qPrintable(pdf));
+        }
+        QVERIFY2(marked.contains(u"halb"_s) && !NoteFormat::publicText(marked).contains(u"halb"_s), qPrintable(marked));
+        // Real notes (ranges off): nothing is marked
+        QCOMPARE(m_data->markedPrivate(u"Rabatt 20%% heute"_s), u"Rabatt 20%% heute"_s);
+    }
+
+    void olderApiClosesTheLessonItNames()
+    {
+        // The older test API takes the lesson's id too (review round 3, OP-01 everywhere)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        m_practice->addTask(card, lena, u"Tonleiter"_s);
+        const QString first = u"22222222-2222-4222-8222-222222222222"_s;
+        const QString named = u"dddddddd-dddd-4ddd-8ddd-dddddddddddd"_s;
+        for (const QString &id : { first, named })
+            m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, u"2026-12-15"_s }, { u"state"_s, 0 } });
+        const QString closing = m_data->completePracticeLesson(lena, m, u"2026-12-15"_s, named);
+        QVERIFY(!closing.isEmpty());
+        QCOMPARE(m_practice->closing(closing).value(u"entry_id"_s).toString(), named);
+    }
+
+    void refusedSaveLeavesNoCard()
+    {
+        // A refused task or preparation of a lesson without a card leaves no card behind
+        const auto bare = [&](const QString &end, QString *student) {
+            *student = m_store->create(u"student"_s, { { u"forename"_s, u"Ida"_s } });
+            const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 2 } });
+            return m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, *student },
+                                                      { u"start_date"_s, u"2026-09-01"_s }, { u"end_date"_s, end } });
+        };
+        QString ida;
+        const QString ended = bare(u"2026-11-30"_s, &ida);
+        QVERIFY(m_data->savePracticeTask(ida, ended, QString(), u"Neu"_s, {}).isEmpty());
+        QVERIFY(!m_data->savePracticePreparation(ended, u"2026-11-24"_s, {}, QString()));
+        QVERIFY(m_practice->cardOf(ended).isEmpty());
+        QString ben;
+        const QString running = bare(QString(), &ben);
+        QString mia;
+        const QString other = screenLesson(u"Mia"_s, &mia);
+        const QString foreign = m_practice->addTask(m_practice->cardOf(other), mia, u"Menuett"_s);
+        QVERIFY(!m_data->savePracticePreparation(running, u"2026-12-22"_s, { foreign }, QString()));
+        QVERIFY(m_practice->cardOf(running).isEmpty());
+    }
+
+    void finishedAfterTheLastLessonLocksWithTheNext()
+    {
+        // B1 in its own words: "solange danach noch keine Stunde abgeschlossen wurde" – also for a
+        // task that came after the last closing and was finished at once (review round 3)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        m_practice->addTask(card, lena, u"Tonleiter"_s);
+        hold(card, u"2026-12-01"_s);
+        const QString t = m_practice->addTask(card, lena, u"Lied"_s);
+        QVERIFY(m_data->setPracticeTaskState(m, t, u"done"_s, QString()));
+        QVERIFY(byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
+        hold(card, u"2026-12-08"_s);
+        QVERIFY(!byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
+        QVERIFY(!m_data->setPracticeTaskState(m, t, u"run"_s, QString()));
+    }
+
+    void lessonPreviewLeavesOutWhatIsOnlyForMe()
+    {
+        // The lesson's preview of the last note (schedule, lesson page) lies open in the lesson:
+        // nothing "Nur für mich" in it (S4, own review round 3)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString lesson = m_store->get(u"membership"_s, m).value(u"lesson_id"_s).toString();
+        m_data->addNote(m, u"2026-12-08"_s, u"Ton ruhiger. %%Mutter krank.%% Weiter so."_s, false);
+        const QString whole = m_data->addNote(m, u"2026-12-15"_s, u"Gespräch mit der Mutter"_s, false);
+        QVERIFY(m_data->setNoteVisibility(m, whole, true));
+        const QVariantMap preview = m_data->lesson(lesson).value(u"students"_s).toList().value(0).toMap();
+        NoteFormat::setPrivateRanges(false);
+        const QString last = preview.value(u"lastNote"_s).toString();
+        QVERIFY2(last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s), qPrintable(last));
+        QCOMPARE(preview.value(u"lastNoteDate"_s).toString(), u"2026-12-08"_s);
     }
 
     void productiveSchemaHasNoHistory()

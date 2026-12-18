@@ -542,7 +542,7 @@ private slots:
         };
         QCOMPARE(data->savePracticeTask(studentId, membershipId, firstId, u"Erste Aufgabe geändert"_s, editedPoints),
                  firstId);
-        QVERIFY(data->deletePracticeTask(secondId));
+        QVERIFY(data->deletePracticeTask(membershipId, secondId));
         const QString thirdId = data->savePracticeTask(
             studentId, membershipId, QString(), u"Dritte Aufgabe"_s,
             { QVariantMap { { u"text"_s, u"Punkt D"_s }, { u"done"_s, true }, { u"priv"_s, false } } });

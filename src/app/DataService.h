@@ -338,16 +338,20 @@ public:
     Q_INVOKABLE QVariantList practiceTasks(const QString &membershipId) const;
     //! Creates (id empty) or updates a task and its points; returns the task id or empty
     Q_INVOKABLE QString savePracticeTask(const QString &studentId, const QString &membershipId,
-                                         const QString &id, const QString &title, const QVariantList &points);
+                                         const QString &id, const QString &title, const QVariantList &points,
+                                         const QVariantMap &base = QVariantMap());
     //! Moves one practice task one step up/down on its lesson card (order = priority)
     Q_INVOKABLE bool movePracticeTask(const QString &membershipId, const QString &id, int delta);
     //! Removes one practice task with its points (tombstones)
-    Q_INVOKABLE bool deletePracticeTask(const QString &id);
+    Q_INVOKABLE bool deletePracticeTask(const QString &membershipId, const QString &id);
     //! Finishes the lesson of a card on \a date: documents the current task/point state as an
     //! immutable history entry. Returns the entry id; repeating the same card and day returns
     //! the existing id without creating a second entry.
     Q_INVOKABLE QString completePracticeLesson(const QString &studentId, const QString &membershipId,
-                                               const QString &date);
+                                               const QString &date, const QString &entryId = QString());
+    //! \a text with every part marked "Nur für mich" where ranges are on (test mode); unchanged
+    //! on real notes
+    Q_INVOKABLE QString markedPrivate(const QString &text) const;
     //! Finished lessons of a lesson card, newest first:
     //! id, student_id, membership_id, date, completed_at, tasks [{ id, title, position, points }]
     Q_INVOKABLE QVariantList practiceLessons(const QString &membershipId) const;

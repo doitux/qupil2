@@ -1028,7 +1028,7 @@ Item {
             Data.savePracticeTask(studentId, membershipId, draft.id, draft.title, draft.points)
         }
         function deleteTask(studentId, id) {
-            Data.deletePracticeTask(id)
+            Data.deletePracticeTask(membershipId, id)
         }
     }
 
@@ -1097,7 +1097,7 @@ Item {
         iconName: "trash"
         rejectText: qsTrId("common.cancel")
         acceptText: qsTrId("common.delete")
-        onAccepted: Data.deletePracticeTask(practiceTaskMenu.task.id)
+        onAccepted: Data.deletePracticeTask(detail.currentMembership, practiceTaskMenu.task.id)
     }
     // Pause "until about": 2 weeks, 4 weeks, a day, open (decision 17.12.2026)
     Sheet {
