@@ -149,10 +149,11 @@ als OP-35 bei Phase 6.
 ## Offene Punkte
 
 - OP-01 | Stand: erledigt | Nachweis: `hintOpensTheLessonThatIsOpen` (beide Reihenfolgen der Kennungen, zwei offene Stunden), `lessonWindowSavesIntoTheLessonItShowed`, `olderApiClosesTheLessonItNames`, UI `practice-lesson-flow`; Commits `423d596f`, `b83875e9`, `3c59606b`
-- OP-02 | Stand: erledigt | Nachweis: `endedLessonGetsNoNewTasks`, `endedLessonIsReadOnly`, `linkedLessonEndedKeepsTheOtherOpen`, UI `practice-lesson-flow`; Entscheidung A vom 18.12.2026; Commits `423d596f`, `3c59606b`
+- OP-02 | Stand: erledigt | Nachweis: `endedLessonGetsNoNewTasks`, `endedLessonIsReadOnly`, `linkedLessonEndedKeepsTheOtherOpen`, `endedLessonRefusesTheLastWays` (Konfliktwahl, „Aufgaben verwenden“, alte Schnittstelle), UI `practice-lesson-flow`; alle Schreibwege mit ihrer Prüfung in `docs/tasks-model.md`; Entscheidung A vom 18.12.2026; Commits `423d596f`, `3c59606b`, `7dffef12`
 - OP-03 | Stand: erledigt | Nachweis: `finishedByMistakeCanBeTakenBack`, `finishedAfterTheLastLessonLocksWithTheNext`, UI `practice-lesson-flow`
 - OP-04 | Stand: erledigt | Nachweis: ohne eigenen Test (Rolle eines Bedienelements, §4.6: keine Einzeltests für Bedienelemente), Commit `b83875e9`
 - OP-05 | Stand: erledigt | Nachweis: UI `practice-private-note` (Speichern scheitert, die Karte bleibt an), Commit `b83875e9`
+- OP-39 | Stand: erledigt | Nachweis: `catchUpOffersTheLastLessonBeforeTheEnd`, UI `practice-lesson-flow` („Stunde nachtragen“ auf der beendeten Karte, Endtag und Tag vor dem Beginn abgelehnt, Abschluss mit Notiz); Entscheidung des Nutzers vom 18.12.2026 (Variante A); Commits `7e48ffb9`, `6a888aa7`
 
 ## 10. Prüfrunde 2 (drei Reviews auf `c488167`) und Nachtrag (drei Reviews auf `34f17ce8`), Reparatur
 
@@ -279,6 +280,84 @@ alter Aufgabeneditor, Vorschau, Tagesübersicht, PDF, Hausaufgabe.
 - CI (Qt 6.8.3) auf dem letzten Commit: beim Schreiben gestartet. Das Ergebnis, getrennt nach Push- und PR-Lauf,
   steht an PR #29 und im Prüfauftrag; „abgewartet“ gilt erst, wenn dort alles fertig ist.
 
+## 14. Prüfrunde 4 (drei Reviews auf `05047271`), „Stunde nachtragen“ und Reparatur
+
+Ein Review fand keinen Blocker, zwei fanden zusammen sieben; alle trafen zu, ich habe jeden im Code nachgeprüft.
+Die meisten gehen auf meine Durchsicht in Runde 3: Ich hatte die Wege nach einer Liste im Kopf geprüft. Dagegen
+steht jetzt die Tabelle der Schreibwege (unten). Vorher hast du „Stunde nachtragen“ entschieden (Variante A,
+`projekt-entscheidungen.md`): rot `7e48ffb9`, grün `6a888aa7`. Runde 4: rot `2bcbd431` (sieben Datentests rot,
+jeweils aus dem erwarteten Grund; UI rot am ersten neuen Schritt), grün `7dffef12`; beim Schreiben der Tabelle ein
+eigener Fund, rot `109e86a6`, grün `7fb0ca1b`.
+
+| Befund | Behebung | Nachweis |
+|---|---|---|
+| Private Notiz → Planung → „als Aufgaben übernehmen“ macht den Text zur öffentlichen Aufgabe (S4) | Im Datenweg: nichts „Nur für mich“ wird Titel oder Punkt einer Aufgabe; ein Block mit privatem Teil geht ganz in die private Notiz, sein öffentlicher Teil darf Aufgabe werden. Der Planungsabschluss sperrt solche Blöcke von Anfang an | `privatePlanNeverBecomesATask` |
+| „Neue Notiz daraus“ einer privaten Notiz in einem Unterricht, der inzwischen Gruppe ist: Kopie öffentlich (S4) | `keepNotePrivate`: Schalter, wo erlaubt, sonst der ganze Text als private Stelle in jeder Kopie; auch wenn der Schalter scheitert | `privateNoteStaysPrivateWhereTheSwitchCannot`, UI `practice-private-note` |
+| Private Notiz wird auf einem anderen Gerät gelöscht, während „Planen“ offen ist: Planung öffentlich (S4) | Das Fenster merkt sich beim Öffnen, dass die Quelle privat war | UI `practice-private-note` |
+| Anderes Gerät löscht Punkt oder Aufgabe: das ganze Speichern scheitert | Was anderswo gelöscht wurde, bleibt gelöscht, der Rest wird gespeichert; fremde Kennungen werden weiter abgelehnt; eine anderswo gelöschte Aufgabe holt das Blatt nicht zurück (mit Meldung) | `deletedElsewhereIsSkipped` |
+| Anderes Gerät sortiert Punkte um, „Aufgabe ändern“ setzt die alte Reihenfolge zurück | Reihenfolge nur, wenn das Blatt selbst umsortiert hat | `taskSheetKeepsAnOrderChangedElsewhere` |
+| Nachgetragene Gruppenstunde zählt einen Schüler, der erst später eintrat (S1/S3) | `studentsOf` zählt auch `start_date`; Fenster, Vorbereiten und alte Schnittstelle lehnen einen Tag vor dem Beginn ab, das Datumsfeld sagt es | `closingCountsOnlyWhoHadTheLesson`, UI `practice-lesson-flow` |
+| Akte (Entscheidung A): Konfliktwahl, „Aufgaben verwenden“, alte Abschluss-Schnittstelle über eine beendete Zuordnung | Alle drei lehnen ab; das Modell wählt nur bei einer laufenden Zuordnung; die beendete Karte zeigt den Konflikt ohne „Auswählen“. Über eine laufende Zuordnung derselben Karte geht alles | `endedLessonRefusesTheLastWays`, UI `practice-lesson-flow` |
+| „Verschieben“ prüft nicht, wessen Aufgabe es ist (Gruppenkarte) | Nur Aufgaben des Schülers der Zuordnung | `movingTakesOnlyTheStudentsOwnTask` |
+| (eigener Fund beim Schreiben der Tabelle) `keepNotePrivate` hätte auch die Notiz eines anderen Schülers privat markiert | Nur Notizen des Schülers der Zuordnung | `privateNoteStaysPrivateWhereTheSwitchCannot` |
+| Regelprüfung: Beleg in anderer Spalte, Abschnitte in HTML-Kommentaren, `--strict` ohne Basis, Klassenname im Text, `TextTouch` im Kommentar, auskommentierte Version | Alle sechs geschlossen; dazu die Tabelle der Schreibwege | `tools/dev/test_check_rules.py`: 42 Gegentests; die Prüfung von `05047271` lässt 10 davon durch |
+| Sabotage: UI-Fall zählt jeden Fehler; Ergebnis nicht vom Werkzeug; Commit nicht gebunden; Wiederherstellungs-Bau ohne Folgen | Jeder UI-Fall nennt seinen Schritt, ein anderer Fehlerschritt ist „WRONG STEP“; sauberes Repository, das Werkzeug baut den Commit selbst und schreibt die Datei selbst; ein gescheiterter Bau lässt den Lauf scheitern | `tools/dev/test_sabotage.py`: 8 Gegentests |
+
+**Absicherung statt Kopfarbeit: die Tabelle der Schreibwege.** In `docs/tasks-model.md` steht jetzt jede
+schreibende Funktion von `DataServicePractice.cpp` und jede öffentliche schreibende Funktion von `Practice` (39,
+dazu `planToTasks`) mit jeder Schutzprüfung: beendeter Unterricht, Beginn, fremde Daten, geladene Werte, „Nur für
+mich“ – jeweils `yes …`, `no – Grund` oder `n/a – Grund` – und einem Test. Die Regelprüfung schlägt fehl, wenn eine
+Funktion fehlt, eine Angabe keinen Grund hat oder kein Test genannt ist (Leitlinien §4.7 ergänzt). Sie prüft die
+Form, nicht ob die Angabe stimmt; das bleibt beim Reviewer. Beim Ausfüllen fiel der Fund in `keepNotePrivate` auf.
+
+**Ehrlich vermerkt:**
+- Zwei ältere Tests (`joiningTwoCardsIsNoLesson`, `noCorrectionRightAfterAJoin`) hatten eine Stunde am Tag vor
+  dem Beginn der neuen Zuordnung. Mit der neuen Regel zählt sie dort nicht mehr; ich habe in beiden den Beginn
+  auf den Tag dieser Stunde gelegt. Was sie prüfen, bleibt gleich.
+- Dass der Planungsabschluss private Blöcke von Anfang an sperrt, ist nur für gekoppelte Schüler sichtbar; im
+  Testmodus gibt es keine Kopplung, deshalb hat es keinen UI-Schritt. Der Datenweg (`planToTasks`) prüft es
+  unabhängig davon.
+- Die Modellfunktionen ohne eigene Prüfung (z. B. `Practice::setTaskTitle`) erreicht nur der Bildschirm; das steht
+  so in der Tabelle. Ruft sie später ein anderer Weg auf, muss dessen Zeile die Prüfung nennen.
+- Der alte Aufgabenweg (Schema 8) bleibt bis Phase 6 unverändert (OP-38).
+- Die neue Schrittprüfung des Sabotage-Werkzeugs hat sechs UI-Ergebnisse als „WRONG STEP“ gemeldet. Vier Mal
+  stand bei mir der falsche erwartete Schritt (der schützende Schritt kam früher), einmal war die Mutation zu
+  breit. Zwei Mal war es eine echte Lücke im Test: `practice-private-note` allein tippte das „Weitere Aktionen“
+  einer Notiz statt das des Schülers und hatte ohne `practice-lesson-flow` davor keine Aufgabe des neuen Modells.
+  Damit waren zwei „caught“ aus Runde 3 (Löschsperre, OP-05) **kein Beleg** – genau das hatte ein Reviewer
+  vermutet. Beides ist behoben (`ff086d66`): eigene Auswahl „first:“ für den Knopf des Schülers, die Aufgabe legt
+  der Fall selbst an; der Fall läuft jetzt auch allein grün.
+
+**Fünf Fälle, Zeitpunkt, Gegner-Sicht:** mehrere Einträge (zwei Schüler einer Gruppenkarte, zwei Zuordnungen einer
+Karte, zwei Kopien einer Notiz, zwei Fassungen einer Stunde); andere Daten (fremde Aufgabe beim Verschieben, fremde
+gelöschte Aufgabe im Fenster, fremde Notiz bei `keepNotePrivate`); Abbruch (gelöschte Aufgabe im Blatt mit Meldung);
+jeder Zustand (vor dem Beginn, am Beginn, vor dem Ende, am Endtag, danach; Punkt und Aufgabe anderswo gelöscht oder
+umsortiert). Zeitpunkt: Löschen auf einem anderen Gerät, während Fenster, Blatt oder „Planen“ offen sind;
+Eintritt nach der nachgetragenen Stunde. Gegner-Sicht: jeder Weg zur Konfliktwahl (Karte, Bildschirmfunktion,
+Modell), zum Abschluss (Fenster, alte Schnittstelle, Modell), zu „Nur für mich“ (Kopie, Planung in beide
+Richtungen, Planung zu Aufgaben, Aufgabeneditor).
+
+## 15. Läufe nach Runde 4
+
+- `tools/dev/check-all.sh` am 18.12.2026 auf `ff086d66` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 42
+  von 42, die des Sabotage-Werkzeugs 8 von 8, Bau ok, alle 13 CTest-Programme grün (`tst_practice_history` 60
+  Fälle, `tst_practice` 62, `tst_tasks` 18, `tst_notes` 35, `tst_testmode` 7 …), UI-Fälle `practice-tasks`,
+  `practice-lesson-flow`, `practice-private-note`, `plan-save`, `plan-tasks`, `plan-tasks-edit`,
+  `plan-from-note-lines`, `plan-finish-lines`, `note-share`, `idea-demo` und die Tastaturfälle `dialogs-*` je
+  Handy (390×844) und Tablet (1280×800) grün; Bilder der Aufgabenkarte, des Verlaufs und des Stundenfensters
+  angesehen. `practice-private-note` läuft jetzt auch allein grün.
+- Sabotage auf `ff086d66` mit dem verbesserten Werkzeug: **78 von 78 erkannt, jede UI-Sabotage an ihrem benannten
+  Schritt**, Wiederherstellungs-Bau ok. Die Datei `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` ist
+  die unveränderte Ausgabe des Werkzeugs (sie ersetzt die handgeschriebene Fassung aus Runde 3); 55 Datenfälle, 23
+  UI-Fälle. Der Lauf davor auf `27eb7343` meldete 71 von 77 und sechs „WRONG STEP“ (§14).
+- Mehrere Läufe fanden Fehler in meinen neuen Testschritten, nicht in der App: Meldungen über dem nächsten Knopf
+  (Schritte warten jetzt), eine Konfliktfassung, die sich nicht löschen ließ (jetzt über die Auswahl aufgelöst).
+- CI (Qt 6.8.3) auf dem letzten Commit: beim Schreiben gestartet; das Ergebnis, getrennt nach Push- und PR-Lauf,
+  steht an PR #29 und im Prüfauftrag. „Abgewartet“ gilt erst, wenn dort alles fertig ist.
+- Eine Beobachtung als Frage (keine Änderung): Eine nachgetragene Stunde steht im Verlauf oben und setzt „Übephase
+  seit“ auf ihren Tag, weil Verlauf und Runden der Reihenfolge der Abschlüsse folgen, nicht dem Datum der Stunde.
+  Das war schon mit der Datumswahl aus Runde 3 so; ob das so bleiben soll, ist eine fachliche Frage an den Nutzer.
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -288,19 +367,19 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code, rote Läufe in §10 und §12 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste und Ergebnis. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`; grün `423d596f`, `3c59606b`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`; grün `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
-| `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (dort streng und mit allen Commits); Gegentests | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
-| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen; CI-Ergebnis siehe §13 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh`, §13 |
-| `A-UI` | Oberflächentest je neuer Funktion | Jede neue Bedienung hat einen Schritt (§12) | UI `practice-lesson-flow`, `practice-private-note`, `dialogs-lesson-window` |
-| `A-S1` | Kein Datensatz verloren | Zuordnung mit neuen Aufgaben bleibt beim Entfernen; Löschen gesperrt, solange das Archiv das neue Modell nicht aufnimmt (OP-24); Archivieren und danach Löschen behält alles im Archiv | `removingANewStudentKeepsTheirTasks`, `studentWithNewTasksIsNotDeleted`, `privateNotesAreKeptInTheArchive` |
+| `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; neu die Tabelle der Schreibwege | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
+| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen; CI-Ergebnis siehe §15 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
+| `A-UI` | Oberflächentest je neuer Funktion | Jede neue Bedienung hat einen Schritt (§12, §14: „Stunde nachtragen“, Tag vor dem Beginn, Konflikt auf der beendeten Karte, Kopie und Planung privater Notizen) | UI `practice-lesson-flow`, `practice-private-note`, `dialogs-lesson-window` |
+| `A-S1` | Kein Datensatz verloren | Zuordnung mit neuen Aufgaben bleibt beim Entfernen; Löschen gesperrt, solange das Archiv das neue Modell nicht aufnimmt (OP-24); Archiv behält alles; Abschlüsse nur für Schüler, die die Stunde hatten; fremde Aufgaben werden nicht verschoben; anderswo Gelöschtes bleibt gelöscht, ohne das Übrige zu verlieren | `removingANewStudentKeepsTheirTasks`, `studentWithNewTasksIsNotDeleted`, `privateNotesAreKeptInTheArchive`, `closingCountsOnlyWhoHadTheLesson`, `movingTakesOnlyTheStudentsOwnTask`, `deletedElsewhereIsSkipped` |
 | `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung in Phase 3, Schema-Version bleibt 8 (von der Regelprüfung erzwungen) | `src/core/Schema.h` |
-| `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse nur über Abschluss, Korrektur, Auswahl; keine Korrektur bei Konflikt, nach Zusammenlegung oder nach dem Ende; zweite Stunde eines Tages lässt die erste unverändert | `noCorrectionWhileVersionsDisagree`, `noCorrectionRightAfterAJoin`, `endedLessonIsReadOnly`, `hintOpensTheLessonThatIsOpen` |
-| `A-S4` | Nichts Privates nach außen | Geprüfte Wege: Hausaufgabe, Schüler-PDF, Teilen, Tagesübersicht, Vorschau, Planungsblock (neuer und alter Weg), Notiz aus Planung, Planung aus privater Notiz, Gruppen, zwei Kopien. Offen und entschieden: ältere Geräte (OP-30), Schreibreihenfolge (OP-37) | `privateTextNeverLeavesWithTheHomework`, `dayOverviewLeavesOutWhatIsOnlyForMe`, `lessonPreviewLeavesOutWhatIsOnlyForMe`, `privateBlockWithItsOwnMarksStaysPrivate`, `onlyForMeNeedsASingleCopy`, UI `practice-private-note` |
+| `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse nur über Abschluss, Korrektur, Auswahl; keine Korrektur bei Konflikt, nach Zusammenlegung oder nach dem Ende; keine Auswahl über eine beendete Zuordnung; nachgetragene Stunden nur für Schüler dieses Tages | `noCorrectionWhileVersionsDisagree`, `noCorrectionRightAfterAJoin`, `endedLessonIsReadOnly`, `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson` |
+| `A-S4` | Nichts Privates nach außen | Geprüfte Wege: Hausaufgabe, Schüler-PDF, Teilen, Tagesübersicht, Vorschau, Planungsblock (neuer und alter Weg), Notiz aus Planung, Planung aus privater Notiz (auch wenn sie anderswo gelöscht wird), Planung zu Aufgaben, Kopie einer privaten Notiz, Gruppen, zwei Kopien. Offen und entschieden: ältere Geräte (OP-30), Schreibreihenfolge (OP-37) | `privateTextNeverLeavesWithTheHomework`, `dayOverviewLeavesOutWhatIsOnlyForMe`, `lessonPreviewLeavesOutWhatIsOnlyForMe`, `privateBlockWithItsOwnMarksStaysPrivate`, `onlyForMeNeedsASingleCopy`, `privatePlanNeverBecomesATask`, `privateNoteStaysPrivateWhereTheSwitchCannot`, UI `practice-private-note` |
 | `A-S5` | Fremde Dateien löschen nichts | nicht anwendbar: kein Sync-, Nextcloud- oder WLAN-Weg geändert; mehrere Geräte nur über die Basiswerte des Fensters (§12) | `staleWindowKeepsWhatChangedElsewhere` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §7 und der Prüfauftrag nach Vorlage bitten um den vollständigen Diff | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“ mit Stand und Nachweis; neue spätere Punkte OP-38, OP-39 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“ mit Stand und Nachweis; OP-39 auf deine Entscheidung erledigt, OP-38 bei Phase 6 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage dieses Berichts hat einen Test, einen Eintrag in der Liste oder eine Regel; die Regelprüfung schlägt jeden Verweis nach. Was sie nicht kann (ob ein Test den ganzen Punkt deckt), steht hier und bleibt beim Reviewer | `tools/dev/test_check_rules.py` |
-| `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 (erster Stand), §10 und §12 (Reparaturen) | `linkedLessonEndedKeepsTheOtherOpen`, `refusedSaveLeavesNoCard`, `taskSheetKeepsWhatChangedElsewhere` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Vor/während/nach Konflikt, Fenster und Ende; jeder andere Weg zur selben Funktion (§12) | `noCorrectionWhileVersionsDisagree`, `endedLessonIsReadOnly`, `staleWindowKeepsWhatChangedElsewhere` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runden 1 bis 3 fanden Blocker; nach dieser Reparatur eine Runde mit einem Reviewer auf den ganzen Stand. Gemergt wird erst nach einer Runde ohne Blocker | `.qupil-wissen/projekt-entscheidungen.md` |
+| `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 (erster Stand), §10, §12 und §14 (Reparaturen) | `linkedLessonEndedKeepsTheOtherOpen`, `refusedSaveLeavesNoCard`, `deletedElsewhereIsSkipped`, `closingCountsOnlyWhoHadTheLesson` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Vor/während/nach Konflikt, Fenster, Beginn und Ende; Löschen anderswo bei offenem Fenster; jeder andere Weg zur selben Funktion (§12, §14), festgehalten in der Tabelle der Schreibwege | `endedLessonRefusesTheLastWays`, `deletedElsewhereIsSkipped`, `docs/tasks-model.md` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runden 1 bis 4 fanden Blocker; nach dieser Reparatur wieder eine Runde auf den ganzen Stand. Gemergt wird erst nach einer Runde ohne Blocker | `.qupil-wissen/projekt-entscheidungen.md` |

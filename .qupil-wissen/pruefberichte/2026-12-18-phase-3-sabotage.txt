@@ -1,62 +1,80 @@
-Sabotage check of phase 3 (review rounds 2 and 3), case list tools/dev/sabotage-phase-3.json, build copy of the stated commits (local Qt 6.4).
-Data cases on 3c59606b:
-caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen)
-caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen)
-caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen)
-caught       R2 window uses the id  (hintOpensTheLessonThatIsOpen)
-caught       R2 end day counts as ended  (endedLessonGetsNoNewTasks)
-caught       R2 model refuses an ended lesson  (endedLessonGetsNoNewTasks)
-caught       R2 new membership with tasks is kept  (removingANewStudentKeepsTheirTasks)
-caught       R2 canCorrect during a conflict  (noCorrectionWhileVersionsDisagree)
-caught       R2 correct during a conflict  (noCorrectionWhileVersionsDisagree)
-caught       R2 preparing changes no state  (preparingChangesNoState)
-caught       R2 student with new tasks is not deleted  (studentWithNewTasksIsNotDeleted)
-caught       R2 day overview: whole note  (dayOverviewLeavesOutWhatIsOnlyForMe)
-caught       R2 day overview: range  (dayOverviewLeavesOutWhatIsOnlyForMe)
-caught       R2 private block of a plan  (privateBlockOfAPlanStaysPrivate)
-caught       R2 reopen offered  (finishedByMistakeCanBeTakenBack)
-caught       R3 window: loaded state stays  (staleWindowKeepsWhatChangedElsewhere)
-caught       R3 window: loaded tick stays  (staleWindowKeepsWhatChangedElsewhere)
-caught       R3 window: loaded title stays  (staleWindowKeepsWhatChangedElsewhere)
-caught       R3 sheet: removes only what it loaded  (taskSheetKeepsWhatChangedElsewhere)
-caught       R3 sheet: loaded tick stays  (taskSheetKeepsWhatChangedElsewhere)
-caught       R3 sheet: loaded title stays  (taskSheetKeepsWhatChangedElsewhere)
-caught       R3 ended: task sheet  (endedLessonIsReadOnly)
-caught       R3 ended: state, order, delete  (endedLessonIsReadOnly)
-caught       R3 ended: lesson window record  (endedLessonIsReadOnly)
-caught       R3 ended: no preparation  (endedLessonIsReadOnly)
-caught       R3 ended: not correctable  (endedLessonIsReadOnly)
-caught       R3 ended: no correction (screen and model)  (endedLessonIsReadOnly)
-caught       R3 ended: model refuses new points  (endedLessonIsReadOnly)
-caught       R3 ended: closing counts the lesson's day  (endedLessonIsReadOnly)
-caught       R3 end planned later still closes  (endedLessonGetsNoNewTasks)
-caught       R3 linked lesson: the addressed one counts  (linkedLessonEndedKeepsTheOtherOpen)
-caught       R3 one copy for 'Nur für mich'  (onlyForMeNeedsASingleCopy)
-caught       R3 private block with its own %%  (privateBlockWithItsOwnMarksStaysPrivate)
-caught       R3 older API by id  (olderApiClosesTheLessonItNames)
-caught       R3 refused preparation leaves no card  (refusedSaveLeavesNoCard)
-not alone   R3 delete only this lesson's task: card check alone off – the student check still refuses (double protection)
-caught       R3 preview: whole note  (lessonPreviewLeavesOutWhatIsOnlyForMe)
-caught       R3 preview: range  (lessonPreviewLeavesOutWhatIsOnlyForMe)
-caught       R3 delete only this lesson's task (card and student check both off)  (staleWindowKeepsWhatChangedElsewhere)
-Data: 38 of 38 caught (one as a double protection, both layers off)
-
-Screen cases on 456b4fa4:
-caught       R2 UI format bar stays clear of 'Abschließen'  (UI practice-lesson-flow)
-caught       R2 UI card hidden with tasks off  (UI practice-private-note)
-caught       R2 UI 'Doch nicht geschafft' only when allowed  (UI practice-lesson-flow)
-caught       R2 UI no 'Nur für mich' in a group  (UI practice-private-note)
-caught       R2 UI note from a plan keeps 'Nur für mich'  (UI practice-private-note)
-caught       R2 UI no pause while preparing  (UI practice-lesson-flow)
-caught       R3 UI window sends its base values  (UI practice-lesson-flow)
-caught       R3 UI task sheet sends what it loaded  (UI practice-lesson-flow)
-caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow)
-caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow)
-caught       R3 UI choosing a day opens that day  (UI practice-lesson-flow)
-caught       R3 UI the day stays once something changed  (UI practice-lesson-flow)
-caught       R3 UI 'Nur für mich' needs one student  (UI practice-private-note)
-caught       R3 UI task editor marks the private block  (UI practice-private-note)
-caught       R3 UI plan from a private note stays private  (UI practice-private-note)
-caught       R3 UI deletion refused with its reason  (UI practice-private-note)
-caught       R3 UI failed lesson save keeps the card setting  (UI practice-private-note)
-17 of 17 caught; build restored: ok
+Sabotage check 2026-12-18 21:08, commit ff086d66, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same
+caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same
+caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes.
+caught       R2 window uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) 'm_data->practiceLesson(m, day, closed).value(u"closed"_s).toBool()' returned FALSE. ()
+caught       R2 end day counts as ended  (endedLessonGetsNoNewTasks) – caught: 'm_data->savePracticeLesson(lena, m, u"2026-11-30"_s, empty, QString(), false).isEmpty()' returned FALSE. ()
+caught       R2 model refuses an ended lesson  (endedLessonGetsNoNewTasks) – caught: 'm_data->savePracticeTask(lena, m, QString(), u"Neu"_s, {}).isEmpty()' returned FALSE. ()
+caught       R2 new membership with tasks is kept  (removingANewStudentKeepsTheirTasks) – caught: Compared values are not the same
+caught       R2 canCorrect during a conflict  (noCorrectionWhileVersionsDisagree) – caught: '!m_practice->canCorrect(mia, card)' returned FALSE. ()
+caught       R2 correct during a conflict  (noCorrectionWhileVersionsDisagree) – caught: 'm_practice->correct(mia, card, at(u"2026-11-11"_s), {}).isEmpty()' returned FALSE. ()
+caught       R2 preparing changes no state  (preparingChangesNoState) – caught: Compared values are not the same
+caught       R2 student with new tasks is not deleted  (studentWithNewTasksIsNotDeleted) – caught: '!m_data->deleteStudent(lena)' returned FALSE. ()
+caught       R2 day overview: whole note  (dayOverviewLeavesOutWhatIsOnlyForMe) – caught: '!html.contains(u"Mutter"_s)' returned FALSE. ()
+caught       R2 day overview: range  (dayOverviewLeavesOutWhatIsOnlyForMe) – caught: '!html.contains(u"Mutter"_s)' returned FALSE. ()
+caught       R2 private block of a plan  (privateBlockOfAPlanStaysPrivate) – caught: '!shown.contains(u"Mutter"_s) && !shown.contains(u"Termin"_s)' returned FALSE. (Mutter wirkt überlastet.
+caught       R2 reopen offered  (finishedByMistakeCanBeTakenBack) – caught: 'byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool()' returned FALSE. ()
+caught       R3 window: loaded state stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 window: loaded tick stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 window: loaded title stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 sheet: removes only what it loaded  (taskSheetKeepsWhatChangedElsewhere) – caught: 'texts.contains(u"Takt 1–8"_s) && texts.contains(u"Takt 17–24"_s) && texts.contains(u"Takt 25–32"_s) && !texts.contains(u"Takt 9–16"_s)' returned FALSE. (Takt 1
+caught       R3 sheet: loaded tick stays  (taskSheetKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 sheet: loaded title stays  (taskSheetKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 ended: task sheet  (endedLessonIsReadOnly) – caught: 'm_data->savePracticeTask(lena, m, t, u"Tonleiter neu"_s, {}).isEmpty()' returned FALSE. ()
+caught       R3 ended: state, order, delete  (endedLessonIsReadOnly) – caught: '!m_data->setPracticeTaskState(m, u, u"pause"_s, u"2027-01-01"_s)' returned FALSE. ()
+caught       R3 ended: lesson window record  (endedLessonIsReadOnly) – caught: 'lessonWith(windowTask(t, u"Tonleiter D-Dur"_s, u"run"_s, {}, QString(), u"Tonleiter"_s)).isEmpty()' returned FALSE. ()
+caught       R3 ended: no preparation  (endedLessonIsReadOnly) – caught: '!m_data->savePracticePreparation(m, u"2026-11-24"_s, { t }, QString())' returned FALSE. ()
+caught       R3 ended: not correctable  (endedLessonIsReadOnly) – caught: '!m_data->practiceHistory(m).value(0).toMap().value(u"correctable"_s).toBool()' returned FALSE. ()
+caught       R3 ended: no correction (screen and model)  (endedLessonIsReadOnly) – caught: 'm_data->correctPracticeLesson(lena, m, { later }).isEmpty()' returned FALSE. ()
+caught       R3 ended: model refuses new points  (endedLessonIsReadOnly) – caught: 'm_practice->addPoint(t, u"Neu"_s).isEmpty()' returned FALSE. ()
+caught       R3 ended: closing counts the lesson's day  (endedLessonIsReadOnly) – caught: '!m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, ticks, note, true).isEmpty()' returned FALSE. ()
+caught       R3 end planned later still closes  (endedLessonGetsNoNewTasks) – caught: Compared values are not the same
+caught       R3 linked lesson: the addressed one counts  (linkedLessonEndedKeepsTheOtherOpen) – caught: 'm_data->savePracticeTask(lena, ended, QString(), u"Neu"_s, {}).isEmpty()' returned FALSE. ()
+caught       R3 one copy for 'Nur für mich'  (onlyForMeNeedsASingleCopy) – caught: '!m_data->setNoteVisibility(mLena, note, true)' returned FALSE. ()
+caught       R3 private block with its own %%  (privateBlockWithItsOwnMarksStaysPrivate) – caught: '!shown.contains(word)' returned FALSE. (Geheim
+caught       R3 older API by id  (olderApiClosesTheLessonItNames) – caught: Compared values are not the same
+caught       R3 refused preparation leaves no card  (refusedSaveLeavesNoCard) – caught: 'm_practice->cardOf(running).isEmpty()' returned FALSE. ()
+caught       R3 delete only this lesson's task (card and student check both off)  (staleWindowKeepsWhatChangedElsewhere) – caught: '!m_data->deletePracticeTask(m, foreign)' returned FALSE. ()
+caught       R3 preview: whole note  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Gespräch mit der Mutter)
+caught       R3 preview: range  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Ton ruhiger. Mutter krank. Weiter so.)
+caught       R2 UI format bar stays clear of 'Abschließen'  (UI practice-lesson-flow) – caught at step 29: the format buttons stay clear of 'Abschließen'
+caught       R2 UI card hidden with tasks off  (UI practice-private-note) – caught at step 17: no more "^Neue Aufgabe$"
+caught       R2 UI 'Doch nicht geschafft' only when allowed  (UI practice-lesson-flow) – caught at step 55: see "^Doch nicht geschafft: UI-Lied$"
+caught       R4 UI 'Doch nicht geschafft' not after a closing showed it  (UI practice-lesson-flow) – caught at step 56: no more "^Doch nicht geschafft: UI-Tonleiter$"
+caught       R2 UI no 'Nur für mich' in a group  (UI practice-private-note) – caught at step 46: no more "^Nur für mich$"
+caught       R2 UI note from a plan keeps 'Nur für mich'  (UI practice-private-note) – caught at step 35: the note from the plan is only for me
+caught       R2 UI no pause while preparing  (UI practice-lesson-flow) – caught at step 114: no more "^Pausieren: UI-Lied$"
+caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 64: the pause from the other device is kept
+caught       R3 UI task sheet sends what it loaded  (UI practice-lesson-flow) – caught at step 72: the point from the other device is still there
+caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow) – caught at step 140: no more "edit:^Weitere Aufgabe$"
+caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow) – caught at step 138: the hint of an ended lesson
+caught       R3 UI choosing a day opens that day  (UI practice-lesson-flow) – caught at step 76: the window shows yesterday, not closed
+caught       R3 UI the day stays once something changed  (UI practice-lesson-flow) – caught at step 81: the day stays once something is typed
+caught       R3 UI 'Nur für mich' needs one student  (UI practice-private-note) – caught at step 65: no more "^Nur für mich$"
+caught       R3 UI task editor marks the private block  (UI practice-private-note) – caught at step 80: the private block is private in the note
+caught       R3 UI plan from a private note stays private  (UI practice-private-note) – caught at step 86: the plan is private too
+caught       R3 UI deletion refused with its reason  (UI practice-private-note) – caught at step 97: the reason is said
+caught       R3 UI failed lesson save keeps the card setting  (UI practice-private-note) – caught at step 106: the card's tasks stay on
+caught       R4 private block never a task (blocksAsTasks)  (privatePlanNeverBecomesATask) – caught: '!asTasks.contains(u"Mutter"_s)' returned FALSE. ([
+caught       R4 private block into the private note  (privatePlanNeverBecomesATask) – caught: 'content.contains(u"Gespräch mit der Mutter"_s) && content.contains(u"Mutter krank"_s)' returned FALSE. ()
+caught       R4 keepNotePrivate marks where the switch cannot  (privateNoteStaysPrivateWhereTheSwitchCannot) – caught: 'groupContent.contains(u"Vater"_s) && !groupShown.contains(u"Vater"_s)' returned FALSE. (Gespräch mit dem Vater)
+caught       R4 keepNotePrivate only the lesson's own student  (privateNoteStaysPrivateWhereTheSwitchCannot) – caught: '!foreign' returned FALSE. ()
+caught       R4 window skips a task deleted elsewhere  (deletedElsewhereIsSkipped) – caught: '!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty()' returned FALSE. ()
+caught       R4 window skips a point deleted elsewhere  (deletedElsewhereIsSkipped) – caught: '!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty()' returned FALSE. ()
+caught       R4 sheet skips a point deleted elsewhere  (deletedElsewhereIsSkipped) – caught: Compared values are not the same
+caught       R4 sheet writes the order only when it changed it  (taskSheetKeepsAnOrderChangedElsewhere) – caught: Compared lists differ at index 0.
+caught       R4 closing counts the first day  (closingCountsOnlyWhoHadTheLesson) – caught: 'm_practice->closings(ben, card).isEmpty()' returned FALSE. ()
+caught       R4 window refuses a day before the start  (closingCountsOnlyWhoHadTheLesson) – caught: 'm_data->savePracticeLesson(lena, m, u"2026-08-25"_s, QVariantMap { { u"tasks"_s, QVariantList() } }, QString(), false) .isEmpty()' returned FALSE. ()
+caught       R4 preparation refuses a day before the start  (closingCountsOnlyWhoHadTheLesson) – caught: '!m_data->savePracticePreparation(m, u"2026-08-25"_s, {}, QString())' returned FALSE. ()
+caught       R4 older API refuses an ended lesson  (endedLessonRefusesTheLastWays) – caught: 'm_data->completePracticeLesson(lena, ended, u"2026-12-08"_s).isEmpty()' returned FALSE. ()
+caught       R4 card setting not through an ended lesson  (endedLessonRefusesTheLastWays) – caught: '!m_data->setPracticeTasksEnabled(ended, !enabled)' returned FALSE. ()
+caught       R4 choice not through an ended lesson  (endedLessonRefusesTheLastWays) – caught: 'm_data->choosePracticeVersion(lena, ended, here).isEmpty()' returned FALSE. ()
+caught       R4 model: no choice on a card nobody has  (endedLessonRefusesTheLastWays) – caught: 'm_practice->choose(mia, cardOfMia, herChoice, at(u"2026-12-18"_s)).isEmpty()' returned FALSE. ()
+caught       R4 move only the lesson's own student's task  (movingTakesOnlyTheStudentsOwnTask) – caught: '!m_data->movePracticeTask(in.at(0), second, -1)' returned FALSE. ()
+caught       R4 catch-up: the last lesson day before the end  (catchUpOffersTheLastLessonBeforeTheEnd) – caught: Compared values are not the same
+caught       R4 UI no day before the start  (UI practice-lesson-flow) – caught at step 157: before the start is refused too (review round 4)
+caught       R4 UI ended card: conflict shown, not chosen  (UI practice-lesson-flow) – caught at step 174: no more "^Auswählen$"
+caught       R4 UI copy of a private note stays private  (UI practice-private-note) – caught at step 54: the copy is not public
+caught       R4 UI plan remembers its private note  (UI practice-private-note) – caught at step 92: the plan is private although its note is gone
+caught       R4 UI 'Stunde nachtragen' on the ended card  (UI practice-lesson-flow) – caught at step 148: the lesson window opened from 'Stunde nachtragen'
+78 of 78 caught; build restored: ok
