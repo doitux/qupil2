@@ -27,6 +27,9 @@ ColumnLayout {
     property bool tickAllAllowed: true
     //! The trial only: what is added while preparing gets the lock (the real one: D-05)
     property bool prepareLocks: true
+    //! Preparing may pause and resume (the trial); the real window: no state changes (D-27)
+    property bool prepareStates: true
+    readonly property bool statesLocked: prepare && !prepareStates
     property string newTitle
     property string newExtra
     //! Counts up when tasks come, go or change their group
@@ -273,12 +276,12 @@ ColumnLayout {
                 DateField {
                     label: qsTrId("idea.pause.until")
                     allowEmpty: true
-                    locked: list.prepare
+                    locked: list.statesLocked
                     date: pausedTask.model.until
                     onPicked: value => list.setTask(pausedTask.index, "until", value)
                 }
                 IdeaLink {
-                    visible: !list.prepare
+                    visible: !list.statesLocked
                     iconName: "play"
                     text: qsTrId("idea.resume")
                     Accessible.name: qsTrId("idea.resume.name").arg(pausedTask.model.title)

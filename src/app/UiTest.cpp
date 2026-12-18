@@ -3070,6 +3070,8 @@ void UiTest::addCases()
                 // "Vorbereiten": a point added there is for the student, not locked (D-05)
                 << tap(u"^Vorbereiten$"_s, u"open the preparation"_s) << see(u"^Planung speichern$"_s)
                 << tap(u"^UI-Lied$"_s, u"unfold a task"_s)
+                // Preparing changes no state (D-27): no pause here
+                << see(u"edit:^Punkt hinzufügen$"_s) << gone(u"^Pausieren: UI-Lied$"_s)
                 << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"UI-Vorbereitet"_s) << key(Qt::Key_Return, u"add the point"_s)
                 << snap(u"practice-flow-prepare"_s)
                 << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)

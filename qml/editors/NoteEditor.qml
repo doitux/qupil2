@@ -525,6 +525,7 @@ Sheet {
         // Not in the real window: ticking all at once (D-03) and a lock on what is prepared (D-05)
         tickAllAllowed: false
         prepareLocks: false
+        prepareStates: false
     }
 
     ColumnLayout {

@@ -210,7 +210,16 @@ block, Notiz aus Planung und Gruppe mit einem Schüler für „Nur für mich“.
 
 ## 11. Läufe nach Runde 2
 
-LAEUFE_PLATZHALTER
+- `tools/dev/check-all.sh` am 18.12.2026 auf dem letzten Stand (lokal Qt 6.4): Regelprüfung ok, Gegentests der
+  Regelprüfung 19 von 19, Bau ok, alle 12 Testprogramme ohne Oberfläche grün (`tst_practice_history` 42 Fälle,
+  `tst_practice` 62, `tst_tasks` 18, `tst_notes` 35 …), UI-Fälle `practice-tasks`, `practice-lesson-flow`,
+  `practice-private-note`, `dialogs-prepare`, `dialogs-lesson-window`, `dialogs-lesson`, `dialogs-note`,
+  `dialogs-plan`, `dialogs-cleanup`, `idea-demo`, `plan-save`, `plan-finish-lines`, `note-share` je Handy
+  (390×844) und Tablet (1280×800) grün; Bilder des Stundenfensters und des Vorbereitens angesehen.
+- Der erste Lauf fand selbst einen Fehler: Die Sperre „keine Zustände beim Vorbereiten“ galt auch im
+  Probierstand (`idea-demo` rot). Jetzt nur im echten Fenster (wie „Alle abhaken“ und das Schloss).
+- CI (Qt 6.8.3) auf dem letzten Commit: beim Schreiben gestartet; das Ergebnis steht an PR #29 (Checks), und
+  ich melde es dem Nutzer. Ein Commit nur dafür würde die CI neu starten.
 
 ## Abgleich mit den Leitlinien
 
