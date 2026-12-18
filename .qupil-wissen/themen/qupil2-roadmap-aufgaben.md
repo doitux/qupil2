@@ -310,7 +310,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 ### Phase 6 – Produktive Freigabe und Übergang (4–6 Tage plus Kalenderzeit)
 - Schema 9 produktiv mit Bestandsbericht vorher und nachher sowie Rückrollen bei Abweichung
 - Freischaltung `tasksV2Ready()` mit Hinweis „wartet auf …“ und „Gerät entfernen“
-- „Nur für mich“ (ganze Notizen und markierte Stellen, D-35) mit derselben Freischaltung: erst wenn alle Geräte neu sind (Entscheidung 18.12.2026, Variante A)
+- „Nur für mich“ (ganze Notizen und markierte Stellen, D-35) mit derselben Freischaltung: erst wenn alle Geräte neu sind (Entscheidung 18.12.2026, Variante A); vorher alte „%%“ in echten Notizen und Planungen sicher maskieren (mit Bestandsbericht), sonst würden sie als privat gelesen
 - Unterrichtskarten anlegen: je bestehender Termin-Verbindung (`shared_key`) eine Karte, sonst je Termin eine; feste IDs, damit jedes Gerät dieselben Karten erzeugt
 - Übernahme der Beta-Aufgaben nach E1/E2; alte Aufgaben auf freigeschalteten Geräten nur noch lesbar; Hinweis bei späten Altänderungen
 - Tests mit zwei und drei Geräten im echten Nextcloud-Testordner und über WLAN, dabei auch ein echtes **altes** Build (Nr. 63 oder Nightly) als Altgerät
