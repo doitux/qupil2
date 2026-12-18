@@ -611,6 +611,14 @@ private slots:
         for (const QVariant &v : m_data->practiceCorrectionCandidates(m))
             offered << v.toMap().value(u"id"_s).toString();
         QVERIFY(offered.contains(forgotten) && offered.contains(later));
+        const QString laterPoint = m_practice->addPoint(later, u"Takt 1–4"_s);
+        for (const QVariant &v : m_data->practiceCorrectionCandidates(m))
+            if (v.toMap().value(u"id"_s).toString() == laterPoint) {
+                QCOMPARE(v.toMap().value(u"task_id"_s).toString(), later);
+                QVERIFY(v.toMap().value(u"new_task"_s).toBool());
+            } else if (v.toMap().value(u"id"_s).toString() == forgotten) {
+                QVERIFY(!v.toMap().value(u"new_task"_s).toBool());
+            }
         QVERIFY(!offered.contains(mine) && !offered.contains(t));
         const QString corrected = m_data->correctPracticeLesson(mia, m, { forgotten });
         QVERIFY(!corrected.isEmpty());

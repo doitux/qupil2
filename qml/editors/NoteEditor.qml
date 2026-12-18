@@ -25,7 +25,7 @@ Sheet {
     property string studentId
     //! "Nur für mich" (D-35): whole notes and marked ranges, in test mode (schema 9) only –
     //! older devices know neither, so it waits for the release (phase 6)
-    readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan
+    readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan && groupSize <= 1
     property bool notePrivate: false
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
@@ -51,6 +51,9 @@ Sheet {
 
     //! The day a new note is for (editLesson); empty: today
     property string dayAsked
+    //! edit() called by editPlan, copy or fromPlan: no lesson window (its note must not be
+    //! taken over: the plan or the copy is a text of its own)
+    property bool notLesson: false
     //! The lesson window of an earlier day (a lesson saved but not closed)
     function editLesson(membership, day) {
         dayAsked = day
@@ -83,7 +86,9 @@ Sheet {
             forAll = defaultForAll
         }
         dayAsked = ""
-        setupTasks(false)
+        withTasks = false
+        if (!notLesson)
+            setupTasks(false)
         open()
         // With tasks the list comes first: the keyboard stays down until one types
         if (!withTasks)
@@ -102,7 +107,10 @@ Sheet {
         // "+ Stunde" again the same day: the lesson's note, not a second one
         if (!asPrepare && noteId === "" && lesson.note_id && Data.get("note", lesson.note_id).id) {
             noteId = lesson.note_id
-            noteText.text = Data.noteHtml(Data.get("note", noteId).content || "", Theme.noteMark)
+            const n = Data.get("note", noteId)
+            noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
+            // A note "Nur für mich" stays so (review phase 3)
+            notePrivate = n.visibility === 1
         }
         practiceAdapter.membershipId = membershipId
         practiceAdapter.name = Data.get("student", studentId).forename || ""
@@ -125,8 +133,9 @@ Sheet {
         const d = practiceAdapter.lessonDraft(lessonTasks.draft())
         if (plan) {
             const due = lessonTasks.draft().tasks.filter(t => t.due && t.state === "run" && !t.isNew).map(t => t.id)
-            Data.savePracticeLesson(studentId, membershipId, date, d, "", false)
-            Data.savePracticePreparation(membershipId, date, due, savedPlan)
+            if (Data.savePracticeLesson(studentId, membershipId, date, d, "", false) === ""
+                || !Data.savePracticePreparation(membershipId, date, due, savedPlan))
+                Nav.toast(qsTrId("practice.prepare.failed"))
             return
         }
         if (Data.savePracticeLesson(studentId, membershipId, date, d, savedNote, close) === "")
@@ -138,8 +147,11 @@ Sheet {
     //! New note for today with the text of an older one, to adjust for the next lesson
     function copy(membership, sourceNote) {
         const n = Data.get("note", sourceNote)
+        notLesson = true
         edit(membership, "")
-        withTasks = false
+        notLesson = false
+        // A copy of a note "Nur für mich" is one too
+        notePrivate = n.visibility === 1
         copiedFrom = n.date || ""
         noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
@@ -147,7 +159,9 @@ Sheet {
 
     //! The plan for a lesson: \a id, or (empty) the one for the next lesson, new if there is none
     function editPlan(membership, id) {
+        notLesson = true
         edit(membership, "")
+        notLesson = false
         plan = true
         const plans = Data.plans(membership)
         let p = id ? plans.find(x => x.id === id) : undefined
@@ -167,8 +181,9 @@ Sheet {
 
     //! The note made from the ticked points of a plan, to adjust before saving
     function fromPlan(membership, id, content, restContent, restCount) {
+        notLesson = true
         edit(membership, "")
-        withTasks = false
+        notLesson = false
         const p = Data.plans(membership).find(x => x.id === id) || {}
         fromPlanId = id
         rest = restContent
@@ -487,6 +502,9 @@ Sheet {
         demo: practiceAdapter
         studentId: editor.studentId
         extraAllowed: false
+        // Not in the real window: ticking all at once (D-03) and a lock on what is prepared (D-05)
+        tickAllAllowed: false
+        prepareLocks: false
     }
 
     ColumnLayout {

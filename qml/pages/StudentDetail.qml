@@ -1175,9 +1175,17 @@ Item {
                 Layout.fillWidth: true
                 text: modelData.kind === "task" ? modelData.text : modelData.title + ": " + modelData.text
                 checked: !!practiceCorrectionSheet.chosen[modelData.id]
+                // A task not given yet and its points belong together: a point chooses its task,
+                // the task brings its points, without the task its points go too
                 onToggled: {
                     const next = Object.assign({}, practiceCorrectionSheet.chosen)
                     next[modelData.id] = checked
+                    for (const c of practiceCorrectionSheet.candidates) {
+                        if (!c.new_task || c.task_id !== modelData.task_id || c.id === modelData.id)
+                            continue
+                        if (modelData.kind === "task" || (checked && c.kind === "task"))
+                            next[c.id] = checked
+                    }
                     practiceCorrectionSheet.chosen = next
                 }
             }

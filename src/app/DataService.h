@@ -396,7 +396,8 @@ public:
                                               const QStringList &additions);
     /*!
         What a correction can add (A1): public tasks and points of the card that the newest
-        lesson did not give, each { id, kind ("task" or "point"), title (of the task), text }.
+        lesson did not give, each { id, kind ("task" or "point"), title (of the task), text,
+        task_id, new_task (the task itself was not given: a point needs its task) }.
         The teacher marks which were really given in that lesson.
     */
     Q_INVOKABLE QVariantList practiceCorrectionCandidates(const QString &membershipId) const;

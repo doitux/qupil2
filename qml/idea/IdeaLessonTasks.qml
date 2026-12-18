@@ -23,6 +23,10 @@ ColumnLayout {
     property bool tasksShown: true
     //! Points of one's own without a task (the trial); the real lesson has none
     property bool extraAllowed: true
+    //! The trial only: "Alle abhaken" (the real window: D-03 rejects it)
+    property bool tickAllAllowed: true
+    //! The trial only: what is added while preparing gets the lock (the real one: D-05)
+    property bool prepareLocks: true
     property string newTitle
     property string newExtra
     //! Counts up when tasks come, go or change their group
@@ -64,7 +68,7 @@ ColumnLayout {
                             open: !asPrepare && due && t.points.some(p => p.priv && !p.done),
                             status: demo.status(s, t),
                             fbText: s.coupled && t.feedback ? qsTrId("idea.fb.of").arg(first).arg(demo.feedbackText(t.feedback)) : "",
-                            isNew: false, pending: "", pendingPriv: asPrepare,
+                            isNew: false, pending: "", pendingPriv: asPrepare && prepareLocks,
                             oldDone: t.points.filter(p => p.done).length })
             for (const p of t.points)
                 pointsM.append({ pid: p.id, tid: t.id, text: p.text, done: p.done, priv: p.priv, isNew: false, hidden: p.done })
@@ -176,7 +180,7 @@ ColumnLayout {
             text: !list.prepare && list.dueCount > 0 ? qsTrId("idea.section.also") : qsTrId("idea.section.running")
         }
         IdeaLink {
-            visible: !list.prepare && list.openCount >= 3
+            visible: list.tickAllAllowed && !list.prepare && list.openCount >= 3
             iconName: "check"
             text: list.allTicked ? qsTrId("idea.tick.none") : qsTrId("idea.tick.all")
             onClicked: list.tickAll()

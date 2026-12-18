@@ -2873,6 +2873,9 @@ E("practice.lesson.already_closed",
   es="Esta clase ya está finalizada. Lo que cambies ahora cuenta desde la próxima clase; si falta algo, corrígela en el historial.")
 E("archive.doc.private_notes", en="Notes only for me", de="Notizen nur für mich", fr="Notes pour moi seul",
   es="Notas solo para mí")
+E("practice.prepare.failed", en="The preparation could not be saved completely.",
+  de="Die Vorbereitung konnte nicht vollständig gespeichert werden.",
+  fr="La préparation n’a pas pu être enregistrée entièrement.", es="No se pudo guardar toda la preparación.")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",

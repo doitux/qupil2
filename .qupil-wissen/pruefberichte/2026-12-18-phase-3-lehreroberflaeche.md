@@ -91,3 +91,39 @@ Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Gerä
    mit) in allen Kettenzuständen richtig, besonders nach Auswahl und Zusammenlegung?
 2. Ist `savePracticeLesson` (Batch, Abschluss danach) gegen halbe Zustände sicher genug?
 3. Gibt es einen weiteren Weg, auf dem Text „Nur für mich“ das Gerät verlassen kann?
+
+## 8. Prüfrunde 1 (18.12.2026, drei Reviews auf `c45ab51`/`eb53770`) und Reparatur
+
+Zusammen sieben echte Blocker, fast alle um „Nur für mich“; einer war unzutreffend. Rot zuerst: `93c444d`
+(6 Fälle rot), dann grün `7b859f9`, dann Oberfläche und UI-Fälle.
+
+| Befund | Behebung | Nachweis |
+|---|---|---|
+| Private Stundennotiz wird beim erneuten „+ Stunde“ öffentlich; „Neue Notiz daraus“ verliert das Kennzeichen | Kennzeichen beim Laden der Stundennotiz und beim Kopieren übernommen | UI `practice-lesson-flow` (erneut öffnen, speichern, bleibt privat) |
+| Gruppennotiz „für alle“ nur bei einer Kopie privat | „Nur für mich“ in Gruppen erst mit Phase 7; `setNoteVisibility` lehnt Gruppennotizen und fremde Notizen ab | `noteOnlyForMeChecksWhoseNoteItIs` |
+| Archivieren und löschen verliert private Notizen und Stellen (S1) | Im internen Archivteil vollständig („Notizen nur für mich“); der Standardteil (PDF) bleibt ohne | `privateNotesAreKeptInTheArchive`, Gegenprobe |
+| Altes „%%“ in echten Notizen würde umgedeutet | `%%…%%` gilt nur, wo eingeschaltet: die App schaltet es für die Testdatenbank ein (Entscheidung A). Echte Notizen bleiben unverändert, auch beim erneuten Speichern. Für Phase 6 vermerkt: alte „%%“ vorher sicher maskieren. | `privateMarkupOnlyWhereSwitchedOn`, Gegenprobe |
+| „Alle abhaken“ im echten Fenster (D-03) | Im echten Fenster aus, im Probierstand wie bisher | UI: drei laufende Aufgaben, kein „Alle abhaken“ |
+| Automatisches Schloss beim Vorbereiten (D-05) | Im echten Fenster aus | UI: Punkt beim Vorbereiten ist nicht privat und wartet auf den Abschluss |
+| Korrektur direkt nach einer Zusammenlegung unsichtbar | `Practice::correct` lehnt eine Korrektur einer Zusammenlegung/Übernahme ab; „Korrigieren“ erst nach der nächsten Stunde (`canCorrect`) | `noCorrectionRightAfterAJoin`, Gegenprobe |
+
+Gleich mitgenommen: gelöschte Notiz wird nicht verknüpft, die Karte entsteht im selben Batch (abgewiesenes
+Speichern hinterlässt keine), Eigentumsprüfung bei der Sichtbarkeit, nur das exakte Grau gilt als privat,
+Korrekturkandidaten: Punkt einer nicht gegebenen Aufgabe wählt die Aufgabe mit und umgekehrt, Fehlermeldung beim
+Vorbereiten.
+
+Selbst gefunden beim Prüfen der Reparatur: „Vorbereiten“, „Neue Notiz daraus“ und „Notiz aus Planung“ hätten
+die Notiz der heutigen Stunde übernommen (der Plan hätte ihren Text bekommen, die Kopie sie überschrieben).
+Behoben (`notLesson`), UI-Fall prüft, dass die Stundennotiz unverändert und in keiner Planung ist.
+
+Nicht zutreffend: „Rückmeldungen je Runde über Geräte nicht eindeutig“ – seit Phase 2 ist jede Antwort ein
+unveränderlicher Eintrag mit fester ID, je Runde zählt die neueste (`recordFeedback`, `feedback`).
+
+Bewusst später: doppelte Verlaufseinträge bei inhaltsgleichen Enden einer beitretenden Karte; alte
+Testmodus-Abschlüsse aus Phase 2 ohne Ruhe-Kennzeichen; Rückmeldebalken an die aktive Runde binden;
+getrennte Rückgabe „gespeichert“/„abgeschlossen“. Der Verlauf zeigt bewusst den aktuellen Wortlaut (Entscheidung
+aus dem Probierstand).
+
+Läufe: alle Tests ohne Oberfläche grün; UI-Fälle `practice-lesson-flow`, `practice-tasks`, `practice-private-note`,
+`plan-save`, `note-share` (Handy), `practice-lesson-flow`, `practice-private-note`, `dialogs-*`, `idea-demo`
+(Tablet) grün.

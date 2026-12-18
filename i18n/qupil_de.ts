@@ -5080,6 +5080,10 @@ Autor: %2</translation>
         <source>Notes only for me</source>
         <translation>Notizen nur für mich</translation>
     </message>
+    <message id="practice.prepare.failed">
+        <source>The preparation could not be saved completely.</source>
+        <translation>Die Vorbereitung konnte nicht vollständig gespeichert werden.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Stunde heute abgeschlossen</translation>

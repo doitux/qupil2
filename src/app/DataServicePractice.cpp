@@ -532,9 +532,10 @@ QVariantList DataService::practiceCorrectionCandidates(const QString &membership
         for (const QVariant &g : given)
             if (g.toMap().value(u"id"_s) == t.value(u"id"_s))
                 was = g.toMap();
+        // A task not given yet comes with its points: choosing a point chooses the task too
         if (was.isEmpty())
             out << QVariantMap { { u"id"_s, t.value(u"id"_s) }, { u"kind"_s, u"task"_s }, { u"title"_s, t.value(u"title"_s) },
-                                 { u"text"_s, t.value(u"title"_s) } };
+                                 { u"text"_s, t.value(u"title"_s) }, { u"task_id"_s, t.value(u"id"_s) }, { u"new_task"_s, true } };
         QSet<QString> givenPoints;
         for (const QVariant &p : was.value(u"points"_s).toList())
             givenPoints.insert(p.toMap().value(u"id"_s).toString());
@@ -543,7 +544,7 @@ QVariantList DataService::practiceCorrectionCandidates(const QString &membership
             if (p.value(u"private"_s).toBool() || givenPoints.contains(p.value(u"id"_s).toString()))
                 continue;
             out << QVariantMap { { u"id"_s, p.value(u"id"_s) }, { u"kind"_s, u"point"_s }, { u"title"_s, t.value(u"title"_s) },
-                                 { u"text"_s, p.value(u"text"_s) } };
+                                 { u"text"_s, p.value(u"text"_s) }, { u"task_id"_s, t.value(u"id"_s) }, { u"new_task"_s, was.isEmpty() } };
         }
     }
     return out;
