@@ -1,0 +1,544 @@
+[
+ {
+  "name": "R2 open lesson first",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "u\"ORDER BY state = 1, id LIMIT 1\"_s",
+    "replace": "u\"ORDER BY id LIMIT 1\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "hintOpensTheLessonThatIsOpen"
+  }
+ },
+ {
+  "name": "R2 hint gives the lesson id",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "info.insert(u\"unclosedId\"_s, open.first().toMap().value(u\"id\"_s).toString());",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "hintOpensTheLessonThatIsOpen"
+  }
+ },
+ {
+  "name": "R2 preparation uses the id",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "QString entry = !ok ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
+    "replace": "QString entry = !ok ? QString() : lessonOfDay(card, date);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "hintOpensTheLessonThatIsOpen"
+  }
+ },
+ {
+  "name": "R2 window uses the id",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const QString id = entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
+    "replace": "const QString id = lessonOfDay(card, date);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "hintOpensTheLessonThatIsOpen"
+  }
+ },
+ {
+  "name": "R2 end day counts as ended",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !ended.isEmpty() && ended <= date;",
+    "replace": "return !ended.isEmpty() && ended < date;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonGetsNoNewTasks"
+  }
+ },
+ {
+  "name": "R2 model refuses an ended lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    binds << m_data->today();\n    return !m_data->rows(u\"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND \"_s + where\n                             + u\" AND (end_date = '' OR end_date > ?) LIMIT 1\"_s,",
+    "replace": "    binds << m_data->today();\n    return !m_data->rows(u\"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND \"_s + where\n                             + u\" AND (? <> '') LIMIT 1\"_s,"
+   },
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // An ended lesson's card is a record (decision 18.12.2026, A)\n    if (lessonEnded(membership, today()))\n        return {};\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonGetsNoNewTasks"
+  }
+ },
+ {
+  "name": "R2 new membership with tasks is kept",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (!hasContent && !card.isEmpty())",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "removingANewStudentKeepsTheirTasks"
+  }
+ },
+ {
+  "name": "R2 canCorrect during a conflict",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "return !c.conflict && !c.continueFrom",
+    "replace": "return !c.continueFrom"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "noCorrectionWhileVersionsDisagree"
+  }
+ },
+ {
+  "name": "R2 correct during a conflict",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (before.conflict || !stillHasLesson(card, studentId))",
+    "replace": "if (!stillHasLesson(card, studentId))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "noCorrectionWhileVersionsDisagree"
+  }
+ },
+ {
+  "name": "R2 preparing changes no state",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const bool prepare = draft.value(u\"prepare\"_s).toBool();",
+    "replace": "const bool prepare = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparingChangesNoState"
+  }
+ },
+ {
+  "name": "R2 student with new tasks is not deleted",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (hasPracticeData(id))\n        return false;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "studentWithNewTasksIsNotDeleted"
+  }
+ },
+ {
+  "name": "R2 day overview: whole note",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "                    if (note.value(u\"visibility\"_s).toInt() == 1)\n                        continue;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dayOverviewLeavesOutWhatIsOnlyForMe"
+  }
+ },
+ {
+  "name": "R2 day overview: range",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "note.insert(u\"content\"_s, NoteFormat::withoutPrivate(note.value(u\"content\"_s).toString()));",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dayOverviewLeavesOutWhatIsOnlyForMe"
+  }
+ },
+ {
+  "name": "R2 private block of a plan",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "NoteFormat::privateRanges() ? NoteFormat::markedPrivate(kept) : kept",
+    "replace": "kept"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "privateBlockOfAPlanStaysPrivate"
+  }
+ },
+ {
+  "name": "R2 reopen offered",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "&& m_practice->canReopen(t.value(u\"id\"_s).toString())",
+    "replace": "&& false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "finishedByMistakeCanBeTakenBack"
+  }
+ },
+ {
+  "name": "R3 window: loaded state stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const bool stateChanged = !d.contains(u\"baseState\"_s) ||",
+    "replace": "const bool stateChanged = true ||"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "staleWindowKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 window: loaded tick stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "            if (p.contains(u\"baseDone\"_s) && done == p.value(u\"baseDone\"_s).toBool())\n                continue;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "staleWindowKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 window: loaded title stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "d.contains(u\"baseTitle\"_s) ? title != d.value(u\"baseTitle\"_s).toString().trimmed()",
+    "replace": "false ? false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "staleWindowKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 sheet: removes only what it loaded",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (base.contains(u\"pointIds\"_s)) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "taskSheetKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 sheet: loaded tick stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const bool doneChanged = !in.contains(u\"baseDone\"_s) ||",
+    "replace": "const bool doneChanged = true ||"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "taskSheetKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 sheet: loaded title stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "base.contains(u\"title\"_s) ? title.trimmed() != base.value(u\"title\"_s).toString().trimmed()",
+    "replace": "false ? false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "taskSheetKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 ended: task sheet",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // An ended lesson's card is a record (decision 18.12.2026, A)\n    if (lessonEnded(membership, today()))\n        return {};\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: state, order, delete",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "&& !lessonEnded(membership, today());",
+    "replace": "&& true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: lesson window record",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const bool record = lessonEnded(membership, today());",
+    "replace": "const bool record = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: no preparation",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (lessonEnded(membership, date) || lessonEnded(membership, today()))",
+    "replace": "if (lessonEnded(membership, date))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: not correctable",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "&& !ended && m_practice->canCorrect",
+    "replace": "&& m_practice->canCorrect"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: no correction (screen and model)",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))",
+    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)"
+   },
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (before.conflict || !stillHasLesson(card, studentId))",
+    "replace": "if (before.conflict)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: model refuses new points",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (!isLive(t) || !stillHasLesson(rootCard(t.value(u\"card_id\"_s).toString()), t.value(u\"student_id\"_s).toString()))",
+    "replace": "if (!isLive(t))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 ended: closing counts the lesson's day",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "studentsOf(card, entry.value(u\"date\"_s).toString())",
+    "replace": "studentsOf(card)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonIsReadOnly"
+  }
+ },
+ {
+  "name": "R3 end planned later still closes",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "                                              + u\" AND (end_date = '' OR end_date > ?)\"_s,",
+    "replace": "                                              + u\" AND end_date = '' AND ? <> ''\"_s,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "endedLessonGetsNoNewTasks"
+  }
+ },
+ {
+  "name": "R3 linked lesson: the addressed one counts",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // An ended lesson's card is a record (decision 18.12.2026, A)\n    if (lessonEnded(membership, today()))\n        return {};\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "linkedLessonEndedKeepsTheOtherOpen"
+  }
+ },
+ {
+  "name": "R3 one copy for 'Nur für mich'",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (onlyForMe && groupCopies(u\"note\"_s, id).size() > 1)\n        return false;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "onlyForMeNeedsASingleCopy"
+  }
+ },
+ {
+  "name": "R3 private block with its own %%",
+  "edits": [
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "            run.styles |= Private;",
+    "replace": "            ;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "privateBlockWithItsOwnMarksStaysPrivate"
+  }
+ },
+ {
+  "name": "R3 older API by id",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    QString entry = entryId.isEmpty() ? lessonOfDay(card, date) : entryId;\n    if (entry.isEmpty())",
+    "replace": "    QString entry = lessonOfDay(card, date);\n    if (entry.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "olderApiClosesTheLessonItNames"
+  }
+ },
+ {
+  "name": "R3 refused preparation leaves no card",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // The card in the batch: a refused preparation leaves none behind (review round 3)\n",
+    "replace": "    m_practice->ensureCard(membershipId);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "refusedSaveLeavesNoCard"
+  }
+ },
+ {
+  "name": "R3 delete only this lesson's task (card and student check both off)",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && task.value(u\"student_id\"_s).toString() == student && m_practice->removeTask(id);",
+    "replace": "    return practiceWritable(membershipId, &card, &student) && m_practice->removeTask(id);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "staleWindowKeepsWhatChangedElsewhere"
+  }
+ },
+ {
+  "name": "R3 preview: whole note",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (n.value(u\"visibility\"_s).toInt() == 1 || shown.trimmed().isEmpty())",
+    "replace": "if (shown.trimmed().isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "lessonPreviewLeavesOutWhatIsOnlyForMe"
+  }
+ },
+ {
+  "name": "R3 preview: range",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "const QString shown = NoteFormat::withoutPrivate(n.value(u\"content\"_s).toString());",
+    "replace": "const QString shown = n.value(u\"content\"_s).toString();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "lessonPreviewLeavesOutWhatIsOnlyForMe"
+  }
+ }
+]

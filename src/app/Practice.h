@@ -181,6 +181,8 @@ public:
     bool canCorrect(const QString &studentId, const QString &cardId) const;
     //! B1: "Geschafft" of \a taskId can still be taken back (no closing showed it finished)
     bool canReopen(const QString &taskId) const;
+    //! \a studentId still has a lesson with this card (not ended)
+    bool stillHasLesson(const QString &card, const QString &studentId) const;
     //! What one closing did against its predecessor (the lines of a version to choose from)
     QVariantList closingLines(const QString &closingId) const;
 
@@ -189,7 +191,7 @@ private:
     QStringList cardFamily(const QString &cardId) const;
     static QString inFamily(const QString &column, const QStringList &family, QVariantList *binds);
     bool isSingle(const QVariantMap &membership) const;
-    QStringList studentsOf(const QString &cardId);
+    QStringList studentsOf(const QString &cardId, const QString &onDate = QString());
     int nextPosition(const QString &table, const QString &where, const QVariantList &binds) const;
     bool updateLive(const QString &table, const QString &id, const QVariantMap &fields);
     bool moveRecord(const QString &table, const QString &id, const QString &scope, const QVariantList &binds, int delta);

@@ -321,20 +321,27 @@ bool Practice::taskManagementActive(const QString &studentId, const QString &car
     return available() && (tasksEnabled(cardId) || m_data->linkMayRemain(studentId));
 }
 
-QStringList Practice::studentsOf(const QString &cardId)
+QStringList Practice::studentsOf(const QString &cardId, const QString &onDate)
 {
-    // The current members: of a group lesson all of them (their memberships get the card),
-    // of single lessons the student whose lessons carry the card
+    // The members on that day (today if none): of a group lesson all of them (their memberships
+    // get the card), of single lessons the student whose lessons carry the card. end_date is the
+    // first day without the student: a lesson before it still counts – also an end planned
+    // later, which the old check "end_date = ''" left out (review round 3)
+    const QString day = onDate.isEmpty() ? m_data->today() : onDate;
     QStringList students;
     QVariantList binds;
     const QString where = inFamily(u"card_id"_s, cardFamily(cardId), &binds);
+    binds << day;
     QStringList lessons;
-    for (const QVariant &v : m_data->rows(u"SELECT lesson_id FROM membership WHERE deleted = 0 AND end_date = '' AND "_s + where, binds))
+    for (const QVariant &v : m_data->rows(u"SELECT lesson_id FROM membership WHERE deleted = 0 AND "_s + where
+                                              + u" AND (end_date = '' OR end_date > ?)"_s,
+                                          binds))
         if (!lessons.contains(v.toMap().value(u"lesson_id"_s).toString()))
             lessons << v.toMap().value(u"lesson_id"_s).toString();
     for (const QString &lesson : std::as_const(lessons)) {
-        for (const QVariant &v : m_data->rows(u"SELECT id, student_id FROM membership WHERE deleted = 0 AND end_date = '' AND lesson_id = ?"_s,
-                                              { lesson })) {
+        for (const QVariant &v : m_data->rows(u"SELECT id, student_id FROM membership WHERE deleted = 0 AND lesson_id = ? "
+                                              u"AND (end_date = '' OR end_date > ?)"_s,
+                                              { lesson, day })) {
             const QVariantMap m = v.toMap();
             if (ensureCard(m.value(u"id"_s).toString()) == cardId && !students.contains(m.value(u"student_id"_s).toString()))
                 students << m.value(u"student_id"_s).toString();
@@ -357,15 +364,7 @@ QString Practice::addTask(const QString &cardId, const QString &studentId, const
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty() || studentId.isEmpty() || title.trimmed().isEmpty() || state < Planned || state > Finished)
         return {};
-    QVariantList binds { studentId };
-    const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
-    // A student of this card who still has the lesson (end_date: the first day without; review
-    // round 2, OP-02): an ended lesson gets no new task by any way
-    binds << m_data->today();
-    if (m_data->rows(u"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND "_s + where
-                         + u" AND (end_date = '' OR end_date > ?) LIMIT 1"_s,
-                     binds)
-            .isEmpty())
+    if (!stillHasLesson(card, studentId))
         return {};
     return m_data->m_store->create(u"practice_task"_s,
                                    { { u"card_id"_s, card }, { u"student_id"_s, studentId }, { u"title"_s, title.trimmed() },
@@ -484,12 +483,26 @@ bool Practice::removeTask(const QString &taskId)
     return store->endBatch(ok) && ok;
 }
 
+bool Practice::stillHasLesson(const QString &card, const QString &studentId) const
+{
+    // A student of this card who still has the lesson (end_date: the first day without; OP-02,
+    // decision 18.12.2026 A): an ended lesson gets nothing new by any way. A running lesson that
+    // shares the card counts; the screen checks the lesson it was opened for itself.
+    QVariantList binds { studentId };
+    const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
+    binds << m_data->today();
+    return !m_data->rows(u"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND "_s + where
+                             + u" AND (end_date = '' OR end_date > ?) LIMIT 1"_s,
+                         binds)
+                .isEmpty();
+}
+
 QString Practice::addPoint(const QString &taskId, const QString &text, bool isPrivate)
 {
     if (!available() || text.trimmed().isEmpty())
         return {};
     const QVariantMap t = m_data->m_store->get(u"practice_task"_s, taskId);
-    if (!isLive(t))
+    if (!isLive(t) || !stillHasLesson(rootCard(t.value(u"card_id"_s).toString()), t.value(u"student_id"_s).toString()))
         return {};
     // A point of a private task is private (I-06)
     const bool pointPrivate = isPrivate || t.value(u"private"_s).toInt() != 0;
@@ -841,7 +854,8 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     QList<QPair<QString, QString>> publish;   // point, closing
     store->beginBatch();
     bool ok = true;
-    for (const QString &student : studentsOf(card)) {
+    // The students who had the lesson on its day (a lesson before the end still closes, A)
+    for (const QString &student : studentsOf(card, entry.value(u"date"_s).toString())) {
         // Closing again makes nothing new (I-09); a change since is a correction
         if (!m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? AND student_id = ? LIMIT 1"_s,
                           { entryId, student })
@@ -912,8 +926,9 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     if (card.isEmpty())
         return {};
     const Chain before = chain(studentId, card);
-    // An open conflict: the correction would go to a version the teacher cannot see
-    if (before.conflict)
+    // An open conflict: the correction would go to a version the teacher cannot see; an ended
+    // lesson is corrected no more (decision 18.12.2026, A)
+    if (before.conflict || !stillHasLesson(card, studentId))
         return {};
     const QVariantMap previous = before.continueFrom;
     // A join or a takeover is no lesson: nothing to correct until the next lesson

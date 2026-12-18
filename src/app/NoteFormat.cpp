@@ -480,11 +480,12 @@ QString withoutPrivate(const QString &note)
 
 QString markedPrivate(const QString &note)
 {
-    QStringList lines = note.split(u'\n');
-    for (QString &line : lines)
-        if (!line.trimmed().isEmpty())
-            line = u"%%"_s + line + u"%%"_s;
-    return lines.join(u'\n');
+    // Every run private, also one that had its own "%%" (it ended a range before, review round 3)
+    QList<Line> lines = parse(note);
+    for (Line &line : lines)
+        for (Run &run : line)
+            run.styles |= Private;
+    return write(lines);
 }
 
 bool hasPrivate(const QString &note)

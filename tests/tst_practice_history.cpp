@@ -803,9 +803,13 @@ private slots:
         QVERIFY(m_data->savePracticeTask(lena, m, t, u"Tonleiter G-Dur"_s,
                                          { QVariantMap { { u"id"_s, p }, { u"text"_s, u"Metronom 60"_s }, { u"done"_s, true } } })
                     .isEmpty());
-        // A lesson that ends later is still the student's
+        // A lesson that ends later is still the student's: new tasks, and its lessons close for
+        // the student (the model left an end planned later out before, review round 3)
         QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2099-01-01"_s } }));
         QVERIFY(!m_data->savePracticeTask(lena, m, QString(), u"Neu"_s, {}).isEmpty());
+        const int before = m_practice->closings(lena, card).size();
+        hold(card, u"2026-12-15"_s);
+        QCOMPARE(m_practice->closings(lena, card).size(), before + 1);
     }
 
     void hintOpensTheLessonThatIsOpen_data()
@@ -1095,6 +1099,13 @@ private slots:
                                             QString(), false).isEmpty());
         QCOMPARE(m_practice->task(scale).value(u"state"_s).toInt(), int(Practice::Paused));
         QCOMPARE(m_practice->task(scale).value(u"paused_until"_s).toString(), u"2027-02-01"_s);
+        // Deleting takes only a task of this lesson (it took any id before, round 3)
+        QString mia;
+        const QString other = screenLesson(u"Mia"_s, &mia);
+        const QString foreign = m_practice->addTask(m_practice->cardOf(other), mia, u"Menuett"_s);
+        QVERIFY(!m_data->deletePracticeTask(m, foreign));
+        QVERIFY(!m_practice->task(foreign).isEmpty());
+        QVERIFY(m_data->deletePracticeTask(other, foreign));
     }
 
     void taskSheetKeepsWhatChangedElsewhere()
@@ -1233,6 +1244,7 @@ private slots:
         const QString shown = NoteFormat::publicText(content);
         const QString pdf = NoteFormat::withoutPrivate(content);
         const QString marked = m_data->markedPrivate(u"Frei %%halb"_s);
+        const QString markedShown = NoteFormat::publicText(marked);   // (read while ranges are on)
         NoteFormat::setPrivateRanges(false);
         QVERIFY(done);
         QVERIFY2(content.contains(u"Steuer"_s) && content.contains(u"Ende"_s), qPrintable(content));
@@ -1240,7 +1252,7 @@ private slots:
             QVERIFY2(!shown.contains(word), qPrintable(shown));
             QVERIFY2(!pdf.contains(word), qPrintable(pdf));
         }
-        QVERIFY2(marked.contains(u"halb"_s) && !NoteFormat::publicText(marked).contains(u"halb"_s), qPrintable(marked));
+        QVERIFY2(marked.contains(u"halb"_s) && !markedShown.contains(u"halb"_s), qPrintable(marked));
         // Real notes (ranges off): nothing is marked
         QCOMPARE(m_data->markedPrivate(u"Rabatt 20%% heute"_s), u"Rabatt 20%% heute"_s);
     }

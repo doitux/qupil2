@@ -470,6 +470,8 @@ private:
     bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
     //! The student no longer has the lesson on \a date (end_date: the first day without)
     static bool lessonEnded(const QVariantMap &membership, const QString &date);
+    //! The card and student of \a membershipId, and whether its card may change (not ended)
+    bool practiceWritable(const QString &membershipId, QString *card, QString *student) const;
 
     //! The one of together(\a membershipId) whose lesson is on the weekday of \a date (else \a membershipId)
     QString membershipOn(const QString &membershipId, const QString &date) const;

@@ -465,12 +465,17 @@ QVariantMap DataService::lessonSummary(const QVariantMap &row, bool withDetails)
             const QString in = placeholders(all.size());
             st.insert(u"inProgress"_s, scalar(u"SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id IN (%1) AND state = 1"_s.arg(in), ids));
             st.insert(u"ready"_s, scalar(u"SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id IN (%1) AND state = 3"_s.arg(in), ids));
-            const QVariantList last = rows(u"SELECT date, content FROM note WHERE deleted = 0 AND membership_id IN (%1) "
-                                           u"ORDER BY date DESC LIMIT 1"_s.arg(in), ids);
-            if (!last.isEmpty()) {
-                const QVariantMap n = last.first().toMap();
+            // The preview lies open in the lesson: nothing "Nur für mich" (S4, review round 3;
+            // SELECT *: schema 8 has no visibility)
+            for (const QVariant &v : rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) "
+                                          u"ORDER BY date DESC LIMIT 20"_s.arg(in), ids)) {
+                const QVariantMap n = v.toMap();
+                const QString shown = NoteFormat::withoutPrivate(n.value(u"content"_s).toString());
+                if (n.value(u"visibility"_s).toInt() == 1 || shown.trimmed().isEmpty())
+                    continue;
                 st.insert(u"lastNoteDate"_s, n.value(u"date"_s));
-                st.insert(u"lastNote"_s, plainText(n.value(u"content"_s).toString(), 90));
+                st.insert(u"lastNote"_s, plainText(shown, 90));
+                break;
             }
             detailed << st;
         }
