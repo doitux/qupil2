@@ -341,8 +341,9 @@ bool DataService::setPracticeTaskState(const QString &membershipId, const QStrin
     return ours && m_practice->setTaskState(taskId, value, value == Practice::Paused ? until : QString());
 }
 
-QVariantMap DataService::practiceLesson(const QString &membershipId, const QString &date) const
+QVariantMap DataService::practiceLesson(const QString &membershipId, const QString &date, const QString &entryId) const
 {
+    Q_UNUSED(entryId)
     QVariantMap out { { u"entry_id"_s, QString() }, { u"state"_s, -1 }, { u"closed"_s, false }, { u"due"_s, QStringList() },
                       { u"note_id"_s, QString() }, { u"plan_id"_s, QString() } };
     const QString card = m_practice->cardOf(membershipId);
@@ -487,8 +488,9 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
 }
 
 bool DataService::savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
-                                          const QString &planId)
+                                          const QString &planId, const QString &entryId)
 {
+    Q_UNUSED(entryId)
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
     const QString student = membership.value(u"student_id"_s).toString();
     if (!m_practice->available() || student.isEmpty() || !QDate::fromString(date, Qt::ISODate).isValid())

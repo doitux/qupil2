@@ -377,7 +377,8 @@ public:
         (0 prepared, 1 held, 2 cancelled; -1 none yet), closed (closed for the student), due (ids
         of tasks planned for it), note_id, plan_id }.
     */
-    Q_INVOKABLE QVariantMap practiceLesson(const QString &membershipId, const QString &date) const;
+    Q_INVOKABLE QVariantMap practiceLesson(const QString &membershipId, const QString &date,
+                                           const QString &entryId = QString()) const;
     /*!
         Saves the window "+ Stunde" (decision 17.12.2026: "Speichern" only saves, "Stunde
         abschließen" publishes). \a draft: { tasks: [{ id (empty or "new:…" for a new task),
@@ -394,7 +395,7 @@ public:
                                            const QString &entryId = {});
     //! "Vorbereiten": the tasks planned for the lesson on \a date and the plan linked to it
     Q_INVOKABLE bool savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
-                                             const QString &planId);
+                                             const QString &planId, const QString &entryId = QString());
     //! A correction of the newest lesson (A1): only \a additions marked as really given come in
     Q_INVOKABLE QString correctPracticeLesson(const QString &studentId, const QString &membershipId,
                                               const QStringList &additions);

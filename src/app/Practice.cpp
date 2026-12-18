@@ -1456,3 +1456,9 @@ bool Practice::canCorrect(const QString &studentId, const QString &cardId) const
     const QString card = available() ? rootCard(cardId) : QString();
     return !card.isEmpty() && !chain(studentId, card).continueFrom.value(u"entry_id"_s).toString().isEmpty();
 }
+
+bool Practice::canReopen(const QString &taskId) const
+{
+    Q_UNUSED(taskId)
+    return false;
+}
