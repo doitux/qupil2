@@ -4,16 +4,20 @@ Stand: 18.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in ei
 „später“ eingestuft wird, steht hier mit Nummer, Herkunft und Zielphase. Vor dem Start einer Phase liest der
 ausführende Agent alle Punkte mit dieser Zielphase und nimmt sie in seine Aufgabenliste auf. Der Prüfbericht der
 Phase nennt jeden davon mit Nummer und Stand (erledigt mit Test, oder verschoben mit Grund – dann entscheidet der
-Nutzer). Die Regelprüfung (`tools/dev/check-rules.py`) schlägt fehl, wenn ein offener Punkt einer Phase in deren
-Prüfbericht fehlt.
+Nutzer). Die Regelprüfung (`tools/dev/check-rules.py`) schlägt fehl, wenn ein Punkt einer Phase im Abschnitt
+„## Offene Punkte“ des neuesten Berichts dieser Phase fehlt, dort ohne Nachweis (erledigt) oder ohne Entscheidung
+des Nutzers (verschoben) steht, oder wenn eine Zeile hier vom Format abweicht (Leitlinien §4.7).
 
 Format je Zeile: `- OP-NN | Ziel: Phase N | Stand: offen/erledigt/verschoben | Punkt (Herkunft)`.
 Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar ist, wann und wie.
 
 ## Phase 3 (Lehrer-Oberfläche)
 
-- OP-01 | Ziel: Phase 3 | Stand: erledigt | Das Stundenfenster arbeitet mit der `lesson_entry`-ID, nicht mit Karte und Datum (zwei Stunden an einem Tag, I-15) (Bericht Phase 2 §8, ChatGPT). Erst am 18.12. nach Rückfrage des Nutzers gefunden; `lessonWindowSavesIntoTheLessonItShowed`.
-- OP-02 | Ziel: Phase 3 | Stand: erledigt | Keine neuen Aufgaben für eine beendete Unterrichtszuordnung (Bericht Phase 2, SubQ „`addTask` lässt ehemalige Mitgliedschaft zu“). Ebenfalls erst am 18.12. gefunden; `endedLessonGetsNoNewTasks`.
+- OP-01 | Ziel: Phase 3 | Stand: erledigt | Das Stundenfenster arbeitet mit der `lesson_entry`-ID, nicht mit Karte und Datum (zwei Stunden an einem Tag, I-15) (Bericht Phase 2 §8, ChatGPT). Erst am 18.12. nach Rückfrage des Nutzers gefunden; im ersten Anlauf nur beim Speichern umgesetzt (Review-Runde 2), seit `423d596f`/`b83875e9` durch Hinweis, Fenster und Vorbereitung; `hintOpensTheLessonThatIsOpen`, `lessonWindowSavesIntoTheLessonItShowed`, UI `practice-lesson-flow`.
+- OP-02 | Ziel: Phase 3 | Stand: erledigt | Keine neuen Aufgaben für eine beendete Unterrichtszuordnung (Bericht Phase 2, SubQ „`addTask` lässt ehemalige Mitgliedschaft zu“). Im ersten Anlauf nur Speichern und Vorbereiten (Review-Runde 2); jetzt in `Practice::addTask` selbst, Enddatum als erster Tag ohne Schüler, Karte nur lesend; `endedLessonGetsNoNewTasks`, UI `practice-lesson-flow`.
+- OP-03 | Ziel: Phase 3 | Stand: erledigt | „Geschafft“ aus Versehen zurücknehmen, solange kein Abschluss es zeigte (B1) (Review-Runde 1, ChatGPT „später“); `finishedByMistakeCanBeTakenBack`, UI `practice-lesson-flow`.
+- OP-04 | Ziel: Phase 3 | Stand: erledigt | Rückmeldebalken mit bedienbarer Rolle für Screenreader (Review-Runde 1, ChatGPT „später“); Commit `b83875e9`, ohne eigenen Test (Rolle eines Bedienelements, Leitlinien §4.6: keine Einzeltests für Bedienelemente).
+- OP-05 | Ziel: Phase 3 | Stand: erledigt | „Aufgaben verwenden“ nur speichern, wenn der Unterricht gespeichert wurde (Review-Runde 1, ChatGPT „später“); Commit `b83875e9`, ohne eigenen Test (die Fehlermeldung von `saveLesson` lässt sich im UI-Test nicht erzeugen).
 
 ## Phase 4 (Schüler-App)
 
@@ -28,6 +32,8 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-21 | Ziel: Phase 5 | Stand: offen | „Archivieren und löschen“ nutzt `Store::retire()` für Abschlüsse und Rückmeldungen; `retire()` an den Schüler binden (Bericht Phase 2 §8, SubQ).
 - OP-22 | Ziel: Phase 5 | Stand: offen | Zwei PDF-Fassungen mit getrennter Ablage `content`/`internal_content` und gleicher Archivstand-Kennung (D-34) (Berichte Phase 1 und 2).
 - OP-23 | Ziel: Phase 5 | Stand: offen | Ein älteres Gerät kann einen gekoppelten Schüler ohne die neue Prüfung löschen (Bericht Phase 1).
+- OP-24 | Ziel: Phase 5 | Stand: offen | Archiv nimmt Aufgaben, Punkte, Stunden, Abschlüsse und Rückmeldungen auf; dann die Sperre „Schüler mit Testmodus-Aufgaben wird nicht gelöscht“ (`hasPracticeData`) aufheben und beim Löschen auch die Karte entfernen (Review-Runde 2).
+- OP-25 | Ziel: Phase 5 | Stand: offen | Markierung des internen Archivteils je Archiv eindeutig statt fester Zeichenfolge (`ArchiveFormat::standardVersion`) (Review-Runde 1/2, „später“).
 
 ## Phase 6 (Produktive Freigabe)
 
@@ -36,6 +42,9 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-32 | Ziel: Phase 6 | Stand: offen | `fsync` der Sicherung vor der echten Umstellung (Bericht Phase 1, SubQ).
 - OP-33 | Ziel: Phase 6 | Stand: offen | `edited`/`source_task_id` und Übernahme der Beta-Aufgaben nach E1; Machbarkeitsfälle B (8) und C (3) als Abnahmetests (Bericht Phase 2 §7/§8).
 - OP-34 | Ziel: Phase 6 | Stand: offen | Alte Testmodus-Abschlüsse aus Phase 2 ohne `resting`/`paused_until`: Testdatenbank zurücksetzen oder kompatibel ableiten (Review Phase 3).
+- OP-35 | Ziel: Phase 6 | Stand: offen | Stundenfenster bleibt bei einem Speicherfehler offen, statt mit einer Meldung zu schließen (Review-Runde 1/2, „später“).
+- OP-36 | Ziel: Phase 6 | Stand: offen | „Vorbereiten“ in einem einzigen Speichervorgang (heute Aufgaben, dann Vorbereitung) (Review-Runde 1/2, „später“).
+- OP-37 | Ziel: Phase 6 | Stand: offen | „Nur für mich“ im selben Schreibvorgang wie der Notiztext (heute danach; ein Absturz dazwischen lässt die Notiz sichtbar) (Review-Runde 1/2, „später“; mit OP-30).
 
 ## Phase 7 (Gruppen, Karten)
 

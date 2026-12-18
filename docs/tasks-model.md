@@ -136,6 +136,32 @@ chosen, 1 not yet, 2 so-so, 3 well. `recordFeedback` refuses values outside thes
 The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()` gives
 0 … 3 filled bars, -1 for nothing chosen.
 
+## The teacher's screen: rules of its data paths (phase 3, review round 2)
+
+- **A lesson by its id (I-15).** The lesson window, "Vorbereiten" and the hint "saved, not
+  closed" name the `lesson_entry` they work on (`practiceLesson(…, entryId)`,
+  `savePracticeLesson(…, entryId)`, `savePracticePreparation(…, entryId)`,
+  `practiceCardInfo().unclosedId`). Without an id, the day's open lesson comes first, then a
+  held one; an id of another card or day is refused.
+- **An ended lesson.** `membership.end_date` is the first day without the student (active
+  means `end_date > today`). From that day on there is no lesson, no preparation and no new
+  task; `Practice::addTask` refuses new tasks of an ended membership by any way. A lesson
+  before the end still takes ticks and its note.
+- **Preparing changes no state (D-27).** A draft with `prepare: true` adds tasks and points,
+  but no tick, pause, finish or resume.
+- **No correction during a conflict.** `canCorrect` and `correct` refuse while two versions
+  disagree; first the teacher chooses.
+- **"Geschafft" by mistake (B1).** `Practice::canReopen` tells whether a finished task may run
+  again: as long as no closing that counts (or any version of an open conflict) showed it
+  finished.
+- **Removing and deleting (S1).** A membership younger than 30 days with tasks, lessons or
+  closings of its card is kept as ended, not removed. A student with schema-9 tasks, lessons,
+  closings or answers is not deleted until the archive holds them (phase 5, OP-24;
+  `DataService::hasPracticeData`).
+- **"Nur für mich" (S4).** Notes with `visibility = 1` and ranges `%%…%%` stay out of the
+  homework message, the student's PDF, the day overview and sharing; the private block of a
+  plan becomes a private range (test mode, until phase 6).
+
 ## Still open
 
 - `O-14` (linking cards with different settings) stays open until phase 7.

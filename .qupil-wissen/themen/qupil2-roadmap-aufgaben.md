@@ -214,7 +214,7 @@ Noch offen: **E3 (O-14)** vor Phase 7 (§11).
 ## 8. Qualität: wie Regressionen und Datenfehler verhindert werden
 
 **Feste Arbeitsweise:** Die fünf Regeln, die Checkliste S1–S5 und die Prüfberichte stehen verbindlich in den Leitlinien §4.6 und §4.7. Mechanisch abgesichert durch:
-- `tools/dev/check-rules.py` (CTest `rules`, CI-Job „Project rules“): TextTouch an Textfeldern der Lehrer-App, `Schema::Version` 8 und `SyncFormat::Version` 2 bis zur Freigabe, Warnung bei `src/core` ohne Test
+- `tools/dev/check-rules.py` (CTest `rules`, CI-Job „Project rules“): TextTouch an Textfeldern der Lehrer-App, `Schema::Version` 8 und `SyncFormat::Version` 2 bis zur Freigabe, offene Punkte mit Stand und Nachweis im Phasenbericht, Abgleich-Tabelle mit Belegen, Warnung bei einem Datenweg ohne passenden Test; Gegentests in `tools/dev/test_check_rules.py`
 - CI-Job „Sanitizers (Linux)“: die Datentests mit AddressSanitizer und UBSan
 - `tools/dev/check-all.sh`: die lokale Prüfschleife
 - `.github/pull_request_template.md`: Auswirkung, Grenzen, Nachweise
