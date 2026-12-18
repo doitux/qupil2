@@ -1845,6 +1845,33 @@ private slots:
         QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), u"2027-01-15"_s);
     }
 
+    void choosingAVersionKeepsAPauseSetAfterwards()
+    {
+        // One version paused the task until 10.1., the other kept it running; during the conflict
+        // the teacher paused it without an end. Choosing the paused version keeps her open pause –
+        // set after the closings, it stays (second fresh check before round 6)
+        QString mia;
+        const QString m = screenLesson(u"Mia"_s, &mia);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-03"_s);
+        const QVariantMap running = m_practice->currentState(mia, card);
+        const QVariantMap runningInside { { u"tasks"_s, QVariantList { QVariantMap {
+            { u"id"_s, t }, { u"state"_s, int(Practice::Active) }, { u"paused_until"_s, QString() } } } } };
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, u"2027-01-10"_s));
+        const QString paused = hold(card, u"2026-11-10"_s);
+        m_store->create(u"lesson_close"_s,
+            { { u"entry_id"_s, m_practice->addLesson(card, u"2026-11-10"_s) }, { u"card_id"_s, card }, { u"student_id"_s, mia },
+              { u"predecessor"_s, base }, { u"kind"_s, 0 },
+              { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(running).toJson()) },
+              { u"internal_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(runningInside).toJson()) },
+              { u"new_round"_s, 1 }, { u"closed_at"_s, u"2026-11-10T17:00:00.000Z"_s } });
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, QString()));   // paused without an end, afterwards
+        QVERIFY(!m_data->choosePracticeVersion(mia, m, paused).isEmpty());
+        QCOMPARE(m_practice->task(t).value(u"state"_s).toInt(), int(Practice::Paused));
+        QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), QString());
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;
