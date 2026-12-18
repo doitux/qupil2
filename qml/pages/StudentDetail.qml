@@ -1277,6 +1277,7 @@ Item {
                 onMenuRequested: (taskId, anchor) => practiceTaskMenu.show(taskId, anchor)
                 onStateRequested: (taskId, state) => Data.setPracticeTaskState(detail.currentMembership, taskId, state, "")
                 onChooseRequested: practiceConflictSheet.start()
+                onCloseRequested: Nav.editLessonOn(detail.currentMembership, (detail.practiceInfo || {}).unclosed || "")
             }
             // The history of the card (test mode only, phase 3)
             PracticeHistoryCard {

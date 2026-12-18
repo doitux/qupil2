@@ -37,6 +37,8 @@ Card {
     signal menuRequested(string taskId, Item anchor)
     signal stateRequested(string taskId, string state)
     signal chooseRequested()
+    //! The lesson saved but not closed: open its window to close it
+    signal closeRequested()
 
     function toggle(taskId) {
         const next = Object.assign({}, opened)
@@ -232,6 +234,32 @@ Card {
                 text: qsTrId("practice.conflict.choose")
                 onClicked: card.chooseRequested()
             }
+        }
+    }
+
+    // Saved, not closed: a gentle hint (roadmap phase 3), nothing more
+    RowLayout {
+        visible: (card.info.unclosed || "") !== ""
+        Layout.fillWidth: true
+        spacing: 8
+        Icon {
+            Layout.preferredWidth: 15
+            Layout.preferredHeight: 15
+            name: "clock"
+            color: Theme.icon
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTrId("practice.unclosed").arg(Data.formatDate(card.info.unclosed || "", true))
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+        }
+        IdeaLink {
+            text: qsTrId("practice.lesson.complete.short")
+            Accessible.name: qsTrId("practice.unclosed.close")
+            onClicked: card.closeRequested()
         }
     }
 

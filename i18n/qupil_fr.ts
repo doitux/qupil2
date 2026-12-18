@@ -5046,6 +5046,15 @@ Auteur : %2</translation>
         <source>The student reads along in the app: tasks stay on</source>
         <translation>L’élève suit dans l’appli : les devoirs restent activés</translation>
     </message>
+    <message id="practice.unclosed">
+        <source>Lesson of %1 saved, not finished yet</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>Cours du %1 enregistré, pas encore terminé</translation>
+    </message>
+    <message id="practice.unclosed.close">
+        <source>Finish the saved lesson</source>
+        <translation>Terminer le cours enregistré</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Cours terminé aujourd’hui</translation>

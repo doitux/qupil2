@@ -243,7 +243,7 @@ QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
 {
     QVariantMap info { { u"available"_s, m_practice->available() }, { u"enabled"_s, true }, { u"managed"_s, false },
                        { u"coupled"_s, false }, { u"since"_s, QString() }, { u"conflict"_s, false },
-                       { u"pauseOver"_s, QStringList() } };
+                       { u"pauseOver"_s, QStringList() }, { u"unclosed"_s, QString() } };
     if (!m_practice->available())
         return info;
     const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
@@ -272,6 +272,11 @@ QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
             over << t.value(u"id"_s).toString();
     }
     info.insert(u"pauseOver"_s, over);
+    // A lesson saved in the window but not closed (today or before): a gentle hint
+    const QVariantList open = rows(u"SELECT date FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND state = 0 AND date <= ? "
+                                   u"ORDER BY date DESC LIMIT 1"_s,
+                                   { card, day });
+    info.insert(u"unclosed"_s, open.isEmpty() ? QString() : open.first().toMap().value(u"date"_s).toString());
     return info;
 }
 

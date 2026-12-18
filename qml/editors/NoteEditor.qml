@@ -43,6 +43,13 @@ Sheet {
     //! Opened again with a draft: the line above the text has no "Clear" ("Cancel" drops it)
     property bool draft: false
 
+    //! The day a new note is for (editLesson); empty: today
+    property string dayAsked
+    //! The lesson window of an earlier day (a lesson saved but not closed)
+    function editLesson(membership, day) {
+        dayAsked = day
+        edit(membership, "")
+    }
     function edit(membership, note) {
         membershipId = membership
         noteId = note
@@ -62,10 +69,11 @@ Sheet {
             const copies = Data.notes(membership).find(x => x.id === note)
             forAll = defaultForAll && copies !== undefined && copies.shared > 1
         } else {
-            date = Data.today()
+            date = dayAsked !== "" ? dayAsked : Data.today()
             noteText.text = ""
             forAll = defaultForAll
         }
+        dayAsked = ""
         setupTasks(false)
         open()
         // With tasks the list comes first: the keyboard stays down until one types
@@ -91,6 +99,16 @@ Sheet {
         practiceAdapter.date = date
         practiceAdapter.due = lesson.due || []
         lessonTasks.load(asPrepare)
+    }
+    //! The lesson window as it looks with tasks, without a test-mode database: for the
+    //! keyboard test of every editor sheet (UiTestDialogs, "dialogs-lesson")
+    function editLessonPreview(membership) {
+        edit(membership, "")
+        withTasks = true
+        practiceAdapter.membershipId = membership
+        practiceAdapter.date = date
+        practiceAdapter.due = []
+        lessonTasks.load(false)
     }
     //! Saves the tasks of the window (after the note or plan is saved)
     function saveTasks(savedNote, savedPlan, close) {
@@ -522,6 +540,9 @@ Sheet {
 
     component FormatButton: AbstractButton {
         id: format
+        // With the lesson's tasks the bar also holds "Abschließen": the format buttons only
+        // while the note itself is edited
+        visible: !editor.withTasks || noteText.activeFocus
         implicitWidth: 44
         implicitHeight: 40
         checkable: true

@@ -2855,6 +2855,10 @@ E("practice.use_tasks.hint", en="Off: this lesson keeps plain notes", de="Aus: d
 E("practice.use_tasks.coupled", en="The student reads along in the app: tasks stay on",
   de="Der Schüler liest in der App mit: Aufgaben bleiben an",
   fr="L’élève suit dans l’appli : les devoirs restent activés", es="El alumno lo sigue en la app: las tareas siguen activas")
+E("practice.unclosed", en="Lesson of %1 saved, not finished yet", de="Stunde vom %1 gespeichert, noch nicht abgeschlossen",
+  fr="Cours du %1 enregistré, pas encore terminé", es="Clase del %1 guardada, aún sin finalizar", c="%1 = day")
+E("practice.unclosed.close", en="Finish the saved lesson", de="Gespeicherte Stunde abschließen",
+  fr="Terminer le cours enregistré", es="Finalizar la clase guardada")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",

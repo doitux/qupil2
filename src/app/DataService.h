@@ -349,7 +349,8 @@ public:
         What the task card of a lesson needs besides the tasks: { available, enabled ("Aufgaben
         verwenden"), managed (task management active: card on or the student coupled), coupled,
         since (the day of the lesson that began the running round), conflict (two devices closed
-        differently), pauseOver (ids of paused tasks whose "until about" has come) }.
+        differently), pauseOver (ids of paused tasks whose "until about" has come), unclosed (the
+        day of a lesson saved in the window but not closed, today or before) }.
     */
     Q_INVOKABLE QVariantMap practiceCardInfo(const QString &membershipId) const;
     //! "Aufgaben verwenden" of the lesson's card (D-36)

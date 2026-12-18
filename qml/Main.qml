@@ -577,6 +577,7 @@ ApplicationWindow {
         function onNewStudent() { window.sheet("student").start() }
         function onEditLesson(id, weekday) { window.sheet("lesson").edit(id, weekday) }
         function onEditNote(membership, note) { window.sheet("note").edit(membership, note) }
+        function onEditLessonOn(membership, day) { window.sheet("note").editLesson(membership, day) }
         function onNewNoteFrom(membership, note) { window.sheet("note").copy(membership, note) }
         // A student coupled with the practice book plans in tasks (the same editor)
         function onEditPlan(membership, plan) {

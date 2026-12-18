@@ -170,6 +170,8 @@ void UiTest::addDialogCases()
     const QList<Dialog> dialogs = {
         { u"NoteEditor"_s, u"note"_s, u"edit"_s, [id] { return QVariantList { id("membership"), QString() }; } },
         { u"NoteEditor"_s, u"plan"_s, u"editPlan"_s, [id] { return QVariantList { id("membership"), QString() }; } },
+        // "+ Stunde" with the lesson's tasks and "Stunde abschließen" (phase 3, Tastatur B)
+        { u"NoteEditor"_s, u"lesson-window"_s, u"editLessonPreview"_s, [id] { return QVariantList { id("membership") }; } },
         { u"TaskEditor"_s, u"tasks"_s, u"edit"_s, [id] { return QVariantList { id("membership"), id("today") }; } },
         { u"PlanFinish"_s, u"plan-finish"_s, u"start"_s, [id] { return QVariantList { id("membership"), id("plan") }; } },
         { u"PlanFinish"_s, u"plan-from-note"_s, u"startFromNote"_s, [id] { return QVariantList { id("membership"), id("note") }; } },
@@ -414,8 +416,12 @@ void UiTest::addDialogCases()
                                        bad << u"sheet under the keyboard (bottom %1, keyboard at %2)"_s.arg(qRound(bottom)).arg(qRound(kbTop));
                                    const QString acceptText = run->editor->property("acceptText").toString();
                                    const bool showAccept = run->editor->property("showAccept").toBool();
-                                   for (const QString &text : showAccept ? QStringList { acceptText, run->editor->property("rejectText").toString() }
-                                                                         : QStringList { run->editor->property("rejectText").toString() }) {
+                                   QStringList shown = showAccept ? QStringList { acceptText, run->editor->property("rejectText").toString() }
+                                                                  : QStringList { run->editor->property("rejectText").toString() };
+                                   // The second action ("Stunde abschließen") stays in the bar above the keyboard
+                                   if (run->editor->property("hasSecond").toBool())
+                                       shown << run->editor->property("secondShortText").toString();
+                                   for (const QString &text : std::as_const(shown)) {
                                        QQuickItem *b = buttonOf(run->editor, text);
                                        const QRectF r = sceneRect(b);
                                        if (!b)
@@ -493,6 +499,8 @@ void UiTest::addDialogCases()
                     QStringList texts { run->editor->property("rejectText").toString() };
                     if (showAccept)
                         texts.prepend(run->editor->property("acceptText").toString());
+                    if (run->editor->property("hasSecond").toBool())
+                        texts << run->editor->property(run->editor->property("bottomButton").toBool() ? "secondShortText" : "secondText").toString();
                     for (const QString &text : texts) {
                         QQuickItem *b = buttonOf(run->editor, text);
                         const QRectF r = sceneRect(b);

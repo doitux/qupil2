@@ -5046,6 +5046,15 @@ Author: %2</translation>
         <source>The student reads along in the app: tasks stay on</source>
         <translation>The student reads along in the app: tasks stay on</translation>
     </message>
+    <message id="practice.unclosed">
+        <source>Lesson of %1 saved, not finished yet</source>
+        <extracomment>%1 = day</extracomment>
+        <translation>Lesson of %1 saved, not finished yet</translation>
+    </message>
+    <message id="practice.unclosed.close">
+        <source>Finish the saved lesson</source>
+        <translation>Finish the saved lesson</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Lesson finished today</translation>
