@@ -22,6 +22,12 @@ bool joiner(QChar c)
     return c == u'-' || c == u'\'' || c == u'’';
 }
 
+//! The tint of "Nur für mich" (NoteFormat writes and reads it as %%…%%)
+QColor privateTint()
+{
+    return QColor(128, 128, 128, 56);
+}
+
 bool formatHas(const QTextCharFormat &f, Attribute attribute)
 {
     switch (attribute) {
@@ -33,6 +39,8 @@ bool formatHas(const QTextCharFormat &f, Attribute attribute)
         return f.fontUnderline();
     case Attribute::Colored:
         return f.hasProperty(QTextFormat::ForegroundBrush);
+    case Attribute::Private:
+        return f.hasProperty(QTextFormat::BackgroundBrush) && f.background().color() == privateTint();
     }
     return false;
 }
@@ -127,13 +135,16 @@ bool toggle(QTextDocument &document, Attribute attribute, int start, int end, in
     const bool on = !allHave(document, attribute, from, to);
     QTextCursor c(&document);
     c.beginEditBlock();
-    if (attribute == Attribute::Colored && !on) {
+    if ((attribute == Attribute::Colored || attribute == Attribute::Private) && !on) {
         // Removing a property needs setCharFormat, character by character
         for (int p = from; p < to; ++p) {
             c.setPosition(p);
             c.setPosition(p + 1, QTextCursor::KeepAnchor);
             QTextCharFormat f = c.charFormat();
-            f.clearForeground();
+            if (attribute == Attribute::Colored)
+                f.clearForeground();
+            else
+                f.clearBackground();
             c.setCharFormat(f);
         }
     } else {
@@ -150,6 +161,9 @@ bool toggle(QTextDocument &document, Attribute attribute, int start, int end, in
             break;
         case Attribute::Colored:
             f.setForeground(color);
+            break;
+        case Attribute::Private:
+            f.setBackground(privateTint());
             break;
         }
         c.setPosition(from);

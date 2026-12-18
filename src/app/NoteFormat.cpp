@@ -19,10 +19,10 @@ namespace NoteFormat {
 
 namespace {
 
-enum Style { Bold = 1, Italic = 2, Underline = 4, Mark = 8 };
+enum Style { Bold = 1, Italic = 2, Underline = 4, Mark = 8, Private = 16 };
 
 // The order in which formats are opened (and closed the other way round)
-constexpr Style kOrder[] = { Mark, Bold, Italic, Underline };
+constexpr Style kOrder[] = { Private, Mark, Bold, Italic, Underline };
 
 QString marker(int style)
 {
@@ -33,6 +33,8 @@ QString marker(int style)
         return u"*"_s;
     case Underline:
         return u"++"_s;
+    case Private:
+        return u"%%"_s;
     default:
         return u"=="_s;
     }
@@ -45,6 +47,12 @@ struct Run
 };
 using Line = QList<Run>;
 
+//! The tint of a range "Nur für mich" (rgba 128,128,128 at 0.22): grey, readable light and dark
+bool isPrivateTint(const QColor &c)
+{
+    return c.isValid() && c.red() == 128 && c.green() == 128 && c.blue() == 128 && c.alpha() >= 40 && c.alpha() <= 72;
+}
+
 //! A colour someone chose on purpose: not black, white or grey
 bool colourful(const QColor &c)
 {
@@ -54,6 +62,9 @@ bool colourful(const QColor &c)
 int stylesOf(const QTextCharFormat &format)
 {
     int styles = 0;
+    // "Nur für mich": the grey tint of the editor (not colourful, so never read as marked)
+    if (format.hasProperty(QTextFormat::BackgroundBrush) && isPrivateTint(format.background().color()))
+        styles |= Private;
     if (format.fontWeight() >= QFont::DemiBold)
         styles |= Bold;
     if (format.fontItalic())
@@ -117,8 +128,8 @@ QString writeLine(const Line &line, bool first)
         const QChar previous = i > 0 ? (atoms.at(i - 1).markup.isEmpty() ? atoms.at(i - 1).c : atoms.at(i - 1).markup.back())
                                      : QChar();
         bool escape = a.c == u'\\' || a.c == u'*';
-        // "+" and "=" only next to another one ("x+y" stays as it is, "C++" becomes "C\+\+")
-        if ((a.c == u'+' || a.c == u'=') && (next == a.c || previous == a.c))
+        // "+", "=" and "%" only next to another one ("x+y" stays as it is, "C++" becomes "C\+\+")
+        if ((a.c == u'+' || a.c == u'=' || a.c == u'%') && (next == a.c || previous == a.c))
             escape = true;
         if (first && out.isEmpty() && a.c == u'<')
             escape = true;   // a note never starts with "<": that is HTML
@@ -148,9 +159,9 @@ QList<Line> parse(const QString &note)
             if (c == u'\\' && !next.isNull()) {
                 buffer += next;
                 ++i;
-            } else if ((c == u'*' || c == u'+' || c == u'=') && next == c) {
+            } else if ((c == u'*' || c == u'+' || c == u'=' || c == u'%') && next == c) {
                 flush();
-                styles ^= c == u'*' ? Bold : c == u'+' ? Underline : Mark;
+                styles ^= c == u'*' ? Bold : c == u'+' ? Underline : c == u'%' ? Private : Mark;
                 ++i;
             } else if (c == u'*') {
                 flush();
@@ -281,6 +292,10 @@ QString toHtml(const QString &note, const QString &markColor)
         for (const Run &run : line) {
             QString open;
             QString close;
+            if (run.styles & Private) {
+                open += u"<span style=\"background-color:rgba(128,128,128,0.22);\">"_s;
+                close.prepend(u"</span>"_s);
+            }
             if (run.styles & Mark) {
                 open += u"<span style=\"color:%1;\">"_s.arg(markColor.isEmpty() ? u"#B3261E"_s : markColor);
                 close.prepend(u"</span>"_s);
@@ -388,9 +403,46 @@ QString joined(const QString &a, const QString &b)
     return parts.join(hasBlocks(first) || hasBlocks(second) ? u"\n\n"_s : u"\n"_s);
 }
 
-} // namespace NoteFormat
 
-namespace NoteFormat {
-QString publicText(const QString &note) { return toPlainText(note); }   // not yet written (test first)
-bool hasPrivate(const QString &) { return false; }
+
+QString publicText(const QString &note)
+{
+    if (isHtml(note))
+        return toPlainText(note);   // old HTML has no private ranges
+    QStringList out;
+    for (const Line &line : parse(note)) {
+        bool hadPrivate = false;
+        QString text;
+        for (const Run &run : line) {
+            if (run.styles & Private)
+                hadPrivate = true;
+            else
+                text += run.text;
+        }
+        if (hadPrivate) {
+            // the spaces around a range that went: one
+            while (text.contains(u"  "_s))
+                text.replace(u"  "_s, u" "_s);
+            text = text.trimmed();
+            if (text.isEmpty())
+                continue;   // a line that was only private goes entirely
+        }
+        out << text;
+    }
+    while (!out.isEmpty() && out.last().trimmed().isEmpty())
+        out.removeLast();
+    return out.join(u'\n');
+}
+
+bool hasPrivate(const QString &note)
+{
+    if (isHtml(note))
+        return false;
+    for (const Line &line : parse(note))
+        for (const Run &run : line)
+            if (run.styles & Private)
+                return true;
+    return false;
+}
+
 } // namespace NoteFormat
