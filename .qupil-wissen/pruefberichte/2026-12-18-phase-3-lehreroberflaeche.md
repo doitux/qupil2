@@ -154,6 +154,7 @@ als OP-35 bei Phase 6.
 - OP-04 | Stand: erledigt | Nachweis: ohne eigenen Test (Rolle eines Bedienelements, §4.6: keine Einzeltests für Bedienelemente), Commit `b83875e9`
 - OP-05 | Stand: erledigt | Nachweis: UI `practice-private-note` (Speichern scheitert, die Karte bleibt an), Commit `b83875e9`
 - OP-39 | Stand: erledigt | Nachweis: `catchUpOffersTheLastLessonBeforeTheEnd`, UI `practice-lesson-flow` („Stunde nachtragen“ auf der beendeten Karte, Endtag und Tag vor dem Beginn abgelehnt, Abschluss mit Notiz); Entscheidung des Nutzers vom 18.12.2026 (Variante A); Commits `7e48ffb9`, `6a888aa7`
+- OP-40 | Stand: verschoben | Grund: nachgetragene Stunde nach Datum einsortieren, ohne neue Übephase; Entscheidung des Nutzers am 18.12.2026: erst diesen PR ohne neue Funktion reparieren und mergen, dann als eigener PR
 
 ## 10. Prüfrunde 2 (drei Reviews auf `c488167`) und Nachtrag (drei Reviews auf `34f17ce8`), Reparatur
 
@@ -356,7 +357,9 @@ Richtungen, Planung zu Aufgaben, Aufgabeneditor).
   steht an PR #29 und im Prüfauftrag. „Abgewartet“ gilt erst, wenn dort alles fertig ist.
 - Eine Beobachtung als Frage (keine Änderung): Eine nachgetragene Stunde steht im Verlauf oben und setzt „Übephase
   seit“ auf ihren Tag, weil Verlauf und Runden der Reihenfolge der Abschlüsse folgen, nicht dem Datum der Stunde.
-  Das war schon mit der Datumswahl aus Runde 3 so; ob das so bleiben soll, ist eine fachliche Frage an den Nutzer.
+  Das war schon mit der Datumswahl aus Runde 3 so. Der Nutzer hat am 18.12.2026 entschieden: Variante B (nach
+  Datum, keine neue Übephase) kommt nach dem Merge als eigener PR; dieser PR bekommt bis dahin keine neue Funktion
+  mehr (OP-40).
 
 ## Abgleich mit den Leitlinien
 
