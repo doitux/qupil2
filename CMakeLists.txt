@@ -696,6 +696,8 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         add_test(NAME rules COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/check-rules.py)
+        # … and its counter-tests: reports that must fail (review round 2)
+        add_test(NAME rules_selftest COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/test_check_rules.py)
     endif()
     # Goes through the important flows by tapping and typing, phone and wide layout
     foreach(layout phone wide)

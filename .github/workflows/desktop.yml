@@ -36,13 +36,15 @@ jobs:
           WHATS_NEW_FILE: .github/testflight/student-whats-new.txt
 
   rules:
-    # Fixed project rules in seconds; warns when the data core changed without a test
+    # Fixed project rules in seconds (and their counter-tests); warns when a data path changed
+    # without a test that uses it
     name: Project rules
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - run: python3 -I tools/dev/test_check_rules.py
       - run: python3 -I tools/dev/check-rules.py --base origin/main
 
   sanitizers:

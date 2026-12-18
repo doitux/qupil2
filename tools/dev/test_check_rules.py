@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Qupil contributors
+# SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+"""Counter-tests of tools/dev/check-rules.py (review round 2, 18.12.2026): reports that must fail.
+
+    python3 -I tools/dev/test_check_rules.py      # exit 1 when the checker lets one through
+
+Each case builds a small made-up repository (invented data only) in a temporary folder, runs
+the checker's functions on it and compares the problems found with what is expected.
+"""
+import importlib.util
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+GUIDELINES = """# Leitlinien (Beispiel)
+<!-- abgleich-start -->
+- `A-1` Erste Regel
+- `A-2` Zweite Regel
+<!-- abgleich-end -->
+"""
+
+POINTS = """# Offene Punkte (Beispiel)
+
+- OP-01 | Ziel: Phase 3 | Stand: erledigt | Beispielpunkt (Herkunft)
+- OP-02 | Ziel: Phase 3 | Stand: verschoben | Zweiter Punkt (Herkunft)
+- OP-10 | Ziel: Phase 4 | Stand: offen | Später (Herkunft)
+"""
+
+TESTS = """// invented
+void lessonKeepsItsDay() {}
+void archiveKeepsEverything() {}
+"""
+
+
+def good_report(commit):
+    return f"""# Prüfbericht Phase 3 (Beispiel)
+
+Bitte prüft den ganzen neuen Code in der Tiefe.
+
+## Offene Punkte
+
+- OP-01 | Stand: erledigt | Nachweis: `lessonKeepsItsDay` in Commit `{commit}`
+- OP-02 | Stand: verschoben | Grund: braucht Phase 5 (Entscheidung des Nutzers am 18.12.2026)
+
+## Abgleich mit den Leitlinien
+
+| Schlüssel | Regel | Wie erfüllt | Nachweis |
+|---|---|---|---|
+| `A-1` | Erste Regel | roter Test vor dem Code | `lessonKeepsItsDay`, Commit `{commit}` |
+| `A-2` | Zweite Regel | nicht berührt | nicht anwendbar: diese Änderung hat keine Daten |
+"""
+
+
+def load_checker():
+    spec = importlib.util.spec_from_file_location("check_rules", HERE / "check-rules.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args], cwd=root,
+                          capture_output=True, text=True, check=True).stdout.strip()
+
+
+def make_repo(root, report_name="2026-12-18-phase-3-beispiel.md", report=None, points=POINTS):
+    (root / ".qupil-wissen/themen").mkdir(parents=True)
+    (root / ".qupil-wissen/pruefberichte").mkdir(parents=True)
+    (root / "tests").mkdir()
+    (root / "src/app").mkdir(parents=True)
+    (root / ".qupil-wissen/themen/qupil2-entwicklungsleitlinien.md").write_text(GUIDELINES, encoding="utf-8")
+    (root / ".qupil-wissen/themen/qupil2-offene-punkte.md").write_text(points, encoding="utf-8")
+    (root / "tests/tst_example.cpp").write_text(TESTS, encoding="utf-8")
+    (root / "src/app/Practice.cpp").write_text("int Practice::a() { return Practice::b(); }\n", encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    commit = git(root, "rev-parse", "--short=8", "HEAD")
+    text = report(commit) if callable(report) else (report if report is not None else good_report(commit))
+    (root / ".qupil-wissen/pruefberichte" / report_name).write_text(text, encoding="utf-8")
+    return commit
+
+
+def run(root, base=None, strict=False):
+    c = load_checker()
+    c.ROOT = root
+    c.KNOWLEDGE = root / ".qupil-wissen"
+    c.problems.clear()
+    c.check_open_points()
+    c.check_reports()
+    if base:
+        c.warn_core_without_tests(base, strict)
+    return list(c.problems)
+
+
+CASES = []
+
+
+def case(name, expect):
+    """expect: '' (must pass) or a text that one of the problems must contain"""
+    def wrap(f):
+        CASES.append((name, expect, f))
+        return f
+    return wrap
+
+
+@case("a correct report passes", "")
+def _(root):
+    make_repo(root)
+
+
+@case("a point named only in prose fails", "OP-01 (target phase 3) is not named")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(
+        f"- OP-01 | Stand: erledigt | Nachweis: `lessonKeepsItsDay` in Commit `{c}`\n", "") + "\nOP-01 ist noch zu untersuchen.\n")
+
+
+@case("OP-010 does not count for OP-01", "OP-01 (target phase 3) is not named")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("- OP-01 |", "- OP-010 |"))
+
+
+@case("a report renamed without its phase fails", "name it JJJJ-MM-TT-phase-N-thema.md")
+def _(root):
+    make_repo(root, report_name="2026-12-18-beispiel.md")
+
+
+@case("a done point needs a report of its phase", "OP-01 is done, but phase 3 has no report")
+def _(root):
+    make_repo(root, report_name="2026-12-18-beispiel.md")
+
+
+@case("a malformed point in the list fails", "line does not follow")
+def _(root):
+    make_repo(root, points=POINTS + "– OP-99 | Ziel: Phase 4 | offen\n")
+
+
+@case("a number used twice fails", "OP-10 used twice")
+def _(root):
+    make_repo(root, points=POINTS + "- OP-10 | Ziel: Phase 4 | Stand: offen | doppelt (Herkunft)\n")
+
+
+@case("'offen' is no state in a report", "needs '- OP-NN | Stand: erledigt")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("- OP-02 | Stand: verschoben | Grund: braucht Phase 5 "
+                                                            "(Entscheidung des Nutzers am 18.12.2026)",
+                                                            "- OP-02 | Stand: offen | wird noch gemacht"))
+
+
+@case("postponing without the user's decision fails", "postponing is the user's decision")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("(Entscheidung des Nutzers am 18.12.2026)", "(später)"))
+
+
+@case("a state that differs from the list fails", "'erledigt' here, 'verschoben' in the list")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(
+        "- OP-02 | Stand: verschoben | Grund: braucht Phase 5 (Entscheidung des Nutzers am 18.12.2026)",
+        "- OP-02 | Stand: erledigt | Nachweis: `archiveKeepsEverything` geprüft"))
+
+
+@case("a made-up test name fails", "test lessonNeverClosesTwice not found")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay`", "Nachweis: `lessonNeverClosesTwice`"))
+
+
+@case("a made-up commit fails", "commit deadbeef0 does not exist")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(f"in Commit `{c}`", "in Commit `deadbeef0`"))
+
+
+@case("the Abgleich heading only in a code block fails", "no section '## Abgleich mit den Leitlinien'")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("## Abgleich mit den Leitlinien",
+                                                            "```\n## Abgleich mit den Leitlinien\n```"))
+
+
+@case("an Abgleich row without evidence fails", "Abgleich A-1: no evidence")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(
+        f"| `A-1` | Erste Regel | roter Test vor dem Code | `lessonKeepsItsDay`, Commit `{c}` |",
+        "| `A-1` | Erste Regel | erfüllt | – |"))
+
+
+@case("a missing Abgleich row fails", "Abgleich: no row for A-2")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(
+        "| `A-2` | Zweite Regel | nicht berührt | nicht anwendbar: diese Änderung hat keine Daten |\n", ""))
+
+
+@case("'nicht anwendbar' without a reason fails", "'nicht anwendbar' needs a reason")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("nicht anwendbar: diese Änderung hat keine Daten",
+                                                            "nicht anwendbar"))
+
+
+@case("'ganzen neuen Code' only in a quote fails", "no request to review the whole new code")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Bitte prüft den ganzen neuen Code in der Tiefe.",
+                                                            "> Früher hieß es: den ganzen neuen Code prüfen."))
+
+
+@case("a data path with an unrelated test fails (strict)", "src/app/Practice.cpp (Practice)")
+def _(root):
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.cpp").write_text("int Practice::a() { return 2; }\n", encoding="utf-8")
+    (root / "tests/tst_other.cpp").write_text("void somethingElse() {}\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
+    return {"base": base, "strict": True}
+
+
+@case("a data path with a test that uses it passes (strict)", "")
+def _(root):
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.cpp").write_text("int Practice::a() { return 2; }\n", encoding="utf-8")
+    (root / "tests/tst_practice.cpp").write_text("void t() { Practice::a(); }\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
+    return {"base": base, "strict": True}
+
+
+def main():
+    failed = 0
+    for name, expect, build in CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            options = build(root) or {}
+            problems = run(root, options.get("base"), options.get("strict", False))
+            ok = (not problems) if expect == "" else any(expect in p for p in problems)
+            if not ok:
+                failed += 1
+                print(f"FAIL {name}: expected {'no problem' if expect == '' else repr(expect)}, got {problems}")
+            else:
+                print(f"ok   {name}")
+    print(f"check-rules counter-tests: {len(CASES) - failed} of {len(CASES)} as expected")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

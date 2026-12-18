@@ -18,4 +18,7 @@ Hard rules, short:
 - Review reports invite the whole new code in depth and hold "## Abgleich mit den Leitlinien".
 - A promise to do something later names what makes sure of it (rule check, test, list), or says there
   is nothing.
-- Before "done": `python3 -I tools/dev/check-rules.py` and `tools/dev/check-all.sh`.
+- Before "done": `tools/dev/check-all.sh` (it runs `python3 -I tools/dev/check-rules.py --base origin/main`,
+  the checker's counter-tests, build, tests and UI cases); then wait for CI on the last commit.
+- A point done or postponed goes into its phase report as `- OP-NN | Stand: … | Nachweis/Grund: …`; the
+  report's "## Abgleich mit den Leitlinien" has one row per key listed in the guidelines, with evidence.

@@ -234,9 +234,11 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
 4. **Regelprüfung bleibt grün.** `tools/dev/check-rules.py` (CTest `rules`,
    CI-Job „Project rules“) prüft in Sekunden: Textfelder der Lehrer-App haben
    TextTouch; `Schema::Version` bleibt 8 und `SyncFormat::Version` bleibt 2,
-   bis sie ausdrücklich freigegeben werden; offene Punkte stehen im Bericht
-   ihrer Phase, Prüfberichte haben Auftrag „ganzer Code“ und Abgleich (§4.7). Ändert sich `src/core` ohne Test,
-   gibt es eine Warnung. Eine Regel ändert sich nur zusammen mit diesem
+   bis sie ausdrücklich freigegeben werden; offene Punkte stehen mit Stand und
+   Nachweis im Bericht ihrer Phase, Prüfberichte haben Auftrag „ganzer Code“ und
+   einen Abgleich mit Belegen (§4.7). Ändert sich ein Datenweg (`src/core`,
+   Datenklassen in `src/app`) ohne einen Test, der diese Klasse benutzt, gibt es
+   eine Warnung (Aufruf mit `--base`). Eine Regel ändert sich nur zusammen mit diesem
    Abschnitt. Eine automatische Prüfung aller Symbole auf eine Tippfunktion ist
    am 25.11.2026 abgelehnt und gehört nicht hinein.
 5. **Prüfschleife vor „fertig“.** `tools/dev/check-all.sh` (Regeln, Bau, alle
@@ -322,9 +324,49 @@ Reviewer nachprüfen, statt zu glauben.
 etwas künftig zu tun, nennt er, was das sicherstellt (Regelprüfung, Test, Liste,
 Leitlinie). Gibt es keine Absicherung, sagt er das.
 
-Die Regelprüfung schlägt fehl, wenn ein offener Punkt im Bericht seiner Phase
-fehlt oder einem Bericht (ab 18.12.2026) der Auftrag „ganzer Code“ oder der
-Abgleich fehlt.
+**Was die Regelprüfung daran prüft (verschärft nach Review-Runde 2, 18.12.2026):**
+Sie prüft Form und Belege, nicht die fachliche Richtigkeit – die bleibt Sache
+des Reviewers.
+- Jede Zeile der Liste offener Punkte folgt dem Format; eine Zeile, die wie ein
+  Punkt aussieht, aber abweicht, ist ein Fehler.
+- Der neueste Bericht einer Phase hat einen Abschnitt „## Offene Punkte“ mit
+  einer Zeile je Punkt dieser Phase: `- OP-NN | Stand: erledigt | Nachweis: …`
+  oder `- OP-NN | Stand: verschoben | Grund: … (Entscheidung des Nutzers am …)`.
+  „offen“ gibt es im Bericht nicht. Der Stand muss mit der Liste übereinstimmen.
+- Ein erledigter Punkt braucht einen Bericht seiner Phase.
+- Der Abschnitt „## Abgleich mit den Leitlinien“ ist eine Tabelle mit einer
+  Zeile je Schlüssel aus der Liste unten; jede Zeile hat einen Nachweis oder
+  „nicht anwendbar: Grund“.
+- Im Nachweis genannte Testnamen (in `Backticks`) müssen in `tests/` oder in den
+  Oberflächentests stehen; genannte Commits müssen es im Repository geben.
+- Berichte ab 18.12.2026 heißen `JJJJ-MM-TT-phase-N-thema.md`, oder sie sagen
+  in einer Zeile `Phase: keine`.
+- Die Bitte um den ganzen neuen Code steht als eigener Satz im Bericht, nicht
+  in einem Zitat oder Codeblock.
+Die Prüfung selbst hat Gegentests (`tools/dev/test_check_rules.py`): Berichte,
+die durchfallen müssen.
+
+Pflichtzeilen im Abgleich (die Regelprüfung liest diese Liste; eine neue Regel
+in §4.6 oder §4.7 bekommt hier ihren Schlüssel):
+<!-- abgleich-start -->
+- `A-4.6.1` Erst suchen, dann bauen
+- `A-4.6.2` Datenpfade zuerst mit Test: roter Commit vor dem Code, roter Lauf genannt, Gegenprobe
+- `A-4.6.3` Auswirkung in der PR-Beschreibung benannt
+- `A-4.6.4` Regelprüfung grün
+- `A-4.6.5` Prüfschleife vor „fertig“: check-all, Bilder angesehen, CI abgewartet
+- `A-UI` Oberflächentestfall je neuer Funktion
+- `A-S1` Kein Schülerdatensatz verloren oder unauffindbar
+- `A-S2` Schemaänderungen ergänzend und gesichert
+- `A-S3` Abgeschlossene Stunden unverändert
+- `A-S4` Nichts Privates nach außen
+- `A-S5` Fremde Dateien löschen nichts
+- `A-4.7-Code` Prüfauftrag über den ganzen neuen Code
+- `A-4.7-OP` Offene Punkte genannt
+- `A-4.7-Zusagen` Zusagen mit Absicherung
+- `A-4.7-Fälle` Fünf Fälle vor dem Review
+- `A-4.7-Reparatur` Reparaturen mit Zeitpunkt- und Gegner-Gegenprobe
+- `A-4.7-Runden` Review-Runden mit festem Ende
+<!-- abgleich-end -->
 
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.

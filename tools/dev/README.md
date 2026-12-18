@@ -7,7 +7,8 @@ tested without a screen, while the device tests run on GitHub.
 | Script | What it does |
 |---|---|
 | `check-all.sh` | The check loop before a change counts as done: project rules, build, all non-UI tests, optional UI cases in both sizes. |
-| `check-rules.py` | Fixed project rules as static checks in seconds (also CTest `rules` and the CI job "Project rules"); `--base REF` warns when `src/core` changed without a test. |
+| `check-rules.py` | Fixed project rules as static checks in seconds (also CTest `rules` and the CI job "Project rules"): TextTouch, release limits, open points with state and evidence in their phase report, report form (whole-code request, Abgleich table with one row per key from the guidelines), named tests and commits must exist. `--base REF` warns when a data path changed without a changed test that uses its class; `--strict` makes that an error. |
+| `test_check_rules.py` | Counter-tests of `check-rules.py`: small made-up reports that must fail (CTest `rules_selftest`, CI job "Project rules"). |
 | `qt64build.sh` | Copies the working tree, adapts the Qt 6.5+ APIs to Qt 6.4 and builds. Exits with the build's exit code. |
 | `local-test.sh` | Builds (stops when the build fails), runs the given UI test cases, prints only the failures. |
 | `with-test-audio-sink.sh` | Runs a command with its audio on a temporary null sink (PulseAudio/PipeWire), so metronome/UI tests do not play on the real speakers. Existing streams stay on their sinks; the normal default is restored when the command ends. The CTest UI tests use it automatically on Linux when an audio server is running. |
