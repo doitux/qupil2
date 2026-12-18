@@ -5100,6 +5100,18 @@ Autor: %2</translation>
         <source>The note could not be made from the plan (it may have changed on another device).</source>
         <translation>Aus der Planung ließ sich keine Notiz machen (vielleicht wurde sie auf einem anderen Gerät geändert).</translation>
     </message>
+    <message id="practice.catch_up">
+        <source>Enter a past lesson</source>
+        <translation>Stunde nachtragen</translation>
+    </message>
+    <message id="practice.catch_up.name">
+        <source>Enter a lesson before the end</source>
+        <translation>Eine Stunde vor dem Ende nachtragen</translation>
+    </message>
+    <message id="practice.catch_up.none">
+        <source>There was no lesson before the end.</source>
+        <translation>Vor dem Ende gab es keine Stunde.</translation>
+    </message>
     <message id="practice.reopen">
         <source>Not finished after all</source>
         <extracomment>takes back a task marked finished by mistake</extracomment>

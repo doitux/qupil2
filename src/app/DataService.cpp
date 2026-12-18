@@ -1221,8 +1221,20 @@ QString DataService::nextLessonDate(const QString &membershipId, const QString &
 
 QString DataService::lastLessonBeforeEnd(const QString &membershipId) const
 {
-    Q_UNUSED(membershipId)
-    return {};
+    // "Stunde nachtragen" (decision 18.12.2026): the end day is the first day without the
+    // student, so the day before it at the latest, back to the lesson's weekday
+    const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
+    const QDate end = QDate::fromString(membership.value(u"end_date"_s).toString(), Qt::ISODate);
+    if (!end.isValid())
+        return {};
+    const QVariantMap lesson = m_store->get(u"lesson"_s, membership.value(u"lesson_id"_s).toString());
+    QDate date = end.addDays(-1);
+    if (!lesson.isEmpty() && lesson.value(u"irregular"_s).toInt() == 0)
+        date = Qupil::Clock::lastWeekday(date, std::clamp(lesson.value(u"weekday"_s).toInt(), 0, 6) + 1);
+    const QDate start = QDate::fromString(membership.value(u"start_date"_s).toString(), Qt::ISODate);
+    if (start.isValid() && date < start)
+        return {};
+    return date.toString(Qt::ISODate);
 }
 
 QString DataService::nextDateOf(const QString &membershipId, const QString &after) const

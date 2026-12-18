@@ -5099,6 +5099,18 @@ Author: %2</translation>
         <source>The note could not be made from the plan (it may have changed on another device).</source>
         <translation>The note could not be made from the plan (it may have changed on another device).</translation>
     </message>
+    <message id="practice.catch_up">
+        <source>Enter a past lesson</source>
+        <translation>Enter a past lesson</translation>
+    </message>
+    <message id="practice.catch_up.name">
+        <source>Enter a lesson before the end</source>
+        <translation>Enter a lesson before the end</translation>
+    </message>
+    <message id="practice.catch_up.none">
+        <source>There was no lesson before the end.</source>
+        <translation>There was no lesson before the end.</translation>
+    </message>
     <message id="practice.reopen">
         <source>Not finished after all</source>
         <extracomment>takes back a task marked finished by mistake</extracomment>

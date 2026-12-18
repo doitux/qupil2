@@ -41,6 +41,8 @@ Card {
     signal chooseRequested()
     //! The lesson saved but not closed: open its window to close it
     signal closeRequested()
+    //! An ended lesson: a lesson before the end to enter (decision 18.12.2026)
+    signal catchUpRequested()
 
     function toggle(taskId) {
         const next = Object.assign({}, opened)
@@ -448,6 +450,14 @@ Card {
         iconName: "plus"
         text: qsTrId("idea.task.add")
         onClicked: card.addRequested()
+    }
+    // "Stunde nachtragen" (decision 18.12.2026): also a lesson that was never saved
+    IdeaLink {
+        visible: card.readOnly
+        iconName: "plus"
+        text: qsTrId("practice.catch_up")
+        Accessible.name: qsTrId("practice.catch_up.name")
+        onClicked: card.catchUpRequested()
     }
     Text {
         visible: card.readOnly

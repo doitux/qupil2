@@ -3212,6 +3212,41 @@ void UiTest::addCases()
                            .value(u"closed"_s)
                            .toBool();
                    })
+                // "Stunde nachtragen": a lesson never saved (decision 18.12.2026); the window opens
+                // on the last lesson day before the end, another day before the end can be chosen
+                << tap(u"^Eine Stunde vor dem Ende nachtragen$"_s, u"enter a lesson before the end"_s)
+                << see(u"^Speichern$"_s) << gone(u"edit:^Weitere Aufgabe$"_s)
+                << check(u"the window shows the last lesson day before the end"_s, [this, flowMembership, sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == m_data->lastLessonBeforeEnd(*flowMembership)
+                              && o->property("lessonEnded").toBool();
+                   })
+                << act(u"choose a day three weeks ago, never saved"_s, [sheetNamed] {
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, Qupil::Clock::today().addDays(-21).toString(Qt::ISODate)));
+                   })
+                << act(u"and try the end day"_s, [sheetNamed] {
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, Qupil::Clock::today().toString(Qt::ISODate)));
+                   })
+                << check(u"the end day is refused, three weeks ago stays"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == Qupil::Clock::today().addDays(-21).toString(Qt::ISODate);
+                   })
+                << wait(6000)   // the message about the end day goes away (it lies over the buttons)
+                << see(u"^(Stunde abschließen|Abschließen)$"_s)   // never saved: it can be closed
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Nachgetragen"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"close the lesson entered afterwards"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"the lesson three weeks ago is closed, with its note"_s, [this, flowMembership] {
+                       const QVariantMap l = m_data->practiceLesson(*flowMembership, Qupil::Clock::today().addDays(-21).toString(Qt::ISODate));
+                       const QString note = l.value(u"note_id"_s).toString();
+                       return l.value(u"closed"_s).toBool() && m_data->get(u"note"_s, note).value(u"content"_s).toString() == u"UI-Nachgetragen"_s;
+                   })
                 << act(u"the lesson goes on again"_s, [this, flowMembership] {
                        m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, QString() } });
                    })

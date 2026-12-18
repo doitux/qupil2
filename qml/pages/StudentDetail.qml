@@ -1293,6 +1293,13 @@ Item {
                 onChooseRequested: practiceConflictSheet.start()
                 onCloseRequested: Nav.editLessonOn(detail.currentMembership, (detail.practiceInfo || {}).unclosed || "",
                                                    (detail.practiceInfo || {}).unclosedId || "")
+                onCatchUpRequested: {
+                    const day = Data.lastLessonBeforeEnd(detail.currentMembership)
+                    if (day === "")
+                        Nav.toast(qsTrId("practice.catch_up.none"))
+                    else
+                        Nav.editLessonOn(detail.currentMembership, day, "")
+                }
             }
             // The history of the card (test mode only, phase 3)
             PracticeHistoryCard {

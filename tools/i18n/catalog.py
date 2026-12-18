@@ -2890,6 +2890,11 @@ E("note.from_plan.failed", en="The note could not be made from the plan (it may 
   de="Aus der Planung ließ sich keine Notiz machen (vielleicht wurde sie auf einem anderen Gerät geändert).",
   fr="Impossible de créer la note à partir de la préparation (elle a peut-être changé sur un autre appareil).",
   es="No se pudo crear la nota a partir de la planificación (quizá cambió en otro dispositivo).")
+E("practice.catch_up", en="Enter a past lesson", de="Stunde nachtragen", fr="Saisir un cours passé", es="Anotar una clase pasada")
+E("practice.catch_up.name", en="Enter a lesson before the end", de="Eine Stunde vor dem Ende nachtragen",
+  fr="Saisir un cours avant la fin", es="Anotar una clase antes del final")
+E("practice.catch_up.none", en="There was no lesson before the end.", de="Vor dem Ende gab es keine Stunde.",
+  fr="Il n’y a pas eu de cours avant la fin.", es="No hubo ninguna clase antes del final.")
 E("practice.reopen", en="Not finished after all", de="Doch nicht geschafft", fr="Finalement pas réussi",
   es="Al final no conseguido", c="takes back a task marked finished by mistake")
 E("practice.read_only", en="This lesson has ended: its tasks are for reading only.",
