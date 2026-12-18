@@ -128,6 +128,8 @@ public:
         before today, and not today once today's lesson has begun.
     */
     Q_INVOKABLE QString nextLessonDate(const QString &membershipId, const QString &after = {}) const;
+    //! An ended lesson: its last lesson day before the end ("Stunde nachtragen"); "" if none
+    Q_INVOKABLE QString lastLessonBeforeEnd(const QString &membershipId) const;
     //! New plan (empty id; added to one that exists for that date) or changed one; returns its id
     Q_INVOKABLE QString savePlan(const QString &membershipId, const QString &id, const QString &date,
                                  const QString &content, bool forAll);

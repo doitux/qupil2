@@ -1219,6 +1219,12 @@ QString DataService::nextLessonDate(const QString &membershipId, const QString &
     return next;
 }
 
+QString DataService::lastLessonBeforeEnd(const QString &membershipId) const
+{
+    Q_UNUSED(membershipId)
+    return {};
+}
+
 QString DataService::nextDateOf(const QString &membershipId, const QString &after) const
 {
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);

@@ -1331,6 +1331,26 @@ private slots:
         QCOMPARE(preview.value(u"lastNoteDate"_s).toString(), u"2026-12-08"_s);
     }
 
+    void catchUpOffersTheLastLessonBeforeTheEnd()
+    {
+        // "Stunde nachtragen" (decision 18.12.2026): the window opens on the last lesson day
+        // before the end – the end day itself is the first day without the student
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);   // Tuesdays (weekday 1)
+        QCOMPARE(m_data->lastLessonBeforeEnd(m), QString());   // not ended
+        QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2026-11-30"_s } }));   // a Monday
+        QCOMPARE(m_data->lastLessonBeforeEnd(m), u"2026-11-24"_s);
+        QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2026-12-01"_s } }));   // a Tuesday
+        QCOMPARE(m_data->lastLessonBeforeEnd(m), u"2026-11-24"_s);
+        // Irregular lessons have no weekday: the day before the end
+        QVERIFY(m_store->update(u"lesson"_s, m_store->get(u"membership"_s, m).value(u"lesson_id"_s).toString(),
+                                { { u"irregular"_s, 1 } }));
+        QCOMPARE(m_data->lastLessonBeforeEnd(m), u"2026-11-30"_s);
+        // Never before the start
+        QVERIFY(m_store->update(u"membership"_s, m, { { u"start_date"_s, u"2026-12-01"_s } }));
+        QCOMPARE(m_data->lastLessonBeforeEnd(m), QString());
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;
