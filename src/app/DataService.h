@@ -357,6 +357,8 @@ public:
     //! \a text with every part marked "Nur für mich" where ranges are on (test mode); unchanged
     //! on real notes
     Q_INVOKABLE QString markedPrivate(const QString &text) const;
+    //! \a text has a range "Nur für mich" (test mode; real notes have none)
+    Q_INVOKABLE bool hasPrivate(const QString &text) const;
     //! Finished lessons of a lesson card, newest first:
     //! id, student_id, membership_id, date, completed_at, tasks [{ id, title, position, points }]
     Q_INVOKABLE QVariantList practiceLessons(const QString &membershipId) const;
@@ -475,6 +477,8 @@ private:
     bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
     //! The student no longer has the lesson on \a date (end_date: the first day without)
     static bool lessonEnded(const QVariantMap &membership, const QString &date);
+    //! The student does not have the lesson yet on \a date (start_date: the first day with)
+    static bool lessonNotYet(const QVariantMap &membership, const QString &date);
     //! The card and student of \a membershipId, and whether its card may change (not ended)
     bool practiceWritable(const QString &membershipId, QString *card, QString *student) const;
 

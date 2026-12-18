@@ -1025,8 +1025,11 @@ Item {
             return id ? ((s.tasks || []).find(t => t.id === id) || null) : null
         }
         function saveTask(studentId, draft) {
-            if (Data.savePracticeTask(studentId, membershipId, draft.id, draft.title, draft.points, draft.base || {}) === "")
-                Nav.toast(qsTrId("practice.task.save_failed"))
+            if (Data.savePracticeTask(studentId, membershipId, draft.id, draft.title, draft.points, draft.base || {}) !== "")
+                return
+            // Deleted on another device meanwhile: said so, it is not brought back (review round 4)
+            const gone = draft.id && !Data.get("practice_task", draft.id).id
+            Nav.toast(qsTrId(gone ? "practice.task.deleted_elsewhere" : "practice.task.save_failed"))
         }
         function deleteTask(studentId, id) {
             Data.deletePracticeTask(membershipId, id)

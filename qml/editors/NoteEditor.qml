@@ -89,6 +89,11 @@ Sheet {
             Nav.toast(qsTrId("practice.lesson.date_after_end"))
             return false
         }
+        // Nor a day before the lesson began (start_date: the first day with, review round 4)
+        if (member.start_date && day < member.start_date) {
+            Nav.toast(qsTrId("practice.lesson.date_before_start"))
+            return false
+        }
         if (plan) {
             const p = Data.plans(membershipId).find(x => x.date === day)
             planId = p ? p.id : ""
@@ -160,7 +165,7 @@ Sheet {
         studentId = Data.get("membership", membershipId).student_id || ""
         const member = Data.get("membership", membershipId)
         // Not for a lesson the student has left (end_date: the first day without, OP-02)
-        const active = !member.end_date || member.end_date > date
+        const active = (!member.end_date || member.end_date > date) && (!member.start_date || member.start_date <= date)
         lessonEnded = !!member.end_date && member.end_date <= Data.today()
         withTasks = App.testMode && Data.practiceTasksAvailable() && studentId !== "" && singleLesson && active
                     && (asPrepare || noteId === "") && !!Data.practiceCardInfo(membershipId).managed
@@ -333,9 +338,14 @@ Sheet {
             else
                 savedNote = Data.addNote(membershipId, date, content, shared)
         }
-        // "Nur für mich" also for a note made from a plan; said when it could not be kept
-        if (privateAllowed && savedNote && !Data.setNoteVisibility(membershipId, savedNote, notePrivate))
+        // "Nur für mich" also for a note made from a plan or a copy; where the switch cannot keep
+        // it (a group lesson, two copies) all of it as a range – never public (S4, review round 4)
+        if (savedNote && notePrivate) {
+            if (!Data.keepNotePrivate(membershipId, savedNote))
+                Nav.toast(qsTrId("note.private.failed"))
+        } else if (privateAllowed && savedNote && !Data.setNoteVisibility(membershipId, savedNote, false)) {
             Nav.toast(qsTrId("note.private.failed"))
+        }
         if (withTasks)
             saveTasks(savedNote, savedPlan, secondPending)
     }

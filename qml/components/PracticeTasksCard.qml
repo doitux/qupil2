@@ -233,12 +233,14 @@ Card {
                 Accessible.name: text
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTrId("practice.conflict.hint")
+                // An ended lesson: shown, not chosen here (decision A, review round 4)
+                text: qsTrId(card.readOnly ? "practice.conflict.read_only" : "practice.conflict.hint")
                 color: Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: 14
             }
             IdeaLink {
+                visible: !card.readOnly
                 text: qsTrId("practice.conflict.choose")
                 onClicked: card.chooseRequested()
             }

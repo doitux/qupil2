@@ -326,22 +326,23 @@ QStringList Practice::studentsOf(const QString &cardId, const QString &onDate)
     // The members on that day (today if none): of a group lesson all of them (their memberships
     // get the card), of single lessons the student whose lessons carry the card. end_date is the
     // first day without the student: a lesson before it still counts – also an end planned
-    // later, which the old check "end_date = ''" left out (review round 3)
+    // later, which the old check "end_date = ''" left out (review round 3). start_date the
+    // first day with: a lesson entered later does not count for one who joined after it (round 4)
     const QString day = onDate.isEmpty() ? m_data->today() : onDate;
     QStringList students;
     QVariantList binds;
     const QString where = inFamily(u"card_id"_s, cardFamily(cardId), &binds);
-    binds << day;
+    binds << day << day;
     QStringList lessons;
     for (const QVariant &v : m_data->rows(u"SELECT lesson_id FROM membership WHERE deleted = 0 AND "_s + where
-                                              + u" AND (end_date = '' OR end_date > ?)"_s,
+                                              + u" AND (end_date = '' OR end_date > ?) AND (start_date = '' OR start_date <= ?)"_s,
                                           binds))
         if (!lessons.contains(v.toMap().value(u"lesson_id"_s).toString()))
             lessons << v.toMap().value(u"lesson_id"_s).toString();
     for (const QString &lesson : std::as_const(lessons)) {
         for (const QVariant &v : m_data->rows(u"SELECT id, student_id FROM membership WHERE deleted = 0 AND lesson_id = ? "
-                                              u"AND (end_date = '' OR end_date > ?)"_s,
-                                              { lesson, day })) {
+                                              u"AND (end_date = '' OR end_date > ?) AND (start_date = '' OR start_date <= ?)"_s,
+                                              { lesson, day, day })) {
             const QVariantMap m = v.toMap();
             if (ensureCard(m.value(u"id"_s).toString()) == cardId && !students.contains(m.value(u"student_id"_s).toString()))
                 students << m.value(u"student_id"_s).toString();
@@ -1064,6 +1065,9 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
 {
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
+        return {};
+    // An ended lesson's card is a record (decision 18.12.2026 A, review round 4): no choice
+    if (!stillHasLesson(card, studentId))
         return {};
     const Chain c = chain(studentId, card);
     if (!c.conflict || !c.conflictIds.contains(closingId))

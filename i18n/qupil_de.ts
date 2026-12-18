@@ -4804,6 +4804,10 @@ Autor: %2</translation>
         <source>Choose</source>
         <translation>Auswählen</translation>
     </message>
+    <message id="practice.conflict.read_only">
+        <source>Two devices finished this lesson differently. The lesson has ended: the version can no longer be chosen here.</source>
+        <translation>Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Der Unterricht ist beendet: die Fassung lässt sich hier nicht mehr wählen.</translation>
+    </message>
     <message id="practice.conflict.title">
         <source>Which version counts?</source>
         <translation>Welche Fassung gilt?</translation>
@@ -5091,6 +5095,14 @@ Autor: %2</translation>
     <message id="practice.lesson.date_first">
         <source>Choose the day first, then make the entries: save or cancel to change the day.</source>
         <translation>Erst den Tag wählen, dann eintragen: zum Wechseln speichern oder abbrechen.</translation>
+    </message>
+    <message id="practice.lesson.date_before_start">
+        <source>The lesson had not begun yet on that day: there is no lesson then.</source>
+        <translation>Der Unterricht hat an diesem Tag noch nicht begonnen: dafür gibt es keine Stunde.</translation>
+    </message>
+    <message id="practice.task.deleted_elsewhere">
+        <source>This task was deleted on another device meanwhile. It is not brought back.</source>
+        <translation>Diese Aufgabe wurde inzwischen auf einem anderen Gerät gelöscht. Sie wird nicht wiederhergestellt.</translation>
     </message>
     <message id="practice.lesson.date_after_end">
         <source>The lesson has ended by then: there is no lesson on that day.</source>

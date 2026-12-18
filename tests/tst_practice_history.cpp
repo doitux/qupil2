@@ -394,7 +394,7 @@ private slots:
         hold(card, u"2026-11-03"_s);
         const QString lesson2 = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 3 } });
         const QString memberNew = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson2 }, { u"student_id"_s, lena },
-                                                                    { u"start_date"_s, u"2026-11-05"_s } });
+                                                                    { u"start_date"_s, u"2026-11-04"_s } });   // its first lesson that day
         const QString other = m_practice->ensureCard(memberNew);
         const QString u = m_practice->addTask(other, lena, u"Lied"_s);
         hold(other, u"2026-11-04"_s);
@@ -731,7 +731,7 @@ private slots:
         hold(card, u"2026-11-03"_s);
         const QString lesson2 = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 3 } });
         const QString memberNew = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson2 }, { u"student_id"_s, lena },
-                                                                    { u"start_date"_s, u"2026-11-05"_s } });
+                                                                    { u"start_date"_s, u"2026-11-04"_s } });   // its first lesson that day
         const QString other = m_practice->ensureCard(memberNew);
         m_practice->addTask(other, lena, u"Lied"_s);
         hold(other, u"2026-11-04"_s);

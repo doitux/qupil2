@@ -34,6 +34,9 @@ Sheet {
     property var privates: []
     //! Set when blocks of this note go into the plan of the next lesson
     property string fromNoteId
+    //! That note was "Nur für mich" when the sheet opened (another device may delete it
+    //! meanwhile: the plan stays private all the same, review round 4)
+    property bool sourcePrivate: false
     //! … from a lesson's tasks (startFromTasks) instead of a note
     property bool fromTasks: false
     property bool forAll: false
@@ -81,12 +84,14 @@ Sheet {
         membershipId = membership
         fromNoteId = ""
         fromTasks = false
+        sourcePrivate = false
         plan = Data.plans(membership).find(p => p.id === id) || ({})
         blocks = plan.blocks || []
         checks = blocks.map(() => true)
         lineChecks = blocks.map(() => null)
         peeked = blocks.map(() => false)
-        privates = blocks.map(() => false)
+        // A block with anything "Nur für mich" is locked from the start (S4, review round 4)
+        privates = blocks.map(b => Data.hasPrivate(b.text || ""))
         nextDate = plan.date ? Data.nextLessonDate(membership, plan.date) : ""
         open()
     }
@@ -96,6 +101,7 @@ Sheet {
         fromNoteId = noteId
         fromTasks = false
         const n = Data.notes(membership).find(x => x.id === noteId) || ({})
+        sourcePrivate = n.visibility === 1
         plan = ({ id: "", date: n.date || "" })
         blocks = Data.blocks(n.content || "")
         checks = blocks.map(() => false)
@@ -112,6 +118,7 @@ Sheet {
         membershipId = membership
         fromNoteId = "tasks"
         fromTasks = true
+        sourcePrivate = false
         const list = Data.tasksOn(membership, date)
         plan = ({ id: "", date: date })
         blocks = Data.blocks(Data.tasksAsBlocks(list))
@@ -222,7 +229,7 @@ Sheet {
             // From a note "Nur für mich": the plan keeps it so (its ranges come along as they are);
             // otherwise the note made from the plan later would be public (S4, own review round 3)
             const source = fromTasks ? ({}) : (Data.get("note", fromNoteId) || {})
-            const planned = source.visibility === 1 ? Data.markedPrivate(done) : done
+            const planned = sourcePrivate || source.visibility === 1 ? Data.markedPrivate(done) : done
             if (Data.savePlan(membershipId, "", nextDate, planned, forAll))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
         } else if (coupled) {

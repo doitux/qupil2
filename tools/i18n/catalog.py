@@ -2765,6 +2765,10 @@ E("practice.conflict.hint", en="Two devices finished this lesson differently. Ch
   fr="Deux appareils ont terminé ce cours différemment. Choisissez la version valable.",
   es="Dos dispositivos finalizaron esta clase de forma distinta. Elige qué versión vale.")
 E("practice.conflict.choose", en="Choose", de="Auswählen", fr="Choisir", es="Elegir")
+E("practice.conflict.read_only", en="Two devices finished this lesson differently. The lesson has ended: the version can no longer be chosen here.",
+  de="Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Der Unterricht ist beendet: die Fassung lässt sich hier nicht mehr wählen.",
+  fr="Deux appareils ont terminé ce cours différemment. Le cours est terminé : la version ne peut plus être choisie ici.",
+  es="Dos dispositivos finalizaron esta clase de forma distinta. La clase ha terminado: aquí ya no se puede elegir la versión.")
 E("practice.conflict.title", en="Which version counts?", de="Welche Fassung gilt?", fr="Quelle version est valable ?",
   es="¿Qué versión vale?")
 E("practice.conflict.explain", en="Until you choose, the student sees the last state both versions agree on. Nothing is deleted.",
@@ -2882,6 +2886,14 @@ E("practice.lesson.date_first", en="Choose the day first, then make the entries:
   de="Erst den Tag wählen, dann eintragen: zum Wechseln speichern oder abbrechen.",
   fr="Choisissez d’abord le jour, puis saisissez : enregistrez ou annulez pour changer de jour.",
   es="Primero elige el día y luego anota: guarda o cancela para cambiar de día.")
+E("practice.lesson.date_before_start", en="The lesson had not begun yet on that day: there is no lesson then.",
+  de="Der Unterricht hat an diesem Tag noch nicht begonnen: dafür gibt es keine Stunde.",
+  fr="Le cours n’avait pas encore commencé ce jour-là : il n’y a pas de cours.",
+  es="La clase aún no había empezado ese día: no hay clase.")
+E("practice.task.deleted_elsewhere", en="This task was deleted on another device meanwhile. It is not brought back.",
+  de="Diese Aufgabe wurde inzwischen auf einem anderen Gerät gelöscht. Sie wird nicht wiederhergestellt.",
+  fr="Cette tâche a été supprimée entre-temps sur un autre appareil. Elle n’est pas rétablie.",
+  es="Esta tarea se eliminó entretanto en otro dispositivo. No se restablece.")
 E("practice.lesson.date_after_end", en="The lesson has ended by then: there is no lesson on that day.",
   de="Der Unterricht ist an diesem Tag schon beendet: dafür gibt es keine Stunde.",
   fr="Le cours est déjà terminé ce jour-là : il n’y a pas de cours.",

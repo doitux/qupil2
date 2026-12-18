@@ -3297,9 +3297,18 @@ void UiTest::addCases()
                    })
                 << see(u"^Dieser Unterricht ist beendet"_s)
                 << see(u"^Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen"_s) << gone(u"^Auswählen$"_s)
-                << act(u"on again, the second version goes"_s, [this, flowMembership, conflictClosing] {
+                << act(u"on again, the version of this device is chosen"_s, [this, flowMembership, conflictClosing] {
                        m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, QString() } });
-                       m_app->store()->remove(u"lesson_close"_s, *conflictClosing);
+                       const QVariantMap c = m_app->store()->get(u"lesson_close"_s, *conflictClosing);
+                       const QString student = c.value(u"student_id"_s).toString();
+                       for (const QVariant &v : m_data->practiceConflict(*flowMembership))
+                           if (v.toMap().value(u"id"_s).toString() != *conflictClosing)
+                               m_data->choosePracticeVersion(student, *flowMembership, v.toMap().value(u"id"_s).toString());
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *flowMembership);
+                           }
                    })
                 << see(u"^Neue Aufgabe$"_s) << gone(u"^Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen"_s);
 
@@ -3464,6 +3473,7 @@ void UiTest::addCases()
                        }
                        m_app->store()->remove(u"note"_s, *privateNote);
                    })
+                << wait(6000)   // the message of the plan before goes away (it lies over the button)
                 << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
                 << check(u"the plan is private although its note is gone"_s, [this, flowMembership] {
                        for (const QVariant &v : m_data->plans(*flowMembership)) {
