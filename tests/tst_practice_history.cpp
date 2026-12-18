@@ -741,6 +741,44 @@ private slots:
         QVERIFY(m_data->practiceHistory(memberNew).value(0).toMap().value(u"correctable"_s).toBool());
     }
 
+    void lessonWindowSavesIntoTheLessonItShowed()
+    {
+        // Two lessons of a card on the same day (I-15): the window saves into the lesson it was
+        // opened for, by its id, not the first one of that day (phase 2 report, for phase 3)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        m_practice->addTask(card, lena, u"Tonleiter"_s);
+        const QString first = m_practice->addLesson(card, u"2026-12-15"_s);
+        const QString second = m_practice->addLesson(card, u"2026-12-15"_s);
+        QVERIFY(!first.isEmpty() && !second.isEmpty() && first != second);
+        const QVariantMap empty { { u"tasks"_s, QVariantList() } };
+        QCOMPARE(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, empty, QString(), true, second), second);
+        QCOMPARE(m_practice->closings(lena, card).size(), 1);
+        QCOMPARE(m_practice->closings(lena, card).first().toMap().value(u"entry_id"_s).toString(), second);
+        // A lesson of another card, or of another day, is refused
+        QString mia;
+        const QString other = screenLesson(u"Mia"_s, &mia);
+        const QString foreign = m_practice->addLesson(m_practice->cardOf(other), u"2026-12-15"_s);
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, empty, QString(), false, foreign).isEmpty());
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-22"_s, empty, QString(), false, first).isEmpty());
+    }
+
+    void endedLessonGetsNoNewTasks()
+    {
+        // A lesson the student has left: no new tasks or preparation after its end (phase 2
+        // report, for phase 3); a lesson before the end can still be entered
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2026-11-30"_s } }));
+        const QVariantMap draft { { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, u"new:1"_s }, { u"title"_s, u"Neu"_s },
+                                                                              { u"state"_s, u"run"_s }, { u"points"_s, QVariantList() } } } } };
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty());
+        QVERIFY(!m_data->savePracticePreparation(m, u"2026-12-15"_s, {}, QString()));
+        QVERIFY(m_practice->tasks(m_practice->cardOf(m), lena).isEmpty());
+        QVERIFY(!m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, draft, QString(), false).isEmpty());
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;

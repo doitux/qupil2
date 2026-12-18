@@ -384,10 +384,14 @@ public:
         title, ticked (finished), state ("run" or "pause"), until, points: [{ id (empty for a
         new point), text, done, priv }] }] }. The changes are applied in one batch; \a noteId
         (the lesson's note, may be empty) is linked to the lesson. With \a close the lesson is
-        closed (Practice::closeLesson). Returns the lesson's entry id, empty on failure.
+        closed (Practice::closeLesson). \a entryId: the lesson the window was opened for (two
+        lessons on one day stay two, I-15); empty: the lesson of that day, or a new one. A
+        lesson after the end of the student's membership gets nothing. Returns the lesson's
+        entry id, empty on failure.
     */
     Q_INVOKABLE QString savePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date,
-                                           const QVariantMap &draft, const QString &noteId, bool close);
+                                           const QVariantMap &draft, const QString &noteId, bool close,
+                                           const QString &entryId = {});
     //! "Vorbereiten": the tasks planned for the lesson on \a date and the plan linked to it
     Q_INVOKABLE bool savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
                                              const QString &planId);

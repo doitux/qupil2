@@ -367,8 +367,9 @@ QVariantMap DataService::practiceLesson(const QString &membershipId, const QStri
 }
 
 QString DataService::savePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date,
-                                        const QVariantMap &draft, const QString &noteId, bool close)
+                                        const QVariantMap &draft, const QString &noteId, bool close, const QString &entryId)
 {
+    Q_UNUSED(entryId)   // not yet used (test first)
     if (!m_practice->available() || studentId.isEmpty() || !QDate::fromString(date, Qt::ISODate).isValid()
         || m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString() != studentId)
         return {};
