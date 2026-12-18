@@ -2908,6 +2908,101 @@ void UiTest::addCases()
                        return snapTasks.size() == 1
                               && snapTasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
                    });
+
+        // Phase 3: the lesson window with the lesson's tasks, the history, a pause "until
+        // about", the correction of the newest lesson (decisions 17.12.2026)
+        auto flowMembership = std::make_shared<QString>();
+        auto closingsBefore = std::make_shared<int>(0);
+        const auto taskNamed = [this, flowMembership](const QString &title) {
+            for (const QVariant &v : m_data->practiceTasks(*flowMembership))
+                if (v.toMap().value(u"title"_s).toString() == title)
+                    return v.toMap();
+            return QVariantMap();
+        };
+        Case &f = add(u"practice-lesson-flow"_s,
+                      u"test mode, phase 3: a lesson through '+ Stunde', its history, a pause, a correction"_s);
+        f.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                << act(u"Lena's lesson: tasks given in a lesson before"_s, [this, sampleMembership, flowMembership, closingsBefore] {
+                       if (!sampleMembership(u"Lena Muster"_s, flowMembership.get()))
+                           return;
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       for (const QVariant &v : m_data->practiceTasks(*flowMembership))
+                           m_data->deletePracticeTask(v.toMap().value(u"id"_s).toString());
+                       m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Etüde"_s,
+                                                { QVariantMap { { u"text"_s, u"UI-Takt 1–8"_s } }, QVariantMap { { u"text"_s, u"UI-Takt 9–16"_s } } });
+                       m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Tonleiter"_s, {});
+                       const QString before = Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
+                       m_data->savePracticeLesson(student, *flowMembership, before, QVariantMap { { u"tasks"_s, QVariantList() } }, {}, true);
+                       *closingsBefore = m_data->practiceLessons(*flowMembership).size();
+                   })
+                << check(u"the tasks are given"_s, [this, flowMembership, closingsBefore] {
+                       return !flowMembership->isEmpty() && *closingsBefore >= 1 && m_data->practiceTasks(*flowMembership).size() == 2;
+                   })
+                << openStudent(u"Lena Muster"_s)
+                << see(u"^UI-Etüde$"_s)
+                << check(u"the practice phase began a week ago"_s, [this, flowMembership] {
+                       return m_data->practiceCardInfo(*flowMembership).value(u"since"_s).toString()
+                              == Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
+                   })
+                // The lesson: a point done, a task finished, a new task, a note; then closed
+                << tap(u"^Stunde$"_s, u"open the lesson window"_s) << see(u"^Geschafft: UI-Tonleiter$"_s)
+                << tap(u"^UI-Etüde$"_s, u"unfold the étude"_s) << see(u"^UI-Takt 1–8$"_s)
+                << tap(u"^UI-Takt 1–8$"_s, u"a point is done"_s)
+                << tap(u"^Geschafft: UI-Tonleiter$"_s, u"a whole task is finished"_s)
+                << tap(u"edit:^Weitere Aufgabe$"_s) << type(u"UI-Gigue"_s) << key(Qt::Key_Return, u"Enter adds the task"_s)
+                << see(u"^UI-Gigue$"_s)
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Stundennotiz"_s)
+                << snap(u"practice-flow-window"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"finish the lesson"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"closed: one closing more, the point ticked, the task finished, the new task there"_s,
+                         [this, flowMembership, closingsBefore, taskNamed] {
+                             const QVariantMap etude = taskNamed(u"UI-Etüde"_s);
+                             const QVariantList points = etude.value(u"points"_s).toList();
+                             return m_data->practiceLessons(*flowMembership).size() == *closingsBefore + 1
+                                    && points.size() == 2 && points.at(0).toMap().value(u"done"_s).toBool()
+                                    && !points.at(1).toMap().value(u"done"_s).toBool()
+                                    && taskNamed(u"UI-Tonleiter"_s).value(u"state"_s).toString() == u"done"_s
+                                    && taskNamed(u"UI-Gigue"_s).value(u"state"_s).toString() == u"run"_s;
+                         })
+                // The history: what this lesson did, with its note
+                << see(u"^erledigt: UI-Takt 1–8$"_s) << see(u"^1 Punkt unverändert$"_s)
+                << see(u"^UI-Tonleiter, geschafft$"_s) << see(u"^UI-Gigue, neu$"_s) << see(u"UI-Stundennotiz"_s)
+                << snap(u"practice-flow-history"_s)
+                // A pause "until about": two weeks
+                << tap(u"^Aktionen: UI-Etüde$"_s) << tap(u"^Pausieren$"_s) << see(u"^2 Wochen$"_s)
+                << tap(u"^2 Wochen$"_s) << snap(u"practice-flow-pause"_s)
+                << tap(u"^Speichern$"_s) << gone(u"^2 Wochen$"_s)
+                << check(u"paused until about two weeks from today"_s, [taskNamed] {
+                       const QVariantMap t = taskNamed(u"UI-Etüde"_s);
+                       return t.value(u"state"_s).toString() == u"pause"_s
+                              && t.value(u"until"_s).toString() == Qupil::Clock::today().addDays(14).toString(Qt::ISODate);
+                   })
+                << tap(u"^Pausiert\\s+1$"_s, u"unfold the paused tasks"_s) << see(u"^Wieder aufnehmen: UI-Etüde$"_s)
+                << tap(u"^Wieder aufnehmen: UI-Etüde$"_s)
+                << check(u"running again"_s, [taskNamed] { return taskNamed(u"UI-Etüde"_s).value(u"state"_s).toString() == u"run"_s; })
+                // A correction of the newest lesson: a point really given but not entered
+                << act(u"a point that was really given"_s, [this, flowMembership, taskNamed] {
+                       const QVariantMap gigue = taskNamed(u"UI-Gigue"_s);
+                       QVariantList points = gigue.value(u"points"_s).toList();
+                       points << QVariantMap { { u"text"_s, u"UI-Vergessen"_s } };
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       m_data->savePracticeTask(student, *flowMembership, gigue.value(u"id"_s).toString(), u"UI-Gigue"_s, points);
+                   })
+                << tap(u"^Korrigieren$"_s) << see(u"^UI-Gigue: UI-Vergessen$"_s)
+                << tap(u"^UI-Gigue: UI-Vergessen$"_s, u"mark it as really given"_s)
+                << snap(u"practice-flow-correction"_s)
+                << tap(u"^Korrektur speichern$"_s) << gone(u"^Korrektur speichern$"_s)
+                << see(u"^korrigiert am "_s) << see(u"^neu aufgegeben: UI-Vergessen$"_s)
+                << tap(u"^Fassung vor der Korrektur ansehen$"_s) << gone(u"^neu aufgegeben: UI-Vergessen$"_s)
+                << snap(u"practice-flow-original"_s)
+                << check(u"the correction is a closing of its own, the lesson count stays"_s, [this, flowMembership, closingsBefore] {
+                       // (practiceLessons lists every closing with a lesson, the correction too)
+                       const QVariantList history = m_data->practiceHistory(*flowMembership);
+                       return history.size() == *closingsBefore + 1
+                              && !history.value(0).toMap().value(u"corrected_at"_s).toString().isEmpty();
+                   });
     }
     // A plan for the next lesson, from the student page
     {

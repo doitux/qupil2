@@ -158,10 +158,14 @@ Card {
                             implicitHeight: 20
                             radius: 10
                             color: Theme.surfaceAlt
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: qsTrId("practice.corrected_on").arg(Data.formatDate(entry.modelData.corrected_at.substring(0, 10)))
                             Text {
                                 id: corrText
                                 anchors.centerIn: parent
-                                text: qsTrId("practice.corrected_on").arg(Data.formatDate(entry.modelData.corrected_at.substring(0, 10)))
+                                // Short on the card (room for "Korrigieren"); the day in the name
+                                text: qsTrId("practice.corrected")
+                                Accessible.ignored: true
                                 color: Theme.textSecondary
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 11
@@ -200,6 +204,8 @@ Card {
                         Layout.fillWidth: true
                         spacing: 10
                         Text {
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                             Layout.preferredWidth: 110
                             Layout.alignment: Qt.AlignTop
                             text: parent.modelData.label
@@ -209,6 +215,8 @@ Card {
                             font.weight: Font.DemiBold
                         }
                         Text {
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: parent.modelData.text
@@ -223,6 +231,8 @@ Card {
                     Layout.fillWidth: true
                     spacing: 10
                     Text {
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
                         Layout.preferredWidth: 110
                         Layout.alignment: Qt.AlignTop
                         text: qsTrId("practice.summary.feedback")
@@ -240,6 +250,8 @@ Card {
                                 required property var modelData
                                 spacing: 6
                                 Text {
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: parent.modelData.title
                                     color: Theme.textSecondary
@@ -264,6 +276,8 @@ Card {
                 Layout.leftMargin: 8
                 spacing: 4
                 Text {
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     visible: entry.modelData.resting
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -273,6 +287,8 @@ Card {
                     font.pixelSize: 14
                 }
                 Text {
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     visible: entry.showOriginal
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -380,6 +396,8 @@ Card {
                             }
                         }
                         Text {
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                             visible: lineBlock.modelData.open > 0
                             Layout.fillWidth: true
                             Layout.leftMargin: 40
@@ -418,6 +436,8 @@ Card {
                             color: Theme.icon
                         }
                         Text {
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: qsTrId("practice.feedback.waiting").arg(card.firstName)
@@ -451,6 +471,8 @@ Card {
                                 color: Theme.icon
                             }
                             Text {
+                                Accessible.role: Accessible.StaticText
+                                Accessible.name: text
                                 text: qsTrId("practice.note.heading")
                                 color: Theme.textMuted
                                 font.family: Theme.fontFamily
@@ -460,6 +482,8 @@ Card {
                             }
                         }
                         Text {
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             textFormat: Text.StyledText

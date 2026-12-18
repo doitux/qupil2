@@ -4844,6 +4844,10 @@ Autor: %2</translation>
         <source>Nothing changed: no correction needed.</source>
         <translation>Nada ha cambiado: no hace falta corregir.</translation>
     </message>
+    <message id="practice.corrected">
+        <source>corrected</source>
+        <translation>corregida</translation>
+    </message>
     <message id="practice.corrected_on">
         <source>corrected on %1</source>
         <extracomment>%1 = day</extracomment>

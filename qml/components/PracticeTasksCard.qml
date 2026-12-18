@@ -197,6 +197,8 @@ Card {
             Accessible.name: text
         }
         Text {
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             visible: (card.info.since || "") !== ""
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignRight
@@ -223,6 +225,8 @@ Card {
             width: parent.width - 24
             spacing: 8
             Text {
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTrId("practice.conflict.hint")
@@ -249,6 +253,8 @@ Card {
             color: Theme.icon
         }
         Text {
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: qsTrId("practice.unclosed").arg(Data.formatDate(card.info.unclosed || "", true))
@@ -415,6 +421,8 @@ Card {
                     color: Theme.icon
                 }
                 Text {
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: qsTrId("practice.pause.over").arg(overRow.modelData.title)
@@ -478,6 +486,8 @@ Card {
                 Layout.fillWidth: true
                 spacing: 0
                 Text {
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: restRow.modelData.title
@@ -487,6 +497,8 @@ Card {
                     font.weight: Font.DemiBold
                 }
                 Text {
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     visible: text !== ""
                     text: card.shownGroup === "pause" && restRow.modelData.until
                           ? qsTrId("idea.until").arg(Data.formatDate(restRow.modelData.until))

@@ -2788,6 +2788,7 @@ E("practice.correct.forgotten", en="Really given, not entered", de="Wirklich auf
   fr="Vraiment donné, non saisi", es="Realmente puesto, no anotado")
 E("practice.correct.nothing", en="Nothing changed: no correction needed.", de="Nichts geändert: keine Korrektur nötig.",
   fr="Rien n’a changé : aucune correction nécessaire.", es="Nada ha cambiado: no hace falta corregir.")
+E("practice.corrected", en="corrected", de="korrigiert", fr="corrigé", es="corregida")
 E("practice.corrected_on", en="corrected on %1", de="korrigiert am %1", fr="corrigé le %1", es="corregido el %1",
   c="%1 = day")
 E("practice.original.show", en="See the version before the correction", de="Fassung vor der Korrektur ansehen",
