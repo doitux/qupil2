@@ -46,6 +46,14 @@ QString toHtml(const QString &note, const QString &markColor);
 //! The text without any mark-up
 QString toPlainText(const QString &note);
 
+/*!
+    The text that may leave the device (the homework message): without the ranges marked
+    "Nur für mich" (%%…%%, D-35), spaces left by them tidied. Phase 3, test mode.
+*/
+QString publicText(const QString &note);
+//! The note has a range marked "Nur für mich"
+bool hasPrivate(const QString &note);
+
 //! A block of a note or plan: its heading and the lines below it (none for a plain point)
 struct Block
 {

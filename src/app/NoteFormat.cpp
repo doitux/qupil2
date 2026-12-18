@@ -389,3 +389,8 @@ QString joined(const QString &a, const QString &b)
 }
 
 } // namespace NoteFormat
+
+namespace NoteFormat {
+QString publicText(const QString &note) { return toPlainText(note); }   // not yet written (test first)
+bool hasPrivate(const QString &) { return false; }
+} // namespace NoteFormat

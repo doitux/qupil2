@@ -19,7 +19,7 @@ class QTextDocument;
 */
 namespace TextFormatting {
 
-enum class Attribute { Bold, Italic, Underline, Colored };
+enum class Attribute { Bold, Italic, Underline, Colored, Private };
 
 //! The word around position (letters, digits, hyphens and apostrophes; "G-Dur" is one
 //! word); from == to when there is none. The same rule as selectWordAt() in TextTouch.qml.

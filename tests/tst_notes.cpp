@@ -213,6 +213,37 @@ private slots:
                  u"G-Dur-Tonleiter über zwei Oktaven, langsam mit Metronom (60). Bourrée: Takt 9–16 auswendig."_s);
     }
 
+    void privateRanges()
+    {
+        // "Nur für mich" for a marked text range (decision 17.12.2026, D-35): stored as
+        // %%…%%, shown tinted, the same after a round trip through the editor, and never in a
+        // text that leaves the device (the homework message)
+        const QString note = u"Ton ruhiger. %%Mutter wirkt überlastet.%% Weiter so.\n%%Ganz privat%%"_s;
+        const QString html = NoteFormat::toHtml(note, u"#123456"_s);
+        QVERIFY(html.contains(u"background-color:rgba(128,128,128,0.22)"_s));
+        QVERIFY(html.contains(u"Mutter wirkt überlastet."_s));
+        QCOMPARE(NoteFormat::fromHtml(html), note);
+        QCOMPARE(NoteFormat::toPlainText(note), u"Ton ruhiger. Mutter wirkt überlastet. Weiter so.\nGanz privat"_s);
+        QCOMPARE(NoteFormat::publicText(note), u"Ton ruhiger. Weiter so."_s);
+        QVERIFY(NoteFormat::hasPrivate(note));
+        QVERIFY(!NoteFormat::hasPrivate(u"**fett** und ==rot=="_s));
+        // Formats inside a private range stay
+        QCOMPARE(NoteFormat::fromHtml(NoteFormat::toHtml(u"%%**fett** privat%% offen"_s, {})), u"%%**fett** privat%% offen"_s);
+        // A literal "%%" is no mark-up: written with a backslash, read back as it was
+        QCOMPARE(NoteFormat::fromPlainText(u"100%% sicher, 5% weniger"_s), u"100\\%\\% sicher, 5% weniger"_s);
+        QCOMPARE(NoteFormat::toPlainText(NoteFormat::fromPlainText(u"100%% sicher"_s)), u"100%% sicher"_s);
+        QCOMPARE(NoteFormat::publicText(NoteFormat::fromPlainText(u"100%% sicher"_s)), u"100%% sicher"_s);
+        // The format button marks and unmarks a range
+        QTextDocument doc;
+        doc.setHtml(NoteFormat::toHtml(u"Ton ruhiger. Mutter krank."_s, {}));
+        using TextFormatting::Attribute;
+        QVERIFY(TextFormatting::toggle(doc, Attribute::Private, 13, 26, 26));
+        QVERIFY(TextFormatting::has(doc, Attribute::Private, 13, 26, 26));
+        QCOMPARE(NoteFormat::fromDocument(doc), u"Ton ruhiger. %%Mutter krank.%%"_s);
+        QVERIFY(!TextFormatting::toggle(doc, Attribute::Private, 13, 26, 26));
+        QCOMPARE(NoteFormat::fromDocument(doc), u"Ton ruhiger. Mutter krank."_s);
+    }
+
     void display()
     {
         const QString html = NoteFormat::toHtml(u"**a** ==b== <c>\n\nd"_s, u"#123456"_s);
