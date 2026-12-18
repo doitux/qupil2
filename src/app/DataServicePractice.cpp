@@ -350,6 +350,20 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
     return m_store->endBatch(ok) && ok;
 }
 
+bool DataService::updateNoteFrom(const QString &id, const QString &date, const QString &content, bool forAll,
+                                 const QString &loaded)
+{
+    Q_UNUSED(loaded)   // red: not yet
+    return updateNote(id, date, content, forAll);
+}
+
+bool DataService::changedToPrivate(const QString &current, const QString &loaded) const
+{
+    Q_UNUSED(current)
+    Q_UNUSED(loaded)
+    return false;   // red: not yet
+}
+
 namespace {
 
 int stateValue(const QString &name)

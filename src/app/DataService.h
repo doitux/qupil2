@@ -111,6 +111,12 @@ public:
     //! A note made from one "Nur für mich" (a copy, a plan) stays private: the whole-note switch
     //! where it is allowed, else as a range; false if neither can keep it private (review round 4)
     Q_INVOKABLE bool keepNotePrivate(const QString &membershipId, const QString &id);
+    //! updateNote for a window that loaded \a loaded: refused when the note got a range "Nur für
+    //! mich" elsewhere meanwhile (the old text would make it public again, review round 6)
+    Q_INVOKABLE bool updateNoteFrom(const QString &id, const QString &date, const QString &content, bool forAll,
+                                    const QString &loaded);
+    //! \a current differs from \a loaded and has a range "Nur für mich" (test mode only)
+    Q_INVOKABLE bool changedToPrivate(const QString &current, const QString &loaded) const;
     Q_INVOKABLE bool deleteNote(const QString &id, bool forAll);
 
     // ------------------------------------------------------------ lesson plans
@@ -144,7 +150,9 @@ public:
         students if \a forAll), \a rest (what was not covered) stays a plan for the next
         lesson; nothing left: the plan is gone. Returns the note's id, empty on error.
     */
-    Q_INVOKABLE QString planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll);
+    //! \a loaded: the plan's content as the sheet loaded it (a plan made private meanwhile is refused)
+    Q_INVOKABLE QString planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
+                                   const QString &loaded);
 
     //! stateFilter -1 = all
     Q_INVOKABLE QVariantList pieces(const QString &membershipId, int stateFilter = -1) const;

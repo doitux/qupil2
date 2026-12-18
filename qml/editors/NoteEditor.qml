@@ -47,6 +47,8 @@ Sheet {
     property string planId
     //! A note made from a plan: the plan, and what stays planned (one point per line)
     property string fromPlanId
+    //! The plan's content when the note from it was started (a plan made private meanwhile is refused)
+    property string fromPlanLoaded
     property string rest
 
     readonly property int groupSize: info.groupSize || 1
@@ -264,6 +266,7 @@ Sheet {
         notLesson = false
         const p = Data.plans(membership).find(x => x.id === id) || {}
         fromPlanId = id
+        fromPlanLoaded = p.content || ""
         rest = restContent
         date = p.date || Data.today()
         forAll = (p.shared || 1) > 1
@@ -281,6 +284,7 @@ Sheet {
         plan = !!d.plan
         planId = plan && d.planId && Data.plans(d.membershipId).some(x => x.id === d.planId) ? d.planId : ""
         fromPlanId = !plan && d.fromPlanId && Data.plans(d.membershipId).some(x => x.id === d.fromPlanId) ? d.fromPlanId : ""
+        fromPlanLoaded = fromPlanId ? (Data.plans(d.membershipId).find(x => x.id === d.fromPlanId) || {}).content || "" : ""
         rest = fromPlanId ? (d.rest || "") : ""
         date = d.date || Data.today()
         forAll = !!d.forAll
@@ -333,7 +337,7 @@ Sheet {
             if (plan)
                 savedPlan = Data.savePlan(membershipId, planId, date, content, shared) || planId
             else if (fromPlanId) {
-                savedNote = Data.planToNote(fromPlanId, content, rest, shared)
+                savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
                 if (savedNote === "")
                     Nav.toast(qsTrId("note.from_plan.failed"))
             }

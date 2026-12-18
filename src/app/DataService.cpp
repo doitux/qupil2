@@ -1354,8 +1354,10 @@ QString DataService::postponePlan(const QString &id, bool forAll)
     return m_store->endBatch(ok) && ok ? target : QString();
 }
 
-QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll)
+QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
+                                const QString &loaded)
 {
+    Q_UNUSED(loaded)   // red: not yet
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || NoteFormat::normalized(noteContent).trimmed().isEmpty())
         return {};

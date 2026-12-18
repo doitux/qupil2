@@ -1,6 +1,6 @@
 # Prüfbericht: Phase 3 – Lehrer-Oberfläche, Einzelunterricht (Testmodus)
 
-Stand: 18.12.2026 (nach Review-Runde 3), Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
+Stand: 19.12.2026 (nach Review-Runde 5; Runde 1–5 in §8, §10, §12, §14, §16), Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
 `Schema::Version` bleibt 8, echte Daten werden nicht berührt. Gebaut nach den abgenommenen Bildern
 (Bild 1–9, Tastatur B, Bild 5 neu, Varianten A „erledigte Punkte“ und B „Füllstand-Balken“); die Entscheidungen
 stehen in `.qupil-wissen/projekt-entscheidungen.md` (17./18.12.2026).
@@ -89,8 +89,9 @@ Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Gerä
 ## 7. Auftrag und Fragen an den Reviewer
 
 **Bitte den ganzen neuen Code prüfen, in der Tiefe** (Leitlinien §4.7, Nutzerauftrag 18.12.2026): den
-vollständigen Diff `main...feature/phase-3-lehreroberflaeche` (rund 42 Dateien, +5400/−520 Zeilen, ohne die
-erzeugten Übersetzungsdateien in `i18n/`), C++ wie QML wie Tests. Die Fragen unten sind nur zusätzliche
+vollständigen Diff `main...feature/phase-3-lehreroberflaeche` (Stand Runde 6: 66 Dateien, rund +11000/−700
+Zeilen, ohne die erzeugten Übersetzungsdateien in `i18n/`), C++ wie QML wie Tests. Der aktuelle Prüfauftrag steht
+in `.qupil-wissen/pruefauftraege/phase-3-runde-6.md`. Die Fragen unten sind nur zusätzliche
 Hinweise, wo ich selbst etwas vermute; sie begrenzen den Umfang nicht. Bitte am Ende angeben, was gelesen
 wurde und was nicht.
 

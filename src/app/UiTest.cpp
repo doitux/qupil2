@@ -3570,6 +3570,67 @@ void UiTest::addCases()
                    })
                 // The note menu opened on a public note; meanwhile it became private: "Als
                 // Nachricht teilen" sends nothing (round 5)
+                // An old note window and a sentence marked "Nur für mich" elsewhere meanwhile: the
+                // old text is refused, the range stays (round 6)
+                << wait(6000)
+                << act(u"edit a note, a sentence marked private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-126).toString(Qt::ISODate),
+                                                      u"UI-Bereich-alt"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-126).toString(Qt::ISODate),
+                                          m_data->markedPrivate(u"UI-Bereich-alt"_s), false);
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the range marked elsewhere stays private"_s, [this, privateNote] {
+                       const QString content = m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString();
+                       return content.contains(u"UI-Bereich-alt"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bereich-alt"_s);
+                   })
+                << wait(6000)   // the message that it was changed elsewhere goes away
+                // "Planen" from a note that got a range "Nur für mich" elsewhere meanwhile
+                << act(u"plan from a note, a range added elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
+                                                      u"UI-Stelle-neu"_s, false);
+                       if (QObject *o = sheetNamed(u"planFinish"_s)) {
+                           QMetaObject::invokeMethod(o, "startFromNote", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                           o->setProperty("checks", QVariantList { true });
+                       }
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
+                                          m_data->markedPrivate(u"UI-Stelle-neu"_s), false);
+                   })
+                << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
+                << check(u"the plan from a note with a new range is not public"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Stelle-neu"_s))
+                               return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Stelle-neu"_s);
+                       }
+                       return true;
+                   })
+                << wait(6000)
+                << check(u"the note menu and its share item are there"_s, [this] {
+                       bool menu = false;
+                       bool share = false;
+                       for (QObject *o : m_window->findChildren<QObject *>()) {
+                           menu = menu || o->objectName() == u"noteMenu"_s;
+                           share = share || o->objectName() == u"noteShare"_s;
+                       }
+                       return menu && share;
+                   })
+                << act(u"share a public note from the menu"_s, [this, flowMembership, privateNote] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-140).toString(Qt::ISODate),
+                                                      u"UI-Teilen-offen"_s, false);
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->objectName() == u"noteMenu"_s)
+                               o->setProperty("note", m_data->get(u"note"_s, *privateNote));
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->objectName() == u"noteShare"_s)
+                               QMetaObject::invokeMethod(o, "triggered");
+                   })
+                << check(u"the public note was shared"_s, [this] { return m_app->lastShared().contains(u"UI-Teilen-offen"_s); })
+                << wait(6000)
                 << act(u"share from a menu opened before the note became private"_s, [this, flowMembership, privateNote] {
                        *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-119).toString(Qt::ISODate),
                                                       u"UI-Teilen-alt"_s, false);

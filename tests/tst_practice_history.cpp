@@ -1601,6 +1601,8 @@ private slots:
         const QStringList before = order();
         QVERIFY(!m_data->movePracticeTask(in.at(0), second, -1));
         QCOMPARE(order(), before);
+        QVERIFY(!m_data->deletePracticeTask(in.at(0), second));   // nor deleted (round 6)
+        QVERIFY(!m_practice->task(second).isEmpty());
         QVERIFY(m_data->movePracticeTask(in.at(1), second, -1));
         QCOMPARE(order().first(), second);
     }
@@ -1735,6 +1737,112 @@ private slots:
         QVERIFY(m_data->setNoteVisibility(m, note, false));
         QVERIFY(m_data->deleteNote(note, false));
         QCOMPARE(m_data->shareableHomework(note), QString());
+    }
+
+    // ---------------------------------------------------------------- fresh agent before round 6
+
+    void planPreviewLeavesOutWhatIsOnlyForMe()
+    {
+        // The plan's points on the timetable and the lesson page lie open in the lesson: nothing
+        // "Nur für mich" in them; the blocks for "Planen" keep everything (S4)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        m_data->savePlan(m, QString(), u"2026-12-22"_s,
+                         m_data->markedPrivate(u"Gespräch mit der Mutter"_s)
+                             + u"\n\n**Etüde**\nTakt 1-8 %%Mutter krank%%\n\n**Tonleiter**\nG-Dur"_s,
+                         false);
+        const QVariantMap plan = m_data->plans(m).value(0).toMap();
+        NoteFormat::setPrivateRanges(false);
+        const QString points = plan.value(u"points"_s).toStringList().join(u" | "_s);
+        QVERIFY2(!points.contains(u"Mutter"_s), qPrintable(points));
+        QVERIFY2(points.contains(u"Etüde"_s) && points.contains(u"Tonleiter"_s), qPrintable(points));
+        QVERIFY(QString::fromUtf8(QJsonDocument::fromVariant(plan.value(u"blocks"_s)).toJson()).contains(u"Mutter"_s));
+    }
+
+    void oldTextDoesNotUndoAPrivateRange()
+    {
+        // A window loaded the note; meanwhile a sentence was marked "Nur für mich" elsewhere:
+        // saving the old text must not make it public again – refused, the window opens again
+        // (S4). A change elsewhere without anything private does not block (round 6)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString loaded = u"Ton ruhiger. Mutter krank."_s;
+        const QString note = m_data->addNote(m, u"2026-12-15"_s, loaded, false);
+        QVERIFY(m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false));   // elsewhere
+        const bool overwritten = m_data->updateNoteFrom(note, u"2026-12-15"_s, u"Ton ruhiger. Mutter krank. Neu"_s, false, loaded);
+        const QString now = m_data->get(u"note"_s, note).value(u"content"_s).toString();
+        const QString shown = NoteFormat::publicText(now);
+        const bool asLoaded = m_data->updateNoteFrom(note, u"2026-12-15"_s, now + u" Gut."_s, false, now);
+        const QString other = m_data->addNote(m, u"2026-12-08"_s, u"Bogen"_s, false);
+        QVERIFY(m_data->updateNote(other, u"2026-12-08"_s, u"Bogen gerade"_s, false));   // elsewhere, nothing private
+        const bool plainChange = m_data->updateNoteFrom(other, u"2026-12-08"_s, u"Bogen ruhig"_s, false, u"Bogen"_s);
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(!overwritten);
+        QVERIFY2(!shown.contains(u"Mutter"_s), qPrintable(now));
+        QVERIFY(asLoaded);
+        QVERIFY(plainChange);
+    }
+
+    void planToNoteRefusesAPlanMadePrivateMeanwhile()
+    {
+        // "Als Notiz speichern" with the blocks the sheet loaded; meanwhile the plan was marked
+        // private elsewhere: refused, no public note (S4, round 6)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString loaded = u"Gespräch mit der Mutter"_s;
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, loaded, false);
+        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, m_data->markedPrivate(loaded), false).isEmpty());
+        const QString note = m_data->planToNote(plan, loaded, QString(), false, loaded);
+        const QString now = m_data->plans(m).value(0).toMap().value(u"content"_s).toString();
+        const QString asLoaded = m_data->planToNote(plan, now, QString(), false, now);
+        const QString kept = m_data->get(u"note"_s, asLoaded).value(u"content"_s).toString();
+        const QString shown = NoteFormat::publicText(kept);
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(note.isEmpty());
+        QVERIFY(!asLoaded.isEmpty());
+        QVERIFY2(kept.contains(u"Mutter"_s) && !shown.contains(u"Mutter"_s), qPrintable(kept));
+    }
+
+    void realDataPlanChangedElsewhereStillBecomesTasks()
+    {
+        // Real data (no ranges): a plan changed elsewhere meanwhile (a typo put right) still
+        // becomes tasks as before – the check is for private ranges only (round 6)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter"_s, false);
+        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, u"Tonleitern"_s, false).isEmpty());
+        QVERIFY(m_data->planToTasks(plan, u"Tonleiter"_s, QString(), false, QString(), u"Tonleiter"_s));
+    }
+
+    void choosingAVersionTakesItsPauseEndAlone()
+    {
+        // Both versions paused the task, until different days: choosing one takes its day, also
+        // when the states agree (round 6)
+        QString mia;
+        const QString m = screenLesson(u"Mia"_s, &mia);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-03"_s);
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, u"2027-01-29"_s));
+        const QVariantMap other = m_practice->currentState(mia, card);
+        const QVariantMap otherInside { { u"tasks"_s, QVariantList { QVariantMap {
+            { u"id"_s, t }, { u"state"_s, int(Practice::Paused) }, { u"paused_until"_s, u"2027-01-29"_s } } } } };
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, u"2027-01-15"_s));
+        m_practice->addPoint(t, u"Takt 9-16"_s);
+        const QString here = hold(card, u"2026-11-10"_s);
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, u"2027-01-29"_s));   // the other device's day came in
+        m_store->create(u"lesson_close"_s,
+            { { u"entry_id"_s, m_practice->addLesson(card, u"2026-11-10"_s) }, { u"card_id"_s, card }, { u"student_id"_s, mia },
+              { u"predecessor"_s, base }, { u"kind"_s, 0 },
+              { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(other).toJson()) },
+              { u"internal_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(otherInside).toJson()) },
+              { u"new_round"_s, 1 }, { u"closed_at"_s, u"2026-11-10T17:00:00.000Z"_s } });
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+        QVERIFY(!m_data->choosePracticeVersion(mia, m, here).isEmpty());
+        QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), u"2027-01-15"_s);
     }
 
     void productiveSchemaHasNoHistory()
