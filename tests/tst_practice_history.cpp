@@ -1437,6 +1437,12 @@ private slots:
         const QString c = m_data->addNote(inGroup, u"2026-12-17"_s, u"Rabatt 20%"_s, false);
         QVERIFY(!m_data->keepNotePrivate(inGroup, c));   // no ranges: cannot, and says so
         QCOMPARE(m_store->get(u"note"_s, c).value(u"content"_s).toString(), u"Rabatt 20%"_s);
+        // Another student's note is not touched
+        NoteFormat::setPrivateRanges(true);
+        const bool foreign = m_data->keepNotePrivate(single, c);
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(!foreign);
+        QCOMPARE(m_store->get(u"note"_s, c).value(u"content"_s).toString(), u"Rabatt 20%"_s);
     }
 
     void deletedElsewhereIsSkipped()
