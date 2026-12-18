@@ -595,8 +595,10 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
     list << blocksAsTasks(covered);
     m_store->beginBatch();
     bool ok = saveTasks(membership, date, list, all);
-    // Marked private: into the note of the lesson, never to the student
-    ok = ok && appendToNote(membership, date, NoteFormat::normalized(privateNote), all);
+    // Marked private: into the note of the lesson, never to the student; in test mode as a range
+    // "Nur für mich", so homework, PDF and day overview leave it out (S4, review round 2)
+    const QString kept = NoteFormat::normalized(privateNote);
+    ok = ok && appendToNote(membership, date, NoteFormat::privateRanges() ? NoteFormat::markedPrivate(kept) : kept, all);
     ok = ok && finishPlan(planId, rest, forAll);
     return m_store->endBatch(ok) && ok;
 }

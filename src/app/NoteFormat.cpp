@@ -478,6 +478,15 @@ QString withoutPrivate(const QString &note)
     return write(lines);
 }
 
+QString markedPrivate(const QString &note)
+{
+    QStringList lines = note.split(u'\n');
+    for (QString &line : lines)
+        if (!line.trimmed().isEmpty())
+            line = u"%%"_s + line + u"%%"_s;
+    return lines.join(u'\n');
+}
+
 bool hasPrivate(const QString &note)
 {
     if (isHtml(note))

@@ -60,6 +60,8 @@ QString withoutPrivate(const QString &note);
 */
 void setPrivateRanges(bool on);
 bool privateRanges();
+//! \a note with every line marked "Nur für mich" (a range ends with its line)
+QString markedPrivate(const QString &note);
 //! The note has a range marked "Nur für mich"
 bool hasPrivate(const QString &note);
 

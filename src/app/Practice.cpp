@@ -359,8 +359,14 @@ QString Practice::addTask(const QString &cardId, const QString &studentId, const
         return {};
     QVariantList binds { studentId };
     const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
-    if (m_data->rows(u"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND "_s + where + u" LIMIT 1"_s, binds).isEmpty())
-        return {};   // not a student of this card
+    // A student of this card who still has the lesson (end_date: the first day without; review
+    // round 2, OP-02): an ended lesson gets no new task by any way
+    binds << m_data->today();
+    if (m_data->rows(u"SELECT 1 FROM membership WHERE deleted = 0 AND student_id = ? AND "_s + where
+                         + u" AND (end_date = '' OR end_date > ?) LIMIT 1"_s,
+                     binds)
+            .isEmpty())
+        return {};
     return m_data->m_store->create(u"practice_task"_s,
                                    { { u"card_id"_s, card }, { u"student_id"_s, studentId }, { u"title"_s, title.trimmed() },
                                      { u"kind"_s, kind == ToDo ? 1 : 0 }, { u"state"_s, state }, { u"private"_s, isPrivate ? 1 : 0 },
@@ -414,38 +420,8 @@ bool Practice::setTaskState(const QString &taskId, int state, const QString &pau
     // B1 (17.12.2026), D-02: a finished task stays finished once a closing showed it finished
     // (also only in the internal history); before that, finishing by mistake can be undone
     const QVariantMap t = available() ? m_data->m_store->get(u"practice_task"_s, taskId) : QVariantMap();
-    if (isLive(t) && t.value(u"state"_s).toInt() == Finished && state != Finished) {
-        const QString card = rootCard(t.value(u"card_id"_s).toString());
-        // Only the valid chain: the closing that counts and what it builds on, not a version
-        // the teacher did not choose
-        QVariantList valid;
-        if (!card.isEmpty()) {
-            const Chain c = chain(t.value(u"student_id"_s).toString(), card);
-            QHash<QString, QVariantMap> byId;
-            for (const QVariant &v : c.rows)
-                byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
-            QVariantMap at = c.counts;
-            QSet<QString> seen;
-            while (!at.isEmpty() && !seen.contains(at.value(u"id"_s).toString())) {
-                seen.insert(at.value(u"id"_s).toString());
-                valid << at;
-                at = byId.value(at.value(u"predecessor"_s).toString());
-            }
-            // While a conflict is open, every version of it counts: the teacher may still
-            // choose the one that shows the task finished
-            for (const QString &id : c.conflictIds)
-                valid << byId.value(id);
-        }
-        for (const QVariant &v : std::as_const(valid)) {
-            const QVariantMap c = v.toMap();
-            for (const char *field : { "public_state", "internal_state" })
-                if (findById(fromJson(c.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList(), taskId)
-                        .value(u"state"_s)
-                        .toInt()
-                    == Finished)
-                    return false;
-        }
-    }
+    if (isLive(t) && t.value(u"state"_s).toInt() == Finished && state != Finished && !canReopen(taskId))
+        return false;
     return updateLive(u"practice_task"_s, taskId,
                       { { u"state"_s, state }, { u"paused_until"_s, state == Paused ? pausedUntil : QString() },
                         { u"finished"_s, state == Finished ? m_data->today() : QString() } });
@@ -936,6 +912,9 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     if (card.isEmpty())
         return {};
     const Chain before = chain(studentId, card);
+    // An open conflict: the correction would go to a version the teacher cannot see
+    if (before.conflict)
+        return {};
     const QVariantMap previous = before.continueFrom;
     // A join or a takeover is no lesson: nothing to correct until the next lesson
     if (previous.value(u"entry_id"_s).toString().isEmpty())
@@ -1454,11 +1433,47 @@ QVariantList Practice::closingLines(const QString &closingId) const
 bool Practice::canCorrect(const QString &studentId, const QString &cardId) const
 {
     const QString card = available() ? rootCard(cardId) : QString();
-    return !card.isEmpty() && !chain(studentId, card).continueFrom.value(u"entry_id"_s).toString().isEmpty();
+    if (card.isEmpty())
+        return false;
+    // While two versions disagree the history shows neither: first choose (review round 2)
+    const Chain c = chain(studentId, card);
+    return !c.conflict && !c.continueFrom.value(u"entry_id"_s).toString().isEmpty();
 }
 
 bool Practice::canReopen(const QString &taskId) const
 {
-    Q_UNUSED(taskId)
-    return false;
+    const QVariantMap t = available() ? m_data->m_store->get(u"practice_task"_s, taskId) : QVariantMap();
+    if (!isLive(t) || t.value(u"state"_s).toInt() != Finished)
+        return false;
+    const QString card = rootCard(t.value(u"card_id"_s).toString());
+    // Only the valid chain: the closing that counts and what it builds on, not a version
+    // the teacher did not choose
+    QVariantList valid;
+    if (!card.isEmpty()) {
+        const Chain c = chain(t.value(u"student_id"_s).toString(), card);
+        QHash<QString, QVariantMap> byId;
+        for (const QVariant &v : c.rows)
+            byId.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+        QVariantMap at = c.counts;
+        QSet<QString> seen;
+        while (!at.isEmpty() && !seen.contains(at.value(u"id"_s).toString())) {
+            seen.insert(at.value(u"id"_s).toString());
+            valid << at;
+            at = byId.value(at.value(u"predecessor"_s).toString());
+        }
+        // While a conflict is open, every version of it counts: the teacher may still
+        // choose the one that shows the task finished
+        for (const QString &id : c.conflictIds)
+            valid << byId.value(id);
+    }
+    for (const QVariant &v : std::as_const(valid)) {
+        const QVariantMap c = v.toMap();
+        for (const char *field : { "public_state", "internal_state" })
+            if (findById(fromJson(c.value(QLatin1StringView(field)).toString()).toMap().value(u"tasks"_s).toList(), taskId)
+                    .value(u"state"_s)
+                    .toInt()
+                == Finished)
+                return false;
+    }
+    return true;
 }

@@ -572,12 +572,20 @@ QString DocumentService::dayOverviewHtml(const QString &dateIso, int notesPerLes
                 const QVariantMap student = s.toMap();
                 // Lessons kept together: the latest notes of all of them
                 const QStringList all = m_data->together(student.value(u"membership_id"_s).toString());
+                // The overview lies on the music stand: nothing "Nur für mich" (S4, review round 2;
+                // SELECT *: schema 8 has no visibility)
                 const QVariantList latest = m_data->rows(
-                    u"SELECT date, content FROM note WHERE deleted = 0 AND membership_id IN (%1) ORDER BY date DESC LIMIT ?"_s
+                    u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) ORDER BY date DESC"_s
                         .arg(DataService::placeholders(all.size())),
-                    QVariantList(all.cbegin(), all.cend()) << notesPerLesson);
+                    QVariantList(all.cbegin(), all.cend()));
+                int shown = 0;
                 for (const QVariant &n : latest) {
-                    const QVariantMap note = n.toMap();
+                    QVariantMap note = n.toMap();
+                    if (note.value(u"visibility"_s).toInt() == 1)
+                        continue;
+                    if (shown++ >= notesPerLesson)
+                        break;
+                    note.insert(u"content"_s, NoteFormat::withoutPrivate(note.value(u"content"_s).toString()));
                     QString when = u"<u>"_s + esc(m_data->formatDate(note.value(u"date"_s).toString())) + u"</u>"_s;
                     if (!shared || whose.size() > 1)
                         when += u"<br><i>"_s + esc(student.value(u"listName"_s).toString()) + u"</i>"_s;

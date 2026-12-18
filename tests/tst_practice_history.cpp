@@ -851,6 +851,17 @@ private slots:
             entries << c.toMap().value(u"entry_id"_s).toString();
         QVERIFY(entries.contains(open) && entries.contains(closed));
         QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosedId"_s).toString(), QString());
+        // Two open lessons on a day: the one the window names wins, the day's first does not
+        const QString nextDay = u"2026-12-16"_s;
+        const QString first = u"11111111-1111-4111-8111-111111111111"_s;
+        const QString named = u"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"_s;
+        for (const QString &id : { first, named })
+            QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, nextDay }, { u"state"_s, 0 } }),
+                     id);
+        QCOMPARE(m_data->practiceLesson(m, nextDay, named).value(u"entry_id"_s).toString(), named);
+        QVERIFY(m_data->savePracticePreparation(m, nextDay, { t }, QString(), named));
+        QCOMPARE(m_practice->lesson(named).value(u"dran"_s).toStringList(), QStringList { t });
+        QVERIFY(m_practice->lesson(first).value(u"dran"_s).toStringList().isEmpty());
     }
 
     void removingANewStudentKeepsTheirTasks()

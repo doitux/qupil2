@@ -569,10 +569,19 @@ bool DataService::endMembership(const QString &membershipId, const QString &less
     if (!start.isValid() || start.daysTo(Qupil::Clock::today()) <= 30) {
         // Notes, pieces and practice-book tasks are content and keep the membership; a task
         // must never be left pointing to a removed membership (S1)
-        const bool hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM note WHERE deleted = 0 AND membership_id = ?) + "
-                                       u"(SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id = ?) + "
-                                       u"(SELECT COUNT(*) FROM task WHERE deleted = 0 AND membership_id = ?)"_s,
-                                       { membershipId, membershipId, membershipId }).toInt() > 0;
+        bool hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM note WHERE deleted = 0 AND membership_id = ?) + "
+                                 u"(SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id = ?) + "
+                                 u"(SELECT COUNT(*) FROM task WHERE deleted = 0 AND membership_id = ?)"_s,
+                                 { membershipId, membershipId, membershipId }).toInt() > 0;
+        // Schema 9: the card's tasks and lessons are content too (S1, review round 2)
+        const QString card = m_practice->available() ? m_practice->cardOf(membershipId) : QString();
+        if (!hasContent && !card.isEmpty())
+            hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM practice_task WHERE deleted = 0 AND card_id = ? AND student_id = ?) + "
+                                u"(SELECT COUNT(*) FROM lesson_entry WHERE deleted = 0 AND card_id = ?) + "
+                                u"(SELECT COUNT(*) FROM lesson_close WHERE deleted = 0 AND card_id = ? AND student_id = ?)"_s,
+                                { card, m.value(u"student_id"_s), card, card, m.value(u"student_id"_s) })
+                             .toInt()
+                         > 0;
         if (!hasContent) {
             // Its plans go with it (they are not kept like notes and pieces)
             bool ok = true;
@@ -867,6 +876,10 @@ bool DataService::deleteStudent(const QString &id)
     // confirmed that its share is gone (ended without the Nextcloud). The record stays.
     if (linkMayRemain(id))
         return false;
+    // The archive does not hold the tasks and lessons of schema 9 yet (phase 5, OP-23): a
+    // student who has them stays, so nothing is lost (S1, review round 2)
+    if (hasPracticeData(id))
+        return false;
     m_store->beginBatch();
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {
@@ -884,6 +897,26 @@ bool DataService::deleteStudent(const QString &id)
         ok = ok && m_store->update(u"library_item"_s, v.toMap().value(u"id"_s).toString(), { { u"lent_to"_s, QString() } });
     ok = ok && m_store->remove(u"student"_s, id);
     return m_store->endBatch(ok) && ok;
+}
+
+bool DataService::hasPracticeData(const QString &studentId) const
+{
+    if (!m_practice->available())
+        return false;
+    if (scalar(u"SELECT (SELECT COUNT(*) FROM practice_task WHERE deleted = 0 AND student_id = ?) + "
+               u"(SELECT COUNT(*) FROM lesson_close WHERE deleted = 0 AND student_id = ?) + "
+               u"(SELECT COUNT(*) FROM task_feedback WHERE deleted = 0 AND student_id = ?)"_s,
+               { studentId, studentId, studentId })
+            .toInt()
+        > 0)
+        return true;
+    // A lesson of one of the student's cards (a single lesson's lessons are the student's)
+    for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { studentId })) {
+        const QString card = m_practice->cardOf(v.toMap().value(u"id"_s).toString());
+        if (!card.isEmpty() && scalar(u"SELECT COUNT(*) FROM lesson_entry WHERE deleted = 0 AND card_id = ?"_s, { card }).toInt() > 0)
+            return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------------- single lessons kept together

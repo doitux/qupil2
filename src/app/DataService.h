@@ -457,6 +457,14 @@ private:
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
     QString performers(const QString &groupKey) const;
     bool endMembership(const QString &membershipId, const QString &lessonName);
+    //! The lesson of \a card on \a date for a window without a lesson id: the open one first
+    QString lessonOfDay(const QString &card, const QString &date) const;
+    //! \a entryId is a lesson (not cancelled) of \a card on \a date
+    bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
+    //! The student no longer has the lesson on \a date (end_date: the first day without)
+    static bool lessonEnded(const QVariantMap &membership, const QString &date);
+    //! The student has tasks, lessons or answers of the new model (schema 9)
+    bool hasPracticeData(const QString &studentId) const;
     //! The one of together(\a membershipId) whose lesson is on the weekday of \a date (else \a membershipId)
     QString membershipOn(const QString &membershipId, const QString &date) const;
     QString nextDateOf(const QString &membershipId, const QString &after) const;

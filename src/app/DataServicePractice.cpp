@@ -74,6 +74,9 @@ QVariantList DataService::practiceTasks(const QString &membershipId) const
         const QVariantList answers = m_practice->feedback(t.value(u"id"_s).toString(), student);
         if (!answers.isEmpty())
             t.insert(u"feedback"_s, answers.last());
+        // B1: "Geschafft" by mistake can be taken back until a closing showed it (review round 2)
+        t.insert(u"reopenable"_s, v.toMap().value(u"state"_s).toInt() == Practice::Finished
+                                      && m_practice->canReopen(t.value(u"id"_s).toString()));
         out << t;
     }
     return out;
@@ -173,12 +176,8 @@ QString DataService::completePracticeLesson(const QString &studentId, const QStr
     const QString card = m_practice->ensureCard(membershipId);
     if (card.isEmpty())
         return {};
-    // The screen closes "today's lesson": one lesson of the card on that day
-    QString entry;
-    for (const QVariant &v : rows(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND date = ? AND state <> 2 "
-                                  u"ORDER BY id LIMIT 1"_s,
-                                  { card, date }))
-        entry = v.toMap().value(u"id"_s).toString();
+    // Older test API (the window passes the lesson's id): the day's open lesson, else a new one
+    QString entry = lessonOfDay(card, date);
     if (entry.isEmpty())
         entry = m_practice->addLesson(card, date);
     if (entry.isEmpty())
@@ -262,7 +261,8 @@ QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
 {
     QVariantMap info { { u"available"_s, m_practice->available() }, { u"enabled"_s, true }, { u"managed"_s, false },
                        { u"coupled"_s, false }, { u"since"_s, QString() }, { u"conflict"_s, false },
-                       { u"pauseOver"_s, QStringList() }, { u"unclosed"_s, QString() } };
+                       { u"pauseOver"_s, QStringList() }, { u"unclosed"_s, QString() },
+                       { u"unclosedId"_s, QString() } };
     if (!m_practice->available())
         return info;
     const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
@@ -291,11 +291,15 @@ QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
             over << t.value(u"id"_s).toString();
     }
     info.insert(u"pauseOver"_s, over);
-    // A lesson saved in the window but not closed (today or before): a gentle hint
-    const QVariantList open = rows(u"SELECT date FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND state = 0 AND date <= ? "
-                                   u"ORDER BY date DESC LIMIT 1"_s,
+    // A lesson saved in the window but not closed (today or before): a gentle hint, with the
+    // lesson's id so that the window opens exactly that lesson (I-15, review round 2)
+    const QVariantList open = rows(u"SELECT id, date FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND state = 0 AND date <= ? "
+                                   u"ORDER BY date DESC, id LIMIT 1"_s,
                                    { card, day });
-    info.insert(u"unclosed"_s, open.isEmpty() ? QString() : open.first().toMap().value(u"date"_s).toString());
+    if (!open.isEmpty()) {
+        info.insert(u"unclosed"_s, open.first().toMap().value(u"date"_s).toString());
+        info.insert(u"unclosedId"_s, open.first().toMap().value(u"id"_s).toString());
+    }
     return info;
 }
 
@@ -341,21 +345,42 @@ bool DataService::setPracticeTaskState(const QString &membershipId, const QStrin
     return ours && m_practice->setTaskState(taskId, value, value == Practice::Paused ? until : QString());
 }
 
+QString DataService::lessonOfDay(const QString &card, const QString &date) const
+{
+    // The open lesson first: a window opened for "today" never lands in one already closed
+    const QVariantList found = rows(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND date = ? AND state <> 2 "
+                                    u"ORDER BY state = 1, id LIMIT 1"_s,
+                                    { card, date });
+    return found.isEmpty() ? QString() : found.first().toMap().value(u"id"_s).toString();
+}
+
+bool DataService::isLessonOf(const QString &entryId, const QString &card, const QString &date) const
+{
+    const QVariantMap e = m_store->get(u"lesson_entry"_s, entryId);
+    return !e.isEmpty() && e.value(u"deleted"_s).toInt() == 0 && e.value(u"state"_s).toInt() != 2
+           && e.value(u"card_id"_s).toString() == card && e.value(u"date"_s).toString() == date;
+}
+
+bool DataService::lessonEnded(const QVariantMap &membership, const QString &date)
+{
+    // end_date is the first day without the student (active: end_date > today)
+    const QString ended = membership.value(u"end_date"_s).toString();
+    return !ended.isEmpty() && ended <= date;
+}
+
 QVariantMap DataService::practiceLesson(const QString &membershipId, const QString &date, const QString &entryId) const
 {
-    Q_UNUSED(entryId)
     QVariantMap out { { u"entry_id"_s, QString() }, { u"state"_s, -1 }, { u"closed"_s, false }, { u"due"_s, QStringList() },
                       { u"note_id"_s, QString() }, { u"plan_id"_s, QString() } };
     const QString card = m_practice->cardOf(membershipId);
     const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
     if (card.isEmpty() || student.isEmpty())
         return out;
-    const QVariantList found = rows(u"SELECT id, state, dran, note_id, plan_id FROM lesson_entry WHERE deleted = 0 AND card_id = ? "
-                                    u"AND date = ? AND state <> 2 ORDER BY id LIMIT 1"_s,
-                                    { card, date });
-    if (found.isEmpty())
+    // The lesson the window was opened for (I-15), else that day's
+    const QString id = entryId.isEmpty() ? lessonOfDay(card, date) : entryId;
+    if (id.isEmpty() || !isLessonOf(id, card, date))
         return out;
-    const QVariantMap e = found.first().toMap();
+    const QVariantMap e = m_store->get(u"lesson_entry"_s, id);
     out.insert(u"entry_id"_s, e.value(u"id"_s));
     out.insert(u"state"_s, e.value(u"state"_s).toInt());
     out.insert(u"due"_s, m_practice->lesson(e.value(u"id"_s).toString()).value(u"dran"_s).toStringList());
@@ -374,9 +399,9 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
     if (!m_practice->available() || studentId.isEmpty() || !QDate::fromString(date, Qt::ISODate).isValid()
         || membership.value(u"student_id"_s).toString() != studentId)
         return {};
-    // A lesson after the student left it gets nothing (a lesson before the end still can)
-    const QString ended = membership.value(u"end_date"_s).toString();
-    if (!ended.isEmpty() && ended < date)
+    // A lesson from the student's last day on gets nothing (a lesson before still keeps its
+    // ticks; new tasks Practice::addTask refuses for an ended lesson)
+    if (lessonEnded(membership, date))
         return {};
     // The note must be one of this student's notes
     if (!noteId.isEmpty()) {
@@ -389,6 +414,8 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
     m_store->beginBatch();
     const QString card = m_practice->ensureCard(membershipId);
     bool ok = !card.isEmpty();
+    // "Vorbereiten" changes no state (D-27): no tick, no pause, no "geschafft", no resuming
+    const bool prepare = draft.value(u"prepare"_s).toBool();
     QSet<QString> ours;
     for (const QVariant &v : m_practice->tasks(card, studentId))
         ours.insert(v.toMap().value(u"id"_s).toString());
@@ -437,6 +464,8 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
             }
             if (!ok)
                 break;
+            if (prepare)
+                continue;
             const bool done = p.value(u"done"_s).toBool();
             const bool wasDone = !m_practice->point(pointId).value(u"done_on"_s).toString().isEmpty();
             if (done && !wasDone)
@@ -446,6 +475,8 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
         }
         if (!ok)
             break;
+        if (prepare)
+            continue;
         // The state decided in the window: finished, paused (until about), running again
         const int now = m_practice->task(taskId).value(u"state"_s).toInt();
         const QString until = d.value(u"until"_s).toString();
@@ -462,12 +493,10 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
     // The lesson the window showed (two on one day stay two, I-15), else that day's or a new one
     QString entry;
     if (ok && !entryId.isEmpty()) {
-        const QVariantMap e = m_store->get(u"lesson_entry"_s, entryId);
-        ok = !e.isEmpty() && e.value(u"deleted"_s).toInt() == 0 && e.value(u"state"_s).toInt() != 2
-             && e.value(u"card_id"_s).toString() == card && e.value(u"date"_s).toString() == date;
+        ok = isLessonOf(entryId, card, date);
         entry = ok ? entryId : QString();
     } else if (ok) {
-        entry = practiceLesson(membershipId, date).value(u"entry_id"_s).toString();
+        entry = lessonOfDay(card, date);
     }
     if (ok && entry.isEmpty()) {
         entry = m_practice->addLesson(card, date);
@@ -490,14 +519,12 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
 bool DataService::savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
                                           const QString &planId, const QString &entryId)
 {
-    Q_UNUSED(entryId)
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
     const QString student = membership.value(u"student_id"_s).toString();
     if (!m_practice->available() || student.isEmpty() || !QDate::fromString(date, Qt::ISODate).isValid())
         return false;
-    const QString ended = membership.value(u"end_date"_s).toString();
-    if (!ended.isEmpty() && ended < date)
-        return false;   // a lesson after the student left it
+    if (lessonEnded(membership, date))
+        return false;   // the student's last day or later
     if (!planId.isEmpty()
         && m_store->get(u"membership"_s, m_store->get(u"plan"_s, planId).value(u"membership_id"_s).toString())
                    .value(u"student_id"_s)
@@ -513,8 +540,11 @@ bool DataService::savePracticePreparation(const QString &membershipId, const QSt
     for (const QString &id : due)
         if (!ours.contains(id))
             return false;   // only tasks of this card are due here
+    // The lesson the window showed (I-15), else that day's
+    if (!entryId.isEmpty() && !isLessonOf(entryId, card, date))
+        return false;
     m_store->beginBatch();
-    QString entry = practiceLesson(membershipId, date).value(u"entry_id"_s).toString();
+    QString entry = entryId.isEmpty() ? lessonOfDay(card, date) : entryId;
     bool ok = true;
     if (entry.isEmpty()) {
         entry = m_practice->addLesson(card, date, {}, due);
