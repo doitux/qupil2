@@ -10,7 +10,10 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "ArchiveFormat.h"
 #include "DataService.h"
+#include "DocumentService.h"
+#include "NoteFormat.h"
 #include "Database.h"
 #include "Practice.h"
 #include "Store.h"
@@ -629,13 +632,100 @@ private slots:
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString note = m_data->addNote(m, u"2026-12-15"_s, u"Gespräch mit der Mutter"_s, false);
-        QVERIFY(m_data->setNoteVisibility(note, true));
+        QVERIFY(m_data->setNoteVisibility(m, note, true));
         QCOMPARE(m_store->get(u"note"_s, note).value(u"visibility"_s).toInt(), 1);
         m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, QVariantMap { { u"tasks"_s, QVariantList() } }, note, true);
         QVERIFY(m_data->practiceHistory(m).value(0).toMap().value(u"note"_s).toMap().value(u"private"_s).toBool());
-        QVERIFY(m_data->setNoteVisibility(note, false));
+        QVERIFY(m_data->setNoteVisibility(m, note, false));
         QCOMPARE(m_store->get(u"note"_s, note).value(u"visibility"_s).toInt(), 0);
-        QVERIFY(!m_data->setNoteVisibility(u"unknown"_s, true));
+        QVERIFY(!m_data->setNoteVisibility(m, u"unknown"_s, true));
+    }
+
+    void privateNotesAreKeptInTheArchive()
+    {
+        // Archive and delete (S1): the archive keeps everything; only the student's PDF leaves
+        // out what is "Nur für mich" (review phase 3)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString whole = m_data->addNote(m, u"2026-12-08"_s, u"Gespräch mit der Mutter"_s, false);
+        QVERIFY(m_data->setNoteVisibility(m, whole, true));
+        m_data->addNote(m, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%% Weiter so."_s, false);
+        DocumentService docs(m_data, nullptr);
+        QCOMPARE(docs.archiveStudent(lena), lena);
+        const QString html = docs.archiveHtml(u"student_archive"_s, lena);
+        QVERIFY(html.contains(u"Gespräch mit der Mutter"_s));
+        QVERIFY(html.contains(u"Mutter krank."_s));
+        const QString pdf = ArchiveFormat::standardVersion(html);
+        QVERIFY(pdf.contains(u"Ton ruhiger."_s));
+        QVERIFY(!pdf.contains(u"Mutter"_s));
+        NoteFormat::setPrivateRanges(false);
+    }
+
+    void noteOnlyForMeChecksWhoseNoteItIs()
+    {
+        QString lena;
+        QString mia;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString other = screenLesson(u"Mia"_s, &mia);
+        const QString miasNote = m_data->addNote(other, u"2026-12-15"_s, u"Mias Notiz"_s, false);
+        QVERIFY(!m_data->setNoteVisibility(m, miasNote, true));
+        QCOMPARE(m_store->get(u"note"_s, miasNote).value(u"visibility"_s).toInt(), 0);
+        // Group notes: "Nur für mich" comes with the groups (phase 7); copies must never differ
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 3 } });
+        const QString inGroup = m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, lena },
+                                                                  { u"start_date"_s, u"2026-09-01"_s } });
+        const QString groupNote = m_data->addNote(inGroup, u"2026-12-16"_s, u"Gruppe"_s, false);
+        QVERIFY(!m_data->setNoteVisibility(inGroup, groupNote, true));
+    }
+
+    void deletedNoteAndRefusedSaveLeaveNothing()
+    {
+        QString lena;
+        QString mia;
+        const QString other = screenLesson(u"Mia"_s, &mia);
+        const QString foreign = m_practice->addTask(m_practice->cardOf(other), mia, u"Menuett"_s);
+        // A lesson without a card yet: a refused save leaves no card behind
+        lena = m_store->create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 } });
+        const QString m = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, lena },
+                                                            { u"start_date"_s, u"2026-09-01"_s } });
+        QVERIFY(m_practice->cardOf(m).isEmpty());
+        const QVariantMap draft { { u"tasks"_s, QVariantList { QVariantMap { { u"id"_s, foreign }, { u"title"_s, u"Menuett"_s },
+                                                                              { u"ticked"_s, true }, { u"points"_s, QVariantList() } } } } };
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty());
+        QVERIFY(m_practice->cardOf(m).isEmpty());
+        // A deleted note is not linked to a lesson
+        const QString note = m_data->addNote(m, u"2026-12-15"_s, u"weg"_s, false);
+        QVERIFY(m_store->remove(u"note"_s, note));
+        QVERIFY(m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, QVariantMap(), note, false).isEmpty());
+    }
+
+    void noCorrectionRightAfterAJoin()
+    {
+        // A join is no lesson: a correction right after it would attach to nothing and stay
+        // invisible (review phase 3). "Korrigieren" waits for the next lesson.
+        QString lena;
+        QString memberOld;
+        const QString card = singleCard(u"Lena"_s, &lena, &memberOld);
+        const QString t = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        hold(card, u"2026-11-03"_s);
+        const QString lesson2 = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 3 } });
+        const QString memberNew = m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson2 }, { u"student_id"_s, lena },
+                                                                    { u"start_date"_s, u"2026-11-05"_s } });
+        const QString other = m_practice->ensureCard(memberNew);
+        m_practice->addTask(other, lena, u"Lied"_s);
+        hold(other, u"2026-11-04"_s);
+        QCOMPARE(m_practice->moveStudent(memberOld, memberNew), int(Practice::Merged));
+        const QString remaining = m_practice->cardOf(memberNew);
+        QVERIFY(!m_data->practiceHistory(memberNew).value(0).toMap().value(u"correctable"_s).toBool());
+        const int closings = m_practice->closings(lena, remaining).size();
+        m_practice->addPoint(t, u"vergessen"_s);
+        QVERIFY(m_practice->correct(lena, remaining, at(u"2026-11-06"_s), {}).isEmpty());
+        QCOMPARE(m_practice->closings(lena, remaining).size(), closings);
+        // After the next lesson it can be corrected again
+        hold(remaining, u"2026-11-12"_s);
+        QVERIFY(m_data->practiceHistory(memberNew).value(0).toMap().value(u"correctable"_s).toBool());
     }
 
     void productiveSchemaHasNoHistory()
@@ -652,7 +742,7 @@ private slots:
         QVERIFY(practice.history(u"s"_s, u"c"_s).isEmpty());
         // A note "only for me" needs the field of schema 9: nothing is written
         const QString m = store.create(u"membership"_s, { { u"student_id"_s, store.create(u"student"_s, {}) } });
-        QVERIFY(!data.setNoteVisibility(data.addNote(m, u"2026-12-15"_s, u"Notiz"_s, false), true));
+        QVERIFY(!data.setNoteVisibility(m, data.addNote(m, u"2026-12-15"_s, u"Notiz"_s, false), true));
     }
 };
 

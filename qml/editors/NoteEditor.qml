@@ -247,7 +247,7 @@ Sheet {
                 savedNote = Data.addNote(membershipId, date, content, shared)
         }
         if (privateAllowed && savedNote !== "" && !fromPlanId)
-            Data.setNoteVisibility(savedNote, notePrivate)
+            Data.setNoteVisibility(membershipId, savedNote, notePrivate)
         if (withTasks)
             saveTasks(savedNote, savedPlan, secondPending)
     }

@@ -667,6 +667,8 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
 
     # Phase 3: the teacher's history per lesson and the feedback levels
     qt_add_executable(tst_practice_history tests/tst_practice_history.cpp
+        src/app/DocumentService.h src/app/DocumentService.cpp src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp
+        src/app/FileExport.h src/app/FileExport_none.cpp
         src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)

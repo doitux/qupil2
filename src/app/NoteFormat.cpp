@@ -434,6 +434,9 @@ QString publicText(const QString &note)
     return out.join(u'\n');
 }
 
+void setPrivateRanges(bool) {}   // not yet written (test first)
+bool privateRanges() { return true; }
+
 QString withoutPrivate(const QString &note)
 {
     if (!hasPrivate(note))

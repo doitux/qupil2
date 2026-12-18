@@ -224,8 +224,9 @@ QVariantList DataService::practiceLessons(const QString &membershipId) const
 
 // ------------------------------------------------------------------ teacher screen, phase 3
 
-bool DataService::setNoteVisibility(const QString &id, bool onlyForMe)
+bool DataService::setNoteVisibility(const QString &membershipId, const QString &id, bool onlyForMe)
 {
+    Q_UNUSED(membershipId)   // not yet checked (test first)
     const QVariantMap note = m_store->get(u"note"_s, id);
     if (!m_practice->available() || note.isEmpty() || note.value(u"deleted"_s).toInt() != 0)
         return false;   // schema 8 has no such field

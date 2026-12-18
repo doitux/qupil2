@@ -53,6 +53,13 @@ QString toPlainText(const QString &note);
 QString publicText(const QString &note);
 //! The note without its ranges "Nur für mich", formats kept (the student's PDF, D-34)
 QString withoutPrivate(const QString &note);
+/*!
+    Whether %%…%% means "Nur für mich". Off by default: real notes (schema 8) are read as they
+    always were. The app switches it on for the test-mode database only, until the release
+    (decision A, 18.12.2026; phase 6 must first escape an old "%%" in real notes).
+*/
+void setPrivateRanges(bool on);
+bool privateRanges();
 //! The note has a range marked "Nur für mich"
 bool hasPrivate(const QString &note);
 

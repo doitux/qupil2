@@ -213,8 +213,41 @@ private slots:
                  u"G-Dur-Tonleiter über zwei Oktaven, langsam mit Metronom (60). Bourrée: Takt 9–16 auswendig."_s);
     }
 
+    void privateMarkupOnlyWhereSwitchedOn()
+    {
+        // Real notes (schema 8) never had a private mark-up: an old "%%" in them stays text in
+        // the display, the homework message, the PDF and when saved again (review phase 3);
+        // "Nur für mich" is read only in test mode until the release (decision A, 18.12.2026)
+        NoteFormat::setPrivateRanges(false);
+        const QString old = u"Rabatt 20%% heute, %%morgen%% mehr"_s;
+        const QString html = NoteFormat::toHtml(old, {});
+        QVERIFY(!html.contains(u"rgba(128,128,128"_s));
+        QVERIFY(html.contains(u"Rabatt 20%% heute, %%morgen%% mehr"_s));
+        QCOMPARE(NoteFormat::toPlainText(old), old);
+        QCOMPARE(NoteFormat::publicText(old), old);
+        QCOMPARE(NoteFormat::withoutPrivate(old), old);
+        QVERIFY(!NoteFormat::hasPrivate(old));
+        QCOMPARE(NoteFormat::fromHtml(html), old);   // saved again: unchanged, no backslashes
+        QCOMPARE(NoteFormat::fromPlainText(u"100%% sicher"_s), u"100%% sicher"_s);
+        NoteFormat::setPrivateRanges(true);
+        QVERIFY(NoteFormat::hasPrivate(old));
+        NoteFormat::setPrivateRanges(false);
+    }
+
+    void privateTintIsExact()
+    {
+        // Only the editor's own tint means "Nur für mich"; another grey background is no mark
+        NoteFormat::setPrivateRanges(true);
+        QCOMPARE(NoteFormat::fromHtml(u"<p><span style=\"background-color:rgba(128,128,128,0.18);\">grau</span> Text</p>"_s),
+                 u"grau Text"_s);
+        QCOMPARE(NoteFormat::fromHtml(u"<p><span style=\"background-color:rgba(128,128,128,0.22);\">privat</span> Text</p>"_s),
+                 u"%%privat%% Text"_s);
+        NoteFormat::setPrivateRanges(false);
+    }
+
     void privateRanges()
     {
+        NoteFormat::setPrivateRanges(true);
         // "Nur für mich" for a marked text range (decision 17.12.2026, D-35): stored as
         // %%…%%, shown tinted, the same after a round trip through the editor, and never in a
         // text that leaves the device (the homework message)
@@ -244,6 +277,7 @@ private slots:
         QCOMPARE(NoteFormat::fromDocument(doc), u"Ton ruhiger. %%Mutter krank.%%"_s);
         QVERIFY(!TextFormatting::toggle(doc, Attribute::Private, 13, 26, 26));
         QCOMPARE(NoteFormat::fromDocument(doc), u"Ton ruhiger. Mutter krank."_s);
+        NoteFormat::setPrivateRanges(false);
     }
 
     void display()

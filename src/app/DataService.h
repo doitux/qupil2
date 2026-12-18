@@ -100,8 +100,11 @@ public:
     Q_INVOKABLE QVariantList notes(const QString &membershipId) const;
     Q_INVOKABLE QString addNote(const QString &membershipId, const QString &date, const QString &content, bool forAll);
     Q_INVOKABLE bool updateNote(const QString &id, const QString &date, const QString &content, bool forAll);
-    //! A whole note "Nur für mich" (D-35; test mode, schema 9: the field exists only there)
-    Q_INVOKABLE bool setNoteVisibility(const QString &id, bool onlyForMe);
+    /*!
+        A whole note "Nur für mich" (D-35; test mode, schema 9: the field exists only there).
+        Only a note of the lesson's student, and not in group lessons yet (phase 7).
+    */
+    Q_INVOKABLE bool setNoteVisibility(const QString &membershipId, const QString &id, bool onlyForMe);
     Q_INVOKABLE bool deleteNote(const QString &id, bool forAll);
 
     // ------------------------------------------------------------ lesson plans
