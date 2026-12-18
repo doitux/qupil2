@@ -77,8 +77,8 @@ Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Gerä
 - Noch nicht veröffentlichte Punkte tragen auf der Karte „neu“ (Bild 1).
 
 - **„Nur für mich“ auf älteren Geräten:** Ältere Builds kennen weder `note.visibility` noch `%%…%%`; sie würden
-  solche Notizen normal zeigen und teilen. Heute nur im Testmodus. Vor der Freigabe (Phase 6) braucht es eine
-  Regel – Frage an den Nutzer folgt als Situation mit Varianten.
+  solche Notizen normal zeigen und teilen. Entschieden (18.12.2026, Variante A): „Nur für mich“ wird erst mit
+  der Freischaltung in Phase 6 eingeschaltet, wenn alle Geräte neu sind; bis dahin nur im Testmodus.
 - Gruppenunterricht (Phase 7): das Fenster legt Einzelaufgaben an.
 - Interne PDF-Fassung mit Privatem (Phase 5).
 - Ein Abschluss einer Aufgabe, die nie gegeben wurde und in ihrer ersten Stunde „geschafft“ ist, steht nicht
