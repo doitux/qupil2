@@ -88,7 +88,7 @@ def run_case(case):
             r = subprocess.run([f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=BUILD, env=env,
                                capture_output=True, text=True)
             return unit_result(r.stdout, case["unit"].get("expect", ""))
-        if build().returncode:
+        if build("qupil").returncode:   # the app only: the UI test runs in it
             return "BUILD FAILED"
         ui = case["ui"]
         subprocess.run([str(HERE / "local-test.sh"), "--no-build", ui["case"], ui.get("size", "390x844"), "sabotage"],
