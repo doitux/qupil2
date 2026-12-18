@@ -233,7 +233,7 @@ Sheet {
             if (Data.savePlan(membershipId, "", nextDate, planned, forAll))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
         } else if (coupled) {
-            Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3])
+            Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3], plan.content || "")
         } else {
             Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1)
         }

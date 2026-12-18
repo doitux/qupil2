@@ -237,6 +237,12 @@ QString DataService::plainLines(const QString &note) const
     return body;
 }
 
+QString DataService::shareableHomework(const QString &noteId) const
+{
+    Q_UNUSED(noteId)
+    return {};   // red: not yet
+}
+
 QString DataService::homeworkText(const QString &note, const QString &date) const
 {
     // It leaves the device: without what is "Nur für mich" (D-35)

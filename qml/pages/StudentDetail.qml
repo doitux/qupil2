@@ -877,6 +877,7 @@ Item {
     //! What one can do with a note: one menu for all cards (made once, not per note)
     AppMenu {
         id: noteMenu
+        objectName: "noteMenu"
         property var note: ({})
         function show(n, item, x, y) {
             note = n

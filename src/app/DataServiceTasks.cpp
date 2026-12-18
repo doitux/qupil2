@@ -586,8 +586,9 @@ bool DataService::appendToNote(const QString &membershipId, const QString &date,
 }
 
 bool DataService::planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
-                              const QString &privateNote)
+                              const QString &privateNote, const QString &loaded)
 {
+    Q_UNUSED(loaded)   // red: not yet
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty())
         return false;

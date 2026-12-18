@@ -252,8 +252,10 @@ public:
         the plan's lesson (a block: its heading the title, its lines the hints; a plain point:
         a task of its own), the rest stays planned for the next lesson.
     */
+    //! \a loaded: the plan's content as the sheet loaded it; a plan changed meanwhile is refused
+    //! (it may have been marked private elsewhere, review round 5)
     Q_INVOKABLE bool planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
-                                 const QString &privateNote = QString());
+                                 const QString &privateNote, const QString &loaded);
     //! Blocks of a plan or note as tasks for the editor: [{ title, hints }] (a block: its
     //! heading and lines; plain points: one task each)
     Q_INVOKABLE QVariantList blocksAsTasks(const QString &content) const;
@@ -447,6 +449,9 @@ public:
     //! A note as a message for the student ("Homework of Tue, 17.11.2026" and the text,
     //! lines and empty lines kept, without mark-up): shared through the system's menu
     Q_INVOKABLE QString homeworkText(const QString &note, const QString &date) const;
+    //! The homework of note \a noteId as it is now: "" once it is "Nur für mich" or deleted
+    //! (sharing from a menu opened before, review round 5)
+    Q_INVOKABLE QString shareableHomework(const QString &noteId) const;
     //! "Wed, 07.10.2026" style date in the UI language
     Q_INVOKABLE QString formatDate(const QString &iso, bool withWeekday = false) const;
     //! Today (ISO) and now, as shown: a fixed Tuesday in the screenshots, see Clock

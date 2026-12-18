@@ -3404,6 +3404,20 @@ void UiTest::addCases()
                        }
                        return false;
                    })
+                // "Stunde nachtragen" only where the lesson window has tasks: not on a group card
+                // (phase 7, review round 5)
+                << act(u"the group lesson ends today"_s, [this, groupMembership] {
+                       m_app->store()->update(u"membership"_s, *groupMembership, { { u"end_date"_s, m_data->today() } });
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *groupMembership);
+                           }
+                   })
+                << see(u"^Dieser Unterricht ist beendet"_s)
+                << check(u"no 'Stunde nachtragen' on the ended group card"_s, [this] {
+                       return !find(u"^Eine Stunde vor dem Ende nachtragen$"_s, nullptr);
+                   })
                 << act(u"remove the group lesson again"_s, [this, groupStudent, groupLesson] {
                        m_data->deleteStudent(*groupStudent);
                        m_data->deleteLesson(*groupLesson);
@@ -3494,6 +3508,89 @@ void UiTest::addCases()
                        }
                        return false;
                    })
+                // Opened public, made private and deleted elsewhere meanwhile: nothing public (round 5)
+                << act(u"plan from a public note, made private and deleted elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-105).toString(Qt::ISODate),
+                                                      u"UI-Erst-oeffentlich"_s, false);
+                       if (QObject *o = sheetNamed(u"planFinish"_s)) {
+                           QMetaObject::invokeMethod(o, "startFromNote", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                           o->setProperty("checks", QVariantList { true });
+                       }
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                       m_app->store()->remove(u"note"_s, *privateNote);
+                   })
+                << wait(6000)   // the message of the plan before goes away
+                << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
+                << check(u"the plan from a note gone meanwhile is not public"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Erst-oeffentlich"_s))
+                               return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Erst-oeffentlich"_s);
+                       }
+                       return true;   // not planned at all is fine too
+                   })
+                // That plan, finished as a note (not coupled): its private blocks go into the note
+                // as private ranges, nothing is lost (round 5)
+                << wait(6000)
+                << act(u"finish the private plan"_s, [this, flowMembership, sheetNamed] {
+                       for (const QVariant &v : m_data->plans(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString().contains(u"UI-Ganz-privat"_s))
+                               if (QObject *o = sheetNamed(u"planFinish"_s))
+                                   QMetaObject::invokeMethod(o, "start", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, v.toMap().value(u"id"_s)));
+                   })
+                << see(u"^Als Notiz speichern$"_s) << tap(u"^Als Notiz speichern$"_s) << gone(u"^Als Notiz speichern$"_s)
+                << check(u"the private blocks are in the note, private, and the plan is done"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString().contains(u"UI-Ganz-privat"_s))
+                               return false;
+                       for (const QVariant &v : m_data->notes(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Ganz-privat"_s) && content.contains(u"UI-Weg-privat"_s))
+                               return v.toMap().value(u"visibility"_s).toInt() == 1
+                                      || (!m_data->homeworkText(content, m_data->today()).contains(u"UI-Ganz-privat"_s)
+                                          && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Weg-privat"_s));
+                       }
+                       return false;
+                   })
+                // A note window opened on a public note; meanwhile the note was made private
+                // elsewhere: saving only the text keeps it private (round 5)
+                << wait(6000)
+                << act(u"edit a public note, made private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-112).toString(Qt::ISODate),
+                                                      u"UI-Altes-Fenster"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" ergänzt"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the note stays only for me"_s, [this, privateNote] {
+                       const QVariantMap n = m_data->get(u"note"_s, *privateNote);
+                       return n.value(u"content"_s).toString().contains(u"ergänzt"_s) && n.value(u"visibility"_s).toInt() == 1;
+                   })
+                // The note menu opened on a public note; meanwhile it became private: "Als
+                // Nachricht teilen" sends nothing (round 5)
+                << act(u"share from a menu opened before the note became private"_s, [this, flowMembership, privateNote] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-119).toString(Qt::ISODate),
+                                                      u"UI-Teilen-alt"_s, false);
+                       QObject *menu = nullptr;
+                       QObject *share = nullptr;
+                       for (QObject *o : m_window->findChildren<QObject *>()) {
+                           if (o->objectName() == u"noteMenu"_s)
+                               menu = o;
+                           if (o->objectName() == u"noteShare"_s)
+                               share = o;
+                       }
+                       if (!menu || !share)
+                           return;
+                       menu->setProperty("note", m_data->get(u"note"_s, *privateNote));
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                       QMetaObject::invokeMethod(share, "triggered");
+                   })
+                << check(u"nothing of the private note was shared"_s, [this] {
+                       return !m_app->lastShared().contains(u"UI-Teilen-alt"_s);
+                   })
+                << wait(6000)   // a message of the share goes away
                 // A student with test-mode tasks is not deleted, the reason is said (S1)
                 // (on its own, without practice-lesson-flow before it: one task of the new model)
                 << act(u"Lena has a task of the new model"_s, [this, flowMembership] {
