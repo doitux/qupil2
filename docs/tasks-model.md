@@ -173,6 +173,67 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   run of it (`NoteFormat::markedPrivate`); a plan made from a private note stays private. A
   note with several copies cannot be made private (test mode, until phase 6/7).
 
+## Write paths and their guards (review round 4)
+
+Every function that writes tasks, points, lessons, closings, the card's setting or the privacy of
+a note stands here with the guards that hold for it. `tools/dev/check-rules.py` fails when a
+writing function of `DataServicePractice.cpp` or a public writing function of `Practice` is
+missing, when a guard cell is not `yes …`, `no – reason` or `n/a – reason`, or when the last
+column names no test of this repository. A new write path therefore needs its row – and with it
+the question of each guard – before the build passes.
+
+Guards: **Ended** – no change through an ended lesson (decision 18.12.2026 A); **First day** – no
+lesson before `start_date`; **Foreign** – only the lesson's own student, card, task, point;
+**Loaded** – only what the window or sheet changed (multi-device); **Private** – nothing "Nur für
+mich" leaves (S4).
+
+The model (`Practice::…`) is reached only through the screen functions (`DataServicePractice.cpp`)
+and the tests; the sync writes rows directly and never calls it. Its guards are therefore mostly
+the screen's; where the model checks itself, the row says so.
+
+| Write path | Ended | First day | Foreign | Loaded | Private | Tests |
+|---|---|---|---|---|---|---|
+| `savePracticeTask` | yes: `lessonEnded` today | n/a – a task has no lesson day | yes: membership's student, task's card and student, points of the task | yes: `base.title`, `base.pointIds` (also the order), per point `baseText`/`basePriv`/`baseDone`; deleted elsewhere stays deleted | yes: a point's `priv` only where changed | `taskSheetKeepsWhatChangedElsewhere`, `taskSheetKeepsAnOrderChangedElsewhere`, `deletedElsewhereIsSkipped`, `endedLessonIsReadOnly` |
+| `movePracticeTask` | yes: `practiceWritable` | n/a – no lesson day | yes: the task's card and student | no – one step from the order as it is now, nothing loaded | n/a – order only | `movingTakesOnlyTheStudentsOwnTask`, `endedLessonIsReadOnly` |
+| `deletePracticeTask` | yes: `practiceWritable` | n/a – no lesson day | yes: the task's card and student | no – deletes the one task named | n/a – removes only | `staleWindowKeepsWhatChangedElsewhere`, `endedLessonIsReadOnly` |
+| `setPracticeTaskState` | yes: `practiceWritable` | n/a – no lesson day | yes: a task of `tasks(card, student)` | no – the state chosen on the card now | n/a – state only | `taskCardChangesStates`, `endedLessonIsReadOnly` |
+| `setPracticeTasksEnabled` | yes: `lessonEnded` today | n/a – a setting | yes: the membership's own card | no – the switch as set | n/a – a setting | `endedLessonRefusesTheLastWays` |
+| `savePracticeLesson` | yes: no lesson from the end on; `record` mode after it | yes: `lessonNotYet` | yes: tasks of the card and student, points of their task, the note of the student | yes: `baseTitle`, `baseState`, `baseUntil`, `baseText`, `baseDone`, `basePriv`; deleted elsewhere skipped | yes: `priv` only where changed | `staleWindowKeepsWhatChangedElsewhere`, `deletedElsewhereIsSkipped`, `endedLessonIsReadOnly`, `closingCountsOnlyWhoHadTheLesson`, `lessonWindowRefusesAnotherStudentsTask` |
+| `savePracticePreparation` | yes: day and today | yes: `lessonNotYet` | yes: due tasks of the card, the plan of the student | no – the due list the window decided | n/a – no text | `preparationKeepsWhatIsDue`, `refusedSaveLeavesNoCard`, `endedLessonIsReadOnly` |
+| `completePracticeLesson` | yes: no lesson from the end on | yes: `lessonNotYet` | yes: the membership's student, a lesson of the card and day | n/a – closes as it is | n/a – the closing keeps private parts internal | `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson`, `olderApiClosesTheLessonItNames` |
+| `correctPracticeLesson` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – the newest lesson | yes: the membership's student | no – corrects the newest closing as it is now | yes: candidates leave out private parts | `correctionAndChoiceFromTheScreen`, `endedLessonIsReadOnly`, `noCorrectionWhileVersionsDisagree` |
+| `choosePracticeVersion` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – a closing that exists | yes: the membership's student, a closing of the conflict | n/a – a version is chosen as a whole | n/a – no text | `endedLessonRefusesTheLastWays`, `correctionAndChoiceFromTheScreen` |
+| `setNoteVisibility` | n/a – the note may change after the end (decision A) | n/a – a note | yes: a note of the lesson's student | n/a – a switch | yes: single lesson, a single copy | `onlyForMeNeedsASingleCopy`, `noteOnlyForMeChecksWhoseNoteItIs` |
+| `keepNotePrivate` | n/a – the note may change after the end (decision A) | n/a – a note | yes: a note of the lesson's student | n/a – the whole note | yes: the switch, else all of it as a range in every copy | `privateNoteStaysPrivateWhereTheSwitchCannot` |
+| `lessonEnded` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `endedLessonIsReadOnly` |
+| `lessonNotYet` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `closingCountsOnlyWhoHadTheLesson` |
+| `planToTasks` | no – the old task path (schema 8, OP-38) | no – the old task path (OP-38) | yes: the plan's own membership | n/a – a plan is taken as a whole | yes: a block with a private part goes into the private note | `privatePlanNeverBecomesATask`, `privateBlockOfAPlanStaysPrivate` |
+| `Practice::ensureCard` | no – reading a card makes it; writes nothing else | n/a – no day | yes: the membership's card | n/a – computed id | n/a – no text | `cardsAreTheSameOnEveryDevice` |
+| `Practice::linkLessons` | no – through the screen (not wired yet, phase 7) | n/a – no day | yes: own student's lessons only | n/a – joins cards | n/a – no text | `linkedLessonsShareOneCard` |
+| `Practice::moveStudent` | no – through the screen (not wired yet, phase 7) | n/a – no day | yes: own student's lessons only | n/a – joins cards | n/a – no text | `changeOfLessonTakesTheCard` |
+| `Practice::setTasksEnabled` | no – through `setPracticeTasksEnabled` | n/a – a setting | no – through the screen function | n/a – a setting | n/a – a setting | `cardOffRestsTaskManagement` |
+| `Practice::addTask` | yes: `stillHasLesson` | n/a – no day | yes: a student of the card | n/a – a new one | yes: `private` flag kept internal | `tasksOnlyForStudentsOfTheCard`, `endedLessonGetsNoNewTasks` |
+| `Practice::addGroupTask` | yes: only students on the card today (`studentsOf`) | yes: `studentsOf` counts `start_date` | yes: the group's students | n/a – a new one | n/a – a group task is for all | `historyIsEachStudentsOwn` |
+| `Practice::setTaskTitle` | no – through the screen functions | n/a – no day | no – through the screen functions | no – through the screen functions | n/a – a title | `staleWindowKeepsWhatChangedElsewhere` |
+| `Practice::setTaskState` | no – through the screen functions | n/a – no day | no – through the screen functions | no – through the screen functions | n/a – a state | `pauseAndResume` |
+| `Practice::setTaskPrivate` | no – through the screen functions | n/a – no day | no – through the screen functions | n/a – a switch | yes: publishing publishes only the points named | `privateStaysPrivate` |
+| `Practice::moveTask` | no – through `movePracticeTask` | n/a – no day | no – through `movePracticeTask` | n/a – one step | n/a – order only | `teacherOrderCountsAndStaysInTheHistory` |
+| `Practice::removeTask` | no – through `deletePracticeTask` | n/a – no day | no – through `deletePracticeTask` | n/a – removes | n/a – removes | `deletedElsewhereIsSkipped` |
+| `Practice::addPoint` | yes: `stillHasLesson` | n/a – no day | no – through the screen functions | n/a – a new one | yes: `private` flag kept internal | `endedLessonIsReadOnly` |
+| `Practice::setPointText` | no – through the screen functions | n/a – no day | no – through the screen functions | no – through the screen functions | n/a – the text only | `taskSheetKeepsWhatChangedElsewhere` |
+| `Practice::setPointPrivate` | no – through the screen functions | n/a – no day | no – through the screen functions | no – through the screen functions | yes: internal until made public | `privateStaysPrivate` |
+| `Practice::tickPoint` | no – through the screen functions (ticks stay allowed, decision A) | n/a – the day given | no – through the screen functions | no – through the screen functions | n/a – a tick | `historyShowsWhatHappenedInEachLesson` |
+| `Practice::untickPoint` | no – through the screen functions | n/a – no day | no – through the screen functions | no – through the screen functions | n/a – a tick | `staleWindowKeepsWhatChangedElsewhere` |
+| `Practice::movePoint` | no – not called by the screen (the sheet writes positions) | n/a – no day | no – not called by the screen | n/a – one step | n/a – order only | `taskSheetKeepsAnOrderChangedElsewhere` |
+| `Practice::removePoint` | no – through `savePracticeTask` | n/a – no day | no – through `savePracticeTask` | n/a – removes | n/a – removes | `deletedElsewhereIsSkipped` |
+| `Practice::addLesson` | no – through the screen functions | no – through the screen functions | no – through the screen functions | n/a – a new one | n/a – no text | `lessonWindowSavesWithoutClosing` |
+| `Practice::moveLesson` | no – not called by the screen | no – not called by the screen | no – not called by the screen | n/a – a day | n/a – no text | `movedAndCancelledLessons` |
+| `Practice::cancelLesson` | no – not called by the screen | n/a – cancels | no – not called by the screen | n/a – cancels | n/a – no text | `movedAndCancelledLessons` |
+| `Practice::closeLesson` | yes: students on the lesson's day (`studentsOf`) | yes: `studentsOf` counts `start_date` | yes: the card's students | n/a – closes as it is | yes: private parts only in the internal state | `closingAgainMakesNothing`, `closingCountsOnlyWhoHadTheLesson` |
+| `Practice::correct` | yes: `stillHasLesson` | n/a – the newest lesson | no – through `correctPracticeLesson` | n/a – as it is now | yes: a withdrawn private part goes | `correctionKeepsTheOriginal`, `endedLessonIsReadOnly` |
+| `Practice::choose` | yes: `stillHasLesson` | n/a – a closing that exists | yes: a closing of the student's conflict | n/a – a version as a whole | n/a – no text | `choosingAVersionSettlesTheStatesItDecides`, `endedLessonRefusesTheLastWays` |
+| `Practice::recordFeedback` | no – the student's answer (sync), not the teacher's screen | n/a – a round | yes: only the task's round and student | n/a – an answer | n/a – the student's own | `feedbackOnlyForTheTasksRoundAndStudent` |
+
 ## Still open
 
 - `O-14` (linking cards with different settings) stays open until phase 7.

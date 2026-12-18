@@ -86,7 +86,7 @@ def make_repo(root, report_name="2026-12-18-phase-3-beispiel.md", report=None, p
     return commit
 
 
-def run(root, base=None, strict=False, skip_commits=False):
+def run(root, base=None, strict=False, skip_commits=False, extra=()):
     c = load_checker()
     c.ROOT = root
     c.KNOWLEDGE = root / ".qupil-wissen"
@@ -94,6 +94,8 @@ def run(root, base=None, strict=False, skip_commits=False):
     c.problems.clear()
     c.check_open_points()
     c.check_reports()
+    for name in extra:   # the checks that need more of a repository than a report
+        getattr(c, name)()
     if base:
         c.warn_core_without_tests(base, strict)
     return list(c.problems)
@@ -313,6 +315,108 @@ def _(root):
     return {"base": base, "strict": True}
 
 
+# ---------------------------------------------------------------- review round 4: what still got through
+
+
+@case("an Abgleich reference in another column is no evidence", "Abgleich A-1: name at least one")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(
+        f"| `A-1` | Erste Regel | roter Test vor dem Code | `lessonKeepsItsDay`, Commit `{c}` |",
+        "| `A-1` | Erste Regel | `lessonKeepsItsDay` | erfüllt und sorgfältig geprüft |"))
+
+
+@case("a section inside an HTML comment counts for nothing", "no section '## Offene Punkte'")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("## Offene Punkte", "<!--\n## Offene Punkte")
+                                                   .replace("## Abgleich mit den Leitlinien", "-->\n## Abgleich mit den Leitlinien"))
+
+
+@case("strict fails when the base cannot be compared", "could not compare with no-such-base")
+def _(root):
+    make_repo(root)
+    return {"base": "no-such-base", "strict": True}
+
+
+@case("a class named only in a test's string counts as no test (strict)", "src/app/Practice.cpp (Practice)")
+def _(root):
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.cpp").write_text("int Practice::a() { return 5; }\n", encoding="utf-8")
+    (root / "tests/tst_other.cpp").write_text('void t() { qWarning() << "Practice"; }\n', encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
+    return {"base": base, "strict": True}
+
+
+@case("TextTouch only in a comment fails", "text input without TextTouch")
+def _(root):
+    make_repo(root)
+    (root / "qml").mkdir()
+    (root / "qml/Bad.qml").write_text("Item {\n    TextArea {\n        // TextTouch\n    }\n}\n", encoding="utf-8")
+    return {"extra": ["check_text_touch"]}
+
+
+@case("a TextTouch element passes", "")
+def _(root):
+    make_repo(root)
+    (root / "qml").mkdir()
+    (root / "qml/Good.qml").write_text("Item {\n    TextArea {\n        TextTouch { }\n    }\n}\n", encoding="utf-8")
+    return {"extra": ["check_text_touch"]}
+
+
+@case("a commented release version does not count", "productive Schema::Version must stay 8")
+def _(root):
+    make_repo(root)
+    (root / "src/core").mkdir(parents=True)
+    (root / "src/core/Schema.h").write_text("// constexpr int Version = 8;\nconstexpr int Version = 9;\n", encoding="utf-8")
+    (root / "src/core/FolderSync.h").write_text("constexpr int Version = 2;\n", encoding="utf-8")
+    return {"extra": ["check_release_limits"]}
+
+
+PRACTICE_H = "class Practice {\npublic:\n    bool addThing(int a);\n    int count() const;\nprivate:\n    void hidden();\n};\n"
+SCREEN_CPP = ("bool DataService::newWay(int x)\n{\n    return x > 0;\n}\n\n"
+              "int DataService::readOnly() const\n{\n    return 1;\n}\n")
+ROW_NEW = "| `newWay` | yes: checks the end | n/a – no lesson day | yes: own student | n/a – a new one | n/a – no text | `lessonKeepsItsDay` |\n"
+ROW_THING = "| `Practice::addThing` | no – through the screen | n/a – no lesson day | no – through the screen | n/a – a new one | n/a – no text | `lessonKeepsItsDay` |\n"
+
+
+def write_paths_repo(root, rows):
+    make_repo(root)
+    (root / "docs").mkdir()
+    (root / "src/app/Practice.h").write_text(PRACTICE_H, encoding="utf-8")
+    (root / "src/app/DataServicePractice.cpp").write_text(SCREEN_CPP, encoding="utf-8")
+    (root / "src/app/Practice.cpp").write_text("bool Practice::addThing(int a) { return a > 0; }\n", encoding="utf-8")
+    (root / "docs/tasks-model.md").write_text(
+        "# Model\n\n## Write paths and their guards (review round 4)\n\n| Write path | Ended | First day | Foreign | Loaded "
+        "| Private | Tests |\n|---|---|---|---|---|---|---|\n" + rows + "\n## Next\n", encoding="utf-8")
+    return {"extra": ["check_write_paths"]}
+
+
+@case("a write path without a row fails", "write path newWay has no row")
+def _(root):
+    return write_paths_repo(root, ROW_THING)
+
+
+@case("a public model write path without a row fails", "write path Practice::addThing has no row")
+def _(root):
+    return write_paths_repo(root, ROW_NEW)
+
+
+@case("a guard cell without a reason fails", "newWay / Ended")
+def _(root):
+    return write_paths_repo(root, ROW_NEW.replace("yes: checks the end", "no") + ROW_THING)
+
+
+@case("a write path row without a test fails", "newWay: name a test or UI case")
+def _(root):
+    return write_paths_repo(root, ROW_NEW.replace("`lessonKeepsItsDay`", "geprüft") + ROW_THING)
+
+
+@case("all write paths with their rows pass", "")
+def _(root):
+    return write_paths_repo(root, ROW_NEW + ROW_THING)
+
+
 def main():
     failed = 0
     for name, expect, build in CASES:
@@ -320,7 +424,7 @@ def main():
             root = Path(tmp)
             options = build(root) or {}
             problems = run(options.get("root", root), options.get("base"), options.get("strict", False),
-                           options.get("skip_commits", False))
+                           options.get("skip_commits", False), options.get("extra", ()))
             ok = (not problems) if expect == "" else any(expect in p for p in problems)
             if not ok:
                 failed += 1

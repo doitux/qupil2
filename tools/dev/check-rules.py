@@ -64,21 +64,27 @@ def check_text_touch():
             if line.lstrip().startswith("//") or not TEXT_INPUT.match(line):
                 continue
             end = block_end(lines, i)
-            if not any("TextTouch" in l for l in lines[i:end + 1]):
+            # A TextTouch element, not the word in a comment or a string (review round 4)
+            block = without_comments("\n".join(lines[i:end + 1]), strings=True)
+            if not re.search(r"\bTextTouch\s*\{", block):
                 fail("TextTouch", f"{rel}:{i + 1}",
                      "text input without TextTouch – use InputField or add TextTouch "
                      "(qupil2-editor-touch-plan.md)")
 
 
+def release_version(path):
+    """The value of the one 'constexpr int Version = N;' outside comments, else None (a commented
+    line must not stand in for the real one, review round 4)"""
+    found = re.findall(r"\bconstexpr\s+int\s+Version\s*=\s*(\d+)\s*;",
+                       without_comments((ROOT / path).read_text(encoding="utf-8"), strings=True))
+    return int(found[0]) if len(found) == 1 else None
+
+
 def check_release_limits():
-    schema_h = (ROOT / "src/core/Schema.h").read_text(encoding="utf-8")
-    m = re.search(r"constexpr int Version = (\d+);", schema_h)
-    if not m or int(m.group(1)) != PRODUCTIVE_SCHEMA:
+    if release_version("src/core/Schema.h") != PRODUCTIVE_SCHEMA:
         fail("Freigabegrenze", "src/core/Schema.h",
              f"productive Schema::Version must stay {PRODUCTIVE_SCHEMA} until it is released explicitly")
-    sync_h = (ROOT / "src/core/FolderSync.h").read_text(encoding="utf-8")
-    m = re.search(r"constexpr int Version = (\d+);", sync_h)
-    if not m or int(m.group(1)) != SYNC_FORMAT:
+    if release_version("src/core/FolderSync.h") != SYNC_FORMAT:
         fail("Freigabegrenze", "src/core/FolderSync.h",
              f"SyncFormat::Version must stay {SYNC_FORMAT}: a new format locks older devices out")
 
@@ -115,14 +121,18 @@ def warn_core_without_tests(base, strict=False):
     try:
         out = changed_files(base)
     except (OSError, subprocess.CalledProcessError) as e:
-        print(f"note: could not compare with {base}: {e}")
+        if strict:   # the gate must not drop out silently (review round 4)
+            fail("Datenweg ohne Test", "diff", f"could not compare with {base}: {e}")
+        else:
+            print(f"note: could not compare with {base}: {e}")
         return
     tests = [ROOT / f for f in out if f.startswith("tests/") or f.startswith("src/app/UiTest")]
     test_text = ""
     for t in tests:
         if t.exists():
             test_text += t.read_text(encoding="utf-8", errors="replace")
-    test_text = without_comments(test_text)   # a class named only in a comment is no test (round 3)
+    # A class named only in a comment (round 3) or a string (round 4) is no test
+    test_text = without_comments(test_text, strings=True)
     # A data change without a test on purpose: a commit line "No-test: Class – reason"
     waived = {}
     try:
@@ -159,7 +169,9 @@ REPORT_RULES_SINCE = "2026-12-18"
 
 
 def prose_lines(text):
-    """The lines of a report outside code blocks and quotes."""
+    """The lines of a report outside code blocks, quotes and HTML comments (a section hidden in
+    <!-- … --> is not shown, so it counts for nothing, review round 4)."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     out = []
     fenced = False
     for line in text.splitlines():
@@ -203,10 +215,16 @@ def commit_exists(sha):
     return _known_commits[sha]
 
 
-def without_comments(text):
-    """C++/QML without // and /* */ comments (a name only in a comment proves nothing)."""
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    return re.sub(r"//[^\n]*", " ", text)
+def without_comments(text, strings=False):
+    """C++/QML without // and /* */ comments (a name only in a comment proves nothing); with
+    \a strings also without string literals. One pass, so '//' inside a string is no comment."""
+    literal = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|'
+    def keep(m):
+        t = m.group(0)
+        if t.startswith(("//", "/*")) or strings:
+            return " "
+        return t
+    return re.sub(literal + r"//[^\n]*|/\*.*?\*/", keep, text, flags=re.S)
 
 
 _sources = {}
@@ -411,10 +429,68 @@ def check_reports():
                 fail("pruefbericht", report.name, f"Abgleich {key}: no evidence")
             elif evidence.startswith("nicht anwendbar") and len(evidence) < 25:
                 fail("pruefbericht", report.name, f"Abgleich {key}: 'nicht anwendbar' needs a reason")
-            kinds = check_evidence(f"{report.name} {key}", " | ".join(cells[1:]))
+            check_evidence(f"{report.name} {key}", " | ".join(cells[1:-1]))   # every reference exists
+            # The evidence column itself names it (a reference in another column is no evidence, round 4)
+            kinds = check_evidence(f"{report.name} {key}", evidence)
             if not kinds and not evidence.startswith("nicht anwendbar"):
                 fail("pruefbericht", report.name, f"Abgleich {key}: name at least one test, UI case, commit or file "
-                                                  "in `backticks` (prose alone proves nothing)")
+                                                  "in `backticks` in the evidence column (prose alone proves nothing)")
+
+
+WRITE_PATHS_DOC = "docs/tasks-model.md"
+WRITE_PATHS_HEADING = "## Write paths and their guards (review round 4)"
+GUARD_CELL = re.compile(r"^(yes\b.{3,}|(no|n/a) – .{5,})$")
+
+
+def write_functions():
+    """The functions that must stand in the table: every writing (non-const) function defined in
+    DataServicePractice.cpp, and every public writing member of Practice."""
+    names = []
+    screen = without_comments((ROOT / "src/app/DataServicePractice.cpp").read_text(encoding="utf-8"), strings=True)
+    for m in re.finditer(r"^[A-Za-z][\w:<>, ]*?\bDataService::(\w+)\(([^)]*)\)\s*(const)?\s*\{", screen, re.M | re.S):
+        if not m.group(3) and m.group(1) not in names:
+            names.append(m.group(1))
+    header = without_comments((ROOT / "src/app/Practice.h").read_text(encoding="utf-8"), strings=True)
+    public = header.split("public:", 1)[-1].split("private:", 1)[0]
+    for m in re.finditer(r"^\s+(Q_INVOKABLE\s+)?(static\s+)?(explicit\s+)?[\w:<>]+\s+(\w+)\(([^;]*?)\)\s*(const)?\s*(override)?\s*;",
+                         public, re.M | re.S):
+        if not m.group(2) and not m.group(6) and m.group(4) != "Practice":
+            names.append("Practice::" + m.group(4))
+    return names
+
+
+def check_write_paths():
+    """Every write path of the tasks stands in the table with its guards and a test (review
+    round 4: a write path without the guard for ended lessons came up only in a review)."""
+    path = ROOT / WRITE_PATHS_DOC
+    body = section(prose_lines(path.read_text(encoding="utf-8")), WRITE_PATHS_HEADING) if path.exists() else None
+    if body is None:
+        fail("Schreibwege", WRITE_PATHS_DOC, f"no section '{WRITE_PATHS_HEADING}'")
+        return
+    rows = {}
+    for line in body:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
+        m = re.fullmatch(r"`([\w:]+)`", cells[0]) if cells else None
+        if not m:
+            continue
+        name = m.group(1)
+        if name in rows:
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name} twice")
+        rows[name] = cells
+        if len(cells) != 7:
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name}: needs 7 columns (path, five guards, tests)")
+            continue
+        for guard, cell in zip(("Ended", "First day", "Foreign", "Loaded", "Private"), cells[1:6]):
+            if not GUARD_CELL.match(cell):
+                fail("Schreibwege", WRITE_PATHS_DOC, f"{name} / {guard}: 'yes …', 'no – reason' or 'n/a – reason'")
+        kinds = check_evidence(f"{WRITE_PATHS_DOC} {name}", cells[6])
+        if not {"test", "ui"} & set(kinds):
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name}: name a test or UI case in `backticks`")
+        if not is_code_name(name.split("::")[-1] if "::" not in name else name):
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name}: no such function")
+    for name in write_functions():
+        if name not in rows:
+            fail("Schreibwege", WRITE_PATHS_DOC, f"write path {name} has no row – say which guards hold for it")
 
 
 def main():
@@ -430,6 +506,7 @@ def main():
     check_release_limits()
     check_open_points()
     check_reports()
+    check_write_paths()
     if args.base:
         warn_core_without_tests(args.base, args.strict)
     for p in problems:

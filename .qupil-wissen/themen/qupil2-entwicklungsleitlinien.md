@@ -343,6 +343,20 @@ des Reviewers.
   in einer Zeile `Phase: keine`.
 - Die Bitte um den ganzen neuen Code steht als eigener Satz im Bericht, nicht
   in einem Zitat oder Codeblock.
+- Ergänzt nach Review-Runde 4 (18.12.2026): Der Beleg einer Abgleich-Zeile steht
+  in der Nachweis-Spalte selbst; was in HTML-Kommentaren steht, zählt nicht;
+  Textfelder brauchen ein echtes `TextTouch`-Element (kein Kommentar), die
+  Versionsgrenzen zählen nur die eine Definition außerhalb von Kommentaren; ein
+  Klassenname in einem Text (String) ist kein Testaufruf; mit `--strict` ist ein
+  fehlgeschlagener Vergleich mit der Basis ein Fehler.
+- **Schreibwege der Aufgaben (Review-Runde 4, 18.12.2026):** Jede schreibende
+  Funktion in `src/app/DataServicePractice.cpp` und jede öffentliche schreibende
+  Funktion von `Practice` steht in der Tabelle „Write paths and their guards“ in
+  `docs/tasks-model.md`, mit einer Angabe zu jeder Schutzprüfung (beendeter
+  Unterricht, Beginn, fremde Daten, geladene Werte, „Nur für mich“: `yes …`,
+  `no – Grund` oder `n/a – Grund`) und einem Test. Ein neuer Schreibweg ohne
+  Zeile lässt die Regelprüfung scheitern – so wird jede Schutzprüfung beim Bauen
+  bedacht, nicht erst im Review.
 Die Prüfung selbst hat Gegentests (`tools/dev/test_check_rules.py`): Berichte,
 die durchfallen müssen.
 
