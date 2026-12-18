@@ -1,0 +1,12 @@
+stale focus object 0x0 , doing manual update
+stale focus object 0x600003c2e5c0 , doing manual update
+ui test: restart-draft
+qml: Draft: note editor opened again
+stale focus object 0x600003c243a0 , doing manual update
+stale focus object 0x600003c53e00 , doing manual update
+stale focus object 0x6000005eb560 , doing manual update
+stale focus object 0x600003cc37c0 , doing manual update
+Draft note: removed
+ui test: restart-draft FAILED – step 12: tab "Mehr"
+ui test: 0 of 1 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Data/Application/19C06167-558B-4A00-97AF-381751FFACFE/Documents/ui-test/restart)
+de.qupil.app: 59754
