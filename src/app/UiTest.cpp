@@ -301,7 +301,9 @@ QList<UiTest::Node> UiTest::nodes() const
 
 bool UiTest::find(const QString &pattern, Node *found) const
 {
-    // "edit:^Vorname$" – only elements of that role (edit, button, …)
+    // "edit:^Vorname$" – only elements of that role (edit, button, …); "first:…" – the first match
+    // in the tree instead of the last (the page's own button before those of its list, e.g. the
+    // student's "Weitere Aktionen" before a note's)
     QString role;
     QString text = pattern;
     static const QRegularExpression rolePrefix(u"^([a-z]+):(.*)$"_s);
@@ -310,8 +312,13 @@ bool UiTest::find(const QString &pattern, Node *found) const
         role = m.captured(1);
         text = m.captured(2);
     }
+    const bool first = role == u"first"_s;
+    if (first)
+        role.clear();
     const QRegularExpression regex(text);
-    const QList<Node> all = nodes();
+    QList<Node> all = nodes();
+    if (first)
+        std::reverse(all.begin(), all.end());
     // The last match is on top (editors and dialogs come after the page in the tree)
     // On the screen first, then scrolled out of sight
     for (const bool onScreen : { true, false }) {
@@ -3217,6 +3224,10 @@ void UiTest::addCases()
                 // "Stunde nachtragen": a lesson never saved (decision 18.12.2026); the window opens
                 // on the last lesson day before the end, another day before the end can be chosen
                 << tap(u"^Eine Stunde vor dem Ende nachtragen$"_s, u"enter a lesson before the end"_s)
+                << check(u"the lesson window opened from 'Stunde nachtragen'"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("opened").toBool() && o->property("withTasks").toBool();
+                   })
                 << see(u"^Speichern$"_s) << gone(u"edit:^Weitere Aufgabe$"_s)
                 << check(u"the window shows the last lesson day before the end"_s, [this, flowMembership, sheetNamed] {
                        QObject *o = sheetNamed(u"note"_s);
@@ -3484,7 +3495,14 @@ void UiTest::addCases()
                        return false;
                    })
                 // A student with test-mode tasks is not deleted, the reason is said (S1)
-                << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
+                // (on its own, without practice-lesson-flow before it: one task of the new model)
+                << act(u"Lena has a task of the new model"_s, [this, flowMembership] {
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       if (m_data->practiceTasks(*flowMembership).isEmpty())
+                           m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Eigene"_s, {});
+                   })
+                << tap(u"first:^Weitere Aktionen$"_s, u"the student's menu (not a note's)"_s)
+                << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
                 << tap(u"^Schüler archivieren und löschen$"_s, u"confirm"_s)
                 << check(u"the reason is said"_s, [this] {
                        for (QObject *o : m_window->findChildren<QObject *>())

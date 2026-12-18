@@ -583,7 +583,22 @@
   "ui": {
    "case": "practice-lesson-flow",
    "size": "390x844",
-   "step": "Doch nicht geschafft: UI-Tonleiter"
+   "step": "see \"^Doch nicht geschafft: UI-Lied$\""
+  }
+ },
+ {
+  "name": "R4 UI 'Doch nicht geschafft' not after a closing showed it",
+  "edits": [
+   {
+    "file": "qml/components/PracticeTasksCard.qml",
+    "find": "visible: !card.readOnly && (card.shownGroup !== \"done\" || !!restRow.modelData.reopenable)",
+    "replace": "visible: !card.readOnly"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "no more \"^Doch nicht geschafft: UI-Tonleiter$\""
   }
  },
  {
@@ -688,7 +703,7 @@
   "ui": {
    "case": "practice-lesson-flow",
    "size": "390x844",
-   "step": "Stunde vom .+ gespeichert"
+   "step": "the hint of an ended lesson"
   }
  },
  {
@@ -1069,8 +1084,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (savedNote && notePrivate) {",
-    "replace": "if (false) {"
+    "find": "if (savedNote && notePrivate) {\n            if (!Data.keepNotePrivate(membershipId, savedNote))",
+    "replace": "if (savedNote && notePrivate && privateAllowed) {\n            if (!Data.setNoteVisibility(membershipId, savedNote, true))"
    }
   ],
   "ui": {
@@ -1106,7 +1121,7 @@
   "ui": {
    "case": "practice-lesson-flow",
    "size": "390x844",
-   "step": "the window shows the last lesson day before the end"
+   "step": "the lesson window opened from 'Stunde nachtragen'"
   }
  }
 ]
