@@ -14,10 +14,10 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 ## Phase 3 (Lehrer-Oberfläche)
 
 - OP-01 | Ziel: Phase 3 | Stand: erledigt | Das Stundenfenster arbeitet mit der `lesson_entry`-ID, nicht mit Karte und Datum (zwei Stunden an einem Tag, I-15) (Bericht Phase 2 §8, ChatGPT). Erst am 18.12. nach Rückfrage des Nutzers gefunden; im ersten Anlauf nur beim Speichern umgesetzt (Review-Runde 2), seit `423d596f`/`b83875e9` durch Hinweis, Fenster und Vorbereitung; `hintOpensTheLessonThatIsOpen`, `lessonWindowSavesIntoTheLessonItShowed`, UI `practice-lesson-flow`.
-- OP-02 | Ziel: Phase 3 | Stand: erledigt | Keine neuen Aufgaben für eine beendete Unterrichtszuordnung (Bericht Phase 2, SubQ „`addTask` lässt ehemalige Mitgliedschaft zu“). Im ersten Anlauf nur Speichern und Vorbereiten (Review-Runde 2); jetzt in `Practice::addTask` selbst, Enddatum als erster Tag ohne Schüler, Karte nur lesend; `endedLessonGetsNoNewTasks`, UI `practice-lesson-flow`.
+- OP-02 | Ziel: Phase 3 | Stand: erledigt | Keine neuen Aufgaben für eine beendete Unterrichtszuordnung (Bericht Phase 2, SubQ „`addTask` lässt ehemalige Mitgliedschaft zu“). Im ersten Anlauf nur Speichern und Vorbereiten (Review-Runde 2); dann in `Practice::addTask`, Enddatum als erster Tag ohne Schüler; in Runde 3 nach Entscheidung A (18.12.2026) die ganze Karte als Akte, auch bei verbundenen Zuordnungen, Korrekturen und Punkten; `endedLessonGetsNoNewTasks`, `endedLessonIsReadOnly`, `linkedLessonEndedKeepsTheOtherOpen`, UI `practice-lesson-flow`.
 - OP-03 | Ziel: Phase 3 | Stand: erledigt | „Geschafft“ aus Versehen zurücknehmen, solange kein Abschluss es zeigte (B1) (Review-Runde 1, ChatGPT „später“); `finishedByMistakeCanBeTakenBack`, UI `practice-lesson-flow`.
 - OP-04 | Ziel: Phase 3 | Stand: erledigt | Rückmeldebalken mit bedienbarer Rolle für Screenreader (Review-Runde 1, ChatGPT „später“); Commit `b83875e9`, ohne eigenen Test (Rolle eines Bedienelements, Leitlinien §4.6: keine Einzeltests für Bedienelemente).
-- OP-05 | Ziel: Phase 3 | Stand: erledigt | „Aufgaben verwenden“ nur speichern, wenn der Unterricht gespeichert wurde (Review-Runde 1, ChatGPT „später“); Commit `b83875e9`, ohne eigenen Test (die Fehlermeldung von `saveLesson` lässt sich im UI-Test nicht erzeugen).
+- OP-05 | Ziel: Phase 3 | Stand: erledigt | „Aufgaben verwenden“ nur speichern, wenn der Unterricht gespeichert wurde (Review-Runde 1, ChatGPT „später“); Commit `b83875e9`, UI-Schritt in `practice-private-note` seit Runde 3 (Speichern scheitert, die Einstellung bleibt).
 
 ## Phase 4 (Schüler-App)
 
@@ -45,6 +45,8 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-35 | Ziel: Phase 6 | Stand: offen | Stundenfenster bleibt bei einem Speicherfehler offen, statt mit einer Meldung zu schließen (Review-Runde 1/2, „später“).
 - OP-36 | Ziel: Phase 6 | Stand: offen | „Vorbereiten“ in einem einzigen Speichervorgang (heute Aufgaben, dann Vorbereitung) (Review-Runde 1/2, „später“).
 - OP-37 | Ziel: Phase 6 | Stand: offen | „Nur für mich“ im selben Schreibvorgang wie der Notiztext (heute danach; ein Absturz dazwischen lässt die Notiz sichtbar) (Review-Runde 1/2, „später“; mit OP-30).
+- OP-38 | Ziel: Phase 6 | Stand: offen | Der alte Aufgabenweg (Schema 8, `saveTasks`/`TaskEditor`) kennt das Ende einer Zuordnung nicht; mit dem echten Datenbestand bis Phase 6 unverändert, bei der Umstellung auf das neue Modell mitziehen (Review-Runde 3).
+- OP-39 | Ziel: Phase 6 | Stand: offen | Stundenfenster für einen beendeten Unterricht ohne gespeicherte Stunde öffnen („Stunde nachtragen“); heute nur über den Hinweis einer gespeicherten Stunde oder durch kurzes Zurücknehmen des Endes – braucht ein Bild vorab (Runde 3, eigene Durchsicht).
 
 ## Phase 7 (Gruppen, Karten)
 

@@ -33,6 +33,7 @@ POINTS = """# Offene Punkte (Beispiel)
 TESTS = """// invented
 void lessonKeepsItsDay() {}
 void archiveKeepsEverything() {}
+// lessonOnlyInAComment: named here, defined nowhere
 """
 
 
@@ -85,10 +86,11 @@ def make_repo(root, report_name="2026-12-18-phase-3-beispiel.md", report=None, p
     return commit
 
 
-def run(root, base=None, strict=False):
+def run(root, base=None, strict=False, skip_commits=False):
     c = load_checker()
     c.ROOT = root
     c.KNOWLEDGE = root / ".qupil-wissen"
+    c.SKIP_COMMIT_CHECK = skip_commits
     c.problems.clear()
     c.check_open_points()
     c.check_reports()
@@ -163,7 +165,7 @@ def _(root):
         "- OP-02 | Stand: erledigt | Nachweis: `archiveKeepsEverything` geprüft"))
 
 
-@case("a made-up test name fails", "test lessonNeverClosesTwice not found")
+@case("a made-up test name fails", "`lessonNeverClosesTwice` is no test")
 def _(root):
     make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay`", "Nachweis: `lessonNeverClosesTwice`"))
 
@@ -226,13 +228,99 @@ def _(root):
     return {"base": base, "strict": True}
 
 
+# ---------------------------------------------------------------- review round 3: what still got through
+
+
+@case("a reference `x` fails", "`x` is no test, UI case")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `x` und `lessonKeepsItsDay` in Commit"))
+
+
+@case("a made-up name with underscores fails", "`does_not_exist` is no test")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `does_not_exist` in Commit"))
+
+
+@case("a test named only in a comment fails", "`lessonOnlyInAComment` is no test")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `lessonOnlyInAComment` in Commit"))
+
+
+@case("done with a commit only (no test) fails", "done needs a test or UI case")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: Commit"))
+
+
+@case("an old phase report does not count", "OP-01 is done, but phase 3 has no report")
+def _(root):
+    make_repo(root, report_name="2026-12-18-beispiel.md",
+              report=lambda c: good_report(c).replace("Bitte prüft", "Phase: keine\n\nBitte prüft"))
+    (root / ".qupil-wissen/pruefberichte/2025-01-01-phase-3-alt.md").write_text("# alt\nOP-01 OP-02\n", encoding="utf-8")
+
+
+@case("an Abgleich row in prose only fails", "Abgleich A-1: name at least one")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace(
+        f"| `A-1` | Erste Regel | roter Test vor dem Code | `lessonKeepsItsDay`, Commit `{c}` |",
+        "| `A-1` | Erste Regel | erfüllt | erfüllt und sorgfältig geprüft |"))
+
+
+@case("an Abgleich key twice fails", "Abgleich: A-2 twice")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c) + "| `A-2` | Zweite Regel | noch einmal | nicht anwendbar: doppelt eingetragen |\n")
+
+
+@case("a shallow clone checks no commit silently", "shallow clone or no git")
+def _(root):
+    src = root / "src-repo"
+    src.mkdir()
+    make_repo(src)
+    git(src, "add", "-A")
+    git(src, "commit", "-q", "-m", "report")
+    git(root, "clone", "-q", "--depth", "1", f"file://{src}", "shallow")
+    return {"root": root / "shallow"}
+
+
+@case("… unless the run says so (CTest in a shallow build checkout)", "")
+def _(root):
+    src = root / "src-repo"
+    src.mkdir()
+    make_repo(src)
+    git(src, "add", "-A")
+    git(src, "commit", "-q", "-m", "report")
+    git(root, "clone", "-q", "--depth", "1", f"file://{src}", "shallow")
+    return {"root": root / "shallow", "skip_commits": True}
+
+
+@case("a class named only in a test's comment counts as no test (strict)", "src/app/Practice.cpp (Practice)")
+def _(root):
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.cpp").write_text("int Practice::a() { return 3; }\n", encoding="utf-8")
+    (root / "tests/tst_other.cpp").write_text("// Practice is tested elsewhere\nvoid t() {}\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
+    return {"base": base, "strict": True}
+
+
+@case("a commit line 'No-test: Class – reason' allows it (strict)", "")
+def _(root):
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.cpp").write_text("int Practice::a() { return 4; }\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "Rename only\n\nNo-test: Practice – a pure rename, no behaviour changes")
+    return {"base": base, "strict": True}
+
+
 def main():
     failed = 0
     for name, expect, build in CASES:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             options = build(root) or {}
-            problems = run(root, options.get("base"), options.get("strict", False))
+            problems = run(options.get("root", root), options.get("base"), options.get("strict", False),
+                           options.get("skip_commits", False))
             ok = (not problems) if expect == "" else any(expect in p for p in problems)
             if not ok:
                 failed += 1

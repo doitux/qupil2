@@ -143,10 +143,19 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   `savePracticeLesson(…, entryId)`, `savePracticePreparation(…, entryId)`,
   `practiceCardInfo().unclosedId`). Without an id, the day's open lesson comes first, then a
   held one; an id of another card or day is refused.
-- **An ended lesson.** `membership.end_date` is the first day without the student (active
-  means `end_date > today`). From that day on there is no lesson, no preparation and no new
-  task; `Practice::addTask` refuses new tasks of an ended membership by any way. A lesson
-  before the end still takes ticks and its note.
+- **An ended lesson (decision 18.12.2026, A).** `membership.end_date` is the first day without
+  the student (active means `end_date > today`). After the end the card is a record through
+  that membership: no task edit, state, order, delete, preparation or correction; the lesson
+  window of a lesson before the end takes ticks, "geschafft", the note and the closing only.
+  `Practice::addTask`, `addPoint` and `correct` refuse when no running lesson of the student
+  has the card (`stillHasLesson`); a running lesson sharing the card keeps everything, the
+  screen checks the membership it was opened for (`practiceWritable`). Closings count the
+  students on the lesson's day (`studentsOf(card, date)`): a lesson before the end closes for
+  the student, an end planned later does not drop the student.
+- **What the window loaded (multi-device).** The lesson window and the task sheet send their
+  loaded values (`baseState`, `baseUntil`, `baseTitle`, per point `baseText`, `baseDone`,
+  `basePriv`; the sheet `base.title`, `base.pointIds`). Only what differs from them is written,
+  so a change another device synced meanwhile stays; the sheet removes only points it loaded.
 - **Preparing changes no state (D-27).** A draft with `prepare: true` adds tasks and points,
   but no tick, pause, finish or resume.
 - **No correction during a conflict.** `canCorrect` and `correct` refuse while two versions
@@ -159,8 +168,10 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   closings or answers is not deleted until the archive holds them (phase 5, OP-24;
   `DataService::hasPracticeData`).
 - **"Nur für mich" (S4).** Notes with `visibility = 1` and ranges `%%…%%` stay out of the
-  homework message, the student's PDF, the day overview and sharing; the private block of a
-  plan becomes a private range (test mode, until phase 6).
+  homework message, the student's PDF, the day overview, the lesson preview and sharing; the
+  private block of a plan (also through the old task editor) becomes a private range, every
+  run of it (`NoteFormat::markedPrivate`); a plan made from a private note stays private. A
+  note with several copies cannot be made private (test mode, until phase 6/7).
 
 ## Still open
 

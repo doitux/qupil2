@@ -6,7 +6,9 @@
     python3 -I tools/dev/check-rules.py                      # the rules; exit 1 on a violation
     python3 -I tools/dev/check-rules.py --base origin/main   # also: warn when a data path changed
                                                              # without a changed test using it
-    python3 -I tools/dev/check-rules.py --base REF --strict  # … and fail instead of warning
+    python3 -I tools/dev/check-rules.py --base REF --strict  # … and fail instead of warning (CI); a commit
+                                                             # line "No-test: Class – reason" allows one
+    python3 -I tools/dev/check-rules.py --skip-commit-check  # CTest in a shallow checkout only
     python3 -I tools/dev/test_check_rules.py                 # the checker's own counter-tests
 
 The rules come from .qupil-wissen/themen/qupil2-entwicklungsleitlinien.md, section
@@ -120,12 +122,21 @@ def warn_core_without_tests(base, strict=False):
     for t in tests:
         if t.exists():
             test_text += t.read_text(encoding="utf-8", errors="replace")
+    test_text = without_comments(test_text)   # a class named only in a comment is no test (round 3)
+    # A data change without a test on purpose: a commit line "No-test: Class – reason"
+    waived = {}
+    try:
+        log = subprocess.run(["git", "log", "--format=%B", f"{base}..HEAD"], cwd=ROOT, capture_output=True, text=True).stdout
+        for m in re.finditer(r"^No-test: (\w+) [–-] (.{15,})$", log, re.M):
+            waived[m.group(1)] = m.group(2)
+    except OSError:
+        pass
     untested = []
     for f in out:
         if not f.startswith(DATA_PATHS) or not (ROOT / f).exists():
             continue
         name = class_of(ROOT / f)
-        if not re.search(rf"\b{re.escape(name)}\b", test_text):
+        if not re.search(rf"\b{re.escape(name)}\b", test_text) and name not in waived:
             untested.append(f"{f} ({name})")
     if untested:
         msg = "data paths changed without a changed test that uses them: " + ", ".join(untested)
@@ -174,51 +185,110 @@ def section(lines, heading):
 
 
 _known_commits = {}
+SKIP_COMMIT_CHECK = False   # --skip-commit-check: only for the CTest run inside a shallow build checkout
 
 
 def full_history():
-    """Commits can be checked (not a shallow clone, git present). The CI job "Project rules" has
-    the full history; the CTest run inside a shallow build checkout skips commit evidence."""
+    """Commits can be checked: git present and not a shallow clone."""
     if "full" not in _known_commits:
         r = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, capture_output=True, text=True)
         _known_commits["full"] = r.returncode == 0 and r.stdout.strip() == "false"
-        if not _known_commits["full"]:
-            print("note: shallow clone or no git – commits named as evidence are not checked here")
     return _known_commits["full"]
 
 
 def commit_exists(sha):
-    if not full_history():
-        return True
     if sha not in _known_commits:
         r = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=ROOT, capture_output=True)
         _known_commits[sha] = r.returncode == 0
     return _known_commits[sha]
 
 
-_test_text = None
+def without_comments(text):
+    """C++/QML without // and /* */ comments (a name only in a comment proves nothing)."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    return re.sub(r"//[^\n]*", " ", text)
 
 
-def test_sources():
-    global _test_text
-    if _test_text is None:
-        parts = [p.read_text(encoding="utf-8", errors="replace") for p in sorted((ROOT / "tests").glob("*.cpp"))]
-        parts += [p.read_text(encoding="utf-8", errors="replace") for p in sorted((ROOT / "src/app").glob("UiTest*.cpp"))]
-        _test_text = "\n".join(parts)
-    return _test_text
+_sources = {}
+
+
+def sources(kind):
+    """'tests': test files, 'ui': UI test files, 'code': app code (C++ and QML), all without comments."""
+    if kind not in _sources:
+        globs = {"tests": [("tests", "*.cpp")], "ui": [("src/app", "UiTest*.cpp")],
+                 "code": [("src", "**/*.cpp"), ("src", "**/*.h"), ("qml", "**/*.qml")]}[kind]
+        parts = []
+        for folder, pattern in globs:
+            for path in sorted((ROOT / folder).glob(pattern)):
+                parts.append(without_comments(path.read_text(encoding="utf-8", errors="replace")))
+        _sources[kind] = "\n".join(parts)
+    return _sources[kind]
+
+
+def is_test(name):
+    """A test function defined in tests/ (not just named somewhere)."""
+    return re.search(rf"\bvoid\s+{re.escape(name)}\s*\(", sources("tests")) is not None
+
+
+def is_ui_case(name):
+    """A UI test case: add(u"name"…) in the UI tests, or dialogs-<entry> of the keyboard test."""
+    ui = sources("ui")
+    if re.search(rf'add\(u"{re.escape(name)}"', ui):
+        return True
+    return name.startswith("dialogs-") and re.search(rf'u"{re.escape(name[len("dialogs-"):])}"_s', ui) is not None
+
+
+def is_code_name(name):
+    """A name defined in the app: Class::member, a function or property, or a QML type."""
+    code = sources("code")
+    if "::" in name:
+        cls, member = name.split("::", 1)
+        return re.search(rf"\b{re.escape(cls)}::{re.escape(member)}\b", code) is not None
+    if any((ROOT / "qml").rglob(f"{name}.qml")):
+        return True   # a QML type
+    return re.search(rf"(\b{re.escape(name)}\s*\(|\bproperty\s+[\w<>]+\s+{re.escape(name)}\b|\bclass\s+{re.escape(name)}\b)",
+                     code) is not None
+
+
+def is_path(token):
+    token = re.sub(r"[:#].*$", "", token)
+    if (ROOT / token).exists():
+        return True
+    if "/" not in token and re.search(r"\.\w{1,4}$", token):
+        return any(ROOT.glob(f"**/{token}"))
+    return False
+
+
+def check_token(where, token, require_strong=False):
+    """One `reference`: what kind it is, or a problem. Returns its kind ('test', 'ui', 'commit',
+    'code', 'path') or None. Every reference must be checkable (review round 3)."""
+    token = token.strip().rstrip("()")
+    if re.fullmatch(r"[0-9a-f]{7,40}", token):
+        if not full_history() and SKIP_COMMIT_CHECK:
+            return "commit"
+        if not full_history():
+            fail("Beleg", where, f"commit {token}: shallow clone or no git – run with the full history "
+                                 "(or --skip-commit-check where that is intended)")
+            return None
+        if not commit_exists(token):
+            fail("Beleg", where, f"commit {token} does not exist")
+            return None
+        return "commit"
+    if re.fullmatch(r"[a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9]*", token) and is_test(token):
+        return "test"
+    if re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", token) and is_ui_case(token):
+        return "ui"
+    if re.fullmatch(r"[A-Za-z_]\w*(::\w+)?", token) and len(token) >= 3 and is_code_name(token):
+        return "code"
+    if re.fullmatch(r"[\w.\-/]+(:\d+)?", token) and is_path(token):
+        return "path"
+    fail("Beleg", where, f"`{token}` is no test, UI case, commit, code name or file of this repository")
+    return None
 
 
 def check_evidence(where, text):
-    """Test names and commits named in `backticks` must exist (no evidence made up)."""
-    for token in re.findall(r"`([^`]+)`", text):
-        token = token.strip()
-        if re.fullmatch(r"[0-9a-f]{7,40}", token):
-            if not commit_exists(token):
-                fail("Beleg", where, f"commit {token} does not exist")
-        elif re.fullmatch(r"[a-z][a-zA-Z0-9]+(\(\))?", token) and re.search(r"[A-Z]", token):
-            name = token.rstrip("()")
-            if not re.search(rf"\b{re.escape(name)}\b", test_sources()):
-                fail("Beleg", where, f"test {name} not found in tests/ or the UI tests")
+    """Every `reference` must exist (no evidence made up). Returns the kinds found."""
+    return [k for k in (check_token(where, t) for t in re.findall(r"`([^`]+)`", text)) if k]
 
 
 def guideline_keys():
@@ -252,11 +322,12 @@ def open_points():
 
 
 def phase_reports():
-    """{phase: [report paths, oldest first]}"""
+    """{phase: [report paths under the current rules, oldest first]}: a report from before
+    18.12.2026 does not count as a phase report (review round 3: an old one let points through)"""
     out = {}
     for report in sorted((KNOWLEDGE / "pruefberichte").glob("*.md")):
-        m = re.search(r"-phase-(\d+)-", report.name)
-        if m:
+        m = REPORT_NAME.match(report.name)
+        if m and report.name[:10] >= REPORT_RULES_SINCE:
             out.setdefault(int(m.group(1)), []).append(report)
     return out
 
@@ -271,8 +342,6 @@ def check_open_points():
             fail("offene-punkte", OPEN_POINTS, f"{point} is done, but phase {phase} has no report")
     for phase, files in sorted(reports.items()):
         newest = files[-1]
-        if newest.name[:10] < REPORT_RULES_SINCE:
-            continue   # reports before the rule
         mine = {p: s for p, (ph, s) in points.items() if ph == phase}
         body = section(prose_lines(newest.read_text(encoding="utf-8")), "## Offene Punkte")
         if body is None:
@@ -295,9 +364,12 @@ def check_open_points():
                 fail("offene-punkte", newest.name, f"{point}: erledigt needs 'Nachweis', verschoben needs 'Grund'")
             if state == "verschoben" and "Nutzer" not in rest:
                 fail("offene-punkte", newest.name, f"{point}: postponing is the user's decision – name it")
-            if state == "erledigt" and "`" not in rest:
-                fail("offene-punkte", newest.name, f"{point}: name the test (in `backticks`)")
-            check_evidence(f"{newest.name} {point}", rest)
+            kinds = check_evidence(f"{newest.name} {point}", rest)
+            if state == "erledigt" and not {"test", "ui"} & set(kinds) and "ohne eigenen Test" not in rest:
+                fail("offene-punkte", newest.name, f"{point}: done needs a test or UI case of this repository in `backticks` "
+                                                   "(or 'ohne eigenen Test' with the reason and a commit)")
+            if state == "erledigt" and "ohne eigenen Test" in rest and "commit" not in kinds:
+                fail("offene-punkte", newest.name, f"{point}: 'ohne eigenen Test' needs the commit in `backticks`")
         for point, state in sorted(mine.items()):
             if point not in named:
                 fail("offene-punkte", newest.name, f"{point} (target phase {phase}) is not named in '## Offene Punkte'")
@@ -325,7 +397,10 @@ def check_reports():
         for line in body:
             cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
             if cells and re.fullmatch(r"`?(A-[^`|]+)`?", cells[0]):
-                rows[cells[0].strip("`")] = cells
+                key = cells[0].strip("`")
+                if key in rows:
+                    fail("pruefbericht", report.name, f"Abgleich: {key} twice")
+                rows[key] = cells
         for key in keys:
             cells = rows.get(key)
             if not cells:
@@ -336,14 +411,21 @@ def check_reports():
                 fail("pruefbericht", report.name, f"Abgleich {key}: no evidence")
             elif evidence.startswith("nicht anwendbar") and len(evidence) < 25:
                 fail("pruefbericht", report.name, f"Abgleich {key}: 'nicht anwendbar' needs a reason")
-            check_evidence(f"{report.name} {key}", " | ".join(cells[1:]))
+            kinds = check_evidence(f"{report.name} {key}", " | ".join(cells[1:]))
+            if not kinds and not evidence.startswith("nicht anwendbar"):
+                fail("pruefbericht", report.name, f"Abgleich {key}: name at least one test, UI case, commit or file "
+                                                  "in `backticks` (prose alone proves nothing)")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", help="also warn when a data path changed since BASE without a test using it")
     ap.add_argument("--strict", action="store_true", help="with --base: a data path without test is an error")
+    ap.add_argument("--skip-commit-check", action="store_true",
+                    help="do not check commits named as evidence (only for a shallow build checkout, CTest)")
     args = ap.parse_args()
+    global SKIP_COMMIT_CHECK
+    SKIP_COMMIT_CHECK = args.skip_commit_check
     check_text_touch()
     check_release_limits()
     check_open_points()

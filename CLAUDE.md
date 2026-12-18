@@ -12,7 +12,8 @@ Read these before any change; they are binding (German, in this repository):
 
 Hard rules, short:
 - Only invented data in tests, pictures and documents; no tokens, passwords or coupling links anywhere.
-- Data paths test-first: the failing test in its own commit before the code, then a sabotage check.
+- Data paths test-first: the failing test in its own commit before the code, then a sabotage check that
+  stays in the repository (`tools/dev/sabotage.py` with a case list; its result goes into the report).
 - Real data stay on schema 8 until phase 6; nothing changes real notes or real Nextcloud data.
 - Merge to `main` only with the user's approval and after a review round without blockers.
 - Review reports invite the whole new code in depth and hold "## Abgleich mit den Leitlinien".
