@@ -5083,6 +5083,23 @@ Auteur : %2</translation>
         <source>The preparation could not be saved completely.</source>
         <translation>La préparation n’a pas pu être enregistrée entièrement.</translation>
     </message>
+    <message id="practice.reopen">
+        <source>Not finished after all</source>
+        <extracomment>takes back a task marked finished by mistake</extracomment>
+        <translation>Finalement pas réussi</translation>
+    </message>
+    <message id="practice.read_only">
+        <source>This lesson has ended: its tasks are for reading only.</source>
+        <translation>Ce cours est terminé : ses devoirs sont seulement à lire.</translation>
+    </message>
+    <message id="note.private.failed">
+        <source>The note is saved, but “Only for me” could not be set.</source>
+        <translation>La note est enregistrée, mais « Pour moi seul » n’a pas pu être défini.</translation>
+    </message>
+    <message id="student.delete_kept_practice">
+        <source>The archive cannot hold tasks and lessons from test mode yet. So that nothing is lost, the student stays for now.</source>
+        <translation>L’archive ne peut pas encore contenir les devoirs et cours du mode test. Pour ne rien perdre, l’élève reste pour l’instant.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Cours terminé aujourd’hui</translation>

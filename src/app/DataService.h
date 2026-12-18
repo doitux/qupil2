@@ -78,6 +78,9 @@ public:
     Q_INVOKABLE bool updateStudent(const QString &id, const QVariantMap &fields);
     //! Removes the student with lessons history, notes, pieces and activities
     Q_INVOKABLE bool deleteStudent(const QString &id);
+    //! The student has tasks, lessons or answers of schema 9: not deleted until the archive holds
+    //! them (phase 5, S1)
+    Q_INVOKABLE bool hasPracticeData(const QString &studentId) const;
 
     // ------------------------------------------------------------ single lessons kept together
     /*!
@@ -463,8 +466,7 @@ private:
     bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
     //! The student no longer has the lesson on \a date (end_date: the first day without)
     static bool lessonEnded(const QVariantMap &membership, const QString &date);
-    //! The student has tasks, lessons or answers of the new model (schema 9)
-    bool hasPracticeData(const QString &studentId) const;
+
     //! The one of together(\a membershipId) whose lesson is on the weekday of \a date (else \a membershipId)
     QString membershipOn(const QString &membershipId, const QString &date) const;
     QString nextDateOf(const QString &membershipId, const QString &after) const;

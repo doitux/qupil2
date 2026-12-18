@@ -786,6 +786,11 @@ Item {
     function removeStudent(withArchive) {
         const id = detail.studentId
         const name = detail.student.name || ""
+        // Test mode: tasks and lessons of schema 9 are not in the archive yet (phase 5, S1)
+        if (Data.hasPracticeData(id)) {
+            removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_practice"))
+            return
+        }
         if (withArchive && Docs.archiveStudent(id) === "") {
             removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
             return
@@ -1064,6 +1069,13 @@ Item {
             text: practiceTaskMenu.task.state === "plan" ? qsTrId("practice.start") : qsTrId("idea.resume")
             onTriggered: Data.setPracticeTaskState(detail.currentMembership, practiceTaskMenu.task.id, "run", "")
         }
+        // B1: "Geschafft" by mistake, until a closing showed it (review round 2)
+        AppMenuItem {
+            visible: practiceTaskMenu.task.state === "done" && !!practiceTaskMenu.task.reopenable
+            iconName: "play"
+            text: qsTrId("practice.reopen")
+            onTriggered: Data.setPracticeTaskState(detail.currentMembership, practiceTaskMenu.task.id, "run", "")
+        }
         AppMenuItem {
             visible: practiceTaskMenu.task.state !== "done"
             iconName: "check"
@@ -1259,8 +1271,10 @@ Item {
         ColumnLayout {
             spacing: 10
             // The lesson card's tasks (test mode only, phase 3)
+            // "Aufgaben verwenden" off: no card and no history (D-36); an ended lesson: read only
             PracticeTasksCard {
-                visible: detail.practiceOn
+                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed
+                readOnly: !(detail.membership && detail.membership.active)
                 Layout.fillWidth: true
                 tasks: detail.practiceTasks || []
                 info: detail.practiceInfo || ({})
@@ -1276,11 +1290,12 @@ Item {
                 onMenuRequested: (taskId, anchor) => practiceTaskMenu.show(taskId, anchor)
                 onStateRequested: (taskId, state) => Data.setPracticeTaskState(detail.currentMembership, taskId, state, "")
                 onChooseRequested: practiceConflictSheet.start()
-                onCloseRequested: Nav.editLessonOn(detail.currentMembership, (detail.practiceInfo || {}).unclosed || "")
+                onCloseRequested: Nav.editLessonOn(detail.currentMembership, (detail.practiceInfo || {}).unclosed || "",
+                                                   (detail.practiceInfo || {}).unclosedId || "")
             }
             // The history of the card (test mode only, phase 3)
             PracticeHistoryCard {
-                visible: detail.practiceOn
+                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed
                 Layout.fillWidth: true
                 entries: detail.practiceHistory || []
                 coupled: !!(detail.practiceInfo || {}).coupled

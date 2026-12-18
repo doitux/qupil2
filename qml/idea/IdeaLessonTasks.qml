@@ -269,13 +269,16 @@ ColumnLayout {
                     font.pixelSize: 16
                     font.weight: Font.DemiBold
                 }
+                // Preparing changes no state (D-27): the pause is only shown
                 DateField {
                     label: qsTrId("idea.pause.until")
                     allowEmpty: true
+                    locked: list.prepare
                     date: pausedTask.model.until
                     onPicked: value => list.setTask(pausedTask.index, "until", value)
                 }
                 IdeaLink {
+                    visible: !list.prepare
                     iconName: "play"
                     text: qsTrId("idea.resume")
                     Accessible.name: qsTrId("idea.resume.name").arg(pausedTask.model.title)

@@ -66,8 +66,9 @@ QtObject {
     signal newStudent()
     signal editLesson(string lessonId, int weekday)
     signal editNote(string membershipId, string noteId)
-    //! The lesson window of a day (test mode with tasks: a lesson saved but not closed)
-    signal editLessonOn(string membershipId, string date)
+    //! The lesson window of a day (test mode with tasks: a lesson saved but not closed), for
+    //! exactly that lesson (\a entryId; two on one day stay two, I-15)
+    signal editLessonOn(string membershipId, string date, string entryId)
     //! A new note (today) that starts with the text of an older one – as in Qupil 1.x,
     //! where tapping a note copied it into the field for the next one
     signal newNoteFrom(string membershipId, string noteId)

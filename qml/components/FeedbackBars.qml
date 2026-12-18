@@ -27,8 +27,10 @@ Item {
 
     implicitWidth: row.implicitWidth
     implicitHeight: Math.max(row.implicitHeight, 18)
-    Accessible.role: Accessible.StaticText
+    // The words are always read; the button switches what is shown, as a tap does (review round 2)
+    Accessible.role: Accessible.Button
     Accessible.name: spoken
+    Accessible.onPressAction: bars.words = !bars.words
 
     Row {
         id: row

@@ -22,6 +22,8 @@ Card {
     property var tasks: []
     //! Data.practiceCardInfo: managed, coupled, since, conflict, pauseOver
     property var info: ({})
+    //! An ended lesson: the tasks to read, nothing to add or change (OP-02)
+    property bool readOnly: false
     readonly property var running: tasks.filter(t => t.state === "run")
     readonly property var planned: tasks.filter(t => t.state === "plan")
     readonly property var paused: tasks.filter(t => t.state === "pause")
@@ -263,6 +265,7 @@ Card {
             font.pixelSize: 13
         }
         IdeaLink {
+            visible: !card.readOnly
             text: qsTrId("practice.lesson.complete.short")
             Accessible.name: qsTrId("practice.unclosed.close")
             onClicked: card.closeRequested()
@@ -341,7 +344,7 @@ Card {
                     points: taskItem.modelData.points || []
                     foldDone: true
                     open: card.opened[taskItem.modelData.id] === true
-                    menuable: true
+                    menuable: !card.readOnly
                     onToggled: card.toggle(taskItem.modelData.id)
                     onMenu: anchor => card.menuRequested(taskItem.modelData.id, anchor)
                 }
@@ -349,7 +352,7 @@ Card {
                 // Handle: drags at once (mouse and finger); arrow keys move it too
                 Item {
                     id: grip
-                    visible: card.running.length > 1
+                    visible: card.running.length > 1 && !card.readOnly
                     Layout.alignment: Qt.AlignTop
                     implicitWidth: 40
                     implicitHeight: 40
@@ -431,6 +434,7 @@ Card {
                     font.pixelSize: 14
                 }
                 IdeaLink {
+                    visible: !card.readOnly
                     text: qsTrId("idea.resume")
                     Accessible.name: qsTrId("idea.resume.name").arg(overRow.modelData.title)
                     onClicked: card.stateRequested(overRow.modelData.id, "run")
@@ -440,9 +444,21 @@ Card {
     }
 
     IdeaLink {
+        visible: !card.readOnly
         iconName: "plus"
         text: qsTrId("idea.task.add")
         onClicked: card.addRequested()
+    }
+    Text {
+        visible: card.readOnly
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: qsTrId("practice.read_only")
+        color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: 13
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 
     Rectangle {
@@ -509,16 +525,18 @@ Card {
                     font.pixelSize: 13
                 }
             }
+            // Finished: "Wieder aufnehmen" only while no closing showed it finished (B1)
             IdeaLink {
-                visible: card.shownGroup !== "done"
+                visible: !card.readOnly && (card.shownGroup !== "done" || !!restRow.modelData.reopenable)
                 iconName: "play"
-                text: card.shownGroup === "plan" ? qsTrId("practice.start") : qsTrId("idea.resume")
-                Accessible.name: (card.shownGroup === "plan" ? qsTrId("practice.start") : qsTrId("idea.resume"))
-                                 + ": " + restRow.modelData.title
+                text: card.shownGroup === "plan" ? qsTrId("practice.start")
+                      : card.shownGroup === "done" ? qsTrId("practice.reopen") : qsTrId("idea.resume")
+                Accessible.name: text + ": " + restRow.modelData.title
                 onClicked: card.stateRequested(restRow.modelData.id, "run")
             }
             IconButton {
                 id: restMenu
+                visible: !card.readOnly
                 size: 40
                 iconSize: 18
                 quiet: true

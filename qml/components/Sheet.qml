@@ -436,15 +436,31 @@ Popup {
                 height: 1
                 color: Theme.divider
             }
-            RowLayout {
-                id: toolbarRow
+            // Narrow phones: the buttons scroll sideways instead of running under the second
+            // action (review round 2)
+            Flickable {
+                id: toolbarFlick
+                objectName: "sheetToolbar"
                 x: 20
                 y: 8
-                spacing: 6
+                width: (secondSmall.visible ? secondSmall.x - 8 : parent.width - 20) - x
+                height: toolbarRow.implicitHeight
+                contentWidth: toolbarRow.implicitWidth
+                contentHeight: height
+                clip: true
+                interactive: contentWidth > width + 0.5
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
                 opacity: toolbarArea.shown
+                RowLayout {
+                    id: toolbarRow
+                    spacing: 6
+                }
             }
             // The second action, small, at the right of the bar above the keyboard
             ActionButton {
+                id: secondSmall
+                objectName: "sheetSecondSmall"
                 visible: sheet.hasSecond && sheet.typing
                 anchors.right: parent.right
                 anchors.rightMargin: 16

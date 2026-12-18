@@ -48,6 +48,9 @@ Sheet {
     property string cardMembership
     property bool tasksOn: true
     property bool tasksOnBefore: true
+    //! A student reading along in the app keeps tasks (I-28): the switch shows on and is locked;
+    //! the stored choice stays for the time after the coupling
+    readonly property bool cardCoupled: cardMembership !== "" && !!Data.practiceCardInfo(cardMembership).coupled
     function edit(id, weekday) {
         lessonId = id
         error = ""
@@ -121,9 +124,11 @@ Sheet {
         if (togetherWith && keepTogether)
             fields.keep_together_with = togetherWith.id
         const result = Data.saveLesson(lessonId, fields, members)
-        if (result !== "")
+        if (result !== "") {
             Nav.toast(result)
-        if (cardMembership !== "" && tasksOn !== tasksOnBefore)
+            return   // the lesson was not saved: neither is its card's setting (review round 2)
+        }
+        if (cardMembership !== "" && !cardCoupled && tasksOn !== tasksOnBefore)
             Data.setPracticeTasksEnabled(cardMembership, tasksOn)
     }
 
@@ -308,9 +313,9 @@ Sheet {
     SwitchRow {
         visible: editor.cardMembership !== ""
         text: qsTrId("practice.use_tasks")
-        hint: editor.cardMembership !== "" && Data.practiceCardInfo(editor.cardMembership).coupled
-              ? qsTrId("practice.use_tasks.coupled") : qsTrId("practice.use_tasks.hint")
-        checked: editor.tasksOn
+        hint: editor.cardCoupled ? qsTrId("practice.use_tasks.coupled") : qsTrId("practice.use_tasks.hint")
+        enabled: !editor.cardCoupled
+        checked: editor.cardCoupled || editor.tasksOn
         onToggled: editor.tasksOn = checked
     }
 

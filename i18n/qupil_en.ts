@@ -5083,6 +5083,23 @@ Author: %2</translation>
         <source>The preparation could not be saved completely.</source>
         <translation>The preparation could not be saved completely.</translation>
     </message>
+    <message id="practice.reopen">
+        <source>Not finished after all</source>
+        <extracomment>takes back a task marked finished by mistake</extracomment>
+        <translation>Not finished after all</translation>
+    </message>
+    <message id="practice.read_only">
+        <source>This lesson has ended: its tasks are for reading only.</source>
+        <translation>This lesson has ended: its tasks are for reading only.</translation>
+    </message>
+    <message id="note.private.failed">
+        <source>The note is saved, but “Only for me” could not be set.</source>
+        <translation>The note is saved, but “Only for me” could not be set.</translation>
+    </message>
+    <message id="student.delete_kept_practice">
+        <source>The archive cannot hold tasks and lessons from test mode yet. So that nothing is lost, the student stays for now.</source>
+        <translation>The archive cannot hold tasks and lessons from test mode yet. So that nothing is lost, the student stays for now.</translation>
+    </message>
     <message id="practice.lesson.completed">
         <source>Lesson finished today</source>
         <translation>Lesson finished today</translation>

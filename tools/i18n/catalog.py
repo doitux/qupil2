@@ -2876,6 +2876,19 @@ E("archive.doc.private_notes", en="Notes only for me", de="Notizen nur für mich
 E("practice.prepare.failed", en="The preparation could not be saved completely.",
   de="Die Vorbereitung konnte nicht vollständig gespeichert werden.",
   fr="La préparation n’a pas pu être enregistrée entièrement.", es="No se pudo guardar toda la preparación.")
+E("practice.reopen", en="Not finished after all", de="Doch nicht geschafft", fr="Finalement pas réussi",
+  es="Al final no conseguido", c="takes back a task marked finished by mistake")
+E("practice.read_only", en="This lesson has ended: its tasks are for reading only.",
+  de="Dieser Unterricht ist beendet: die Aufgaben sind nur zum Lesen da.",
+  fr="Ce cours est terminé : ses devoirs sont seulement à lire.", es="Esta clase ha terminado: sus tareas solo se pueden leer.")
+E("note.private.failed", en="The note is saved, but “Only for me” could not be set.",
+  de="Die Notiz ist gespeichert, aber „Nur für mich“ ließ sich nicht setzen.",
+  fr="La note est enregistrée, mais « Pour moi seul » n’a pas pu être défini.",
+  es="La nota se guardó, pero no se pudo marcar «Solo para mí».")
+E("student.delete_kept_practice", en="The archive cannot hold tasks and lessons from test mode yet. So that nothing is lost, the student stays for now.",
+  de="Aufgaben und Stunden aus dem Testmodus kann das Archiv noch nicht aufnehmen. Damit nichts verloren geht, bleibt der Schüler vorerst.",
+  fr="L’archive ne peut pas encore contenir les devoirs et cours du mode test. Pour ne rien perdre, l’élève reste pour l’instant.",
+  es="El archivo aún no puede guardar las tareas y clases del modo de prueba. Para no perder nada, el alumno se queda por ahora.")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",

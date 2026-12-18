@@ -25,7 +25,7 @@ Sheet {
     property string studentId
     //! "Nur für mich" (D-35): whole notes and marked ranges, in test mode (schema 9) only –
     //! older devices know neither, so it waits for the release (phase 6)
-    readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan && groupSize <= 1
+    readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan && singleLesson
     property bool notePrivate: false
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
@@ -46,6 +46,8 @@ Sheet {
     property string rest
 
     readonly property int groupSize: info.groupSize || 1
+    //! A single lesson (a group with one student now is still a group: its notes are for all, phase 7)
+    readonly property bool singleLesson: info.kind === 1
     //! Qupil is quitting: the editor closing then keeps its draft
     property bool quitting: false
     //! Opened again with a draft: the line above the text has no "Clear" ("Cancel" drops it)
@@ -56,9 +58,14 @@ Sheet {
     //! edit() called by editPlan, copy or fromPlan: no lesson window (its note must not be
     //! taken over: the plan or the copy is a text of its own)
     property bool notLesson: false
-    //! The lesson window of an earlier day (a lesson saved but not closed)
-    function editLesson(membership, day) {
+    //! The lesson window, "Vorbereiten" and a note from a plan keep their day: a lesson (or plan)
+    //! has its date, changing it here would leave the note at another day (review round 2)
+    readonly property bool dateLocked: withTasks || fromPlanId !== ""
+    //! The lesson window of an earlier day (a lesson saved but not closed): that lesson
+    property string entryAsked
+    function editLesson(membership, day, entry) {
         dayAsked = day
+        entryAsked = entry || ""
         edit(membership, "")
     }
     function edit(membership, note) {
@@ -89,8 +96,10 @@ Sheet {
         }
         dayAsked = ""
         withTasks = false
+        lessonEntry = ""
         if (!notLesson)
             setupTasks(false)
+        entryAsked = ""
         open()
         // With tasks the list comes first: the keyboard stays down until one types
         if (!withTasks)
@@ -100,11 +109,14 @@ Sheet {
     //! Test mode: the lesson's tasks come into the window (a new lesson note or the plan)
     function setupTasks(asPrepare) {
         studentId = Data.get("membership", membershipId).student_id || ""
-        withTasks = App.testMode && Data.practiceTasksAvailable() && studentId !== "" && groupSize <= 1
+        const member = Data.get("membership", membershipId)
+        // Not for a lesson the student has left (end_date: the first day without, OP-02)
+        const active = !member.end_date || member.end_date > date
+        withTasks = App.testMode && Data.practiceTasksAvailable() && studentId !== "" && singleLesson && active
                     && (asPrepare || noteId === "") && !!Data.practiceCardInfo(membershipId).managed
         if (!withTasks)
             return
-        const lesson = Data.practiceLesson(membershipId, date)
+        const lesson = Data.practiceLesson(membershipId, date, entryAsked)
         lessonClosed = !asPrepare && !!lesson.closed
         lessonEntry = lesson.entry_id || ""
         // "+ Stunde" again the same day: the lesson's note, not a second one
@@ -135,9 +147,11 @@ Sheet {
     function saveTasks(savedNote, savedPlan, close) {
         const d = practiceAdapter.lessonDraft(lessonTasks.draft())
         if (plan) {
+            // Preparing changes no state (D-27): the server leaves ticks and states alone
+            d.prepare = true
             const due = lessonTasks.draft().tasks.filter(t => t.due && t.state === "run" && !t.isNew).map(t => t.id)
-            if (Data.savePracticeLesson(studentId, membershipId, date, d, "", false, lessonEntry) === ""
-                || !Data.savePracticePreparation(membershipId, date, due, savedPlan))
+            const entry = Data.savePracticeLesson(studentId, membershipId, date, d, "", false, lessonEntry)
+            if (entry === "" || !Data.savePracticePreparation(membershipId, date, due, savedPlan, entry))
                 Nav.toast(qsTrId("practice.prepare.failed"))
             return
         }
@@ -258,14 +272,15 @@ Sheet {
             if (plan)
                 savedPlan = Data.savePlan(membershipId, planId, date, content, shared) || planId
             else if (fromPlanId)
-                Data.planToNote(fromPlanId, content, rest, shared)
+                savedNote = Data.planToNote(fromPlanId, content, rest, shared)
             else if (noteId)
                 Data.updateNote(noteId, date, content, shared)
             else
                 savedNote = Data.addNote(membershipId, date, content, shared)
         }
-        if (privateAllowed && savedNote !== "" && !fromPlanId)
-            Data.setNoteVisibility(membershipId, savedNote, notePrivate)
+        // "Nur für mich" also for a note made from a plan; said when it could not be kept
+        if (privateAllowed && savedNote && !Data.setNoteVisibility(membershipId, savedNote, notePrivate))
+            Nav.toast(qsTrId("note.private.failed"))
         if (withTasks)
             saveTasks(savedNote, savedPlan, secondPending)
     }
@@ -304,6 +319,7 @@ Sheet {
         }
         DateField {
             Layout.preferredWidth: 168
+            locked: editor.dateLocked
             date: editor.date
             onPicked: (value) => editor.date = value || Data.today()
         }
@@ -364,6 +380,7 @@ Sheet {
     DateField {
         visible: !editor.tight
         label: editor.plan ? qsTrId("plan.for_lesson") : qsTrId("common.date")
+        locked: editor.dateLocked
         date: editor.date
         onPicked: (value) => editor.date = value || Data.today()
     }

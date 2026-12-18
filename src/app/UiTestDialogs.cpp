@@ -104,7 +104,8 @@ QQuickItem *flickOf(QObject *editor)
     int best = 1 << 30;
     auto *content = editor ? editor->property("contentItem").value<QQuickItem *>() : nullptr;
     collect(content, [&](QQuickItem *i) {
-        if (!i->inherits("QQuickFlickable") || i->inherits("QQuickListView") || !i->isVisible())
+        if (!i->inherits("QQuickFlickable") || i->inherits("QQuickListView") || !i->isVisible()
+            || i->objectName() == u"sheetToolbar"_s)
             return;
         int depth = 0;
         for (QQuickItem *p = i; p && p != content; p = p->parentItem())
@@ -113,6 +114,18 @@ QQuickItem *flickOf(QObject *editor)
             best = depth;
             found = i;
         }
+    });
+    return found;
+}
+
+//! The item of the sheet with this object name
+QQuickItem *itemNamed(QObject *editor, const QString &name)
+{
+    QQuickItem *found = nullptr;
+    auto *content = editor ? editor->property("contentItem").value<QQuickItem *>() : nullptr;
+    collect(content, [&](QQuickItem *i) {
+        if (!found && i->objectName() == name)
+            found = i;
     });
     return found;
 }
@@ -428,6 +441,19 @@ void UiTest::addDialogCases()
                                            bad << u"„%1“ not shown"_s.arg(text);
                                        else if (r.top() < -0.5 || r.bottom() > kbTop + 1 || r.left() < -0.5 || r.right() > m_window->width() + 0.5)
                                            bad << u"„%1“ cut off or under the keyboard (%2)"_s.arg(text, rectText(r));
+                                   }
+                                   // The bar above the keyboard never runs under the second action; what
+                                   // does not fit scrolls sideways (review round 2)
+                                   QQuickItem *bar = itemNamed(run->editor, u"sheetToolbar"_s);
+                                   QQuickItem *second = itemNamed(run->editor, u"sheetSecondSmall"_s);
+                                   if (bar && second && bar->isVisible() && second->isVisible()) {
+                                       const QRectF a = sceneRect(bar);
+                                       const QRectF b = sceneRect(second);
+                                       if (a.right() > b.left() + 0.5)
+                                           bad << u"the format buttons run under „%1“ (%2, %3)"_s.arg(
+                                               second->property("text").toString(), rectText(a), rectText(b));
+                                       if (bar->property("contentWidth").toReal() > a.width() + 0.5 && !bar->property("interactive").toBool())
+                                           bad << u"format buttons cut off without scrolling"_s;
                                    }
                                    if (!run->field->hasActiveFocus())
                                        bad << u"the field lost the cursor"_s;
