@@ -244,6 +244,10 @@ QString DataService::shareableHomework(const QString &noteId) const
     const QVariantMap note = m_store->get(u"note"_s, noteId);
     if (note.isEmpty() || note.value(u"deleted"_s).toInt() != 0 || note.value(u"visibility"_s).toInt() == 1)
         return {};
+    // Nothing public left (all of it a range "Nur für mich"): nothing to send, not an empty
+    // message (review round 6); real data know no ranges
+    if (NoteFormat::privateRanges() && NoteFormat::publicText(note.value(u"content"_s).toString()).trimmed().isEmpty())
+        return {};
     return homeworkText(note.value(u"content"_s).toString(), note.value(u"date"_s).toString());
 }
 
@@ -1281,9 +1285,10 @@ QString DataService::nextDateOf(const QString &membershipId, const QString &afte
 QString DataService::savePlan(const QString &membershipId, const QString &id, const QString &date,
                               const QString &content, bool forAll, const QString &loaded)
 {
-    Q_UNUSED(loaded);
     const QString text = NoteFormat::normalized(content);
     if (!id.isEmpty()) {
+        if (!gateAllows(u"plan"_s, id, forAll, loaded))
+            return {};
         m_store->beginBatch();
         bool ok = true;
         for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
@@ -1370,8 +1375,8 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || NoteFormat::normalized(noteContent).trimmed().isEmpty())
         return {};
-    // Made private elsewhere since the sheet loaded it: the old blocks must not become a public
-    // note (S4, round 6); real data know no ranges and are not checked
+    // Deleted or made private elsewhere since the sheet loaded it: the old blocks must not become
+    // a (public) note – the gate (S1/S4, rounds 6)
     if (!gateAllows(u"plan"_s, planId, forAll, loaded))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };

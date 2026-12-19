@@ -3094,16 +3094,16 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <translation>Notiz bearbeiten</translation>
     </message>
     <message id="note.changed_elsewhere">
-        <source>This note was changed on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Diese Notiz wurde inzwischen auf einem anderen Gerät geändert. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
+        <source>This note was changed or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Diese Notiz wurde inzwischen auf einem anderen Gerät geändert oder gelöscht. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
     </message>
     <message id="plan.changed_elsewhere">
-        <source>This plan was changed or finished on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Diese Planung wurde inzwischen auf einem anderen Gerät geändert oder abgeschlossen. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
+        <source>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Diese Planung wurde inzwischen auf einem anderen Gerät geändert, abgeschlossen oder gelöscht. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
     </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
-        <translation>Diese Notiz ist inzwischen nur für dich oder gelöscht: sie wird nicht geteilt.</translation>
+        <translation>Diese Notiz ist inzwischen „Nur für mich“ oder gelöscht und wird nicht geteilt.</translation>
     </message>
     <message id="note.share">
         <source>Share as a message</source>
@@ -4665,7 +4665,7 @@ Autor: %2</translation>
     </message>
     <message id="idea.intro.text">
         <source>Tasks, lesson, history: this is how notes, plan and tasks could work together. The students here are invented. Nothing is stored, nothing reaches your real data, and everything starts afresh when you leave this page.</source>
-        <translation>Aufgaben, Stunde, Verlauf: So könnten Notiz, Planung und Aufgaben zusammenspielen. Die Schüler hier sind erfunden. Nichts wird gespeichert, nichts berührt deine echten Daten, und alles beginnt von vorn, wenn du diese Seite verlässt.</translation>
+        <translation>Aufgaben, Stunde, Verlauf: So könnten Notiz, Planung und Aufgaben zusammenspielen. Die Schüler hier sind erfunden. Nichts wird gespeichert, nichts berührt Ihre echten Daten, und alles beginnt von vorn, wenn Sie diese Seite verlassen.</translation>
     </message>
     <message id="idea.students">
         <source>Invented students</source>
@@ -4826,7 +4826,7 @@ Autor: %2</translation>
     </message>
     <message id="practice.conflict.explain">
         <source>Until you choose, the student sees the last state both versions agree on. Nothing is deleted.</source>
-        <translation>Bis du wählst, sieht der Schüler den letzten Stand, in dem beide Fassungen übereinstimmen. Nichts wird gelöscht.</translation>
+        <translation>Bis Sie wählen, sieht der Schüler den letzten Stand, in dem beide Fassungen übereinstimmen. Nichts wird gelöscht.</translation>
     </message>
     <message id="practice.conflict.version">
         <source>Version %1 · %2</source>
@@ -4851,7 +4851,7 @@ Autor: %2</translation>
     </message>
     <message id="practice.correct.hint">
         <source>Typos are put right at the task itself. Here you mark what was really given in this lesson but not entered. The version before stays visible.</source>
-        <translation>Tippfehler korrigierst du direkt an der Aufgabe. Hier markierst du, was in dieser Stunde wirklich aufgegeben, aber nicht eingetragen wurde. Die Fassung vorher bleibt sichtbar.</translation>
+        <translation>Tippfehler korrigieren Sie direkt an der Aufgabe. Hier markieren Sie, was in dieser Stunde wirklich aufgegeben, aber nicht eingetragen wurde. Die Fassung vorher bleibt sichtbar.</translation>
     </message>
     <message id="practice.correct.forgotten">
         <source>Really given, not entered</source>
@@ -5090,7 +5090,7 @@ Autor: %2</translation>
     </message>
     <message id="practice.lesson.already_closed">
         <source>This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.</source>
-        <translation>Diese Stunde ist schon abgeschlossen. Was du jetzt änderst, gilt ab der nächsten Stunde; fehlt etwas, korrigiere sie im Verlauf.</translation>
+        <translation>Diese Stunde ist schon abgeschlossen. Was Sie jetzt ändern, gilt ab der nächsten Stunde; fehlt etwas, korrigieren Sie sie im Verlauf.</translation>
     </message>
     <message id="archive.doc.private_notes">
         <source>Notes only for me</source>
@@ -5350,7 +5350,7 @@ Autor: %2</translation>
     </message>
     <message id="idea.prepare.hint_note">
         <source>A few notes for the lesson. In the lesson they are in the note field, and you turn them into the note of the lesson.</source>
-        <translation>Ein paar Notizen für die Stunde. In der Stunde stehen sie im Notizfeld, und du machst daraus die Notiz der Stunde.</translation>
+        <translation>Ein paar Notizen für die Stunde. In der Stunde stehen sie im Notizfeld, und Sie machen daraus die Notiz der Stunde.</translation>
     </message>
     <message id="idea.prepare.note">
         <source>Preparation</source>
@@ -5359,7 +5359,7 @@ Autor: %2</translation>
     </message>
     <message id="idea.lesson.hint_prepared">
         <source>The note is what you prepared. Change it to what the lesson was.</source>
-        <translation>Im Notizfeld steht deine Vorbereitung. Ändere sie zu dem, was in der Stunde war.</translation>
+        <translation>Im Notizfeld steht Ihre Vorbereitung. Ändern Sie sie zu dem, was in der Stunde war.</translation>
     </message>
     <message id="idea.prepared.for">
         <source>Prepared for %1</source>
@@ -5475,7 +5475,7 @@ Autor: %2</translation>
     </message>
     <message id="idea.pupil.hint">
         <source>This is what %1 would see. An answer tapped here arrives on your side.</source>
-        <translation>Das sähe %1. Eine Antwort, die du hier antippst, kommt bei dir an.</translation>
+        <translation>Das sähe %1. Eine Antwort, die Sie hier antippen, kommt bei Ihnen an.</translation>
     </message>
     <message id="idea.pupil.running">
         <source>In progress</source>
@@ -5560,7 +5560,7 @@ Autor: %2</translation>
     </message>
     <message id="idea.entry.edit.hint">
         <source>A changed text is changed at the task too. What you remove is undone there.</source>
-        <translation>Ein geänderter Text ändert sich auch bei der Aufgabe. Was du entfernst, wird dort rückgängig gemacht.</translation>
+        <translation>Ein geänderter Text ändert sich auch bei der Aufgabe. Was Sie entfernen, wird dort rückgängig gemacht.</translation>
     </message>
     <message id="idea.entry.undo.name">
         <source>Remove: %1 %2</source>

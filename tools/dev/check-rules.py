@@ -504,6 +504,94 @@ def check_write_paths():
             fail("Schreibwege", WRITE_PATHS_DOC, f"write path {name} has no row – say which guards hold for it")
 
 
+# ---------------------------------------------------------------- the gate (decision 19.12.2026)
+
+GATE = "gateAllows("
+# Functions that write notes or plans and need no gate, each with its reason. A new one without
+# the gate fails until it stands here – the question is asked when it is built, not in a review.
+GATE_NOT_NEEDED = {
+    "addNote": "a new note: nothing was loaded (a copy's source is asked with sourceNowPrivate)",
+    "postponePlan": "moves a plan to the next lesson; joins texts read now, nothing from a window",
+    "setNoteVisibility": "writes only the switch the window changed, never a text",
+    "keepNotePrivate": "only makes private (the safe direction)",
+}
+# QML calls of gated functions with the number of arguments they need (the last is the loaded
+# text): a call without it would fail only at run time, silently
+GATED_CALLS = {"updateNote": 5, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
+NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
+
+
+def function_bodies(text, cls="DataService"):
+    """(name, body) of every function of \a cls defined in \a text (comments already removed)."""
+    out = []
+    for m in re.finditer(r"\b" + cls + r"::(\w+)\(", text):
+        brace = text.find("{", m.end())
+        semi = text.find(";", m.end())
+        if brace < 0 or (0 <= semi < brace and ")" not in text[m.end():semi]):
+            continue
+        depth, i = 0, brace
+        while i < len(text):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            if depth == 0:
+                break
+            i += 1
+        out.append((m.group(1), text[brace:i + 1]))
+    return out
+
+
+def call_args(text, start):
+    """Top-level arguments of the call whose '(' is at \a start (strings and nesting respected)."""
+    depth, i, args, cur, quote = 0, start, [], "", None
+    while i < len(text):
+        c = text[i]
+        if quote:
+            cur += c
+            if c == "\\":
+                cur += text[i + 1] if i + 1 < len(text) else ""
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+            cur += c
+        elif c in "([{":
+            depth += 1
+            if depth > 1:
+                cur += c
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append(cur)
+                break
+            cur += c
+        elif c == "," and depth == 1:
+            args.append(cur)
+            cur = ""
+        else:
+            cur += c
+        i += 1
+    return [a for a in args if a.strip()] if len(args) > 1 or (args and args[0].strip()) else []
+
+
+def check_gate():
+    """Every function that writes a note or plan calls the gate or says why it needs none, and
+    every QML call of a gated function passes the loaded text (decision 19.12.2026)."""
+    for path in sorted((ROOT / "src/app").glob("DataService*.cpp")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        for name, body in function_bodies(text):
+            if NOTE_OR_PLAN_WRITE.search(body) and GATE not in body and name not in GATE_NOT_NEEDED:
+                fail("Türsteher", path.relative_to(ROOT).as_posix(),
+                     f"{name} writes a note or plan without the gate (gateAllows) – call it, or add it with a reason to GATE_NOT_NEEDED")
+    for path in sorted((ROOT / "qml").glob("**/*.qml")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        for m in re.finditer(r"\bData\.(" + "|".join(GATED_CALLS) + r")\s*\(", text):
+            n = len(call_args(text, m.end() - 1))
+            if n != GATED_CALLS[m.group(1)]:
+                line = text.count("\n", 0, m.start()) + 1
+                fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
+                     f"Data.{m.group(1)} with {n} arguments, needs {GATED_CALLS[m.group(1)]} (the last: the text as loaded)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", help="also warn when a data path changed since BASE without a test using it")
@@ -520,6 +608,7 @@ def main():
     check_open_points()
     check_reports()
     check_write_paths()
+    check_gate()
     if args.base:
         warn_core_without_tests(args.base, args.strict)
     for p in problems:

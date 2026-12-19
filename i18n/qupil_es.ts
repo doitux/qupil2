@@ -3093,12 +3093,12 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <translation>Editar nota</translation>
     </message>
     <message id="note.changed_elsewhere">
-        <source>This note was changed on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Esta nota se modificó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
+        <source>This note was changed or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Esta nota se modificó o se eliminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
     </message>
     <message id="plan.changed_elsewhere">
-        <source>This plan was changed or finished on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Esta planificación se modificó o terminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
+        <source>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Esta planificación se modificó, terminó o eliminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
     </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>

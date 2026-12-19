@@ -229,13 +229,15 @@ Sheet {
         return !editor.planMode && (privateText.length > 0 || editor.noteId !== "")
     }
     onAccepted: {
-        // Before anything is written: changed elsewhere meanwhile with a range "Nur für mich" (round 6)
-        if ((fromPlanId !== "" && Data.changedToPrivate((Data.get("plan", fromPlanId) || {}).content || "", fromPlanLoaded))
-            || (planMode && planId !== "" && Data.changedToPrivate((Data.get("plan", planId) || {}).content || "", planLoaded))) {
+        // Before anything is written, at the gate the saves pass as well (decision 19.12.2026): a
+        // plan or note deleted or marked "Nur für mich" elsewhere meanwhile – nothing is saved
+        const shared = editor.forAll && editor.groupSize > 1
+        if ((fromPlanId !== "" && !Data.gateAllows("plan", fromPlanId, shared, fromPlanLoaded))
+            || (planMode && planId !== "" && !Data.gateAllows("plan", planId, shared, planLoaded))) {
             Nav.toast(qsTrId("plan.changed_elsewhere"))
             return
         }
-        if (!planMode && noteId !== "" && Data.changedToPrivate((Data.get("note", noteId) || {}).content || "", noteLoaded)) {
+        if (!planMode && noteId !== "" && !Data.gateAllows("note", noteId, shared, noteLoaded)) {
             Nav.toast(qsTrId("note.changed_elsewhere"))
             return
         }

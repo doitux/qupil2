@@ -1113,10 +1113,11 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
                 discarded.insert(states.value(it.key()));
         const QVariantMap row = store->get(u"practice_task"_s, it.key());
         // Paused already, with the end day of a version not chosen: the chosen day (both versions
-        // paused until different days, or the row has the chosen state already, round 6)
+        // paused until different days, or the row has the chosen state already, round 6) – also
+        // an open pause of the chosen version ("" clears the other's end, review round 6)
         const QString chosenDay = chosenUntil.value(it.key());
         const QString nowDay = row.value(u"paused_until"_s).toString();
-        if (it.value() == Paused && isLive(row) && row.value(u"state"_s).toInt() == Paused && !chosenDay.isEmpty()
+        if (it.value() == Paused && isLive(row) && row.value(u"state"_s).toInt() == Paused
             && nowDay != chosenDay && otherUntil.value(it.key()).contains(nowDay)) {
             ok = ok && store->update(u"practice_task"_s, it.key(), { { u"paused_until"_s, chosenDay } });
             continue;

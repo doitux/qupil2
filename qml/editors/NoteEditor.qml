@@ -48,6 +48,10 @@ Sheet {
     property string copiedFrom
     //! The line above the text instead of the one for a copied note
     property string copiedText
+    //! "Neue Notiz aus dieser": the older note and its text as loaded – made private or deleted
+    //! meanwhile, the new note is kept private (Data.sourceNowPrivate, review round 6)
+    property string copiedSource
+    property string copiedLoaded
     //! A lesson plan instead of a note (planId: the plan changed, "" for a new one)
     property bool plan: false
     property string planId
@@ -141,6 +145,8 @@ Sheet {
         draft = false
         copiedFrom = ""
         copiedText = ""
+        copiedSource = ""
+        copiedLoaded = ""
         plan = false
         planId = ""
         fromPlanId = ""
@@ -239,6 +245,8 @@ Sheet {
         notLesson = false
         // A copy of a note "Nur für mich" is one too
         notePrivate = n.visibility === 1
+        copiedSource = sourceNote
+        copiedLoaded = n.content || ""
         copiedFrom = n.date || ""
         noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
@@ -342,13 +350,24 @@ Sheet {
         const shared = forAll && groupSize > 1
         let savedNote = noteId
         let savedPlan = planId
+        // A copy of a note made private or deleted meanwhile is kept private (S4, review round 6)
+        if (copiedSource !== "" && !plan && Data.sourceNowPrivate(copiedSource, copiedLoaded))
+            notePrivate = true
         if (noteText.length > 0 || !withTasks) {
-            if (plan)
-                savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan) || planId
-            else if (fromPlanId) {
+            if (plan) {
+                // Refused at the gate (deleted or marked "Nur für mich" elsewhere meanwhile): nothing
+                // else of the window is saved either (review round 6)
+                savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)
+                if (savedPlan === "") {
+                    Nav.toast(qsTrId("plan.changed_elsewhere"))
+                    return
+                }
+            } else if (fromPlanId) {
                 savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
-                if (savedNote === "")
+                if (savedNote === "") {
                     Nav.toast(qsTrId("note.from_plan.failed"))
+                    return
+                }
             }
             else if (noteId)
             {

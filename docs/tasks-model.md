@@ -173,6 +173,29 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   run of it (`NoteFormat::markedPrivate`); a plan made from a private note stays private. A
   note with several copies cannot be made private (test mode, until phase 6/7).
 
+## The privacy gate (decision 19.12.2026)
+
+Notes and plans follow "the last change wins" (Leitlinien §3) – with one exception at one place,
+`DataService::gateAllows(entity, id, forAll, loaded)`. Every save of a note or plan from a window
+passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planToNote`,
+`planToTasks`; the old task editor asks it before its first write). It refuses when:
+
+- the row, or with "für alle" one of its copies, is deleted – a silent "saved" would lose what was
+  typed (S1); on real data as well;
+- (test mode only) one of them got text "Nur für mich" since the window loaded `loaded`, i.e. its
+  text now differs from `loaded` and has a range (`changedToPrivate`) – the old text would make it
+  public (S4).
+
+Nothing else is refused: a change elsewhere without anything private is overwritten by the later
+save, and an old private window over a note made public elsewhere keeps it private (the safe
+direction). A text taken from another note (a copy, a plan from a note) is not written into that
+note; it is kept private when `sourceNowPrivate(noteId, loaded)` says the note is private now, got
+a range, or is gone. `tools/dev/check-rules.py` fails when a function writing a note or plan calls
+neither the gate nor stands in its list of the ones that need none (`GATE_NOT_NEEDED`: `addNote`,
+`postponePlan`, `setNoteVisibility`, `keepNotePrivate`), and when a QML call of a gated function
+lacks the loaded text. When a save is refused, the window says so and what was typed is dropped;
+keeping the window open with it is OP-54.
+
 ## Write paths and their guards (review round 4)
 
 Every function that writes tasks, points, lessons, closings, the card's setting or the privacy of
@@ -204,12 +227,12 @@ the screen's; where the model checks itself, the row says so.
 | `correctPracticeLesson` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – the newest lesson | yes: the membership's student | no – corrects the newest closing as it is now | yes: candidates leave out private parts | `correctionAndChoiceFromTheScreen`, `endedLessonIsReadOnly`, `noCorrectionWhileVersionsDisagree` |
 | `choosePracticeVersion` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – a closing that exists | yes: the membership's student, a closing of the conflict | n/a – a version is chosen as a whole | n/a – no text | `endedLessonRefusesTheLastWays`, `correctionAndChoiceFromTheScreen` |
 | `setNoteVisibility` | n/a – the note may change after the end (decision A) | n/a – a note | yes: a note of the lesson's student | n/a – a switch | yes: single lesson, a single copy | `onlyForMeNeedsASingleCopy`, `noteOnlyForMeChecksWhoseNoteItIs` |
-| `keepNotePrivate` | n/a – the note may change after the end (decision A) | n/a – a note | yes: the note named must be of the lesson's student; then every copy of it is marked (the other students' copies too – one private, one not would leak) | n/a – the whole note | yes: the switch, else each copy's own text as a range, in one batch | `privateNoteStaysPrivateWhereTheSwitchCannot`, `keepingPrivateKeepsEachCopysText` |
+| `keepNotePrivate` | n/a – the note may change after the end (decision A) | n/a – a note | yes: the note named must be of the lesson's student; then every copy of it is marked (the other students' copies too – one private, one not would leak) | n/a – the whole note; only makes private (the safe direction, no gate) | yes: one copy: the switch (or it has it); two or more: every copy's own text as a range, also when one has the switch already, in one batch | `privateNoteStaysPrivateWhereTheSwitchCannot`, `keepingPrivateKeepsEachCopysText`, `keepingPrivateMarksEveryCopyAlsoWhenOneIsPrivate` |
 | `lessonEnded` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `endedLessonIsReadOnly` |
 | `lessonNotYet` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `closingCountsOnlyWhoHadTheLesson` |
-| `planToTasks` | no – the old task path (schema 8, OP-38) | no – the old task path (OP-38) | no – takes a plan id; the screen passes only plans of the open lesson (`Data.plans(membership)`) | yes: test mode – refused when the plan changed since the sheet loaded it and has a range "Nur für mich" (`changedToPrivate`); real data as before; a deleted plan is refused | yes: a block with a private part goes into the private note | `privatePlanNeverBecomesATask`, `planToTasksRefusesAPlanChangedMeanwhile`, `realDataPlanChangedElsewhereStillBecomesTasks`, `privateBlockOfAPlanStaysPrivate` |
-| `updateNote` | n/a – the note may change after the end (decision A) | n/a – a note | no – takes a note id; the screen passes the note it opened | yes: test mode – refused when the note changed elsewhere since the window loaded it and now has a range "Nur für mich" (`changedToPrivate`); real data as before | yes: an old text never undoes a range | `oldTextDoesNotUndoAPrivateRange` |
-| `planToNote` | n/a – a plan, not the card | n/a – the plan's day | no – takes a plan id; the screen passes only plans of the open lesson | yes: test mode – refused when the plan changed since the sheet loaded it (passed on to the note editor) and has a range "Nur für mich"; real data as before | yes: its private ranges go into the note as they are | `planToNoteRefusesAPlanMadePrivateMeanwhile` |
+| `planToTasks` | no – the old task path (schema 8, OP-38) | no – the old task path (OP-38) | no – takes a plan id; the screen passes only plans of the open lesson (`Data.plans(membership)`) | yes: the gate (`gateAllows`) – refused when the plan or a copy is deleted, or (test mode) got a range "Nur für mich" since the sheet loaded it; otherwise the last change wins | yes: a block with a private part goes into the private note | `privatePlanNeverBecomesATask`, `planToTasksRefusesAPlanChangedMeanwhile`, `realDataPlanChangedElsewhereStillBecomesTasks`, `privateBlockOfAPlanStaysPrivate` |
+| `updateNote` | n/a – the note may change after the end (decision A) | n/a – a note | no – takes a note id; the screen passes the note it opened | yes: the gate (`gateAllows`) – refused when the note or (für alle) a copy is deleted, or (test mode) got a range "Nur für mich" since the window loaded it; otherwise the last change wins (also an old private window over a note made public elsewhere: the safe direction) | yes: an old text never undoes a range, in no copy | `oldTextDoesNotUndoAPrivateRange`, `gateRefusesARowDeletedMeanwhile`, `gateLooksAtEveryCopy` |
+| `planToNote` | n/a – a plan, not the card | n/a – the plan's day | no – takes a plan id; the screen passes only plans of the open lesson | yes: the gate (`gateAllows`) – refused when the plan or a copy is deleted, or (test mode) got a range "Nur für mich" since the sheet loaded it (passed on to the note editor); no note is made then | yes: its private ranges go into the note as they are | `planToNoteRefusesAPlanMadePrivateMeanwhile`, `gateRefusesARowDeletedMeanwhile` |
 | `Practice::ensureCard` | no – reading a card makes it; writes nothing else | n/a – no day | yes: the membership's card | n/a – computed id | n/a – no text | `cardsAreTheSameOnEveryDevice` |
 | `Practice::linkLessons` | no – not wired to the screen yet (phase 7) | n/a – no day | yes: own student's lessons only | n/a – joins cards | n/a – no text | `linkedLessonsShareOneCard` |
 | `Practice::moveStudent` | no – not wired to the screen yet (phase 7) | n/a – no day | yes: own student's lessons only | n/a – joins cards | n/a – no text | `changeOfLessonTakesTheCard` |
@@ -233,7 +256,7 @@ the screen's; where the model checks itself, the row says so.
 | `Practice::cancelLesson` | no – not called by the screen | n/a – cancels | no – not called by the screen | n/a – cancels | n/a – no text | `movedAndCancelledLessons` |
 | `Practice::closeLesson` | yes: students on the lesson's day (`studentsOf`) | yes: `studentsOf` counts `start_date` | yes: the card's students | n/a – closes as it is | yes: private parts only in the internal state | `closingAgainMakesNothing`, `closingCountsOnlyWhoHadTheLesson` |
 | `Practice::correct` | yes: `stillHasLesson` | n/a – the newest lesson | no – through `correctPracticeLesson` | n/a – as it is now | yes: a withdrawn private part goes | `correctionKeepsTheOriginal`, `endedLessonIsReadOnly` |
-| `Practice::choose` | yes: `stillHasLesson` | n/a – a closing that exists | yes: a closing of the student's conflict | n/a – a version as a whole (its states and pause ends, also where both paused; a pause set after the closings stays) | n/a – no text | `choosingAVersionSettlesTheStatesItDecides`, `choosingAPausedVersionKeepsItsEnd`, `choosingAVersionTakesItsPauseEndAlone`, `choosingAVersionKeepsAPauseSetAfterwards`, `endedLessonRefusesTheLastWays` |
+| `Practice::choose` | yes: `stillHasLesson` | n/a – a closing that exists | yes: a closing of the student's conflict | n/a – a version as a whole (its states and pause ends, also where both paused, also an open pause of the chosen version; a pause set after the closings stays) | n/a – no text | `choosingAVersionSettlesTheStatesItDecides`, `choosingAPausedVersionKeepsItsEnd`, `choosingAVersionTakesItsPauseEndAlone`, `choosingAVersionKeepsAPauseSetAfterwards`, `choosingAnOpenPauseClearsTheOtherEnd`, `endedLessonRefusesTheLastWays` |
 | `Practice::recordFeedback` | no – not called in this code yet (model and tests; the student's answers come with phase 4) | n/a – a round | yes: only the task's round and student | n/a – an answer | n/a – the student's own | `feedbackOnlyForTheTasksRoundAndStudent` |
 
 ## Still open

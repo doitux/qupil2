@@ -447,6 +447,41 @@ def _(root):
     make_repo(root, report=lambda c: good_report(c).replace("2 Befunde, beide repariert", "Alles angesehen, alles gut"))
 
 
+# ---------------------------------------------------------------- the gate (19.12.2026)
+
+GATED_CPP = ("bool DataService::updateNote(const QString &id, const QString &loaded)\n{\n"
+             "    if (!gateAllows(u\"note\"_s, id, false, loaded))\n        return false;\n"
+             "    return m_store->update(u\"note\"_s, id, {});\n}\n\n"
+             "QString DataService::addNote(const QString &m)\n{\n    return m_store->create(u\"note\"_s, {});\n}\n")
+UNGATED = ("bool DataService::renameNote(const QString &id)\n{\n"
+           "    // gateAllows( only in a comment counts for nothing\n"
+           "    return m_store->update(u\"note\"_s, id, {});\n}\n")
+
+
+def gate_repo(root, cpp, qml=""):
+    make_repo(root)
+    (root / "src/app/DataService.cpp").write_text(cpp, encoding="utf-8")
+    if qml:
+        (root / "qml").mkdir()
+        (root / "qml/Editor.qml").write_text(qml, encoding="utf-8")
+    return {"extra": ["check_gate"]}
+
+
+@case("a note write without the gate fails", "renameNote writes a note or plan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + UNGATED)
+
+
+@case("gated writes and the listed exceptions pass", "")
+def _(root):
+    return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, text, all, loaded) }\n')
+
+
+@case("a QML call without the loaded text fails", "Data.updateNote with 4 arguments, needs 5")
+def _(root):
+    return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, f(a, "x, y"), all) }\n')
+
+
 def main():
     failed = 0
     for name, expect, build in CASES:

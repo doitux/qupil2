@@ -557,7 +557,8 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
 
 bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded)
 {
-    Q_UNUSED(loaded);
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
+        return false;
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
     m_store->beginBatch();
@@ -591,10 +592,8 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
                               const QString &privateNote, const QString &loaded)
 {
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
-    if (plan.isEmpty() || plan.value(u"deleted"_s).toInt() != 0)
-        return false;
-    // The plan got a range "Nur für mich" since the sheet loaded it: the old text must not become
-    // tasks (S4, review round 5); real data (no ranges) as before (round 6)
+    // Deleted, or a range "Nur für mich" since the sheet loaded it: the old text must not become
+    // tasks – the gate (S1/S4, review rounds 5, 6); real data: only a deleted plan
     if (!gateAllows(u"plan"_s, planId, forAll, loaded))
         return false;
     const QString membership = plan.value(u"membership_id"_s).toString();

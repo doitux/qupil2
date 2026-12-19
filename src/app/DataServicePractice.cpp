@@ -336,33 +336,61 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
     if (student.isEmpty()
         || m_store->get(u"membership"_s, note.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString() != student)
         return false;
-    if (note.value(u"visibility"_s).toInt() == 1 || setNoteVisibility(membershipId, id, true))
+    // One copy: the switch (or it has it already). Two or more: every copy as a range, also when
+    // one has the switch already – the others would stay public (S4, review round 6)
+    const QStringList copies = groupCopies(u"note"_s, id);
+    if (copies.size() == 1 && (note.value(u"visibility"_s).toInt() == 1 || setNoteVisibility(membershipId, id, true)))
         return true;
     if (!NoteFormat::privateRanges())
         return false;   // real notes know neither (schema 8)
     // Each copy keeps its own text (copies edited one by one may differ, S1, review round 5)
     m_store->beginBatch();
     bool ok = true;
-    for (const QString &copy : groupCopies(u"note"_s, id)) {
+    for (const QString &copy : copies) {
         const QString own = m_store->get(u"note"_s, copy).value(u"content"_s).toString();
         ok = ok && m_store->update(u"note"_s, copy, { { u"content"_s, NoteFormat::markedPrivate(NoteFormat::normalized(own)) } });
     }
     return m_store->endBatch(ok) && ok;
 }
 
+// ------------------------------------------------------------------ the gate (decision 19.12.2026)
+//
+// The last change wins (Leitlinien §3) – with one exception, here and nowhere else: every save of
+// a note or plan from a window passes this gate. It refuses when a row it writes is gone (S1: a
+// silent "saved" would lose what was typed), or when one of them got text "Nur für mich" since the
+// window loaded it (S4: the old text would make it public). Every copy counts ("für alle"
+// writes them all). tools/dev/check-rules.py fails when a writing function of notes or plans
+// neither calls it nor stands in its list of the ones that need none.
+
 bool DataService::gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const
 {
-    Q_UNUSED(forAll);
-    // The note got a range "Nur für mich" elsewhere since the window loaded it: the old text would
-    // make it public again (S4, round 6) – refused, the window opens again
-    return !changedToPrivate(m_store->get(entity, id).value(u"content"_s).toString(), loaded);
+    if (entity != u"note"_s && entity != u"plan"_s)
+        return false;
+    QStringList rows { id };
+    if (forAll)
+        for (const QString &copy : groupCopies(entity, id))
+            if (!rows.contains(copy))
+                rows << copy;
+    for (const QString &row : rows) {
+        const QVariantMap now = m_store->get(entity, row);
+        if (now.isEmpty() || now.value(u"deleted"_s).toInt() != 0)
+            return false;
+        if (changedToPrivate(now.value(u"content"_s).toString(), loaded))
+            return false;
+    }
+    return true;
 }
 
 bool DataService::sourceNowPrivate(const QString &noteId, const QString &loaded) const
 {
-    Q_UNUSED(noteId);
-    Q_UNUSED(loaded);
-    return false;
+    // Real data know no privacy (schema 8): never
+    if (!NoteFormat::privateRanges())
+        return false;
+    // Gone: it may have been made private before it was deleted (review round 5)
+    const QVariantMap note = m_store->get(u"note"_s, noteId);
+    if (note.isEmpty() || note.value(u"deleted"_s).toInt() != 0)
+        return true;
+    return note.value(u"visibility"_s).toInt() == 1 || changedToPrivate(note.value(u"content"_s).toString(), loaded);
 }
 
 bool DataService::changedToPrivate(const QString &current, const QString &loaded) const
