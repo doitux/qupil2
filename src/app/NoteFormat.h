@@ -46,6 +46,25 @@ QString toHtml(const QString &note, const QString &markColor);
 //! The text without any mark-up
 QString toPlainText(const QString &note);
 
+/*!
+    The text that may leave the device (the homework message): without the ranges marked
+    "Nur für mich" (%%…%%, D-35), spaces left by them tidied. Phase 3, test mode.
+*/
+QString publicText(const QString &note);
+//! The note without its ranges "Nur für mich", formats kept (the student's PDF, D-34)
+QString withoutPrivate(const QString &note);
+/*!
+    Whether %%…%% means "Nur für mich". Off by default: real notes (schema 8) are read as they
+    always were. The app switches it on for the test-mode database only, until the release
+    (decision A, 18.12.2026; phase 6 must first escape an old "%%" in real notes).
+*/
+void setPrivateRanges(bool on);
+bool privateRanges();
+//! \a note with every line marked "Nur für mich" (a range ends with its line)
+QString markedPrivate(const QString &note);
+//! The note has a range marked "Nur für mich"
+bool hasPrivate(const QString &note);
+
 //! A block of a note or plan: its heading and the lines below it (none for a plain point)
 struct Block
 {

@@ -78,6 +78,9 @@ public:
     Q_INVOKABLE bool updateStudent(const QString &id, const QVariantMap &fields);
     //! Removes the student with lessons history, notes, pieces and activities
     Q_INVOKABLE bool deleteStudent(const QString &id);
+    //! The student has tasks, lessons or answers of schema 9: not deleted until the archive holds
+    //! them (phase 5, S1)
+    Q_INVOKABLE bool hasPracticeData(const QString &studentId) const;
 
     // ------------------------------------------------------------ single lessons kept together
     /*!
@@ -99,7 +102,34 @@ public:
     // ------------------------------------------------------------ notes and pieces
     Q_INVOKABLE QVariantList notes(const QString &membershipId) const;
     Q_INVOKABLE QString addNote(const QString &membershipId, const QString &date, const QString &content, bool forAll);
-    Q_INVOKABLE bool updateNote(const QString &id, const QString &date, const QString &content, bool forAll);
+    //! Changes a note from a window that loaded \a loaded (its stored text then); goes through the
+    //! gate (gateAllows): refused when the note is gone or got text "Nur für mich" meanwhile
+    Q_INVOKABLE bool updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
+                                const QString &loaded);
+    /*!
+        A whole note "Nur für mich" (D-35; test mode, schema 9: the field exists only there).
+        Only a note of the lesson's student, and not in group lessons yet (phase 7).
+    */
+    Q_INVOKABLE bool setNoteVisibility(const QString &membershipId, const QString &id, bool onlyForMe);
+    //! A note made from one "Nur für mich" (a copy, a plan) stays private: the whole-note switch
+    //! where it is allowed, else as a range; false if neither can keep it private (review round 4)
+    Q_INVOKABLE bool keepNotePrivate(const QString &membershipId, const QString &id);
+    /*!
+        The gate (decision 19.12.2026): every save of a note or plan from a window passes here.
+        The last change wins (Leitlinien §3), except: the row \a id (with \a forAll also its
+        copies) is gone, or one of them got text "Nur für mich" since the window loaded
+        \a loaded (S1, S4). Real data know no ranges: there only the first part counts.
+    */
+    Q_INVOKABLE bool gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
+    //! Why the gate refuses: "" (it does not), "gone" (the row is deleted), "private" (the row got
+    //! text "Nur für mich" since \a loaded), "copy" (another copy has such text the window does not
+    //! show – its text would be lost, S1); for the window's message
+    Q_INVOKABLE QString gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
+    //! A text taken from note \a noteId (a copy, a plan from it) is kept private: the note is
+    //! private now, got a range since \a loaded, or is gone (test mode only; real data: false)
+    Q_INVOKABLE bool sourceNowPrivate(const QString &noteId, const QString &loaded) const;
+    //! \a current differs from \a loaded and has a range "Nur für mich" (test mode only)
+    Q_INVOKABLE bool changedToPrivate(const QString &current, const QString &loaded) const;
     Q_INVOKABLE bool deleteNote(const QString &id, bool forAll);
 
     // ------------------------------------------------------------ lesson plans
@@ -120,9 +150,12 @@ public:
         before today, and not today once today's lesson has begun.
     */
     Q_INVOKABLE QString nextLessonDate(const QString &membershipId, const QString &after = {}) const;
-    //! New plan (empty id; added to one that exists for that date) or changed one; returns its id
+    //! An ended lesson: its last lesson day before the end ("Stunde nachtragen"); "" if none
+    Q_INVOKABLE QString lastLessonBeforeEnd(const QString &membershipId) const;
+    //! New plan (empty id; added to one that exists for that date) or changed one; returns its id.
+    //! A changed one goes through the gate with \a loaded (its stored text when the window loaded it)
     Q_INVOKABLE QString savePlan(const QString &membershipId, const QString &id, const QString &date,
-                                 const QString &content, bool forAll);
+                                 const QString &content, bool forAll, const QString &loaded);
     Q_INVOKABLE bool deletePlan(const QString &id, bool forAll);
     //! Moves a plan to the next lesson (added to a plan there); returns the new date, empty on error
     Q_INVOKABLE QString postponePlan(const QString &id, bool forAll);
@@ -131,7 +164,9 @@ public:
         students if \a forAll), \a rest (what was not covered) stays a plan for the next
         lesson; nothing left: the plan is gone. Returns the note's id, empty on error.
     */
-    Q_INVOKABLE QString planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll);
+    //! \a loaded: the plan's content as the sheet loaded it (a plan made private meanwhile is refused)
+    Q_INVOKABLE QString planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
+                                   const QString &loaded);
 
     //! stateFilter -1 = all
     Q_INVOKABLE QVariantList pieces(const QString &membershipId, int stateFilter = -1) const;
@@ -239,15 +274,18 @@ public:
         the plan's lesson (a block: its heading the title, its lines the hints; a plain point:
         a task of its own), the rest stays planned for the next lesson.
     */
+    //! \a loaded: the plan's content as the sheet loaded it; a plan changed meanwhile is refused
+    //! (it may have been marked private elsewhere, review round 5)
     Q_INVOKABLE bool planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
-                                 const QString &privateNote = QString());
+                                 const QString &privateNote, const QString &loaded);
     //! Blocks of a plan or note as tasks for the editor: [{ title, hints }] (a block: its
     //! heading and lines; plain points: one task each)
     Q_INVOKABLE QVariantList blocksAsTasks(const QString &content) const;
     //! Tasks back into plan blocks (heading bold, hints as lines, an empty line between)
     Q_INVOKABLE QString tasksAsBlocks(const QVariantList &tasks) const;
     //! What is left of a plan after the lesson: planned for the next lesson (empty: the plan goes)
-    Q_INVOKABLE bool finishPlan(const QString &planId, const QString &rest, bool forAll);
+    //! (through the gate with \a loaded, the plan as the window loaded it)
+    Q_INVOKABLE bool finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded);
     //! Adds \a text to the note of that lesson (a new note if there is none)
     Q_INVOKABLE bool appendToNote(const QString &membershipId, const QString &date, const QString &text, bool forAll);
     //! The student's questions from the practice book, newest first: id, text, at (ms),
@@ -330,19 +368,90 @@ public:
     Q_INVOKABLE QVariantList practiceTasks(const QString &membershipId) const;
     //! Creates (id empty) or updates a task and its points; returns the task id or empty
     Q_INVOKABLE QString savePracticeTask(const QString &studentId, const QString &membershipId,
-                                         const QString &id, const QString &title, const QVariantList &points);
+                                         const QString &id, const QString &title, const QVariantList &points,
+                                         const QVariantMap &base = QVariantMap());
     //! Moves one practice task one step up/down on its lesson card (order = priority)
     Q_INVOKABLE bool movePracticeTask(const QString &membershipId, const QString &id, int delta);
     //! Removes one practice task with its points (tombstones)
-    Q_INVOKABLE bool deletePracticeTask(const QString &id);
+    Q_INVOKABLE bool deletePracticeTask(const QString &membershipId, const QString &id);
     //! Finishes the lesson of a card on \a date: documents the current task/point state as an
     //! immutable history entry. Returns the entry id; repeating the same card and day returns
     //! the existing id without creating a second entry.
     Q_INVOKABLE QString completePracticeLesson(const QString &studentId, const QString &membershipId,
-                                               const QString &date);
+                                               const QString &date, const QString &entryId = QString());
+    //! \a text with every part marked "Nur für mich" where ranges are on (test mode); unchanged
+    //! on real notes
+    Q_INVOKABLE QString markedPrivate(const QString &text) const;
+    //! \a text has a range "Nur für mich" (test mode; real notes have none)
+    Q_INVOKABLE bool hasPrivate(const QString &text) const;
     //! Finished lessons of a lesson card, newest first:
     //! id, student_id, membership_id, date, completed_at, tasks [{ id, title, position, points }]
     Q_INVOKABLE QVariantList practiceLessons(const QString &membershipId) const;
+
+    // ------------------------------------------------------------ teacher screen, phase 3 (test mode)
+    /*!
+        What the task card of a lesson needs besides the tasks: { available, enabled ("Aufgaben
+        verwenden"), managed (task management active: card on or the student coupled), coupled,
+        since (the day of the lesson that began the running round), conflict (two devices closed
+        differently), pauseOver (ids of paused tasks whose "until about" has come), unclosed (the
+        day of a lesson saved in the window but not closed, today or before) }.
+    */
+    Q_INVOKABLE QVariantMap practiceCardInfo(const QString &membershipId) const;
+    //! "Aufgaben verwenden" of the lesson's card (D-36)
+    Q_INVOKABLE bool setPracticeTasksEnabled(const QString &membershipId, bool on);
+    /*!
+        The history of the lesson's card for its student, newest first (Practice::history),
+        each entry with its date, the lesson's note ({ id, content, private }) and
+        "correctable" (only the newest lesson can be corrected, decision 17.12.2026).
+    */
+    Q_INVOKABLE QVariantList practiceHistory(const QString &membershipId) const;
+    /*!
+        A deliberate state change from the task card: \a state "run", "pause" (with an "until
+        about" day or empty), "done" or "plan". Only a task of the lesson's card.
+    */
+    Q_INVOKABLE bool setPracticeTaskState(const QString &membershipId, const QString &taskId, const QString &state,
+                                          const QString &until = {});
+    /*!
+        The lesson of a card on a day as "+ Stunde" and "Vorbereiten" see it: { entry_id, state
+        (0 prepared, 1 held, 2 cancelled; -1 none yet), closed (closed for the student), due (ids
+        of tasks planned for it), note_id, plan_id }.
+    */
+    Q_INVOKABLE QVariantMap practiceLesson(const QString &membershipId, const QString &date,
+                                           const QString &entryId = QString()) const;
+    /*!
+        Saves the window "+ Stunde" (decision 17.12.2026: "Speichern" only saves, "Stunde
+        abschließen" publishes). \a draft: { tasks: [{ id (empty or "new:…" for a new task),
+        title, ticked (finished), state ("run" or "pause"), until, points: [{ id (empty for a
+        new point), text, done, priv }] }] }. The changes are applied in one batch; \a noteId
+        (the lesson's note, may be empty) is linked to the lesson. With \a close the lesson is
+        closed (Practice::closeLesson). \a entryId: the lesson the window was opened for (two
+        lessons on one day stay two, I-15); empty: the lesson of that day, or a new one. A
+        lesson after the end of the student's membership gets nothing. Returns the lesson's
+        entry id, empty on failure.
+    */
+    Q_INVOKABLE QString savePracticeLesson(const QString &studentId, const QString &membershipId, const QString &date,
+                                           const QVariantMap &draft, const QString &noteId, bool close,
+                                           const QString &entryId = {});
+    //! "Vorbereiten": the tasks planned for the lesson on \a date and the plan linked to it
+    Q_INVOKABLE bool savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
+                                             const QString &planId, const QString &entryId = QString());
+    //! A correction of the newest lesson (A1): only \a additions marked as really given come in
+    Q_INVOKABLE QString correctPracticeLesson(const QString &studentId, const QString &membershipId,
+                                              const QStringList &additions);
+    /*!
+        What a correction can add (A1): public tasks and points of the card that the newest
+        lesson did not give, each { id, kind ("task" or "point"), title (of the task), text,
+        task_id, new_task (the task itself was not given: a point needs its task) }.
+        The teacher marks which were really given in that lesson.
+    */
+    Q_INVOKABLE QVariantList practiceCorrectionCandidates(const QString &membershipId) const;
+    /*!
+        Two devices closed differently: the versions to choose from, newest first, each
+        { id, closed_at, date, lines } (lines as in the history); empty without a conflict.
+    */
+    Q_INVOKABLE QVariantList practiceConflict(const QString &membershipId) const;
+    Q_INVOKABLE QString choosePracticeVersion(const QString &studentId, const QString &membershipId,
+                                              const QString &closingId);
 
     // ------------------------------------------------------------ generic
     Q_INVOKABLE QVariantMap get(const QString &entity, const QString &id) const;
@@ -363,6 +472,9 @@ public:
     //! A note as a message for the student ("Homework of Tue, 17.11.2026" and the text,
     //! lines and empty lines kept, without mark-up): shared through the system's menu
     Q_INVOKABLE QString homeworkText(const QString &note, const QString &date) const;
+    //! The homework of note \a noteId as it is now: "" once it is "Nur für mich" or deleted
+    //! (sharing from a menu opened before, review round 5)
+    Q_INVOKABLE QString shareableHomework(const QString &noteId) const;
     //! "Wed, 07.10.2026" style date in the UI language
     Q_INVOKABLE QString formatDate(const QString &iso, bool withWeekday = false) const;
     //! Today (ISO) and now, as shown: a fixed Tuesday in the screenshots, see Clock
@@ -387,6 +499,17 @@ private:
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
     QString performers(const QString &groupKey) const;
     bool endMembership(const QString &membershipId, const QString &lessonName);
+    //! The lesson of \a card on \a date for a window without a lesson id: the open one first
+    QString lessonOfDay(const QString &card, const QString &date) const;
+    //! \a entryId is a lesson (not cancelled) of \a card on \a date
+    bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
+    //! The student no longer has the lesson on \a date (end_date: the first day without)
+    static bool lessonEnded(const QVariantMap &membership, const QString &date);
+    //! The student does not have the lesson yet on \a date (start_date: the first day with)
+    static bool lessonNotYet(const QVariantMap &membership, const QString &date);
+    //! The card and student of \a membershipId, and whether its card may change (not ended)
+    bool practiceWritable(const QString &membershipId, QString *card, QString *student) const;
+
     //! The one of together(\a membershipId) whose lesson is on the weekday of \a date (else \a membershipId)
     QString membershipOn(const QString &membershipId, const QString &date) const;
     QString nextDateOf(const QString &membershipId, const QString &after) const;

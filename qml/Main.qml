@@ -524,10 +524,10 @@ ApplicationWindow {
     Component {
         id: planFinish
         PlanFinish {
-            onEditRequested: (membership, plan, content, rest, restCount) =>
-                             window.sheet("note").fromPlan(membership, plan, content, rest, restCount)
-            onEditTasksRequested: (membership, plan, covered, privateText, rest) =>
-                                  window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest)
+            onEditRequested: (membership, plan, content, rest, restCount, loaded) =>
+                             window.sheet("note").fromPlan(membership, plan, content, rest, restCount, loaded)
+            onEditTasksRequested: (membership, plan, covered, privateText, rest, loaded) =>
+                                  window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest, loaded)
         }
     }
     Component { id: pieceEditor; PieceEditor {} }
@@ -577,6 +577,7 @@ ApplicationWindow {
         function onNewStudent() { window.sheet("student").start() }
         function onEditLesson(id, weekday) { window.sheet("lesson").edit(id, weekday) }
         function onEditNote(membership, note) { window.sheet("note").edit(membership, note) }
+        function onEditLessonOn(membership, day, entry) { window.sheet("note").editLesson(membership, day, entry) }
         function onNewNoteFrom(membership, note) { window.sheet("note").copy(membership, note) }
         // A student coupled with the practice book plans in tasks (the same editor)
         function onEditPlan(membership, plan) {
@@ -857,6 +858,11 @@ ApplicationWindow {
             }
         }
         TapHandler { onTapped: window.currentPage = 3 }
+    }
+    Binding {
+        target: Nav
+        property: "testInset"
+        value: testLabel.visible ? testLabel.height + 8 : 0
     }
     Binding {
         target: Nav

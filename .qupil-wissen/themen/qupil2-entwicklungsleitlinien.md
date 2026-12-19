@@ -152,6 +152,16 @@ Ein Auftrag ist abgeschlossen, wenn:
 - verbleibende nichtkritische Punkte eingeordnet und dokumentiert sind.
 
 Zusätzliche theoretische Risiken verlängern den Auftrag nicht automatisch.
+
+**Ausstiegsregel Y (Nutzerentscheidung 19.12.2026):** Freigabeblocker ist, was bei
+normaler Nutzung passieren kann, auch bei mehreren Geräten nacheinander. Ein Fall,
+der nur eintritt, wenn zwei Geräte oder Fenster denselben Eintrag gleichzeitig offen
+haben und dazwischen speichern, ist „Später“: Er kommt als „bekannte Grenze“ mit
+Nummer auf die Liste der offenen Punkte und wird dort mit Test behoben. Ausnahme:
+Gelangt dabei Privates zum Schüler (S4) oder gehen gespeicherte Notizen verloren
+(S1), bleibt es ein Freigabeblocker. Zum Speichern von Notizen und Planungen gilt
+§3 („neuerer Wert gewinnt“) mit genau einer zentralen Prüfung für Privates und
+Gelöschtes (Entscheidung 19.12.2026, `docs/tasks-model.md`, „The privacy gate“).
 Benötigt ein Lösungsansatz mehrfach zusätzliche Sicherheitsmechanismen, ist vor
 weiterer Nachhärtung die Notwendigkeit des Ansatzes zu überprüfen.
 
@@ -234,8 +244,11 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
 4. **Regelprüfung bleibt grün.** `tools/dev/check-rules.py` (CTest `rules`,
    CI-Job „Project rules“) prüft in Sekunden: Textfelder der Lehrer-App haben
    TextTouch; `Schema::Version` bleibt 8 und `SyncFormat::Version` bleibt 2,
-   bis sie ausdrücklich freigegeben werden. Ändert sich `src/core` ohne Test,
-   gibt es eine Warnung. Eine Regel ändert sich nur zusammen mit diesem
+   bis sie ausdrücklich freigegeben werden; offene Punkte stehen mit Stand und
+   Nachweis im Bericht ihrer Phase, Prüfberichte haben Auftrag „ganzer Code“ und
+   einen Abgleich mit Belegen (§4.7). Ändert sich ein Datenweg (`src/core`,
+   Datenklassen in `src/app`) ohne einen Test, der diese Klasse benutzt, gibt es
+   eine Warnung (Aufruf mit `--base`). Eine Regel ändert sich nur zusammen mit diesem
    Abschnitt. Eine automatische Prüfung aller Symbole auf eine Tippfunktion ist
    am 25.11.2026 abgelehnt und gehört nicht hinein.
 5. **Prüfschleife vor „fertig“.** `tools/dev/check-all.sh` (Regeln, Bau, alle
@@ -292,6 +305,100 @@ Daten. Inhalt:
 4. Nachweise: Tests mit Gegenprobe, CI-Läufe, was **nicht** geprüft wurde,
 5. eigene Befunde mit Kategorie (Freigabeblocker / Später / Bewusst akzeptiert),
 6. konkrete Prüffragen an den Reviewer.
+
+**Auftrag an den Reviewer: immer der ganze neue Code, in der Tiefe
+(Nutzerauftrag 18.12.2026, ausdrücklich bekräftigt).** Jeder Prüfauftrag – im
+Bericht und in dem Text, den der Nutzer dem Reviewer gibt – umfasst immer den
+gesamten neuen und geänderten Code der Prüfung (vollständiger Diff gegen
+`main`), nie nur einzelne Stellen. Verdachtsmomente des Agenten werden
+zusätzlich genannt. Vorlage: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md`. Die Prüffragen
+sind zusätzliche Hinweise, wo der ausführende Agent selbst etwas vermutet; sie
+begrenzen den Umfang nicht. Wert hat das Review gerade dort, wo der Agent
+nichts vermutet hat. Der Bericht nennt dazu den Umfang (Commits, Dateien) und
+bittet den Reviewer, am Ende anzugeben, was er tatsächlich gelesen hat und was
+nicht.
+
+**Offene Punkte gehen nicht verloren (Nutzerauftrag 18.12.2026).** Jeder als
+„später“ eingestufte Punkt kommt mit Nummer, Herkunft und Zielphase in
+`.qupil-wissen/themen/qupil2-offene-punkte.md`. Vor dem Start einer Phase liest
+der Agent alle Punkte dieser Phase und nimmt sie in seine Aufgabenliste auf; der
+Prüfbericht der Phase nennt jeden mit Nummer und Stand. Verschieben entscheidet
+der Nutzer.
+
+**Abgleich mit den Leitlinien (Nutzerauftrag 18.12.2026).** Jeder Prüfbericht
+hat einen Abschnitt „## Abgleich mit den Leitlinien“: jede Regel aus §4.6 und
+§4.7, wie sie erfüllt wurde, mit Commit oder Test, und wo nicht. So kann der
+Reviewer nachprüfen, statt zu glauben.
+
+**Zusagen nur mit Absicherung (Nutzerauftrag 18.12.2026).** Sagt der Agent zu,
+etwas künftig zu tun, nennt er, was das sicherstellt (Regelprüfung, Test, Liste,
+Leitlinie). Gibt es keine Absicherung, sagt er das.
+
+**Was die Regelprüfung daran prüft (verschärft nach Review-Runde 2, 18.12.2026):**
+Sie prüft Form und Belege, nicht die fachliche Richtigkeit – die bleibt Sache
+des Reviewers.
+- Jede Zeile der Liste offener Punkte folgt dem Format; eine Zeile, die wie ein
+  Punkt aussieht, aber abweicht, ist ein Fehler.
+- Der neueste Bericht einer Phase hat einen Abschnitt „## Offene Punkte“ mit
+  einer Zeile je Punkt dieser Phase: `- OP-NN | Stand: erledigt | Nachweis: …`
+  oder `- OP-NN | Stand: verschoben | Grund: … (Entscheidung des Nutzers am …)`.
+  „offen“ gibt es im Bericht nicht. Der Stand muss mit der Liste übereinstimmen.
+- Ein erledigter Punkt braucht einen Bericht seiner Phase.
+- Der Abschnitt „## Abgleich mit den Leitlinien“ ist eine Tabelle mit einer
+  Zeile je Schlüssel aus der Liste unten; jede Zeile hat einen Nachweis oder
+  „nicht anwendbar: Grund“.
+- Im Nachweis genannte Testnamen (in `Backticks`) müssen in `tests/` oder in den
+  Oberflächentests stehen; genannte Commits müssen es im Repository geben.
+- Berichte ab 18.12.2026 heißen `JJJJ-MM-TT-phase-N-thema.md`, oder sie sagen
+  in einer Zeile `Phase: keine`.
+- Die Bitte um den ganzen neuen Code steht als eigener Satz im Bericht, nicht
+  in einem Zitat oder Codeblock.
+- Ergänzt nach Review-Runde 4 (18.12.2026): Der Beleg einer Abgleich-Zeile steht
+  in der Nachweis-Spalte selbst; was in HTML-Kommentaren steht, zählt nicht;
+  Textfelder brauchen ein echtes `TextTouch`-Element (kein Kommentar), die
+  Versionsgrenzen zählen nur die eine Definition außerhalb von Kommentaren; ein
+  Klassenname in einem Text (String) ist kein Testaufruf; mit `--strict` ist ein
+  fehlgeschlagener Vergleich mit der Basis ein Fehler.
+- **Schreibwege der Aufgaben (Review-Runde 4, 18.12.2026):** Jede schreibende
+  Funktion in `src/app/DataServicePractice.cpp` und jede öffentliche schreibende
+  Funktion von `Practice` steht in der Tabelle „Write paths and their guards“ in
+  `docs/tasks-model.md`, mit einer Angabe zu jeder Schutzprüfung (beendeter
+  Unterricht, Beginn, fremde Daten, geladene Werte, „Nur für mich“: `yes …`,
+  `no – Grund` oder `n/a – Grund`) und einem Test. Ein neuer Schreibweg ohne
+  Zeile lässt die Regelprüfung scheitern – so wird jede Schutzprüfung beim Bauen
+  bedacht, nicht erst im Review.
+- **Vorprüfung durch einen frischen Agenten (Nutzerentscheidung 18.12.2026, nach Review-Runde 5):**
+  Bevor ein Prüfauftrag an die Reviewer geht, prüft ein frisch gestarteter Agent, der die Arbeit nicht
+  geschrieben und nicht begleitet hat, den ganzen neuen Code nach derselben Vorlage. Seine Befunde und was
+  daraus wurde (repariert, als offener Punkt, begründet abgelehnt) stehen im Bericht unter „## Vorprüfung
+  durch einen frischen Agenten“; fehlt der Abschnitt, scheitert die Regelprüfung. Die Reviewer (andere
+  Modelle) bleiben die eigentliche Prüfung.
+- Ergänzt nach Review-Runde 5: `--strict` ohne `--base` ist ein Aufruffehler; ein Test- oder Code-Name,
+  der nur in einem Text (String) steht, zählt nicht als Beleg.
+Die Prüfung selbst hat Gegentests (`tools/dev/test_check_rules.py`): Berichte,
+die durchfallen müssen.
+
+Pflichtzeilen im Abgleich (die Regelprüfung liest diese Liste; eine neue Regel
+in §4.6 oder §4.7 bekommt hier ihren Schlüssel):
+<!-- abgleich-start -->
+- `A-4.6.1` Erst suchen, dann bauen
+- `A-4.6.2` Datenpfade zuerst mit Test: roter Commit vor dem Code, roter Lauf genannt, Gegenprobe
+- `A-4.6.3` Auswirkung in der PR-Beschreibung benannt
+- `A-4.6.4` Regelprüfung grün
+- `A-4.6.5` Prüfschleife vor „fertig“: check-all, Bilder angesehen, CI abgewartet
+- `A-UI` Oberflächentestfall je neuer Funktion
+- `A-S1` Kein Schülerdatensatz verloren oder unauffindbar
+- `A-S2` Schemaänderungen ergänzend und gesichert
+- `A-S3` Abgeschlossene Stunden unverändert
+- `A-S4` Nichts Privates nach außen
+- `A-S5` Fremde Dateien löschen nichts
+- `A-4.7-Code` Prüfauftrag über den ganzen neuen Code
+- `A-4.7-OP` Offene Punkte genannt
+- `A-4.7-Zusagen` Zusagen mit Absicherung
+- `A-4.7-Fälle` Fünf Fälle vor dem Review
+- `A-4.7-Reparatur` Reparaturen mit Zeitpunkt- und Gegner-Gegenprobe
+- `A-4.7-Runden` Review-Runden mit festem Ende
+<!-- abgleich-end -->
 
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
 §4.4.

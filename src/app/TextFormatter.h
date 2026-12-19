@@ -34,6 +34,8 @@ class TextFormatter : public QObject
     Q_PROPERTY(bool italic READ italic NOTIFY formatChanged FINAL)
     Q_PROPERTY(bool underline READ underline NOTIFY formatChanged FINAL)
     Q_PROPERTY(bool colored READ colored NOTIFY formatChanged FINAL)
+    //! The range is "Nur für mich" (D-35)
+    Q_PROPERTY(bool privateRange READ privateRange NOTIFY formatChanged FINAL)
 
 public:
     explicit TextFormatter(QObject *parent = nullptr);
@@ -45,12 +47,14 @@ public:
     bool italic() const;
     bool underline() const;
     bool colored() const;
+    bool privateRange() const;
 
     Q_INVOKABLE void toggleBold();
     Q_INVOKABLE void toggleItalic();
     Q_INVOKABLE void toggleUnderline();
     //! Marks the selection in the colour, or removes it if it already has that colour
     Q_INVOKABLE void toggleColor(const QColor &color);
+    Q_INVOKABLE void togglePrivate();
     //! The note in Qupil's compact format (**bold**, *italic*, ++underlined++, ==marked==)
     Q_INVOKABLE QString markup() const;
     Q_INVOKABLE bool isEmpty() const;

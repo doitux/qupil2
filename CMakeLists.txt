@@ -337,6 +337,8 @@ set(QUPIL_QML_FILES
     qml/components/LessonBadge.qml
     qml/components/TaskLessonCard.qml
     qml/components/PracticeTasksCard.qml
+    qml/components/FeedbackBars.qml
+    qml/components/PracticeAdapter.qml
     qml/components/PracticeHistoryCard.qml
     qml/components/LineScroll.qml
     qml/components/TextTouch.qml
@@ -389,6 +391,7 @@ set(QUPIL_QML_FILES
     qml/idea/IdeaPage.qml
     qml/idea/IdeaStudentPage.qml
     qml/idea/IdeaLessonSheet.qml
+    qml/idea/IdeaLessonTasks.qml
     qml/idea/IdeaPupilSheet.qml
     qml/idea/IdeaTaskSheet.qml
     qml/idea/IdeaEntrySheet.qml
@@ -662,6 +665,18 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_practice PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME practice COMMAND tst_practice)
 
+    # Phase 3: the teacher's history per lesson and the feedback levels
+    qt_add_executable(tst_practice_history tests/tst_practice_history.cpp
+        src/app/DocumentService.h src/app/DocumentService.cpp src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp
+        src/app/FileExport.h src/app/FileExport_none.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
+        src/app/TextFormatting.h src/app/TextFormatting.cpp)
+    target_include_directories(tst_practice_history PRIVATE src/app src/core)
+    target_link_libraries(tst_practice_history PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+    set_target_properties(tst_practice_history PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME practice_history COMMAND tst_practice_history)
+
     # Archiving a student: stored, read back, earlier content kept (D-29, I-20, S1)
     qt_add_executable(tst_archive tests/tst_archive.cpp tests/LegacyFixture.h src/app/DocumentService.h src/app/DocumentService.cpp
         src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
@@ -680,7 +695,12 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     # Fixed project rules as fast static checks (tools/dev/check-rules.py)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
-        add_test(NAME rules COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/check-rules.py)
+        # (a build checkout may be shallow: commits named as evidence are checked by the CI job
+        # "Project rules" and check-all.sh, which have the whole history)
+        add_test(NAME rules COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/check-rules.py --skip-commit-check)
+        # … and its counter-tests: reports that must fail (review round 2)
+        add_test(NAME rules_selftest COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/test_check_rules.py)
+        add_test(NAME sabotage_selftest COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/test_sabotage.py)
     endif()
     # Goes through the important flows by tapping and typing, phone and wide layout
     foreach(layout phone wide)

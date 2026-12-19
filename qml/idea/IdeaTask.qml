@@ -23,9 +23,21 @@ ColumnLayout {
     readonly property bool foldable: points.length > 0
     //! A pencil at the right: change the task in between, without a lesson
     property bool editable: false
+    //! The teacher's task card (phase 3): the done points shrink to one grey line "✓ N
+    //! points done" that unfolds on a tap (decision 17.12.2026, variant A)
+    property bool foldDone: false
+    property bool doneOpen: false
+    readonly property var openPoints: points.filter(p => !p.done)
+    readonly property var donePoints: points.filter(p => p.done)
+    //! The student's newest feedback as fill bars ({ practised, works }), or a line instead
+    property var feedback: null
+    property string feedbackNone
+    //! "⋯" at the right instead of the pencil: the task's menu
+    property bool menuable: false
 
     signal toggled()
     signal edit()
+    signal menu(Item anchor)
 
     Layout.fillWidth: true
     spacing: 7
@@ -82,14 +94,31 @@ ColumnLayout {
                         }
                     }
                 }
-                Text {
-                    visible: block.status !== ""
+                Flow {
+                    visible: block.status !== "" || !!block.feedback || block.feedbackNone !== ""
                     Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    text: block.status
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 13
+                    spacing: 8
+                    Text {
+                        visible: block.status !== ""
+                        width: Math.min(implicitWidth, parent.width)
+                        wrapMode: Text.WordWrap
+                        text: block.status + (block.feedback || block.feedbackNone !== "" ? " ·" : "")
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 13
+                    }
+                    FeedbackBars {
+                        visible: !!block.feedback
+                        practised: block.feedback ? block.feedback.practised : 0
+                        works: block.feedback ? block.feedback.works : 0
+                    }
+                    Text {
+                        visible: !block.feedback && block.feedbackNone !== ""
+                        text: block.feedbackNone
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 13
+                    }
                 }
                 Row {
                     visible: block.weeks.length > 0
@@ -143,6 +172,16 @@ ColumnLayout {
                     text: qsTrId("idea.task.edit.name").arg(block.title)
                     onClicked: block.edit()
                 }
+                IconButton {
+                    id: menuButton
+                    visible: block.menuable
+                    size: 40
+                    iconSize: 18
+                    quiet: true
+                    iconName: "more"
+                    text: qsTrId("practice.task.menu").arg(block.title)
+                    onClicked: block.menu(menuButton)
+                }
             }
         }
         TapHandler { onTapped: block.toggled() }
@@ -153,13 +192,62 @@ ColumnLayout {
         Layout.leftMargin: 17
         spacing: 6
         Repeater {
-            model: block.points
+            model: block.foldDone ? block.openPoints : block.points
             IdeaPoint {
                 required property var modelData
                 text: modelData.text
                 done: modelData.done
                 priv: modelData.priv
+                // The task card: a point not published yet goes out with the next closing
+                isNew: block.foldDone && !!modelData.draft && !modelData.done
                 mark: modelData.done ? "✓" : "–"
+            }
+        }
+        // The done points of a running task: one grey line, a tap unfolds them
+        Item {
+            visible: block.foldDone && block.donePoints.length > 0
+            Layout.fillWidth: true
+            implicitHeight: Math.max(28, doneRow.implicitHeight)
+            objectName: "ideaDoneFold"
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTrId("practice.points_done", block.donePoints.length)
+            Accessible.onPressAction: block.doneOpen = !block.doneOpen
+            RowLayout {
+                id: doneRow
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                Icon {
+                    Layout.preferredWidth: 15
+                    Layout.preferredHeight: 15
+                    name: "check"
+                    color: Theme.success
+                    strokeWidth: 2.4
+                }
+                Text {
+                    text: qsTrId("practice.points_done", block.donePoints.length)
+                    color: Theme.textMuted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    Accessible.ignored: true
+                }
+                Icon {
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    name: "chevronDown"
+                    rotation: block.doneOpen ? 180 : 0
+                    color: Theme.icon
+                }
+            }
+            TapHandler { onTapped: block.doneOpen = !block.doneOpen }
+        }
+        Repeater {
+            model: block.foldDone && block.doneOpen ? block.donePoints : []
+            IdeaPoint {
+                required property var modelData
+                text: modelData.text
+                done: true
+                priv: modelData.priv
+                mark: "✓"
             }
         }
     }

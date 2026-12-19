@@ -22,6 +22,31 @@ Popup {
     //! tappable and, instead of saving, scrolls there (acceptRefused: the editor marks it)
     property Item problem: null
     property bool showAccept: true
+    /*!
+        A second, publishing action next to "Save" (decision 17.12.2026, "Tastatur B"): the
+        lesson window's "Stunde abschließen". Phones without keyboard: both buttons side by
+        side at the bottom. Tablets: Save in the header, the second one big at the bottom.
+        While typing (keyboard up): Save in the header, the second one small at the right of
+        the bar above the keyboard. The buttons sit at the sheet's edge and never scroll.
+    */
+    property string secondText
+    property string secondShortText: secondText
+    property bool canSecond: true
+    readonly property bool hasSecond: secondText !== ""
+    signal secondAccepted()
+    //! accepted() comes with secondPending true (the handler saves and publishes), then
+    //! secondAccepted()
+    function acceptSecond() {
+        if (!canSecond)
+            return
+        secondPending = true
+        accept()
+        if (secondPending) {
+            secondPending = false
+            secondAccepted()
+        }
+    }
+    property bool secondPending: false
     //! Big button at the bottom instead of the text button in the header (phones), but not
     //! while typing: then Save is in the header, the big button would take room from the text
     property bool bottomButton: compact && !typing
@@ -57,6 +82,7 @@ Popup {
         if (leaving)
             return
         if (!canAccept) {
+            secondPending = false
             if (problem) {
                 reveal(problem)
                 acceptRefused()
@@ -258,9 +284,9 @@ Popup {
     readonly property real gap: lowWindow ? 8 : compact ? 24 : 48
     height: compact ? parent.height - gap - keyboardInset
                     : Math.min(parent.height - gap - keyboardInset, header.implicitHeight + column.implicitHeight + 40
-                                                                   + (sheet.bottomButton ? 76 : 0)
+                                                                   + (sheet.bottomButton || (sheet.hasSecond && !sheet.typing) ? 76 : 0)
                                                                    // grows with the bar (it comes with the keyboard)
-                                                                   + toolbarArea.shown * (toolbarRow.implicitHeight + 24))
+                                                                   + toolbarArea.shown * (toolbarArea.rowHeight + 24))
     x: compact ? 0 : Math.round((parent.width - width) / 2)
     y: compact ? parent.height - keyboardInset - height : Math.round((parent.height - keyboardInset - height) / 2)
 
@@ -394,7 +420,8 @@ Popup {
 
         Item {
             id: toolbarArea
-            property real shown: sheet.toolbarShown ? 1 : 0
+            property real shown: sheet.toolbarShown || (sheet.hasSecond && sheet.typing) ? 1 : 0
+            readonly property real rowHeight: Math.max(toolbarRow.implicitHeight, sheet.hasSecond && sheet.typing ? 40 : 0)
             Behavior on shown {
                 enabled: sheet.opened && !sheet.leaving
                 NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
@@ -402,19 +429,49 @@ Popup {
             visible: shown > 0
             clip: true
             Layout.fillWidth: true
-            Layout.preferredHeight: shown * (toolbarRow.implicitHeight + 16)
+            Layout.preferredHeight: shown * (rowHeight + 16)
             Layout.bottomMargin: sheet.compact || sheet.bottomButton ? 0 : 8
             Rectangle {
                 width: parent.width
                 height: 1
                 color: Theme.divider
             }
-            RowLayout {
-                id: toolbarRow
+            // Narrow phones: the buttons scroll sideways instead of running under the second
+            // action (review round 2)
+            Flickable {
+                id: toolbarFlick
+                objectName: "sheetToolbar"
                 x: 20
                 y: 8
-                spacing: 6
+                width: (secondSmall.visible ? secondSmall.x - 8 : parent.width - 20) - x
+                height: toolbarRow.implicitHeight
+                contentWidth: toolbarRow.implicitWidth
+                contentHeight: height
+                clip: true
+                interactive: contentWidth > width + 0.5
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
                 opacity: toolbarArea.shown
+                RowLayout {
+                    id: toolbarRow
+                    spacing: 6
+                }
+            }
+            // The second action, small, at the right of the bar above the keyboard
+            ActionButton {
+                id: secondSmall
+                objectName: "sheetSecondSmall"
+                visible: sheet.hasSecond && sheet.typing
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                y: 8 + Math.max(0, (toolbarArea.rowHeight - height) / 2)
+                height: 40
+                kind: "lime"
+                text: sheet.secondShortText
+                enabled: sheet.canSecond
+                focusPolicy: Qt.TabFocus
+                opacity: toolbarArea.shown
+                onClicked: sheet.acceptSecond()
             }
         }
 
@@ -422,7 +479,8 @@ Popup {
         // goes while the sheet is open, instead of jumping
         Item {
             id: bottomArea
-            property real shown: sheet.bottomButton && sheet.showAccept ? 1 : 0
+            // Tablets: the second action alone at the bottom (Save is in the header)
+            property real shown: (sheet.bottomButton && sheet.showAccept) || (sheet.hasSecond && !sheet.compact && !sheet.typing) ? 1 : 0
             Behavior on shown {
                 enabled: sheet.opened && !sheet.leaving
                 NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
@@ -432,18 +490,34 @@ Popup {
             Layout.fillWidth: true
             Layout.preferredHeight: shown * (8 + 54 + 20)
             ActionButton {
+                visible: sheet.bottomButton && sheet.showAccept
                 x: 20
                 y: 8
-                width: parent.width - 40
+                width: sheet.hasSecond ? (parent.width - 52) / 2 : parent.width - 40
                 height: 54
                 opacity: bottomArea.shown
-                kind: "primary"
+                kind: sheet.hasSecond ? "secondary" : "primary"
                 text: sheet.acceptText
                 enabled: sheet.canAccept || sheet.problem !== null
                 focusPolicy: Qt.TabFocus
                 font.pixelSize: 17
                 font.weight: Font.ExtraBold
                 onClicked: sheet.accept()
+            }
+            ActionButton {
+                visible: sheet.hasSecond && (sheet.bottomButton || !sheet.compact)
+                x: sheet.bottomButton && sheet.showAccept ? 32 + (parent.width - 52) / 2 : 20
+                y: 8
+                width: sheet.bottomButton && sheet.showAccept ? (parent.width - 52) / 2 : parent.width - 40
+                height: 54
+                opacity: bottomArea.shown
+                kind: "lime"
+                text: sheet.bottomButton && sheet.showAccept ? sheet.secondShortText : sheet.secondText
+                enabled: sheet.canSecond
+                focusPolicy: Qt.TabFocus
+                font.pixelSize: 17
+                font.weight: Font.ExtraBold
+                onClicked: sheet.acceptSecond()
             }
         }
     }

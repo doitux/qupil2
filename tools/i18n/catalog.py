@@ -1733,6 +1733,26 @@ E("task.delete.private", en="The private note of this lesson goes with them.",
   de="Die private Notiz dieser Stunde wird mit gelöscht.", fr="La note privée de ce cours est supprimée avec eux.",
   es="La nota privada de esta clase se elimina con ellas.")
 E("note.edit", en="Edit note", de="Notiz bearbeiten", fr="Modifier la note", es="Editar nota")
+E("note.changed_elsewhere", en="This note was changed or deleted on another device meanwhile. Nothing was saved: please open it again.",
+  de="Diese Notiz wurde inzwischen auf einem anderen Gerät geändert oder gelöscht. Es wurde nichts gespeichert: bitte neu öffnen.",
+  fr="Cette note a été modifiée ou supprimée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
+  es="Esta nota se modificó o se eliminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.")
+E("plan.changed_elsewhere", en="This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.",
+  de="Diese Planung wurde inzwischen auf einem anderen Gerät geändert, abgeschlossen oder gelöscht. Es wurde nichts gespeichert: bitte neu öffnen.",
+  fr="Cette planification a été modifiée, terminée ou supprimée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
+  es="Esta planificación se modificó, terminó o eliminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.")
+E("note.copy_private", en="Another student's copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.",
+  de="Die Kopie dieser Notiz bei einem anderen Schüler hat Text „Nur für mich“, den dieses Fenster nicht zeigt. Es wurde nichts gespeichert: bitte nur für diesen Schüler speichern.",
+  fr="La copie de cette note chez un autre élève contient du texte « Pour moi seul » que cette fenêtre n’affiche pas. Rien n’a été enregistré : enregistrez-la seulement pour cet élève.",
+  es="La copia de esta nota de otro alumno tiene texto «Solo para mí» que esta ventana no muestra. No se guardó nada: guárdala solo para este alumno.")
+E("plan.copy_private", en="Another student's copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.",
+  de="Die Kopie dieser Planung bei einem anderen Schüler hat Text „Nur für mich“, der hier nicht zu sehen ist. Es wurde nichts gespeichert: bitte nur für diesen Schüler speichern.",
+  fr="La copie de cette planification chez un autre élève contient du texte « Pour moi seul » qui n’est pas affiché ici. Rien n’a été enregistré : enregistrez-la seulement pour cet élève.",
+  es="La copia de esta planificación de otro alumno tiene texto «Solo para mí» que no se muestra aquí. No se guardó nada: guárdala solo para este alumno.")
+E("note.share.unavailable", en="This note is now only for you or deleted: it is not shared.",
+  de="Diese Notiz ist inzwischen „Nur für mich“ oder gelöscht und wird nicht geteilt.",
+  fr="Cette note est désormais réservée à vous ou supprimée : elle n’est pas partagée.",
+  es="Esta nota ahora es solo para ti o se ha eliminado: no se comparte.")
 E("note.share", en="Share as a message", de="Als Nachricht teilen", fr="Partager comme message",
   es="Compartir como mensaje", c="Sends the note to the student through the system's share menu (Messages, WhatsApp …)")
 E("note.share.heading", en="Homework from %1", de="Hausaufgaben vom %1", fr="Devoirs du %1", es="Tareas del %1",
@@ -2698,7 +2718,7 @@ E("idea.intro.head", en="A trial, not the real thing", de="Ein Probierstand, nic
   fr="Un essai, pas le vrai Qupil", es="Una prueba, no el Qupil real")
 E("idea.intro.text",
   en="Tasks, lesson, history: this is how notes, plan and tasks could work together. The students here are invented. Nothing is stored, nothing reaches your real data, and everything starts afresh when you leave this page.",
-  de="Aufgaben, Stunde, Verlauf: So könnten Notiz, Planung und Aufgaben zusammenspielen. Die Schüler hier sind erfunden. Nichts wird gespeichert, nichts berührt deine echten Daten, und alles beginnt von vorn, wenn du diese Seite verlässt.",
+  de="Aufgaben, Stunde, Verlauf: So könnten Notiz, Planung und Aufgaben zusammenspielen. Die Schüler hier sind erfunden. Nichts wird gespeichert, nichts berührt Ihre echten Daten, und alles beginnt von vorn, wenn Sie diese Seite verlassen.",
   fr="Devoirs, cours, historique : voici comment notes, préparation et devoirs pourraient fonctionner ensemble. Les élèves sont inventés. Rien n’est enregistré, rien ne touche à vos vraies données, et tout recommence quand vous quittez cette page.",
   es="Tareas, clase, historial: así podrían funcionar juntas las notas, la planificación y las tareas. Los alumnos son inventados. No se guarda nada, nada toca sus datos reales y todo empieza de nuevo al salir de esta página.")
 E("idea.students", en="Invented students", de="Erfundene Schüler", fr="Élèves inventés", es="Alumnos inventados")
@@ -2734,6 +2754,192 @@ E("practice.lesson.complete.confirm",
   de="Der aktuelle Stand der Aufgaben und Punkte wird im Unterrichtsverlauf festgehalten. Spätere Änderungen ändern diesen Eintrag nicht.",
   fr="L’état actuel des devoirs et des points est conservé dans l’historique des cours. Les modifications ultérieures ne changent pas cette entrée.",
   es="El estado actual de las tareas y puntos se guarda en el historial de clases. Los cambios posteriores no modifican esta entrada.")
+E("practice.lesson.complete.short", en="Finish", de="Abschließen", fr="Terminer", es="Finalizar")
+E("practice.lesson.title", en="Lesson", de="Stunde", fr="Cours", es="Clase")
+E("practice.fab.lesson", en="Lesson", de="Stunde", fr="Cours", es="Clase")
+E("practice.prepare", en="Prepare", de="Vorbereiten", fr="Préparer", es="Preparar")
+E("practice.lesson.close_failed", en="The lesson could not be finished. What you entered is saved.",
+  de="Die Stunde konnte nicht abgeschlossen werden. Das Eingetragene ist gespeichert.",
+  fr="Le cours n’a pas pu être terminé. Ce que vous avez saisi est enregistré.",
+  es="No se pudo finalizar la clase. Lo introducido está guardado.")
+E("practice.lesson.save_failed", en="The tasks could not be saved.", de="Die Aufgaben konnten nicht gespeichert werden.",
+  fr="Les devoirs n’ont pas pu être enregistrés.", es="No se pudieron guardar las tareas.")
+E("practice.since", en="Practice phase since %1", de="Übephase seit %1", fr="Phase d’exercice depuis le %1",
+  es="Fase de práctica desde %1", c="%1 = day of the lesson")
+E("practice.task.menu", en="Actions: %1", de="Aktionen: %1", fr="Actions : %1", es="Acciones: %1", c="%1 = task")
+E("practice.points_done", src="%n point(s) done", en=["%n point done", "%n points done"], de=["%n Punkt erledigt", "%n Punkte erledigt"],
+  fr=["%n point fait", "%n points faits"], es=["%n punto hecho", "%n puntos hechos"])
+E("practice.points_unchanged", src="%n point(s) unchanged", en=["%n point unchanged", "%n points unchanged"],
+  de=["%n Punkt unverändert", "%n Punkte unverändert"], fr=["%n point inchangé", "%n points inchangés"],
+  es=["%n punto sin cambios", "%n puntos sin cambios"])
+E("practice.fb.practised", en="practised: %1", de="geübt: %1", fr="travaillé : %1", es="practicado: %1", c="%1 = level")
+E("practice.fb.works", en="works: %1", de="klappt: %1", fr="ça marche : %1", es="sale: %1", c="%1 = level")
+E("practice.fb.practised.short", en="practised", de="geübt", fr="travaillé", es="practicado")
+E("practice.fb.works.short", en="works", de="klappt", fr="ça marche", es="sale")
+E("task.practiced.4", en="not at all", de="gar nicht", fr="pas du tout", es="nada")
+E("practice.feedback.waiting", en="%1’s feedback on this practice phase is still to come",
+  de="%1s Rückmeldung zu dieser Übephase steht noch aus", fr="Le retour de %1 sur cette phase d’exercice est encore attendu",
+  es="La respuesta de %1 sobre esta fase de práctica aún no ha llegado", c="%1 = first name")
+E("practice.conflict.hint", en="Two devices finished this lesson differently. Choose which version counts.",
+  de="Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Wählen Sie, welche Fassung gilt.",
+  fr="Deux appareils ont terminé ce cours différemment. Choisissez la version valable.",
+  es="Dos dispositivos finalizaron esta clase de forma distinta. Elige qué versión vale.")
+E("practice.conflict.choose", en="Choose", de="Auswählen", fr="Choisir", es="Elegir")
+E("practice.conflict.read_only", en="Two devices finished this lesson differently. The lesson has ended: the version can no longer be chosen here.",
+  de="Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Der Unterricht ist beendet: die Fassung lässt sich hier nicht mehr wählen.",
+  fr="Deux appareils ont terminé ce cours différemment. Le cours est terminé : la version ne peut plus être choisie ici.",
+  es="Dos dispositivos finalizaron esta clase de forma distinta. La clase ha terminado: aquí ya no se puede elegir la versión.")
+E("practice.conflict.title", en="Which version counts?", de="Welche Fassung gilt?", fr="Quelle version est valable ?",
+  es="¿Qué versión vale?")
+E("practice.conflict.explain", en="Until you choose, the student sees the last state both versions agree on. Nothing is deleted.",
+  de="Bis Sie wählen, sieht der Schüler den letzten Stand, in dem beide Fassungen übereinstimmen. Nichts wird gelöscht.",
+  fr="Jusqu’à votre choix, l’élève voit le dernier état commun aux deux versions. Rien n’est supprimé.",
+  es="Hasta que elijas, el alumno ve el último estado en que coinciden ambas versiones. No se borra nada.")
+E("practice.conflict.version", en="Version %1 · %2", de="Fassung %1 · %2", fr="Version %1 · %2", es="Versión %1 · %2",
+  c="%1 = number, %2 = day")
+E("practice.conflict.take", en="Use this version", de="Diese Fassung verwenden", fr="Utiliser cette version",
+  es="Usar esta versión")
+E("practice.correct", en="Correct", de="Korrigieren", fr="Corriger", es="Corregir")
+E("practice.correct.title", en="Correct the lesson", de="Stunde korrigieren", fr="Corriger le cours", es="Corregir la clase")
+E("practice.correct.save", en="Save correction", de="Korrektur speichern", fr="Enregistrer la correction",
+  es="Guardar corrección")
+E("practice.correct.hint",
+  en="Typos are put right at the task itself. Here you mark what was really given in this lesson but not entered. The version before stays visible.",
+  de="Tippfehler korrigieren Sie direkt an der Aufgabe. Hier markieren Sie, was in dieser Stunde wirklich aufgegeben, aber nicht eingetragen wurde. Die Fassung vorher bleibt sichtbar.",
+  fr="Les fautes de frappe se corrigent dans le devoir lui-même. Ici, vous marquez ce qui a vraiment été donné dans ce cours sans être saisi. La version d’avant reste visible.",
+  es="Las erratas se corrigen en la propia tarea. Aquí marcas lo que de verdad se puso en esta clase pero no se anotó. La versión anterior sigue visible.")
+E("practice.correct.forgotten", en="Really given, not entered", de="Wirklich aufgegeben, nicht eingetragen",
+  fr="Vraiment donné, non saisi", es="Realmente puesto, no anotado")
+E("practice.correct.nothing", en="Nothing changed: no correction needed.", de="Nichts geändert: keine Korrektur nötig.",
+  fr="Rien n’a changé : aucune correction nécessaire.", es="Nada ha cambiado: no hace falta corregir.")
+E("practice.corrected", en="corrected", de="korrigiert", fr="corrigé", es="corregida")
+E("practice.corrected_on", en="corrected on %1", de="korrigiert am %1", fr="corrigé le %1", es="corregido el %1",
+  c="%1 = day")
+E("practice.original.show", en="See the version before the correction", de="Fassung vor der Korrektur ansehen",
+  fr="Voir la version avant la correction", es="Ver la versión antes de la corrección")
+E("practice.original.hide", en="Back to the corrected version", de="Zurück zur korrigierten Fassung",
+  fr="Revenir à la version corrigée", es="Volver a la versión corregida")
+E("practice.original.shown", en="Version before the correction", de="Fassung vor der Korrektur",
+  fr="Version avant la correction", es="Versión antes de la corrección")
+E("practice.delete.title", en="Delete the task?", de="Aufgabe löschen?", fr="Supprimer le devoir ?", es="¿Borrar la tarea?")
+E("practice.delete.text", en="“%1” is deleted. Lessons already finished keep it in the history.",
+  de="„%1“ wird gelöscht. Abgeschlossene Stunden behalten sie im Verlauf.",
+  fr="« %1 » est supprimé. Les cours déjà terminés le gardent dans l’historique.",
+  es="Se borra «%1». Las clases ya finalizadas la conservan en el historial.", c="%1 = task")
+E("practice.finish", en="Finished", de="Geschafft", fr="Réussi", es="Conseguido")
+E("practice.finished_on", en="finished on %1", de="geschafft am %1", fr="réussi le %1", es="conseguido el %1", c="%1 = day")
+E("practice.start", en="Start", de="Beginnen", fr="Commencer", es="Empezar")
+E("practice.group.planned", en="Planned", de="Geplant", fr="Prévus", es="Previstas")
+E("practice.group.paused", en="Paused", de="Pausiert", fr="En pause", es="En pausa")
+E("practice.group.finished", en="Finished", de="Geschafft", fr="Réussis", es="Conseguidas")
+E("practice.pause", en="Pause", de="Pausieren", fr="Mettre en pause", es="Pausar")
+E("practice.pause.hint", en="Nothing resumes by itself: when the day has come, the task card reminds you.",
+  de="Nichts geht von allein weiter: Ist der Tag erreicht, erinnert die Aufgabenkarte daran.",
+  fr="Rien ne reprend tout seul : le jour venu, la carte des devoirs vous le rappelle.",
+  es="Nada se reanuda solo: llegado el día, la tarjeta de tareas te lo recuerda.")
+E("practice.pause.2w", en="2 weeks", de="2 Wochen", fr="2 semaines", es="2 semanas")
+E("practice.pause.4w", en="4 weeks", de="4 Wochen", fr="4 semaines", es="4 semanas")
+E("practice.pause.day", en="Date", de="Datum", fr="Date", es="Fecha")
+E("practice.pause.open", en="open", de="offen", fr="ouvert", es="abierto")
+E("practice.pause.over", en="%1: the pause is over", de="%1: Pause vorbei", fr="%1 : la pause est finie",
+  es="%1: la pausa ha terminado", c="%1 = task")
+E("practice.history.fold", en="Fold: %1", de="Einklappen: %1", fr="Replier : %1", es="Plegar: %1", c="%1 = day")
+E("practice.history.unfold", en="Unfold: %1", de="Aufklappen: %1", fr="Déplier : %1", es="Desplegar: %1", c="%1 = day")
+E("practice.history.lesson", en="Lesson", de="Stunde", fr="Cours", es="Clase")
+E("practice.history.resting", en="without tasks – task management rested", de="ohne Aufgaben – die Aufgabenführung ruhte",
+  fr="sans devoirs – le suivi des devoirs était suspendu", es="sin tareas – el seguimiento de tareas estaba en pausa")
+E("practice.history.older", src="%n older lesson(s)", en=["%n older lesson", "%n older lessons"],
+  de=["%n ältere Stunde", "%n ältere Stunden"], fr=["%n cours plus ancien", "%n cours plus anciens"],
+  es=["%n clase anterior", "%n clases anteriores"])
+E("practice.kind.new", en="new", de="neu", fr="nouveau", es="nueva")
+E("practice.kind.on", en="goes on", de="geht weiter", fr="continue", es="sigue")
+E("practice.kind.done", en="finished", de="geschafft", fr="réussi", es="conseguida")
+E("practice.kind.paused", en="paused", de="pausiert", fr="en pause", es="en pausa")
+E("practice.kind.paused_until", en="paused until about %1", de="pausiert bis etwa %1", fr="en pause jusque vers le %1",
+  es="en pausa hasta aprox. %1", c="%1 = day")
+E("practice.kind.resumed", en="resumed", de="wieder aufgenommen", fr="reprise", es="retomada")
+E("practice.change.done", en="done: %1", de="erledigt: %1", fr="fait : %1", es="hecho: %1", c="%1 = point")
+E("practice.change.new", en="newly given: %1", de="neu aufgegeben: %1", fr="nouvellement donné : %1", es="nuevo: %1",
+  c="%1 = point")
+E("practice.change.done.short", en="done", de="erledigt", fr="fait", es="hecho")
+E("practice.change.new.short", en="newly given", de="neu aufgegeben", fr="nouveau", es="nuevo")
+E("practice.summary.new", en="New", de="Neu", fr="Nouveau", es="Nuevo")
+E("practice.summary.on", en="Goes on", de="Geht weiter", fr="Continue", es="Sigue")
+E("practice.summary.finished", en="Finished", de="Geschafft", fr="Réussi", es="Conseguido")
+E("practice.summary.paused", en="Paused", de="Pausiert", fr="En pause", es="En pausa")
+E("practice.summary.resumed", en="Resumed", de="Wieder aufgenommen", fr="Repris", es="Retomado")
+E("practice.summary.feedback", en="Feedback", de="Rückmeldung", fr="Retour", es="Respuesta")
+E("practice.summary.added", src="+%n point(s)", en=["+%n point", "+%n points"], de=["+%n Punkt", "+%n Punkte"],
+  fr=["+%n point", "+%n points"], es=["+%n punto", "+%n puntos"])
+E("practice.summary.done", src="%n done", en=["%n done", "%n done"], de=["%n erledigt", "%n erledigt"],
+  fr=["%n fait", "%n faits"], es=["%n hecho", "%n hechos"])
+E("practice.note.heading", en="Note of the lesson", de="Notiz der Stunde", fr="Note du cours", es="Nota de la clase")
+E("practice.use_tasks", en="Use tasks", de="Aufgaben verwenden", fr="Utiliser les devoirs", es="Usar tareas")
+E("practice.use_tasks.hint", en="Off: this lesson keeps plain notes", de="Aus: dieser Unterricht bleibt bei Notizen",
+  fr="Désactivé : ce cours garde de simples notes", es="Desactivado: esta clase sigue con notas")
+E("practice.use_tasks.coupled", en="The student reads along in the app: tasks stay on",
+  de="Der Schüler liest in der App mit: Aufgaben bleiben an",
+  fr="L’élève suit dans l’appli : les devoirs restent activés", es="El alumno lo sigue en la app: las tareas siguen activas")
+E("practice.unclosed", en="Lesson of %1 saved, not finished yet", de="Stunde vom %1 gespeichert, noch nicht abgeschlossen",
+  fr="Cours du %1 enregistré, pas encore terminé", es="Clase del %1 guardada, aún sin finalizar", c="%1 = day")
+E("practice.unclosed.close", en="Finish the saved lesson", de="Gespeicherte Stunde abschließen",
+  fr="Terminer le cours enregistré", es="Finalizar la clase guardada")
+E("format.private", en="Mark as only for me", de="Stelle nur für mich", fr="Passage pour moi seul", es="Parte solo para mí")
+E("note.only_for_me", en="Only for me", de="Nur für mich", fr="Pour moi seul", es="Solo para mí")
+E("note.only_for_me.hint", en="Never in the student’s app, a message or the PDF. Single words: mark them and tap the lock.",
+  de="Nie in der Schüler-App, einer Nachricht oder der PDF. Einzelne Stellen: markieren und das Schloss tippen.",
+  fr="Jamais dans l’appli de l’élève, un message ou le PDF. Passages isolés : les sélectionner et toucher le cadenas.",
+  es="Nunca en la app del alumno, un mensaje o el PDF. Partes sueltas: márcalas y toca el candado.")
+E("practice.lesson.already_closed",
+  en="This lesson is finished already. What you change now counts from the next lesson; if something is missing, correct the lesson in the history.",
+  de="Diese Stunde ist schon abgeschlossen. Was Sie jetzt ändern, gilt ab der nächsten Stunde; fehlt etwas, korrigieren Sie sie im Verlauf.",
+  fr="Ce cours est déjà terminé. Ce que vous changez maintenant compte à partir du prochain cours ; s’il manque quelque chose, corrigez-le dans l’historique.",
+  es="Esta clase ya está finalizada. Lo que cambies ahora cuenta desde la próxima clase; si falta algo, corrígela en el historial.")
+E("archive.doc.private_notes", en="Notes only for me", de="Notizen nur für mich", fr="Notes pour moi seul",
+  es="Notas solo para mí")
+E("practice.prepare.failed", en="The preparation could not be saved completely.",
+  de="Die Vorbereitung konnte nicht vollständig gespeichert werden.",
+  fr="La préparation n’a pas pu être enregistrée entièrement.", es="No se pudo guardar toda la preparación.")
+E("practice.task.save_failed", en="The task could not be saved.", de="Die Aufgabe konnte nicht gespeichert werden.",
+  fr="Le devoir n’a pas pu être enregistré.", es="No se pudo guardar la tarea.")
+E("practice.lesson.date_first", en="Choose the day first, then make the entries: save or cancel to change the day.",
+  de="Erst den Tag wählen, dann eintragen: zum Wechseln speichern oder abbrechen.",
+  fr="Choisissez d’abord le jour, puis saisissez : enregistrez ou annulez pour changer de jour.",
+  es="Primero elige el día y luego anota: guarda o cancela para cambiar de día.")
+E("practice.lesson.date_before_start", en="The lesson had not begun yet on that day: there is no lesson then.",
+  de="Der Unterricht hat an diesem Tag noch nicht begonnen: dafür gibt es keine Stunde.",
+  fr="Le cours n’avait pas encore commencé ce jour-là : il n’y a pas de cours.",
+  es="La clase aún no había empezado ese día: no hay clase.")
+E("practice.task.deleted_elsewhere", en="This task was deleted on another device meanwhile. It is not brought back.",
+  de="Diese Aufgabe wurde inzwischen auf einem anderen Gerät gelöscht. Sie wird nicht wiederhergestellt.",
+  fr="Cette tâche a été supprimée entre-temps sur un autre appareil. Elle n’est pas rétablie.",
+  es="Esta tarea se eliminó entretanto en otro dispositivo. No se restablece.")
+E("practice.lesson.date_after_end", en="The lesson has ended by then: there is no lesson on that day.",
+  de="Der Unterricht ist an diesem Tag schon beendet: dafür gibt es keine Stunde.",
+  fr="Le cours est déjà terminé ce jour-là : il n’y a pas de cours.",
+  es="La clase ya ha terminado ese día: no hay clase.")
+E("note.from_plan.failed", en="The note could not be made from the plan (it may have changed on another device).",
+  de="Aus der Planung ließ sich keine Notiz machen (vielleicht wurde sie auf einem anderen Gerät geändert).",
+  fr="Impossible de créer la note à partir de la préparation (elle a peut-être changé sur un autre appareil).",
+  es="No se pudo crear la nota a partir de la planificación (quizá cambió en otro dispositivo).")
+E("practice.catch_up", en="Enter a past lesson", de="Stunde nachtragen", fr="Saisir un cours passé", es="Anotar una clase pasada")
+E("practice.catch_up.name", en="Enter a lesson before the end", de="Eine Stunde vor dem Ende nachtragen",
+  fr="Saisir un cours avant la fin", es="Anotar una clase antes del final")
+E("practice.catch_up.none", en="There was no lesson before the end.", de="Vor dem Ende gab es keine Stunde.",
+  fr="Il n’y a pas eu de cours avant la fin.", es="No hubo ninguna clase antes del final.")
+E("practice.reopen", en="Not finished after all", de="Doch nicht geschafft", fr="Finalement pas réussi",
+  es="Al final no conseguido", c="takes back a task marked finished by mistake")
+E("practice.read_only", en="This lesson has ended: its tasks are for reading only.",
+  de="Dieser Unterricht ist beendet: die Aufgaben sind nur zum Lesen da.",
+  fr="Ce cours est terminé : ses devoirs sont seulement à lire.", es="Esta clase ha terminado: sus tareas solo se pueden leer.")
+E("note.private.failed", en="The note is saved, but “Only for me” could not be set.",
+  de="Die Notiz ist gespeichert, aber „Nur für mich“ ließ sich nicht setzen.",
+  fr="La note est enregistrée, mais « Pour moi seul » n’a pas pu être défini.",
+  es="La nota se guardó, pero no se pudo marcar «Solo para mí».")
+E("student.delete_kept_practice", en="The archive cannot hold tasks and lessons from test mode yet. So that nothing is lost, the student stays for now.",
+  de="Aufgaben und Stunden aus dem Testmodus kann das Archiv noch nicht aufnehmen. Damit nichts verloren geht, bleibt der Schüler vorerst.",
+  fr="L’archive ne peut pas encore contenir les devoirs et cours du mode test. Pour ne rien perdre, l’élève reste pour l’instant.",
+  es="El archivo aún no puede guardar las tareas y clases del modo de prueba. Para no perder nada, el alumno se queda por ahora.")
 E("practice.lesson.completed", en="Lesson finished today", de="Stunde heute abgeschlossen",
   fr="Cours terminé aujourd’hui", es="Clase finalizada hoy")
 E("practice.lesson.finished", en="Lesson finished", de="Stunde abgeschlossen",
@@ -2802,13 +3008,13 @@ E("idea.prepare.hint", en="What is due? In the lesson the same list opens. With 
   fr="Qu’est-ce qui est prévu ? La même liste s’ouvre pendant le cours. Avec le cadenas : seulement pour moi.",
   es="¿Qué toca? En la clase se abre la misma lista. Con el candado: solo para mí.")
 E("idea.prepare.hint_note", en="A few notes for the lesson. In the lesson they are in the note field, and you turn them into the note of the lesson.",
-  de="Ein paar Notizen für die Stunde. In der Stunde stehen sie im Notizfeld, und du machst daraus die Notiz der Stunde.",
+  de="Ein paar Notizen für die Stunde. In der Stunde stehen sie im Notizfeld, und Sie machen daraus die Notiz der Stunde.",
   fr="Quelques notes pour le cours. Pendant le cours elles sont dans le champ de note, et vous en faites la note du cours.",
   es="Unas notas para la clase. En la clase están en el campo de nota y las conviertes en la nota de la clase.")
 E("idea.prepare.note", en="Preparation", de="Vorbereitung", fr="Préparation", es="Preparación",
   c="Label of the note field when a lesson is prepared for a student without tasks")
 E("idea.lesson.hint_prepared", en="The note is what you prepared. Change it to what the lesson was.",
-  de="Im Notizfeld steht deine Vorbereitung. Ändere sie zu dem, was in der Stunde war.",
+  de="Im Notizfeld steht Ihre Vorbereitung. Ändern Sie sie zu dem, was in der Stunde war.",
   fr="La note contient votre préparation. Modifiez-la selon ce qui s’est passé pendant le cours.",
   es="En la nota está tu preparación. Cámbiala por lo que hubo en la clase.")
 E("idea.prepared.for", en="Prepared for %1", de="Vorbereitet für %1", fr="Préparé pour %1", es="Preparado para %1")
@@ -2849,7 +3055,7 @@ E("idea.note.label", en="Note of the lesson · only for me", de="Notiz zur Stund
 E("idea.pupil.open", en="How %1 sees it in the app", de="So sieht es %1 in der App", fr="Ce que %1 voit dans l’application",
   es="Así lo ve %1 en la aplicación", c="%1 = the student's first name")
 E("idea.pupil.hint", en="This is what %1 would see. An answer tapped here arrives on your side.",
-  de="Das sähe %1. Eine Antwort, die du hier antippst, kommt bei dir an.",
+  de="Das sähe %1. Eine Antwort, die Sie hier antippen, kommt bei Ihnen an.",
   fr="Voici ce que %1 verrait. Une réponse choisie ici arrive chez vous.",
   es="Esto vería %1. Una respuesta elegida aquí llega a usted.")
 E("idea.pupil.running", en="In progress", de="Das läuft", fr="En cours", es="En curso")
@@ -2882,7 +3088,7 @@ E("idea.entry.edit", en="Change the entry", de="Eintrag ändern", fr="Modifier l
 E("idea.entry.edit.name", en="Change the entry: %1", de="Eintrag ändern: %1", fr="Modifier l’entrée : %1", es="Cambiar la entrada: %1",
   c="Pencil at a lesson of the history; %1 = its date")
 E("idea.entry.edit.hint", en="A changed text is changed at the task too. What you remove is undone there.",
-  de="Ein geänderter Text ändert sich auch bei der Aufgabe. Was du entfernst, wird dort rückgängig gemacht.",
+  de="Ein geänderter Text ändert sich auch bei der Aufgabe. Was Sie entfernen, wird dort rückgängig gemacht.",
   fr="Un texte modifié l’est aussi dans le devoir. Ce que vous retirez y est annulé.",
   es="Un texto cambiado cambia también en la tarea. Lo que quite se deshace allí.")
 E("idea.entry.undo.name", en="Remove: %1 %2", de="Entfernen: %1 %2", fr="Retirer : %1 %2", es="Quitar: %1 %2",

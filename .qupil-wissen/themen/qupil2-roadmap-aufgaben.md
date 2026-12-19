@@ -214,7 +214,7 @@ Noch offen: **E3 (O-14)** vor Phase 7 (§11).
 ## 8. Qualität: wie Regressionen und Datenfehler verhindert werden
 
 **Feste Arbeitsweise:** Die fünf Regeln, die Checkliste S1–S5 und die Prüfberichte stehen verbindlich in den Leitlinien §4.6 und §4.7. Mechanisch abgesichert durch:
-- `tools/dev/check-rules.py` (CTest `rules`, CI-Job „Project rules“): TextTouch an Textfeldern der Lehrer-App, `Schema::Version` 8 und `SyncFormat::Version` 2 bis zur Freigabe, Warnung bei `src/core` ohne Test
+- `tools/dev/check-rules.py` (CTest `rules`, CI-Job „Project rules“): TextTouch an Textfeldern der Lehrer-App, `Schema::Version` 8 und `SyncFormat::Version` 2 bis zur Freigabe, offene Punkte mit Stand und Nachweis im Phasenbericht, Abgleich-Tabelle mit Belegen, Warnung bei einem Datenweg ohne passenden Test; Gegentests in `tools/dev/test_check_rules.py`
 - CI-Job „Sanitizers (Linux)“: die Datentests mit AddressSanitizer und UBSan
 - `tools/dev/check-all.sh`: die lokale Prüfschleife
 - `.github/pull_request_template.md`: Auswirkung, Grenzen, Nachweise
@@ -289,6 +289,8 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Im Testmodus lässt sich der ganze Lehrerablauf am iPad ausprobieren, auch für die Kollegen über den Testmodus-Build. Erstes Ausliefern nach rund 1,5 Wochen ab Start.
 
+**Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29, Entwurf), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. Offen: Prüfrunde mit externem Reviewer. „Nur für mich“ wird mit der Freischaltung in Phase 6 eingeschaltet (Entscheidung 18.12.2026, A).
+
 ### Phase 4 – Schüler-App „Das läuft“ und Rückmeldung (3–4 Tage)
 - `heft2.qupil`: je Karte die laufenden Aufgaben mit öffentlichen Punkten, Runde und „Geübt/Klappt“; pausierte und abgeschlossene Aufgaben nachrangig (D-15)
 - Abbild `heft.qupil` für alte Schüler-Apps
@@ -308,6 +310,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 ### Phase 6 – Produktive Freigabe und Übergang (4–6 Tage plus Kalenderzeit)
 - Schema 9 produktiv mit Bestandsbericht vorher und nachher sowie Rückrollen bei Abweichung
 - Freischaltung `tasksV2Ready()` mit Hinweis „wartet auf …“ und „Gerät entfernen“
+- „Nur für mich“ (ganze Notizen und markierte Stellen, D-35) mit derselben Freischaltung: erst wenn alle Geräte neu sind (Entscheidung 18.12.2026, Variante A); vorher alte „%%“ in echten Notizen und Planungen sicher maskieren (mit Bestandsbericht), sonst würden sie als privat gelesen
 - Unterrichtskarten anlegen: je bestehender Termin-Verbindung (`shared_key`) eine Karte, sonst je Termin eine; feste IDs, damit jedes Gerät dieselben Karten erzeugt
 - Übernahme der Beta-Aufgaben nach E1/E2; alte Aufgaben auf freigeschalteten Geräten nur noch lesbar; Hinweis bei späten Altänderungen
 - Tests mit zwei und drei Geräten im echten Nextcloud-Testordner und über WLAN, dabei auch ein echtes **altes** Build (Nr. 63 oder Nightly) als Altgerät

@@ -193,7 +193,9 @@ ColumnLayout {
             text: qsTrId("idea.points.done").arg(task.oldDone)
             onClicked: task.showDone = !task.showDone
         }
+        // An ended lesson: no new point (decision 18.12.2026, A)
         RowLayout {
+            visible: !task.win.ticksOnly
             Layout.fillWidth: true
             spacing: 2
             InputField {
@@ -227,8 +229,9 @@ ColumnLayout {
                 onClicked: task.win.addPoint(task.index)
             }
         }
+        // Preparing changes no state (D-27): no pause there
         IdeaLink {
-            visible: !task.isNew
+            visible: !task.isNew && !task.win.statesLocked
             iconName: "pause"
             text: qsTrId("idea.pause")
             Accessible.name: qsTrId("idea.pause.name").arg(task.title)

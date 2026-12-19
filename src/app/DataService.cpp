@@ -237,9 +237,24 @@ QString DataService::plainLines(const QString &note) const
     return body;
 }
 
+QString DataService::shareableHomework(const QString &noteId) const
+{
+    // As the note is now: a menu opened before must not send a note made private or deleted
+    // meanwhile (S4, review round 5); schema 8 has no visibility (0)
+    const QVariantMap note = m_store->get(u"note"_s, noteId);
+    if (note.isEmpty() || note.value(u"deleted"_s).toInt() != 0 || note.value(u"visibility"_s).toInt() == 1)
+        return {};
+    // Nothing public left (all of it a range "Nur für mich"): nothing to send, not an empty
+    // message (review round 6); real data know no ranges
+    if (NoteFormat::privateRanges() && NoteFormat::publicText(note.value(u"content"_s).toString()).trimmed().isEmpty())
+        return {};
+    return homeworkText(note.value(u"content"_s).toString(), note.value(u"date"_s).toString());
+}
+
 QString DataService::homeworkText(const QString &note, const QString &date) const
 {
-    QStringList lines = NoteFormat::toPlainText(note).split(u'\n');
+    // It leaves the device: without what is "Nur für mich" (D-35)
+    QStringList lines = NoteFormat::publicText(note).split(u'\n');
     for (QString &line : lines)
         line = line.trimmed();
     QString body = lines.join(u'\n').trimmed();
@@ -464,12 +479,17 @@ QVariantMap DataService::lessonSummary(const QVariantMap &row, bool withDetails)
             const QString in = placeholders(all.size());
             st.insert(u"inProgress"_s, scalar(u"SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id IN (%1) AND state = 1"_s.arg(in), ids));
             st.insert(u"ready"_s, scalar(u"SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id IN (%1) AND state = 3"_s.arg(in), ids));
-            const QVariantList last = rows(u"SELECT date, content FROM note WHERE deleted = 0 AND membership_id IN (%1) "
-                                           u"ORDER BY date DESC LIMIT 1"_s.arg(in), ids);
-            if (!last.isEmpty()) {
-                const QVariantMap n = last.first().toMap();
+            // The preview lies open in the lesson: nothing "Nur für mich" (S4, review round 3;
+            // SELECT *: schema 8 has no visibility)
+            for (const QVariant &v : rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) "
+                                          u"ORDER BY date DESC LIMIT 20"_s.arg(in), ids)) {
+                const QVariantMap n = v.toMap();
+                const QString shown = NoteFormat::withoutPrivate(n.value(u"content"_s).toString());
+                if (n.value(u"visibility"_s).toInt() == 1 || (NoteFormat::privateRanges() && shown.trimmed().isEmpty()))
+                    continue;   // (real data: the newest note, as before)
                 st.insert(u"lastNoteDate"_s, n.value(u"date"_s));
-                st.insert(u"lastNote"_s, plainText(n.value(u"content"_s).toString(), 90));
+                st.insert(u"lastNote"_s, plainText(shown, 90));
+                break;
             }
             detailed << st;
         }
@@ -568,10 +588,19 @@ bool DataService::endMembership(const QString &membershipId, const QString &less
     if (!start.isValid() || start.daysTo(Qupil::Clock::today()) <= 30) {
         // Notes, pieces and practice-book tasks are content and keep the membership; a task
         // must never be left pointing to a removed membership (S1)
-        const bool hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM note WHERE deleted = 0 AND membership_id = ?) + "
-                                       u"(SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id = ?) + "
-                                       u"(SELECT COUNT(*) FROM task WHERE deleted = 0 AND membership_id = ?)"_s,
-                                       { membershipId, membershipId, membershipId }).toInt() > 0;
+        bool hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM note WHERE deleted = 0 AND membership_id = ?) + "
+                                 u"(SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id = ?) + "
+                                 u"(SELECT COUNT(*) FROM task WHERE deleted = 0 AND membership_id = ?)"_s,
+                                 { membershipId, membershipId, membershipId }).toInt() > 0;
+        // Schema 9: the card's tasks and lessons are content too (S1, review round 2)
+        const QString card = m_practice->available() ? m_practice->cardOf(membershipId) : QString();
+        if (!hasContent && !card.isEmpty())
+            hasContent = scalar(u"SELECT (SELECT COUNT(*) FROM practice_task WHERE deleted = 0 AND card_id = ? AND student_id = ?) + "
+                                u"(SELECT COUNT(*) FROM lesson_entry WHERE deleted = 0 AND card_id = ?) + "
+                                u"(SELECT COUNT(*) FROM lesson_close WHERE deleted = 0 AND card_id = ? AND student_id = ?)"_s,
+                                { card, m.value(u"student_id"_s), card, card, m.value(u"student_id"_s) })
+                             .toInt()
+                         > 0;
         if (!hasContent) {
             // Its plans go with it (they are not kept like notes and pieces)
             bool ok = true;
@@ -866,6 +895,10 @@ bool DataService::deleteStudent(const QString &id)
     // confirmed that its share is gone (ended without the Nextcloud). The record stays.
     if (linkMayRemain(id))
         return false;
+    // The archive does not hold the tasks and lessons of schema 9 yet (phase 5, OP-23): a
+    // student who has them stays, so nothing is lost (S1, review round 2)
+    if (hasPracticeData(id))
+        return false;
     m_store->beginBatch();
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {
@@ -883,6 +916,26 @@ bool DataService::deleteStudent(const QString &id)
         ok = ok && m_store->update(u"library_item"_s, v.toMap().value(u"id"_s).toString(), { { u"lent_to"_s, QString() } });
     ok = ok && m_store->remove(u"student"_s, id);
     return m_store->endBatch(ok) && ok;
+}
+
+bool DataService::hasPracticeData(const QString &studentId) const
+{
+    if (!m_practice->available())
+        return false;
+    if (scalar(u"SELECT (SELECT COUNT(*) FROM practice_task WHERE deleted = 0 AND student_id = ?) + "
+               u"(SELECT COUNT(*) FROM lesson_close WHERE deleted = 0 AND student_id = ?) + "
+               u"(SELECT COUNT(*) FROM task_feedback WHERE deleted = 0 AND student_id = ?)"_s,
+               { studentId, studentId, studentId })
+            .toInt()
+        > 0)
+        return true;
+    // A lesson of one of the student's cards (a single lesson's lessons are the student's)
+    for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { studentId })) {
+        const QString card = m_practice->cardOf(v.toMap().value(u"id"_s).toString());
+        if (!card.isEmpty() && scalar(u"SELECT COUNT(*) FROM lesson_entry WHERE deleted = 0 AND card_id = ?"_s, { card }).toInt() > 0)
+            return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------------- single lessons kept together
@@ -1054,8 +1107,11 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
     return first;
 }
 
-bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll)
+bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
+                             const QString &loaded)
 {
+    if (!gateAllows(u"note"_s, id, forAll, loaded))
+        return false;
     m_store->beginBatch();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"note"_s, id) : QStringList { id }) {
@@ -1106,9 +1162,14 @@ QVariantList DataService::plans(const QString &membershipId) const
         p.insert(u"shared"_s, key.isEmpty() ? 1 : scalar(u"SELECT COUNT(*) FROM plan WHERE deleted = 0 AND group_key = ?"_s, { key }).toInt());
         // Blocks (heading and lines), or one per line; points: their headings as plain text
         const QVariantList list = blocks(p.value(u"content"_s).toString());
+        // The points lie open on the timetable and the lesson page: nothing "Nur für mich" in them
+        // (S4, fresh agent before round 6); the blocks keep everything for "Planen"
         QStringList points;
-        for (const QVariant &b : list)
-            points << b.toMap().value(u"heading"_s).toString();
+        for (const QVariant &b : blocks(NoteFormat::withoutPrivate(NoteFormat::normalized(p.value(u"content"_s).toString())))) {
+            const QString h = b.toMap().value(u"heading"_s).toString();
+            if (!h.trimmed().isEmpty())
+                points << h;
+        }
         p.insert(u"blocks"_s, list);
         p.insert(u"points"_s, points);
         p.insert(u"time"_s, start);
@@ -1180,6 +1241,26 @@ QString DataService::nextLessonDate(const QString &membershipId, const QString &
     return next;
 }
 
+QString DataService::lastLessonBeforeEnd(const QString &membershipId) const
+{
+    // "Stunde nachtragen" (decision 18.12.2026): the end day is the first day without the
+    // student, so the day before it at the latest, back to the lesson's weekday
+    const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
+    if (!lessonEnded(membership, today()))
+        return {};   // an end planned for later: the lesson still runs (review round 5)
+    const QDate end = QDate::fromString(membership.value(u"end_date"_s).toString(), Qt::ISODate);
+    if (!end.isValid())
+        return {};
+    const QVariantMap lesson = m_store->get(u"lesson"_s, membership.value(u"lesson_id"_s).toString());
+    QDate date = end.addDays(-1);
+    if (!lesson.isEmpty() && lesson.value(u"irregular"_s).toInt() == 0)
+        date = Qupil::Clock::lastWeekday(date, std::clamp(lesson.value(u"weekday"_s).toInt(), 0, 6) + 1);
+    const QDate start = QDate::fromString(membership.value(u"start_date"_s).toString(), Qt::ISODate);
+    if (start.isValid() && date < start)
+        return {};
+    return date.toString(Qt::ISODate);
+}
+
 QString DataService::nextDateOf(const QString &membershipId, const QString &after) const
 {
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
@@ -1202,10 +1283,12 @@ QString DataService::nextDateOf(const QString &membershipId, const QString &afte
 }
 
 QString DataService::savePlan(const QString &membershipId, const QString &id, const QString &date,
-                              const QString &content, bool forAll)
+                              const QString &content, bool forAll, const QString &loaded)
 {
     const QString text = NoteFormat::normalized(content);
     if (!id.isEmpty()) {
+        if (!gateAllows(u"plan"_s, id, forAll, loaded))
+            return {};
         m_store->beginBatch();
         bool ok = true;
         for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
@@ -1226,7 +1309,8 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
     if (!existing.isEmpty()) {
         const QVariantMap e = existing.first().toMap();
         const QString existingId = e.value(u"id"_s).toString();
-        return savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll);
+        return savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
+                        e.value(u"content"_s).toString());
     }
     const QString key = newId();
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
@@ -1285,10 +1369,15 @@ QString DataService::postponePlan(const QString &id, bool forAll)
     return m_store->endBatch(ok) && ok ? target : QString();
 }
 
-QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll)
+QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
+                                const QString &loaded)
 {
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || NoteFormat::normalized(noteContent).trimmed().isEmpty())
+        return {};
+    // Deleted or made private elsewhere since the sheet loaded it: the old blocks must not become
+    // a (public) note – the gate (S1/S4, rounds 6)
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     m_store->beginBatch();

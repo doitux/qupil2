@@ -3,8 +3,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 """Fast static checks of fixed project rules (CTest "rules", a few seconds).
 
-    python3 -I tools/dev/check-rules.py               # the rules; exit 1 on a violation
-    python3 -I tools/dev/check-rules.py --base REF    # also: warn when src/core changed without tests
+    python3 -I tools/dev/check-rules.py                      # the rules; exit 1 on a violation
+    python3 -I tools/dev/check-rules.py --base origin/main   # also: warn when a data path changed
+                                                             # without a changed test using it
+    python3 -I tools/dev/check-rules.py --base REF --strict  # … and fail instead of warning (CI); a commit
+                                                             # line "No-test: Class – reason" allows one
+    python3 -I tools/dev/check-rules.py --skip-commit-check  # CTest in a shallow checkout only
+    python3 -I tools/dev/test_check_rules.py                 # the checker's own counter-tests
 
 The rules come from .qupil-wissen/themen/qupil2-entwicklungsleitlinien.md, section
 "Arbeitsweise bei jeder Änderung". A rule changes only together with that file.
@@ -59,49 +64,564 @@ def check_text_touch():
             if line.lstrip().startswith("//") or not TEXT_INPUT.match(line):
                 continue
             end = block_end(lines, i)
-            if not any("TextTouch" in l for l in lines[i:end + 1]):
+            # A TextTouch element, not the word in a comment or a string (review round 4)
+            block = without_comments("\n".join(lines[i:end + 1]), strings=True)
+            if not re.search(r"\bTextTouch\s*\{", block):
                 fail("TextTouch", f"{rel}:{i + 1}",
                      "text input without TextTouch – use InputField or add TextTouch "
                      "(qupil2-editor-touch-plan.md)")
 
 
+def release_version(path):
+    """The value of the one 'constexpr int Version = N;' outside comments, else None (a commented
+    line must not stand in for the real one, review round 4)"""
+    found = re.findall(r"\bconstexpr\s+int\s+Version\s*=\s*(\d+)\s*;",
+                       without_comments((ROOT / path).read_text(encoding="utf-8"), strings=True))
+    return int(found[0]) if len(found) == 1 else None
+
+
 def check_release_limits():
-    schema_h = (ROOT / "src/core/Schema.h").read_text(encoding="utf-8")
-    m = re.search(r"constexpr int Version = (\d+);", schema_h)
-    if not m or int(m.group(1)) != PRODUCTIVE_SCHEMA:
+    if release_version("src/core/Schema.h") != PRODUCTIVE_SCHEMA:
         fail("Freigabegrenze", "src/core/Schema.h",
              f"productive Schema::Version must stay {PRODUCTIVE_SCHEMA} until it is released explicitly")
-    sync_h = (ROOT / "src/core/FolderSync.h").read_text(encoding="utf-8")
-    m = re.search(r"constexpr int Version = (\d+);", sync_h)
-    if not m or int(m.group(1)) != SYNC_FORMAT:
+    if release_version("src/core/FolderSync.h") != SYNC_FORMAT:
         fail("Freigabegrenze", "src/core/FolderSync.h",
              f"SyncFormat::Version must stay {SYNC_FORMAT}: a new format locks older devices out")
 
 
-def warn_core_without_tests(base):
-    """A change to the data core comes with a test (Arbeitsweise, Regel 2). Warning only."""
+def changed_files(base):
+    out = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"], cwd=ROOT,
+                         capture_output=True, text=True, check=True).stdout.split()
+    return out
+
+
+# The data core and the app's data paths (tasks, notes, archive, documents)
+DATA_PATHS = ("src/core/", "src/app/Practice", "src/app/DataService", "src/app/NoteFormat",
+              "src/app/ArchiveFormat", "src/app/DocumentService", "src/app/BookletService")
+
+
+def class_of(path):
+    """The class a data file belongs to: the most frequent 'Name::' qualifier, else its stem."""
     try:
-        out = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"], cwd=ROOT,
-                             capture_output=True, text=True, check=True).stdout.split()
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return path.stem
+    counts = {}
+    for name in re.findall(r"\b([A-Z]\w+)::", text):
+        counts[name] = counts.get(name, 0) + 1
+    for name in list(counts):
+        if re.fullmatch(r"Q[A-Z]\w*|Qt|std", name):
+            del counts[name]   # Qt's classes, not the file's own
+    return max(counts, key=counts.get) if counts else path.stem
+
+
+def warn_core_without_tests(base, strict=False):
+    """A change to a data path comes with a test that uses that class (Arbeitsweise, Regel 2).
+    A warning; with --strict an error."""
+    try:
+        out = changed_files(base)
     except (OSError, subprocess.CalledProcessError) as e:
-        print(f"note: could not compare with {base}: {e}")
+        if strict:   # the gate must not drop out silently (review round 4)
+            fail("Datenweg ohne Test", "diff", f"could not compare with {base}: {e}")
+        else:
+            print(f"note: could not compare with {base}: {e}")
         return
-    core = [f for f in out if f.startswith("src/core/")]
-    tests = [f for f in out if f.startswith("tests/")]
-    if core and not tests:
-        msg = "src/core changed without a change in tests/: " + ", ".join(core)
-        print(f"::warning title=Data core without test::{msg}")
-        print("warning:", msg)
+    tests = [ROOT / f for f in out if f.startswith("tests/") or f.startswith("src/app/UiTest")]
+    test_text = ""
+    for t in tests:
+        if t.exists():
+            test_text += t.read_text(encoding="utf-8", errors="replace")
+    # A class named only in a comment (round 3) or a string (round 4) is no test
+    test_text = without_comments(test_text, strings=True)
+    # A data change without a test on purpose: a commit line "No-test: Class – reason"
+    waived = {}
+    try:
+        log = subprocess.run(["git", "log", "--format=%B", f"{base}..HEAD"], cwd=ROOT, capture_output=True, text=True).stdout
+        for m in re.finditer(r"^No-test: (\w+) [–-] (.{15,})$", log, re.M):
+            waived[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    untested = []
+    for f in out:
+        if not f.startswith(DATA_PATHS) or not (ROOT / f).exists():
+            continue
+        name = class_of(ROOT / f)
+        if not re.search(rf"\b{re.escape(name)}\b", test_text) and name not in waived:
+            untested.append(f"{f} ({name})")
+    if untested:
+        msg = "data paths changed without a changed test that uses them: " + ", ".join(untested)
+        if strict:
+            fail("Datenweg ohne Test", "diff", msg)
+        else:
+            print(f"::warning title=Data path without test::{msg}")
+            print("warning:", msg)
+
+
+KNOWLEDGE = ROOT / ".qupil-wissen"
+GUIDELINES = "themen/qupil2-entwicklungsleitlinien.md"
+OPEN_POINTS = "themen/qupil2-offene-punkte.md"
+OPEN_POINT = re.compile(r"^- (OP-\d{2,}) \| Ziel: Phase (\d+) \| Stand: (offen|erledigt|verschoben) \| \S")
+LOOKS_LIKE_POINT = re.compile(r"^\s*[-–—*•]?\s*OP-\d")
+REPORT_POINT = re.compile(r"^- (OP-\d{2,}) \| Stand: (erledigt|verschoben) \| (Nachweis|Grund): (.{10,})$")
+REPORT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-phase-(\d+)-[a-z0-9-]+\.md$")
+# Reports from this day on follow Leitlinien §4.7 as of 18.12.2026 (whole code, rule check)
+REPORT_RULES_SINCE = "2026-12-18"
+PRE_REVIEW_HEADING = "## Vorprüfung durch einen frischen Agenten"
+PRE_REVIEW_REQUIRED = True
+
+
+def prose_lines(text):
+    """The lines of a report outside code blocks, quotes and HTML comments (a section hidden in
+    <!-- … --> is not shown, so it counts for nothing, review round 4)."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    out = []
+    fenced = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if not fenced and not line.lstrip().startswith(">"):
+            out.append(line)
+    return out
+
+
+def section(lines, heading):
+    """The lines under a '## heading' up to the next '## ' heading, or None."""
+    for i, line in enumerate(lines):
+        if line.strip() == heading:
+            body = []
+            for rest in lines[i + 1:]:
+                if rest.startswith("## "):
+                    break
+                body.append(rest)
+            return body
+    return None
+
+
+_known_commits = {}
+SKIP_COMMIT_CHECK = False   # --skip-commit-check: only for the CTest run inside a shallow build checkout
+
+
+def full_history():
+    """Commits can be checked: git present and not a shallow clone."""
+    if "full" not in _known_commits:
+        r = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, capture_output=True, text=True)
+        _known_commits["full"] = r.returncode == 0 and r.stdout.strip() == "false"
+    return _known_commits["full"]
+
+
+def commit_exists(sha):
+    if sha not in _known_commits:
+        r = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=ROOT, capture_output=True)
+        _known_commits[sha] = r.returncode == 0
+    return _known_commits[sha]
+
+
+def without_comments(text, strings=False):
+    """C++/QML without // and /* */ comments (a name only in a comment proves nothing); with
+    \a strings also without string literals. One pass, so '//' inside a string is no comment."""
+    literal = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|'
+    def keep(m):
+        t = m.group(0)
+        if t.startswith(("//", "/*")) or strings:
+            return " "
+        return t
+    return re.sub(literal + r"//[^\n]*|/\*.*?\*/", keep, text, flags=re.S)
+
+
+_sources = {}
+
+
+def sources(kind):
+    """'tests': test files, 'ui': UI test files, 'code': app code (C++ and QML), all without comments."""
+    if kind not in _sources:
+        globs = {"tests": [("tests", "*.cpp")], "ui": [("src/app", "UiTest*.cpp")],
+                 "code": [("src", "**/*.cpp"), ("src", "**/*.h"), ("qml", "**/*.qml")]}[kind]
+        parts = []
+        for folder, pattern in globs:
+            for path in sorted((ROOT / folder).glob(pattern)):
+                # A test or code name only inside a string is none (review round 5); the UI cases
+                # are named in strings (add(u"name"…)), so those keep theirs
+                parts.append(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=kind != "ui"))
+        _sources[kind] = "\n".join(parts)
+    return _sources[kind]
+
+
+def is_test(name):
+    """A test function defined in tests/ (not just named somewhere)."""
+    return re.search(rf"\bvoid\s+{re.escape(name)}\s*\(", sources("tests")) is not None
+
+
+def is_ui_case(name):
+    """A UI test case: add(u"name"…) in the UI tests, or dialogs-<entry> of the keyboard test."""
+    ui = sources("ui")
+    if re.search(rf'add\(u"{re.escape(name)}"', ui):
+        return True
+    return name.startswith("dialogs-") and re.search(rf'u"{re.escape(name[len("dialogs-"):])}"_s', ui) is not None
+
+
+def is_code_name(name):
+    """A name defined in the app: Class::member, a function or property, or a QML type."""
+    code = sources("code")
+    if "::" in name:
+        cls, member = name.split("::", 1)
+        return re.search(rf"\b{re.escape(cls)}::{re.escape(member)}\b", code) is not None
+    if any((ROOT / "qml").rglob(f"{name}.qml")):
+        return True   # a QML type
+    return re.search(rf"(\b{re.escape(name)}\s*\(|\bproperty\s+[\w<>]+\s+{re.escape(name)}\b|\bclass\s+{re.escape(name)}\b)",
+                     code) is not None
+
+
+def is_path(token):
+    token = re.sub(r"[:#].*$", "", token)
+    if (ROOT / token).exists():
+        return True
+    if "/" not in token and re.search(r"\.\w{1,4}$", token):
+        return any(ROOT.glob(f"**/{token}"))
+    return False
+
+
+def check_token(where, token, require_strong=False):
+    """One `reference`: what kind it is, or a problem. Returns its kind ('test', 'ui', 'commit',
+    'code', 'path') or None. Every reference must be checkable (review round 3)."""
+    token = token.strip().rstrip("()")
+    if re.fullmatch(r"[0-9a-f]{7,40}", token):
+        if not full_history() and SKIP_COMMIT_CHECK:
+            return "commit"
+        if not full_history():
+            fail("Beleg", where, f"commit {token}: shallow clone or no git – run with the full history "
+                                 "(or --skip-commit-check where that is intended)")
+            return None
+        if not commit_exists(token):
+            fail("Beleg", where, f"commit {token} does not exist")
+            return None
+        return "commit"
+    if re.fullmatch(r"[a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9]*", token) and is_test(token):
+        return "test"
+    if re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", token) and is_ui_case(token):
+        return "ui"
+    if re.fullmatch(r"[A-Za-z_]\w*(::\w+)?", token) and len(token) >= 3 and is_code_name(token):
+        return "code"
+    if re.fullmatch(r"[\w.\-/]+(:\d+)?", token) and is_path(token):
+        return "path"
+    fail("Beleg", where, f"`{token}` is no test, UI case, commit, code name or file of this repository")
+    return None
+
+
+def check_evidence(where, text):
+    """Every `reference` must exist (no evidence made up). Returns the kinds found."""
+    return [k for k in (check_token(where, t) for t in re.findall(r"`([^`]+)`", text)) if k]
+
+
+def guideline_keys():
+    path = KNOWLEDGE / GUIDELINES
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    m = re.search(r"<!-- abgleich-start -->(.*?)<!-- abgleich-end -->", text, re.S)
+    if not m:
+        fail("Leitlinien", GUIDELINES, "no list of Abgleich keys (<!-- abgleich-start --> … <!-- abgleich-end -->)")
+        return []
+    return re.findall(r"^- `(A-[^`]+)`", m.group(1), re.M)
+
+
+def open_points():
+    """{OP: (phase, state)} from the list; malformed lines are errors."""
+    path = KNOWLEDGE / OPEN_POINTS
+    if not path.exists():
+        fail("offene-punkte", OPEN_POINTS, "missing")
+        return {}
+    seen = {}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not LOOKS_LIKE_POINT.match(line):
+            continue
+        m = OPEN_POINT.match(line)
+        if not m:
+            fail("offene-punkte", f"{path.name}:{n}", "line does not follow '- OP-NN | Ziel: Phase N | Stand: … | …'")
+            continue
+        if m.group(1) in seen:
+            fail("offene-punkte", f"{path.name}:{n}", f"{m.group(1)} used twice")
+        seen[m.group(1)] = (int(m.group(2)), m.group(3))
+    return seen
+
+
+def phase_reports():
+    """{phase: [report paths under the current rules, oldest first]}: a report from before
+    18.12.2026 does not count as a phase report (review round 3: an old one let points through)"""
+    out = {}
+    for report in sorted((KNOWLEDGE / "pruefberichte").glob("*.md")):
+        m = REPORT_NAME.match(report.name)
+        if m and report.name[:10] >= REPORT_RULES_SINCE:
+            out.setdefault(int(m.group(1)), []).append(report)
+    return out
+
+
+def check_open_points():
+    """Leitlinien §4.7 (user's request 18.12.2026): every point deferred to a phase stands with its
+    state and evidence in that phase's newest report, so none is overlooked."""
+    points = open_points()
+    reports = phase_reports()
+    for point, (phase, state) in sorted(points.items()):
+        if state == "erledigt" and phase not in reports:
+            fail("offene-punkte", OPEN_POINTS, f"{point} is done, but phase {phase} has no report")
+    for phase, files in sorted(reports.items()):
+        newest = files[-1]
+        mine = {p: s for p, (ph, s) in points.items() if ph == phase}
+        body = section(prose_lines(newest.read_text(encoding="utf-8")), "## Offene Punkte")
+        if body is None:
+            if mine:
+                fail("offene-punkte", newest.name, "no section '## Offene Punkte'")
+            continue
+        named = {}
+        for line in body:
+            if not LOOKS_LIKE_POINT.match(line):
+                continue
+            m = REPORT_POINT.match(line)
+            if not m:
+                fail("offene-punkte", newest.name,
+                     f"'{line.strip()[:60]}' – needs '- OP-NN | Stand: erledigt | Nachweis: …' "
+                     "or '- OP-NN | Stand: verschoben | Grund: …'")
+                continue
+            point, state, kind, rest = m.groups()
+            named[point] = state
+            if (state == "erledigt") != (kind == "Nachweis"):
+                fail("offene-punkte", newest.name, f"{point}: erledigt needs 'Nachweis', verschoben needs 'Grund'")
+            if state == "verschoben" and "Nutzer" not in rest:
+                fail("offene-punkte", newest.name, f"{point}: postponing is the user's decision – name it")
+            kinds = check_evidence(f"{newest.name} {point}", rest)
+            if state == "erledigt" and not {"test", "ui"} & set(kinds) and "ohne eigenen Test" not in rest:
+                fail("offene-punkte", newest.name, f"{point}: done needs a test or UI case of this repository in `backticks` "
+                                                   "(or 'ohne eigenen Test' with the reason and a commit)")
+            if state == "erledigt" and "ohne eigenen Test" in rest and "commit" not in kinds:
+                fail("offene-punkte", newest.name, f"{point}: 'ohne eigenen Test' needs the commit in `backticks`")
+        for point, state in sorted(mine.items()):
+            if point not in named:
+                fail("offene-punkte", newest.name, f"{point} (target phase {phase}) is not named in '## Offene Punkte'")
+            elif state != named[point]:
+                fail("offene-punkte", newest.name, f"{point}: '{named[point]}' here, '{state}' in the list")
+
+
+def check_reports():
+    """Leitlinien §4.7: a report invites the whole new code in depth and holds the check against
+    the guidelines with evidence, one row per key (reports from 18.12.2026 on)."""
+    keys = guideline_keys()
+    for report in sorted((KNOWLEDGE / "pruefberichte").glob("*.md")):
+        if report.name[:10] < REPORT_RULES_SINCE:
+            continue
+        lines = prose_lines(report.read_text(encoding="utf-8"))
+        if not REPORT_NAME.match(report.name) and not any(l.strip() == "Phase: keine" for l in lines):
+            fail("pruefbericht", report.name, "name it JJJJ-MM-TT-phase-N-thema.md, or say 'Phase: keine'")
+        if not any("ganzen neuen Code" in l for l in lines):
+            fail("pruefbericht", report.name, "no request to review the whole new code in depth (§4.7)")
+        # Before the review request: a fresh agent that did not write the code checked it (user's
+        # decision 18.12.2026, review round 5); its findings and what became of them
+        pre = section(lines, PRE_REVIEW_HEADING)
+        if PRE_REVIEW_REQUIRED and (pre is None or len(" ".join(pre).strip()) < 80):
+            fail("pruefbericht", report.name, f"no section '{PRE_REVIEW_HEADING}' with its findings (§4.7)")
+        elif PRE_REVIEW_REQUIRED and not re.search(r"\b(\d+ (Blocker|Befunde?)|keine Befunde)\b", " ".join(pre)):
+            fail("pruefbericht", report.name, f"'{PRE_REVIEW_HEADING}': say how many findings (e.g. '3 Blocker', 'keine Befunde')")
+        body = section(lines, "## Abgleich mit den Leitlinien")
+        if body is None:
+            fail("pruefbericht", report.name, "no section '## Abgleich mit den Leitlinien' (§4.7)")
+            continue
+        rows = {}
+        for line in body:
+            cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
+            if cells and re.fullmatch(r"`?(A-[^`|]+)`?", cells[0]):
+                key = cells[0].strip("`")
+                if key in rows:
+                    fail("pruefbericht", report.name, f"Abgleich: {key} twice")
+                rows[key] = cells
+        for key in keys:
+            cells = rows.get(key)
+            if not cells:
+                fail("pruefbericht", report.name, f"Abgleich: no row for {key}")
+                continue
+            evidence = cells[-1]
+            if len(cells) < 3 or evidence in ("", "-", "–") or (len(evidence) < 10 and not evidence.startswith("nicht anwendbar")):
+                fail("pruefbericht", report.name, f"Abgleich {key}: no evidence")
+            elif evidence.startswith("nicht anwendbar") and len(evidence) < 25:
+                fail("pruefbericht", report.name, f"Abgleich {key}: 'nicht anwendbar' needs a reason")
+            check_evidence(f"{report.name} {key}", " | ".join(cells[1:-1]))   # every reference exists
+            # The evidence column itself names it (a reference in another column is no evidence, round 4)
+            kinds = check_evidence(f"{report.name} {key}", evidence)
+            if not kinds and not evidence.startswith("nicht anwendbar"):
+                fail("pruefbericht", report.name, f"Abgleich {key}: name at least one test, UI case, commit or file "
+                                                  "in `backticks` in the evidence column (prose alone proves nothing)")
+
+
+WRITE_PATHS_DOC = "docs/tasks-model.md"
+WRITE_PATHS_HEADING = "## Write paths and their guards (review round 4)"
+GUARD_CELL = re.compile(r"^(yes\b.{3,}|(no|n/a) – .{5,})$")
+
+
+def write_functions():
+    """The functions that must stand in the table: every writing (non-const) function defined in
+    DataServicePractice.cpp, and every public writing member of Practice."""
+    names = []
+    screen = without_comments((ROOT / "src/app/DataServicePractice.cpp").read_text(encoding="utf-8"), strings=True)
+    for m in re.finditer(r"^[A-Za-z][\w:<>, ]*?\bDataService::(\w+)\(([^)]*)\)\s*(const)?\s*\{", screen, re.M | re.S):
+        if not m.group(3) and m.group(1) not in names:
+            names.append(m.group(1))
+    header = without_comments((ROOT / "src/app/Practice.h").read_text(encoding="utf-8"), strings=True)
+    public = header.split("public:", 1)[-1].split("private:", 1)[0]
+    for m in re.finditer(r"^\s+(Q_INVOKABLE\s+)?(static\s+)?(explicit\s+)?[\w:<>]+\s+(\w+)\(([^;]*?)\)\s*(const)?\s*(override)?\s*;",
+                         public, re.M | re.S):
+        if not m.group(2) and not m.group(6) and m.group(4) != "Practice":
+            names.append("Practice::" + m.group(4))
+    return names
+
+
+def check_write_paths():
+    """Every write path of the tasks stands in the table with its guards and a test (review
+    round 4: a write path without the guard for ended lessons came up only in a review)."""
+    path = ROOT / WRITE_PATHS_DOC
+    body = section(prose_lines(path.read_text(encoding="utf-8")), WRITE_PATHS_HEADING) if path.exists() else None
+    if body is None:
+        fail("Schreibwege", WRITE_PATHS_DOC, f"no section '{WRITE_PATHS_HEADING}'")
+        return
+    rows = {}
+    for line in body:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.strip().startswith("|") else []
+        m = re.fullmatch(r"`([\w:]+)`", cells[0]) if cells else None
+        if not m:
+            continue
+        name = m.group(1)
+        if name in rows:
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name} twice")
+        rows[name] = cells
+        if len(cells) != 7:
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name}: needs 7 columns (path, five guards, tests)")
+            continue
+        for guard, cell in zip(("Ended", "First day", "Foreign", "Loaded", "Private"), cells[1:6]):
+            if not GUARD_CELL.match(cell):
+                fail("Schreibwege", WRITE_PATHS_DOC, f"{name} / {guard}: 'yes …', 'no – reason' or 'n/a – reason'")
+        kinds = check_evidence(f"{WRITE_PATHS_DOC} {name}", cells[6])
+        if not {"test", "ui"} & set(kinds):
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name}: name a test or UI case in `backticks`")
+        if not is_code_name(name.split("::")[-1] if "::" not in name else name):
+            fail("Schreibwege", WRITE_PATHS_DOC, f"{name}: no such function")
+    for name in write_functions():
+        if name not in rows:
+            fail("Schreibwege", WRITE_PATHS_DOC, f"write path {name} has no row – say which guards hold for it")
+
+
+# ---------------------------------------------------------------- the gate (decision 19.12.2026)
+
+GATE = "gateAllows("
+# Functions that write notes or plans and need no gate, each with its reason. A new one without
+# the gate fails until it stands here – the question is asked when it is built, not in a review.
+GATE_NOT_NEEDED = {
+    "addNote": "a new note: nothing was loaded (a copy's source is asked with sourceNowPrivate)",
+    "postponePlan": "moves a plan to the next lesson; joins texts read now, nothing from a window",
+    "setNoteVisibility": "writes only the switch the window changed, never a text",
+    "keepNotePrivate": "only makes private (the safe direction)",
+}
+# QML calls of gated functions with the number of arguments they need (the last is the loaded
+# text): a call without it would fail only at run time, silently
+GATED_CALLS = {"updateNote": 5, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
+NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
+
+
+def function_bodies(text, cls="DataService"):
+    """(name, body) of every function of \a cls defined in \a text (comments already removed)."""
+    out = []
+    for m in re.finditer(r"\b" + cls + r"::(\w+)\(", text):
+        brace = text.find("{", m.end())
+        semi = text.find(";", m.end())
+        if brace < 0 or (0 <= semi < brace and ")" not in text[m.end():semi]):
+            continue
+        depth, i = 0, brace
+        while i < len(text):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            if depth == 0:
+                break
+            i += 1
+        out.append((m.group(1), text[brace:i + 1]))
+    return out
+
+
+def call_args(text, start):
+    """Top-level arguments of the call whose '(' is at \a start (strings and nesting respected)."""
+    depth, i, args, cur, quote = 0, start, [], "", None
+    while i < len(text):
+        c = text[i]
+        if quote:
+            cur += c
+            if c == "\\":
+                cur += text[i + 1] if i + 1 < len(text) else ""
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+            cur += c
+        elif c in "([{":
+            depth += 1
+            if depth > 1:
+                cur += c
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append(cur)
+                break
+            cur += c
+        elif c == "," and depth == 1:
+            args.append(cur)
+            cur = ""
+        else:
+            cur += c
+        i += 1
+    return [a for a in args if a.strip()] if len(args) > 1 or (args and args[0].strip()) else []
+
+
+def check_gate():
+    """Every function that writes a note or plan calls the gate or says why it needs none, and
+    every QML call of a gated function passes the loaded text (decision 19.12.2026)."""
+    for path in sorted((ROOT / "src/app").glob("DataService*.cpp")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        for name, body in function_bodies(text):
+            write = NOTE_OR_PLAN_WRITE.search(body)
+            if not write or name in GATE_NOT_NEEDED:
+                continue
+            # Asked and obeyed before the first write: "if (!gateAllows(" ahead of it (a call whose
+            # result is dropped, or one after the write, proves nothing – fresh check, round 7)
+            gate = re.search(r"if\s*\(\s*!\s*gateAllows\(", body)
+            if not gate or gate.start() > write.start():
+                fail("Türsteher", path.relative_to(ROOT).as_posix(),
+                     f"{name} writes a note or plan without the gate (if (!gateAllows(…)) before the first write) – call it, or add it with a reason to GATE_NOT_NEEDED")
+    for path in sorted((ROOT / "qml").glob("**/*.qml")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        # The general writers would pass by the gate
+        for m in re.finditer(r"\bData\.(update|create|remove)\s*\(\s*[\"'](note|plan)[\"']", text):
+            line = text.count("\n", 0, m.start()) + 1
+            fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
+                 f"Data.{m.group(1)}(\"{m.group(2)}\", …) passes by the gate – use the note/plan functions")
+        for m in re.finditer(r"\bData\.(" + "|".join(GATED_CALLS) + r")\s*\(", text):
+            n = len(call_args(text, m.end() - 1))
+            if n != GATED_CALLS[m.group(1)]:
+                line = text.count("\n", 0, m.start()) + 1
+                fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
+                     f"Data.{m.group(1)} with {n} arguments, needs {GATED_CALLS[m.group(1)]} (the last: the text as loaded)")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", help="also warn when src/core changed since BASE without tests")
+    ap.add_argument("--base", help="also warn when a data path changed since BASE without a test using it")
+    ap.add_argument("--strict", action="store_true", help="with --base: a data path without test is an error")
+    ap.add_argument("--skip-commit-check", action="store_true",
+                    help="do not check commits named as evidence (only for a shallow build checkout, CTest)")
     args = ap.parse_args()
+    if args.strict and not args.base:   # strict without a base would check no data path (review round 5)
+        ap.error("--strict needs --base REF")
+    global SKIP_COMMIT_CHECK
+    SKIP_COMMIT_CHECK = args.skip_commit_check
     check_text_touch()
     check_release_limits()
+    check_open_points()
+    check_reports()
+    check_write_paths()
+    check_gate()
     if args.base:
-        warn_core_without_tests(args.base)
+        warn_core_without_tests(args.base, args.strict)
     for p in problems:
         print(p)
     print(f"rules: {'FAILED' if problems else 'ok'} ({len(problems)} problem(s))")

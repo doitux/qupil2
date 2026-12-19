@@ -24,6 +24,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QUuid>
 #include <QSettings>
 #include <QSqlQuery>
 #include <QSysInfo>
@@ -300,7 +301,9 @@ QList<UiTest::Node> UiTest::nodes() const
 
 bool UiTest::find(const QString &pattern, Node *found) const
 {
-    // "edit:^Vorname$" – only elements of that role (edit, button, …)
+    // "edit:^Vorname$" – only elements of that role (edit, button, …); "first:…" – the first match
+    // in the tree instead of the last (the page's own button before those of its list, e.g. the
+    // student's "Weitere Aktionen" before a note's)
     QString role;
     QString text = pattern;
     static const QRegularExpression rolePrefix(u"^([a-z]+):(.*)$"_s);
@@ -309,8 +312,13 @@ bool UiTest::find(const QString &pattern, Node *found) const
         role = m.captured(1);
         text = m.captured(2);
     }
+    const bool first = role == u"first"_s;
+    if (first)
+        role.clear();
     const QRegularExpression regex(text);
-    const QList<Node> all = nodes();
+    QList<Node> all = nodes();
+    if (first)
+        std::reverse(all.begin(), all.end());
     // The last match is on top (editors and dialogs come after the page in the tree)
     // On the screen first, then scrolled out of sight
     for (const bool onScreen : { true, false }) {
@@ -2644,7 +2652,10 @@ void UiTest::addCases()
                 << see(u"^UI-Test Tonleiter$"_s)
                 << tap(u"^Aufklappen: UI-Test Tonleiter$"_s, u"unfold the points"_s)
                 << see(u"^Einklappen: UI-Test Tonleiter$"_s)
-                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker$"_s)
+                << see(u"^Bogen locker$"_s)
+                // The done point is folded into one line (decision 17.12.2026, variant A)
+                << gone(u"^Metronom 60$"_s) << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s)
+                << see(u"^Metronom 60$"_s)
                 << snap(u"practice-card-open"_s)
                 << check(u"saved with two stable point ids"_s, [this, membership, taskId, pointIds] {
                        const QVariantList tasks = m_data->practiceTasks(*membership);
@@ -2663,7 +2674,7 @@ void UiTest::addCases()
                               && !ps.at(1).toMap().value(u"done"_s).toBool();
                    })
                 // Edit title and point text, add a point, tick/un-tick and save again.
-                << tap(u"^Ändern: UI-Test Tonleiter$"_s) << see(u"edit:^Aufgabe$"_s)
+                << tap(u"^Aktionen: UI-Test Tonleiter$"_s) << tap(u"^Bearbeiten$"_s) << see(u"edit:^Aufgabe$"_s)
                 << tap(u"edit:^Aufgabe$"_s) << clearField() << type(u"UI-Test Tonleiter neu"_s)
                 << tap(u"edit:^Punkt$"_s) << clearField() << type(u"Bogen locker ergänzt"_s)
                 << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"Tonleiter G-Dur"_s)
@@ -2674,7 +2685,8 @@ void UiTest::addCases()
                 << snap(u"practice-edit-again"_s)
                 << tap(u"^Speichern$"_s) << gone(u"edit:^Aufgabe$"_s)
                 << see(u"^UI-Test Tonleiter neu$"_s)
-                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s) << see(u"^Bogen locker ergänzt$"_s)
                 << check(u"edited: same task and point ids, one new point, check marks toggled"_s,
                          [this, membership, taskId, pointIds] {
                              const QVariantList tasks = m_data->practiceTasks(*membership);
@@ -2712,7 +2724,8 @@ void UiTest::addCases()
                 << openStudent(u"Lena Muster"_s)
                 << see(u"^UI-Test Tonleiter neu$"_s)
                 << tap(u"^UI-Test Tonleiter neu$"_s, u"unfold the saved task again"_s)
-                << see(u"^Metronom 60$"_s) << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << see(u"^Metronom 60$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s) << see(u"^Bogen locker ergänzt$"_s)
                 << snap(u"practice-reentered"_s)
                 << check(u"same ids and check marks after leaving and re-entering"_s,
                          [this, membership, taskId, pointIds] {
@@ -2774,7 +2787,7 @@ void UiTest::addCases()
                 << check(u"task controls are compact, ordered unfold, edit, grip and do not overlap"_s, [this] {
                        Node fold, edit, grip;
                        const bool found = find(u"^(Aufklappen|Einklappen): UI-Test Priorität$"_s, &fold)
-                                          && find(u"^Ändern: UI-Test Priorität$"_s, &edit)
+                                          && find(u"^Aktionen: UI-Test Priorität$"_s, &edit)
                                           && find(u"^Aufgabe verschieben.*: UI-Test Priorität$"_s, &grip);
                        if (!found || fold.rect.isEmpty() || edit.rect.isEmpty() || grip.rect.isEmpty())
                            return false;
@@ -2799,20 +2812,20 @@ void UiTest::addCases()
                        const QVariantList tasks = m_data->practiceTasks(*membership);
                        return tasks.size() == 2 && tasks.at(0).toMap().value(u"title"_s).toString() == u"UI-Test Priorität"_s;
                    })
-                // Finish the lesson: cancel keeps everything; confirming documents the current state.
-                << tap(u"^Stunde abschließen$"_s, u"open the finish lesson dialog"_s)
-                << see(u"^Abbrechen$"_s)
-                << tap(u"^Abbrechen$"_s) << gone(u"^Abbrechen$"_s)
-                << check(u"cancelling the finish dialog created no lesson"_s, [this, membership] {
+                // "+ Stunde" (phase 3): cancel keeps everything; "Stunde abschließen" closes the lesson
+                << tap(u"^Stunde$"_s, u"open the lesson window"_s)
+                << see(u"^(Stunde abschließen|Abschließen)$"_s) << see(u"^Abbrechen$"_s)
+                << snap(u"practice-lesson-window"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"cancelling the lesson window created no lesson"_s, [this, membership] {
                        return m_data->practiceLessons(*membership).isEmpty();
                    })
                 << see(u"^Noch keine abgeschlossenen Stunden$"_s)
                 << snap(u"practice-history-empty"_s)
-                << tap(u"^Stunde abschließen$"_s, u"open the finish lesson dialog again"_s)
-                << tap(u"button:^Stunde abschließen$"_s, u"confirm finishing the lesson"_s)
-                << see(u"^Stunde heute abgeschlossen$"_s)
-                << gone(u"^Stunde abschließen$"_s)
-                << see(u"^Unterrichtsverlauf$"_s) << see(u"^Stunde vom "_s)
+                << tap(u"^Stunde$"_s, u"open the lesson window again"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"finish the lesson"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << see(u"^Unterrichtsverlauf$"_s) << see(u"^Einklappen: "_s)
                 << snap(u"practice-history-collapsed"_s)
                 << check(u"finished lesson stores the current task and point snapshot"_s, [this, membership] {
                        const QVariantList lessons = m_data->practiceLessons(*membership);
@@ -2836,9 +2849,9 @@ void UiTest::addCases()
                               && p2.at(1).toMap().value(u"done"_s).toBool()
                               && !p2.at(2).toMap().value(u"done"_s).toBool();
                    })
-                << tap(u"^Stunde vom "_s, u"unfold the lesson history entry"_s)
-                << see(u"^Weniger wichtig$"_s) << see(u"^Wichtig$"_s)
-                << see(u"^Bogen locker ergänzt$"_s) << see(u"^Tonleiter G-Dur$"_s)
+                // The newest lesson is open: what came new and what was done in it
+                << see(u"^neu aufgegeben: Weniger wichtig$"_s) << see(u"^neu aufgegeben: Wichtig$"_s)
+                << see(u"^erledigt: Bogen locker ergänzt$"_s) << see(u"^neu aufgegeben: Tonleiter G-Dur$"_s)
                 << snap(u"practice-history-open"_s)
                 << check(u"finishing the same day again is not offered"_s, [this] {
                        return !find(u"^Stunde abschließen$"_s);
@@ -2892,10 +2905,9 @@ void UiTest::addCases()
                               && tasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
                    })
                 // Finish this lesson too, so the restart phase can check the history survives.
-                << tap(u"^Stunde abschließen$"_s, u"finish the restart lesson"_s)
-                << see(u"^Abbrechen$"_s)
-                << tap(u"button:^Stunde abschließen$"_s, u"confirm finishing the restart lesson"_s)
-                << see(u"^Stunde heute abgeschlossen$"_s)
+                << tap(u"^Stunde$"_s, u"open the lesson window for the restart lesson"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"finish the restart lesson"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
                 << check(u"lesson history for the restart is saved"_s, [this, membership] {
                        const QVariantList lessons = m_data->practiceLessons(*membership);
                        if (lessons.size() != 1)
@@ -2904,6 +2916,866 @@ void UiTest::addCases()
                        return snapTasks.size() == 1
                               && snapTasks.first().toMap().value(u"title"_s).toString() == u"Neustart-Aufgabe"_s;
                    });
+
+        // Phase 3: the lesson window with the lesson's tasks, the history, a pause "until
+        // about", the correction of the newest lesson (decisions 17.12.2026)
+        auto flowMembership = std::make_shared<QString>();
+        auto closingsBefore = std::make_shared<int>(0);
+        auto savedEntry = std::make_shared<QString>();
+        auto closedEntry = std::make_shared<QString>();
+        auto planId = std::make_shared<QString>();
+        auto groupStudent = std::make_shared<QString>();
+        auto groupLesson = std::make_shared<QString>();
+        auto otherStudent = std::make_shared<QString>();
+        auto remotePoint = std::make_shared<QString>();
+        auto privateNote = std::make_shared<QString>();
+        auto groupMembership = std::make_shared<QString>();
+        auto conflictClosing = std::make_shared<QString>();
+        //! A sheet of the main window by its name (Main.qml sheet())
+        const auto sheetNamed = [this](const QString &name) -> QObject * {
+            QVariant sheet;
+            QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, name));
+            return sheet.value<QObject *>();
+        };
+        const auto taskNamed = [this, flowMembership](const QString &title) {
+            for (const QVariant &v : m_data->practiceTasks(*flowMembership))
+                if (v.toMap().value(u"title"_s).toString() == title)
+                    return v.toMap();
+            return QVariantMap();
+        };
+        Case &f = add(u"practice-lesson-flow"_s,
+                      u"test mode, phase 3: a lesson through '+ Stunde', its history, a pause, a correction"_s);
+        f.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                << act(u"Lena's lesson: tasks given in a lesson before"_s, [this, sampleMembership, flowMembership, closingsBefore] {
+                       if (!sampleMembership(u"Lena Muster"_s, flowMembership.get()))
+                           return;
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       for (const QVariant &v : m_data->practiceTasks(*flowMembership))
+                           m_data->deletePracticeTask(*flowMembership, v.toMap().value(u"id"_s).toString());
+                       // A lesson of today closed by a case before: cancelled, so today's lesson is new
+                       const QString today = m_data->practiceLesson(*flowMembership, m_data->today()).value(u"entry_id"_s).toString();
+                       if (!today.isEmpty())
+                           m_app->store()->update(u"lesson_entry"_s, today, { { u"state"_s, 2 } });
+                       m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Etüde"_s,
+                                                { QVariantMap { { u"text"_s, u"UI-Takt 1–8"_s } }, QVariantMap { { u"text"_s, u"UI-Takt 9–16"_s } } });
+                       m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Tonleiter"_s, {});
+                       m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Lied"_s, {});
+                       const QString before = Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
+                       m_data->savePracticeLesson(student, *flowMembership, before, QVariantMap { { u"tasks"_s, QVariantList() } }, {}, true);
+                       *closingsBefore = m_data->practiceLessons(*flowMembership).size();
+                   })
+                << check(u"the tasks are given"_s, [this, flowMembership, closingsBefore] {
+                       return !flowMembership->isEmpty() && *closingsBefore >= 1 && m_data->practiceTasks(*flowMembership).size() == 3;
+                   })
+                << openStudent(u"Lena Muster"_s)
+                << see(u"^UI-Etüde$"_s)
+                << check(u"the practice phase began a week ago"_s, [this, flowMembership] {
+                       return m_data->practiceCardInfo(*flowMembership).value(u"since"_s).toString()
+                              == Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
+                   })
+                // The lesson: a point done, a task finished, a new task, a note; then closed
+                << tap(u"^Stunde$"_s, u"open the lesson window"_s) << see(u"^Geschafft: UI-Tonleiter$"_s)
+                // Three running tasks, still no "Alle abhaken" in the real window (D-03)
+                << gone(u"^Alle abhaken$"_s)
+                << tap(u"^UI-Etüde$"_s, u"unfold the étude"_s) << see(u"^UI-Takt 1–8$"_s)
+                << tap(u"^UI-Takt 1–8$"_s, u"a point is done"_s)
+                << tap(u"^Geschafft: UI-Tonleiter$"_s, u"a whole task is finished"_s)
+                << tap(u"edit:^Weitere Aufgabe$"_s) << type(u"UI-Gigue"_s) << key(Qt::Key_Return, u"Enter adds the task"_s)
+                << see(u"^UI-Gigue$"_s)
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Stundennotiz"_s)
+                << snap(u"practice-flow-window"_s)
+                // Typing the note: the format buttons, the lock among them, never run under the
+                // small "Abschließen" above the keyboard (review round 2)
+                << act(u"the keyboard comes"_s, [this] { m_app->setKeyboardHeight(qRound(m_window->height() * 0.4)); })
+                << wait(450)
+                << see(u"^Stelle nur für mich$"_s)
+                << check(u"the format buttons stay clear of 'Abschließen'"_s, [this] {
+                       QQuickItem *bar = nullptr;
+                       QQuickItem *second = nullptr;
+                       for (QQuickItem *i : m_window->findChildren<QQuickItem *>()) {
+                           if (i->objectName() == u"sheetToolbar"_s && i->isVisible())
+                               bar = i;
+                           else if (i->objectName() == u"sheetSecondSmall"_s && i->isVisible())
+                               second = i;
+                       }
+                       if (!bar || !second)
+                           return false;
+                       const QRectF a = bar->mapRectToScene(QRectF(0, 0, bar->width(), bar->height()));
+                       const QRectF b = second->mapRectToScene(QRectF(0, 0, second->width(), second->height()));
+                       const bool reachable = bar->property("contentWidth").toReal() <= a.width() + 0.5
+                                              || bar->property("interactive").toBool();
+                       return a.right() <= b.left() + 0.5 && reachable;
+                   })
+                << act(u"the keyboard goes"_s, [this] { m_app->setKeyboardHeight(0); })
+                << wait(300)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"finish the lesson"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"closed: one closing more, the point ticked, the task finished, the new task there"_s,
+                         [this, flowMembership, closingsBefore, taskNamed] {
+                             const QVariantMap etude = taskNamed(u"UI-Etüde"_s);
+                             const QVariantList points = etude.value(u"points"_s).toList();
+                             return m_data->practiceLessons(*flowMembership).size() == *closingsBefore + 1
+                                    && points.size() == 2 && points.at(0).toMap().value(u"done"_s).toBool()
+                                    && !points.at(1).toMap().value(u"done"_s).toBool()
+                                    && taskNamed(u"UI-Tonleiter"_s).value(u"state"_s).toString() == u"done"_s
+                                    && taskNamed(u"UI-Gigue"_s).value(u"state"_s).toString() == u"run"_s;
+                         })
+                // The history: what this lesson did, with its note
+                << see(u"^erledigt: UI-Takt 1–8$"_s) << see(u"^1 Punkt unverändert$"_s)
+                << see(u"^UI-Tonleiter, geschafft$"_s) << see(u"^UI-Gigue, neu$"_s) << see(u"UI-Stundennotiz"_s)
+                << snap(u"practice-flow-history"_s)
+                // A pause "until about": two weeks
+                << tap(u"^Aktionen: UI-Etüde$"_s) << tap(u"^Pausieren$"_s) << see(u"^2 Wochen$"_s)
+                << tap(u"^2 Wochen$"_s) << snap(u"practice-flow-pause"_s)
+                << tap(u"^Speichern$"_s) << gone(u"^2 Wochen$"_s)
+                << check(u"paused until about two weeks from today"_s, [taskNamed] {
+                       const QVariantMap t = taskNamed(u"UI-Etüde"_s);
+                       return t.value(u"state"_s).toString() == u"pause"_s
+                              && t.value(u"until"_s).toString() == Qupil::Clock::today().addDays(14).toString(Qt::ISODate);
+                   })
+                << tap(u"^Pausiert\\s+1$"_s, u"unfold the paused tasks"_s) << see(u"^Wieder aufnehmen: UI-Etüde$"_s)
+                << tap(u"^Wieder aufnehmen: UI-Etüde$"_s)
+                << check(u"running again"_s, [taskNamed] { return taskNamed(u"UI-Etüde"_s).value(u"state"_s).toString() == u"run"_s; })
+                // "Geschafft" by mistake: taken back as long as no closing showed it (B1)
+                << act(u"a task finished by mistake"_s, [this, flowMembership, taskNamed] {
+                       m_data->setPracticeTaskState(*flowMembership, taskNamed(u"UI-Lied"_s).value(u"id"_s).toString(), u"done"_s, {});
+                   })
+                << tap(u"^Geschafft\\s+2$"_s, u"unfold the finished tasks"_s)
+                << see(u"^Doch nicht geschafft: UI-Lied$"_s) << gone(u"^Doch nicht geschafft: UI-Tonleiter$"_s)
+                << tap(u"^Doch nicht geschafft: UI-Lied$"_s)
+                << check(u"the task runs again"_s, [taskNamed] { return taskNamed(u"UI-Lied"_s).value(u"state"_s).toString() == u"run"_s; })
+                // Another device pauses a task while the lesson window is open here: saving the
+                // window keeps that pause (review round 3)
+                << tap(u"^Stunde$"_s, u"the lesson window"_s) << see(u"^Speichern$"_s)
+                << act(u"another device pauses UI-Lied meanwhile"_s, [this, flowMembership, taskNamed] {
+                       m_data->setPracticeTaskState(*flowMembership, taskNamed(u"UI-Lied"_s).value(u"id"_s).toString(), u"pause"_s, {});
+                   })
+                << tap(u"^Speichern$"_s) << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << check(u"the pause from the other device is kept"_s,
+                         [taskNamed] { return taskNamed(u"UI-Lied"_s).value(u"state"_s).toString() == u"pause"_s; })
+                << act(u"UI-Lied runs again"_s, [this, flowMembership, taskNamed] {
+                       m_data->setPracticeTaskState(*flowMembership, taskNamed(u"UI-Lied"_s).value(u"id"_s).toString(), u"run"_s, {});
+                   })
+                // The same for the sheet "Aufgabe ändern": a point added elsewhere stays
+                << tap(u"^Aktionen: UI-Gigue$"_s) << tap(u"menuitem:^Bearbeiten$"_s) << see(u"edit:^Punkt hinzufügen$"_s)
+                << act(u"another device adds a point meanwhile"_s, [this, flowMembership, taskNamed, remotePoint] {
+                       const QVariantMap gigue = taskNamed(u"UI-Gigue"_s);
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       QVariantList points = gigue.value(u"points"_s).toList();
+                       points << QVariantMap { { u"text"_s, u"UI-Anderes-Gerät"_s } };
+                       m_data->savePracticeTask(student, *flowMembership, gigue.value(u"id"_s).toString(), u"UI-Gigue"_s, points);
+                       *remotePoint = u"UI-Anderes-Gerät"_s;
+                   })
+                << tap(u"^Speichern$"_s) << gone(u"edit:^Punkt hinzufügen$"_s)
+                << check(u"the point from the other device is still there"_s, [taskNamed] {
+                       for (const QVariant &v : taskNamed(u"UI-Gigue"_s).value(u"points"_s).toList())
+                           if (v.toMap().value(u"text"_s).toString() == u"UI-Anderes-Gerät"_s)
+                               return true;
+                       return false;
+                   })
+                // Choosing a day in the lesson window opens that day's lesson; once something is
+                // typed, the day stays (review round 3)
+                << tap(u"^Stunde$"_s, u"the lesson window again"_s) << see(u"^Speichern$"_s)
+                << act(u"choose yesterday"_s, [sheetNamed] {
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, Qupil::Clock::today().addDays(-1).toString(Qt::ISODate)));
+                   })
+                << check(u"the window shows yesterday, not closed"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == Qupil::Clock::today().addDays(-1).toString(Qt::ISODate)
+                              && !o->property("lessonClosed").toBool();
+                   })
+                << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Gestern"_s)
+                << act(u"try to choose today after typing"_s, [sheetNamed] {
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, Qupil::Clock::today().toString(Qt::ISODate)));
+                   })
+                << check(u"the day stays once something is typed"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == Qupil::Clock::today().addDays(-1).toString(Qt::ISODate);
+                   })
+                << tap(u"^Abbrechen$"_s) << gone(u"^Speichern$"_s)
+                << wait(6000)   // the message about the day goes away (it lies over the bottom buttons)
+                // A correction of the newest lesson: a point really given but not entered
+                << act(u"a point that was really given"_s, [this, flowMembership, taskNamed] {
+                       const QVariantMap gigue = taskNamed(u"UI-Gigue"_s);
+                       QVariantList points = gigue.value(u"points"_s).toList();
+                       points << QVariantMap { { u"text"_s, u"UI-Vergessen"_s } };
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       m_data->savePracticeTask(student, *flowMembership, gigue.value(u"id"_s).toString(), u"UI-Gigue"_s, points);
+                   })
+                // On phones the floating buttons can sit over it: to the middle first, as a person scrolls
+                << Step { u"scroll 'Korrigieren' to the middle"_s, [this] {
+                              Node node;
+                              if (!find(u"^Korrigieren$"_s, &node))
+                                  return false;
+                              scrollIntoView(node);
+                              return true;
+                          } }
+                << wait(300)
+                << tap(u"^Korrigieren$"_s) << see(u"^UI-Gigue: UI-Vergessen$"_s)
+                << tap(u"^UI-Gigue: UI-Vergessen$"_s, u"mark it as really given"_s)
+                << snap(u"practice-flow-correction"_s)
+                << tap(u"^Korrektur speichern$"_s) << gone(u"^Korrektur speichern$"_s)
+                << see(u"^korrigiert am "_s) << see(u"^neu aufgegeben: UI-Vergessen$"_s)
+                << tap(u"^Fassung vor der Korrektur ansehen$"_s) << gone(u"^neu aufgegeben: UI-Vergessen$"_s)
+                << snap(u"practice-flow-original"_s)
+                // The same day again: the lesson is closed, the window says so and offers no
+                // second closing (I-09)
+                << tap(u"^Stunde$"_s, u"the lesson window again"_s) << see(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
+                // A lesson note "Nur für mich" stays so when the window opens again and saves
+                << act(u"the lesson's note only for me"_s, [this, flowMembership] {
+                       const QString note = m_data->practiceLesson(*flowMembership, m_data->today()).value(u"note_id"_s).toString();
+                       m_data->setNoteVisibility(*flowMembership, note, true);
+                   })
+                << tap(u"^Stunde$"_s, u"the lesson window with the private note"_s) << see(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << tap(u"^Speichern$"_s) << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << check(u"the note is still only for me"_s, [this, flowMembership] {
+                       const QString note = m_data->practiceLesson(*flowMembership, m_data->today()).value(u"note_id"_s).toString();
+                       return !note.isEmpty() && m_data->get(u"note"_s, note).value(u"visibility"_s).toInt() == 1;
+                   })
+                // "Vorbereiten": a point added there is for the student, not locked (D-05)
+                << tap(u"^Vorbereiten$"_s, u"open the preparation"_s) << see(u"^Planung speichern$"_s)
+                << tap(u"^UI-Lied$"_s, u"unfold a task"_s)
+                // Preparing changes no state (D-27): no pause here
+                << see(u"edit:^Punkt hinzufügen$"_s) << gone(u"^Pausieren: UI-Lied$"_s)
+                << tap(u"edit:^Punkt hinzufügen$"_s) << type(u"UI-Vorbereitet"_s) << key(Qt::Key_Return, u"add the point"_s)
+                << snap(u"practice-flow-prepare"_s)
+                << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)
+                << check(u"the prepared point is not private and waits for the next closing"_s, [taskNamed] {
+                       for (const QVariant &v : taskNamed(u"UI-Lied"_s).value(u"points"_s).toList())
+                           if (v.toMap().value(u"text"_s).toString() == u"UI-Vorbereitet"_s)
+                               return !v.toMap().value(u"priv"_s).toBool() && v.toMap().value(u"draft"_s).toBool();
+                       return false;
+                   })
+                << check(u"the preparation did not take over the lesson's note"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString().contains(u"UI-Stundennotiz"_s))
+                               return false;
+                       const QString note = m_data->practiceLesson(*flowMembership, m_data->today()).value(u"note_id"_s).toString();
+                       return m_data->get(u"note"_s, note).value(u"content"_s).toString() == u"UI-Stundennotiz"_s;
+                   })
+                << check(u"the correction is a closing of its own, the lesson count stays"_s, [this, flowMembership, closingsBefore] {
+                       // (practiceLessons lists every closing with a lesson, the correction too)
+                       const QVariantList history = m_data->practiceHistory(*flowMembership);
+                       return history.size() == *closingsBefore + 1
+                              && !history.value(0).toMap().value(u"corrected_at"_s).toString().isEmpty();
+                   })
+                // Two lessons yesterday, one closed, one only saved: the hint opens the saved one
+                // and closes it, the closed one stays as it was (I-15, review round 2)
+                << act(u"yesterday: a closed lesson and a saved one"_s, [this, flowMembership, savedEntry, closedEntry] {
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       const QString yesterday = Qupil::Clock::today().addDays(-1).toString(Qt::ISODate);
+                       *closedEntry = m_data->savePracticeLesson(student, *flowMembership, yesterday,
+                                                                 QVariantMap { { u"tasks"_s, QVariantList() } }, {}, true);
+                       // An id after the closed one's: the day's first lesson is the closed one
+                       const QString card = m_app->store()->get(u"lesson_entry"_s, *closedEntry).value(u"card_id"_s).toString();
+                       *savedEntry = m_app->store()->create(u"lesson_entry"_s,
+                           { { u"id"_s, u"ffffffff-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces).mid(9) },
+                             { u"card_id"_s, card }, { u"date"_s, yesterday }, { u"state"_s, 0 } });
+                   })
+                << see(u"^Stunde vom .+ gespeichert, noch nicht abgeschlossen$"_s)
+                << tap(u"^Gespeicherte Stunde abschließen$"_s, u"the hint opens the saved lesson"_s)
+                << see(u"^(Stunde abschließen|Abschließen)$"_s) << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"close it"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"the saved lesson is closed, the hint is gone"_s, [this, flowMembership, savedEntry, closedEntry] {
+                       const QString yesterday = Qupil::Clock::today().addDays(-1).toString(Qt::ISODate);
+                       return !savedEntry->isEmpty()
+                              && m_data->practiceLesson(*flowMembership, yesterday, *savedEntry).value(u"closed"_s).toBool()
+                              && m_data->practiceLesson(*flowMembership, yesterday, *closedEntry).value(u"closed"_s).toBool()
+                              && m_data->practiceCardInfo(*flowMembership).value(u"unclosed"_s).toString().isEmpty();
+                   })
+                << gone(u"^Stunde vom .+ gespeichert, noch nicht abgeschlossen$"_s)
+                // A lesson the student has left: its tasks to read, nothing new (OP-02)
+                << act(u"the lesson ends today; the page shows it, as choosing it in the lesson menu does"_s, [this, flowMembership] {
+                       m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, m_data->today() } });
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid())
+                               o->setProperty("membershipId", *flowMembership);
+                   })
+                << see(u"^Dieser Unterricht ist beendet"_s) << gone(u"^Neue Aufgabe$"_s)
+                // A lesson before the end, only saved: its hint stays and closes it; the window
+                // offers ticks only, nothing new (decision 18.12.2026, A)
+                << act(u"a saved lesson two days ago"_s, [this, flowMembership] {
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       m_data->savePracticeLesson(student, *flowMembership, Qupil::Clock::today().addDays(-2).toString(Qt::ISODate),
+                                                  QVariantMap { { u"tasks"_s, QVariantList() } }, {}, false);
+                   })
+                << see(u"^Stunde vom .+ gespeichert, noch nicht abgeschlossen$"_s)
+                << tap(u"^Gespeicherte Stunde abschließen$"_s, u"the hint of an ended lesson"_s)
+                << see(u"^(Stunde abschließen|Abschließen)$"_s) << gone(u"edit:^Weitere Aufgabe$"_s)
+                << tap(u"^UI-Gigue$"_s, u"unfold a task"_s) << gone(u"edit:^Punkt hinzufügen$"_s) << gone(u"^Pausieren: UI-Gigue$"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"close the lesson before the end"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"the lesson before the end is closed"_s, [this, flowMembership] {
+                       return m_data->practiceLesson(*flowMembership, Qupil::Clock::today().addDays(-2).toString(Qt::ISODate))
+                           .value(u"closed"_s)
+                           .toBool();
+                   })
+                // "Stunde nachtragen": a lesson never saved (decision 18.12.2026); the window opens
+                // on the last lesson day before the end, another day before the end can be chosen
+                << tap(u"^Eine Stunde vor dem Ende nachtragen$"_s, u"enter a lesson before the end"_s)
+                << check(u"the lesson window opened from 'Stunde nachtragen'"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("opened").toBool() && o->property("withTasks").toBool();
+                   })
+                << see(u"^Speichern$"_s) << gone(u"edit:^Weitere Aufgabe$"_s)
+                << check(u"the window shows the last lesson day before the end"_s, [this, flowMembership, sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == m_data->lastLessonBeforeEnd(*flowMembership)
+                              && o->property("lessonEnded").toBool();
+                   })
+                << act(u"choose a day three weeks ago, never saved"_s, [sheetNamed] {
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, Qupil::Clock::today().addDays(-21).toString(Qt::ISODate)));
+                   })
+                << act(u"and try the end day"_s, [sheetNamed] {
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, Qupil::Clock::today().toString(Qt::ISODate)));
+                   })
+                << check(u"the end day is refused, three weeks ago stays"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == Qupil::Clock::today().addDays(-21).toString(Qt::ISODate);
+                   })
+                << wait(6000)   // the message about the end day goes away (it lies over the buttons)
+                << act(u"and a day before the lesson began"_s, [this, flowMembership, sheetNamed] {
+                       const QDate start = QDate::fromString(m_data->get(u"membership"_s, *flowMembership).value(u"start_date"_s).toString(),
+                                                             Qt::ISODate);
+                       QVariant ok;
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "pickDate", Q_RETURN_ARG(QVariant, ok),
+                                                     Q_ARG(QVariant, start.addDays(-7).toString(Qt::ISODate)));
+                   })
+                << check(u"before the start is refused too (review round 4)"_s, [sheetNamed] {
+                       QObject *o = sheetNamed(u"note"_s);
+                       return o && o->property("date").toString() == Qupil::Clock::today().addDays(-21).toString(Qt::ISODate);
+                   })
+                << see(u"^Der Unterricht hat an diesem Tag noch nicht begonnen"_s)
+                << wait(6000)
+                << see(u"^(Stunde abschließen|Abschließen)$"_s)   // never saved: it can be closed
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Nachgetragen"_s)
+                << tap(u"^(Stunde abschließen|Abschließen)$"_s, u"close the lesson entered afterwards"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << check(u"the lesson three weeks ago is closed, with its note"_s, [this, flowMembership] {
+                       const QVariantMap l = m_data->practiceLesson(*flowMembership, Qupil::Clock::today().addDays(-21).toString(Qt::ISODate));
+                       const QString note = l.value(u"note_id"_s).toString();
+                       return l.value(u"closed"_s).toBool() && m_data->get(u"note"_s, note).value(u"content"_s).toString() == u"UI-Nachgetragen"_s;
+                   })
+                << act(u"the lesson goes on again"_s, [this, flowMembership] {
+                       m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, QString() } });
+                   })
+                << see(u"^Neue Aufgabe$"_s)
+                // Two devices closed the newest lesson differently: a running lesson chooses the
+                // version; on the ended card the conflict is shown, but no version can be chosen
+                // (decision A, review round 4)
+                << act(u"a second version of the newest lesson"_s, [this, flowMembership, conflictClosing] {
+                       const QString newest = m_data->practiceLessons(*flowMembership).value(0).toMap().value(u"id"_s).toString();
+                       const QVariantMap c = m_app->store()->get(u"lesson_close"_s, newest);
+                       *conflictClosing = m_app->store()->create(u"lesson_close"_s,
+                           { { u"entry_id"_s, c.value(u"entry_id"_s) }, { u"card_id"_s, c.value(u"card_id"_s) },
+                             { u"student_id"_s, c.value(u"student_id"_s) }, { u"predecessor"_s, c.value(u"predecessor"_s) },
+                             { u"kind"_s, 0 }, { u"public_state"_s, u"{}"_s }, { u"internal_state"_s, u"{}"_s },
+                             { u"new_round"_s, 0 }, { u"closed_at"_s, c.value(u"closed_at"_s) } });
+                   })
+                << act(u"the page reads the card again"_s, [this, flowMembership] {
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *flowMembership);
+                           }
+                   })
+                << see(u"^Auswählen$"_s)
+                << act(u"the lesson ends today again"_s, [this, flowMembership] {
+                       m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, m_data->today() } });
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *flowMembership);
+                           }
+                   })
+                << see(u"^Dieser Unterricht ist beendet"_s)
+                << see(u"^Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen"_s) << gone(u"^Auswählen$"_s)
+                << act(u"on again, the version of this device is chosen"_s, [this, flowMembership, conflictClosing] {
+                       m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, QString() } });
+                       const QVariantMap c = m_app->store()->get(u"lesson_close"_s, *conflictClosing);
+                       const QString student = c.value(u"student_id"_s).toString();
+                       for (const QVariant &v : m_data->practiceConflict(*flowMembership))
+                           if (v.toMap().value(u"id"_s).toString() != *conflictClosing)
+                               m_data->choosePracticeVersion(student, *flowMembership, v.toMap().value(u"id"_s).toString());
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *flowMembership);
+                           }
+                   })
+                << see(u"^Neue Aufgabe$"_s) << gone(u"^Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen"_s);
+
+        // "Nur für mich" for a whole note (D-35, test mode): never in a message
+        Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
+        n.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                << act(u"Lena's lesson"_s, [sampleMembership, flowMembership] { sampleMembership(u"Lena Muster"_s, flowMembership.get()); })
+                << openStudent(u"Lena Muster"_s)
+                // "Aufgaben verwenden" off in the lesson's editor (Bild 8): the plain note window (3A)
+                << tap(u"^Unterricht wählen$"_s, u"open the lesson menu"_s) << tap(u"menuitem:^Unterricht bearbeiten$"_s)
+                << see(u"^Aufgaben verwenden$"_s) << tap(u"^Aufgaben verwenden$"_s, u"tasks off for this lesson"_s)
+                << snap(u"practice-card-setting"_s)
+                << tap(u"^Speichern$"_s) << gone(u"^Aufgaben verwenden$"_s)
+                << check(u"the card's tasks are off"_s, [this, flowMembership] {
+                       return m_data->practiceCardInfo(*flowMembership).value(u"enabled"_s).toBool() == false;
+                   })
+                // Off: no task card, no history (D-36, review round 2)
+                << gone(u"^Neue Aufgabe$"_s) << gone(u"^UI-Gigue, neu$"_s)
+                << tap(u"^Notiz$"_s, u"open the note window"_s) << see(u"^Nur für mich$"_s)
+                << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                << tap(u"edit:^Notiz$"_s) << type(u"UI-Gespräch mit der Mutter"_s)
+                // The lock marks the word under the cursor as a range only for me
+                << tap(u"^Stelle nur für mich$"_s, u"mark the last word as only for me"_s)
+                << tap(u"^Nur für mich$"_s, u"the whole note only for me"_s)
+                << snap(u"practice-private-note"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Nur für mich$"_s)
+                << check(u"the note is only for me"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->notes(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString() == u"UI-Gespräch mit der %%Mutter%%"_s)
+                               return v.toMap().value(u"visibility"_s).toInt() == 1
+                                      && !m_data->homeworkText(v.toMap().value(u"content"_s).toString(), m_data->today()).contains(u"Mutter"_s);
+                       return false;
+                   })
+                // A note made from a plan keeps "Nur für mich" too (review round 2)
+                << act(u"the note made from a plan"_s, [this, flowMembership, planId] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-77).toString(Qt::ISODate),
+                                                  u"UI-Planpunkt"_s, false, {});
+                       QVariant sheet;
+                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
+                       if (QObject *o = sheet.value<QObject *>())
+                           QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
+                                                     Q_ARG(QVariant, u"UI-Aus-der-Planung"_s), Q_ARG(QVariant, QString()), Q_ARG(QVariant, 0),
+                                                     Q_ARG(QVariant, u"UI-Planpunkt"_s));
+                   })
+                << see(u"^Nur für mich$"_s) << tap(u"^Nur für mich$"_s, u"only for me"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Nur für mich$"_s)
+                << check(u"the note from the plan is only for me"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->notes(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString() == u"UI-Aus-der-Planung"_s)
+                               return v.toMap().value(u"visibility"_s).toInt() == 1;
+                       return false;
+                   })
+                << act(u"task management on again"_s, [this, flowMembership] { m_data->setPracticeTasksEnabled(*flowMembership, true); })
+                // A group lesson with one student now is still a group: no "Nur für mich" (phase 7)
+                << act(u"a group lesson with one student"_s, [this, groupStudent, groupLesson, groupMembership] {
+                       *groupStudent = m_app->store()->create(u"student"_s, { { u"forename"_s, u"UI-Gruppenkind"_s }, { u"surname"_s, u"Allein"_s } });
+                       *groupLesson = m_app->store()->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 3 }, { u"start_time"_s, u"17:00"_s },
+                                                                            { u"end_time"_s, u"18:00"_s }, { u"active"_s, 1 } });
+                       *groupMembership = m_app->store()->create(u"membership"_s, { { u"lesson_id"_s, *groupLesson }, { u"student_id"_s, *groupStudent },
+                                                                 { u"start_date"_s, Qupil::Clock::today().addDays(-60).toString(Qt::ISODate) } });
+                   })
+                << backIfThere(u"^Schüler$"_s) << openStudent(u"UI-Gruppenkind Allein"_s)
+                << tap(u"^Notiz$"_s, u"open the note window"_s) << see(u"^Notiz speichern$"_s)
+                << gone(u"^Nur für mich$"_s) << gone(u"^Stelle nur für mich$"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Notiz speichern$"_s)
+                // "Neue Notiz daraus" of a note "Nur für mich" from when it was a single lesson:
+                // the copy stays private, as a range (S4, review round 4)
+                << act(u"copy an older note only for me"_s, [this, groupMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*groupMembership, Qupil::Clock::today().addDays(-14).toString(Qt::ISODate),
+                                                      u"UI-Kopie-geheim"_s, false);
+                       m_app->store()->update(u"note"_s, *privateNote, { { u"visibility"_s, 1 } });
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "copy", Q_ARG(QVariant, *groupMembership), Q_ARG(QVariant, *privateNote));
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the copy is not public"_s, [this, groupMembership, privateNote] {
+                       for (const QVariant &v : m_data->notes(*groupMembership)) {
+                           const QVariantMap n = v.toMap();
+                           if (n.value(u"id"_s).toString() != *privateNote && n.value(u"content"_s).toString().contains(u"UI-Kopie-geheim"_s))
+                               return n.value(u"visibility"_s).toInt() == 1
+                                      || !m_data->homeworkText(n.value(u"content"_s).toString(), m_data->today()).contains(u"UI-Kopie-geheim"_s);
+                       }
+                       return false;
+                   })
+                // "Stunde nachtragen" only where the lesson window has tasks: not on a group card
+                // (phase 7, review round 5)
+                << act(u"the group lesson ends today"_s, [this, groupMembership] {
+                       m_app->store()->update(u"membership"_s, *groupMembership, { { u"end_date"_s, m_data->today() } });
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *groupMembership);
+                           }
+                   })
+                << see(u"^Dieser Unterricht ist beendet"_s)
+                << check(u"no 'Stunde nachtragen' on the ended group card"_s, [this] {
+                       return !find(u"^Eine Stunde vor dem Ende nachtragen$"_s, nullptr);
+                   })
+                << act(u"remove the group lesson again"_s, [this, groupStudent, groupLesson] {
+                       m_data->deleteStudent(*groupStudent);
+                       m_data->deleteLesson(*groupLesson);
+                   })
+                << backIfThere(u"^Schüler$"_s)
+                // A single lesson that ended up with two students: no "Nur für mich" either (S4)
+                << act(u"a single lesson with two students"_s, [this, groupStudent, otherStudent, groupLesson] {
+                       *groupStudent = m_app->store()->create(u"student"_s, { { u"forename"_s, u"UI-Zweifach"_s }, { u"surname"_s, u"Eins"_s } });
+                       *otherStudent = m_app->store()->create(u"student"_s, { { u"forename"_s, u"UI-Zweifach"_s }, { u"surname"_s, u"Zwei"_s } });
+                       *groupLesson = m_app->store()->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 4 }, { u"start_time"_s, u"17:00"_s },
+                                                                            { u"end_time"_s, u"17:45"_s }, { u"active"_s, 1 } });
+                       for (const QString &st : { *groupStudent, *otherStudent })
+                           m_app->store()->create(u"membership"_s, { { u"lesson_id"_s, *groupLesson }, { u"student_id"_s, st },
+                                                                     { u"start_date"_s, Qupil::Clock::today().addDays(-60).toString(Qt::ISODate) } });
+                   })
+                << openStudent(u"UI-Zweifach Eins"_s)
+                << tap(u"^(Notiz|Stunde)$"_s, u"open the note window"_s) << see(u"^(Notiz speichern|Speichern)$"_s)
+                << gone(u"^Nur für mich$"_s) << gone(u"^Stelle nur für mich$"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Abbrechen$"_s)
+                << act(u"remove that lesson again"_s, [this, groupStudent, otherStudent, groupLesson] {
+                       m_data->deleteStudent(*groupStudent);
+                       m_data->deleteStudent(*otherStudent);
+                       m_data->deleteLesson(*groupLesson);
+                   })
+                << backIfThere(u"^Schüler$"_s)
+                << openStudent(u"Lena Muster"_s)
+                // The old way for a plan's private block ("Bearbeiten" → task editor): a range
+                // "Nur für mich" in test mode, also with its own "%%" (S4, review round 3)
+                << act(u"the task editor from a plan with a private block"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-84).toString(Qt::ISODate),
+                                                  u"UI-Planpunkt-Alt"_s, false, {});
+                       if (QObject *o = sheetNamed(u"tasks"_s))
+                           QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
+                                                     Q_ARG(QVariant, u"UI-Planpunkt-Alt"_s), Q_ARG(QVariant, u"UI-Privat %%halb"_s),
+                                                     Q_ARG(QVariant, QString()), Q_ARG(QVariant, u"UI-Planpunkt-Alt"_s));
+                   })
+                << see(u"^Speichern$"_s) << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
+                << check(u"the private block is private in the note"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->notes(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Privat"_s))
+                               return content.contains(u"halb"_s)
+                                      && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Privat"_s)
+                                      && !m_data->homeworkText(content, m_data->today()).contains(u"halb"_s);
+                       }
+                       return false;
+                   })
+                // The old task editor from a plan that got a range "Nur für mich" elsewhere meanwhile:
+                // its check before writing refuses – no task from the old text, the plan stays
+                // private (S4, fresh check before round 7)
+                << wait(6000)
+                << act(u"the task editor from a plan marked private elsewhere meanwhile"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-98).toString(Qt::ISODate),
+                                                  u"UI-Aufgabe-alt"_s, false, {});
+                       if (QObject *o = sheetNamed(u"tasks"_s))
+                           QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
+                                                     Q_ARG(QVariant, u"UI-Aufgabe-alt"_s), Q_ARG(QVariant, QString()),
+                                                     Q_ARG(QVariant, QString()), Q_ARG(QVariant, u"UI-Aufgabe-alt"_s));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-98).toString(Qt::ISODate),
+                                        m_data->markedPrivate(u"UI-Aufgabe-alt"_s), false,
+                                        m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
+                   })
+                << see(u"^Speichern$"_s) << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
+                << check(u"no task from a plan marked private meanwhile"_s, [this, flowMembership, planId] {
+                       const QString day = Qupil::Clock::today().addDays(-98).toString(Qt::ISODate);
+                       const QString tasks = QString::fromUtf8(QJsonDocument::fromVariant(m_data->tasksOn(*flowMembership, day)).toJson());
+                       const QString content = m_data->get(u"plan"_s, *planId).value(u"content"_s).toString();
+                       return !tasks.contains(u"UI-Aufgabe-alt"_s) && content.contains(u"UI-Aufgabe-alt"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Aufgabe-alt"_s);
+                   })
+                << wait(10000)
+                // A note "Nur für mich" planned on: the plan stays private (own review round 3)
+                << act(u"plan from a note only for me"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-91).toString(Qt::ISODate),
+                                                      u"UI-Ganz-privat"_s, false);
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                       if (QObject *o = sheetNamed(u"planFinish"_s))
+                           QMetaObject::invokeMethod(o, "startFromNote", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                   })
+                << see(u"^Planen$"_s)
+                << act(u"take the note's block"_s, [sheetNamed] {
+                       if (QObject *o = sheetNamed(u"planFinish"_s))
+                           o->setProperty("checks", QVariantList { true });
+                   })
+                << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
+                << check(u"the plan is private too"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Ganz-privat"_s))
+                               return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Ganz-privat"_s);
+                       }
+                       return false;
+                   })
+                // The same while another device deletes the note: the sheet knows it was private
+                << act(u"plan from a note only for me, deleted elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-98).toString(Qt::ISODate),
+                                                      u"UI-Weg-privat"_s, false);
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                       if (QObject *o = sheetNamed(u"planFinish"_s)) {
+                           QMetaObject::invokeMethod(o, "startFromNote", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                           o->setProperty("checks", QVariantList { true });
+                       }
+                       m_app->store()->remove(u"note"_s, *privateNote);
+                   })
+                << wait(6000)   // the message of the plan before goes away (it lies over the button)
+                << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
+                << check(u"the plan is private although its note is gone"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Weg-privat"_s))
+                               return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Weg-privat"_s);
+                       }
+                       return false;
+                   })
+                // Opened public, made private and deleted elsewhere meanwhile: nothing public (round 5)
+                << act(u"plan from a public note, made private and deleted elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-105).toString(Qt::ISODate),
+                                                      u"UI-Erst-oeffentlich"_s, false);
+                       if (QObject *o = sheetNamed(u"planFinish"_s)) {
+                           QMetaObject::invokeMethod(o, "startFromNote", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                           o->setProperty("checks", QVariantList { true });
+                       }
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                       m_app->store()->remove(u"note"_s, *privateNote);
+                   })
+                << wait(6000)   // the message of the plan before goes away
+                << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
+                << check(u"the plan from a note gone meanwhile is not public"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Erst-oeffentlich"_s))
+                               return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Erst-oeffentlich"_s);
+                       }
+                       return true;   // not planned at all is fine too
+                   })
+                // That plan, finished as a note (not coupled): its private blocks go into the note
+                // as private ranges, nothing is lost (round 5)
+                << wait(6000)
+                << act(u"finish the private plan"_s, [this, flowMembership, sheetNamed] {
+                       for (const QVariant &v : m_data->plans(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString().contains(u"UI-Ganz-privat"_s))
+                               if (QObject *o = sheetNamed(u"planFinish"_s))
+                                   QMetaObject::invokeMethod(o, "start", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, v.toMap().value(u"id"_s)));
+                   })
+                << see(u"^Als Notiz speichern$"_s) << tap(u"^Als Notiz speichern$"_s) << gone(u"^Als Notiz speichern$"_s)
+                << check(u"the private blocks are in the note, private, and the plan is done"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership))
+                           if (v.toMap().value(u"content"_s).toString().contains(u"UI-Ganz-privat"_s))
+                               return false;
+                       for (const QVariant &v : m_data->notes(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Ganz-privat"_s) && content.contains(u"UI-Weg-privat"_s))
+                               return v.toMap().value(u"visibility"_s).toInt() == 1
+                                      || (!m_data->homeworkText(content, m_data->today()).contains(u"UI-Ganz-privat"_s)
+                                          && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Weg-privat"_s));
+                       }
+                       return false;
+                   })
+                // A note window opened on a public note; meanwhile the note was made private
+                // elsewhere: saving only the text keeps it private (round 5)
+                << wait(6000)
+                << act(u"edit a public note, made private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-112).toString(Qt::ISODate),
+                                                      u"UI-Altes-Fenster"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" ergänzt"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the note stays only for me"_s, [this, privateNote] {
+                       const QVariantMap n = m_data->get(u"note"_s, *privateNote);
+                       return n.value(u"content"_s).toString().contains(u"ergänzt"_s) && n.value(u"visibility"_s).toInt() == 1;
+                   })
+                // The note menu opened on a public note; meanwhile it became private: "Als
+                // Nachricht teilen" sends nothing (round 5)
+                // An old note window and a sentence marked "Nur für mich" elsewhere meanwhile: the
+                // old text is refused, the range stays (round 6)
+                << wait(6000)
+                << act(u"edit a note, a sentence marked private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-126).toString(Qt::ISODate),
+                                                      u"UI-Bereich-alt"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-126).toString(Qt::ISODate),
+                                          m_data->markedPrivate(u"UI-Bereich-alt"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the range marked elsewhere stays private"_s, [this, privateNote] {
+                       const QString content = m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString();
+                       return content.contains(u"UI-Bereich-alt"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bereich-alt"_s);
+                   })
+                << wait(10000)   // the (long) message that it was changed elsewhere goes away
+                // "Planen" from a note that got a range "Nur für mich" elsewhere meanwhile
+                << act(u"plan from a note, a range added elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
+                                                      u"UI-Stelle-neu"_s, false);
+                       if (QObject *o = sheetNamed(u"planFinish"_s)) {
+                           QMetaObject::invokeMethod(o, "startFromNote", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                           o->setProperty("checks", QVariantList { true });
+                       }
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
+                                          m_data->markedPrivate(u"UI-Stelle-neu"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                   })
+                << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
+                << check(u"the plan from a note with a new range is not public"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->plans(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (content.contains(u"UI-Stelle-neu"_s))
+                               return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Stelle-neu"_s);
+                       }
+                       return false;   // the plan must be there, private
+                   })
+                // "Vor dem Speichern noch bearbeiten" from a plan that got a private block elsewhere
+                // meanwhile: the note editor compares with what the sheet loaded, not with the plan
+                // now – refused, the private block stays in the plan (S1/S4, round 6)
+                << wait(6000)
+                << act(u"finish a plan, a private block added elsewhere meanwhile, edit first"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-147).toString(Qt::ISODate),
+                                                  u"UI-Bearbeiten-offen"_s, false, {});
+                       if (QObject *o = sheetNamed(u"planFinish"_s))
+                           QMetaObject::invokeMethod(o, "start", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-147).toString(Qt::ISODate),
+                                        u"UI-Bearbeiten-offen\n\n"_s + m_data->markedPrivate(u"UI-Bearbeiten-geheim"_s), false, m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
+                   })
+                << see(u"^Vor dem Speichern noch bearbeiten$"_s) << tap(u"^Vor dem Speichern noch bearbeiten$"_s)
+                << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the private block added meanwhile is still in the plan"_s, [this, flowMembership, planId] {
+                       const QString content = m_data->get(u"plan"_s, *planId).value(u"content"_s).toString();
+                       return content.contains(u"UI-Bearbeiten-geheim"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bearbeiten-geheim"_s);
+                   })
+                << wait(10000)
+                // The plan window of "Vorbereiten" loaded a plan; meanwhile it was marked "Nur für
+                // mich" elsewhere: the old text is refused at the gate, the plan stays private, and
+                // nothing else of the window is saved (S4, review round 6, B1)
+                << act(u"edit a plan, marked private elsewhere meanwhile"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-154).toString(Qt::ISODate),
+                                                  u"UI-Plan-alt"_s, false, {});
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "editPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-154).toString(Qt::ISODate),
+                                        m_data->markedPrivate(u"UI-Plan-alt"_s), false,
+                                        m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
+                   })
+                << see(u"^Planung speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
+                << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)
+                << check(u"the plan marked elsewhere stays private"_s, [this, planId] {
+                       const QString content = m_data->get(u"plan"_s, *planId).value(u"content"_s).toString();
+                       return content.contains(u"UI-Plan-alt"_s) && !content.contains(u"UI-Plan-alt neu"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Plan-alt"_s);
+                   })
+                << wait(10000)   // the message that it was changed elsewhere goes away
+                // "Neue Notiz aus dieser": the older note became private elsewhere meanwhile – the
+                // new note made of its text is kept private (S4, review round 6, B2)
+                << act(u"copy a note, made private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-161).toString(Qt::ISODate),
+                                                      u"UI-Kopie-Quelle"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "copy", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-161).toString(Qt::ISODate),
+                                          m_data->markedPrivate(u"UI-Kopie-Quelle"_s), false,
+                                          m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" Kopie"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the copy of a note made private meanwhile is not public"_s, [this, flowMembership, privateNote] {
+                       for (const QVariant &v : m_data->notes(*flowMembership)) {
+                           const QVariantMap n = v.toMap();
+                           const QString content = n.value(u"content"_s).toString();
+                           if (n.value(u"id"_s).toString() != *privateNote && content.contains(u"UI-Kopie-Quelle"_s))
+                               return n.value(u"visibility"_s).toInt() == 1
+                                      || !m_data->homeworkText(content, m_data->today()).contains(u"UI-Kopie-Quelle"_s);
+                       }
+                       return false;   // the copy must be there
+                   })
+                << wait(6000)
+                << check(u"the note menu and its share item are there"_s, [this] {
+                       bool menu = false;
+                       bool share = false;
+                       for (QObject *o : m_window->findChildren<QObject *>()) {
+                           menu = menu || o->objectName() == u"noteMenu"_s;
+                           share = share || o->objectName() == u"noteShare"_s;
+                       }
+                       return menu && share;
+                   })
+                << act(u"share a public note from the menu"_s, [this, flowMembership, privateNote] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-140).toString(Qt::ISODate),
+                                                      u"UI-Teilen-offen"_s, false);
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->objectName() == u"noteMenu"_s)
+                               o->setProperty("note", m_data->get(u"note"_s, *privateNote));
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->objectName() == u"noteShare"_s)
+                               QMetaObject::invokeMethod(o, "triggered");
+                   })
+                << check(u"the public note was shared"_s, [this] { return m_app->lastShared().contains(u"UI-Teilen-offen"_s); })
+                << wait(6000)
+                << act(u"share from a menu opened before the note became private"_s, [this, flowMembership, privateNote] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-119).toString(Qt::ISODate),
+                                                      u"UI-Teilen-alt"_s, false);
+                       QObject *menu = nullptr;
+                       QObject *share = nullptr;
+                       for (QObject *o : m_window->findChildren<QObject *>()) {
+                           if (o->objectName() == u"noteMenu"_s)
+                               menu = o;
+                           if (o->objectName() == u"noteShare"_s)
+                               share = o;
+                       }
+                       if (!menu || !share)
+                           return;
+                       menu->setProperty("note", m_data->get(u"note"_s, *privateNote));
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                       QMetaObject::invokeMethod(share, "triggered");
+                   })
+                << check(u"nothing of the private note was shared"_s, [this] {
+                       return !m_app->lastShared().contains(u"UI-Teilen-alt"_s);
+                   })
+                << wait(6000)   // a message of the share goes away
+                // A student with test-mode tasks is not deleted, the reason is said (S1)
+                // (on its own, without practice-lesson-flow before it: one task of the new model)
+                << act(u"Lena has a task of the new model"_s, [this, flowMembership] {
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       if (m_data->practiceTasks(*flowMembership).isEmpty())
+                           m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Eigene"_s, {});
+                   })
+                << tap(u"first:^Weitere Aktionen$"_s, u"the student's menu (not a note's)"_s)
+                << tap(u"menuitem:^Schüler archivieren und löschen$"_s)
+                << tap(u"^Schüler archivieren und löschen$"_s, u"confirm"_s)
+                << check(u"the reason is said"_s, [this] {
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->objectName() == u"removalProblem"_s && o->property("opened").toBool())
+                               return o->property("text").toString().startsWith(u"Aufgaben und Stunden aus dem Testmodus"_s);
+                       return false;
+                   })
+                << tap(u"^OK$"_s)
+                << check(u"Lena is still there"_s, [this, flowMembership] {
+                       return !m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString().isEmpty();
+                   })
+                // A lesson that cannot be saved does not change its card's setting either (OP-05)
+                << tap(u"^Unterricht wählen$"_s) << tap(u"menuitem:^Unterricht bearbeiten$"_s) << see(u"^Aufgaben verwenden$"_s)
+                << tap(u"^Aufgaben verwenden$"_s, u"tasks off in the editor"_s)
+                << act(u"the save will fail: two students in a single lesson"_s, [this, sheetNamed] {
+                       QObject *o = sheetNamed(u"lesson"_s);
+                       const QVariantList all = m_data->students();
+                       if (o && all.size() > 1)
+                           o->setProperty("members", QStringList { all.at(0).toMap().value(u"id"_s).toString(),
+                                                                   all.at(1).toMap().value(u"id"_s).toString() });
+                   })
+                << tap(u"^Speichern$"_s)
+                << check(u"the card's tasks stay on"_s, [this, flowMembership] {
+                       return m_data->practiceCardInfo(*flowMembership).value(u"enabled"_s).toBool();
+                   })
+                << backIfThere(u"^Abbrechen$"_s)
+                << wait(7000);   // the long message of the failed save goes away (it lies over the next case's buttons)
     }
     // A plan for the next lesson, from the student page
     {
@@ -2957,7 +3829,7 @@ void UiTest::addCases()
                        m_text = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-70).toString(Qt::ISODate),
                                                  u"**UI-Sonatine**\nIm Tempo mit Metronom 92\nDynamik: piano wirklich leise\n\n"
                                                  u"**UI-Technik**\nTonleiter G-Dur"_s,
-                                                 false);
+                                                 false, {});
                    })
                 << openStudent(u"Lena Muster"_s)
                 << act(u"what was covered?"_s, [this] {
@@ -3017,7 +3889,7 @@ void UiTest::addCases()
                                m_data->deletePlan(p.value(u"id"_s).toString(), false);
                            else
                                m_data->savePlan(m_membership, p.value(u"id"_s).toString(), p.value(u"date"_s).toString(),
-                                                content.trimmed(), false);
+                                                content.trimmed(), false, m_data->get(u"plan"_s, p.value(u"id"_s).toString()).value(u"content"_s).toString());
                        }
                    })
                 << backIfThere(u"^Schüler$"_s);
@@ -3079,7 +3951,7 @@ void UiTest::addCases()
                                m_data->deletePlan(p.value(u"id"_s).toString(), false);
                            else
                                m_data->savePlan(m_membership, p.value(u"id"_s).toString(), p.value(u"date"_s).toString(),
-                                                content.trimmed(), false);
+                                                content.trimmed(), false, m_data->get(u"plan"_s, p.value(u"id"_s).toString()).value(u"content"_s).toString());
                        }
                    })
                 << backIfThere(u"^Schüler$"_s);
@@ -3586,7 +4458,7 @@ void UiTest::addCases()
                        m_text = m_data->create(u"coupling"_s, { { u"student_id"_s, student }, { u"created"_s, m_data->today() } });
                        // (a date of its own: other tests' plans stay as they are)
                        m_other = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-77).toString(Qt::ISODate),
-                                                  u"**UI-Plan Bach**\nTakt 1 bis 8"_s, false);
+                                                  u"**UI-Plan Bach**\nTakt 1 bis 8"_s, false, {});
                        QMetaObject::invokeMethod(m_nav, "editPlan", Q_ARG(QString, m_membership), Q_ARG(QString, m_other));
                    })
                 << see(u"^Planung speichern$"_s) << see(u"^Weitere Aufgabe$"_s)
@@ -3641,7 +4513,7 @@ void UiTest::addCases()
                        const QString student = m_data->get(u"membership"_s, m_membership).value(u"student_id"_s).toString();
                        m_text = m_data->create(u"coupling"_s, { { u"student_id"_s, student }, { u"created"_s, m_data->today() } });
                        m_other = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-84).toString(Qt::ISODate),
-                                                  u"**UI-Edit Etüde**\nNr. 3 langsam"_s, false);
+                                                  u"**UI-Edit Etüde**\nNr. 3 langsam"_s, false, {});
                        QMetaObject::invokeMethod(m_nav, "finishPlan", Q_ARG(QString, m_membership), Q_ARG(QString, m_other));
                    })
                 << tap(u"^Vor dem Speichern noch bearbeiten$"_s)
@@ -3756,7 +4628,7 @@ void UiTest::addCases()
                    })
                 << act(u"plan the lesson of next week"_s, [this] {
                        const QString next = m_data->nextLessonDate(m_membership, Qupil::Clock::today().toString(Qt::ISODate));
-                       m_text = m_data->savePlan(m_membership, {}, next, u"UI-Test: Planung für nächste Woche"_s, false);
+                       m_text = m_data->savePlan(m_membership, {}, next, u"UI-Test: Planung für nächste Woche"_s, false, {});
                    })
                 << check(u"the clipboard shows in this week"_s, [this, plannedNow, clipboardShown] {
                        return !m_text.isEmpty() && plannedNow(m_membership) && clipboardShown(m_membership);
@@ -3919,7 +4791,7 @@ void UiTest::addCases()
                        const QString next = m_data->nextLessonDate(m_membership);
                        if (QDate::fromString(next, Qt::ISODate).dayOfWeek() != 1)
                            return false;
-                       const QString plan = m_data->savePlan(m_membership, {}, next, u"UI-Test: Plan für Montag"_s, false);
+                       const QString plan = m_data->savePlan(m_membership, {}, next, u"UI-Test: Plan für Montag"_s, false, {});
                        m_cleanup << u"plan:"_s + plan;
                        return m_data->get(u"plan"_s, plan).value(u"membership_id"_s).toString() == m_other;
                    })

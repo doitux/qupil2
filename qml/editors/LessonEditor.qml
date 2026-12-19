@@ -44,6 +44,13 @@ Sheet {
     readonly property string generatedName: Data.autoLessonName(draft.kind || 1, !!draft.irregular, draft.start_time || "",
                                                                  draft.end_time || "", draft.location || "", members)
 
+    //! Test mode (phase 3): the card of an individual lesson and its "Aufgaben verwenden" (D-36)
+    property string cardMembership
+    property bool tasksOn: true
+    property bool tasksOnBefore: true
+    //! A student reading along in the app keeps tasks (I-28): the switch shows on and is locked;
+    //! the stored choice stays for the time after the coupling
+    readonly property bool cardCoupled: cardMembership !== "" && !!Data.practiceCardInfo(cardMembership).coupled
     function edit(id, weekday) {
         lessonId = id
         error = ""
@@ -57,11 +64,18 @@ Sheet {
                       location: l.location }
             members = (l.students || []).map(s => s.id)
             membersBefore = members.slice()
+            cardMembership = ""
+            if (App.testMode && Data.practiceTasksAvailable() && l.kind === 1 && members.length === 1) {
+                const m = (Data.student(members[0]).memberships || []).find(x => x.lesson_id === id && x.active)
+                cardMembership = m ? m.id : ""
+            }
+            tasksOn = tasksOnBefore = cardMembership === "" || Data.practiceCardInfo(cardMembership).enabled !== false
         } else {
             draft = { kind: 1, auto_name: 1, name: "", irregular: false, weekday: weekday >= 0 ? weekday : 0,
                       start_time: "14:00", end_time: "14:45", location: locations.length > 0 ? locations[0] : "" }
             members = []
             membersBefore = []
+            cardMembership = ""
         }
         keepTogether = true
         open()
@@ -110,8 +124,12 @@ Sheet {
         if (togetherWith && keepTogether)
             fields.keep_together_with = togetherWith.id
         const result = Data.saveLesson(lessonId, fields, members)
-        if (result !== "")
+        if (result !== "") {
             Nav.toast(result)
+            return   // the lesson was not saved: neither is its card's setting (review round 2)
+        }
+        if (cardMembership !== "" && !cardCoupled && tasksOn !== tasksOnBefore)
+            Data.setPracticeTasksEnabled(cardMembership, tasksOn)
     }
 
     Segmented {
@@ -288,6 +306,17 @@ Sheet {
         selected: editor.members
         single: (editor.draft.kind || 1) === 1
         onToggled: (id) => editor.toggleMember(id)
+    }
+
+    // "Aufgaben verwenden" of this lesson's card (test mode, decision 17.12.2026, Bild 8):
+    // off, the lesson keeps plain notes; a student reading along in the app keeps tasks
+    SwitchRow {
+        visible: editor.cardMembership !== ""
+        text: qsTrId("practice.use_tasks")
+        hint: editor.cardCoupled ? qsTrId("practice.use_tasks.coupled") : qsTrId("practice.use_tasks.hint")
+        enabled: !editor.cardCoupled
+        checked: editor.cardCoupled || editor.tasksOn
+        onToggled: editor.tasksOn = checked
     }
 
     // The student has individual lessons on another day: same notes, plans and pieces?

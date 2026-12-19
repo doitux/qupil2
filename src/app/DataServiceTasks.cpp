@@ -511,8 +511,17 @@ QString DataService::bookletSummary(const QString &studentId) const
 
 QVariantList DataService::blocksAsTasks(const QString &content) const
 {
+    // Nothing "Nur für mich" ever becomes a task's title or hint (S4, review round 4): it is
+    // left out here; planToTasks puts such blocks into the private note
+    QList<NoteFormat::Block> shown;
+    for (const NoteFormat::Block &whole : NoteFormat::blocks(NoteFormat::normalized(content))) {
+        if (!NoteFormat::hasPrivate(whole.text()))
+            shown << whole;
+        else if (const QString rest = NoteFormat::withoutPrivate(whole.text()); !rest.trimmed().isEmpty())
+            shown << NoteFormat::blocks(rest);
+    }
     QVariantList out;
-    for (const NoteFormat::Block &b : NoteFormat::blocks(NoteFormat::normalized(content))) {
+    for (const NoteFormat::Block &b : std::as_const(shown)) {
         QString title = NoteFormat::toPlainText(b.title).simplified();
         if (title.endsWith(u':'))
             title.chop(1);
@@ -546,8 +555,10 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
     return blocks.join(u"\n\n"_s);
 }
 
-bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll)
+bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded)
 {
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
+        return false;
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
     m_store->beginBatch();
@@ -571,16 +582,19 @@ bool DataService::appendToNote(const QString &membershipId, const QString &date,
         const QVariantMap n = v.toMap();
         if (n.value(u"date"_s).toString() == date)
             return updateNote(n.value(u"id"_s).toString(), date,
-                              n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll);
+                              n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll,
+                              n.value(u"content"_s).toString());
     }
     return !addNote(membershipId, date, text.trimmed(), forAll).isEmpty();
 }
 
 bool DataService::planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
-                              const QString &privateNote)
+                              const QString &privateNote, const QString &loaded)
 {
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
-    if (plan.isEmpty())
+    // Deleted, or a range "Nur für mich" since the sheet loaded it: the old text must not become
+    // tasks – the gate (S1/S4, review rounds 5, 6); real data: only a deleted plan
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
         return false;
     const QString membership = plan.value(u"membership_id"_s).toString();
     const QString date = plan.value(u"date"_s).toString();
@@ -592,11 +606,19 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
         list << QVariantMap { { u"id"_s, t.value(u"id"_s) }, { u"title"_s, t.value(u"title"_s) },
                               { u"hints"_s, t.value(u"hints"_s) }, { u"kind"_s, t.value(u"kind"_s) } };
     }
+    // A block with anything "Nur für mich" (a plan from a private note, a range): its public
+    // part may become a task, the whole block goes into the private note (S4, review round 4)
+    QString hidden = NoteFormat::normalized(privateNote);
+    for (const NoteFormat::Block &b : NoteFormat::blocks(NoteFormat::normalized(covered)))
+        if (NoteFormat::hasPrivate(b.text()))
+            hidden = NoteFormat::joined(hidden, b.text());
     list << blocksAsTasks(covered);
     m_store->beginBatch();
     bool ok = saveTasks(membership, date, list, all);
-    // Marked private: into the note of the lesson, never to the student
-    ok = ok && appendToNote(membership, date, NoteFormat::normalized(privateNote), all);
-    ok = ok && finishPlan(planId, rest, forAll);
+    // Marked private: into the note of the lesson, never to the student; in test mode as a range
+    // "Nur für mich", so homework, PDF and day overview leave it out (S4, review round 2)
+    const QString kept = hidden;
+    ok = ok && appendToNote(membership, date, NoteFormat::privateRanges() ? NoteFormat::markedPrivate(kept) : kept, all);
+    ok = ok && finishPlan(planId, rest, forAll, loaded);
     return m_store->endBatch(ok) && ok;
 }
