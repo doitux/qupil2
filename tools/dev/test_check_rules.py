@@ -51,7 +51,7 @@ Bitte prüft den ganzen neuen Code in der Tiefe.
 
 ## Vorprüfung durch einen frischen Agenten
 
-Ein frischer Agent ohne Kenntnis der Arbeit hat alles Neue geprüft. Zwei Befunde, beide repariert
+Ein frischer Agent ohne Kenntnis der Arbeit hat alles Neue geprüft. 2 Befunde, beide repariert
 (`lessonKeepsItsDay`); einer war keiner.
 
 ## Abgleich mit den Leitlinien
@@ -435,6 +435,16 @@ def _(root):
 @case("--strict without --base fails", "--strict needs --base")
 def _(root):
     return {"argv": ["--strict"]}
+
+
+@case("a report without the fresh agent's check fails", "no section '## Vorprüfung durch einen frischen Agenten'")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).split("## Vorprüfung durch einen frischen Agenten")[0])
+
+
+@case("the fresh agent's section without a count fails", "say how many findings")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("2 Befunde, beide repariert", "Alles angesehen, alles gut"))
 
 
 def main():

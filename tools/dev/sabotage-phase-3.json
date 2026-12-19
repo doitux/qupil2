@@ -1150,12 +1150,17 @@
   }
  },
  {
-  "name": "R4 UI plan remembers its private note",
+  "name": "R4 UI plan remembers its private note (both guards: remembered and gone)",
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
     "find": "sourcePrivate = n.visibility === 1",
     "replace": "sourcePrivate = false"
+   },
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "const gone = !fromTasks && !source.id",
+    "replace": "const gone = false"
    }
   ],
   "ui": {

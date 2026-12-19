@@ -167,7 +167,7 @@ REPORT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-phase-(\d+)-[a-z0-9-]+\.md$")
 # Reports from this day on follow Leitlinien §4.7 as of 18.12.2026 (whole code, rule check)
 REPORT_RULES_SINCE = "2026-12-18"
 PRE_REVIEW_HEADING = "## Vorprüfung durch einen frischen Agenten"
-PRE_REVIEW_REQUIRED = False   # on with the first report that has the section (round 5)
+PRE_REVIEW_REQUIRED = True
 
 
 def prose_lines(text):
@@ -416,6 +416,8 @@ def check_reports():
         pre = section(lines, PRE_REVIEW_HEADING)
         if PRE_REVIEW_REQUIRED and (pre is None or len(" ".join(pre).strip()) < 80):
             fail("pruefbericht", report.name, f"no section '{PRE_REVIEW_HEADING}' with its findings (§4.7)")
+        elif PRE_REVIEW_REQUIRED and not re.search(r"\b(\d+ (Blocker|Befunde?)|keine Befunde)\b", " ".join(pre)):
+            fail("pruefbericht", report.name, f"'{PRE_REVIEW_HEADING}': say how many findings (e.g. '3 Blocker', 'keine Befunde')")
         body = section(lines, "## Abgleich mit den Leitlinien")
         if body is None:
             fail("pruefbericht", report.name, "no section '## Abgleich mit den Leitlinien' (§4.7)")
