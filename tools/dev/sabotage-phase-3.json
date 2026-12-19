@@ -10,7 +10,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "hintOpensTheLessonThatIsOpen"
+   "test": "hintOpensTheLessonThatIsOpen",
+   "expect": "(m_data->practiceLesson(m, day).value(u\"entry_id\"_s).toString())"
   }
  },
  {
@@ -24,7 +25,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "hintOpensTheLessonThatIsOpen"
+   "test": "hintOpensTheLessonThatIsOpen",
+   "expect": "(info.value(u\"unclosedId\"_s).toString())"
   }
  },
  {
@@ -38,7 +40,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "hintOpensTheLessonThatIsOpen"
+   "test": "hintOpensTheLessonThatIsOpen",
+   "expect": "(m_practice->lesson(named)"
   }
  },
  {
@@ -52,7 +55,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "hintOpensTheLessonThatIsOpen"
+   "test": "hintOpensTheLessonThatIsOpen",
+   "expect": "'m_data->practiceLesson(m, day, closed).value(u\"closed\"_s).toBool()' returned"
   }
  },
  {
@@ -66,7 +70,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonGetsNoNewTasks"
+   "test": "endedLessonGetsNoNewTasks",
+   "expect": "'m_data->savePracticeLesson(lena, m, u\"2026-11-30\"_s, empty, QString(), false).isEmpty()' returned"
   }
  },
  {
@@ -85,7 +90,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonGetsNoNewTasks"
+   "test": "endedLessonGetsNoNewTasks",
+   "expect": "'m_data->savePracticeTask(lena, m, QString(), u\"Neu\"_s, {}).isEmpty()' returned"
   }
  },
  {
@@ -99,7 +105,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "removingANewStudentKeepsTheirTasks"
+   "test": "removingANewStudentKeepsTheirTasks",
+   "expect": "(m_store->get(u\"membership\"_s, kept).value(u\"deleted\"_s).toInt())"
   }
  },
  {
@@ -113,7 +120,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "noCorrectionWhileVersionsDisagree"
+   "test": "noCorrectionWhileVersionsDisagree",
+   "expect": "'!m_practice->canCorrect(mia, card)' returned"
   }
  },
  {
@@ -127,7 +135,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "noCorrectionWhileVersionsDisagree"
+   "test": "noCorrectionWhileVersionsDisagree",
+   "expect": "'m_practice->correct(mia, card, at(u\"2026-11-11\"_s), {}).isEmpty()' returned"
   }
  },
  {
@@ -141,7 +150,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "preparingChangesNoState"
+   "test": "preparingChangesNoState",
+   "expect": "(m_practice->task(run).value(u\"state\"_s).toInt())"
   }
  },
  {
@@ -155,7 +165,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "studentWithNewTasksIsNotDeleted"
+   "test": "studentWithNewTasksIsNotDeleted",
+   "expect": "'!m_data->deleteStudent(lena)' returned"
   }
  },
  {
@@ -169,7 +180,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "dayOverviewLeavesOutWhatIsOnlyForMe"
+   "test": "dayOverviewLeavesOutWhatIsOnlyForMe",
+   "expect": "'!html.contains(u\"Mutter\"_s)' returned"
   }
  },
  {
@@ -183,7 +195,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "dayOverviewLeavesOutWhatIsOnlyForMe"
+   "test": "dayOverviewLeavesOutWhatIsOnlyForMe",
+   "expect": "'!html.contains(u\"Mutter\"_s)' returned"
   }
  },
  {
@@ -197,7 +210,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "privateBlockOfAPlanStaysPrivate"
+   "test": "privateBlockOfAPlanStaysPrivate",
+   "expect": "'!shown.contains(u\"Mutter\"_s) && !shown.contains(u\"Termin\"_s)' returned"
   }
  },
  {
@@ -211,7 +225,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "finishedByMistakeCanBeTakenBack"
+   "test": "finishedByMistakeCanBeTakenBack",
+   "expect": "'byId(m_data->practiceTasks(m), t).value(u\"reopenable\"_s).toBool()' returned"
   }
  },
  {
@@ -225,7 +240,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "staleWindowKeepsWhatChangedElsewhere"
+   "test": "staleWindowKeepsWhatChangedElsewhere",
+   "expect": "(m_practice->task(etude).value(u\"state\"_s).toInt())"
   }
  },
  {
@@ -239,7 +255,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "staleWindowKeepsWhatChangedElsewhere"
+   "test": "staleWindowKeepsWhatChangedElsewhere",
+   "expect": "(m_practice->point(p).value(u\"done_on\"_s).toString())"
   }
  },
  {
@@ -253,7 +270,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "staleWindowKeepsWhatChangedElsewhere"
+   "test": "staleWindowKeepsWhatChangedElsewhere",
+   "expect": "(m_practice->task(scale).value(u\"title\"_s).toString())"
   }
  },
  {
@@ -267,7 +285,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "taskSheetKeepsWhatChangedElsewhere"
+   "test": "taskSheetKeepsWhatChangedElsewhere",
+   "expect": "'texts.contains(u\"Takt 1–8\"_s) && texts.contains(u\"Takt 17–24\"_s) && texts.contains(u\"Takt 25–32\"_s) && !texts"
   }
  },
  {
@@ -281,7 +300,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "taskSheetKeepsWhatChangedElsewhere"
+   "test": "taskSheetKeepsWhatChangedElsewhere",
+   "expect": "(m_practice->point(a).value(u\"done_on\"_s).toString())"
   }
  },
  {
@@ -295,7 +315,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "taskSheetKeepsWhatChangedElsewhere"
+   "test": "taskSheetKeepsWhatChangedElsewhere",
+   "expect": "(m_practice->task(t).value(u\"title\"_s).toString())"
   }
  },
  {
@@ -309,7 +330,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'m_data->savePracticeTask(lena, m, t, u\"Tonleiter neu\"_s, {}).isEmpty()' returned"
   }
  },
  {
@@ -323,7 +345,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'!m_data->setPracticeTaskState(m, u, u\"pause\"_s, u\"2027-01-01\"_s)' returned"
   }
  },
  {
@@ -337,7 +360,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'lessonWith(windowTask(t, u\"Tonleiter D-Dur\"_s, u\"run\"_s, {}, QString(), u\"Tonleiter\"_s)).isEmpty()' returned"
   }
  },
  {
@@ -351,7 +375,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'!m_data->savePracticePreparation(m, u\"2026-11-24\"_s, { t }, QString())' returned"
   }
  },
  {
@@ -365,7 +390,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'!m_data->practiceHistory(m).value(0).toMap().value(u\"correctable\"_s).toBool()' returned"
   }
  },
  {
@@ -384,7 +410,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'m_data->correctPracticeLesson(lena, m, { later }).isEmpty()' returned"
   }
  },
  {
@@ -398,7 +425,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'m_practice->addPoint(t, u\"Neu\"_s).isEmpty()' returned"
   }
  },
  {
@@ -412,7 +440,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonIsReadOnly"
+   "test": "endedLessonIsReadOnly",
+   "expect": "'!m_data->savePracticeLesson(lena, m, u\"2026-11-24\"_s, ticks, note, true).isEmpty()' returned"
   }
  },
  {
@@ -426,7 +455,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonGetsNoNewTasks"
+   "test": "endedLessonGetsNoNewTasks",
+   "expect": "(m_practice->closings(lena, card).size())"
   }
  },
  {
@@ -440,7 +470,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "linkedLessonEndedKeepsTheOtherOpen"
+   "test": "linkedLessonEndedKeepsTheOtherOpen",
+   "expect": "'m_data->savePracticeTask(lena, ended, QString(), u\"Neu\"_s, {}).isEmpty()' returned"
   }
  },
  {
@@ -454,7 +485,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "onlyForMeNeedsASingleCopy"
+   "test": "onlyForMeNeedsASingleCopy",
+   "expect": "'!m_data->setNoteVisibility(mLena, note, true)' returned"
   }
  },
  {
@@ -468,7 +500,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "privateBlockWithItsOwnMarksStaysPrivate"
+   "test": "privateBlockWithItsOwnMarksStaysPrivate",
+   "expect": "'!shown.contains(word)' returned"
   }
  },
  {
@@ -482,7 +515,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "olderApiClosesTheLessonItNames"
+   "test": "olderApiClosesTheLessonItNames",
+   "expect": "(m_practice->closing(closing).value(u\"entry_id\"_s).toString())"
   }
  },
  {
@@ -496,7 +530,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "refusedSaveLeavesNoCard"
+   "test": "refusedSaveLeavesNoCard",
+   "expect": "'m_practice->cardOf(running).isEmpty()' returned"
   }
  },
  {
@@ -510,7 +545,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "staleWindowKeepsWhatChangedElsewhere"
+   "test": "staleWindowKeepsWhatChangedElsewhere",
+   "expect": "'!m_data->deletePracticeTask(m, foreign)' returned"
   }
  },
  {
@@ -524,7 +560,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "lessonPreviewLeavesOutWhatIsOnlyForMe"
+   "test": "lessonPreviewLeavesOutWhatIsOnlyForMe",
+   "expect": "'last.contains(u\"Ton ruhiger.\"_s) && !last.contains(u\"Mutter\"_s)' returned"
   }
  },
  {
@@ -538,7 +575,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "lessonPreviewLeavesOutWhatIsOnlyForMe"
+   "test": "lessonPreviewLeavesOutWhatIsOnlyForMe",
+   "expect": "'last.contains(u\"Ton ruhiger.\"_s) && !last.contains(u\"Mutter\"_s)' returned"
   }
  },
  {
@@ -822,7 +860,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "privatePlanNeverBecomesATask"
+   "test": "privatePlanNeverBecomesATask",
+   "expect": "'!asTasks.contains(u\"Mutter\"_s)' returned"
   }
  },
  {
@@ -836,7 +875,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "privatePlanNeverBecomesATask"
+   "test": "privatePlanNeverBecomesATask",
+   "expect": "'content.contains(u\"Gespräch mit der Mutter\"_s) && content.contains(u\"Mutter krank\"_s)' returned"
   }
  },
  {
@@ -850,7 +890,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "privateNoteStaysPrivateWhereTheSwitchCannot"
+   "test": "privateNoteStaysPrivateWhereTheSwitchCannot",
+   "expect": "'groupContent.contains(u\"Vater\"_s) && !groupShown.contains(u\"Vater\"_s)' returned"
   }
  },
  {
@@ -864,7 +905,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "privateNoteStaysPrivateWhereTheSwitchCannot"
+   "test": "privateNoteStaysPrivateWhereTheSwitchCannot",
+   "expect": "'!foreign' returned"
   }
  },
  {
@@ -878,7 +920,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "deletedElsewhereIsSkipped"
+   "test": "deletedElsewhereIsSkipped",
+   "expect": "'!m_data->savePracticeLesson(lena, m, u\"2026-12-15\"_s, draft, QString(), false).isEmpty()' returned"
   }
  },
  {
@@ -892,7 +935,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "deletedElsewhereIsSkipped"
+   "test": "deletedElsewhereIsSkipped",
+   "expect": "'!m_data->savePracticeLesson(lena, m, u\"2026-12-15\"_s, draft, QString(), false).isEmpty()' returned"
   }
  },
  {
@@ -906,7 +950,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "deletedElsewhereIsSkipped"
+   "test": "deletedElsewhereIsSkipped",
+   "expect": "(m_data->savePracticeTask(lena, m, t, u\"Menuett G-Dur\"_s, points, base))"
   }
  },
  {
@@ -920,7 +965,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "taskSheetKeepsAnOrderChangedElsewhere"
+   "test": "taskSheetKeepsAnOrderChangedElsewhere",
+   "expect": "(pointTexts(m_practice->task(t)))"
   }
  },
  {
@@ -934,7 +980,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "closingCountsOnlyWhoHadTheLesson"
+   "test": "closingCountsOnlyWhoHadTheLesson",
+   "expect": "'m_practice->closings(ben, card).isEmpty()' returned"
   }
  },
  {
@@ -948,7 +995,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "closingCountsOnlyWhoHadTheLesson"
+   "test": "closingCountsOnlyWhoHadTheLesson",
+   "expect": "'m_data->savePracticeLesson(lena, m, u\"2026-08-25\"_s, QVariantMap { { u\"tasks\"_s, QVariantList() } }, QString("
   }
  },
  {
@@ -962,7 +1010,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "closingCountsOnlyWhoHadTheLesson"
+   "test": "closingCountsOnlyWhoHadTheLesson",
+   "expect": "'!m_data->savePracticePreparation(m, u\"2026-08-25\"_s, {}, QString())' returned"
   }
  },
  {
@@ -976,7 +1025,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonRefusesTheLastWays"
+   "test": "endedLessonRefusesTheLastWays",
+   "expect": "'m_data->completePracticeLesson(lena, ended, u\"2026-12-08\"_s).isEmpty()' returned"
   }
  },
  {
@@ -990,7 +1040,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonRefusesTheLastWays"
+   "test": "endedLessonRefusesTheLastWays",
+   "expect": "'!m_data->setPracticeTasksEnabled(ended, !enabled)' returned"
   }
  },
  {
@@ -1004,7 +1055,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonRefusesTheLastWays"
+   "test": "endedLessonRefusesTheLastWays",
+   "expect": "'m_data->choosePracticeVersion(lena, ended, here).isEmpty()' returned"
   }
  },
  {
@@ -1018,7 +1070,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "endedLessonRefusesTheLastWays"
+   "test": "endedLessonRefusesTheLastWays",
+   "expect": "'m_practice->choose(mia, cardOfMia, herChoice, at(u\"2026-12-18\"_s)).isEmpty()' returned"
   }
  },
  {
@@ -1032,7 +1085,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "movingTakesOnlyTheStudentsOwnTask"
+   "test": "movingTakesOnlyTheStudentsOwnTask",
+   "expect": "'!m_data->movePracticeTask(in.at(0), second, -1)' returned"
   }
  },
  {
@@ -1046,7 +1100,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "catchUpOffersTheLastLessonBeforeTheEnd"
+   "test": "catchUpOffersTheLastLessonBeforeTheEnd",
+   "expect": "(m_data->lastLessonBeforeEnd(m))"
   }
  },
  {
@@ -1135,7 +1190,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "choosingAPausedVersionKeepsItsEnd"
+   "test": "choosingAPausedVersionKeepsItsEnd",
+   "expect": "(m_practice->task(t).value(u\"paused_until\"_s).toString())"
   }
  },
  {
@@ -1149,7 +1205,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "keepingPrivateKeepsEachCopysText"
+   "test": "keepingPrivateKeepsEachCopysText",
+   "expect": "'textB.contains(u\"Vater\"_s) && !textB.contains(u\"Mutter\"_s) && !shownB.contains(u\"Vater\"_s)' returned"
   }
  },
  {
@@ -1163,7 +1220,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "preparationSkipsATaskDeletedElsewhere"
+   "test": "preparationSkipsATaskDeletedElsewhere",
+   "expect": "'m_data->savePracticePreparation(m, u\"2026-12-22\"_s, { gone, kept }, QString())' returned"
   }
  },
  {
@@ -1177,7 +1235,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "catchUpNeedsAnEndedLesson"
+   "test": "catchUpNeedsAnEndedLesson",
+   "expect": "(m_data->lastLessonBeforeEnd(m))"
   }
  },
  {
@@ -1191,7 +1250,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "planToTasksRefusesAPlanChangedMeanwhile"
+   "test": "planToTasksRefusesAPlanChangedMeanwhile",
+   "expect": "'!done' returned"
   }
  },
  {
@@ -1205,7 +1265,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "dayOverviewShowsTheNewestPublicNote"
+   "test": "dayOverviewShowsTheNewestPublicNote",
+   "expect": "'html.contains(u\"Ton ruhiger\"_s)' returned"
   }
  },
  {
@@ -1219,7 +1280,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "sharingReadsTheNoteAsItIsNow"
+   "test": "sharingReadsTheNoteAsItIsNow",
+   "expect": "(m_data->shareableHomework(note))"
   }
  },
  {
@@ -1308,7 +1370,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "planPreviewLeavesOutWhatIsOnlyForMe"
+   "test": "planPreviewLeavesOutWhatIsOnlyForMe",
+   "expect": "'!points.contains(u\"Mutter\"_s)' returned"
   }
  },
  {
@@ -1322,7 +1385,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "oldTextDoesNotUndoAPrivateRange"
+   "test": "oldTextDoesNotUndoAPrivateRange",
+   "expect": "'!overwritten' returned"
   }
  },
  {
@@ -1336,7 +1400,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "oldTextDoesNotUndoAPrivateRange"
+   "test": "oldTextDoesNotUndoAPrivateRange",
+   "expect": "'plainChange' returned"
   }
  },
  {
@@ -1350,21 +1415,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "planToNoteRefusesAPlanMadePrivateMeanwhile"
-  }
- },
- {
-  "name": "R6 real data: no check without ranges",
-  "edits": [
-   {
-    "file": "src/app/DataServicePractice.cpp",
-    "find": "    if (!NoteFormat::privateRanges())\n        return false;\n    const QString now",
-    "replace": "    const QString now"
-   }
-  ],
-  "unit": {
-   "binary": "tst_practice_history",
-   "test": "realDataPlanChangedElsewhereStillBecomesTasks"
+   "test": "planToNoteRefusesAPlanMadePrivateMeanwhile",
+   "expect": "'note.isEmpty()' returned"
   }
  },
  {
@@ -1378,7 +1430,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "choosingAVersionTakesItsPauseEndAlone"
+   "test": "choosingAVersionTakesItsPauseEndAlone",
+   "expect": "(m_practice->task(t).value(u\"paused_until\"_s).toString())"
   }
  },
  {
@@ -1392,7 +1445,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "movingTakesOnlyTheStudentsOwnTask"
+   "test": "movingTakesOnlyTheStudentsOwnTask",
+   "expect": "'!m_data->deletePracticeTask(in.at(0), second)' returned"
   }
  },
  {
@@ -1423,6 +1477,36 @@
    "case": "practice-private-note",
    "size": "390x844",
    "step": "the plan from a note with a new range is not public"
+  }
+ },
+ {
+  "name": "R6 an open pause set after the closings stays",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            if (v.toMap().value(u\"state\"_s).toInt() == Paused)   // a running version has no end day (round 6)\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "choosingAVersionKeepsAPauseSetAfterwards",
+   "expect": "(m_practice->task(t).value(u\"paused_until\"_s).toString())"
+  }
+ },
+ {
+  "name": "R6 UI 'Bearbeiten' compares with what the sheet loaded",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "fromPlanLoaded = loaded !== undefined ? loaded : (p.content || \"\")",
+    "replace": "fromPlanLoaded = p.content || \"\""
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the private block added meanwhile is still in the plan"
   }
  }
 ]
