@@ -1160,7 +1160,7 @@
    {
     "file": "qml/editors/PlanFinish.qml",
     "find": "const nowPrivate = !fromTasks && Data.sourceNowPrivate(fromNoteId, sourceLoaded)",
-    "replace": "const nowPrivate = false"
+    "replace": "const nowPrivate = !fromTasks && !!Data.get(\"note\", fromNoteId).id && Data.sourceNowPrivate(fromNoteId, sourceLoaded)"
    }
   ],
   "ui": {
