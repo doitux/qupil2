@@ -514,6 +514,7 @@ GATE_NOT_NEEDED = {
     "postponePlan": "moves a plan to the next lesson; joins texts read now, nothing from a window",
     "setNoteVisibility": "writes only the switch the window changed, never a text",
     "keepNotePrivate": "only makes private (the safe direction)",
+    "appendToNote": "adds a block to the note of the day as it is now (planToTasks asked the gate for its plan); updateNote asks the gate again",
 }
 # QML calls of gated functions with the number of arguments they need (the last is the loaded
 # text): a call without it would fail only at run time, silently
@@ -605,22 +606,35 @@ def check_gate():
         # counts for nothing; the writes are found in the text with its strings (review round 7)
         blank = re.sub(r'"(?:\\.|[^"\\\n])*"', lambda m: '"' + " " * (len(m.group(0)) - 2) + '"', text)
         for name, start, end in function_spans(blank):
-            write = NOTE_OR_PLAN_WRITE.search(text, start, end)
-            if not write or name in GATE_NOT_NEEDED:
-                continue
-            # Asked and obeyed before the first write: "if (!gateAllows(…)) return" ahead of it (a
-            # call whose result is dropped, an empty if, or one after the write proves nothing –
-            # fresh check and review round 7)
-            gate = GATE_OBEYED.search(blank, start, end)
             # The loaded text read now would let every old window through (fresh check, round 8)
             for call in re.finditer(r"\bgateAllows\s*\(", text[start:end]):
                 args = call_args(text[start:end], call.end() - 1)
                 if len(args) >= 4 and re.search(r"\bget\s*\(", args[3]):
                     fail("Türsteher", path.relative_to(ROOT).as_posix(),
                          f"{name} gives the gate the text read now (get(…)) instead of the one the window loaded")
-            if not gate or gate.start() > write.start():
+            if name in GATE_NOT_NEEDED:
+                continue
+            write = NOTE_OR_PLAN_WRITE.search(text, start, end)
+            # Writing through a gated function counts as writing (review round 8: planToTasks
+            # writes through finishPlan); calling itself (savePlan joins into a plan) does not
+            through = None
+            for callee in GATED_CALLS:
+                if callee == name:
+                    continue
+                m = re.search(r"(?<![\w.>:])" + callee + r"\s*\(", blank[start:end])
+                if m and (through is None or m.start() + start < through[1]):
+                    through = (callee, m.start() + start)
+            if not write and not through:
+                continue
+            first = min(p for p in [write.start() if write else None, through[1] if through else None] if p is not None)
+            # Asked and obeyed before the first write: "if (!gateAllows(…)) return" ahead of it (a
+            # call whose result is dropped, an empty if, "return true", or one after the write
+            # proves nothing – fresh check and review rounds 7, 8)
+            gate = GATE_OBEYED.search(blank, start, end)
+            if not gate or gate.start() > first:
+                how = f" through {through[0]}" if through and (not write or through[1] < write.start()) else ""
                 fail("Türsteher", path.relative_to(ROOT).as_posix(),
-                     f"{name} writes a note or plan without the gate (if (!gateAllows(…)) before the first write) – call it, or add it with a reason to GATE_NOT_NEEDED")
+                     f"{name} writes a note or plan{how} without the gate (if (!gateAllows(…)) return before the first write) – call it, or add it with a reason to GATE_NOT_NEEDED")
     for path in sorted((ROOT / "qml").glob("**/*.qml")):
         text = without_comments(path.read_text(encoding="utf-8"))
         # The general writers would pass by the gate

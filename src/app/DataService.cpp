@@ -481,15 +481,25 @@ QVariantMap DataService::lessonSummary(const QVariantMap &row, bool withDetails)
             st.insert(u"ready"_s, scalar(u"SELECT COUNT(*) FROM piece WHERE deleted = 0 AND membership_id IN (%1) AND state = 3"_s.arg(in), ids));
             // The preview lies open in the lesson: nothing "Nur für mich" (S4, review round 3;
             // SELECT *: schema 8 has no visibility)
-            for (const QVariant &v : rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) "
-                                          u"ORDER BY date DESC LIMIT 20"_s.arg(in), ids)) {
-                const QVariantMap n = v.toMap();
-                const QString shown = NoteFormat::withoutPrivate(n.value(u"content"_s).toString());
-                if (n.value(u"visibility"_s).toInt() == 1 || (NoteFormat::privateRanges() && shown.trimmed().isEmpty()))
-                    continue;   // (real data: the newest note, as before)
-                st.insert(u"lastNoteDate"_s, n.value(u"date"_s));
-                st.insert(u"lastNote"_s, plainText(shown, 90));
-                break;
+            // Page by page past private notes (review round 8: 20 private ones hid an older public one)
+            bool shownOne = false;
+            for (int offset = 0; !shownOne; offset += 20) {
+                QVariantList params = ids;
+                params << offset;
+                const QVariantList page = rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) "
+                                               u"ORDER BY date DESC, id LIMIT 20 OFFSET ?"_s.arg(in), params);
+                for (const QVariant &v : page) {
+                    const QVariantMap n = v.toMap();
+                    const QString shown = NoteFormat::withoutPrivate(n.value(u"content"_s).toString());
+                    if (n.value(u"visibility"_s).toInt() == 1 || (NoteFormat::privateRanges() && shown.trimmed().isEmpty()))
+                        continue;   // (real data: the newest note, as before)
+                    st.insert(u"lastNoteDate"_s, n.value(u"date"_s));
+                    st.insert(u"lastNote"_s, plainText(shown, 90));
+                    shownOne = true;
+                    break;
+                }
+                if (page.size() < 20)
+                    break;
             }
             detailed << st;
         }

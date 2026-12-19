@@ -117,15 +117,18 @@ public:
     Q_INVOKABLE bool keepNotePrivate(const QString &membershipId, const QString &id);
     /*!
         The gate (decision 19.12.2026): every save of a note or plan from a window passes here.
-        The last change wins (Leitlinien §3), except: the row \a id (with \a forAll also its
-        copies) is gone, or one of them got text "Nur für mich" since the window loaded
-        \a loaded (S1, S4). Real data know no ranges: there only the first part counts.
+        The last change wins (Leitlinien §3), except: the row \a id is gone; it got a range "Nur
+        für mich" since the window loaded \a loaded, or (a note) it has the switch now, did not
+        when the window loaded it (\a loadedPrivate) and its text differs; or (with \a forAll)
+        another copy has such text the window does not show (S1, S4). Real data know no ranges
+        and no switch: there only the first part counts.
     */
     Q_INVOKABLE bool gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded,
                                 bool loadedPrivate) const;
     //! Why the gate refuses: "" (it does not), "gone" (the row is deleted), "private" (the row got
-    //! text "Nur für mich" since \a loaded), "copy" (another copy has such text the window does not
-    //! show – its text would be lost, S1); for the window's message
+    //! a range "Nur für mich" since \a loaded, or the switch with another text while the window
+    //! loaded it public), "copy" (another copy has such text the window does not show – it would
+    //! be lost, S1); for the window's message
     Q_INVOKABLE QString gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded,
                                     bool loadedPrivate) const;
     //! A text taken from note \a noteId (a copy, a plan from it) is kept private: the note is

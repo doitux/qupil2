@@ -126,16 +126,29 @@ Card {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Item {
+                // A button again (review round 8): Tab reaches it, Space and Enter fold it
+                AbstractButton {
+                    id: head
                     Layout.fillWidth: true
-                    implicitHeight: headRow.implicitHeight
+                    implicitHeight: Math.max(32, headRow.implicitHeight + 8)
+                    focusPolicy: Qt.StrongFocus
+                    leftPadding: 4
+                    rightPadding: 4
                     Accessible.role: Accessible.Button
                     Accessible.name: (entry.open ? qsTrId("practice.history.fold") : qsTrId("practice.history.unfold"))
                                      .arg(Data.formatDate(entry.modelData.date, true))
                     Accessible.onPressAction: card.flip(entry.modelData.id, entry.index)
-                    RowLayout {
+                    onClicked: card.flip(entry.modelData.id, entry.index)
+                    Keys.onReturnPressed: card.flip(entry.modelData.id, entry.index)
+                    Keys.onEnterPressed: card.flip(entry.modelData.id, entry.index)
+                    background: Rectangle {
+                        radius: 8
+                        color: head.down ? Theme.surfaceSunken : head.hovered ? Theme.surfaceAlt : "transparent"
+                        border.width: head.visualFocus ? 2 : 0
+                        border.color: Theme.accentText
+                    }
+                    contentItem: RowLayout {
                         id: headRow
-                        width: parent.width
                         spacing: 8
                         Icon {
                             Layout.preferredWidth: 16
@@ -174,7 +187,6 @@ Card {
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    TapHandler { onTapped: card.flip(entry.modelData.id, entry.index) }
                 }
                 IdeaLink {
                     visible: entry.modelData.correctable && entry.open

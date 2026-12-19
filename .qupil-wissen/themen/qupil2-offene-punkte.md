@@ -25,6 +25,7 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-11 | Ziel: Phase 4 | Stand: offen | Machbarkeitsfälle E (Schüler-App, 2 Fälle) als Abnahmetests (Bericht Phase 2 §7).
 - OP-12 | Ziel: Phase 4 | Stand: offen | Rückmeldebalken an die aktive Runde binden (nach einem Konflikt nicht die Antwort einer verworfenen Fassung zeigen) (Review Phase 3).
 - OP-13 | Ziel: Phase 4 | Stand: offen | Stufe „gar nicht“ (Practised 4) in der Schüler-App anbieten, ebenso in der Vorschau „So sähe es der Schüler“ des Probierstands (`IdeaPupilSheet.qml`, Hinweis des Nutzers am 19.12.2026); alte Lehrer-Apps lesen sie nicht (Entscheidung 17.12.2026).
+- OP-57 | Ziel: Phase 4 | Stand: offen | Ein Aufgabenpunkt, der nach einem Abschluss auf privat gestellt wird, steht weiter im veröffentlichten Stand (`Practice::currentState()` gibt das `public_state` des letzten Abschlusses zurück). Bevor die Schüler-App diesen Stand bekommt, muss er nach den jetzt geltenden Privatmarkierungen gefiltert werden (die Abschlüsse selbst bleiben unverändert), mit Test: Punkt öffentlich abschließen, danach privat stellen, Schülerausgabe ohne ihn; ein öffentlicher bleibt (S4; Review-Runde 8, ChatGPT W1).
 
 ## Phase 5 (Archiv, PDF)
 

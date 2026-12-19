@@ -177,7 +177,7 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
 ## The privacy gate (decision 19.12.2026)
 
 Notes and plans follow "the last change wins" (Leitlinien §3) – with one exception at one place,
-`DataService::gateAllows(entity, id, forAll, loaded)`. Every save of a note or plan from a window
+`DataService::gateAllows(entity, id, forAll, loaded, loadedPrivate)`. Every save of a note or plan from a window
 passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planToNote`,
 `planToTasks`; the old task editor asks it before its first write). It refuses when:
 
@@ -196,10 +196,12 @@ Nothing else is refused: a change elsewhere without anything private is overwrit
 save, and an old private window over a note made public elsewhere keeps it private (the safe
 direction). A text taken from another note (a copy, a plan from a note) is not written into that
 note; it is kept private when `sourceNowPrivate(noteId, loaded)` says the note is private now, got
-a range, or is gone. `tools/dev/check-rules.py` fails when a function writing a note or plan calls
-neither the gate nor stands in its list of the ones that need none (`GATE_NOT_NEEDED`: `addNote`,
-`postponePlan`, `setNoteVisibility`, `keepNotePrivate`), and when a QML call of a gated function
-lacks the loaded text. When a save is refused, the window says so and what was typed is dropped;
+a range, or is gone. `tools/dev/check-rules.py` fails when a function writing a note or plan – directly, or through
+one of the gated functions – does not ask the gate and obey it (`if (!gateAllows(…)) return`)
+before its first write, unless it stands in the list of the ones that need none
+(`GATE_NOT_NEEDED`: `addNote`, `postponePlan`, `setNoteVisibility`, `keepNotePrivate`,
+`appendToNote`); when the gate gets a text read now (`get(…)`) instead of the loaded one; and when
+a QML call of a gated function lacks the loaded text or passes `Data.get(…)` as it. When a save is refused, the window says so and what was typed is dropped;
 keeping the window open with it is OP-54.
 
 ## Write paths and their guards (review round 4)
