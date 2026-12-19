@@ -230,6 +230,12 @@ Sheet {
                + (left.length > 0 ? " " + qsTrId("plan.finish.blocks_left").arg(names(left, false)).arg(next) : "")
     }
 
+    //! The message when the gate refused finishing the plan (deleted, private or a private copy)
+    function refusedText() {
+        return Data.gateRefusal("plan", plan.id, (plan.shared || 1) > 1, plan.content || "") === "copy"
+               ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere")
+    }
+
     title: fromNoteId ? qsTrId("plan.from_note.title") : qsTrId("plan.finish.title")
     //! Coupled with the practice book: what was covered becomes tasks, not a note
     readonly property bool coupled: Data.revision >= 0 && membershipId !== ""
@@ -241,20 +247,23 @@ Sheet {
         if (fromNoteId) {
             // From a note "Nur für mich": the plan keeps it so (its ranges come along as they are);
             // otherwise the note made from the plan later would be public (S4, own review round 3)
-            const source = fromTasks ? ({}) : (Data.get("note", fromNoteId) || {})
             // Private when it was or is now – a new range, the switch, or gone meanwhile (it may have
             // been made private before it was deleted): asked at the gate's side (round 6)
             const nowPrivate = !fromTasks && Data.sourceNowPrivate(fromNoteId, sourceLoaded)
             const planned = sourcePrivate || nowPrivate ? Data.markedPrivate(done) : done
+            // Added to the plan of that day: refused only when another copy of it has text "Nur für
+            // mich" this sheet does not show – said so (fresh check before round 7)
             if (Data.savePlan(membershipId, "", nextDate, planned, forAll, ""))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
+            else
+                Nav.toast(qsTrId("plan.copy_private"))
         } else if (coupled) {
             // Refused when the plan got a range "Nur für mich" elsewhere meanwhile: said so (round 6)
             if (!Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3], plan.content || ""))
-                Nav.toast(qsTrId("plan.changed_elsewhere"))
+                Nav.toast(refusedText())
         } else {
             if (Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1, plan.content || "") === "")
-                Nav.toast(qsTrId("plan.changed_elsewhere"))
+                Nav.toast(refusedText())
         }
     }
 

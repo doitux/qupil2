@@ -1741,6 +1741,14 @@ E("plan.changed_elsewhere", en="This plan was changed, finished or deleted on an
   de="Diese Planung wurde inzwischen auf einem anderen Gerät geändert, abgeschlossen oder gelöscht. Es wurde nichts gespeichert: bitte neu öffnen.",
   fr="Cette planification a été modifiée, terminée ou supprimée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
   es="Esta planificación se modificó, terminó o eliminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.")
+E("note.copy_private", en="Another student's copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.",
+  de="Die Kopie dieser Notiz bei einem anderen Schüler hat Text „Nur für mich“, den dieses Fenster nicht zeigt. Es wurde nichts gespeichert: bitte nur für diesen Schüler speichern.",
+  fr="La copie de cette note chez un autre élève contient du texte « Pour moi seul » que cette fenêtre n’affiche pas. Rien n’a été enregistré : enregistrez-la seulement pour cet élève.",
+  es="La copia de esta nota de otro alumno tiene texto «Solo para mí» que esta ventana no muestra. No se guardó nada: guárdala solo para este alumno.")
+E("plan.copy_private", en="Another student's copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.",
+  de="Die Kopie dieser Planung bei einem anderen Schüler hat Text „Nur für mich“, der hier nicht zu sehen ist. Es wurde nichts gespeichert: bitte nur für diesen Schüler speichern.",
+  fr="La copie de cette planification chez un autre élève contient du texte « Pour moi seul » qui n’est pas affiché ici. Rien n’a été enregistré : enregistrez-la seulement pour cet élève.",
+  es="La copia de esta planificación de otro alumno tiene texto «Solo para mí» que no se muestra aquí. No se guardó nada: guárdala solo para este alumno.")
 E("note.share.unavailable", en="This note is now only for you or deleted: it is not shared.",
   de="Diese Notiz ist inzwischen „Nur für mich“ oder gelöscht und wird nicht geteilt.",
   fr="Cette note est désormais réservée à vous ou supprimée : elle n’est pas partagée.",
@@ -2773,7 +2781,7 @@ E("practice.feedback.waiting", en="%1’s feedback on this practice phase is sti
   de="%1s Rückmeldung zu dieser Übephase steht noch aus", fr="Le retour de %1 sur cette phase d’exercice est encore attendu",
   es="La respuesta de %1 sobre esta fase de práctica aún no ha llegado", c="%1 = first name")
 E("practice.conflict.hint", en="Two devices finished this lesson differently. Choose which version counts.",
-  de="Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Wähle, welche Fassung gilt.",
+  de="Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Wählen Sie, welche Fassung gilt.",
   fr="Deux appareils ont terminé ce cours différemment. Choisissez la version valable.",
   es="Dos dispositivos finalizaron esta clase de forma distinta. Elige qué versión vale.")
 E("practice.conflict.choose", en="Choose", de="Auswählen", fr="Choisir", es="Elegir")

@@ -3100,6 +3100,14 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
         <translation>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</translation>
     </message>
+    <message id="note.copy_private">
+        <source>Another student&apos;s copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.</source>
+        <translation>Another student&apos;s copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.</translation>
+    </message>
+    <message id="plan.copy_private">
+        <source>Another student&apos;s copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.</source>
+        <translation>Another student&apos;s copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.</translation>
+    </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
         <translation>This note is now only for you or deleted: it is not shared.</translation>

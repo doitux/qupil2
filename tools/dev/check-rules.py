@@ -579,11 +579,22 @@ def check_gate():
     for path in sorted((ROOT / "src/app").glob("DataService*.cpp")):
         text = without_comments(path.read_text(encoding="utf-8"))
         for name, body in function_bodies(text):
-            if NOTE_OR_PLAN_WRITE.search(body) and GATE not in body and name not in GATE_NOT_NEEDED:
+            write = NOTE_OR_PLAN_WRITE.search(body)
+            if not write or name in GATE_NOT_NEEDED:
+                continue
+            # Asked and obeyed before the first write: "if (!gateAllows(" ahead of it (a call whose
+            # result is dropped, or one after the write, proves nothing – fresh check, round 7)
+            gate = re.search(r"if\s*\(\s*!\s*gateAllows\(", body)
+            if not gate or gate.start() > write.start():
                 fail("Türsteher", path.relative_to(ROOT).as_posix(),
-                     f"{name} writes a note or plan without the gate (gateAllows) – call it, or add it with a reason to GATE_NOT_NEEDED")
+                     f"{name} writes a note or plan without the gate (if (!gateAllows(…)) before the first write) – call it, or add it with a reason to GATE_NOT_NEEDED")
     for path in sorted((ROOT / "qml").glob("**/*.qml")):
         text = without_comments(path.read_text(encoding="utf-8"))
+        # The general writers would pass by the gate
+        for m in re.finditer(r"\bData\.(update|create|remove)\s*\(\s*[\"'](note|plan)[\"']", text):
+            line = text.count("\n", 0, m.start()) + 1
+            fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
+                 f"Data.{m.group(1)}(\"{m.group(2)}\", …) passes by the gate – use the note/plan functions")
         for m in re.finditer(r"\bData\.(" + "|".join(GATED_CALLS) + r")\s*\(", text):
             n = len(call_args(text, m.end() - 1))
             if n != GATED_CALLS[m.group(1)]:

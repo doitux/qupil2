@@ -1524,8 +1524,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "        if (now.isEmpty() || now.value(u\"deleted\"_s).toInt() != 0)\n            return false;\n        if (changedToPrivate",
-    "replace": "        if (changedToPrivate"
+    "find": "    if (row.isEmpty() || row.value(u\"deleted\"_s).toInt() != 0)\n        return u\"gone\"_s;\n    if (changedToPrivate",
+    "replace": "    if (changedToPrivate"
    }
   ],
   "unit": {
@@ -1539,8 +1539,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "        if (changedToPrivate(now.value(u\"content\"_s).toString(), loaded))\n            return false;\n    }\n    return true;",
-    "replace": "    }\n    return true;"
+    "find": "    if (changedToPrivate(row.value(u\"content\"_s).toString(), loaded))\n        return u\"private\"_s;\n",
+    "replace": ""
    }
   ],
   "unit": {
@@ -1674,8 +1674,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "if (it.value() == Paused && isLive(row) && row.value(u\"state\"_s).toInt() == Paused\n            && nowDay != chosenDay",
-    "replace": "if (it.value() == Paused && isLive(row) && row.value(u\"state\"_s).toInt() == Paused && !chosenDay.isEmpty()\n            && nowDay != chosenDay"
+    "find": "row.value(u\"state\"_s).toInt() == Paused && chosenUntil.contains(it.key())",
+    "replace": "row.value(u\"state\"_s).toInt() == Paused && chosenUntil.contains(it.key()) && !chosenDay.isEmpty()"
    }
   ],
   "unit": {
@@ -1712,6 +1712,51 @@
    "case": "practice-private-note",
    "size": "390x844",
    "step": "the copy of a note made private meanwhile is not public"
+  }
+ },
+ {
+  "name": "R7 an old closing without an end says nothing about it",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "row.value(u\"state\"_s).toInt() == Paused && chosenUntil.contains(it.key())",
+    "replace": "row.value(u\"state\"_s).toInt() == Paused"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "choosingAnOldClosingWithoutEndKeepsTheEnd",
+   "expect": "(m_practice->task(t).value(u\"paused_until\"_s).toString())"
+  }
+ },
+ {
+  "name": "R7 the gate names a private copy",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "                return u\"copy\"_s;",
+    "replace": "                return u\"private\"_s;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateNamesItsReason",
+   "expect": "(copy)"
+  }
+ },
+ {
+  "name": "R7 UI the old task editor asks the gate before writing",
+  "edits": [
+   {
+    "file": "qml/editors/TaskEditor.qml",
+    "find": "        if (planRefused !== \"\") {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "no task from a plan marked private meanwhile"
   }
  }
 ]

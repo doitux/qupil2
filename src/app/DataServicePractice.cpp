@@ -364,21 +364,27 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
 
 bool DataService::gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const
 {
+    return gateRefusal(entity, id, forAll, loaded).isEmpty();
+}
+
+QString DataService::gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded) const
+{
     if (entity != u"note"_s && entity != u"plan"_s)
-        return false;
-    QStringList rows { id };
+        return u"gone"_s;
+    const QVariantMap row = m_store->get(entity, id);
+    if (row.isEmpty() || row.value(u"deleted"_s).toInt() != 0)
+        return u"gone"_s;
+    if (changedToPrivate(row.value(u"content"_s).toString(), loaded))
+        return u"private"_s;
+    // "Für alle": every other copy (a deleted one is not written, groupCopies leaves it out). One
+    // whose text differs from what the window shows and has text "Nur für mich" – changed elsewhere
+    // or edited on its own before – would lose it: refused, the window says to save for this
+    // student only (S1/S4, review round 6, fresh check before round 7)
     if (forAll)
         for (const QString &copy : groupCopies(entity, id))
-            if (!rows.contains(copy))
-                rows << copy;
-    for (const QString &row : rows) {
-        const QVariantMap now = m_store->get(entity, row);
-        if (now.isEmpty() || now.value(u"deleted"_s).toInt() != 0)
-            return false;
-        if (changedToPrivate(now.value(u"content"_s).toString(), loaded))
-            return false;
-    }
-    return true;
+            if (copy != id && changedToPrivate(m_store->get(entity, copy).value(u"content"_s).toString(), loaded))
+                return u"copy"_s;
+    return {};
 }
 
 bool DataService::sourceNowPrivate(const QString &noteId, const QString &loaded) const

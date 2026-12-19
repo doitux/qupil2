@@ -2056,6 +2056,35 @@ private slots:
         QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), QString());
     }
 
+    void gateNamesItsReason()
+    {
+        // The window's message follows the reason: gone, private (the note itself), copy (another
+        // copy has text "Nur für mich" the window does not show, also one edited on its own before
+        // the window opened – "für alle" would lose it). Saving only this copy goes through (fresh
+        // check before round 7)
+        NoteFormat::setPrivateRanges(true);
+        const QString anna = m_store->create(u"student"_s, { { u"forename"_s, u"Anna"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QStringList in = groupOf({ { anna, u"2026-09-01"_s }, { ben, u"2026-09-01"_s } });
+        const QString a = m_data->addNote(in.at(0), u"2026-12-16"_s, u"Gespräch"_s, true);
+        QString b;
+        for (const QVariant &v : m_data->notes(in.at(1)))
+            b = v.toMap().value(u"id"_s).toString();
+        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch %%Vater krank%%"_s, false, stored(u"note"_s, b)));   // before the window
+        const QString loaded = stored(u"note"_s, a);   // the window opens now
+        const QString copy = m_data->gateRefusal(u"note"_s, a, true, loaded);
+        const QString alone = m_data->gateRefusal(u"note"_s, a, false, loaded);
+        QVERIFY(m_data->updateNote(a, u"2026-12-16"_s, u"%%Gespräch%%"_s, false, loaded));   // elsewhere
+        const QString own = m_data->gateRefusal(u"note"_s, a, false, loaded);
+        QVERIFY(m_data->deleteNote(a, false));
+        const QString gone = m_data->gateRefusal(u"note"_s, a, false, loaded);
+        NoteFormat::setPrivateRanges(false);
+        QCOMPARE(copy, u"copy"_s);
+        QCOMPARE(alone, QString());
+        QCOMPARE(own, u"private"_s);
+        QCOMPARE(gone, u"gone"_s);
+    }
+
     void choosingAnOldClosingWithoutEndKeepsTheEnd()
     {
         // A closing from before the pause ends were kept (internal state without "paused_until")

@@ -180,11 +180,14 @@ Notes and plans follow "the last change wins" (Leitlinien §3) – with one exce
 passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planToNote`,
 `planToTasks`; the old task editor asks it before its first write). It refuses when:
 
-- the row, or with "für alle" one of its copies, is deleted – a silent "saved" would lose what was
-  typed (S1); on real data as well;
-- (test mode only) one of them got text "Nur für mich" since the window loaded `loaded`, i.e. its
-  text now differs from `loaded` and has a range (`changedToPrivate`) – the old text would make it
-  public (S4).
+- the row itself is deleted – a silent "saved" would lose what was typed (S1); on real data as well
+  (a deleted copy of a group note is simply not written: `groupCopies` leaves it out);
+- (test mode only) the row got text "Nur für mich" since the window loaded `loaded`, i.e. its text
+  now differs from `loaded` and has a range (`changedToPrivate`) – the old text would make it public
+  (S4);
+- (test mode only, "für alle") another copy's text differs from what the window shows and has such
+  text – changed elsewhere, or edited on its own before; "für alle" would overwrite it (S1/S4). The
+  window says to save for this student only (`gateRefusal` gives the reason for the message).
 
 Nothing else is refused: a change elsewhere without anything private is overwritten by the later
 save, and an old private window over a note made public elsewhere keeps it private (the safe

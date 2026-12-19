@@ -3466,6 +3466,30 @@ void UiTest::addCases()
                        }
                        return false;
                    })
+                // The old task editor from a plan that got a range "Nur für mich" elsewhere meanwhile:
+                // its check before writing refuses – no task from the old text, the plan stays
+                // private (S4, fresh check before round 7)
+                << wait(6000)
+                << act(u"the task editor from a plan marked private elsewhere meanwhile"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-98).toString(Qt::ISODate),
+                                                  u"UI-Aufgabe-alt"_s, false, {});
+                       if (QObject *o = sheetNamed(u"tasks"_s))
+                           QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
+                                                     Q_ARG(QVariant, u"UI-Aufgabe-alt"_s), Q_ARG(QVariant, QString()),
+                                                     Q_ARG(QVariant, QString()), Q_ARG(QVariant, u"UI-Aufgabe-alt"_s));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-98).toString(Qt::ISODate),
+                                        m_data->markedPrivate(u"UI-Aufgabe-alt"_s), false,
+                                        m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
+                   })
+                << see(u"^Speichern$"_s) << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
+                << check(u"no task from a plan marked private meanwhile"_s, [this, flowMembership, planId] {
+                       const QString day = Qupil::Clock::today().addDays(-98).toString(Qt::ISODate);
+                       const QString tasks = QString::fromUtf8(QJsonDocument::fromVariant(m_data->tasksOn(*flowMembership, day)).toJson());
+                       const QString content = m_data->get(u"plan"_s, *planId).value(u"content"_s).toString();
+                       return !tasks.contains(u"UI-Aufgabe-alt"_s) && content.contains(u"UI-Aufgabe-alt"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Aufgabe-alt"_s);
+                   })
+                << wait(10000)
                 // A note "Nur für mich" planned on: the plan stays private (own review round 3)
                 << act(u"plan from a note only for me"_s, [this, flowMembership, privateNote, sheetNamed] {
                        *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-91).toString(Qt::ISODate),

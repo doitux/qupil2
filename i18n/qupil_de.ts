@@ -3101,6 +3101,14 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
         <translation>Diese Planung wurde inzwischen auf einem anderen Gerät geändert, abgeschlossen oder gelöscht. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
     </message>
+    <message id="note.copy_private">
+        <source>Another student&apos;s copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.</source>
+        <translation>Die Kopie dieser Notiz bei einem anderen Schüler hat Text „Nur für mich“, den dieses Fenster nicht zeigt. Es wurde nichts gespeichert: bitte nur für diesen Schüler speichern.</translation>
+    </message>
+    <message id="plan.copy_private">
+        <source>Another student&apos;s copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.</source>
+        <translation>Die Kopie dieser Planung bei einem anderen Schüler hat Text „Nur für mich“, der hier nicht zu sehen ist. Es wurde nichts gespeichert: bitte nur für diesen Schüler speichern.</translation>
+    </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
         <translation>Diese Notiz ist inzwischen „Nur für mich“ oder gelöscht und wird nicht geteilt.</translation>
@@ -4810,7 +4818,7 @@ Autor: %2</translation>
     </message>
     <message id="practice.conflict.hint">
         <source>Two devices finished this lesson differently. Choose which version counts.</source>
-        <translation>Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Wähle, welche Fassung gilt.</translation>
+        <translation>Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen. Wählen Sie, welche Fassung gilt.</translation>
     </message>
     <message id="practice.conflict.choose">
         <source>Choose</source>

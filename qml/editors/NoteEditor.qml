@@ -359,7 +359,9 @@ Sheet {
                 // else of the window is saved either (review round 6)
                 savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)
                 if (savedPlan === "") {
-                    Nav.toast(qsTrId("plan.changed_elsewhere"))
+                    // A new plan goes into the one of that day: only its copies can refuse
+                    Nav.toast(planId === "" || Data.gateRefusal("plan", planId, shared, loadedPlan) === "copy"
+                              ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
                     return
                 }
             } else if (fromPlanId) {
@@ -372,7 +374,8 @@ Sheet {
             else if (noteId)
             {
                 if (!Data.updateNote(noteId, date, content, shared, loadedStored)) {
-                    Nav.toast(qsTrId("note.changed_elsewhere"))
+                    Nav.toast(Data.gateRefusal("note", noteId, shared, loadedStored) === "copy"
+                              ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
                     return   // nothing of the window is saved; opened again, it shows the new state
                 }
             }

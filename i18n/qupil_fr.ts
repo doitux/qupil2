@@ -3100,6 +3100,14 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
         <translation>Cette planification a été modifiée, terminée ou supprimée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.</translation>
     </message>
+    <message id="note.copy_private">
+        <source>Another student&apos;s copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.</source>
+        <translation>La copie de cette note chez un autre élève contient du texte « Pour moi seul » que cette fenêtre n’affiche pas. Rien n’a été enregistré : enregistrez-la seulement pour cet élève.</translation>
+    </message>
+    <message id="plan.copy_private">
+        <source>Another student&apos;s copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.</source>
+        <translation>La copie de cette planification chez un autre élève contient du texte « Pour moi seul » qui n’est pas affiché ici. Rien n’a été enregistré : enregistrez-la seulement pour cet élève.</translation>
+    </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
         <translation>Cette note est désormais réservée à vous ou supprimée : elle n’est pas partagée.</translation>

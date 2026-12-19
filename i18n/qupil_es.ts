@@ -3100,6 +3100,14 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>This plan was changed, finished or deleted on another device meanwhile. Nothing was saved: please open it again.</source>
         <translation>Esta planificación se modificó, terminó o eliminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.</translation>
     </message>
+    <message id="note.copy_private">
+        <source>Another student&apos;s copy of this note has text “Only for me” that this window does not show. Nothing was saved: please save it for this student only.</source>
+        <translation>La copia de esta nota de otro alumno tiene texto «Solo para mí» que esta ventana no muestra. No se guardó nada: guárdala solo para este alumno.</translation>
+    </message>
+    <message id="plan.copy_private">
+        <source>Another student&apos;s copy of this plan has text “Only for me” that is not shown here. Nothing was saved: please save it for this student only.</source>
+        <translation>La copia de esta planificación de otro alumno tiene texto «Solo para mí» que no se muestra aquí. No se guardó nada: guárdala solo para este alumno.</translation>
+    </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>
         <translation>Esta nota ahora es solo para ti o se ha eliminado: no se comparte.</translation>

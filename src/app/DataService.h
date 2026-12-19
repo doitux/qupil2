@@ -121,6 +121,10 @@ public:
         \a loaded (S1, S4). Real data know no ranges: there only the first part counts.
     */
     Q_INVOKABLE bool gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
+    //! Why the gate refuses: "" (it does not), "gone" (the row is deleted), "private" (the row got
+    //! text "Nur für mich" since \a loaded), "copy" (another copy has such text the window does not
+    //! show – its text would be lost, S1); for the window's message
+    Q_INVOKABLE QString gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
     //! A text taken from note \a noteId (a copy, a plan from it) is kept private: the note is
     //! private now, got a range since \a loaded, or is gone (test mode only; real data: false)
     Q_INVOKABLE bool sourceNowPrivate(const QString &noteId, const QString &loaded) const;

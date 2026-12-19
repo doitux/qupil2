@@ -1096,7 +1096,8 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
     // then none, as before – review round 5)
     QHash<QString, QString> chosenUntil;
     for (const QVariant &v : fromJson(chosen.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList())
-        chosenUntil.insert(v.toMap().value(u"id"_s).toString(), v.toMap().value(u"paused_until"_s).toString());
+        if (v.toMap().contains(u"paused_until"_s))   // "" is an open pause; missing says nothing (fresh check, round 7)
+            chosenUntil.insert(v.toMap().value(u"id"_s).toString(), v.toMap().value(u"paused_until"_s).toString());
     QList<QHash<QString, int>> otherStates;
     QHash<QString, QSet<QString>> otherUntil;   // the pause ends of the versions not chosen
     for (const QString &id : std::as_const(others)) {
@@ -1117,7 +1118,7 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
         // an open pause of the chosen version ("" clears the other's end, review round 6)
         const QString chosenDay = chosenUntil.value(it.key());
         const QString nowDay = row.value(u"paused_until"_s).toString();
-        if (it.value() == Paused && isLive(row) && row.value(u"state"_s).toInt() == Paused
+        if (it.value() == Paused && isLive(row) && row.value(u"state"_s).toInt() == Paused && chosenUntil.contains(it.key())
             && nowDay != chosenDay && otherUntil.value(it.key()).contains(nowDay)) {
             ok = ok && store->update(u"practice_task"_s, it.key(), { { u"paused_until"_s, chosenDay } });
             continue;

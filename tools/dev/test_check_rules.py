@@ -472,6 +472,24 @@ def _(root):
     return gate_repo(root, GATED_CPP + UNGATED)
 
 
+@case("a gate whose answer is dropped fails", "renameNote writes a note or plan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + UNGATED.replace("    // gateAllows( only in a comment counts for nothing\n",
+                                                       "    gateAllows(u\"note\"_s, id, false, id);\n"))
+
+
+@case("a gate asked after the write fails", "renameNote writes a note or plan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + UNGATED.replace(
+        "    return m_store->update(u\"note\"_s, id, {});\n}",
+        "    m_store->update(u\"note\"_s, id, {});\n    if (!gateAllows(u\"note\"_s, id, false, id))\n        return false;\n    return true;\n}"))
+
+
+@case("the general writer on a note in QML fails", "Data.update(\"note\", …) passes by the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.update("note", id, { content: t }) }\n')
+
+
 @case("gated writes and the listed exceptions pass", "")
 def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, text, all, loaded) }\n')
