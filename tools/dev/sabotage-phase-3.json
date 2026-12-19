@@ -809,7 +809,7 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = sourcePrivate || gone || newRange || source.visibility === 1 ? Data.markedPrivate(done) : done",
+    "find": "const planned = sourcePrivate || nowPrivate ? Data.markedPrivate(done) : done",
     "replace": "const planned = done"
    }
   ],
@@ -899,8 +899,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "\n        || m_store->get(u\"membership\"_s, note.value(u\"membership_id\"_s).toString()).value(u\"student_id\"_s).toString() != student)\n        return false;\n    if (note.value(u\"visibility\"_s)",
-    "replace": "\n        )\n        return false;\n    if (note.value(u\"visibility\"_s)"
+    "find": "\n        || m_store->get(u\"membership\"_s, note.value(u\"membership_id\"_s).toString()).value(u\"student_id\"_s).toString() != student)\n        return false;\n    // One copy: the switch",
+    "replace": "\n        )\n        return false;\n    // One copy: the switch"
    }
   ],
   "unit": {
@@ -1159,8 +1159,8 @@
    },
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const gone = !fromTasks && !source.id",
-    "replace": "const gone = false"
+    "find": "const nowPrivate = !fromTasks && Data.sourceNowPrivate(fromNoteId, sourceLoaded)",
+    "replace": "const nowPrivate = false"
    }
   ],
   "ui": {
@@ -1245,12 +1245,17 @@
   }
  },
  {
-  "name": "R5 planToTasks refuses a changed plan",
+  "name": "R7 planToTasks passes the gate (its own and finishPlan's)",
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (changedToPrivate(plan.value(u\"content\"_s).toString(), loaded))\n        return false;",
-    "replace": ""
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return false;\n    const QString membership",
+    "replace": "    const QString membership"
+   },
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return false;\n    const QStringList copies",
+    "replace": "    const QStringList copies"
    }
   ],
   "unit": {
@@ -1309,8 +1314,8 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = sourcePrivate || gone || newRange || source.visibility === 1",
-    "replace": "const planned = sourcePrivate || newRange || source.visibility === 1"
+    "find": "const nowPrivate = !fromTasks && Data.sourceNowPrivate(fromNoteId, sourceLoaded)",
+    "replace": "const nowPrivate = !fromTasks && !!Data.get(\"note\", fromNoteId).id && Data.sourceNowPrivate(fromNoteId, sourceLoaded)"
    }
   ],
   "ui": {
@@ -1380,12 +1385,12 @@
   }
  },
  {
-  "name": "R6 old text over a new range is refused",
+  "name": "R7 updateNote passes the gate",
   "edits": [
    {
-    "file": "src/app/DataServicePractice.cpp",
-    "find": "    if (changedToPrivate(m_store->get(u\"note\"_s, id).value(u\"content\"_s).toString(), loaded))\n        return false;\n    return updateNote",
-    "replace": "    return updateNote"
+    "file": "src/app/DataService.cpp",
+    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded))\n        return false;\n    m_store->beginBatch();",
+    "replace": "    m_store->beginBatch();"
    }
   ],
   "unit": {
@@ -1410,12 +1415,12 @@
   }
  },
  {
-  "name": "R6 planToNote refuses a plan made private",
+  "name": "R7 planToNote passes the gate",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (changedToPrivate(plan.value(u\"content\"_s).toString(), loaded))\n        return {};",
-    "replace": ""
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return {};\n    const QStringList copies",
+    "replace": "    const QStringList copies"
    }
   ],
   "unit": {
@@ -1459,8 +1464,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (!Data.updateNoteFrom(noteId, date, content, shared, loadedStored)) {",
-    "replace": "if (!Data.updateNote(noteId, date, content, shared)) {"
+    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored)) {",
+    "replace": "if (!Data.updateNote(noteId, date, content, shared, (Data.get(\"note\", noteId) || {}).content || \"\")) {"
    }
   ],
   "ui": {
@@ -1474,8 +1479,8 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = sourcePrivate || gone || newRange || source.visibility === 1",
-    "replace": "const planned = sourcePrivate || gone || source.visibility === 1"
+    "find": "const nowPrivate = !fromTasks && Data.sourceNowPrivate(fromNoteId, sourceLoaded)",
+    "replace": "const nowPrivate = !fromTasks && (!Data.get(\"note\", fromNoteId).id || Data.get(\"note\", fromNoteId).visibility === 1)"
    }
   ],
   "ui": {
@@ -1512,6 +1517,201 @@
    "case": "practice-private-note",
    "size": "390x844",
    "step": "the private block added meanwhile is still in the plan"
+  }
+ },
+ {
+  "name": "R7 gate refuses a deleted row",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        if (now.isEmpty() || now.value(u\"deleted\"_s).toInt() != 0)\n            return false;\n        if (changedToPrivate",
+    "replace": "        if (changedToPrivate"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateRefusesARowDeletedMeanwhile",
+   "expect": "'!noteSaved' returned"
+  }
+ },
+ {
+  "name": "R7 gate refuses a new range",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        if (changedToPrivate(now.value(u\"content\"_s).toString(), loaded))\n            return false;\n    }\n    return true;",
+    "replace": "    }\n    return true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateRefusesAnOldTextOnEveryPlanPath",
+   "expect": "'saved.isEmpty()' returned"
+  }
+ },
+ {
+  "name": "R7 gate looks at every copy",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (forAll)\n        for (const QString &copy : groupCopies(entity, id))",
+    "replace": "    if (false)\n        for (const QString &copy : groupCopies(entity, id))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateLooksAtEveryCopy",
+   "expect": "'!forAll' returned"
+  }
+ },
+ {
+  "name": "R7 savePlan passes the gate",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "        if (!gateAllows(u\"plan\"_s, id, forAll, loaded))\n            return {};",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateRefusesAnOldTextOnEveryPlanPath",
+   "expect": "'saved.isEmpty()' returned"
+  }
+ },
+ {
+  "name": "R7 finishPlan passes the gate",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return false;\n    const QStringList copies",
+    "replace": "    const QStringList copies"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateRefusesAnOldTextOnEveryPlanPath",
+   "expect": "'!finished' returned"
+  }
+ },
+ {
+  "name": "R7 a deleted source counts as private",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (note.isEmpty() || note.value(u\"deleted\"_s).toInt() != 0)\n        return true;\n    return note.value(u\"visibility\"_s)",
+    "replace": "    return note.value(u\"visibility\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "copyOfANoteMadePrivateMeanwhileStaysPrivate",
+   "expect": "'deleted' returned"
+  }
+ },
+ {
+  "name": "R7 a source with the switch counts as private",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return note.value(u\"visibility\"_s).toInt() == 1 || changedToPrivate(",
+    "replace": "return changedToPrivate("
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "copyOfANoteMadePrivateMeanwhileStaysPrivate",
+   "expect": "'switched' returned"
+  }
+ },
+ {
+  "name": "R7 real data know no private source",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // Real data know no privacy (schema 8): never\n    if (!NoteFormat::privateRanges())\n        return false;\n    // Gone",
+    "replace": "    // Gone"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "copyOfANoteMadePrivateMeanwhileStaysPrivate",
+   "expect": "'!realData' returned"
+  }
+ },
+ {
+  "name": "R7 keepNotePrivate does not stop at a private copy",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (copies.size() == 1 && (note.value(u\"visibility\"_s).toInt() == 1 || setNoteVisibility(membershipId, id, true)))",
+    "replace": "if (note.value(u\"visibility\"_s).toInt() == 1 || (copies.size() == 1 && setNoteVisibility(membershipId, id, true)))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "keepingPrivateMarksEveryCopyAlsoWhenOneIsPrivate",
+   "expect": "'textB.contains(u\"Mutter\"_s) && !shownB.contains(u\"Mutter\"_s)' returned"
+  }
+ },
+ {
+  "name": "R7 nothing public left: no share",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (NoteFormat::privateRanges() && NoteFormat::publicText(note.value(u\"content\"_s).toString()).trimmed().isEmpty())\n        return {};\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "sharingLeavesOutANoteWithOnlyPrivateText",
+   "expect": "(onlyPrivate)"
+  }
+ },
+ {
+  "name": "R7 an open pause of the chosen version",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (it.value() == Paused && isLive(row) && row.value(u\"state\"_s).toInt() == Paused\n            && nowDay != chosenDay",
+    "replace": "if (it.value() == Paused && isLive(row) && row.value(u\"state\"_s).toInt() == Paused && !chosenDay.isEmpty()\n            && nowDay != chosenDay"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "choosingAnOpenPauseClearsTheOtherEnd",
+   "expect": "(m_practice->task(t).value(u\"paused_until\"_s).toString())"
+  }
+ },
+ {
+  "name": "R7 UI the plan window passes what it loaded",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)",
+    "replace": "Data.savePlan(membershipId, planId, date, content, shared, (Data.get(\"plan\", planId) || {}).content || \"\")"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the plan marked elsewhere stays private"
+  }
+ },
+ {
+  "name": "R7 UI a copy asks its source",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "        if (copiedSource !== \"\" && !plan && Data.sourceNowPrivate(copiedSource, copiedLoaded))\n            notePrivate = true\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the copy of a note made private meanwhile is not public"
   }
  }
 ]
