@@ -1,25 +1,25 @@
-Sabotage check 2026-12-18 21:08, commit ff086d66, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
-caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same
-caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same
-caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes.
+Sabotage check 2026-12-19 01:07, commit c13f65b0, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
+caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
+caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
 caught       R2 window uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) 'm_data->practiceLesson(m, day, closed).value(u"closed"_s).toBool()' returned FALSE. ()
 caught       R2 end day counts as ended  (endedLessonGetsNoNewTasks) – caught: 'm_data->savePracticeLesson(lena, m, u"2026-11-30"_s, empty, QString(), false).isEmpty()' returned FALSE. ()
 caught       R2 model refuses an ended lesson  (endedLessonGetsNoNewTasks) – caught: 'm_data->savePracticeTask(lena, m, QString(), u"Neu"_s, {}).isEmpty()' returned FALSE. ()
-caught       R2 new membership with tasks is kept  (removingANewStudentKeepsTheirTasks) – caught: Compared values are not the same
+caught       R2 new membership with tasks is kept  (removingANewStudentKeepsTheirTasks) – caught: Compared values are not the same Actual   (m_store->get(u"membership"_s, kept).value(u"deleted"_s).toInt()): 1 Expected (0)                                     
 caught       R2 canCorrect during a conflict  (noCorrectionWhileVersionsDisagree) – caught: '!m_practice->canCorrect(mia, card)' returned FALSE. ()
 caught       R2 correct during a conflict  (noCorrectionWhileVersionsDisagree) – caught: 'm_practice->correct(mia, card, at(u"2026-11-11"_s), {}).isEmpty()' returned FALSE. ()
-caught       R2 preparing changes no state  (preparingChangesNoState) – caught: Compared values are not the same
+caught       R2 preparing changes no state  (preparingChangesNoState) – caught: Compared values are not the same Actual   (m_practice->task(run).value(u"state"_s).toInt()): 3 Expected (int(Practice::Active))                          : 1
 caught       R2 student with new tasks is not deleted  (studentWithNewTasksIsNotDeleted) – caught: '!m_data->deleteStudent(lena)' returned FALSE. ()
 caught       R2 day overview: whole note  (dayOverviewLeavesOutWhatIsOnlyForMe) – caught: '!html.contains(u"Mutter"_s)' returned FALSE. ()
 caught       R2 day overview: range  (dayOverviewLeavesOutWhatIsOnlyForMe) – caught: '!html.contains(u"Mutter"_s)' returned FALSE. ()
 caught       R2 private block of a plan  (privateBlockOfAPlanStaysPrivate) – caught: '!shown.contains(u"Mutter"_s) && !shown.contains(u"Termin"_s)' returned FALSE. (Mutter wirkt überlastet.
 caught       R2 reopen offered  (finishedByMistakeCanBeTakenBack) – caught: 'byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool()' returned FALSE. ()
-caught       R3 window: loaded state stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same
-caught       R3 window: loaded tick stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same
-caught       R3 window: loaded title stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 window: loaded state stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same Actual   (m_practice->task(etude).value(u"state"_s).toInt()): 1 Expected (int(Practice::Paused))                            : 2
+caught       R3 window: loaded tick stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same Actual   (m_practice->point(p).value(u"done_on"_s).toString()): "" Expected (u"2026-12-14"_s)                                  
+caught       R3 window: loaded title stays  (staleWindowKeepsWhatChangedElsewhere) – caught: Compared values are not the same Actual   (m_practice->task(scale).value(u"title"_s).toString()): "Tonleiter" Expected (u"Tonleiter G-Dur"_s)                   
 caught       R3 sheet: removes only what it loaded  (taskSheetKeepsWhatChangedElsewhere) – caught: 'texts.contains(u"Takt 1–8"_s) && texts.contains(u"Takt 17–24"_s) && texts.contains(u"Takt 25–32"_s) && !texts.contains(u"Takt 9–16"_s)' returned FALSE. (Takt 1
-caught       R3 sheet: loaded tick stays  (taskSheetKeepsWhatChangedElsewhere) – caught: Compared values are not the same
-caught       R3 sheet: loaded title stays  (taskSheetKeepsWhatChangedElsewhere) – caught: Compared values are not the same
+caught       R3 sheet: loaded tick stays  (taskSheetKeepsWhatChangedElsewhere) – caught: Compared values are not the same Actual   (m_practice->point(a).value(u"done_on"_s).toString()): "" Expected (u"2026-12-14"_s)                                  
+caught       R3 sheet: loaded title stays  (taskSheetKeepsWhatChangedElsewhere) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"title"_s).toString()): "Et\u00FCde" Expected (u"Etüde Nr. 3"_s)                          
 caught       R3 ended: task sheet  (endedLessonIsReadOnly) – caught: 'm_data->savePracticeTask(lena, m, t, u"Tonleiter neu"_s, {}).isEmpty()' returned FALSE. ()
 caught       R3 ended: state, order, delete  (endedLessonIsReadOnly) – caught: '!m_data->setPracticeTaskState(m, u, u"pause"_s, u"2027-01-01"_s)' returned FALSE. ()
 caught       R3 ended: lesson window record  (endedLessonIsReadOnly) – caught: 'lessonWith(windowTask(t, u"Tonleiter D-Dur"_s, u"run"_s, {}, QString(), u"Tonleiter"_s)).isEmpty()' returned FALSE. ()
@@ -28,11 +28,11 @@ caught       R3 ended: not correctable  (endedLessonIsReadOnly) – caught: '!m_
 caught       R3 ended: no correction (screen and model)  (endedLessonIsReadOnly) – caught: 'm_data->correctPracticeLesson(lena, m, { later }).isEmpty()' returned FALSE. ()
 caught       R3 ended: model refuses new points  (endedLessonIsReadOnly) – caught: 'm_practice->addPoint(t, u"Neu"_s).isEmpty()' returned FALSE. ()
 caught       R3 ended: closing counts the lesson's day  (endedLessonIsReadOnly) – caught: '!m_data->savePracticeLesson(lena, m, u"2026-11-24"_s, ticks, note, true).isEmpty()' returned FALSE. ()
-caught       R3 end planned later still closes  (endedLessonGetsNoNewTasks) – caught: Compared values are not the same
+caught       R3 end planned later still closes  (endedLessonGetsNoNewTasks) – caught: Compared values are not the same Actual   (m_practice->closings(lena, card).size()): 0 Expected (before + 1)                             : 1
 caught       R3 linked lesson: the addressed one counts  (linkedLessonEndedKeepsTheOtherOpen) – caught: 'm_data->savePracticeTask(lena, ended, QString(), u"Neu"_s, {}).isEmpty()' returned FALSE. ()
 caught       R3 one copy for 'Nur für mich'  (onlyForMeNeedsASingleCopy) – caught: '!m_data->setNoteVisibility(mLena, note, true)' returned FALSE. ()
 caught       R3 private block with its own %%  (privateBlockWithItsOwnMarksStaysPrivate) – caught: '!shown.contains(word)' returned FALSE. (Geheim
-caught       R3 older API by id  (olderApiClosesTheLessonItNames) – caught: Compared values are not the same
+caught       R3 older API by id  (olderApiClosesTheLessonItNames) – caught: Compared values are not the same Actual   (m_practice->closing(closing).value(u"entry_id"_s).toString()): "22222222-2222-4222-8222-222222222222" Expected (named
 caught       R3 refused preparation leaves no card  (refusedSaveLeavesNoCard) – caught: 'm_practice->cardOf(running).isEmpty()' returned FALSE. ()
 caught       R3 delete only this lesson's task (card and student check both off)  (staleWindowKeepsWhatChangedElsewhere) – caught: '!m_data->deletePracticeTask(m, foreign)' returned FALSE. ()
 caught       R3 preview: whole note  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Gespräch mit der Mutter)
@@ -50,19 +50,19 @@ caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow) – caugh
 caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow) – caught at step 138: the hint of an ended lesson
 caught       R3 UI choosing a day opens that day  (UI practice-lesson-flow) – caught at step 76: the window shows yesterday, not closed
 caught       R3 UI the day stays once something changed  (UI practice-lesson-flow) – caught at step 81: the day stays once something is typed
-caught       R3 UI 'Nur für mich' needs one student  (UI practice-private-note) – caught at step 65: no more "^Nur für mich$"
-caught       R3 UI task editor marks the private block  (UI practice-private-note) – caught at step 80: the private block is private in the note
-caught       R3 UI plan from a private note stays private  (UI practice-private-note) – caught at step 86: the plan is private too
-caught       R3 UI deletion refused with its reason  (UI practice-private-note) – caught at step 97: the reason is said
-caught       R3 UI failed lesson save keeps the card setting  (UI practice-private-note) – caught at step 106: the card's tasks stay on
-caught       R4 private block never a task (blocksAsTasks)  (privatePlanNeverBecomesATask) – caught: '!asTasks.contains(u"Mutter"_s)' returned FALSE. ([
+caught       R3 UI 'Nur für mich' needs one student  (UI practice-private-note) – caught at step 68: no more "^Nur für mich$"
+caught       R3 UI task editor marks the private block  (UI practice-private-note) – caught at step 83: the private block is private in the note
+caught       R3 UI plan from a private note stays private  (UI practice-private-note) – caught at step 89: the plan is private too
+caught       R3 UI deletion refused with its reason  (UI practice-private-note) – caught at step 151: the reason is said
+caught       R3 UI failed lesson save keeps the card setting  (UI practice-private-note) – caught at step 160: the card's tasks stay on
+caught       R4 private block never a task (blocksAsTasks)  (privatePlanNeverBecomesATask) – caught: '!asTasks.contains(u"Mutter"_s)' returned FALSE. ([ { "hints": [ ], "title": "Gespräch mit der Mutter" }, { "hints": [ "Takt 1-8 Mutter krank" ], "title": "Etüd
 caught       R4 private block into the private note  (privatePlanNeverBecomesATask) – caught: 'content.contains(u"Gespräch mit der Mutter"_s) && content.contains(u"Mutter krank"_s)' returned FALSE. ()
 caught       R4 keepNotePrivate marks where the switch cannot  (privateNoteStaysPrivateWhereTheSwitchCannot) – caught: 'groupContent.contains(u"Vater"_s) && !groupShown.contains(u"Vater"_s)' returned FALSE. (Gespräch mit dem Vater)
 caught       R4 keepNotePrivate only the lesson's own student  (privateNoteStaysPrivateWhereTheSwitchCannot) – caught: '!foreign' returned FALSE. ()
 caught       R4 window skips a task deleted elsewhere  (deletedElsewhereIsSkipped) – caught: '!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty()' returned FALSE. ()
 caught       R4 window skips a point deleted elsewhere  (deletedElsewhereIsSkipped) – caught: '!m_data->savePracticeLesson(lena, m, u"2026-12-15"_s, draft, QString(), false).isEmpty()' returned FALSE. ()
-caught       R4 sheet skips a point deleted elsewhere  (deletedElsewhereIsSkipped) – caught: Compared values are not the same
-caught       R4 sheet writes the order only when it changed it  (taskSheetKeepsAnOrderChangedElsewhere) – caught: Compared lists differ at index 0.
+caught       R4 sheet skips a point deleted elsewhere  (deletedElsewhereIsSkipped) – caught: Compared values are not the same Actual   (m_data->savePracticeTask(lena, m, t, u"Menuett G-Dur"_s, points, base)): "" Expected (t)                             
+caught       R4 sheet writes the order only when it changed it  (taskSheetKeepsAnOrderChangedElsewhere) – caught: Compared lists differ at index 0. Actual   (pointTexts(m_practice->task(t))): "A" Expected ((QStringList { u"B"_s, u"A"_s })): "B"
 caught       R4 closing counts the first day  (closingCountsOnlyWhoHadTheLesson) – caught: 'm_practice->closings(ben, card).isEmpty()' returned FALSE. ()
 caught       R4 window refuses a day before the start  (closingCountsOnlyWhoHadTheLesson) – caught: 'm_data->savePracticeLesson(lena, m, u"2026-08-25"_s, QVariantMap { { u"tasks"_s, QVariantList() } }, QString(), false) .isEmpty()' returned FALSE. ()
 caught       R4 preparation refuses a day before the start  (closingCountsOnlyWhoHadTheLesson) – caught: '!m_data->savePracticePreparation(m, u"2026-08-25"_s, {}, QString())' returned FALSE. ()
@@ -71,10 +71,35 @@ caught       R4 card setting not through an ended lesson  (endedLessonRefusesThe
 caught       R4 choice not through an ended lesson  (endedLessonRefusesTheLastWays) – caught: 'm_data->choosePracticeVersion(lena, ended, here).isEmpty()' returned FALSE. ()
 caught       R4 model: no choice on a card nobody has  (endedLessonRefusesTheLastWays) – caught: 'm_practice->choose(mia, cardOfMia, herChoice, at(u"2026-12-18"_s)).isEmpty()' returned FALSE. ()
 caught       R4 move only the lesson's own student's task  (movingTakesOnlyTheStudentsOwnTask) – caught: '!m_data->movePracticeTask(in.at(0), second, -1)' returned FALSE. ()
-caught       R4 catch-up: the last lesson day before the end  (catchUpOffersTheLastLessonBeforeTheEnd) – caught: Compared values are not the same
+caught       R4 catch-up: the last lesson day before the end  (catchUpOffersTheLastLessonBeforeTheEnd) – caught: Compared values are not the same Actual   (m_data->lastLessonBeforeEnd(m)): "2026-12-01" Expected (u"2026-11-24"_s)               : "2026-11-24"
 caught       R4 UI no day before the start  (UI practice-lesson-flow) – caught at step 157: before the start is refused too (review round 4)
 caught       R4 UI ended card: conflict shown, not chosen  (UI practice-lesson-flow) – caught at step 174: no more "^Auswählen$"
 caught       R4 UI copy of a private note stays private  (UI practice-private-note) – caught at step 54: the copy is not public
-caught       R4 UI plan remembers its private note  (UI practice-private-note) – caught at step 92: the plan is private although its note is gone
+NOT CAUGHT   R4 UI plan remembers its private note  (UI practice-private-note) – NOT CAUGHT
 caught       R4 UI 'Stunde nachtragen' on the ended card  (UI practice-lesson-flow) – caught at step 148: the lesson window opened from 'Stunde nachtragen'
-78 of 78 caught; build restored: ok
+caught       R5 choice takes the pause end  (choosingAPausedVersionKeepsItsEnd) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "" Expected (u"2027-01-15"_s)                              
+caught       R5 each copy keeps its own text  (keepingPrivateKeepsEachCopysText) – caught: 'textB.contains(u"Vater"_s) && !textB.contains(u"Mutter"_s) && !shownB.contains(u"Vater"_s)' returned FALSE. (%%Gespräch mit der Mutter%%)
+caught       R5 preparation leaves out a due task deleted elsewhere  (preparationSkipsATaskDeletedElsewhere) – caught: 'm_data->savePracticePreparation(m, u"2026-12-22"_s, { gone, kept }, QString())' returned FALSE. ()
+caught       R5 catch-up only for an ended lesson  (catchUpNeedsAnEndedLesson) – caught: Compared values are not the same Actual   (m_data->lastLessonBeforeEnd(m)): "2098-12-30" Expected (QString())                     : ""
+caught       R5 planToTasks refuses a changed plan  (planToTasksRefusesAPlanChangedMeanwhile) – caught: '!done' returned FALSE. ()
+caught       R5 a note all private takes no place in the day overview  (dayOverviewShowsTheNewestPublicNote) – caught: 'html.contains(u"Ton ruhiger"_s)' returned FALSE. (<html><head><meta charset="utf-8"><title>doc.dayview.title – Tuesday, 15 December 2026</title><style>h1 { fon
+caught       R5 sharing: nothing once private  (sharingReadsTheNoteAsItIsNow) – caught: Compared values are not the same Actual   (m_data->shareableHomework(note)): "note.share.heading\n\nTonleiter \u00FCben" Expected (QString())                   
+caught       R5 UI no 'Stunde nachtragen' on a group card  (UI practice-private-note) – caught at step 57: no 'Stunde nachtragen' on the ended group card
+caught       R5 UI plan from a note gone meanwhile stays private  (UI practice-private-note) – caught at step 101: the plan from a note gone meanwhile is not public
+caught       R5 UI locked blocks go aside only on the coupled way  (UI practice-private-note) – caught at step 107: the private blocks are in the note, private, and the plan is done
+caught       R5 UI an old note window keeps 'Nur für mich'  (UI practice-private-note) – caught at step 115: the note stays only for me
+caught       R5 UI share reads the note as it is now  (UI practice-private-note) – caught at step 145: nothing of the private note was shared
+caught       R6 plan preview without private parts  (planPreviewLeavesOutWhatIsOnlyForMe) – caught: '!points.contains(u"Mutter"_s)' returned FALSE. (Gespräch mit der Mutter | Etüde | Tonleiter)
+caught       R6 old text over a new range is refused  (oldTextDoesNotUndoAPrivateRange) – caught: '!overwritten' returned FALSE. ()
+caught       R6 changedToPrivate needs a range  (oldTextDoesNotUndoAPrivateRange) – caught: 'plainChange' returned FALSE. ()
+caught       R6 planToNote refuses a plan made private  (planToNoteRefusesAPlanMadePrivateMeanwhile) – caught: 'note.isEmpty()' returned FALSE. ()
+caught       R6 pause end where both paused  (choosingAVersionTakesItsPauseEndAlone) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "2027-01-29" Expected (u"2027-01-15"_s)                    
+caught       R6 no deleting another student's task  (movingTakesOnlyTheStudentsOwnTask) – caught: '!m_data->deletePracticeTask(in.at(0), second)' returned FALSE. ()
+caught       R6 UI the note window refuses an old text over a new range  (UI practice-private-note) – caught at step 123: the range marked elsewhere stays private
+caught       R6 UI Planen sees a range added meanwhile  (UI practice-private-note) – caught at step 129: the plan from a note with a new range is not public
+caught       R6 an open pause set after the closings stays  (choosingAVersionKeepsAPauseSetAfterwards) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "2027-01-10" Expected (QString())                          
+caught       R6 UI 'Bearbeiten' compares with what the sheet loaded  (UI practice-private-note) – caught at step 137: the private block added meanwhile is still in the plan
+99 of 100 caught; build restored: ok
+Sabotage check 2026-12-19 01:55, commit cf7b00c2, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R4 UI plan remembers its private note (both guards: remembered and gone)  (UI practice-private-note) – caught at step 95: the plan is private although its note is gone
+1 of 1 caught; build restored: ok

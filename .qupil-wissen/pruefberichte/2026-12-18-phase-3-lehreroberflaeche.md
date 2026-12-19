@@ -432,7 +432,20 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 
 ## 17. Läufe nach Runde 5
 
-LAEUFE5_PLATZHALTER
+- `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
+  von 46, die des Sabotage-Werkzeugs 11 von 11, Bau ok, alle 13 CTest-Programme grün (`tst_practice_history` 73
+  Fälle, `tst_practice` 62, `tst_tasks` 18, `tst_notes` 35 …), dieselben 16 UI-Fälle wie in §15 je Handy
+  (390×844) und Tablet (1280×800) grün; Bilder angesehen.
+- Sabotage: 100 Fälle (69 Daten, 31 Oberfläche). Erster Lauf auf `c13f65b0`: 99 von 100 – der Fall „Planung merkt
+  sich die private Quelle“ (Runde 4) schlug allein nicht mehr an, weil seit Runde 5 eine gelöschte Quelle die
+  Planung ebenfalls privat macht (zwei Absicherungen). Der Fall dreht jetzt beide zurück; zweiter Lauf auf
+  `cf7b00c2`: erkannt am benannten Schritt. Jeder Datenfall zählt nur an seiner erwarteten Stelle, jeder UI-Fall nur
+  an seinem Schritt. `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` enthält beide Ausgaben des
+  Werkzeugs unverändert.
+- Mehrere Läufe fanden Fehler in meinen neuen Testschritten: Meldungen über dem nächsten Knopf (Schritte warten
+  länger), zwei Testaufrufe mit der alten Zahl an Argumenten (`fromPlan`), die still nichts taten.
+- CI (Qt 6.8.3): steht im Prüfauftrag `.qupil-wissen/pruefauftraege/phase-3-runde-6.md`, getrennt nach Push- und
+  PR-Lauf.
 
 ## Abgleich mit den Leitlinien
 
