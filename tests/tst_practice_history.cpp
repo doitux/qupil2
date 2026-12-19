@@ -1877,6 +1877,185 @@ private slots:
         QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), QString());
     }
 
+    // ---------------------------------------------------------------- reviews of round 6: the gate
+
+    void gateRefusesAnOldTextOnEveryPlanPath()
+    {
+        // A window loaded the plan; meanwhile it was marked "Nur für mich" elsewhere. Saving the
+        // old text, finishing it with the old rest, or making a note of it: all refused at the one
+        // gate, the plan stays private (S4, review round 6, B1). A change without anything private
+        // still goes through – the last change wins (Leitlinien §3)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString loaded = u"Gespräch mit der Mutter\nTonleiter"_s;
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, loaded, false, QString());
+        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, u"%%Gespräch mit der Mutter%%\nTonleiter"_s, false,
+                                  stored(u"plan"_s, plan)).isEmpty());   // elsewhere
+        const QString saved = m_data->savePlan(m, plan, u"2026-12-15"_s, loaded + u"\nEtüde"_s, false, loaded);
+        const bool finished = m_data->finishPlan(plan, u"Gespräch mit der Mutter"_s, false, loaded);
+        const bool gate = m_data->gateAllows(u"plan"_s, plan, false, loaded);
+        const QString now = stored(u"plan"_s, plan);
+        const QString shown = NoteFormat::publicText(now);
+        const QString plain = m_data->savePlan(m, QString(), u"2026-12-22"_s, u"Bogen"_s, false, QString());
+        QVERIFY(!m_data->savePlan(m, plain, u"2026-12-22"_s, u"Bogen gerade"_s, false, stored(u"plan"_s, plain)).isEmpty());
+        const bool plainChange = !m_data->savePlan(m, plain, u"2026-12-22"_s, u"Bogen ruhig"_s, false, u"Bogen"_s).isEmpty();
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(saved.isEmpty());
+        QVERIFY(!finished);
+        QVERIFY(!gate);
+        QVERIFY2(now.contains(u"Mutter"_s) && !shown.contains(u"Mutter"_s), qPrintable(now));
+        QVERIFY(plainChange);
+    }
+
+    void gateRefusesARowDeletedMeanwhile()
+    {
+        // A window loaded a note and a plan; both were deleted elsewhere. Saving says so instead of
+        // a silent "saved": nothing is written, nothing new is made of the plan (S1, review round
+        // 6, B3) – on real data as well (they keep their rows as they are)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString note = m_data->addNote(m, u"2026-12-15"_s, u"Ton ruhiger"_s, false);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-22"_s, u"Tonleiter"_s, false, QString());
+        QVERIFY(m_data->deleteNote(note, false));
+        QVERIFY(m_data->deletePlan(plan, false));
+        const int notesBefore = m_data->notes(m).size();
+        const bool noteSaved = m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. Neu"_s, false, u"Ton ruhiger"_s);
+        const QString planSaved = m_data->savePlan(m, plan, u"2026-12-22"_s, u"Tonleiter, Etüde"_s, false, u"Tonleiter"_s);
+        const QString madeNote = m_data->planToNote(plan, u"Tonleiter"_s, QString(), false, u"Tonleiter"_s);
+        const bool finished = m_data->finishPlan(plan, u"Etüde"_s, false, u"Tonleiter"_s);
+        QVERIFY(!noteSaved);
+        QVERIFY(planSaved.isEmpty());
+        QVERIFY(madeNote.isEmpty());
+        QVERIFY(!finished);
+        QCOMPARE(m_data->notes(m).size(), notesBefore);
+        QCOMPARE(m_store->get(u"note"_s, note).value(u"content"_s).toString(), u"Ton ruhiger"_s);
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"content"_s).toString(), u"Tonleiter"_s);
+    }
+
+    void gateLooksAtEveryCopy()
+    {
+        // "Für alle speichern" writes every copy of a group note. Another copy got text "Nur für
+        // mich" of its own: the window (which shows copy A) is refused, copy B keeps it (S4/S1,
+        // review round 6, B4). Saving only copy A still goes through
+        NoteFormat::setPrivateRanges(true);
+        const QString anna = m_store->create(u"student"_s, { { u"forename"_s, u"Anna"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QStringList in = groupOf({ { anna, u"2026-09-01"_s }, { ben, u"2026-09-01"_s } });
+        const QString loaded = u"Gespräch mit den Eltern"_s;
+        const QString a = m_data->addNote(in.at(0), u"2026-12-16"_s, loaded, true);
+        QString b;
+        for (const QVariant &v : m_data->notes(in.at(1)))
+            b = v.toMap().value(u"id"_s).toString();
+        QVERIFY(!b.isEmpty() && b != a);
+        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch mit den Eltern %%Vater krank%%"_s, false,
+                                   stored(u"note"_s, b)));   // only this copy, elsewhere
+        const bool forAll = m_data->updateNote(a, u"2026-12-16"_s, u"Gespräch mit den Eltern. Neu"_s, true, loaded);
+        const QString textB = stored(u"note"_s, b);
+        const bool onlyA = m_data->updateNote(a, u"2026-12-16"_s, u"Gespräch mit den Eltern. Neu"_s, false, loaded);
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(!forAll);
+        QVERIFY2(textB.contains(u"%%Vater krank%%"_s), qPrintable(textB));
+        QVERIFY(onlyA);
+    }
+
+    void copyOfANoteMadePrivateMeanwhileStaysPrivate()
+    {
+        // "Neue Notiz aus dieser" takes the text of an older note. When that note became private,
+        // got a range or was deleted since the window loaded it, the new note is kept private
+        // (S4, review round 6, B2); unchanged, it is not. Real data know no privacy: never
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString loaded = u"Ton ruhiger. Mutter krank."_s;
+        const QString source = m_data->addNote(m, u"2026-12-08"_s, loaded, false);
+        const bool unchanged = m_data->sourceNowPrivate(source, loaded);
+        QVERIFY(m_data->updateNote(source, u"2026-12-08"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false, loaded));   // elsewhere
+        const bool range = m_data->sourceNowPrivate(source, loaded);
+        const QString whole = m_data->addNote(m, u"2026-12-01"_s, u"Bogen"_s, false);
+        QVERIFY(m_data->setNoteVisibility(m, whole, true));
+        const bool switched = m_data->sourceNowPrivate(whole, u"Bogen"_s);
+        const QString gone = m_data->addNote(m, u"2026-11-24"_s, u"Etüde"_s, false);
+        QVERIFY(m_data->deleteNote(gone, false));
+        const bool deleted = m_data->sourceNowPrivate(gone, u"Etüde"_s);
+        NoteFormat::setPrivateRanges(false);
+        const bool realData = m_data->sourceNowPrivate(gone, u"Etüde"_s);
+        QVERIFY(!unchanged);
+        QVERIFY(range);
+        QVERIFY(switched);
+        QVERIFY(deleted);
+        QVERIFY(!realData);
+    }
+
+    void keepingPrivateMarksEveryCopyAlsoWhenOneIsPrivate()
+    {
+        // Copy A already has the switch "Nur für mich", copy B (a second student came in) does
+        // not: keeping it private must still mark copy B, not stop at A (S4, review round 6, B6)
+        NoteFormat::setPrivateRanges(true);
+        const QString anna = m_store->create(u"student"_s, { { u"forename"_s, u"Anna"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QStringList in = groupOf({ { anna, u"2026-09-01"_s }, { ben, u"2026-09-01"_s } });
+        const QString a = m_data->addNote(in.at(0), u"2026-12-16"_s, u"Gespräch mit der Mutter"_s, true);
+        QString b;
+        for (const QVariant &v : m_data->notes(in.at(1)))
+            b = v.toMap().value(u"id"_s).toString();
+        QVERIFY(!b.isEmpty() && b != a);
+        QVERIFY(m_store->update(u"note"_s, a, { { u"visibility"_s, 1 } }));
+        const bool kept = m_data->keepNotePrivate(in.at(0), a);
+        const QString textB = stored(u"note"_s, b);
+        const QString shownB = NoteFormat::publicText(textB);
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(kept);
+        QVERIFY2(textB.contains(u"Mutter"_s) && !shownB.contains(u"Mutter"_s), qPrintable(textB));
+    }
+
+    void sharingLeavesOutANoteWithOnlyPrivateText()
+    {
+        // A public note whose whole text is a range "Nur für mich" has nothing to send: no share,
+        // not an empty message (review round 6); real data (no ranges) as before
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString note = m_data->addNote(m, u"2026-12-15"_s, u"%%Mutter krank%%"_s, false);
+        const QString mixed = m_data->addNote(m, u"2026-12-08"_s, u"Tonleiter %%Mutter krank%%"_s, false);
+        const QString onlyPrivate = m_data->shareableHomework(note);
+        const QString part = m_data->shareableHomework(mixed);
+        NoteFormat::setPrivateRanges(false);
+        QCOMPARE(onlyPrivate, QString());
+        QVERIFY2(part.contains(u"Tonleiter"_s), qPrintable(part));
+    }
+
+    void choosingAnOpenPauseClearsTheOtherEnd()
+    {
+        // Both versions paused the task: the chosen one without an end, the other until 29.1.
+        // (the row has the other's day). Choosing takes the open pause – the other's end goes
+        // (S1, review round 6, B5)
+        QString mia;
+        const QString m = screenLesson(u"Mia"_s, &mia);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString base = hold(card, u"2026-11-03"_s);
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, u"2027-01-29"_s));
+        const QVariantMap other = m_practice->currentState(mia, card);
+        const QVariantMap otherInside { { u"tasks"_s, QVariantList { QVariantMap {
+            { u"id"_s, t }, { u"state"_s, int(Practice::Paused) }, { u"paused_until"_s, u"2027-01-29"_s } } } } };
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, QString()));
+        m_practice->addPoint(t, u"Takt 9-16"_s);
+        const QString here = hold(card, u"2026-11-10"_s);
+        QVERIFY(m_practice->setTaskState(t, Practice::Paused, u"2027-01-29"_s));   // the other device's day came in
+        m_store->create(u"lesson_close"_s,
+            { { u"entry_id"_s, m_practice->addLesson(card, u"2026-11-10"_s) }, { u"card_id"_s, card }, { u"student_id"_s, mia },
+              { u"predecessor"_s, base }, { u"kind"_s, 0 },
+              { u"public_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(other).toJson()) },
+              { u"internal_state"_s, QString::fromUtf8(QJsonDocument::fromVariant(otherInside).toJson()) },
+              { u"new_round"_s, 1 }, { u"closed_at"_s, u"2026-11-10T17:00:00.000Z"_s } });
+        QCOMPARE(m_practice->conflicts(mia, card).size(), 1);
+        QVERIFY(!m_data->choosePracticeVersion(mia, m, here).isEmpty());
+        QCOMPARE(m_practice->task(t).value(u"state"_s).toInt(), int(Practice::Paused));
+        QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), QString());
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;

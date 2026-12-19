@@ -3630,6 +3630,49 @@ void UiTest::addCases()
                               && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bearbeiten-geheim"_s);
                    })
                 << wait(10000)
+                // The plan window of "Vorbereiten" loaded a plan; meanwhile it was marked "Nur für
+                // mich" elsewhere: the old text is refused at the gate, the plan stays private, and
+                // nothing else of the window is saved (S4, review round 6, B1)
+                << act(u"edit a plan, marked private elsewhere meanwhile"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-154).toString(Qt::ISODate),
+                                                  u"UI-Plan-alt"_s, false, {});
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "editPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-154).toString(Qt::ISODate),
+                                        m_data->markedPrivate(u"UI-Plan-alt"_s), false,
+                                        m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
+                   })
+                << see(u"^Planung speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
+                << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)
+                << check(u"the plan marked elsewhere stays private"_s, [this, planId] {
+                       const QString content = m_data->get(u"plan"_s, *planId).value(u"content"_s).toString();
+                       return content.contains(u"UI-Plan-alt"_s) && !content.contains(u"UI-Plan-alt neu"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Plan-alt"_s);
+                   })
+                << wait(10000)   // the message that it was changed elsewhere goes away
+                // "Neue Notiz aus dieser": the older note became private elsewhere meanwhile – the
+                // new note made of its text is kept private (S4, review round 6, B2)
+                << act(u"copy a note, made private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-161).toString(Qt::ISODate),
+                                                      u"UI-Kopie-Quelle"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "copy", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-161).toString(Qt::ISODate),
+                                          m_data->markedPrivate(u"UI-Kopie-Quelle"_s), false,
+                                          m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" Kopie"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the copy of a note made private meanwhile is not public"_s, [this, flowMembership, privateNote] {
+                       for (const QVariant &v : m_data->notes(*flowMembership)) {
+                           const QVariantMap n = v.toMap();
+                           const QString content = n.value(u"content"_s).toString();
+                           if (n.value(u"id"_s).toString() != *privateNote && content.contains(u"UI-Kopie-Quelle"_s))
+                               return n.value(u"visibility"_s).toInt() == 1
+                                      || !m_data->homeworkText(content, m_data->today()).contains(u"UI-Kopie-Quelle"_s);
+                       }
+                       return false;   // the copy must be there
+                   })
                 << wait(6000)
                 << check(u"the note menu and its share item are there"_s, [this] {
                        bool menu = false;
