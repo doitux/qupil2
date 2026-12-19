@@ -1,7 +1,8 @@
 # Prüfauftrag PR #29, Runde 7
 
-**Stand: IN ARBEIT – noch nicht prüfen.** Diese Zeile wird auf „BEREIT“ mit dem Commit gesetzt, sobald CI und der
-volle Sabotage-Lauf durch sind.
+**Stand: BEREIT – Commit `d45fce74` (Code wie `7b6108a4`; danach nur Sabotage-Liste, Bericht und diese Datei).**
+Bitte genau diesen Stand prüfen (oder den neuesten Stand des Branches, falls er neuer ist und diese Datei dann einen
+neueren Commit nennt).
 
 **Prüfauftrag: PR #29 (Qupil 2, Phase 3 Lehreroberfläche), vollständiges Review**
 
@@ -55,7 +56,10 @@ Bitte achte besonders auf:
 - **Offene Punkte** (`.qupil-wissen/themen/qupil2-offene-punkte.md`) dieser Phase (OP-01 bis OP-05 und OP-39
   erledigt, OP-53 und OP-54 verschoben): stimmt das?
 
-**Stand der CI auf diesem Commit:** folgt.
+**Stand der CI auf diesem Commit:** auf `d45fce74` Push- und PR-Lauf je: Linux, Windows, macOS, Sanitizer, Project
+rules (streng, mit Gegentests), TestFlight-Textlänge, iOS, Android und Übersetzungen grün. Sabotage: ein voller Lauf
+aller 116 Fälle, 115 erkannt, der eine falsch angepasste Fall korrigiert und im Nachlauf erkannt (Bericht §19,
+`.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt`).
 
 **Antwortformat:** je Befund Einstufung (Freigabeblocker / Später / Bewusst akzeptiert), Datei und Zeile, konkreter
 Ablauf (mit Angabe, ob gleichzeitig offene Fenster nötig sind), kleinste Korrektur, gezielter Test; Antworten auf die
