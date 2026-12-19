@@ -445,6 +445,14 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 | (Später) Noch ein „du“ („Wähle, welche Fassung gilt“) | Auf „Sie“ | `tools/i18n/catalog.py` |
 | (Später) Doku sagte, gelöschte Kopien würden abgelehnt | Berichtigt: eine gelöschte Kopie wird nicht geschrieben; abgelehnt wird die gelöschte Zeile selbst. Unbenutzte Variable in `PlanFinish` entfernt | `docs/tasks-model.md` |
 
+**Vor Runde 8 (ganzer Diff, auf `47cb433f`): 0 Blocker, 3 Befunde „Später“.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| Die Gegenprobe „ein privat geladenes Fenster darf speichern“ prüfte nichts (geladener gleich gespeicherter Text) | Gegenprobe mit einer Änderung anderswo dazwischen; ein Sabotagefall nimmt `!loadedPrivate` heraus | `gateKnowsANoteSwitchedPrivate` |
+| Sabotagefälle und UI-Schritt der Runde 7 waren noch nicht committet, Läufe fehlten | Committet; voller Lauf in §21 | `tools/dev/sabotage-phase-3.json` |
+| Die Regelprüfung lässt den jetzt gelesenen Text als „geladen“ und ein `return true` nach dem Türsteher durch | Beides schlägt jetzt an, in C++ und QML (3 Gegentests) | `tools/dev/test_check_rules.py` |
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -529,7 +537,7 @@ grün `7b6108a4`.
 Erste Runde nach Ausstiegsregel Y. ChatGPT: 1 Blocker, 3 „Später“; DeepSeek: kein Blocker, 4 „Später“ (einer
 derselbe wie bei ChatGPT). Den Blocker habe ich dir vorgelegt, weil er nur mit zwei gleichzeitig offenen Fenstern
 eintritt; deine Entscheidung vom 19.12.2026: reparieren (Fall 1, Variante A). Plumbing `768b5cc8`, rot `e71012cc`,
-grün im folgenden Commit.
+grün `47cb433f`, danach die Vorprüfung (unten).
 
 | Befund (Quelle) | Behebung | Nachweis |
 |---|---|---|
@@ -538,7 +546,7 @@ grün im folgenden Commit.
 | (Später, beide) Konfliktwahl: eine nicht gewählte alte Fassung ohne Pausenende überschreibt eine spätere offene Pause | Fehlende Angabe sagt auch bei der nicht gewählten Fassung nichts | `choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd` |
 | (Später, ChatGPT W1) Türsteher zu streng bei Notizen mit schon vorhandener privater Stelle | OP-56, nach dem Merge (sichere Richtung) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | (Später, ChatGPT W3, DeepSeek 2) Regelprüfung lässt ein leeres `if` und den Aufruf nur in einem String gelten | Verlangt `if (!gateAllows(…)) return` vor dem ersten Schreiben; Strings zählen nicht (2 Gegentests) | `tools/dev/test_check_rules.py` |
-| (Später, DeepSeek 3) Keine Sabotage für den geladenen Text im Planungsabschluss und im alten Aufgabeneditor; kein Test für eine gelöschte Kopie bei „für alle“ | UI-Schritt „Als Notiz speichern“ über eine anderswo privat gemachte Planung, Sabotagefälle für beide Fenster; Test der gelöschten Kopie | UI `practice-private-note`, `forAllSkipsACopyDeletedElsewhere` |
+| (Später, DeepSeek 3) Keine Sabotage für den geladenen Text im Planungsabschluss und im alten Aufgabeneditor; kein Test für eine gelöschte Kopie bei „für alle“ | UI-Schritte „Als Notiz speichern“ über eine anderswo privat gemachte Planung und „anderswo ganz privat geschaltete Notiz“; Sabotagefälle für Notizfenster, Planungsabschluss und alten Aufgabeneditor; Test der gelöschten Kopie | UI `practice-private-note`, `forAllSkipsACopyDeletedElsewhere` |
 | (Später, DeepSeek 4) Tabellenzeilen „Kopie gelöscht“, `keepNotePrivate` mit einer Kopie, Kopf und §7 des Berichts veraltet | Berichtigt | `docs/tasks-model.md` |
 
 ## Abgleich mit den Leitlinien

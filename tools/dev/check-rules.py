@@ -517,11 +517,13 @@ GATE_NOT_NEEDED = {
 }
 # QML calls of gated functions with the number of arguments they need (the last is the loaded
 # text): a call without it would fail only at run time, silently
+# index of the loaded text in each of them
+GATED_LOADED = {"updateNote": 4, "savePlan": 5, "finishPlan": 3, "planToNote": 4, "planToTasks": 5}
 GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
 NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
 
 
-GATE_OBEYED = re.compile(r"if\s*\(\s*!\s*gateAllows\s*\((?:[^()]|\([^()]*\))*\)\s*\)\s*(?:\{\s*)?return\b")
+GATE_OBEYED = re.compile(r"if\s*\(\s*!\s*gateAllows\s*\((?:[^()]|\([^()]*\))*\)\s*\)\s*(?:\{\s*)?return\b(?!\s+true\b)")
 
 
 def function_spans(text, cls="DataService"):
@@ -610,6 +612,12 @@ def check_gate():
             # call whose result is dropped, an empty if, or one after the write proves nothing –
             # fresh check and review round 7)
             gate = GATE_OBEYED.search(blank, start, end)
+            # The loaded text read now would let every old window through (fresh check, round 8)
+            for call in re.finditer(r"\bgateAllows\s*\(", text[start:end]):
+                args = call_args(text[start:end], call.end() - 1)
+                if len(args) >= 4 and re.search(r"\bget\s*\(", args[3]):
+                    fail("Türsteher", path.relative_to(ROOT).as_posix(),
+                         f"{name} gives the gate the text read now (get(…)) instead of the one the window loaded")
             if not gate or gate.start() > write.start():
                 fail("Türsteher", path.relative_to(ROOT).as_posix(),
                      f"{name} writes a note or plan without the gate (if (!gateAllows(…)) before the first write) – call it, or add it with a reason to GATE_NOT_NEEDED")
@@ -620,8 +628,21 @@ def check_gate():
             line = text.count("\n", 0, m.start()) + 1
             fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
                  f"Data.{m.group(1)}(\"{m.group(2)}\", …) passes by the gate – use the note/plan functions")
+        # The loaded text read now (Data.get) would let every old window through (fresh check, round 8)
+        for m in re.finditer(r"\bData\.(gateAllows|gateRefusal)\s*\(", text):
+            args = call_args(text, m.end() - 1)
+            if len(args) >= 4 and "Data.get(" in args[3]:
+                line = text.count("\n", 0, m.start()) + 1
+                fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
+                     f"Data.{m.group(1)} gets the text read now (Data.get) instead of the one the window loaded")
         for m in re.finditer(r"\bData\.(" + "|".join(GATED_CALLS) + r")\s*\(", text):
-            n = len(call_args(text, m.end() - 1))
+            args = call_args(text, m.end() - 1)
+            loaded = args[GATED_LOADED[m.group(1)]] if len(args) > GATED_LOADED[m.group(1)] else ""
+            if "Data.get(" in loaded:
+                line = text.count("\n", 0, m.start()) + 1
+                fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
+                     f"Data.{m.group(1)} gets the text read now (Data.get) instead of the one the window loaded")
+            n = len(args)
             if n != GATED_CALLS[m.group(1)]:
                 line = text.count("\n", 0, m.start()) + 1
                 fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",

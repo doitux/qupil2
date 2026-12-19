@@ -2134,6 +2134,8 @@ private slots:
         const bool old = m_data->updateNote(note, u"2026-12-15"_s, u"Tonleiter üben langsam"_s, false, loaded, false);
         const QString reason = m_data->gateRefusal(u"note"_s, note, false, loaded, false);
         const QString kept = stored(u"note"_s, note);
+        // A window that loaded it private (with "kept"); elsewhere a word is added: the last change wins
+        QVERIFY(m_data->updateNote(note, u"2026-12-15"_s, kept + u" Vater"_s, false, kept, true));
         const bool loadedPrivate = m_data->updateNote(note, u"2026-12-15"_s, kept + u" Gut."_s, false, kept, true);
         const QString other = m_data->addNote(m, u"2026-12-08"_s, u"Bogen"_s, false);
         QVERIFY(m_data->updateNote(other, u"2026-12-08"_s, u"Bogen gerade"_s, false, stored(u"note"_s, other), false));

@@ -3614,6 +3614,25 @@ void UiTest::addCases()
                               && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bereich-alt"_s);
                    })
                 << wait(10000)   // the (long) message that it was changed elsewhere goes away
+                // An old note window; elsewhere a sentence was added and the whole note switched
+                // "Nur für mich": the old text is refused, the sentence stays (S1, review round 7)
+                << act(u"edit a note, switched private with a new sentence elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
+                       *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-175).toString(Qt::ISODate),
+                                                      u"UI-Schalter-alt"_s, false);
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
+                       m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-175).toString(Qt::ISODate),
+                                          u"UI-Schalter-alt. UI-Schalter-Satz"_s, false,
+                                          m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString(), false);
+                       m_data->setNoteVisibility(*flowMembership, *privateNote, true);
+                   })
+                << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the switched note keeps its text"_s, [this, privateNote] {
+                       const QVariantMap n = m_data->get(u"note"_s, *privateNote);
+                       return n.value(u"content"_s).toString().contains(u"UI-Schalter-Satz"_s) && n.value(u"visibility"_s).toInt() == 1;
+                   })
+                << wait(10000)
                 // "Planen" from a note that got a range "Nur für mich" elsewhere meanwhile
                 << act(u"plan from a note, a range added elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {
                        *privateNote = m_data->addNote(*flowMembership, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),

@@ -497,6 +497,23 @@ def _(root):
                                                        "    const char *t = \"if (!gateAllows(u, id, false, id, false)) return false;\";\n"))
 
 
+@case("a gate that lets the caller say 'saved' fails", "renameNote writes a note or plan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + UNGATED.replace("    // gateAllows( only in a comment counts for nothing\n",
+                                                       "    if (!gateAllows(u\"note\"_s, id, false, id, false))\n        return true;\n"))
+
+
+@case("the text read now as the loaded one fails", "updateNote gives the gate the text read now")
+def _(root):
+    return gate_repo(root, GATED_CPP.replace("gateAllows(u\"note\"_s, id, false, loaded)",
+                                             "gateAllows(u\"note\"_s, id, false, m_store->get(u\"note\"_s, id).value(u\"content\"_s).toString())"))
+
+
+@case("a QML call with the text read now fails", "Data.updateNote gets the text read now")
+def _(root):
+    return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, text, all, Data.get("note", id).content, false) }\n')
+
+
 @case("the general writer on a note in QML fails", "Data.update(\"note\", …) passes by the gate")
 def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.update("note", id, { content: t }) }\n')

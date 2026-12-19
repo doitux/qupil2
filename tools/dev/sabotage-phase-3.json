@@ -1249,12 +1249,12 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return false;\n    const QString membership",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString membership",
     "replace": "    const QString membership"
    },
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return false;\n    const QStringList copies",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
     "replace": "    const QStringList copies"
    }
   ],
@@ -1389,7 +1389,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded))\n        return false;\n    m_store->beginBatch();",
+    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    m_store->beginBatch();",
     "replace": "    m_store->beginBatch();"
    }
   ],
@@ -1419,7 +1419,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return {};\n    const QStringList copies",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return {};\n    const QStringList copies",
     "replace": "    const QStringList copies"
    }
   ],
@@ -1464,8 +1464,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored)) {",
-    "replace": "if (!Data.updateNote(noteId, date, content, shared, (Data.get(\"note\", noteId) || {}).content || \"\")) {"
+    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {",
+    "replace": "if (!Data.updateNote(noteId, date, content, shared, (Data.get(\"note\", noteId) || {}).content || \"\", loadedPrivate)) {"
    }
   ],
   "ui": {
@@ -1494,7 +1494,7 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "            if (v.toMap().value(u\"state\"_s).toInt() == Paused)   // a running version has no end day (round 6)\n",
+    "find": "            if (v.toMap().value(u\"state\"_s).toInt() == Paused && v.toMap().contains(u\"paused_until\"_s))\n",
     "replace": ""
    }
   ],
@@ -1539,8 +1539,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "    if (changedToPrivate(row.value(u\"content\"_s).toString(), loaded))\n        return u\"private\"_s;\n",
-    "replace": ""
+    "find": "    if (changedToPrivate(row.value(u\"content\"_s).toString(), loaded) || (!loadedPrivate && privateWithOtherText(row)))",
+    "replace": "    if (!loadedPrivate && privateWithOtherText(row))"
    }
   ],
   "unit": {
@@ -1569,7 +1569,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "        if (!gateAllows(u\"plan\"_s, id, forAll, loaded))\n            return {};",
+    "find": "        if (!gateAllows(u\"plan\"_s, id, forAll, loaded, false))\n            return {};",
     "replace": ""
    }
   ],
@@ -1584,7 +1584,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded))\n        return false;\n    const QStringList copies",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
     "replace": "    const QStringList copies"
    }
   ],
@@ -1751,6 +1751,111 @@
     "file": "qml/editors/TaskEditor.qml",
     "find": "        if (planRefused !== \"\") {",
     "replace": "        if (false) {"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "no task from a plan marked private meanwhile"
+  }
+ },
+ {
+  "name": "R8 gate knows a note switched private",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (changedToPrivate(row.value(u\"content\"_s).toString(), loaded) || (!loadedPrivate && privateWithOtherText(row)))",
+    "replace": "    if (changedToPrivate(row.value(u\"content\"_s).toString(), loaded))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateKnowsANoteSwitchedPrivate",
+   "expect": "'!old' returned"
+  }
+ },
+ {
+  "name": "R8 a window that loaded it private may save",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "(!loadedPrivate && privateWithOtherText(row))",
+    "replace": "privateWithOtherText(row)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateKnowsANoteSwitchedPrivate",
+   "expect": "'loadedPrivate' returned"
+  }
+ },
+ {
+  "name": "R8 gate knows a copy with the switch",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "            if (changedToPrivate(other.value(u\"content\"_s).toString(), loaded) || privateWithOtherText(other))",
+    "replace": "            if (changedToPrivate(other.value(u\"content\"_s).toString(), loaded))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "gateKnowsACopyWithTheSwitch",
+   "expect": "'!forAll' returned"
+  }
+ },
+ {
+  "name": "R8 an old closing not chosen says nothing",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (v.toMap().value(u\"state\"_s).toInt() == Paused && v.toMap().contains(u\"paused_until\"_s))",
+    "replace": "if (v.toMap().value(u\"state\"_s).toInt() == Paused)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd",
+   "expect": "(m_practice->task(t).value(u\"paused_until\"_s).toString())"
+  }
+ },
+ {
+  "name": "R8 UI the note window passes the loaded switch",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {",
+    "replace": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, true)) {"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the switched note keeps its text"
+  }
+ },
+ {
+  "name": "R8 UI finishing a plan passes what the sheet loaded",
+  "edits": [
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "if (Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1, plan.content || \"\") === \"\")",
+    "replace": "if (Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1, (Data.get(\"plan\", plan.id) || {}).content || \"\") === \"\")"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "no public note from a plan marked private meanwhile"
+  }
+ },
+ {
+  "name": "R8 UI the old task editor passes what it loaded",
+  "edits": [
+   {
+    "file": "qml/editors/TaskEditor.qml",
+    "find": "Data.gateRefusal(\"plan\", fromPlanId, shared, fromPlanLoaded, false)",
+    "replace": "Data.gateRefusal(\"plan\", fromPlanId, shared, (Data.get(\"plan\", fromPlanId) || {}).content || \"\", false)"
    }
   ],
   "ui": {
