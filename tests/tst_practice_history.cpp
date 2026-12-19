@@ -2224,6 +2224,26 @@ private slots:
         QCOMPARE(m_practice->task(t).value(u"paused_until"_s).toString(), QString());
     }
 
+    // ---------------------------------------------------------------- reviews of round 8
+
+    void lessonPreviewLooksPastTwentyPrivateNotes()
+    {
+        // One public note, then 21 private ones: the preview reads on past them and shows the
+        // public note; all private: empty (review round 8)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString lesson = m_store->get(u"membership"_s, m).value(u"lesson_id"_s).toString();
+        m_data->addNote(m, u"2026-06-02"_s, u"Tonleiter"_s, false);
+        QDate day(2026, 7, 1);
+        for (int i = 0; i < 21; ++i, day = day.addDays(7))
+            m_data->addNote(m, day.toString(Qt::ISODate), u"%%Privat %1%%"_s.arg(i), false);
+        const QVariantMap preview = m_data->lesson(lesson).value(u"students"_s).toList().value(0).toMap();
+        NoteFormat::setPrivateRanges(false);
+        QCOMPARE(preview.value(u"lastNote"_s).toString(), u"Tonleiter"_s);
+        QCOMPARE(preview.value(u"lastNoteDate"_s).toString(), u"2026-06-02"_s);
+    }
+
     void productiveSchemaHasNoHistory()
     {
         delete m_practice;

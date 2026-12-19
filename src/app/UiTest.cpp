@@ -2853,6 +2853,24 @@ void UiTest::addCases()
                 << see(u"^neu aufgegeben: Weniger wichtig$"_s) << see(u"^neu aufgegeben: Wichtig$"_s)
                 << see(u"^erledigt: Bogen locker ergänzt$"_s) << see(u"^neu aufgegeben: Tonleiter G-Dur$"_s)
                 << snap(u"practice-history-open"_s)
+                // Without a mouse: the head of an entry takes the focus with Tab, Space and Enter fold
+                // and unfold it (review round 8: it was a plain Item, not reachable by keyboard)
+                << check(u"the history head takes the keyboard focus"_s, [this] {
+                       Node head;
+                       if (!find(u"^Einklappen: "_s, &head) || !head.item || !head.item->activeFocusOnTab())
+                           return false;
+                       head.item->forceActiveFocus(Qt::TabFocusReason);
+                       return head.item->hasActiveFocus();
+                   })
+                << key(Qt::Key_Space, u"Space folds the entry"_s) << see(u"^Aufklappen: "_s)
+                << check(u"the folded head keeps the focus"_s, [this] {
+                       Node head;
+                       if (!find(u"^Aufklappen: "_s, &head) || !head.item)
+                           return false;
+                       head.item->forceActiveFocus(Qt::TabFocusReason);
+                       return head.item->hasActiveFocus();
+                   })
+                << key(Qt::Key_Return, u"Enter unfolds the entry"_s) << see(u"^Einklappen: "_s)
                 << check(u"finishing the same day again is not offered"_s, [this] {
                        return !find(u"^Stunde abschließen$"_s);
                    })

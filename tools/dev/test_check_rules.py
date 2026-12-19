@@ -514,6 +514,26 @@ def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, text, all, Data.get("note", id).content, false) }\n')
 
 
+WRAPPER = ("bool DataService::finishPlan(const QString &id, const QString &loaded)\n{\n"
+           "    if (!gateAllows(u\"plan\"_s, id, false, loaded, false))\n        return false;\n"
+           "    return m_store->update(u\"plan\"_s, id, {});\n}\n\n"
+           "bool DataService::planToTasks(const QString &id, const QString &loaded)\n{\n"
+           "    m_store->beginBatch();\n    return finishPlan(id, loaded);\n}\n")
+
+
+@case("a function writing through a gated one without the gate fails", "planToTasks writes a note or plan through finishPlan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + WRAPPER)
+
+
+@case("a function writing through a gated one with the text read now fails", "planToTasks gives the gate the text read now")
+def _(root):
+    return gate_repo(root, GATED_CPP + WRAPPER.replace(
+        "    m_store->beginBatch();\n    return finishPlan(id, loaded);",
+        "    if (!gateAllows(u\"plan\"_s, id, false, m_store->get(u\"plan\"_s, id).value(u\"content\"_s).toString(), false))\n"
+        "        return false;\n    return finishPlan(id, loaded);"))
+
+
 @case("the general writer on a note in QML fails", "Data.update(\"note\", …) passes by the gate")
 def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.update("note", id, { content: t }) }\n')
