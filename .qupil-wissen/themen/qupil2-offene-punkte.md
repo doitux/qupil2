@@ -24,7 +24,7 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-10 | Ziel: Phase 4 | Stand: offen | Ganz kaputte Kette (Kreis ohne klaren Stand davor): `currentState()` ist leer; die Schüler-App muss dann die letzte Schülerdatei stehen lassen, statt eine leere zu schreiben (Bericht Phase 2 §8).
 - OP-11 | Ziel: Phase 4 | Stand: offen | Machbarkeitsfälle E (Schüler-App, 2 Fälle) als Abnahmetests (Bericht Phase 2 §7).
 - OP-12 | Ziel: Phase 4 | Stand: offen | Rückmeldebalken an die aktive Runde binden (nach einem Konflikt nicht die Antwort einer verworfenen Fassung zeigen) (Review Phase 3).
-- OP-13 | Ziel: Phase 4 | Stand: offen | Stufe „gar nicht“ (Practised 4) in der Schüler-App anbieten; alte Lehrer-Apps lesen sie nicht (Entscheidung 17.12.2026).
+- OP-13 | Ziel: Phase 4 | Stand: offen | Stufe „gar nicht“ (Practised 4) in der Schüler-App anbieten, ebenso in der Vorschau „So sähe es der Schüler“ des Probierstands (`IdeaPupilSheet.qml`, Hinweis des Nutzers am 19.12.2026); alte Lehrer-Apps lesen sie nicht (Entscheidung 17.12.2026).
 
 ## Phase 5 (Archiv, PDF)
 

@@ -504,6 +504,25 @@ Vorprüfung vor Runde 7). Abgelehntes Speichern verwirft die Eingabe weiter (OP-
 Danach, aus der Vorprüfung vor Runde 7 (Abschnitt „Vorprüfung durch einen frischen Agenten“): rot `303e3d07`,
 grün `7b6108a4`.
 
+## 19. Läufe nach Runde 6
+
+- `tools/dev/check-all.sh` am 19.12.2026 auf dem Code von `7b6108a4` (lokal Qt 6.4): Regelprüfung streng ok, ihre
+  Gegentests 52 von 52, die des Sabotage-Werkzeugs 11 von 11, Bau ok, alle 13 CTest-Programme grün
+  (`tst_practice_history` 82 Fälle), 17 UI-Fälle (`practice-tasks`, `practice-lesson-flow`, `practice-private-note`,
+  `plan-save`, `plan-tasks`, `plan-tasks-edit`, `plan-from-note-lines`, `plan-finish-lines`, `note-share`,
+  `idea-demo`, `note-save`, `note-cancel`, `note-menu`, `tasks-menu`, `dialogs-prepare`, `dialogs-all`,
+  `dialogs-cleanup`) je Handy (390×844) und Tablet (1280×800) grün; Bilder angesehen (Aufgabenkarte, Vorschau mit
+  „Sie“).
+- Sabotage: **ein voller Lauf aller 116 Fälle** (82 Daten, 34 Oberfläche) auf `22312de5` (Code wie `7b6108a4`):
+  115 erkannt, jeder an seiner benannten Stelle. Der eine nicht erkannte Fall („Planung merkt sich die private
+  Quelle“) war falsch angepasst: Er drehte auch die Prüfung „Quelle jetzt privat“ zurück und scheiterte deshalb an
+  einem früheren Schritt (WRONG STEP). Der Fall dreht jetzt nur den Teil „Quelle gelöscht“ zurück (`f93b1134`); sein
+  Nachlauf auf `2d6cbdb9` (Code unverändert): erkannt am benannten Schritt. Beide Ausgaben des Werkzeugs stehen
+  unverändert in `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt`.
+- CI (Qt 6.8.3) auf `22312de5`, Push- und PR-Lauf je: Linux, Windows, macOS, Sanitizer, Project rules, TestFlight-
+  Textlänge, iOS, Android, Übersetzungen grün. Der Stand danach ändert nur Sabotage-Liste, Bericht und Prüfauftrag;
+  sein CI-Ergebnis steht im Prüfauftrag Runde 7.
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -516,7 +535,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`; grün `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
-| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19); CI-Ergebnis im Prüfauftrag Runde 7 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
+| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19); CI-Ergebnis in §19 und im Prüfauftrag Runde 7 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
 | `A-UI` | Oberflächentest je neuer Funktion | Jede neue Bedienung hat einen Schritt (§12, §14: „Stunde nachtragen“, Tag vor dem Beginn, Konflikt auf der beendeten Karte, Kopie und Planung privater Notizen) | UI `practice-lesson-flow`, `practice-private-note`, `dialogs-lesson-window` |
 | `A-S1` | Kein Datensatz verloren | Zuordnung mit neuen Aufgaben bleibt beim Entfernen; Löschen gesperrt, solange das Archiv das neue Modell nicht aufnimmt (OP-24); Abschlüsse nur für Schüler, die die Stunde hatten; fremde Aufgaben werden weder verschoben noch gelöscht; anderswo Gelöschtes bleibt gelöscht, ohne das Übrige zu verlieren; Kopien behalten ihren Text; ein altes Fenster über anderswo Gelöschtem meldet es statt still „gespeichert“; private Planblöcke und Bereiche anderer Kopien gehen nicht verloren (Türsteher); das Pausenende der gewählten Fassung bleibt, auch eine offene Pause, und ein alter Abschluss ohne Angabe löscht keins | `choosingAnOldClosingWithoutEndKeepsTheEnd`, `gateRefusesARowDeletedMeanwhile`, `gateLooksAtEveryCopy`, `gateRefusesAnOldTextOnEveryPlanPath`, `choosingAnOpenPauseClearsTheOtherEnd`, `removingANewStudentKeepsTheirTasks`, `studentWithNewTasksIsNotDeleted`, `privateNotesAreKeptInTheArchive`, `closingCountsOnlyWhoHadTheLesson`, `movingTakesOnlyTheStudentsOwnTask`, `deletedElsewhereIsSkipped`, `keepingPrivateKeepsEachCopysText`, `choosingAPausedVersionKeepsItsEnd`, UI `practice-private-note` |
 | `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung in Phase 3, Schema-Version bleibt 8 (von der Regelprüfung erzwungen) | `src/core/Schema.h` |
