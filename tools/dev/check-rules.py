@@ -521,6 +521,27 @@ GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5,
 NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
 
 
+GATE_OBEYED = re.compile(r"if\s*\(\s*!\s*gateAllows\s*\((?:[^()]|\([^()]*\))*\)\s*\)\s*(?:\{\s*)?return\b")
+
+
+def function_spans(text, cls="DataService"):
+    """(name, start, end) of the body of every function of \a cls in \a text."""
+    out = []
+    for m in re.finditer(r"\b" + cls + r"::(\w+)\(", text):
+        brace = text.find("{", m.end())
+        semi = text.find(";", m.end())
+        if brace < 0 or (0 <= semi < brace and ")" not in text[m.end():semi]):
+            continue
+        depth, i = 0, brace
+        while i < len(text):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            if depth == 0:
+                break
+            i += 1
+        out.append((m.group(1), brace, i + 1))
+    return out
+
+
 def function_bodies(text, cls="DataService"):
     """(name, body) of every function of \a cls defined in \a text (comments already removed)."""
     out = []
@@ -578,13 +599,17 @@ def check_gate():
     every QML call of a gated function passes the loaded text (decision 19.12.2026)."""
     for path in sorted((ROOT / "src/app").glob("DataService*.cpp")):
         text = without_comments(path.read_text(encoding="utf-8"))
-        for name, body in function_bodies(text):
-            write = NOTE_OR_PLAN_WRITE.search(body)
+        # The same text with every string literal blanked (same length): the gate only in a string
+        # counts for nothing; the writes are found in the text with its strings (review round 7)
+        blank = re.sub(r'"(?:\\.|[^"\\\n])*"', lambda m: '"' + " " * (len(m.group(0)) - 2) + '"', text)
+        for name, start, end in function_spans(blank):
+            write = NOTE_OR_PLAN_WRITE.search(text, start, end)
             if not write or name in GATE_NOT_NEEDED:
                 continue
-            # Asked and obeyed before the first write: "if (!gateAllows(" ahead of it (a call whose
-            # result is dropped, or one after the write, proves nothing – fresh check, round 7)
-            gate = re.search(r"if\s*\(\s*!\s*gateAllows\(", body)
+            # Asked and obeyed before the first write: "if (!gateAllows(…)) return" ahead of it (a
+            # call whose result is dropped, an empty if, or one after the write proves nothing –
+            # fresh check and review round 7)
+            gate = GATE_OBEYED.search(blank, start, end)
             if not gate or gate.start() > write.start():
                 fail("Türsteher", path.relative_to(ROOT).as_posix(),
                      f"{name} writes a note or plan without the gate (if (!gateAllows(…)) before the first write) – call it, or add it with a reason to GATE_NOT_NEEDED")

@@ -485,6 +485,18 @@ def _(root):
         "    m_store->update(u\"note\"_s, id, {});\n    if (!gateAllows(u\"note\"_s, id, false, id))\n        return false;\n    return true;\n}"))
 
 
+@case("a gate with an empty if fails", "renameNote writes a note or plan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + UNGATED.replace("    // gateAllows( only in a comment counts for nothing\n",
+                                                       "    if (!gateAllows(u\"note\"_s, id, false, id, false)) {\n    }\n"))
+
+
+@case("a gate only in a string fails", "renameNote writes a note or plan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + UNGATED.replace("    // gateAllows( only in a comment counts for nothing\n",
+                                                       "    const char *t = \"if (!gateAllows(u, id, false, id, false)) return false;\";\n"))
+
+
 @case("the general writer on a note in QML fails", "Data.update(\"note\", …) passes by the gate")
 def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.update("note", id, { content: t }) }\n')

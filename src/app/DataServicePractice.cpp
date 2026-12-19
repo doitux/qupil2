@@ -371,22 +371,32 @@ bool DataService::gateAllows(const QString &entity, const QString &id, bool forA
 QString DataService::gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded,
                                  bool loadedPrivate) const
 {
-    Q_UNUSED(loadedPrivate);
     if (entity != u"note"_s && entity != u"plan"_s)
         return u"gone"_s;
+    // A whole note "Nur für mich" (the switch, schema 9 only) whose text differs from what the
+    // window shows: writing it would lose that private text (S1, review round 7, decision
+    // 19.12.2026 case 1 A). Real data have no switch: never
+    const auto privateWithOtherText = [&](const QVariantMap &r) {
+        return entity == u"note"_s && r.value(u"visibility"_s).toInt() == 1
+               && NoteFormat::normalized(r.value(u"content"_s).toString()) != NoteFormat::normalized(loaded);
+    };
     const QVariantMap row = m_store->get(entity, id);
     if (row.isEmpty() || row.value(u"deleted"_s).toInt() != 0)
         return u"gone"_s;
-    if (changedToPrivate(row.value(u"content"_s).toString(), loaded))
+    if (changedToPrivate(row.value(u"content"_s).toString(), loaded) || (!loadedPrivate && privateWithOtherText(row)))
         return u"private"_s;
     // "Für alle": every other copy (a deleted one is not written, groupCopies leaves it out). One
-    // whose text differs from what the window shows and has text "Nur für mich" – changed elsewhere
-    // or edited on its own before – would lose it: refused, the window says to save for this
-    // student only (S1/S4, review round 6, fresh check before round 7)
+    // whose text differs from what the window shows and has text "Nur für mich" – a range or the
+    // switch, changed elsewhere or edited on its own before – would lose it: refused, the window
+    // says to save for this student only (S1/S4, review rounds 6 and 7)
     if (forAll)
-        for (const QString &copy : groupCopies(entity, id))
-            if (copy != id && changedToPrivate(m_store->get(entity, copy).value(u"content"_s).toString(), loaded))
+        for (const QString &copy : groupCopies(entity, id)) {
+            if (copy == id)
+                continue;
+            const QVariantMap other = m_store->get(entity, copy);
+            if (changedToPrivate(other.value(u"content"_s).toString(), loaded) || privateWithOtherText(other))
                 return u"copy"_s;
+        }
     return {};
 }
 

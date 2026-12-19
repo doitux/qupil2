@@ -3674,6 +3674,28 @@ void UiTest::addCases()
                               && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Plan-alt"_s);
                    })
                 << wait(10000)   // the message that it was changed elsewhere goes away
+                // "Was war dran?" → "Als Notiz speichern" with the blocks the sheet loaded; meanwhile
+                // the plan was marked "Nur für mich" elsewhere: refused at the gate, no public note
+                // (S4, review round 7: the sheet passes what it loaded)
+                << act(u"finish a plan as a note, marked private elsewhere meanwhile"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-168).toString(Qt::ISODate),
+                                                  u"UI-Abschluss-alt"_s, false, {});
+                       if (QObject *o = sheetNamed(u"planFinish"_s))
+                           QMetaObject::invokeMethod(o, "start", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-168).toString(Qt::ISODate),
+                                        m_data->markedPrivate(u"UI-Abschluss-alt"_s), false,
+                                        m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
+                   })
+                << see(u"^Als Notiz speichern$"_s) << tap(u"^Als Notiz speichern$"_s) << gone(u"^Als Notiz speichern$"_s)
+                << check(u"no public note from a plan marked private meanwhile"_s, [this, flowMembership, planId] {
+                       for (const QVariant &v : m_data->notes(*flowMembership)) {
+                           const QString content = v.toMap().value(u"content"_s).toString();
+                           if (m_data->homeworkText(content, m_data->today()).contains(u"UI-Abschluss-alt"_s))
+                               return false;
+                       }
+                       return m_data->get(u"plan"_s, *planId).value(u"content"_s).toString().contains(u"UI-Abschluss-alt"_s);
+                   })
+                << wait(10000)
                 // "Neue Notiz aus dieser": the older note became private elsewhere meanwhile – the
                 // new note made of its text is kept private (S4, review round 6, B2)
                 << act(u"copy a note, made private elsewhere meanwhile"_s, [this, flowMembership, privateNote, sheetNamed] {

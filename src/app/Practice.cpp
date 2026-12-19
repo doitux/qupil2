@@ -1104,7 +1104,9 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
         const QVariantMap row = findById(c.rows, id);
         otherStates << statesIn(row);
         for (const QVariant &v : fromJson(row.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList())
-            if (v.toMap().value(u"state"_s).toInt() == Paused)   // a running version has no end day (round 6)
+            // A running version has no end day (round 6); an old closing without "paused_until"
+            // says nothing about it (review round 7)
+            if (v.toMap().value(u"state"_s).toInt() == Paused && v.toMap().contains(u"paused_until"_s))
                 otherUntil[v.toMap().value(u"id"_s).toString()].insert(v.toMap().value(u"paused_until"_s).toString());
     }
     for (auto it = chosenStates.cbegin(); it != chosenStates.cend(); ++it) {
