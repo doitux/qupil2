@@ -3094,12 +3094,12 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <translation>Notiz bearbeiten</translation>
     </message>
     <message id="note.changed_elsewhere">
-        <source>This note got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Diese Notiz hat inzwischen auf einem anderen Gerät eine Stelle „Nur für mich“ bekommen. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
+        <source>This note was changed on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Diese Notiz wurde inzwischen auf einem anderen Gerät geändert. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
     </message>
     <message id="plan.changed_elsewhere">
-        <source>This plan got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Diese Planung hat inzwischen auf einem anderen Gerät eine Stelle „Nur für mich“ bekommen. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
+        <source>This plan was changed or finished on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Diese Planung wurde inzwischen auf einem anderen Gerät geändert oder abgeschlossen. Es wurde nichts gespeichert: bitte neu öffnen.</translation>
     </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>

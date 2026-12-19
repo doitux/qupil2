@@ -524,10 +524,10 @@ ApplicationWindow {
     Component {
         id: planFinish
         PlanFinish {
-            onEditRequested: (membership, plan, content, rest, restCount) =>
-                             window.sheet("note").fromPlan(membership, plan, content, rest, restCount)
-            onEditTasksRequested: (membership, plan, covered, privateText, rest) =>
-                                  window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest)
+            onEditRequested: (membership, plan, content, rest, restCount, loaded) =>
+                             window.sheet("note").fromPlan(membership, plan, content, rest, restCount, loaded)
+            onEditTasksRequested: (membership, plan, covered, privateText, rest, loaded) =>
+                                  window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest, loaded)
         }
     }
     Component { id: pieceEditor; PieceEditor {} }

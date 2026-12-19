@@ -3093,12 +3093,12 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>Modifier la note</translation>
     </message>
     <message id="note.changed_elsewhere">
-        <source>This note got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Cette note a reçu entre-temps un passage « Seulement pour moi » sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.</translation>
+        <source>This note was changed on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Cette note a été modifiée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.</translation>
     </message>
     <message id="plan.changed_elsewhere">
-        <source>This plan got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.</source>
-        <translation>Cette planification a reçu entre-temps un passage « Seulement pour moi » sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.</translation>
+        <source>This plan was changed or finished on another device meanwhile. Nothing was saved: please open it again.</source>
+        <translation>Cette planification a été modifiée ou terminée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.</translation>
     </message>
     <message id="note.share.unavailable">
         <source>This note is now only for you or deleted: it is not shared.</source>

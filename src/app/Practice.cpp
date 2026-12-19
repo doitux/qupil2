@@ -1103,7 +1103,8 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
         const QVariantMap row = findById(c.rows, id);
         otherStates << statesIn(row);
         for (const QVariant &v : fromJson(row.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList())
-            otherUntil[v.toMap().value(u"id"_s).toString()].insert(v.toMap().value(u"paused_until"_s).toString());
+            if (v.toMap().value(u"state"_s).toInt() == Paused)   // a running version has no end day (round 6)
+                otherUntil[v.toMap().value(u"id"_s).toString()].insert(v.toMap().value(u"paused_until"_s).toString());
     }
     for (auto it = chosenStates.cbegin(); it != chosenStates.cend(); ++it) {
         QSet<int> discarded;

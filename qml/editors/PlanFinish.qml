@@ -79,9 +79,10 @@ Sheet {
     }
 
     //! "Edit before saving": the note editor takes over
-    signal editRequested(string membershipId, string planId, string content, string rest, int restCount)
+    //! \a loaded: the plan as this sheet loaded it (the editor compares with it, round 6)
+    signal editRequested(string membershipId, string planId, string content, string rest, int restCount, string loaded)
     //! The same for a coupled student: the tasks editor, with the private part as the note
-    signal editTasksRequested(string membershipId, string planId, string covered, string privateText, string rest)
+    signal editTasksRequested(string membershipId, string planId, string covered, string privateText, string rest, string loaded)
 
     function start(membership, id) {
         membershipId = membership
@@ -494,14 +495,15 @@ Sheet {
             const membership = sheet.membershipId
             const id = sheet.plan.id
             const coupled = sheet.coupled
+            const loaded = sheet.plan.content || ""
             sheet.close()
             // Coupled: the private ranges of unlocked blocks go into the note too – the tasks editor
             // leaves them out of the tasks (blocksAsTasks), they must not get lost (round 6)
             const ranges = coupled ? Data.blocks(done).filter(b => Data.hasPrivate(b.text)).map(b => Data.markedPrivate(b.text)) : []
             if (coupled)
-                sheet.editTasksRequested(membership, id, done, [hidden].concat(ranges).filter(x => x !== "").join("\n\n"), left)
+                sheet.editTasksRequested(membership, id, done, [hidden].concat(ranges).filter(x => x !== "").join("\n\n"), left, loaded)
             else
-                sheet.editRequested(membership, id, done, left, count)
+                sheet.editRequested(membership, id, done, left, count, loaded)
         }
     }
 }

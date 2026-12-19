@@ -518,8 +518,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "if (n.value(u\"visibility\"_s).toInt() == 1 || shown.trimmed().isEmpty())",
-    "replace": "if (shown.trimmed().isEmpty())"
+    "find": "if (n.value(u\"visibility\"_s).toInt() == 1 || (NoteFormat::privateRanges() && shown.trimmed().isEmpty()))",
+    "replace": "if ((NoteFormat::privateRanges() && shown.trimmed().isEmpty()))"
    }
   ],
   "unit": {
@@ -621,8 +621,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "savedNote = Data.planToNote(fromPlanId, content, rest, shared)",
-    "replace": "Data.planToNote(fromPlanId, content, rest, shared)"
+    "find": "savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)",
+    "replace": "Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)"
    }
   ],
   "ui": {
@@ -771,7 +771,7 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = sourcePrivate || gone || source.visibility === 1 ? Data.markedPrivate(done) : done",
+    "find": "const planned = sourcePrivate || gone || newRange || source.visibility === 1 ? Data.markedPrivate(done) : done",
     "replace": "const planned = done"
    }
   ],
@@ -1185,8 +1185,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (NoteFormat::normalized(plan.value(u\"content\"_s).toString()) != NoteFormat::normalized(loaded))",
-    "replace": "if (false)"
+    "find": "    if (changedToPrivate(plan.value(u\"content\"_s).toString(), loaded))\n        return false;",
+    "replace": ""
    }
   ],
   "unit": {
@@ -1199,7 +1199,7 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "if (m_data->plainText(note.value(u\"content\"_s).toString()).trimmed().isEmpty())\n                            continue;",
+    "find": "if (NoteFormat::privateRanges() && m_data->plainText(note.value(u\"content\"_s).toString()).trimmed().isEmpty())\n                            continue;   // (real data: as before)",
     "replace": ""
    }
   ],
@@ -1242,8 +1242,8 @@
   "edits": [
    {
     "file": "qml/editors/PlanFinish.qml",
-    "find": "const planned = sourcePrivate || gone || source.visibility === 1",
-    "replace": "const planned = sourcePrivate || source.visibility === 1"
+    "find": "const planned = sourcePrivate || gone || newRange || source.visibility === 1",
+    "replace": "const planned = sourcePrivate || newRange || source.visibility === 1"
    }
   ],
   "ui": {
@@ -1295,6 +1295,134 @@
    "case": "practice-private-note",
    "size": "390x844",
    "step": "nothing of the private note was shared"
+  }
+ },
+ {
+  "name": "R6 plan preview without private parts",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "for (const QVariant &b : blocks(NoteFormat::withoutPrivate(NoteFormat::normalized(p.value(u\"content\"_s).toString())))) {",
+    "replace": "for (const QVariant &b : list) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "planPreviewLeavesOutWhatIsOnlyForMe"
+  }
+ },
+ {
+  "name": "R6 old text over a new range is refused",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (changedToPrivate(m_store->get(u\"note\"_s, id).value(u\"content\"_s).toString(), loaded))\n        return false;\n    return updateNote",
+    "replace": "    return updateNote"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "oldTextDoesNotUndoAPrivateRange"
+  }
+ },
+ {
+  "name": "R6 changedToPrivate needs a range",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return now != NoteFormat::normalized(loaded) && NoteFormat::hasPrivate(now);",
+    "replace": "return now != NoteFormat::normalized(loaded);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "oldTextDoesNotUndoAPrivateRange"
+  }
+ },
+ {
+  "name": "R6 planToNote refuses a plan made private",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (changedToPrivate(plan.value(u\"content\"_s).toString(), loaded))\n        return {};",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "planToNoteRefusesAPlanMadePrivateMeanwhile"
+  }
+ },
+ {
+  "name": "R6 real data: no check without ranges",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (!NoteFormat::privateRanges())\n        return false;\n    const QString now",
+    "replace": "    const QString now"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "realDataPlanChangedElsewhereStillBecomesTasks"
+  }
+ },
+ {
+  "name": "R6 pause end where both paused",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            ok = ok && store->update(u\"practice_task\"_s, it.key(), { { u\"paused_until\"_s, chosenDay } });\n            continue;",
+    "replace": "            continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "choosingAVersionTakesItsPauseEndAlone"
+  }
+ },
+ {
+  "name": "R6 no deleting another student's task",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && task.value(u\"student_id\"_s).toString() == student && m_practice->removeTask(id);",
+    "replace": "return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && m_practice->removeTask(id);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingTakesOnlyTheStudentsOwnTask"
+  }
+ },
+ {
+  "name": "R6 UI the note window refuses an old text over a new range",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "if (!Data.updateNoteFrom(noteId, date, content, shared, loadedStored)) {",
+    "replace": "if (!Data.updateNote(noteId, date, content, shared)) {"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the range marked elsewhere stays private"
+  }
+ },
+ {
+  "name": "R6 UI Planen sees a range added meanwhile",
+  "edits": [
+   {
+    "file": "qml/editors/PlanFinish.qml",
+    "find": "const planned = sourcePrivate || gone || newRange || source.visibility === 1",
+    "replace": "const planned = sourcePrivate || gone || source.visibility === 1"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the plan from a note with a new range is not public"
   }
  }
 ]

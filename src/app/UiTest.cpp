@@ -3362,7 +3362,8 @@ void UiTest::addCases()
                        QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
                        if (QObject *o = sheet.value<QObject *>())
                            QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
-                                                     Q_ARG(QVariant, u"UI-Aus-der-Planung"_s), Q_ARG(QVariant, QString()), Q_ARG(QVariant, 0));
+                                                     Q_ARG(QVariant, u"UI-Aus-der-Planung"_s), Q_ARG(QVariant, QString()), Q_ARG(QVariant, 0),
+                                                     Q_ARG(QVariant, u"UI-Planpunkt"_s));
                    })
                 << see(u"^Nur für mich$"_s) << tap(u"^Nur für mich$"_s, u"only for me"_s)
                 << tap(u"^Notiz speichern$"_s) << gone(u"^Nur für mich$"_s)
@@ -3452,7 +3453,7 @@ void UiTest::addCases()
                        if (QObject *o = sheetNamed(u"tasks"_s))
                            QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
                                                      Q_ARG(QVariant, u"UI-Planpunkt-Alt"_s), Q_ARG(QVariant, u"UI-Privat %%halb"_s),
-                                                     Q_ARG(QVariant, QString()));
+                                                     Q_ARG(QVariant, QString()), Q_ARG(QVariant, u"UI-Planpunkt-Alt"_s));
                    })
                 << see(u"^Speichern$"_s) << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
                 << check(u"the private block is private in the note"_s, [this, flowMembership] {
@@ -3607,8 +3608,28 @@ void UiTest::addCases()
                            if (content.contains(u"UI-Stelle-neu"_s))
                                return !m_data->homeworkText(content, m_data->today()).contains(u"UI-Stelle-neu"_s);
                        }
-                       return true;
+                       return false;   // the plan must be there, private
                    })
+                // "Vor dem Speichern noch bearbeiten" from a plan that got a private block elsewhere
+                // meanwhile: the note editor compares with what the sheet loaded, not with the plan
+                // now – refused, the private block stays in the plan (S1/S4, round 6)
+                << wait(6000)
+                << act(u"finish a plan, a private block added elsewhere meanwhile, edit first"_s, [this, flowMembership, planId, sheetNamed] {
+                       *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-147).toString(Qt::ISODate),
+                                                  u"UI-Bearbeiten-offen"_s, false);
+                       if (QObject *o = sheetNamed(u"planFinish"_s))
+                           QMetaObject::invokeMethod(o, "start", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId));
+                       m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-147).toString(Qt::ISODate),
+                                        u"UI-Bearbeiten-offen\n\n"_s + m_data->markedPrivate(u"UI-Bearbeiten-geheim"_s), false);
+                   })
+                << see(u"^Vor dem Speichern noch bearbeiten$"_s) << tap(u"^Vor dem Speichern noch bearbeiten$"_s)
+                << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the private block added meanwhile is still in the plan"_s, [this, flowMembership, planId] {
+                       const QString content = m_data->get(u"plan"_s, *planId).value(u"content"_s).toString();
+                       return content.contains(u"UI-Bearbeiten-geheim"_s)
+                              && !m_data->homeworkText(content, m_data->today()).contains(u"UI-Bearbeiten-geheim"_s);
+                   })
+                << wait(10000)
                 << wait(6000)
                 << check(u"the note menu and its share item are there"_s, [this] {
                        bool menu = false;

@@ -1733,14 +1733,14 @@ E("task.delete.private", en="The private note of this lesson goes with them.",
   de="Die private Notiz dieser Stunde wird mit gelöscht.", fr="La note privée de ce cours est supprimée avec eux.",
   es="La nota privada de esta clase se elimina con ellas.")
 E("note.edit", en="Edit note", de="Notiz bearbeiten", fr="Modifier la note", es="Editar nota")
-E("note.changed_elsewhere", en="This note got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.",
-  de="Diese Notiz hat inzwischen auf einem anderen Gerät eine Stelle „Nur für mich“ bekommen. Es wurde nichts gespeichert: bitte neu öffnen.",
-  fr="Cette note a reçu entre-temps un passage « Seulement pour moi » sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
-  es="Esta nota recibió entretanto un pasaje «Solo para mí» en otro dispositivo. No se guardó nada: vuelve a abrirla.")
-E("plan.changed_elsewhere", en="This plan got a passage “Only for me” on another device meanwhile. Nothing was saved: please open it again.",
-  de="Diese Planung hat inzwischen auf einem anderen Gerät eine Stelle „Nur für mich“ bekommen. Es wurde nichts gespeichert: bitte neu öffnen.",
-  fr="Cette planification a reçu entre-temps un passage « Seulement pour moi » sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
-  es="Esta planificación recibió entretanto un pasaje «Solo para mí» en otro dispositivo. No se guardó nada: vuelve a abrirla.")
+E("note.changed_elsewhere", en="This note was changed on another device meanwhile. Nothing was saved: please open it again.",
+  de="Diese Notiz wurde inzwischen auf einem anderen Gerät geändert. Es wurde nichts gespeichert: bitte neu öffnen.",
+  fr="Cette note a été modifiée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
+  es="Esta nota se modificó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.")
+E("plan.changed_elsewhere", en="This plan was changed or finished on another device meanwhile. Nothing was saved: please open it again.",
+  de="Diese Planung wurde inzwischen auf einem anderen Gerät geändert oder abgeschlossen. Es wurde nichts gespeichert: bitte neu öffnen.",
+  fr="Cette planification a été modifiée ou terminée entre-temps sur un autre appareil. Rien n’a été enregistré : veuillez la rouvrir.",
+  es="Esta planificación se modificó o terminó entretanto en otro dispositivo. No se guardó nada: vuelve a abrirla.")
 E("note.share.unavailable", en="This note is now only for you or deleted: it is not shared.",
   de="Diese Notiz ist inzwischen nur für dich oder gelöscht: sie wird nicht geteilt.",
   fr="Cette note est désormais réservée à vous ou supprimée : elle n’est pas partagée.",

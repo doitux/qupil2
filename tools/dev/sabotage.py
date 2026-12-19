@@ -128,6 +128,7 @@ def main():
     ap.add_argument("cases")
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--out")
+    ap.add_argument("--kind", choices=["unit", "ui"], help="only the data (unit) or the UI cases")
     ap.add_argument("--record", action="store_true",
                     help="print each unit case's whole failure, to choose its 'expect' (no result file)")
     args = ap.parse_args()
@@ -150,6 +151,8 @@ def main():
     count = 0
     for case in cases:
         if args.only and case["name"] not in args.only:
+            continue
+        if args.kind and (args.kind == "unit") != ("unit" in case):
             continue
         count += 1
         result = run_case(case)

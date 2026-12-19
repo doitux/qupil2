@@ -264,13 +264,14 @@ Sheet {
     }
 
     //! The note made from the ticked points of a plan, to adjust before saving
-    function fromPlan(membership, id, content, restContent, restCount) {
+    function fromPlan(membership, id, content, restContent, restCount, loaded) {
         notLesson = true
         edit(membership, "")
         notLesson = false
         const p = Data.plans(membership).find(x => x.id === id) || {}
         fromPlanId = id
-        fromPlanLoaded = p.content || ""
+        // What the planning sheet loaded, not the plan now (round 6: compared new with new)
+        fromPlanLoaded = loaded !== undefined ? loaded : (p.content || "")
         rest = restContent
         date = p.date || Data.today()
         forAll = (p.shared || 1) > 1

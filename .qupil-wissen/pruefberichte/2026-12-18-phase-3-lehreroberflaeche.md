@@ -362,6 +362,40 @@ Richtungen, Planung zu Aufgaben, Aufgabeneditor).
   Datum, keine neue Übephase) kommt nach dem Merge als eigener PR; dieser PR bekommt bis dahin keine neue Funktion
   mehr (OP-53).
 
+## 16. Prüfrunde 5 (zwei Reviews auf `f569a03d`) und Reparatur
+
+Ein Review fand fünf Blocker, das andere einen. Zwei davon steckten in meinem Code aus Runde 4 (der Planungsabschluss
+verlor private Blöcke; `keepNotePrivate` überschrieb unterschiedliche Kopien), einer war älter (Pausenende bei der
+Konfliktwahl), drei betrafen offene Fenster bei geändertem Datenstand. Auf deine Entscheidung (18.12.2026) bleiben
+S1–S5 Blocker, auch wenn ein Fall heute nur mit zwei Geräten erreichbar ist; dieser PR bekommt keine neue Funktion
+mehr, nur Reparaturen (OP-53 verschoben). Rot `ed451263`, grün `f8584b08`.
+
+| Befund | Behebung | Nachweis |
+|---|---|---|
+| Konfliktwahl verliert das Pausenende der gewählten Fassung (S1) | Das Ende kommt aus dem internen Stand der gewählten Fassung | `choosingAPausedVersionKeepsItsEnd` |
+| Altes Notizfenster schaltet „Nur für mich“ wieder aus (S4) | Der Schalter wird nur geschrieben, wenn er im Fenster geändert wurde | UI `practice-private-note` |
+| Geöffnetes Teilen-Menü teilt eine inzwischen private oder gelöschte Notiz (S4) | Geteilt wird die Notiz, wie sie jetzt ist (`shareableHomework`) | `sharingReadsTheNoteAsItIsNow`, UI `practice-private-note` |
+| `keepNotePrivate` schreibt den Text einer Kopie in alle (S1) | Jede Kopie behält ihren Text, als Bereich markiert, in einem Batch | `keepingPrivateKeepsEachCopysText` |
+| „Planen“ aus einer Notiz, die erst privat gestellt und dann gelöscht wird (S4) | Ist die Quelle weg, wird die Planung privat | UI `practice-private-note` |
+| Planungsabschluss als Notiz verliert private Blöcke (S1, aus Runde 4) | Gesperrte Blöcke gehen nur beim gekoppelten Weg beiseite; als Notiz behalten sie ihre Bereiche | UI `practice-private-note` |
+| (Später) Vorbereiten scheitert an einer anderswo gelöschten Aufgabe | Wird ausgelassen, der Rest gespeichert | `preparationSkipsATaskDeletedElsewhere` |
+| (Später) `lastLessonBeforeEnd` bei geplantem Ende | Nur für einen beendeten Unterricht | `catchUpNeedsAnEndedLesson` |
+| (Später) `planToTasks` mit veraltetem Plan | Der geladene Stand wird mitgegeben und verglichen | `planToTasksRefusesAPlanChangedMeanwhile` |
+| (Später) Tagesübersicht liest alle Notizen; eine ganz private Notiz verdrängt eine öffentliche | Seitenweise lesen; eine leere Notiz zählt nicht (nur Testmodus) | `dayOverviewShowsTheNewestPublicNote` |
+| (Später) „Stunde nachtragen“ bei Gruppen | Nur bei Einzelunterricht | UI `practice-private-note` |
+| (Später) gesperrter, nicht angehakter Block verliert beim Zurückstellen das Schloss (gekoppelt) | Er bleibt in der Folgeplanung privat markiert | ohne eigenen Test: nur gekoppelt erreichbar, im Testmodus gibt es keine Kopplung |
+| (Später) Werkzeuge: `--strict` ohne Basis, Namen in Texten, Datensabotage ohne erwartete Stelle | Aufruffehler; Strings zählen nicht; jeder Datenfall nennt seine erwartete Stelle (`expect`) | `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py` |
+| (Später) Tabellenzeilen, die nicht stimmten (`setTaskPrivate`, `recordFeedback`, `planToTasks`, `linkLessons`, `moveStudent`) | Korrigiert | `docs/tasks-model.md` |
+
+**Ehrlich vermerkt:** Bei „Notiz wurde anderswo privat“ (unten) geht der im alten Fenster getippte Text verloren:
+Gespeichert wird nichts, eine Meldung sagt, dass die Notiz neu zu öffnen ist. Das ist sicher, aber nicht bequem.
+
+VORPRUEFUNG_PLATZHALTER
+
+## 17. Läufe nach Runde 5
+
+LAEUFE5_PLATZHALTER
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
