@@ -152,6 +152,16 @@ Ein Auftrag ist abgeschlossen, wenn:
 - verbleibende nichtkritische Punkte eingeordnet und dokumentiert sind.
 
 Zusätzliche theoretische Risiken verlängern den Auftrag nicht automatisch.
+
+**Ausstiegsregel Y (Nutzerentscheidung 19.12.2026):** Freigabeblocker ist, was bei
+normaler Nutzung passieren kann, auch bei mehreren Geräten nacheinander. Ein Fall,
+der nur eintritt, wenn zwei Geräte oder Fenster denselben Eintrag gleichzeitig offen
+haben und dazwischen speichern, ist „Später“: Er kommt als „bekannte Grenze“ mit
+Nummer auf die Liste der offenen Punkte und wird dort mit Test behoben. Ausnahme:
+Gelangt dabei Privates zum Schüler (S4) oder gehen gespeicherte Notizen verloren
+(S1), bleibt es ein Freigabeblocker. Zum Speichern von Notizen und Planungen gilt
+§3 („neuerer Wert gewinnt“) mit genau einer zentralen Prüfung für Privates und
+Gelöschtes (Entscheidung 19.12.2026, `docs/tasks-model.md`, „The privacy gate“).
 Benötigt ein Lösungsansatz mehrfach zusätzliche Sicherheitsmechanismen, ist vor
 weiterer Nachhärtung die Notwendigkeit des Ansatzes zu überprüfen.
 

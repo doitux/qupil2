@@ -48,6 +48,7 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-38 | Ziel: Phase 6 | Stand: offen | Der alte Aufgabenweg (Schema 8, `saveTasks`/`TaskEditor`) kennt das Ende einer Zuordnung nicht; mit dem echten Datenbestand bis Phase 6 unverändert, bei der Umstellung auf das neue Modell mitziehen (Review-Runde 3).
 - OP-39 | Ziel: Phase 3 | Stand: erledigt | Stundenfenster für einen beendeten Unterricht ohne gespeicherte Stunde öffnen („Stunde nachtragen“). Entscheidung des Nutzers am 18.12.2026: Variante A, jetzt bauen; Knopf auf der beendeten Karte, öffnet den letzten Unterrichtstag vor dem Ende; `catchUpOffersTheLastLessonBeforeTheEnd`, UI `practice-lesson-flow` (Runde 3, eigene Durchsicht).
 - OP-53 | Ziel: Phase 3 | Stand: verschoben | Nachgetragene Stunde (Tag vor der neuesten abgeschlossenen) im Verlauf nach Datum einsortieren, keine neue Übephase (Variante B). Entscheidung des Nutzers am 18.12.2026: erst PR #29 ohne neue Funktion reparieren und mergen, dann als eigener PR (Runde 4, Bilder angesehen).
+- OP-54 | Ziel: Phase 3 | Stand: verschoben | Lehnt die zentrale Prüfung für Privates/Gelöschtes ein Speichern ab, bleibt das Fenster mit dem getippten Text offen und bietet „neu laden“ an (heute: Meldung, Eingabe verworfen). Entscheidung des Nutzers am 19.12.2026: neue Funktion, daher nach dem Merge als eigener PR (Review-Runde 6).
 
 ## Phase 7 (Gruppen, Karten)
 

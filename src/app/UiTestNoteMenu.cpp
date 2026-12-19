@@ -184,7 +184,7 @@ void UiTest::addNoteMenuCases()
                            if (content.trimmed().isEmpty())
                                m_data->deletePlan(p.value(u"id"_s).toString(), false);
                            else
-                               m_data->savePlan(m_membership, p.value(u"id"_s).toString(), p.value(u"date"_s).toString(), content.trimmed(), false);
+                               m_data->savePlan(m_membership, p.value(u"id"_s).toString(), p.value(u"date"_s).toString(), content.trimmed(), false, m_data->get(u"plan"_s, p.value(u"id"_s).toString()).value(u"content"_s).toString());
                        }
                        m_data->remove(u"coupling"_s, m_text);
                    });

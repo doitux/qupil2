@@ -34,6 +34,9 @@ Sheet {
     //! The note's stored text when the window loaded it: a range "Nur für mich" added elsewhere
     //! meanwhile refuses the old text (S4, round 6)
     property string loadedStored
+    //! The plan's stored text when the window loaded it (the gate refuses an old text over a
+    //! range "Nur für mich" added elsewhere, or a plan deleted meanwhile; review round 6)
+    property string loadedPlan
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
     //! The lesson the window was opened for (two on one day stay two, I-15)
@@ -121,6 +124,7 @@ Sheet {
     function rememberLoaded() {
         loadedPrivate = notePrivate
         loadedStored = noteId ? (Data.get("note", noteId).content || "") : ""
+        loadedPlan = plan && planId ? (Data.get("plan", planId).content || "") : ""
         loadedNote = formatter.markup()
         loadedTasks = withTasks ? lessonTasks.snapshot() : ""
     }
@@ -340,7 +344,7 @@ Sheet {
         let savedPlan = planId
         if (noteText.length > 0 || !withTasks) {
             if (plan)
-                savedPlan = Data.savePlan(membershipId, planId, date, content, shared) || planId
+                savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan) || planId
             else if (fromPlanId) {
                 savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
                 if (savedNote === "")
@@ -348,7 +352,7 @@ Sheet {
             }
             else if (noteId)
             {
-                if (!Data.updateNoteFrom(noteId, date, content, shared, loadedStored)) {
+                if (!Data.updateNote(noteId, date, content, shared, loadedStored)) {
                     Nav.toast(qsTrId("note.changed_elsewhere"))
                     return   // nothing of the window is saved; opened again, it shows the new state
                 }

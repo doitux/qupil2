@@ -102,7 +102,10 @@ public:
     // ------------------------------------------------------------ notes and pieces
     Q_INVOKABLE QVariantList notes(const QString &membershipId) const;
     Q_INVOKABLE QString addNote(const QString &membershipId, const QString &date, const QString &content, bool forAll);
-    Q_INVOKABLE bool updateNote(const QString &id, const QString &date, const QString &content, bool forAll);
+    //! Changes a note from a window that loaded \a loaded (its stored text then); goes through the
+    //! gate (gateAllows): refused when the note is gone or got text "Nur für mich" meanwhile
+    Q_INVOKABLE bool updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
+                                const QString &loaded);
     /*!
         A whole note "Nur für mich" (D-35; test mode, schema 9: the field exists only there).
         Only a note of the lesson's student, and not in group lessons yet (phase 7).
@@ -111,10 +114,16 @@ public:
     //! A note made from one "Nur für mich" (a copy, a plan) stays private: the whole-note switch
     //! where it is allowed, else as a range; false if neither can keep it private (review round 4)
     Q_INVOKABLE bool keepNotePrivate(const QString &membershipId, const QString &id);
-    //! updateNote for a window that loaded \a loaded: refused when the note got a range "Nur für
-    //! mich" elsewhere meanwhile (the old text would make it public again, review round 6)
-    Q_INVOKABLE bool updateNoteFrom(const QString &id, const QString &date, const QString &content, bool forAll,
-                                    const QString &loaded);
+    /*!
+        The gate (decision 19.12.2026): every save of a note or plan from a window passes here.
+        The last change wins (Leitlinien §3), except: the row \a id (with \a forAll also its
+        copies) is gone, or one of them got text "Nur für mich" since the window loaded
+        \a loaded (S1, S4). Real data know no ranges: there only the first part counts.
+    */
+    Q_INVOKABLE bool gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
+    //! A text taken from note \a noteId (a copy, a plan from it) is kept private: the note is
+    //! private now, got a range since \a loaded, or is gone (test mode only; real data: false)
+    Q_INVOKABLE bool sourceNowPrivate(const QString &noteId, const QString &loaded) const;
     //! \a current differs from \a loaded and has a range "Nur für mich" (test mode only)
     Q_INVOKABLE bool changedToPrivate(const QString &current, const QString &loaded) const;
     Q_INVOKABLE bool deleteNote(const QString &id, bool forAll);
@@ -139,9 +148,10 @@ public:
     Q_INVOKABLE QString nextLessonDate(const QString &membershipId, const QString &after = {}) const;
     //! An ended lesson: its last lesson day before the end ("Stunde nachtragen"); "" if none
     Q_INVOKABLE QString lastLessonBeforeEnd(const QString &membershipId) const;
-    //! New plan (empty id; added to one that exists for that date) or changed one; returns its id
+    //! New plan (empty id; added to one that exists for that date) or changed one; returns its id.
+    //! A changed one goes through the gate with \a loaded (its stored text when the window loaded it)
     Q_INVOKABLE QString savePlan(const QString &membershipId, const QString &id, const QString &date,
-                                 const QString &content, bool forAll);
+                                 const QString &content, bool forAll, const QString &loaded);
     Q_INVOKABLE bool deletePlan(const QString &id, bool forAll);
     //! Moves a plan to the next lesson (added to a plan there); returns the new date, empty on error
     Q_INVOKABLE QString postponePlan(const QString &id, bool forAll);
@@ -270,7 +280,8 @@ public:
     //! Tasks back into plan blocks (heading bold, hints as lines, an empty line between)
     Q_INVOKABLE QString tasksAsBlocks(const QVariantList &tasks) const;
     //! What is left of a plan after the lesson: planned for the next lesson (empty: the plan goes)
-    Q_INVOKABLE bool finishPlan(const QString &planId, const QString &rest, bool forAll);
+    //! (through the gate with \a loaded, the plan as the window loaded it)
+    Q_INVOKABLE bool finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded);
     //! Adds \a text to the note of that lesson (a new note if there is none)
     Q_INVOKABLE bool appendToNote(const QString &membershipId, const QString &date, const QString &text, bool forAll);
     //! The student's questions from the practice book, newest first: id, text, at (ms),

@@ -3357,7 +3357,7 @@ void UiTest::addCases()
                 // A note made from a plan keeps "Nur für mich" too (review round 2)
                 << act(u"the note made from a plan"_s, [this, flowMembership, planId] {
                        *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-77).toString(Qt::ISODate),
-                                                  u"UI-Planpunkt"_s, false);
+                                                  u"UI-Planpunkt"_s, false, {});
                        QVariant sheet;
                        QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
                        if (QObject *o = sheet.value<QObject *>())
@@ -3449,7 +3449,7 @@ void UiTest::addCases()
                 // "Nur für mich" in test mode, also with its own "%%" (S4, review round 3)
                 << act(u"the task editor from a plan with a private block"_s, [this, flowMembership, planId, sheetNamed] {
                        *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-84).toString(Qt::ISODate),
-                                                  u"UI-Planpunkt-Alt"_s, false);
+                                                  u"UI-Planpunkt-Alt"_s, false, {});
                        if (QObject *o = sheetNamed(u"tasks"_s))
                            QMetaObject::invokeMethod(o, "fromPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId),
                                                      Q_ARG(QVariant, u"UI-Planpunkt-Alt"_s), Q_ARG(QVariant, u"UI-Privat %%halb"_s),
@@ -3580,7 +3580,7 @@ void UiTest::addCases()
                        if (QObject *o = sheetNamed(u"note"_s))
                            QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
                        m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-126).toString(Qt::ISODate),
-                                          m_data->markedPrivate(u"UI-Bereich-alt"_s), false);
+                                          m_data->markedPrivate(u"UI-Bereich-alt"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
                    })
                 << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
                 << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
@@ -3599,7 +3599,7 @@ void UiTest::addCases()
                            o->setProperty("checks", QVariantList { true });
                        }
                        m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
-                                          m_data->markedPrivate(u"UI-Stelle-neu"_s), false);
+                                          m_data->markedPrivate(u"UI-Stelle-neu"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
                    })
                 << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
                 << check(u"the plan from a note with a new range is not public"_s, [this, flowMembership] {
@@ -3616,11 +3616,11 @@ void UiTest::addCases()
                 << wait(6000)
                 << act(u"finish a plan, a private block added elsewhere meanwhile, edit first"_s, [this, flowMembership, planId, sheetNamed] {
                        *planId = m_data->savePlan(*flowMembership, {}, Qupil::Clock::today().addDays(-147).toString(Qt::ISODate),
-                                                  u"UI-Bearbeiten-offen"_s, false);
+                                                  u"UI-Bearbeiten-offen"_s, false, {});
                        if (QObject *o = sheetNamed(u"planFinish"_s))
                            QMetaObject::invokeMethod(o, "start", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *planId));
                        m_data->savePlan(*flowMembership, *planId, Qupil::Clock::today().addDays(-147).toString(Qt::ISODate),
-                                        u"UI-Bearbeiten-offen\n\n"_s + m_data->markedPrivate(u"UI-Bearbeiten-geheim"_s), false);
+                                        u"UI-Bearbeiten-offen\n\n"_s + m_data->markedPrivate(u"UI-Bearbeiten-geheim"_s), false, m_data->get(u"plan"_s, *planId).value(u"content"_s).toString());
                    })
                 << see(u"^Vor dem Speichern noch bearbeiten$"_s) << tap(u"^Vor dem Speichern noch bearbeiten$"_s)
                 << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
@@ -3762,7 +3762,7 @@ void UiTest::addCases()
                        m_text = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-70).toString(Qt::ISODate),
                                                  u"**UI-Sonatine**\nIm Tempo mit Metronom 92\nDynamik: piano wirklich leise\n\n"
                                                  u"**UI-Technik**\nTonleiter G-Dur"_s,
-                                                 false);
+                                                 false, {});
                    })
                 << openStudent(u"Lena Muster"_s)
                 << act(u"what was covered?"_s, [this] {
@@ -3822,7 +3822,7 @@ void UiTest::addCases()
                                m_data->deletePlan(p.value(u"id"_s).toString(), false);
                            else
                                m_data->savePlan(m_membership, p.value(u"id"_s).toString(), p.value(u"date"_s).toString(),
-                                                content.trimmed(), false);
+                                                content.trimmed(), false, m_data->get(u"plan"_s, p.value(u"id"_s).toString()).value(u"content"_s).toString());
                        }
                    })
                 << backIfThere(u"^Schüler$"_s);
@@ -3884,7 +3884,7 @@ void UiTest::addCases()
                                m_data->deletePlan(p.value(u"id"_s).toString(), false);
                            else
                                m_data->savePlan(m_membership, p.value(u"id"_s).toString(), p.value(u"date"_s).toString(),
-                                                content.trimmed(), false);
+                                                content.trimmed(), false, m_data->get(u"plan"_s, p.value(u"id"_s).toString()).value(u"content"_s).toString());
                        }
                    })
                 << backIfThere(u"^Schüler$"_s);
@@ -4391,7 +4391,7 @@ void UiTest::addCases()
                        m_text = m_data->create(u"coupling"_s, { { u"student_id"_s, student }, { u"created"_s, m_data->today() } });
                        // (a date of its own: other tests' plans stay as they are)
                        m_other = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-77).toString(Qt::ISODate),
-                                                  u"**UI-Plan Bach**\nTakt 1 bis 8"_s, false);
+                                                  u"**UI-Plan Bach**\nTakt 1 bis 8"_s, false, {});
                        QMetaObject::invokeMethod(m_nav, "editPlan", Q_ARG(QString, m_membership), Q_ARG(QString, m_other));
                    })
                 << see(u"^Planung speichern$"_s) << see(u"^Weitere Aufgabe$"_s)
@@ -4446,7 +4446,7 @@ void UiTest::addCases()
                        const QString student = m_data->get(u"membership"_s, m_membership).value(u"student_id"_s).toString();
                        m_text = m_data->create(u"coupling"_s, { { u"student_id"_s, student }, { u"created"_s, m_data->today() } });
                        m_other = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-84).toString(Qt::ISODate),
-                                                  u"**UI-Edit Etüde**\nNr. 3 langsam"_s, false);
+                                                  u"**UI-Edit Etüde**\nNr. 3 langsam"_s, false, {});
                        QMetaObject::invokeMethod(m_nav, "finishPlan", Q_ARG(QString, m_membership), Q_ARG(QString, m_other));
                    })
                 << tap(u"^Vor dem Speichern noch bearbeiten$"_s)
@@ -4561,7 +4561,7 @@ void UiTest::addCases()
                    })
                 << act(u"plan the lesson of next week"_s, [this] {
                        const QString next = m_data->nextLessonDate(m_membership, Qupil::Clock::today().toString(Qt::ISODate));
-                       m_text = m_data->savePlan(m_membership, {}, next, u"UI-Test: Planung für nächste Woche"_s, false);
+                       m_text = m_data->savePlan(m_membership, {}, next, u"UI-Test: Planung für nächste Woche"_s, false, {});
                    })
                 << check(u"the clipboard shows in this week"_s, [this, plannedNow, clipboardShown] {
                        return !m_text.isEmpty() && plannedNow(m_membership) && clipboardShown(m_membership);
@@ -4724,7 +4724,7 @@ void UiTest::addCases()
                        const QString next = m_data->nextLessonDate(m_membership);
                        if (QDate::fromString(next, Qt::ISODate).dayOfWeek() != 1)
                            return false;
-                       const QString plan = m_data->savePlan(m_membership, {}, next, u"UI-Test: Plan für Montag"_s, false);
+                       const QString plan = m_data->savePlan(m_membership, {}, next, u"UI-Test: Plan für Montag"_s, false, {});
                        m_cleanup << u"plan:"_s + plan;
                        return m_data->get(u"plan"_s, plan).value(u"membership_id"_s).toString() == m_other;
                    })

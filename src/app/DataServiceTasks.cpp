@@ -555,8 +555,9 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
     return blocks.join(u"\n\n"_s);
 }
 
-bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll)
+bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded)
 {
+    Q_UNUSED(loaded);
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
     m_store->beginBatch();
@@ -580,7 +581,8 @@ bool DataService::appendToNote(const QString &membershipId, const QString &date,
         const QVariantMap n = v.toMap();
         if (n.value(u"date"_s).toString() == date)
             return updateNote(n.value(u"id"_s).toString(), date,
-                              n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll);
+                              n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll,
+                              n.value(u"content"_s).toString());
     }
     return !addNote(membershipId, date, text.trimmed(), forAll).isEmpty();
 }
@@ -593,7 +595,7 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
         return false;
     // The plan got a range "Nur für mich" since the sheet loaded it: the old text must not become
     // tasks (S4, review round 5); real data (no ranges) as before (round 6)
-    if (changedToPrivate(plan.value(u"content"_s).toString(), loaded))
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
         return false;
     const QString membership = plan.value(u"membership_id"_s).toString();
     const QString date = plan.value(u"date"_s).toString();
@@ -618,6 +620,6 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
     // "Nur für mich", so homework, PDF and day overview leave it out (S4, review round 2)
     const QString kept = hidden;
     ok = ok && appendToNote(membership, date, NoteFormat::privateRanges() ? NoteFormat::markedPrivate(kept) : kept, all);
-    ok = ok && finishPlan(planId, rest, forAll);
+    ok = ok && finishPlan(planId, rest, forAll, loaded);
     return m_store->endBatch(ok) && ok;
 }

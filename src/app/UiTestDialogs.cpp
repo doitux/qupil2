@@ -238,7 +238,7 @@ void UiTest::addDialogCases()
             ids->insert(u"student"_s, student);
             ids->insert(u"today"_s, today);
             ids->insert(u"plan"_s, m_data->savePlan(membership, {}, today,
-                                                    u"**UI-Etüde Nr. 8**\nTakt 1–16 langsam\nTakt 17–32\n\nUI-Tonleiter G-Dur"_s, false));
+                                                    u"**UI-Etüde Nr. 8**\nTakt 1–16 langsam\nTakt 17–32\n\nUI-Tonleiter G-Dur"_s, false, {}));
             ids->insert(u"note"_s, m_data->addNote(membership, u"2026-01-05"_s,
                                                    u"**UI-Sonatine**\n1. Satz\n2. Satz\n\nUI-Bogenhaltung"_s, false));
             // Coupled (as another device of the teacher would sync it): tasks and the sheet's name field

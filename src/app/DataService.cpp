@@ -1103,8 +1103,11 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
     return first;
 }
 
-bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll)
+bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
+                             const QString &loaded)
 {
+    if (!gateAllows(u"note"_s, id, forAll, loaded))
+        return false;
     m_store->beginBatch();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"note"_s, id) : QStringList { id }) {
@@ -1276,8 +1279,9 @@ QString DataService::nextDateOf(const QString &membershipId, const QString &afte
 }
 
 QString DataService::savePlan(const QString &membershipId, const QString &id, const QString &date,
-                              const QString &content, bool forAll)
+                              const QString &content, bool forAll, const QString &loaded)
 {
+    Q_UNUSED(loaded);
     const QString text = NoteFormat::normalized(content);
     if (!id.isEmpty()) {
         m_store->beginBatch();
@@ -1300,7 +1304,8 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
     if (!existing.isEmpty()) {
         const QVariantMap e = existing.first().toMap();
         const QString existingId = e.value(u"id"_s).toString();
-        return savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll);
+        return savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
+                        e.value(u"content"_s).toString());
     }
     const QString key = newId();
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
@@ -1367,7 +1372,7 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
         return {};
     // Made private elsewhere since the sheet loaded it: the old blocks must not become a public
     // note (S4, round 6); real data know no ranges and are not checked
-    if (changedToPrivate(plan.value(u"content"_s).toString(), loaded))
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     m_store->beginBatch();

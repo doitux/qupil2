@@ -258,20 +258,20 @@ Sheet {
         if (editor.planMode) {
             const content = [Data.tasksAsBlocks(list)].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
             if (content.trim() !== "")
-                Data.savePlan(editor.membershipId, editor.planId, editor.date, content, all)
+                Data.savePlan(editor.membershipId, editor.planId, editor.date, content, all, editor.planLoaded)
             else if (editor.planId !== "")
                 Data.deletePlan(editor.planId, all)
             return
         }
         Data.saveTasks(editor.membershipId, editor.date, list, all)
         if (editor.fromPlanId !== "")
-            Data.finishPlan(editor.fromPlanId, editor.planRest, all)
+            Data.finishPlan(editor.fromPlanId, editor.planRest, all, editor.fromPlanLoaded)
         const content = formatter.markup()
         if (editor.noteId !== "") {
             if (content.trim() === "")
                 Data.deleteNote(editor.noteId, all)
             else
-                Data.updateNote(editor.noteId, editor.date, content, all)
+                Data.updateNote(editor.noteId, editor.date, content, all, editor.noteLoaded)
         } else if (content.trim() !== "") {
             Data.addNote(editor.membershipId, editor.date, content, all)
         }

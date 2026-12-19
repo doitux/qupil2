@@ -53,6 +53,11 @@ class TestPracticeHistory : public QObject
         return m_practice->ensureCard(m);
     }
     static QDateTime at(const QString &day) { return QDateTime(QDate::fromString(day, Qt::ISODate), QTime(16, 0)); }
+    //! A row's stored text now (a write "elsewhere" loaded what is there)
+    QString stored(const QString &entity, const QString &id) const
+    {
+        return m_data->get(entity, id).value(u"content"_s).toString();
+    }
     QString hold(const QString &card, const QString &day)
     {
         return m_practice->closeLesson(m_practice->addLesson(card, day), at(day)).value(0);
@@ -580,7 +585,7 @@ private slots:
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString card = m_practice->cardOf(m);
         const QString t = m_practice->addTask(card, lena, u"Etüde"_s);
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-22"_s, u"Vorspielstück aussuchen"_s, false);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-22"_s, u"Vorspielstück aussuchen"_s, false, QString());
         QVERIFY(m_data->savePracticePreparation(m, u"2026-12-22"_s, { t }, plan));
         const QVariantMap lesson = m_data->practiceLesson(m, u"2026-12-22"_s);
         QCOMPARE(lesson.value(u"due"_s).toStringList(), QStringList { t });
@@ -1016,10 +1021,10 @@ private slots:
         NoteFormat::setPrivateRanges(true);
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter\nEtüde"_s, false);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter\nEtüde"_s, false, QString());
         QVERIFY(!plan.isEmpty());
         const bool done = m_data->planToTasks(plan, u"Tonleiter"_s, QString(), false, u"Mutter wirkt überlastet.\nTermin verschieben"_s,
-                                              m_data->get(u"plan"_s, plan).value(u"content"_s).toString());
+                                              stored(u"plan"_s, plan));
         QString content;
         for (const QVariant &v : m_data->notes(m))
             if (v.toMap().value(u"date"_s).toString() == u"2026-12-15"_s)
@@ -1236,9 +1241,9 @@ private slots:
         NoteFormat::setPrivateRanges(true);
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter"_s, false);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter"_s, false, QString());
         const bool done = m_data->planToTasks(plan, u"Tonleiter"_s, QString(), false, u"Geheim %%Steuer\nZweite %%Zeile%% Ende"_s,
-                                              m_data->get(u"plan"_s, plan).value(u"content"_s).toString());
+                                              stored(u"plan"_s, plan));
         QString content;
         for (const QVariant &v : m_data->notes(m))
             if (v.toMap().value(u"date"_s).toString() == u"2026-12-15"_s)
@@ -1397,9 +1402,9 @@ private slots:
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString covered = m_data->markedPrivate(u"Gespräch mit der Mutter"_s)
                                 + u"\n\n**Etüde**\nTakt 1-8 %%Mutter krank%%\n\n**Tonleiter**\nG-Dur"_s;
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, covered, false);
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, covered, false, QString());
         const QString asTasks = QString::fromUtf8(QJsonDocument::fromVariant(m_data->blocksAsTasks(covered)).toJson());
-        const bool done = m_data->planToTasks(plan, covered, QString(), false, QString(), m_data->get(u"plan"_s, plan).value(u"content"_s).toString());
+        const bool done = m_data->planToTasks(plan, covered, QString(), false, QString(), stored(u"plan"_s, plan));
         QString content;
         for (const QVariant &v : m_data->notes(m))
             if (v.toMap().value(u"date"_s).toString() == u"2026-12-15"_s)
@@ -1648,7 +1653,7 @@ private slots:
         for (const QVariant &v : m_data->notes(in.at(1)))
             b = v.toMap().value(u"id"_s).toString();
         QVERIFY(!b.isEmpty() && b != a);
-        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch mit dem Vater"_s, false));   // only this copy
+        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch mit dem Vater"_s, false, stored(u"note"_s, b)));   // only this copy
         const bool kept = m_data->keepNotePrivate(in.at(0), a);
         const QString textA = m_store->get(u"note"_s, a).value(u"content"_s).toString();
         const QString textB = m_store->get(u"note"_s, b).value(u"content"_s).toString();
@@ -1695,8 +1700,8 @@ private slots:
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString loaded = u"Gespräch mit der Mutter"_s;
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, loaded, false);
-        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, m_data->markedPrivate(loaded), false).isEmpty());
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, loaded, false, QString());
+        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, m_data->markedPrivate(loaded), false, stored(u"plan"_s, plan)).isEmpty());
         const bool done = m_data->planToTasks(plan, loaded, QString(), false, QString(), loaded);
         const QString tasks = QString::fromUtf8(QJsonDocument::fromVariant(m_data->tasksOn(m, u"2026-12-15"_s)).toJson());
         const QString now = m_data->plans(m).value(0).toMap().value(u"content"_s).toString();
@@ -1751,7 +1756,7 @@ private slots:
         m_data->savePlan(m, QString(), u"2026-12-22"_s,
                          m_data->markedPrivate(u"Gespräch mit der Mutter"_s)
                              + u"\n\n**Etüde**\nTakt 1-8 %%Mutter krank%%\n\n**Tonleiter**\nG-Dur"_s,
-                         false);
+                         false, QString());
         const QVariantMap plan = m_data->plans(m).value(0).toMap();
         NoteFormat::setPrivateRanges(false);
         const QString points = plan.value(u"points"_s).toStringList().join(u" | "_s);
@@ -1770,14 +1775,14 @@ private slots:
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString loaded = u"Ton ruhiger. Mutter krank."_s;
         const QString note = m_data->addNote(m, u"2026-12-15"_s, loaded, false);
-        QVERIFY(m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false));   // elsewhere
-        const bool overwritten = m_data->updateNoteFrom(note, u"2026-12-15"_s, u"Ton ruhiger. Mutter krank. Neu"_s, false, loaded);
-        const QString now = m_data->get(u"note"_s, note).value(u"content"_s).toString();
+        QVERIFY(m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false, stored(u"note"_s, note)));   // elsewhere
+        const bool overwritten = m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. Mutter krank. Neu"_s, false, loaded);
+        const QString now = stored(u"note"_s, note);
         const QString shown = NoteFormat::publicText(now);
-        const bool asLoaded = m_data->updateNoteFrom(note, u"2026-12-15"_s, now + u" Gut."_s, false, now);
+        const bool asLoaded = m_data->updateNote(note, u"2026-12-15"_s, now + u" Gut."_s, false, now);
         const QString other = m_data->addNote(m, u"2026-12-08"_s, u"Bogen"_s, false);
-        QVERIFY(m_data->updateNote(other, u"2026-12-08"_s, u"Bogen gerade"_s, false));   // elsewhere, nothing private
-        const bool plainChange = m_data->updateNoteFrom(other, u"2026-12-08"_s, u"Bogen ruhig"_s, false, u"Bogen"_s);
+        QVERIFY(m_data->updateNote(other, u"2026-12-08"_s, u"Bogen gerade"_s, false, stored(u"note"_s, other)));   // elsewhere, nothing private
+        const bool plainChange = m_data->updateNote(other, u"2026-12-08"_s, u"Bogen ruhig"_s, false, u"Bogen"_s);
         NoteFormat::setPrivateRanges(false);
         QVERIFY(!overwritten);
         QVERIFY2(!shown.contains(u"Mutter"_s), qPrintable(now));
@@ -1793,12 +1798,12 @@ private slots:
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString loaded = u"Gespräch mit der Mutter"_s;
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, loaded, false);
-        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, m_data->markedPrivate(loaded), false).isEmpty());
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, loaded, false, QString());
+        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, m_data->markedPrivate(loaded), false, stored(u"plan"_s, plan)).isEmpty());
         const QString note = m_data->planToNote(plan, loaded, QString(), false, loaded);
         const QString now = m_data->plans(m).value(0).toMap().value(u"content"_s).toString();
         const QString asLoaded = m_data->planToNote(plan, now, QString(), false, now);
-        const QString kept = m_data->get(u"note"_s, asLoaded).value(u"content"_s).toString();
+        const QString kept = stored(u"note"_s, asLoaded);
         const QString shown = NoteFormat::publicText(kept);
         NoteFormat::setPrivateRanges(false);
         QVERIFY(note.isEmpty());
@@ -1812,8 +1817,8 @@ private slots:
         // becomes tasks as before – the check is for private ranges only (round 6)
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);
-        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter"_s, false);
-        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, u"Tonleitern"_s, false).isEmpty());
+        const QString plan = m_data->savePlan(m, QString(), u"2026-12-15"_s, u"Tonleiter"_s, false, QString());
+        QVERIFY(!m_data->savePlan(m, plan, u"2026-12-15"_s, u"Tonleitern"_s, false, stored(u"plan"_s, plan)).isEmpty());
         QVERIFY(m_data->planToTasks(plan, u"Tonleiter"_s, QString(), false, QString(), u"Tonleiter"_s));
     }
 

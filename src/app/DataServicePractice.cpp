@@ -350,14 +350,19 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
     return m_store->endBatch(ok) && ok;
 }
 
-bool DataService::updateNoteFrom(const QString &id, const QString &date, const QString &content, bool forAll,
-                                 const QString &loaded)
+bool DataService::gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const
 {
+    Q_UNUSED(forAll);
     // The note got a range "Nur für mich" elsewhere since the window loaded it: the old text would
     // make it public again (S4, round 6) – refused, the window opens again
-    if (changedToPrivate(m_store->get(u"note"_s, id).value(u"content"_s).toString(), loaded))
-        return false;
-    return updateNote(id, date, content, forAll);
+    return !changedToPrivate(m_store->get(entity, id).value(u"content"_s).toString(), loaded);
+}
+
+bool DataService::sourceNowPrivate(const QString &noteId, const QString &loaded) const
+{
+    Q_UNUSED(noteId);
+    Q_UNUSED(loaded);
+    return false;
 }
 
 bool DataService::changedToPrivate(const QString &current, const QString &loaded) const

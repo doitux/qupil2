@@ -247,7 +247,7 @@ Sheet {
             const gone = !fromTasks && !source.id
             const newRange = !fromTasks && !!source.id && Data.changedToPrivate(source.content || "", sourceLoaded)
             const planned = sourcePrivate || gone || newRange || source.visibility === 1 ? Data.markedPrivate(done) : done
-            if (Data.savePlan(membershipId, "", nextDate, planned, forAll))
+            if (Data.savePlan(membershipId, "", nextDate, planned, forAll, ""))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
         } else if (coupled) {
             // Refused when the plan got a range "Nur für mich" elsewhere meanwhile: said so (round 6)
