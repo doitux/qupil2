@@ -362,13 +362,16 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
 // writes them all). tools/dev/check-rules.py fails when a writing function of notes or plans
 // neither calls it nor stands in its list of the ones that need none.
 
-bool DataService::gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const
+bool DataService::gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded,
+                             bool loadedPrivate) const
 {
-    return gateRefusal(entity, id, forAll, loaded).isEmpty();
+    return gateRefusal(entity, id, forAll, loaded, loadedPrivate).isEmpty();
 }
 
-QString DataService::gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded) const
+QString DataService::gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded,
+                                 bool loadedPrivate) const
 {
+    Q_UNUSED(loadedPrivate);
     if (entity != u"note"_s && entity != u"plan"_s)
         return u"gone"_s;
     const QVariantMap row = m_store->get(entity, id);

@@ -46,6 +46,8 @@ Sheet {
     //! The lesson's note and the plan as loaded: a range "Nur für mich" added elsewhere meanwhile
     //! refuses the save (S4, round 6)
     property string noteLoaded
+    //! The note's switch "Nur für mich" when the editor loaded it (the gate, decision 19.12.2026)
+    property bool noteLoadedPrivate: false
     property string planLoaded
     //! The plan's blocks with a range "Nur für mich": not shown as tasks, kept when the plan is
     //! saved (round 6: they were lost)
@@ -79,6 +81,7 @@ Sheet {
         const note = Data.notes(membershipId).find(n => n.date === date)
         noteId = note ? note.id : ""
         noteLoaded = note ? (note.content || "") : ""
+        noteLoadedPrivate = note ? note.visibility === 1 : false
         privateText.text = note ? Data.noteHtml(note.content || "", Theme.noteMark) : ""
         privateOpen = noteId !== ""
         currentTask = -1
@@ -232,13 +235,13 @@ Sheet {
         // Before anything is written, at the gate the saves pass as well (decision 19.12.2026): a
         // plan or note deleted or marked "Nur für mich" elsewhere meanwhile – nothing is saved
         const shared = editor.forAll && editor.groupSize > 1
-        const planRefused = fromPlanId !== "" ? Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded)
-                          : planMode && planId !== "" ? Data.gateRefusal("plan", planId, shared, planLoaded) : ""
+        const planRefused = fromPlanId !== "" ? Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded, false)
+                          : planMode && planId !== "" ? Data.gateRefusal("plan", planId, shared, planLoaded, false) : ""
         if (planRefused !== "") {
             Nav.toast(planRefused === "copy" ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
             return
         }
-        const noteRefused = !planMode && noteId !== "" ? Data.gateRefusal("note", noteId, shared, noteLoaded) : ""
+        const noteRefused = !planMode && noteId !== "" ? Data.gateRefusal("note", noteId, shared, noteLoaded, noteLoadedPrivate) : ""
         if (noteRefused !== "") {
             Nav.toast(noteRefused === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
             return
@@ -275,7 +278,7 @@ Sheet {
             if (content.trim() === "")
                 Data.deleteNote(editor.noteId, all)
             else
-                Data.updateNote(editor.noteId, editor.date, content, all, editor.noteLoaded)
+                Data.updateNote(editor.noteId, editor.date, content, all, editor.noteLoaded, editor.noteLoadedPrivate)
         } else if (content.trim() !== "") {
             Data.addNote(editor.membershipId, editor.date, content, all)
         }

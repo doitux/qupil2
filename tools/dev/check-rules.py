@@ -517,7 +517,7 @@ GATE_NOT_NEEDED = {
 }
 # QML calls of gated functions with the number of arguments they need (the last is the loaded
 # text): a call without it would fail only at run time, silently
-GATED_CALLS = {"updateNote": 5, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
+GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
 NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
 
 

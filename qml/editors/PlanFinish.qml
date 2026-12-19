@@ -232,7 +232,7 @@ Sheet {
 
     //! The message when the gate refused finishing the plan (deleted, private or a private copy)
     function refusedText() {
-        return Data.gateRefusal("plan", plan.id, (plan.shared || 1) > 1, plan.content || "") === "copy"
+        return Data.gateRefusal("plan", plan.id, (plan.shared || 1) > 1, plan.content || "", false) === "copy"
                ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere")
     }
 

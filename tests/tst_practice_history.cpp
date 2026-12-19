@@ -1653,7 +1653,7 @@ private slots:
         for (const QVariant &v : m_data->notes(in.at(1)))
             b = v.toMap().value(u"id"_s).toString();
         QVERIFY(!b.isEmpty() && b != a);
-        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch mit dem Vater"_s, false, stored(u"note"_s, b)));   // only this copy
+        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch mit dem Vater"_s, false, stored(u"note"_s, b), false));   // only this copy
         const bool kept = m_data->keepNotePrivate(in.at(0), a);
         const QString textA = m_store->get(u"note"_s, a).value(u"content"_s).toString();
         const QString textB = m_store->get(u"note"_s, b).value(u"content"_s).toString();
@@ -1775,14 +1775,14 @@ private slots:
         const QString m = screenLesson(u"Lena"_s, &lena);
         const QString loaded = u"Ton ruhiger. Mutter krank."_s;
         const QString note = m_data->addNote(m, u"2026-12-15"_s, loaded, false);
-        QVERIFY(m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false, stored(u"note"_s, note)));   // elsewhere
-        const bool overwritten = m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. Mutter krank. Neu"_s, false, loaded);
+        QVERIFY(m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false, stored(u"note"_s, note), false));   // elsewhere
+        const bool overwritten = m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. Mutter krank. Neu"_s, false, loaded, false);
         const QString now = stored(u"note"_s, note);
         const QString shown = NoteFormat::publicText(now);
-        const bool asLoaded = m_data->updateNote(note, u"2026-12-15"_s, now + u" Gut."_s, false, now);
+        const bool asLoaded = m_data->updateNote(note, u"2026-12-15"_s, now + u" Gut."_s, false, now, false);
         const QString other = m_data->addNote(m, u"2026-12-08"_s, u"Bogen"_s, false);
-        QVERIFY(m_data->updateNote(other, u"2026-12-08"_s, u"Bogen gerade"_s, false, stored(u"note"_s, other)));   // elsewhere, nothing private
-        const bool plainChange = m_data->updateNote(other, u"2026-12-08"_s, u"Bogen ruhig"_s, false, u"Bogen"_s);
+        QVERIFY(m_data->updateNote(other, u"2026-12-08"_s, u"Bogen gerade"_s, false, stored(u"note"_s, other), false));   // elsewhere, nothing private
+        const bool plainChange = m_data->updateNote(other, u"2026-12-08"_s, u"Bogen ruhig"_s, false, u"Bogen"_s, false);
         NoteFormat::setPrivateRanges(false);
         QVERIFY(!overwritten);
         QVERIFY2(!shown.contains(u"Mutter"_s), qPrintable(now));
@@ -1894,7 +1894,7 @@ private slots:
                                   stored(u"plan"_s, plan)).isEmpty());   // elsewhere
         const QString saved = m_data->savePlan(m, plan, u"2026-12-15"_s, loaded + u"\nEtüde"_s, false, loaded);
         const bool finished = m_data->finishPlan(plan, u"Gespräch mit der Mutter"_s, false, loaded);
-        const bool gate = m_data->gateAllows(u"plan"_s, plan, false, loaded);
+        const bool gate = m_data->gateAllows(u"plan"_s, plan, false, loaded, false);
         const QString now = stored(u"plan"_s, plan);
         const QString shown = NoteFormat::publicText(now);
         const QString plain = m_data->savePlan(m, QString(), u"2026-12-22"_s, u"Bogen"_s, false, QString());
@@ -1920,7 +1920,7 @@ private slots:
         QVERIFY(m_data->deleteNote(note, false));
         QVERIFY(m_data->deletePlan(plan, false));
         const int notesBefore = m_data->notes(m).size();
-        const bool noteSaved = m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. Neu"_s, false, u"Ton ruhiger"_s);
+        const bool noteSaved = m_data->updateNote(note, u"2026-12-15"_s, u"Ton ruhiger. Neu"_s, false, u"Ton ruhiger"_s, false);
         const QString planSaved = m_data->savePlan(m, plan, u"2026-12-22"_s, u"Tonleiter, Etüde"_s, false, u"Tonleiter"_s);
         const QString madeNote = m_data->planToNote(plan, u"Tonleiter"_s, QString(), false, u"Tonleiter"_s);
         const bool finished = m_data->finishPlan(plan, u"Etüde"_s, false, u"Tonleiter"_s);
@@ -1950,10 +1950,10 @@ private slots:
             b = v.toMap().value(u"id"_s).toString();
         QVERIFY(!b.isEmpty() && b != a);
         QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch mit den Eltern %%Vater krank%%"_s, false,
-                                   stored(u"note"_s, b)));   // only this copy, elsewhere
-        const bool forAll = m_data->updateNote(a, u"2026-12-16"_s, u"Gespräch mit den Eltern. Neu"_s, true, loaded);
+                                   stored(u"note"_s, b), false));   // only this copy, elsewhere
+        const bool forAll = m_data->updateNote(a, u"2026-12-16"_s, u"Gespräch mit den Eltern. Neu"_s, true, loaded, false);
         const QString textB = stored(u"note"_s, b);
-        const bool onlyA = m_data->updateNote(a, u"2026-12-16"_s, u"Gespräch mit den Eltern. Neu"_s, false, loaded);
+        const bool onlyA = m_data->updateNote(a, u"2026-12-16"_s, u"Gespräch mit den Eltern. Neu"_s, false, loaded, false);
         NoteFormat::setPrivateRanges(false);
         QVERIFY(!forAll);
         QVERIFY2(textB.contains(u"%%Vater krank%%"_s), qPrintable(textB));
@@ -1971,7 +1971,7 @@ private slots:
         const QString loaded = u"Ton ruhiger. Mutter krank."_s;
         const QString source = m_data->addNote(m, u"2026-12-08"_s, loaded, false);
         const bool unchanged = m_data->sourceNowPrivate(source, loaded);
-        QVERIFY(m_data->updateNote(source, u"2026-12-08"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false, loaded));   // elsewhere
+        QVERIFY(m_data->updateNote(source, u"2026-12-08"_s, u"Ton ruhiger. %%Mutter krank.%%"_s, false, loaded, false));   // elsewhere
         const bool range = m_data->sourceNowPrivate(source, loaded);
         const QString whole = m_data->addNote(m, u"2026-12-01"_s, u"Bogen"_s, false);
         QVERIFY(m_data->setNoteVisibility(m, whole, true));
@@ -2070,14 +2070,14 @@ private slots:
         QString b;
         for (const QVariant &v : m_data->notes(in.at(1)))
             b = v.toMap().value(u"id"_s).toString();
-        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch %%Vater krank%%"_s, false, stored(u"note"_s, b)));   // before the window
+        QVERIFY(m_data->updateNote(b, u"2026-12-16"_s, u"Gespräch %%Vater krank%%"_s, false, stored(u"note"_s, b), false));   // before the window
         const QString loaded = stored(u"note"_s, a);   // the window opens now
-        const QString copy = m_data->gateRefusal(u"note"_s, a, true, loaded);
-        const QString alone = m_data->gateRefusal(u"note"_s, a, false, loaded);
-        QVERIFY(m_data->updateNote(a, u"2026-12-16"_s, u"%%Gespräch%%"_s, false, loaded));   // elsewhere
-        const QString own = m_data->gateRefusal(u"note"_s, a, false, loaded);
+        const QString copy = m_data->gateRefusal(u"note"_s, a, true, loaded, false);
+        const QString alone = m_data->gateRefusal(u"note"_s, a, false, loaded, false);
+        QVERIFY(m_data->updateNote(a, u"2026-12-16"_s, u"%%Gespräch%%"_s, false, loaded, false));   // elsewhere
+        const QString own = m_data->gateRefusal(u"note"_s, a, false, loaded, false);
         QVERIFY(m_data->deleteNote(a, false));
-        const QString gone = m_data->gateRefusal(u"note"_s, a, false, loaded);
+        const QString gone = m_data->gateRefusal(u"note"_s, a, false, loaded, false);
         NoteFormat::setPrivateRanges(false);
         QCOMPARE(copy, u"copy"_s);
         QCOMPARE(alone, QString());

@@ -102,10 +102,11 @@ public:
     // ------------------------------------------------------------ notes and pieces
     Q_INVOKABLE QVariantList notes(const QString &membershipId) const;
     Q_INVOKABLE QString addNote(const QString &membershipId, const QString &date, const QString &content, bool forAll);
-    //! Changes a note from a window that loaded \a loaded (its stored text then); goes through the
+    //! Changes a note from a window that loaded \a loaded (its stored text then; \a loadedPrivate: the
+    //! switch "Nur für mich" was on then); goes through the
     //! gate (gateAllows): refused when the note is gone or got text "Nur für mich" meanwhile
     Q_INVOKABLE bool updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
-                                const QString &loaded);
+                                const QString &loaded, bool loadedPrivate);
     /*!
         A whole note "Nur für mich" (D-35; test mode, schema 9: the field exists only there).
         Only a note of the lesson's student, and not in group lessons yet (phase 7).
@@ -120,11 +121,13 @@ public:
         copies) is gone, or one of them got text "Nur für mich" since the window loaded
         \a loaded (S1, S4). Real data know no ranges: there only the first part counts.
     */
-    Q_INVOKABLE bool gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
+    Q_INVOKABLE bool gateAllows(const QString &entity, const QString &id, bool forAll, const QString &loaded,
+                                bool loadedPrivate) const;
     //! Why the gate refuses: "" (it does not), "gone" (the row is deleted), "private" (the row got
     //! text "Nur für mich" since \a loaded), "copy" (another copy has such text the window does not
     //! show – its text would be lost, S1); for the window's message
-    Q_INVOKABLE QString gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded) const;
+    Q_INVOKABLE QString gateRefusal(const QString &entity, const QString &id, bool forAll, const QString &loaded,
+                                    bool loadedPrivate) const;
     //! A text taken from note \a noteId (a copy, a plan from it) is kept private: the note is
     //! private now, got a range since \a loaded, or is gone (test mode only; real data: false)
     Q_INVOKABLE bool sourceNowPrivate(const QString &noteId, const QString &loaded) const;

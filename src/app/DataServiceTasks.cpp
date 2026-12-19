@@ -557,7 +557,7 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
 
 bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded)
 {
-    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
@@ -583,7 +583,7 @@ bool DataService::appendToNote(const QString &membershipId, const QString &date,
         if (n.value(u"date"_s).toString() == date)
             return updateNote(n.value(u"id"_s).toString(), date,
                               n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll,
-                              n.value(u"content"_s).toString());
+                              n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1);
     }
     return !addNote(membershipId, date, text.trimmed(), forAll).isEmpty();
 }
@@ -594,7 +594,7 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     // Deleted, or a range "Nur für mich" since the sheet loaded it: the old text must not become
     // tasks – the gate (S1/S4, review rounds 5, 6); real data: only a deleted plan
-    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
     const QString membership = plan.value(u"membership_id"_s).toString();
     const QString date = plan.value(u"date"_s).toString();

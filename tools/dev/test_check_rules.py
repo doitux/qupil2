@@ -492,10 +492,10 @@ def _(root):
 
 @case("gated writes and the listed exceptions pass", "")
 def _(root):
-    return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, text, all, loaded) }\n')
+    return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, text, all, loaded, wasPrivate) }\n')
 
 
-@case("a QML call without the loaded text fails", "Data.updateNote with 4 arguments, needs 5")
+@case("a QML call without the loaded text fails", "Data.updateNote with 4 arguments, needs 6")
 def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, f(a, "x, y"), all) }\n')
 

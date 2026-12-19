@@ -1108,9 +1108,9 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
 }
 
 bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
-                             const QString &loaded)
+                             const QString &loaded, bool loadedPrivate)
 {
-    if (!gateAllows(u"note"_s, id, forAll, loaded))
+    if (!gateAllows(u"note"_s, id, forAll, loaded, loadedPrivate))
         return false;
     m_store->beginBatch();
     bool ok = true;
@@ -1287,7 +1287,7 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
 {
     const QString text = NoteFormat::normalized(content);
     if (!id.isEmpty()) {
-        if (!gateAllows(u"plan"_s, id, forAll, loaded))
+        if (!gateAllows(u"plan"_s, id, forAll, loaded, false))
             return {};
         m_store->beginBatch();
         bool ok = true;
@@ -1377,7 +1377,7 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
         return {};
     // Deleted or made private elsewhere since the sheet loaded it: the old blocks must not become
     // a (public) note – the gate (S1/S4, rounds 6)
-    if (!gateAllows(u"plan"_s, planId, forAll, loaded))
+    if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     m_store->beginBatch();

@@ -3604,7 +3604,7 @@ void UiTest::addCases()
                        if (QObject *o = sheetNamed(u"note"_s))
                            QMetaObject::invokeMethod(o, "edit", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
                        m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-126).toString(Qt::ISODate),
-                                          m_data->markedPrivate(u"UI-Bereich-alt"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                                          m_data->markedPrivate(u"UI-Bereich-alt"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString(), false);
                    })
                 << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" neu"_s)
                 << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
@@ -3623,7 +3623,7 @@ void UiTest::addCases()
                            o->setProperty("checks", QVariantList { true });
                        }
                        m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-133).toString(Qt::ISODate),
-                                          m_data->markedPrivate(u"UI-Stelle-neu"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                                          m_data->markedPrivate(u"UI-Stelle-neu"_s), false, m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString(), false);
                    })
                 << see(u"^Planen$"_s) << tap(u"^Planen$"_s) << gone(u"^Planen$"_s)
                 << check(u"the plan from a note with a new range is not public"_s, [this, flowMembership] {
@@ -3683,7 +3683,7 @@ void UiTest::addCases()
                            QMetaObject::invokeMethod(o, "copy", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *privateNote));
                        m_data->updateNote(*privateNote, Qupil::Clock::today().addDays(-161).toString(Qt::ISODate),
                                           m_data->markedPrivate(u"UI-Kopie-Quelle"_s), false,
-                                          m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString());
+                                          m_data->get(u"note"_s, *privateNote).value(u"content"_s).toString(), false);
                    })
                 << see(u"^Notiz speichern$"_s) << tap(u"edit:^Notiz$"_s) << type(u" Kopie"_s)
                 << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
