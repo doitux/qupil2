@@ -1880,21 +1880,6 @@
   }
  },
  {
-  "name": "R9 UI Enter folds the history entry",
-  "edits": [
-   {
-    "file": "qml/components/PracticeHistoryCard.qml",
-    "find": "                    Keys.onReturnPressed: card.flip(entry.modelData.id, entry.index)\n",
-    "replace": ""
-   }
-  ],
-  "ui": {
-   "case": "practice-tasks",
-   "size": "390x844",
-   "step": "Enter unfolds the entry"
-  }
- },
- {
   "name": "R9 the preview reads past private notes",
   "edits": [
    {

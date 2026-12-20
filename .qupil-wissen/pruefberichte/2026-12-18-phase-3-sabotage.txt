@@ -1,4 +1,4 @@
-Sabotage check 2026-12-19 15:50, commit a242829d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+Sabotage check 2026-12-20 01:13, commit cbd7bf8f, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -122,4 +122,7 @@ caught       R8 an old closing not chosen says nothing  (choosingKeepsAnOpenPaus
 caught       R8 UI the note window passes the loaded switch  (UI practice-private-note) – caught at step 138: the switched note keeps its text
 caught       R8 UI finishing a plan passes what the sheet loaded  (UI practice-private-note) – caught at step 166: no public note from a plan marked private meanwhile
 caught       R8 UI the old task editor passes what it loaded  (UI practice-private-note) – caught at step 89: no task from a plan marked private meanwhile
-123 of 123 caught; build restored: ok
+caught       R9 UI the history head takes the keyboard focus  (UI practice-tasks) – caught at step 164: the history head takes the keyboard focus
+NOT CAUGHT   R9 UI Enter folds the history entry  (UI practice-tasks) – NOT CAUGHT
+caught       R9 the preview reads past private notes  (lessonPreviewLooksPastTwentyPrivateNotes) – caught: Compared values are not the same Actual   (preview.value(u"lastNote"_s).toString()): "" Expected (u"Tonleiter"_s)                         : "Tonleiter"
+125 of 126 caught; build restored: ok
