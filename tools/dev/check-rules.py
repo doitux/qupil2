@@ -627,7 +627,7 @@ def check_gate():
             for callee in GATED_CALLS:
                 if callee == name:
                     continue
-                m = re.search(r"(?:(?<![\w.>:])|(?<=this->))" + callee + r"\s*\(", blank[start:end])
+                m = re.search(r"(?:(?<![\w.>:])|(?<=this->)|(?<=DataService::))" + callee + r"\s*\(", blank[start:end])
                 if m and (through is None or m.start() + start < through[1]):
                     through = (callee, m.start() + start)
             if not write and not through:

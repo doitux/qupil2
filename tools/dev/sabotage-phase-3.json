@@ -1893,5 +1893,50 @@
    "test": "lessonPreviewLooksPastTwentyPrivateNotes",
    "expect": "(preview.value(u\"lastNote\"_s).toString())"
   }
+ },
+ {
+  "name": "R10 UI a conflict version takes the keyboard focus",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                readonly property bool chosen: practiceConflictSheet.chosen === modelData.id\n                Layout.fillWidth: true\n                focusPolicy: Qt.StrongFocus",
+    "replace": "                readonly property bool chosen: practiceConflictSheet.chosen === modelData.id\n                Layout.fillWidth: true\n                focusPolicy: Qt.NoFocus"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "a version takes the keyboard focus"
+  }
+ },
+ {
+  "name": "R10 UI Space chooses a conflict version",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                onClicked: practiceConflictSheet.chosen = modelData.id\n                Keys.onReturnPressed: practiceConflictSheet.chosen = modelData.id",
+    "replace": "                Keys.onReturnPressed: practiceConflictSheet.chosen = modelData.id"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the chosen version can be used"
+  }
+ },
+ {
+  "name": "R10 UI the empty page says so with tasks off",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                         && (!practiceShown || ((detail.practiceTasks || []).length === 0 && (detail.practiceHistory || []).length === 0))",
+    "replace": "                         && ((detail.practiceTasks || []).length === 0 && (detail.practiceHistory || []).length === 0)"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "the page without notes says so"
+  }
  }
 ]

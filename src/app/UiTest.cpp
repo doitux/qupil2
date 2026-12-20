@@ -3328,6 +3328,7 @@ void UiTest::addCases()
                        return find(u"^Diese Fassung verwenden$"_s, &take) && take.item && !take.item->isEnabled();
                    })
                 << key(Qt::Key_Space, u"Space chooses the version"_s)
+                << snap(u"practice-conflict-keyboard"_s)
                 << check(u"the chosen version can be used"_s, [this] {
                        Node take;
                        return find(u"^Diese Fassung verwenden$"_s, &take) && take.item && take.item->isEnabled();
@@ -3363,6 +3364,11 @@ void UiTest::addCases()
         n.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
                 << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
                 << act(u"Lena's lesson"_s, [sampleMembership, flowMembership] { sampleMembership(u"Lena Muster"_s, flowMembership.get()); })
+                << act(u"a task on the card (stays when the card is switched off)"_s, [this, flowMembership] {
+                       const QString student = m_app->store()->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       if (m_data->practiceTasks(*flowMembership).isEmpty())
+                           m_data->savePracticeTask(student, *flowMembership, {}, u"UI-Leerhinweis"_s, {});
+                   })
                 << openStudent(u"Lena Muster"_s)
                 // "Aufgaben verwenden" off in the lesson's editor (Bild 8): the plain note window (3A)
                 << tap(u"^Unterricht wählen$"_s, u"open the lesson menu"_s) << tap(u"menuitem:^Unterricht bearbeiten$"_s)
@@ -3390,8 +3396,17 @@ void UiTest::addCases()
                 << check(u"the page without notes says so"_s, [this, flowMembership] {
                        if (!m_data->notes(*flowMembership).isEmpty() || m_data->practiceTasks(*flowMembership).isEmpty())
                            return false;   // the case must have tasks and no notes here
-                       Node hint;
-                       return find(u"^Noch keine Notizen"_s, &hint) && hint.item && hint.item->isVisible();
+                       // The hint is plain text (no accessible role): looked for among the items
+                       QList<QQuickItem *> todo { m_window->contentItem() };
+                       while (!todo.isEmpty()) {
+                           QQuickItem *it = todo.takeLast();
+                           if (!it->isVisible())
+                               continue;
+                           if (it->property("text").toString() == u"Noch keine Notizen."_s && it->width() > 0)
+                               return true;
+                           todo << it->childItems();
+                       }
+                       return false;
                    })
                 << tap(u"^Notiz$"_s, u"open the note window"_s) << see(u"^Nur für mich$"_s)
                 << gone(u"^(Stunde abschließen|Abschließen)$"_s)

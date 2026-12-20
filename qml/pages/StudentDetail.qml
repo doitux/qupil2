@@ -1239,39 +1239,51 @@ Item {
         }
         Repeater {
             model: practiceConflictSheet.versions
-            Card {
+            // A choice by keyboard as well (review round 9): Tab reaches it, Space and Enter choose
+            AbstractButton {
                 id: versionCard
                 required property var modelData
                 required property int index
+                readonly property bool chosen: practiceConflictSheet.chosen === modelData.id
                 Layout.fillWidth: true
-                border.width: practiceConflictSheet.chosen === modelData.id ? 2 : 1
-                border.color: practiceConflictSheet.chosen === modelData.id ? Theme.accent : Theme.border
-                spacing: 6
+                focusPolicy: Qt.StrongFocus
+                padding: 18
                 Accessible.role: Accessible.RadioButton
-                Accessible.checked: practiceConflictSheet.chosen === modelData.id
+                Accessible.checked: chosen
                 Accessible.name: qsTrId("practice.conflict.version").arg(index + 1).arg(Data.formatDate(modelData.date || "", true))
                 Accessible.onPressAction: practiceConflictSheet.chosen = modelData.id
-                Text {
-                    text: qsTrId("practice.conflict.version").arg(versionCard.index + 1).arg(Data.formatDate(versionCard.modelData.date || "", true))
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 15
-                    font.weight: Font.Bold
+                onClicked: practiceConflictSheet.chosen = modelData.id
+                Keys.onReturnPressed: practiceConflictSheet.chosen = modelData.id
+                Keys.onEnterPressed: practiceConflictSheet.chosen = modelData.id
+                background: Rectangle {
+                    radius: Theme.radiusLarge
+                    color: Theme.surface
+                    border.width: versionCard.chosen || versionCard.visualFocus ? 2 : 1
+                    border.color: versionCard.chosen ? Theme.accent : versionCard.visualFocus ? Theme.accentText : Theme.border
                 }
-                Repeater {
-                    model: versionCard.modelData.lines
+                contentItem: ColumnLayout {
+                    spacing: 6
                     Text {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        text: modelData.title + (modelData.changes.length > 0
-                              ? ": " + modelData.changes.map(c => c.kind + " " + c.text).join(", ") : "")
-                        color: Theme.textSecondary
+                        text: qsTrId("practice.conflict.version").arg(versionCard.index + 1).arg(Data.formatDate(versionCard.modelData.date || "", true))
+                        color: Theme.text
                         font.family: Theme.fontFamily
-                        font.pixelSize: 14
+                        font.pixelSize: 15
+                        font.weight: Font.Bold
+                    }
+                    Repeater {
+                        model: versionCard.modelData.lines
+                        Text {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: modelData.title + (modelData.changes.length > 0
+                                  ? ": " + modelData.changes.map(c => c.kind + " " + c.text).join(", ") : "")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 14
+                        }
                     }
                 }
-                TapHandler { onTapped: practiceConflictSheet.chosen = versionCard.modelData.id }
             }
         }
     }
@@ -1350,8 +1362,10 @@ Item {
                 }
             }
             EmptyHint {
+                // What is shown counts: tasks and history are hidden when "Aufgaben verwenden" is off (review round 9)
+                readonly property bool practiceShown: detail.practiceOn && !!(detail.practiceInfo || {}).managed
                 visible: detail.notes.length === 0 && detail.plans.length === 0 && detail.taskLessons.length === 0
-                         && (detail.practiceTasks || []).length === 0 && (detail.practiceHistory || []).length === 0
+                         && (!practiceShown || ((detail.practiceTasks || []).length === 0 && (detail.practiceHistory || []).length === 0))
                 text: detail.memberships.length === 0 ? qsTrId("student.no_lesson") : qsTrId("notes.empty")
             }
             Repeater {
