@@ -2079,8 +2079,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "            if (givenPoints.contains(point.value(u\"id\"_s).toString()))\n                point.insert(u\"private\"_s, false);\n",
-    "replace": ""
+    "find": "            if (pv.toMap().value(u\"private\"_s).toBool() && !givenPoints.contains(pv.toMap().value(u\"id\"_s).toString()))\n",
+    "replace": "            if (pv.toMap().value(u\"private\"_s).toBool())\n"
    }
   ],
   "unit": {
@@ -2094,8 +2094,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "        e.insert(u\"private\"_s, false);\n        e.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
-    "replace": "        e.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
+    "find": "        base.insert(u\"private\"_s, false);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
+    "replace": "        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
    }
   ],
   "unit": {
@@ -2139,14 +2139,104 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "    for (const QVariant &v : previousInternal)\n        if (findById(internal, v.toMap().value(u\"id\"_s).toString()).isEmpty())\n            internal << v;\n",
-    "replace": ""
+    "find": "        internal << (asGiven.isEmpty() ? was : asGivenEntry(was, asGiven));\n",
+    "replace": "        if (!asGiven.isEmpty() || !findById(now, tid).isEmpty())\n            internal << (asGiven.isEmpty() ? was : asGivenEntry(was, asGiven));\n"
    }
   ],
   "unit": {
    "binary": "tst_practice_history",
    "test": "correctionKeepsAPrivateTaskDeletedSince",
    "expect": "'!kept.isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "R12 a correction keeps the order of the lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    for (const QVariant &v : previousInternal) {\n        const QVariantMap was = v.toMap();\n",
+    "replace": "    for (const QVariant &v : now) {\n        const QVariantMap was = v.toMap();\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionKeepsHistoricalOrderAfterReordering",
+   "expect": "Compared lists differ at index 0."
+  }
+ },
+ {
+  "name": "R12 a task added by a correction brings no thought made since",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        base.insert(u\"points\"_s, QVariantList());   // only what is given (no thought made since)\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionOfForgottenTaskKeepsLaterPrivatePointOut",
+   "expect": "Compared lists have different sizes."
+  }
+ },
+ {
+  "name": "R12 the internal state holds the points a correction gives",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            givenPoints.insert(point.value(u\"id\"_s).toString());\n            points << point;\n",
+    "replace": "            givenPoints.insert(point.value(u\"id\"_s).toString());\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionInternalStateHoldsWhatItGives",
+   "expect": "'!p.isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "R12 closing the data tells the windows first",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (isOpen())\n        emit aboutToClose();\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "persistenceAcrossLeaveAndRestart",
+   "expect": "'closingWhileSampleOpen' returned FALSE"
+  }
+ },
+ {
+  "name": "R12 UI leaving test mode closes the editing windows",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "            for (const name in sheets)\n                if (name !== \"pairing\")   // the pairing sheet shows the take-over itself\n                    sheets[name].close()\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-leave",
+   "size": "390x844",
+   "step": "no more \"^(Stunde abschließen"
+  }
+ },
+ {
+  "name": "R12 UI a window of the sample data leaves the real draft alone",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "    onClosed: if (!quitting && !fromTestMode) Nav.clearNoteDraft()",
+    "replace": "    onClosed: if (!quitting) Nav.clearNoteDraft()"
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-leave",
+   "size": "390x844",
+   "step": "the real draft is as it was"
   }
  }
 ]

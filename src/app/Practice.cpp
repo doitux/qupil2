@@ -1004,43 +1004,51 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     const QVariantMap publicState { { u"tasks"_s, numbered(given, true) } };
     if (toJson(publicState) == toJson(previousState))
         return {};   // nothing changed
-    // The internal state as the lesson left it, too: a task decided since (finished, paused)
-    // waits for the next closing and does not lock "Doch nicht geschafft" (I-24, review round 10).
-    // What the correction gives is public, in the state as given: a task or point private then and
-    // public since is no private line or point of it (pre-check before round 11). A task created
-    // since and not added does not belong to the lesson
+    // The internal state starts from the one the lesson left, in its order, and takes only what
+    // the correction gives (review rounds 10 and 11): a task decided since (finished, paused)
+    // waits for the next closing (I-24); a task or point of the lesson gone since keeps its words
+    // there. What the correction gives is public, in the state as given, with its points as given;
+    // a private point of then that it does not give stays. A task the correction adds brings its
+    // given points only, no private thought made since. Nothing created since comes in otherwise
     const QVariantList previousInternal = fromJson(previous.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList();
-    QVariantList internal;
-    for (const QVariant &v : internalState(card, studentId)) {
-        const QVariantMap entry = v.toMap();
-        const QString tid = entry.value(u"id"_s).toString();
-        const QVariantMap was = findById(previousInternal, tid);
-        const QVariantMap asGiven = findById(given, tid);
-        if (asGiven.isEmpty()) {
-            if (!was.isEmpty())
-                internal << was;
-            continue;
-        }
-        QVariantMap e = was.isEmpty() ? entry : was;
-        e.insert(u"private"_s, false);
-        e.insert(u"state"_s, asGiven.value(u"state"_s));
-        QSet<QString> givenPoints;
-        for (const QVariant &pv : asGiven.value(u"points"_s).toList())
-            givenPoints.insert(pv.toMap().value(u"id"_s).toString());
+    const QVariantList now = internalState(card, studentId);
+    const auto asGivenEntry = [](QVariantMap base, const QVariantMap &asGiven) {
+        base.insert(u"private"_s, false);
+        base.insert(u"state"_s, asGiven.value(u"state"_s));
         QVariantList points;
-        for (const QVariant &pv : e.value(u"points"_s).toList()) {
+        QSet<QString> givenPoints;
+        for (const QVariant &pv : asGiven.value(u"points"_s).toList()) {
             QVariantMap point = pv.toMap();
-            if (givenPoints.contains(point.value(u"id"_s).toString()))
-                point.insert(u"private"_s, false);
+            point.insert(u"private"_s, false);
+            givenPoints.insert(point.value(u"id"_s).toString());
             points << point;
         }
-        e.insert(u"points"_s, points);
-        internal << e;
+        for (const QVariant &pv : base.value(u"points"_s).toList())
+            if (pv.toMap().value(u"private"_s).toBool() && !givenPoints.contains(pv.toMap().value(u"id"_s).toString()))
+                points << pv;
+        base.insert(u"points"_s, points);
+        return base;
+    };
+    QVariantList internal;
+    QSet<QString> inInternal;
+    for (const QVariant &v : previousInternal) {
+        const QVariantMap was = v.toMap();
+        const QString tid = was.value(u"id"_s).toString();
+        const QVariantMap asGiven = findById(given, tid);
+        internal << (asGiven.isEmpty() ? was : asGivenEntry(was, asGiven));
+        inInternal.insert(tid);
     }
-    // A task of the lesson that is gone since keeps its words there (a private one its line)
-    for (const QVariant &v : previousInternal)
-        if (findById(internal, v.toMap().value(u"id"_s).toString()).isEmpty())
-            internal << v;
+    for (const QVariant &v : given) {
+        const QVariantMap asGiven = v.toMap();
+        const QString tid = asGiven.value(u"id"_s).toString();
+        if (inInternal.contains(tid))
+            continue;
+        QVariantMap base = findById(now, tid);
+        if (base.isEmpty())
+            base = asGiven;
+        base.insert(u"points"_s, QVariantList());   // only what is given (no thought made since)
+        internal << asGivenEntry(base, asGiven);
+    }
     Store *store = m_data->m_store;
     store->beginBatch();
     bool ok = !store->create(u"lesson_close"_s,

@@ -1,6 +1,6 @@
 # Prüfbericht: Phase 3 – Lehrer-Oberfläche, Einzelunterricht (Testmodus)
 
-Stand: 20.12.2026 (nach Review-Runde 10; Runden 1–10 in §8, §10, §12, §14, §16, §18, §20, §22, §24, §26, Läufe zuletzt in §27), Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
+Stand: 20.12.2026 (nach Review-Runde 11; Runden 1–11 in §8, §10, §12, §14, §16, §18, §20, §22, §24, §26, §28, Läufe zuletzt in §29), Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
 `Schema::Version` bleibt 8, echte Daten werden nicht berührt. Gebaut nach den abgenommenen Bildern
 (Bild 1–9, Tastatur B, Bild 5 neu, Varianten A „erledigte Punkte“ und B „Füllstand-Balken“); die Entscheidungen
 stehen in `.qupil-wissen/projekt-entscheidungen.md` (17./18.12.2026).
@@ -92,7 +92,7 @@ Test), Übeheft der Schüler-App (enthält keine Notizen), Sync zu anderen Gerä
 **Bitte den ganzen neuen Code prüfen, in der Tiefe** (Leitlinien §4.7, Nutzerauftrag 18.12.2026): den
 vollständigen Diff `main...feature/phase-3-lehreroberflaeche` (Stand Runde 10: 70 Dateien, rund +13600/−750
 Zeilen, ohne die erzeugten Übersetzungsdateien in `i18n/`), C++ wie QML wie Tests. Der aktuelle Prüfauftrag steht
-in `.qupil-wissen/pruefauftraege/phase-3-runde-11.md`. Die Fragen unten sind nur zusätzliche
+in `.qupil-wissen/pruefauftraege/phase-3-runde-12.md`. Die Fragen unten sind nur zusätzliche
 Hinweise, wo ich selbst etwas vermute; sie begrenzen den Umfang nicht. Bitte am Ende angeben, was gelesen
 wurde und was nicht.
 
@@ -690,6 +690,20 @@ Die Vorprüfung vor Runde 11 (Abschnitt „Vorprüfung durch einen frischen Agen
 - CI (Qt 6.8.3) auf `a7b6f83d`, Push- und PR-Lauf je: Desktop (Linux, Windows, macOS, Sanitizer, Project rules),
   Mobile (TestFlight-Textlänge, iOS, Android) und Übersetzungen grün.
 
+## 28. Prüfrunde 11 (ChatGPT und DeepSeek auf `a7b6f83d`) und Reparatur
+
+ChatGPT: 2 Blocker; DeepSeek: kein Blocker, 2 „Später“. Rot `564a8f58`, grün siehe §29.
+
+Auf Wunsch des Nutzers (20.12.2026) an einer zentralen Stelle statt in einzelnen Speicherwegen: der Moduswechsel an der
+Datenbank selbst, die Korrektur an ihrem Ausgangspunkt.
+
+| Befund (Quelle) | Was daraus wurde | Nachweis |
+|---|---|---|
+| Ein offenes Fenster des Testmodus konnte nach dem Verlassen (auf dem Handy im Hintergrund) in die echten Daten speichern; auch der Entwurf (ChatGPT B1) | Eine Stelle: Bevor die geöffneten Daten schließen, egal warum, sagt `Database` es an (`aboutToClose`), die App schließt alle Bearbeitungsfenster ohne zu speichern und zeigt wieder die Liste. Ein Notizfenster aus dem Testmodus fasst den echten Entwurf nie an | `persistenceAcrossLeaveAndRestart`, UI `practice-testmode-leave` |
+| Korrektur: Reihenfolge von heute; ein später angelegter privater Gedanke einer nachgetragenen Aufgabe stand in der alten Stunde (ChatGPT B2) | Der interne Stand der Korrektur startet vom Stand der Stunde, in ihrer Reihenfolge, und nimmt nur, was die Korrektur gibt | `correctionKeepsHistoricalOrderAfterReordering`, `correctionOfForgottenTaskKeepsLaterPrivatePointOut` |
+| (Später, DeepSeek 1) Ein nach der Stunde angelegter, per Korrektur gegebener Punkt fehlte im internen Stand; ein damals privater, abgehakter Punkt stand dort abgehakt | Dieselbe Änderung: die gegebenen Punkte stehen so im internen Stand, wie sie gegeben sind | `correctionInternalStateHoldsWhatItGives` |
+| (Später, DeepSeek 2) Abgleich `A-4.7-Runden` zählte nur bis Runde 9 | Aktualisiert | dieser Bericht |
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -699,10 +713,10 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
-| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27); CI-Ergebnis in §27 und im Prüfauftrag Runde 11 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
+| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29); CI-Ergebnis in §29 und im Prüfauftrag Runde 12 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
 | `A-UI` | Oberflächentest je neuer Funktion | Jede neue Bedienung hat einen Schritt (§12, §14: „Stunde nachtragen“, Tag vor dem Beginn, Konflikt auf der beendeten Karte, Kopie und Planung privater Notizen; §22: Verlauf per Tastatur; §24: Konfliktfassung per Tastatur, Leerhinweis; §26: Stundenfenster, erledigte Punkte und Rückmeldebalken per Tastatur) | UI `practice-lesson-flow`, `practice-private-note`, `practice-tasks`, `dialogs-lesson-window` |
 | `A-S1` | Kein Datensatz verloren | Zuordnung mit neuen Aufgaben bleibt beim Entfernen; Löschen gesperrt, solange das Archiv das neue Modell nicht aufnimmt (OP-24); Abschlüsse nur für Schüler, die die Stunde hatten; fremde Aufgaben werden weder verschoben noch gelöscht; anderswo Gelöschtes bleibt gelöscht, ohne das Übrige zu verlieren; Kopien behalten ihren Text; ein altes Fenster über anderswo Gelöschtem meldet es statt still „gespeichert“; private Planblöcke und Bereiche anderer Kopien gehen nicht verloren (Türsteher); das Pausenende der gewählten Fassung bleibt, auch eine offene Pause, und ein alter Abschluss ohne Angabe sagt nichts darüber, gewählt oder nicht; ein altes Fenster überschreibt keinen Text einer anderswo ganz privat geschalteten Notiz und keine private Gruppenkopie | `choosingAnOldClosingWithoutEndKeepsTheEnd`, `choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd`, `gateKnowsANoteSwitchedPrivate`, `gateKnowsACopyWithTheSwitch`, `gateRefusesARowDeletedMeanwhile`, `gateLooksAtEveryCopy`, `gateRefusesAnOldTextOnEveryPlanPath`, `choosingAnOpenPauseClearsTheOtherEnd`, `removingANewStudentKeepsTheirTasks`, `studentWithNewTasksIsNotDeleted`, `privateNotesAreKeptInTheArchive`, `closingCountsOnlyWhoHadTheLesson`, `movingTakesOnlyTheStudentsOwnTask`, `deletedElsewhereIsSkipped`, `keepingPrivateKeepsEachCopysText`, `choosingAPausedVersionKeepsItsEnd`, UI `practice-private-note` |
 | `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung in Phase 3, Schema-Version bleibt 8 (von der Regelprüfung erzwungen) | `src/core/Schema.h` |
@@ -712,6 +726,6 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §7 und der Prüfauftrag nach Vorlage bitten um den vollständigen Diff | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“ mit Stand und Nachweis; OP-39 auf deine Entscheidung erledigt; OP-53, OP-54, OP-56, OP-58, OP-59, OP-60, OP-61 verschoben; OP-38, OP-62 und OP-63 bei Phase 6, OP-57 bei Phase 4 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage dieses Berichts hat einen Test, einen Eintrag in der Liste oder eine Regel; die Regelprüfung schlägt jeden Verweis nach. Was sie nicht kann (ob ein Test den ganzen Punkt deckt), steht hier und bleibt beim Reviewer | `tools/dev/test_check_rules.py` |
-| `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 (erster Stand), §10, §12, §14, §16, §18, §20, §22, §24 und §26 (Reparaturen), dazu die Vorprüfungen | `linkedLessonEndedKeepsTheOtherOpen`, `deletedElsewhereIsSkipped`, `closingCountsOnlyWhoHadTheLesson`, `keepingPrivateKeepsEachCopysText` |
+| `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 (erster Stand), §10, §12, §14, §16, §18, §20, §22, §24, §26 und §28 (Reparaturen), dazu die Vorprüfungen | `linkedLessonEndedKeepsTheOtherOpen`, `deletedElsewhereIsSkipped`, `closingCountsOnlyWhoHadTheLesson`, `keepingPrivateKeepsEachCopysText` |
 | `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Vor/während/nach Konflikt, Fenster, Beginn und Ende; Löschen anderswo bei offenem Fenster; jeder andere Weg zur selben Funktion (§12, §14), festgehalten in der Tabelle der Schreibwege; Korrektur (§26): vor und nach dem nächsten Abschluss, Folgekorrektur, ergänzte erledigte Aufgabe, inzwischen öffentlicher Punkt und Aufgabe, seither abgehakter Punkt, seither gelöschte private Aufgabe | `endedLessonRefusesTheLastWays`, `deletedElsewhereIsSkipped`, `secondCorrectionKeepsTheLessonState`, `correctionAddingATaskFinishedSinceKeepsItReopenable`, `correctionKeepsPointStatesOfTheLesson`, `docs/tasks-model.md` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runden 1 bis 9 fanden Blocker (Runden 7 und 8 nach Regel Y je einen, Runde 9 drei, davon zwei neue Funktionen, die nach dem Merge kommen; DeepSeek keinen); vor jedem Auftrag prüft ein frischer Agent. Keine neue Funktion bis zum Merge (OP-53, OP-54); Ausstiegsregel Y ab Runde 7 (§18); gemergt wird erst nach einer Runde ohne Blocker | `.qupil-wissen/projekt-entscheidungen.md` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runden 1 bis 11 fanden Blocker (Runden 7 und 8 nach Regel Y je einen, Runde 9 drei, davon zwei neue Funktionen, die nach dem Merge kommen; Runde 10 ChatGPT drei, ein dritter Reviewer einen; Runde 11 ChatGPT zwei; DeepSeek seit Runde 7 keinen; die Vorprüfungen vor Runde 11 fanden zwei, alle behoben); vor jedem Auftrag prüft ein frischer Agent. Keine neue Funktion bis zum Merge (OP-53, OP-54); Ausstiegsregel Y ab Runde 7 (§18); gemergt wird erst nach einer Runde ohne Blocker | `.qupil-wissen/projekt-entscheidungen.md` |

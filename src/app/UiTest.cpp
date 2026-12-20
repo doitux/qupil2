@@ -3453,7 +3453,9 @@ void UiTest::addCases()
                            if (m_app->testMode())
                                m_app->setTestMode(false);
                            *realNotes = m_app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s).size();
+                           // A draft of the real data (invented, of no student): it must stay
                            *realDraft = m_app->keptDraft(u"note"_s);
+                           m_app->keepDraft(u"note"_s, u"{\"membershipId\":\"ui-keiner\",\"content\":\"UI-Entwurf echt\"}"_s);
                        })
                     << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
                     << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
@@ -3484,8 +3486,9 @@ void UiTest::addCases()
                                    return false;
                            return int(notes.size()) == *realNotes;
                        })
-                    << check(u"the real draft is as it was"_s, [this, realDraft] { return m_app->keptDraft(u"note"_s) == *realDraft; })
-                    << snap(u"practice-testmode-leave"_s);
+                    << check(u"the real draft is as it was"_s, [this] { return m_app->keptDraft(u"note"_s).contains(u"UI-Entwurf echt"_s); })
+                    << snap(u"practice-testmode-leave"_s)
+                    << act(u"the draft from before back"_s, [this, realDraft] { m_app->keepDraft(u"note"_s, *realDraft); });
 
         // "Nur für mich" for a whole note (D-35, test mode): never in a message
         Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);

@@ -311,8 +311,12 @@ Sheet {
         copiedText = qsTrId("note.draft_restored").arg(d.savedOn ? Data.formatDate(d.savedOn) : "").arg(d.savedAt || "")
         copiedFrom = date
     }
+    // Opened with the sample data: its draft is never kept and never touches the real one, also
+    // when test mode ended meanwhile (review round 11)
+    property bool fromTestMode: false
+    onAboutToShow: fromTestMode = App.testMode
     function keepDraft() {
-        if (!opened || leaving || noteText.length === 0 || App.testMode)
+        if (!opened || leaving || noteText.length === 0 || App.testMode || fromTestMode)
             return
         const now = new Date()
         Nav.saveNoteDraft({
@@ -335,7 +339,7 @@ Sheet {
         }
     }
     // Saved, cancelled or closed: no draft any more
-    onClosed: if (!quitting) Nav.clearNoteDraft()
+    onClosed: if (!quitting && !fromTestMode) Nav.clearNoteDraft()
 
     title: withTasks ? (plan ? qsTrId("practice.prepare") : qsTrId("practice.lesson.title"))
                      : plan ? (planId ? qsTrId("plan.edit") : qsTrId("plan.new")) : noteId ? qsTrId("note.edit") : qsTrId("note.new")

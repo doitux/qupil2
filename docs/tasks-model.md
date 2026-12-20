@@ -93,14 +93,14 @@ decided since waits for the next closing, I-24) and gets its current text; a tas
 withdrawn (made private or removed) goes. New things enter a correction only when the teacher
 marks them as really given in that lesson (`correct(..., additions)`): a forgotten point or a
 whole forgotten task of this student on this card. A new idea is never a correction (I-17); it
-stays a draft until the next closing. The internal state of a correction is the one the lesson left, too: a task
-finished or paused since keeps its state of then (so "Doch nicht geschafft" stays possible until
-the next real closing). A whole task the correction adds counts as given running in that lesson,
-also when it was finished or paused since. What the correction gives is public in both states:
-a task or point that was private then and is public now is no private line or point of it. A
-point keeps its tick of then (ticked since waits for the next closing); a forgotten point added
-by the correction was given open. A task created since and not added is not part of it; a task
-of the lesson deleted since keeps its words there (review round 10).
+stays a draft until the next closing. The internal state of a correction starts from the one the lesson left, in its order,
+and takes only what the correction gives (review rounds 10 and 11): a task finished or paused
+since keeps its state of then (so "Doch nicht geschafft" stays possible until the next real
+closing); a task of the lesson deleted since keeps its words there. What the correction gives is
+public in both states, with its points as given; a private point of then that it does not give
+stays. A whole task the correction adds counts as given running in that lesson, also when it was
+finished or paused since, and brings only its given points, no private thought made since. A
+point keeps its tick of then; a forgotten point added by the correction was given open.
 
 **Finished stays finished (B1, 17.12.2026, D-02):** a finished task can be set back only while
 no closing has shown it finished (public or internal state); after that a new main task is
@@ -211,6 +211,17 @@ before its first write, unless it stands in the list of the ones that need none
 would let old windows through); and when
 a QML call of a gated function lacks the loaded text or passes `Data.get(…)` as it. When a save is refused, the window says so and what was typed is dropped;
 keeping the window open with it is OP-54.
+
+## When the open data closes (review round 11)
+
+Test mode runs on its own sample database. Whatever closes the open data – test mode switched on
+or off (a phone leaves test mode when Qupil goes to the background), a restore, a take-over, a
+reset – `Database::close()` first sends `aboutToClose`, while the old data is still open.
+`AppController` passes it on as `dataClosing`; `Main.qml` closes every editing window then,
+without saving, and the pages show their lists again. So no window opened on one database writes
+to the other, and no write path needs its own check for this. A note window opened in test mode
+never keeps or clears the real draft (`fromTestMode`). Tests: `persistenceAcrossLeaveAndRestart`,
+UI `practice-testmode-leave`.
 
 ## Write paths and their guards (review round 4)
 

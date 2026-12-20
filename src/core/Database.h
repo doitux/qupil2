@@ -31,6 +31,7 @@ public:
     ~Database() override;
 
     bool open(const QString &path, QString *error = nullptr);
+    //! Closes the data; aboutToClose() comes first while it is still open
     void close();
     bool isOpen() const;
     //! Schema version of the successfully opened database; 0 when closed
@@ -102,6 +103,11 @@ public:
     static int detectFormat(const QString &file, QString *description = nullptr);
     //! Schema version stored in a Qupil 2 file (0 if unknown)
     static int schemaVersionOf(const QString &file);
+
+signals:
+    //! The open data is about to close (any reason): the one place where every window that
+    //! writes to it is closed first (review round 11)
+    void aboutToClose();
 
 private:
     //! Test-only access to the protected V9 migration; defined in tests/tst_core.cpp.

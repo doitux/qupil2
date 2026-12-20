@@ -1076,6 +1076,16 @@ ApplicationWindow {
             failedDialog.text = message
             failedDialog.open()
         }
+        // The open data closes (test mode on or off, also when a phone sends Qupil to the
+        // background; restore, take-over): every editing window closes now, without saving, so
+        // nothing of the old data reaches the new one; the pages show the list again (B1)
+        function onDataClosing() {
+            for (const name in sheets)
+                if (name !== "pairing")   // the pairing sheet shows the take-over itself
+                    sheets[name].close()
+            reminderDialog.close()
+            Nav.testDataReset()
+        }
         function onTestDataReset() {
             window.closeEditors()
             Nav.testDataReset()

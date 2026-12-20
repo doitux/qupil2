@@ -86,6 +86,9 @@ AppController::AppController(const QString &dataDir, QObject *parent)
 {
     Q_ASSERT_X(!s_instance, "AppController", "only one instance allowed");
     s_instance = this;
+    // Whatever closes the open data (test mode on or off, restore, take-over, reset): the windows
+    // are told first, while their data is still the open one (review round 11, B1)
+    connect(m_db.get(), &Database::aboutToClose, this, &AppController::dataClosing);
     QDir().mkpath(m_dataDir);
     QDir().mkpath(QDir(m_dataDir).filePath(u"backups"_s));
     // Test mode is off after every start; its isolated sample database stays on disk
@@ -115,8 +118,10 @@ AppController::AppController(const QString &dataDir, QObject *parent)
 
 AppController::~AppController()
 {
-    if (m_db)
+    if (m_db) {
+        disconnect(m_db.get(), nullptr, this, nullptr);   // the windows are gone already
         m_db->close();
+    }
     if (s_instance == this)
         s_instance = nullptr;
 }
