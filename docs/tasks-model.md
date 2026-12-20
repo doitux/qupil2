@@ -200,7 +200,8 @@ a range, or is gone. `tools/dev/check-rules.py` fails when a function writing a 
 one of the gated functions – does not ask the gate and obey it (`if (!gateAllows(…)) return`)
 before its first write, unless it stands in the list of the ones that need none
 (`GATE_NOT_NEEDED`: `addNote`, `postponePlan`, `setNoteVisibility`, `keepNotePrivate`,
-`appendToNote`); when the gate gets a text read now (`get(…)`) instead of the loaded one; and when
+`appendToNote`); when the gate gets anything but the function's own loaded parameter (a row read in the function
+would let old windows through); and when
 a QML call of a gated function lacks the loaded text or passes `Data.get(…)` as it. When a save is refused, the window says so and what was typed is dropped;
 keeping the window open with it is OP-54.
 

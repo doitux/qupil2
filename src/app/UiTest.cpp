@@ -2865,10 +2865,7 @@ void UiTest::addCases()
                 << key(Qt::Key_Space, u"Space folds the entry"_s) << see(u"^Aufklappen: "_s)
                 << check(u"the folded head keeps the focus"_s, [this] {
                        Node head;
-                       if (!find(u"^Aufklappen: "_s, &head) || !head.item)
-                           return false;
-                       head.item->forceActiveFocus(Qt::TabFocusReason);
-                       return head.item->hasActiveFocus();
+                       return find(u"^Aufklappen: "_s, &head) && head.item && head.item->hasActiveFocus();
                    })
                 << key(Qt::Key_Return, u"Enter unfolds the entry"_s) << see(u"^Einklappen: "_s)
                 << check(u"finishing the same day again is not offered"_s, [this] {

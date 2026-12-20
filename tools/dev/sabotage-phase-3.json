@@ -1863,5 +1863,50 @@
    "size": "390x844",
    "step": "no task from a plan marked private meanwhile"
   }
+ },
+ {
+  "name": "R9 UI the history head takes the keyboard focus",
+  "edits": [
+   {
+    "file": "qml/components/PracticeHistoryCard.qml",
+    "find": "                    focusPolicy: Qt.StrongFocus\n                    leftPadding: 0",
+    "replace": "                    focusPolicy: Qt.NoFocus\n                    leftPadding: 0"
+   }
+  ],
+  "ui": {
+   "case": "practice-tasks",
+   "size": "390x844",
+   "step": "the history head takes the keyboard focus"
+  }
+ },
+ {
+  "name": "R9 UI Enter folds the history entry",
+  "edits": [
+   {
+    "file": "qml/components/PracticeHistoryCard.qml",
+    "find": "                    Keys.onReturnPressed: card.flip(entry.modelData.id, entry.index)\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-tasks",
+   "size": "390x844",
+   "step": "Enter unfolds the entry"
+  }
+ },
+ {
+  "name": "R9 the preview reads past private notes",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "                if (page.size() < 20)\n                    break;\n            }",
+    "replace": "                break;\n            }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "lessonPreviewLooksPastTwentyPrivateNotes",
+   "expect": "(preview.value(u\"lastNote\"_s).toString())"
+  }
  }
 ]

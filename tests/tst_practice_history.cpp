@@ -2239,9 +2239,17 @@ private slots:
         for (int i = 0; i < 21; ++i, day = day.addDays(7))
             m_data->addNote(m, day.toString(Qt::ISODate), u"%%Privat %1%%"_s.arg(i), false);
         const QVariantMap preview = m_data->lesson(lesson).value(u"students"_s).toList().value(0).toMap();
+        QString ben;
+        const QString other = screenLesson(u"Ben"_s, &ben);
+        const QString otherLesson = m_store->get(u"membership"_s, other).value(u"lesson_id"_s).toString();
+        day = QDate(2026, 7, 1);
+        for (int i = 0; i < 21; ++i, day = day.addDays(7))
+            m_data->addNote(other, day.toString(Qt::ISODate), u"%%Privat %1%%"_s.arg(i), false);
+        const QVariantMap allPrivate = m_data->lesson(otherLesson).value(u"students"_s).toList().value(0).toMap();
         NoteFormat::setPrivateRanges(false);
         QCOMPARE(preview.value(u"lastNote"_s).toString(), u"Tonleiter"_s);
         QCOMPARE(preview.value(u"lastNoteDate"_s).toString(), u"2026-06-02"_s);
+        QCOMPARE(allPrivate.value(u"lastNote"_s).toString(), QString());
     }
 
     void productiveSchemaHasNoHistory()

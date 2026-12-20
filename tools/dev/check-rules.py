@@ -606,12 +606,18 @@ def check_gate():
         # counts for nothing; the writes are found in the text with its strings (review round 7)
         blank = re.sub(r'"(?:\\.|[^"\\\n])*"', lambda m: '"' + " " * (len(m.group(0)) - 2) + '"', text)
         for name, start, end in function_spans(blank):
+            sig = text[text.rfind("DataService::" + name + "(", 0, start):start]
+            params = {re.split(r"\s*=", p.strip())[0].split()[-1].lstrip("&*")
+                      for p in sig[sig.find("(") + 1:sig.rfind(")")].split(",") if p.strip()}
             # The loaded text read now would let every old window through (fresh check, round 8)
+            # … the gate gets the loaded text as the caller gave it: one of the function's parameters
+            # (a row read in the function – get(…) or its content – would let old windows through;
+            # fresh checks before rounds 8 and 9)
             for call in re.finditer(r"\bgateAllows\s*\(", text[start:end]):
                 args = call_args(text[start:end], call.end() - 1)
-                if len(args) >= 4 and re.search(r"\bget\s*\(", args[3]):
+                if len(args) >= 4 and args[3].strip() not in params:
                     fail("Türsteher", path.relative_to(ROOT).as_posix(),
-                         f"{name} gives the gate the text read now (get(…)) instead of the one the window loaded")
+                         f"{name} gives the gate {args[3].strip()!r} instead of its loaded parameter")
             if name in GATE_NOT_NEEDED:
                 continue
             write = NOTE_OR_PLAN_WRITE.search(text, start, end)
@@ -621,7 +627,7 @@ def check_gate():
             for callee in GATED_CALLS:
                 if callee == name:
                     continue
-                m = re.search(r"(?<![\w.>:])" + callee + r"\s*\(", blank[start:end])
+                m = re.search(r"(?:(?<![\w.>:])|(?<=this->))" + callee + r"\s*\(", blank[start:end])
                 if m and (through is None or m.start() + start < through[1]):
                     through = (callee, m.start() + start)
             if not write and not through:

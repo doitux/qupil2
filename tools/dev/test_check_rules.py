@@ -503,7 +503,7 @@ def _(root):
                                                        "    if (!gateAllows(u\"note\"_s, id, false, id, false))\n        return true;\n"))
 
 
-@case("the text read now as the loaded one fails", "updateNote gives the gate the text read now")
+@case("the text read now as the loaded one fails", "updateNote gives the gate 'm_store->get")
 def _(root):
     return gate_repo(root, GATED_CPP.replace("gateAllows(u\"note\"_s, id, false, loaded)",
                                              "gateAllows(u\"note\"_s, id, false, m_store->get(u\"note\"_s, id).value(u\"content\"_s).toString())"))
@@ -526,11 +526,25 @@ def _(root):
     return gate_repo(root, GATED_CPP + WRAPPER)
 
 
-@case("a function writing through a gated one with the text read now fails", "planToTasks gives the gate the text read now")
+@case("a function writing through a gated one with the text read now fails", "planToTasks gives the gate 'm_store->get")
 def _(root):
     return gate_repo(root, GATED_CPP + WRAPPER.replace(
         "    m_store->beginBatch();\n    return finishPlan(id, loaded);",
         "    if (!gateAllows(u\"plan\"_s, id, false, m_store->get(u\"plan\"_s, id).value(u\"content\"_s).toString(), false))\n"
+        "        return false;\n    return finishPlan(id, loaded);"))
+
+
+@case("writing through this->finishPlan without the gate fails", "planToTasks writes a note or plan through finishPlan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + WRAPPER.replace("return finishPlan(", "return this->finishPlan("))
+
+
+@case("a gate with a row read in the function fails", "planToTasks gives the gate 'plan.value")
+def _(root):
+    return gate_repo(root, GATED_CPP + WRAPPER.replace(
+        "    m_store->beginBatch();\n    return finishPlan(id, loaded);",
+        "    const QVariantMap plan = m_store->get(u\"plan\"_s, id);\n"
+        "    if (!gateAllows(u\"plan\"_s, id, false, plan.value(u\"content\"_s).toString(), false))\n"
         "        return false;\n    return finishPlan(id, loaded);"))
 
 

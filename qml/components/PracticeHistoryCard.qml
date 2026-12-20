@@ -130,10 +130,12 @@ Card {
                 AbstractButton {
                     id: head
                     Layout.fillWidth: true
-                    implicitHeight: Math.max(32, headRow.implicitHeight + 8)
+                    // A touch target like the other heads (Theme.touchTarget, as on main); no
+                    // padding: the arrow stays in line with the folded rows below
+                    implicitHeight: Math.max(Theme.touchTarget, headRow.implicitHeight)
                     focusPolicy: Qt.StrongFocus
-                    leftPadding: 4
-                    rightPadding: 4
+                    leftPadding: 0
+                    rightPadding: 0
                     Accessible.role: Accessible.Button
                     Accessible.name: (entry.open ? qsTrId("practice.history.fold") : qsTrId("practice.history.unfold"))
                                      .arg(Data.formatDate(entry.modelData.date, true))
