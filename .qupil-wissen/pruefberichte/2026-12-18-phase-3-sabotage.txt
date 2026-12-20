@@ -1,4 +1,4 @@
-Sabotage check 2026-12-20 16:50, commit a7b6f83d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+Sabotage check 2026-12-20 22:44, commit 263cf13f, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -141,4 +141,13 @@ caught       R11 a task made public since is no private line of the correction  
 caught       R11 a given point keeps its tick of the lesson in a correction  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 0. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Takt 1\u20138" Expected ((QStringList { u"+ Takt 1–8"_s, u"+ Au
 caught       R11 a forgotten point is given open  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 1. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Auftakt z\u00E4hlen" Expected ((QStringList { u"+ Takt 1–8"_s, 
 caught       R11 a private task deleted since keeps its line in a correction  (correctionKeepsAPrivateTaskDeletedSince) – caught: '!kept.isEmpty()' returned FALSE. ()
-142 of 142 caught; build restored: ok
+caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a295aa-2d0d-7220-89d3-06c20090e33d" Expected ((QStringLi
+caught       R12 a task added by a correction brings no thought made since  (correctionOfForgottenTaskKeepsLaterPrivatePointOut) – caught: Compared lists have different sizes. Actual   (changes(line(m_practice->history(mia, card).value(0).toMap(), late))) size: 2 Expected (QStringList { u"+ Takt 1–
+caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a295aa-4ad4-74d2-a2ce-7fef25945914)
+caught       R12 closing the data tells the windows first  (persistenceAcrossLeaveAndRestart) – caught: 'closingWhileSampleOpen' returned FALSE. ()
+caught       R12 UI leaving test mode closes the editing windows  (UI practice-testmode-leave) – caught at step 15: no more "^(Stunde abschließen/Abschließen)$"
+caught       R12 UI a window of the sample data leaves the real draft alone  (UI practice-testmode-leave) – caught at step 18: the real draft is as it was
+caught       R12 no note for a lesson of other data  (persistenceAcrossLeaveAndRestart) – caught: 'data->addNote(membershipId, today, u"Alte Testmodus-Notiz"_s, false).isEmpty()' returned FALSE. ()
+caught       R12 UI the reminders of the old data are dropped  (UI practice-testmode-leave) – caught at step 19: no reminder of the sample data is left
+caught       R12 UI the pages of the data are made new  (UI practice-testmode-leave) – caught at step 20: the student page of the sample data is gone
+151 of 151 caught; build restored: ok
