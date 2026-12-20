@@ -1056,6 +1056,36 @@ private slots:
         QVERIFY(!m_data->setPracticeTaskState(m, t, u"run"_s, QString()));
     }
 
+    void correctionDoesNotLockTaskFinishedAfterLesson()
+    {
+        // Review round 10 (B1): a correction of the past lesson is no new closing. A task finished
+        // after that lesson can still be taken back; only a real closing locks it (I-24)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        const QString other = m_practice->addTask(card, lena, u"Etüde"_s);
+        hold(card, u"2026-12-08"_s);
+        QVERIFY(m_data->setPracticeTaskState(m, t, u"done"_s, QString()));   // by mistake
+        const QString forgotten = m_practice->addPoint(other, u"Takt 9 langsam"_s);
+        QVERIFY(!m_data->correctPracticeLesson(lena, m, { forgotten }).isEmpty());
+        QVERIFY(byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
+        // The correction keeps the task as the lesson gave it, in both states
+        const QList<QVariantMap> corrections = m_store->select(u"lesson_close"_s, u"kind = ?"_s, { int(Practice::Correction) },
+                                                                 u"closed_at DESC"_s);
+        QVERIFY(!corrections.isEmpty());
+        const QVariantMap last = corrections.first();
+        for (const char *field : { "public_state", "internal_state" }) {
+            const QVariantList tasks = QJsonDocument::fromJson(last.value(QLatin1StringView(field)).toString().toUtf8())
+                                           .toVariant().toMap().value(u"tasks"_s).toList();
+            QCOMPARE(byId(tasks, t).value(u"state"_s).toInt(), int(Practice::Active));
+        }
+        QVERIFY(m_data->setPracticeTaskState(m, t, u"run"_s, QString()));
+        QVERIFY(m_data->setPracticeTaskState(m, t, u"done"_s, QString()));
+        hold(card, u"2026-12-15"_s);   // the next closing shows it finished
+        QVERIFY(!byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
+    }
+
     // ---------------------------------------------------------------- review round 3
 
     //! A task of the lesson window's draft as the window sends it: what it shows now and what it

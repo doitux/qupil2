@@ -2654,7 +2654,20 @@ void UiTest::addCases()
                 << see(u"^Einklappen: UI-Test Tonleiter$"_s)
                 << see(u"^Bogen locker$"_s)
                 // The done point is folded into one line (decision 17.12.2026, variant A)
-                << gone(u"^Metronom 60$"_s) << tap(u"^1 Punkt erledigt$"_s, u"unfold the done point"_s)
+                // The line of done points by keyboard (review round 10, W1): Tab from the task's
+                // last button, Space unfolds it
+                << gone(u"^Metronom 60$"_s)
+                << act(u"the keyboard starts at the task's actions"_s, [this] {
+                       Node actions;
+                       if (find(u"^Aktionen: UI-Test Tonleiter$"_s, &actions) && actions.item)
+                           actions.item->forceActiveFocus(Qt::TabFocusReason);
+                   })
+                << key(Qt::Key_Tab, u"Tab goes on to the done points"_s)
+                << check(u"the line of done points has the focus"_s, [this] {
+                       Node line;
+                       return find(u"^1 Punkt erledigt$"_s, &line) && line.item && line.item->hasActiveFocus();
+                   })
+                << key(Qt::Key_Space, u"Space unfolds the done point"_s)
                 << see(u"^Metronom 60$"_s)
                 << snap(u"practice-card-open"_s)
                 << check(u"saved with two stable point ids"_s, [this, membership, taskId, pointIds] {
@@ -2993,8 +3006,30 @@ void UiTest::addCases()
                 << tap(u"^Stunde$"_s, u"open the lesson window"_s) << see(u"^Geschafft: UI-Tonleiter$"_s)
                 // Three running tasks, still no "Alle abhaken" in the real window (D-03)
                 << gone(u"^Alle abhaken$"_s)
-                << tap(u"^UI-Etüde$"_s, u"unfold the étude"_s) << see(u"^UI-Takt 1–8$"_s)
-                << tap(u"^UI-Takt 1–8$"_s, u"a point is done"_s)
+                // By keyboard only (review round 10, B2): Tab to the étude's arrow, Space unfolds,
+                // Tab to its first point, Space ticks it (the closing below checks it is saved)
+                << act(u"the keyboard starts at the étude's tick"_s, [this] {
+                       Node tick;
+                       if (find(u"^Geschafft: UI-Etüde$"_s, &tick) && tick.item)
+                           tick.item->forceActiveFocus(Qt::TabFocusReason);
+                   })
+                << key(Qt::Key_Tab, u"Tab goes on to the étude's arrow"_s)
+                << check(u"the étude's arrow has the focus"_s, [this] {
+                       Node arrow;
+                       return find(u"^Aufklappen: UI-Etüde$"_s, &arrow) && arrow.item && arrow.item->hasActiveFocus();
+                   })
+                << key(Qt::Key_Space, u"Space unfolds the étude"_s) << see(u"^UI-Takt 1–8$"_s)
+                << key(Qt::Key_Tab, u"Tab goes to the first point"_s)
+                << check(u"the first point has the focus"_s, [this] {
+                       Node point;
+                       return find(u"^UI-Takt 1–8$"_s, &point) && point.item && point.item->hasActiveFocus();
+                   })
+                << key(Qt::Key_Space, u"Space ticks the point"_s)
+                << check(u"the point is ticked"_s, [this] {
+                       Node point;
+                       return find(u"^UI-Takt 1–8$"_s, &point) && point.item && point.item->property("done").toBool();
+                   })
+                << snap(u"practice-flow-keyboard"_s)
                 << tap(u"^Geschafft: UI-Tonleiter$"_s, u"a whole task is finished"_s)
                 << tap(u"edit:^Weitere Aufgabe$"_s) << type(u"UI-Gigue"_s) << key(Qt::Key_Return, u"Enter adds the task"_s)
                 << see(u"^UI-Gigue$"_s)
@@ -3369,7 +3404,38 @@ void UiTest::addCases()
                                o->setProperty("membershipId", *flowMembership);
                            }
                    })
-                << see(u"^Neue Aufgabe$"_s) << gone(u"^Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen"_s);
+                << see(u"^Neue Aufgabe$"_s) << gone(u"^Zwei Geräte haben diese Stunde unterschiedlich abgeschlossen"_s)
+                // The student's feedback bars by keyboard (review round 10, W1): invented answer
+                << act(u"an invented answer of the student to UI-Gigue"_s, [this, flowMembership, taskNamed] {
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       const QList<QVariantMap> rounds = m_app->store()->select(u"lesson_close"_s, u"student_id = ? AND new_round = 1"_s,
+                                                                               { student }, u"closed_at DESC"_s);
+                       if (rounds.isEmpty())
+                           return;
+                       m_app->store()->create(u"task_feedback"_s, { { u"task_id"_s, taskNamed(u"UI-Gigue"_s).value(u"id"_s) },
+                                                                    { u"student_id"_s, student },
+                                                                    { u"round"_s, rounds.first().value(u"id"_s) },
+                                                                    { u"practised"_s, 3 }, { u"works"_s, 3 }, { u"done"_s, 0 },
+                                                                    { u"at"_s, QDateTime::currentMSecsSinceEpoch() } });
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *flowMembership);
+                           }
+                   })
+                << see(u"^geübt: .*, klappt: "_s)
+                << check(u"the feedback bars take the keyboard focus"_s, [this] {
+                       Node bars;
+                       if (!find(u"^geübt: .*, klappt: "_s, &bars) || !bars.item || !bars.item->property("activeFocusOnTab").toBool())
+                           return false;
+                       bars.item->forceActiveFocus(Qt::TabFocusReason);
+                       return bars.item->hasActiveFocus() && !bars.item->property("words").toBool();
+                   })
+                << key(Qt::Key_Space, u"Space shows the words"_s)
+                << check(u"the words are shown"_s, [this] {
+                       Node bars;
+                       return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->property("words").toBool();
+                   });
 
         // "Nur für mich" for a whole note (D-35, test mode): never in a message
         Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
