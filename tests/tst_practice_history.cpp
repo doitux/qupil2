@@ -1148,6 +1148,46 @@ private slots:
         QVERIFY(byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
     }
 
+    void correctionKeepsPointStatesOfTheLesson()
+    {
+        // Second pre-check before round 11: a point ticked after the lesson is no "✓" of that
+        // lesson in a correction (it waits for the next closing, like a task, I-24); a forgotten
+        // point added by the correction was given open
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString given = m_practice->addPoint(t, u"Takt 1–8"_s);
+        const QString original = hold(card, u"2026-11-04"_s);
+        const QString forgotten = m_practice->addPoint(t, u"Auftakt zählen"_s);
+        QVERIFY(m_practice->tickPoint(given, u"2026-11-06"_s));
+        QVERIFY(m_practice->tickPoint(forgotten, u"2026-11-06"_s));
+        QVERIFY(!m_practice->correct(mia, card, at(u"2026-11-07"_s), { forgotten }).isEmpty());
+        const QVariantList history = m_practice->history(mia, card);
+        QCOMPARE(history.value(0).toMap().value(u"id"_s).toString(), original);
+        QCOMPARE(changes(line(history.value(0).toMap(), t)), (QStringList { u"+ Takt 1–8"_s, u"+ Auftakt zählen"_s }));
+        hold(card, u"2026-11-11"_s);   // the next lesson shows both done
+        QCOMPARE(changes(line(m_practice->history(mia, card).value(0).toMap(), t)),
+                 (QStringList { u"✓ Takt 1–8"_s, u"✓ Auftakt zählen"_s }));
+    }
+
+    void correctionKeepsAPrivateTaskDeletedSince()
+    {
+        // Second pre-check before round 11: a private task of the lesson, deleted since, keeps
+        // its line in the corrected lesson ("one that is gone keeps its words")
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString mine = m_practice->addTask(card, mia, u"Eltern ansprechen"_s, Practice::Practise, Practice::Active, true);
+        hold(card, u"2026-11-04"_s);
+        QVERIFY(!line(m_practice->history(mia, card).value(0).toMap(), mine).isEmpty());
+        QVERIFY(m_practice->removeTask(mine));
+        const QString forgotten = m_practice->addPoint(t, u"Auftakt zählen"_s);
+        QVERIFY(!m_practice->correct(mia, card, at(u"2026-11-05"_s), { forgotten }).isEmpty());
+        const QVariantMap kept = line(m_practice->history(mia, card).value(0).toMap(), mine);
+        QVERIFY(!kept.isEmpty());
+        QVERIFY(kept.value(u"private"_s).toBool());
+    }
+
     // ---------------------------------------------------------------- review round 3
 
     //! A task of the lesson window's draft as the window sends it: what it shows now and what it
