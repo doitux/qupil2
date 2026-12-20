@@ -294,7 +294,7 @@ Die Lehrkraft kann laufende Aufgaben direkt bearbeiten, erweitern oder abschlie�
 
 **Status: beschlossen.** Die Hauptbedienung verwendet **„+ Stunde“** und **„Vorbereiten“**:
 
-- „+ Stunde“ öffnet die vertraute freie Unterrichtsnotiz und, soweit die Aufgabenverfügbarkeit nach D-36 gegeben ist, bei Bedarf die Aufgaben. Das Notizfeld ist **immer leer**; die freie Vorbereitung wird nicht von selbst übernommen (präzisiert am 20.12.2026, Variante C). Offen zur Bestätigung: Eine am selben Tag schon gespeicherte, noch nicht abgeschlossene Stunde öffnet heute zum Weiterarbeiten mit ihrer Notiz (D-06, D-10; OP-58).
+- „+ Stunde“ öffnet die vertraute freie Unterrichtsnotiz und, soweit die Aufgabenverfügbarkeit nach D-36 gegeben ist, bei Bedarf die Aufgaben. Das Notizfeld ist **immer leer**; die freie Vorbereitung wird nicht von selbst übernommen (präzisiert am 20.12.2026, Variante C). Bestätigt am 20.12.2026: Eine am selben Tag schon gespeicherte, noch nicht abgeschlossene Stunde öffnet weiter zum Weiterarbeiten mit ihrer Notiz (dieselbe Stunde, D-06, D-10; OP-58); „leer“ heißt, die Vorbereitung kommt nicht von selbst hinein.
 - „Vorbereiten“ öffnet die private Vorbereitung.
 - Wer auf der Vorbereitung aufbauen will, wählt sie an ihrer Karte an: bei verfügbarer Aufgabenoberfläche **„Stunde daraus machen“** (öffnet das Stundenfenster mit dem übernommenen Vorbereitungstext und den „dran“-Markierungen; Speichern und Abschließen wie bei „+ Stunde“), sonst wie bisher **„Notiz daraus machen“** (D-28). In beiden Fällen geht der Weg über „Was war dran?“: Übernommenes ist verbraucht, nicht Übernommenes bleibt Vorbereitung.
 

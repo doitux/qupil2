@@ -470,7 +470,7 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 | Fokusrahmen und gewählte Fassung sahen im hellen Design gleich aus | Gewählt = weiche Akzentfläche, Fokus = Rahmen | Bild `practice-conflict-focus` |
 | Der Screenreader las nur „Fassung 1 · Datum“ | Beschreibung mit dem Inhalt der Fassung | `qml/pages/StudentDetail.qml` |
 | Fokus per `forceActiveFocus`, Enter ungeprüft | Echter Tab auf Fassung 2, Enter wählt sie | UI `practice-lesson-flow` |
-| Konzept: „+ Stunde immer leer“ gegen das Weiterarbeiten an einer gespeicherten Stunde (D-06, D-10) | Als Rückfrage vermerkt (D-17, OP-58), keine stille Änderung | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| Konzept: „+ Stunde immer leer“ gegen das Weiterarbeiten an einer gespeicherten Stunde (D-06, D-10) | Rückfrage an den Nutzer; entschieden 20.12.2026: bleibt so, „leer“ heißt ohne Vorbereitung (D-17, OP-58, `.qupil-wissen/projekt-entscheidungen.md`) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | Konzept: Ziel von „Stunde daraus machen“ bei schon abgeschlossener Stunde; wann der Knopf erscheint | Als Fragen in OP-58 für die Bilder | OP-58 |
 | Konzept: D-10, Fall G und Zusammenfassung widersprachen 3A | 3A-Vermerk ergänzt | Gesamtkonzept |
 | Konzept: Paul-Schritt 5 übersprang „Was war dran?“ | Ergänzt | Gesamtkonzept §7.3 |
