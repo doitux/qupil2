@@ -76,6 +76,8 @@ public slots:
     void start(bool withStartReminders);
     //! After changes to reminders, lessons or the language
     void reschedule();
+    //! The open data closes: its pop-ups waiting to be shown are dropped (review round 11)
+    void forgetPending();
 
 signals:
     void settingsChanged();

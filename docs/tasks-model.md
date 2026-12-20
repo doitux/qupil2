@@ -217,11 +217,14 @@ keeping the window open with it is OP-54.
 Test mode runs on its own sample database. Whatever closes the open data – test mode switched on
 or off (a phone leaves test mode when Qupil goes to the background), a restore, a take-over, a
 reset – `Database::close()` first sends `aboutToClose`, while the old data is still open.
-`AppController` passes it on as `dataClosing`; `Main.qml` closes every editing window then,
-without saving, and the pages show their lists again. So no window opened on one database writes
-to the other, and no write path needs its own check for this. A note window opened in test mode
-never keeps or clears the real draft (`fromTestMode`). Tests: `persistenceAcrossLeaveAndRestart`,
-UI `practice-testmode-leave`.
+`AppController` passes it on as `dataClosing`; `Main.qml` closes every editing sheet then,
+without saving, and makes the pages of the data (today, students, events) new right after the
+switch, with their own sheets and open student or lesson pages; Metronome and More stay (a
+restore or take-over shows its progress there). The reminders waiting to pop up are dropped
+(`ReminderAlert::forgetPending`), nothing ticked is deleted. So no window opened on one database
+writes to the other. As a last net, `addNote` refuses a lesson that is not in the open data. A
+note window opened in test mode never keeps or clears the real draft (`fromTestMode`). Tests:
+`persistenceAcrossLeaveAndRestart`, UI `practice-testmode-leave`.
 
 ## Write paths and their guards (review round 4)
 

@@ -1101,6 +1101,10 @@ QVariantList DataService::notes(const QString &membershipId) const
 
 QString DataService::addNote(const QString &membershipId, const QString &date, const QString &content, bool forAll)
 {
+    // Only for a lesson of the open data: a window left from other data (test mode ended
+    // meanwhile) adds nothing, not even a note nobody sees (pre-check before round 12)
+    if (membershipId.isEmpty() || m_store->get(u"membership"_s, membershipId).isEmpty())
+        return {};
     const QString key = newId();
     // Lessons kept together: the note belongs to the one on its weekday
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);

@@ -72,6 +72,16 @@ ApplicationWindow {
         return { item: loader.item, fresh: fresh }
     }
     onCurrentPageChanged: makePage(currentPage)
+    //! After the open data was switched: today, students and events are made new (B1, round 11)
+    function renewDataPages() {
+        for (let i = 0; i < 3; ++i) {
+            const loader = pageLayout ? pageLayout.children[i] : null
+            if (loader && loader.active) {
+                loader.active = false
+                loader.active = true
+            }
+        }
+    }
 
     /*!
         System back button (Android), called from C++ (BackKey): one step back in
@@ -1083,8 +1093,15 @@ ApplicationWindow {
             for (const name in sheets)
                 if (name !== "pairing")   // the pairing sheet shows the take-over itself
                     sheets[name].close()
+            // Its reminders are gone (ReminderAlert.forgetPending); nothing ticked is deleted
+            reminderDialog.done = {}
             reminderDialog.close()
             Nav.testDataReset()
+            // The pages of the data (today, students, events) are made new, with their own
+            // sheets and open student or lesson pages: nothing of the old data stays on screen.
+            // Metronome and More stay (a restore or take-over shows its progress there). Made
+            // new right after the switch, when the new data is open
+            Qt.callLater(window.renewDataPages)
         }
         function onTestDataReset() {
             window.closeEditors()

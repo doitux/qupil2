@@ -225,6 +225,14 @@ void ReminderAlert::showAll()
     emit pendingChanged();
 }
 
+void ReminderAlert::forgetPending()
+{
+    if (m_pending.isEmpty())
+        return;
+    m_pending.clear();
+    emit pendingChanged();
+}
+
 void ReminderAlert::acknowledge(const QStringList &doneIds)
 {
     for (const QString &id : doneIds)

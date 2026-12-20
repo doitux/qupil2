@@ -314,6 +314,8 @@ int main(int argc, char *argv[])
     // Reminders popping up at start and when a lesson starts
     ReminderAlert reminders(&data, nullptr);
     QObject::connect(&languages, &LanguageManager::languageChanged, &reminders, &ReminderAlert::reschedule);
+    // The open data closes: its waiting pop-ups go with it (before the window closes the dialog)
+    QObject::connect(&controller, &AppController::dataClosing, &reminders, &ReminderAlert::forgetPending);
     QObject::connect(&controller, &AppController::phaseChanged, &reminders, [&controller, &reminders] {
         if (controller.phase() == AppController::Ready)
             reminders.start(false);   // after taking over data: not the "when Qupil starts" ones

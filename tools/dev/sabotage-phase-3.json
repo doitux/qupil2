@@ -2238,5 +2238,50 @@
    "size": "390x844",
    "step": "the real draft is as it was"
   }
+ },
+ {
+  "name": "R12 no note for a lesson of other data",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (membershipId.isEmpty() || m_store->get(u\"membership\"_s, membershipId).isEmpty())\n        return {};\n    const QString key = newId();",
+    "replace": "    const QString key = newId();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "persistenceAcrossLeaveAndRestart",
+   "expect": "'data->addNote(membershipId, today, u\"Alte Testmodus-Notiz\"_s, false).isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "R12 UI the reminders of the old data are dropped",
+  "edits": [
+   {
+    "file": "src/main.cpp",
+    "find": "    QObject::connect(&controller, &AppController::dataClosing, &reminders, &ReminderAlert::forgetPending);\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-leave",
+   "size": "390x844",
+   "step": "no reminder of the sample data is left"
+  }
+ },
+ {
+  "name": "R12 UI the pages of the data are made new",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "            Qt.callLater(window.renewDataPages)\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-leave",
+   "size": "390x844",
+   "step": "the student page of the sample data is gone"
+  }
  }
 ]

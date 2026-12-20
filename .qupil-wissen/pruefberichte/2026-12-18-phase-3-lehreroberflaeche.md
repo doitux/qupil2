@@ -497,6 +497,15 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 | Ein nach der Stunde abgehakter Punkt stand in der Korrektur als „✓“ der alten Stunde | Ein gegebener Punkt behält den Haken von damals; ein vergessener ergänzter Punkt gilt als offen gegeben | `correctionKeepsPointStatesOfTheLesson` |
 | Eine private Aufgabe der Stunde, seither gelöscht, verschwand aus der korrigierten Stunde | Sie behält ihre Zeile | `correctionKeepsAPrivateTaskDeletedSince` |
 
+**Vor Runde 12 (Reparatur der Runde 11, auf `5d4ab671`): 0 Blocker, 4 Befunde „Später“.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| Die Heute-Seite (und Termine) blieben auf den Musterdaten stehen; „+ Notiz“ auf einer leeren Schülerseite hätte eine Notiz ohne Stunde in die echten Daten geschrieben | Die Seiten Heute, Schüler und Termine werden nach dem Wechsel neu gemacht; `addNote` lehnt eine Stunde ab, die es in den geöffneten Daten nicht gibt | UI `practice-testmode-leave`, `persistenceAcrossLeaveAndRestart` |
+| Wartende Erinnerungen der Musterdaten erschienen danach im echten Modus | Sie fallen beim Wechsel weg, nichts Abgehaktes wird gelöscht | UI `practice-testmode-leave` |
+| Zusagen ohne Absicherung (Seiten, Erinnerungen) | Je ein UI-Schritt mit Sabotagefall | `tools/dev/sabotage-phase-3.json` |
+| Bericht: §29, Runde 12 und Läufe fehlten noch | Ergänzt | dieser Bericht |
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -704,6 +713,8 @@ Datenbank selbst, die Korrektur an ihrem Ausgangspunkt.
 | (Später, DeepSeek 1) Ein nach der Stunde angelegter, per Korrektur gegebener Punkt fehlte im internen Stand; ein damals privater, abgehakter Punkt stand dort abgehakt | Dieselbe Änderung: die gegebenen Punkte stehen so im internen Stand, wie sie gegeben sind | `correctionInternalStateHoldsWhatItGives` |
 | (Später, DeepSeek 2) Abgleich `A-4.7-Runden` zählte nur bis Runde 9 | Aktualisiert | dieser Bericht |
 
+Die Vorprüfung vor Runde 12 (Abschnitt „Vorprüfung durch einen frischen Agenten“) fand keinen Blocker; ihre Befunde zum Moduswechsel sind trotzdem behoben (rot `ac20f2f5`).
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -713,7 +724,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29); CI-Ergebnis in §29 und im Prüfauftrag Runde 12 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
