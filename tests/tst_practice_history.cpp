@@ -1086,6 +1086,68 @@ private slots:
         QVERIFY(!byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
     }
 
+    void correctionOfAPointMadePublicSinceShowsItOnce()
+    {
+        // Pre-check before round 11: a point private in the lesson, public since and added as
+        // forgotten, shows once and without the lock; a task private then and public since,
+        // added, is no private line
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString secret = m_practice->addPoint(t, u"Auftakt zählen"_s, true);
+        const QString hidden = m_practice->addTask(card, mia, u"Gigue"_s, Practice::Practise, Practice::Active, true);
+        const QString original = hold(card, u"2026-11-04"_s);
+        QVERIFY(m_practice->setPointPrivate(secret, false));
+        QVERIFY(m_practice->setTaskPrivate(hidden, false));
+        QVERIFY(!m_practice->correct(mia, card, at(u"2026-11-05"_s), { secret, hidden }).isEmpty());
+        const QVariantMap e = m_practice->history(mia, card).value(0).toMap();
+        QCOMPARE(e.value(u"id"_s).toString(), original);
+        int shown = 0;
+        for (const QVariant &v : line(e, t).value(u"changes"_s).toList())
+            if (v.toMap().value(u"point_id"_s).toString() == secret) {
+                ++shown;
+                QVERIFY(!v.toMap().value(u"private"_s).toBool());
+            }
+        QCOMPARE(shown, 1);
+        QVERIFY(!line(e, hidden).isEmpty());
+        QVERIFY(!line(e, hidden).value(u"private"_s).toBool());
+    }
+
+    void correctionAddingATaskFinishedSinceKeepsItReopenable()
+    {
+        // Pre-check before round 11: a task given in the lesson but entered later, finished by
+        // mistake, then added by a correction: it was given as running (I-24), so it shows as
+        // new and "Doch nicht geschafft" stays possible until the next closing
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        m_practice->addTask(card, lena, u"Tonleiter"_s);
+        hold(card, u"2026-12-08"_s);
+        const QString late = m_practice->addTask(card, lena, u"Etüde"_s);
+        QVERIFY(m_data->setPracticeTaskState(m, late, u"done"_s, QString()));
+        QVERIFY(!m_data->correctPracticeLesson(lena, m, { late }).isEmpty());
+        QVERIFY(byId(m_data->practiceTasks(m), late).value(u"reopenable"_s).toBool());
+        QCOMPARE(line(m_practice->history(lena, card).value(0).toMap(), late).value(u"kind"_s).toString(), u"new"_s);
+        hold(card, u"2026-12-15"_s);
+        QVERIFY(!byId(m_data->practiceTasks(m), late).value(u"reopenable"_s).toBool());
+    }
+
+    void secondCorrectionKeepsTheLessonState()
+    {
+        // Pre-check before round 11: a second correction builds on the first and still keeps the
+        // state of the lesson for a task finished since
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        const QString other = m_practice->addTask(card, lena, u"Etüde"_s);
+        hold(card, u"2026-12-08"_s);
+        QVERIFY(m_data->setPracticeTaskState(m, t, u"done"_s, QString()));
+        QVERIFY(!m_data->correctPracticeLesson(lena, m, { m_practice->addPoint(other, u"Takt 9"_s) }).isEmpty());
+        QVERIFY(!m_data->correctPracticeLesson(lena, m, { m_practice->addPoint(other, u"Takt 17"_s) }).isEmpty());
+        QVERIFY(byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool());
+    }
+
     // ---------------------------------------------------------------- review round 3
 
     //! A task of the lesson window's draft as the window sends it: what it shows now and what it

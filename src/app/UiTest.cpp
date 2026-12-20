@@ -3424,12 +3424,17 @@ void UiTest::addCases()
                            }
                    })
                 << see(u"^geübt: .*, klappt: "_s)
+                // A real Shift+Tab from the task's arrow, the next button after the bars
+                << act(u"the keyboard starts at UI-Gigue's arrow"_s, [this] {
+                       Node arrow;
+                       if (find(u"^Aufklappen: UI-Gigue$"_s, &arrow) && arrow.item)
+                           arrow.item->forceActiveFocus(Qt::TabFocusReason);
+                   })
+                << key(Qt::Key_Backtab, u"Shift+Tab goes back to the feedback bars"_s)
                 << check(u"the feedback bars take the keyboard focus"_s, [this] {
                        Node bars;
-                       if (!find(u"^geübt: .*, klappt: "_s, &bars) || !bars.item || !bars.item->property("activeFocusOnTab").toBool())
-                           return false;
-                       bars.item->forceActiveFocus(Qt::TabFocusReason);
-                       return bars.item->hasActiveFocus() && !bars.item->property("words").toBool();
+                       return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->hasActiveFocus()
+                              && !bars.item->property("words").toBool();
                    })
                 << key(Qt::Key_Space, u"Space shows the words"_s)
                 << check(u"the words are shown"_s, [this] {
