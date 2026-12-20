@@ -2058,5 +2058,50 @@
    "size": "390x844",
    "step": "the words are shown"
   }
+ },
+ {
+  "name": "R11 a task added by a correction counts as given running",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (t.value(u\"state\"_s).toInt() == Finished || t.value(u\"state\"_s).toInt() == Paused)\n            asRunning.insert(u\"state\"_s, int(Active));\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionAddingATaskFinishedSinceKeepsItReopenable",
+   "expect": "byId(m_data->practiceTasks(m), late).value(u\"reopenable\"_s).toBool()' returned FALSE"
+  }
+ },
+ {
+  "name": "R11 a point made public since is no private point of the correction",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            if (givenPoints.contains(point.value(u\"id\"_s).toString()))\n                point.insert(u\"private\"_s, false);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionOfAPointMadePublicSinceShowsItOnce",
+   "expect": "'!v.toMap().value(u\"private\"_s).toBool()' returned FALSE"
+  }
+ },
+ {
+  "name": "R11 a task made public since is no private line of the correction",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        e.insert(u\"private\"_s, false);\n        e.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
+    "replace": "        e.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionOfAPointMadePublicSinceShowsItOnce",
+   "expect": "'!line(e, hidden).value(u\"private\"_s).toBool()' returned FALSE"
+  }
  }
 ]

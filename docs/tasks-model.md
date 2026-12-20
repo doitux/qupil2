@@ -95,8 +95,10 @@ marks them as really given in that lesson (`correct(..., additions)`): a forgott
 whole forgotten task of this student on this card. A new idea is never a correction (I-17); it
 stays a draft until the next closing. The internal state of a correction is the one the lesson left, too: a task
 finished or paused since keeps its state of then (so "Doch nicht geschafft" stays possible until
-the next real closing), a task the correction adds comes as given, a task created since is not
-part of it (review round 10).
+the next real closing). A whole task the correction adds counts as given running in that lesson,
+also when it was finished or paused since. What the correction gives is public in both states:
+a task or point that was private then and is public now is no private line or point of it. A
+task created since and not added is not part of it (review round 10).
 
 **Finished stays finished (B1, 17.12.2026, D-02):** a finished task can be set back only while
 no closing has shown it finished (public or internal state); after that a new main task is
