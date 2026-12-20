@@ -1,6 +1,6 @@
 # Prüfbericht: Phase 3 – Lehrer-Oberfläche, Einzelunterricht (Testmodus)
 
-Stand: 20.12.2026 (nach Review-Runde 9; Runden 1–9 in §8, §10, §12, §14, §16, §18, §20, §22, §24), Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
+Stand: 20.12.2026 (nach Review-Runde 9, vor Runde 10; Runden 1–9 in §8, §10, §12, §14, §16, §18, §20, §22, §24, Läufe in §25), Branch `feature/phase-3-lehreroberflaeche`, PR #29 (Entwurf). Nur Testmodus (Schema 9);
 `Schema::Version` bleibt 8, echte Daten werden nicht berührt. Gebaut nach den abgenommenen Bildern
 (Bild 1–9, Tastatur B, Bild 5 neu, Varianten A „erledigte Punkte“ und B „Füllstand-Balken“); die Entscheidungen
 stehen in `.qupil-wissen/projekt-entscheidungen.md` (17./18.12.2026).
@@ -624,6 +624,18 @@ am 20.12.2026 entschieden hast: Sie kommen direkt nach dem Merge in einem eigene
 | (Später, ChatGPT W2) D-36 nennt einen Abschluss bei ruhender Führung, Variante 3A hat dort keinen Knopf | Im Gesamtkonzept bei D-36 vermerkt | `.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md` |
 | (Später, DeepSeek 1) Regelprüfung übersieht `DataService::finishPlan(…)` | Erkannt (Gegentest) | `tools/dev/test_check_rules.py` |
 | (Später, DeepSeek 2) OP-57 fehlt im Abgleich, Stand der Liste veraltet | Ergänzt | dieser Bericht, `qupil2-offene-punkte.md` |
+
+## 25. Läufe nach Runde 9
+
+- Sabotage: ein voller Lauf aller 128 Fälle auf `c1b7aba5`: alle 128 erkannt, jeder an seiner benannten Stelle. Die
+  Ausgabe des Werkzeugs steht unverändert in `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt`.
+- `tools/dev/check-all.sh` auf `c1b7aba5` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 62 von 62, die des
+  Sabotage-Werkzeugs 11 von 11, Bau ok, alle 13 CTest-Programme grün, dieselben 17 UI-Fälle je Handy (390×844) und Tablet
+  (1280×800) grün. Auf dem Handy stürzte der lokale Qt-6.4-Lauf einmal ab; der automatische zweite Versuch war grün
+  (wie in §21, unter Qt 6.8 in der CI nicht gesehen). Bilder der Konfliktwahl angesehen: gewählte Fassung mit Fläche,
+  Fokus mit Rahmen.
+- CI (Qt 6.8.3) auf `c1b7aba5`, Push- und PR-Lauf je: Desktop (Linux, Windows, macOS, Sanitizer, Project rules),
+  Mobile (TestFlight-Textlänge, iOS, Android) und Übersetzungen grün.
 
 ## Abgleich mit den Leitlinien
 
