@@ -1,4 +1,4 @@
-Sabotage check 2026-12-20 12:30, commit c1b7aba5, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+Sabotage check 2026-12-20 16:50, commit a7b6f83d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -37,19 +37,19 @@ caught       R3 refused preparation leaves no card  (refusedSaveLeavesNoCard) �
 caught       R3 delete only this lesson's task (card and student check both off)  (staleWindowKeepsWhatChangedElsewhere) – caught: '!m_data->deletePracticeTask(m, foreign)' returned FALSE. ()
 caught       R3 preview: whole note  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Gespräch mit der Mutter)
 caught       R3 preview: range  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Ton ruhiger. Mutter krank. Weiter so.)
-caught       R2 UI format bar stays clear of 'Abschließen'  (UI practice-lesson-flow) – caught at step 29: the format buttons stay clear of 'Abschließen'
+caught       R2 UI format bar stays clear of 'Abschließen'  (UI practice-lesson-flow) – caught at step 36: the format buttons stay clear of 'Abschließen'
 caught       R2 UI card hidden with tasks off  (UI practice-private-note) – caught at step 18: no more "^Neue Aufgabe$"
-caught       R2 UI 'Doch nicht geschafft' only when allowed  (UI practice-lesson-flow) – caught at step 55: see "^Doch nicht geschafft: UI-Lied$"
-caught       R4 UI 'Doch nicht geschafft' not after a closing showed it  (UI practice-lesson-flow) – caught at step 56: no more "^Doch nicht geschafft: UI-Tonleiter$"
+caught       R2 UI 'Doch nicht geschafft' only when allowed  (UI practice-lesson-flow) – caught at step 62: see "^Doch nicht geschafft: UI-Lied$"
+caught       R4 UI 'Doch nicht geschafft' not after a closing showed it  (UI practice-lesson-flow) – caught at step 63: no more "^Doch nicht geschafft: UI-Tonleiter$"
 caught       R2 UI no 'Nur für mich' in a group  (UI practice-private-note) – caught at step 49: no more "^Nur für mich$"
 caught       R2 UI note from a plan keeps 'Nur für mich'  (UI practice-private-note) – caught at step 38: the note from the plan is only for me
-caught       R2 UI no pause while preparing  (UI practice-lesson-flow) – caught at step 114: no more "^Pausieren: UI-Lied$"
-caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 64: the pause from the other device is kept
-caught       R3 UI task sheet sends what it loaded  (UI practice-lesson-flow) – caught at step 72: the point from the other device is still there
-caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow) – caught at step 140: no more "edit:^Weitere Aufgabe$"
-caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow) – caught at step 138: the hint of an ended lesson
-caught       R3 UI choosing a day opens that day  (UI practice-lesson-flow) – caught at step 76: the window shows yesterday, not closed
-caught       R3 UI the day stays once something changed  (UI practice-lesson-flow) – caught at step 81: the day stays once something is typed
+caught       R2 UI no pause while preparing  (UI practice-lesson-flow) – caught at step 121: no more "^Pausieren: UI-Lied$"
+caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 71: the pause from the other device is kept
+caught       R3 UI task sheet sends what it loaded  (UI practice-lesson-flow) – caught at step 79: the point from the other device is still there
+caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow) – caught at step 147: no more "edit:^Weitere Aufgabe$"
+caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow) – caught at step 145: the hint of an ended lesson
+caught       R3 UI choosing a day opens that day  (UI practice-lesson-flow) – caught at step 83: the window shows yesterday, not closed
+caught       R3 UI the day stays once something changed  (UI practice-lesson-flow) – caught at step 88: the day stays once something is typed
 caught       R3 UI 'Nur für mich' needs one student  (UI practice-private-note) – caught at step 71: no more "^Nur für mich$"
 caught       R3 UI task editor marks the private block  (UI practice-private-note) – caught at step 86: the private block is private in the note
 caught       R3 UI plan from a private note stays private  (UI practice-private-note) – caught at step 99: the plan is private too
@@ -72,11 +72,11 @@ caught       R4 choice not through an ended lesson  (endedLessonRefusesTheLastWa
 caught       R4 model: no choice on a card nobody has  (endedLessonRefusesTheLastWays) – caught: 'm_practice->choose(mia, cardOfMia, herChoice, at(u"2026-12-18"_s)).isEmpty()' returned FALSE. ()
 caught       R4 move only the lesson's own student's task  (movingTakesOnlyTheStudentsOwnTask) – caught: '!m_data->movePracticeTask(in.at(0), second, -1)' returned FALSE. ()
 caught       R4 catch-up: the last lesson day before the end  (catchUpOffersTheLastLessonBeforeTheEnd) – caught: Compared values are not the same Actual   (m_data->lastLessonBeforeEnd(m)): "2026-12-01" Expected (u"2026-11-24"_s)               : "2026-11-24"
-caught       R4 UI no day before the start  (UI practice-lesson-flow) – caught at step 157: before the start is refused too (review round 4)
-caught       R4 UI ended card: conflict shown, not chosen  (UI practice-lesson-flow) – caught at step 188: no more "^Auswählen$"
+caught       R4 UI no day before the start  (UI practice-lesson-flow) – caught at step 164: before the start is refused too (review round 4)
+caught       R4 UI ended card: conflict shown, not chosen  (UI practice-lesson-flow) – caught at step 195: no more "^Auswählen$"
 caught       R4 UI copy of a private note stays private  (UI practice-private-note) – caught at step 57: the copy is not public
 caught       R4 UI plan remembers its private note (both guards: remembered and gone)  (UI practice-private-note) – caught at step 105: the plan is private although its note is gone
-caught       R4 UI 'Stunde nachtragen' on the ended card  (UI practice-lesson-flow) – caught at step 148: the lesson window opened from 'Stunde nachtragen'
+caught       R4 UI 'Stunde nachtragen' on the ended card  (UI practice-lesson-flow) – caught at step 155: the lesson window opened from 'Stunde nachtragen'
 caught       R5 choice takes the pause end  (choosingAPausedVersionKeepsItsEnd) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "" Expected (u"2027-01-15"_s)                              
 caught       R5 each copy keeps its own text  (keepingPrivateKeepsEachCopysText) – caught: 'textB.contains(u"Vater"_s) && !textB.contains(u"Mutter"_s) && !shownB.contains(u"Vater"_s)' returned FALSE. (%%Gespräch mit der Mutter%%)
 caught       R5 preparation leaves out a due task deleted elsewhere  (preparationSkipsATaskDeletedElsewhere) – caught: 'm_data->savePracticePreparation(m, u"2026-12-22"_s, { gone, kept }, QString())' returned FALSE. ()
@@ -122,9 +122,23 @@ caught       R8 an old closing not chosen says nothing  (choosingKeepsAnOpenPaus
 caught       R8 UI the note window passes the loaded switch  (UI practice-private-note) – caught at step 141: the switched note keeps its text
 caught       R8 UI finishing a plan passes what the sheet loaded  (UI practice-private-note) – caught at step 169: no public note from a plan marked private meanwhile
 caught       R8 UI the old task editor passes what it loaded  (UI practice-private-note) – caught at step 92: no task from a plan marked private meanwhile
-caught       R9 UI the history head takes the keyboard focus  (UI practice-tasks) – caught at step 164: the history head takes the keyboard focus
+caught       R9 UI the history head takes the keyboard focus  (UI practice-tasks) – caught at step 167: the history head takes the keyboard focus
 caught       R9 the preview reads past private notes  (lessonPreviewLooksPastTwentyPrivateNotes) – caught: Compared values are not the same Actual   (preview.value(u"lastNote"_s).toString()): "" Expected (u"Tonleiter"_s)                         : "Tonleiter"
-caught       R10 UI a conflict version takes the keyboard focus  (UI practice-lesson-flow) – caught at step 173: a version takes the keyboard focus
-caught       R10 UI Space chooses a conflict version  (UI practice-lesson-flow) – caught at step 177: the chosen version can be used
+caught       R10 UI a conflict version takes the keyboard focus  (UI practice-lesson-flow) – caught at step 180: a version takes the keyboard focus
+caught       R10 UI Space chooses a conflict version  (UI practice-lesson-flow) – caught at step 184: the chosen version can be used
 caught       R10 UI the empty page says so with tasks off  (UI practice-private-note) – caught at step 21: the page without notes says so
-128 of 128 caught; build restored: ok
+caught       R11 a correction keeps the internal state of the lesson  (correctionDoesNotLockTaskFinishedAfterLesson) – caught: 'byId(m_data->practiceTasks(m), t).value(u"reopenable"_s).toBool()' returned FALSE. ()
+caught       R11 UI the task arrow in the lesson window takes the keyboard focus  (UI practice-lesson-flow) – caught at step 17: the étude's arrow has the focus
+caught       R11 UI a point to tick takes the keyboard focus  (UI practice-lesson-flow) – caught at step 21: the first point has the focus
+caught       R11 UI Space ticks a point  (UI practice-lesson-flow) – caught at step 23: the point is ticked
+caught       R11 UI the line of done points takes the keyboard focus  (UI practice-tasks) – caught at step 48: the line of done points has the focus
+caught       R11 UI Space unfolds the done points  (UI practice-tasks) – caught at step 50: see "^Metronom 60$"
+caught       R11 UI the feedback bars take the keyboard focus  (UI practice-lesson-flow) – caught at step 203: the feedback bars take the keyboard focus
+caught       R11 UI Space shows the words of the feedback  (UI practice-lesson-flow) – caught at step 205: the words are shown
+caught       R11 a task added by a correction counts as given running  (correctionAddingATaskFinishedSinceKeepsItReopenable) – caught: 'byId(m_data->practiceTasks(m), late).value(u"reopenable"_s).toBool()' returned FALSE. ()
+caught       R11 a point made public since is no private point of the correction  (correctionOfAPointMadePublicSinceShowsItOnce) – caught: '!v.toMap().value(u"private"_s).toBool()' returned FALSE. ()
+caught       R11 a task made public since is no private line of the correction  (correctionOfAPointMadePublicSinceShowsItOnce) – caught: '!line(e, hidden).value(u"private"_s).toBool()' returned FALSE. ()
+caught       R11 a given point keeps its tick of the lesson in a correction  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 0. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Takt 1\u20138" Expected ((QStringList { u"+ Takt 1–8"_s, u"+ Au
+caught       R11 a forgotten point is given open  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 1. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Auftakt z\u00E4hlen" Expected ((QStringList { u"+ Takt 1–8"_s, 
+caught       R11 a private task deleted since keeps its line in a correction  (correctionKeepsAPrivateTaskDeletedSince) – caught: '!kept.isEmpty()' returned FALSE. ()
+142 of 142 caught; build restored: ok
