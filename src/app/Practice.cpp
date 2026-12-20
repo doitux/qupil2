@@ -995,13 +995,30 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     const QVariantMap publicState { { u"tasks"_s, numbered(given, true) } };
     if (toJson(publicState) == toJson(previousState))
         return {};   // nothing changed
+    // The internal state as the lesson left it, too: a task decided since (finished, paused)
+    // waits for the next closing and does not lock "Doch nicht geschafft" (I-24, review round 10);
+    // a task the correction adds comes as given, a task created since does not belong to it
+    const QVariantList previousInternal = fromJson(previous.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList();
+    QVariantList internal;
+    for (const QVariant &v : internalState(card, studentId)) {
+        QVariantMap entry = v.toMap();
+        const QString tid = entry.value(u"id"_s).toString();
+        const QVariantMap was = findById(previousInternal, tid);
+        const QVariantMap asGiven = findById(given, tid);
+        if (!was.isEmpty())
+            internal << was;
+        else if (!asGiven.isEmpty()) {
+            entry.insert(u"state"_s, asGiven.value(u"state"_s));
+            internal << entry;
+        }
+    }
     Store *store = m_data->m_store;
     store->beginBatch();
     bool ok = !store->create(u"lesson_close"_s,
                              { { u"id"_s, id }, { u"entry_id"_s, previous.value(u"entry_id"_s) }, { u"card_id"_s, card },
                                { u"student_id"_s, studentId }, { u"predecessor"_s, previous.value(u"id"_s) },
                                { u"kind"_s, int(Correction) }, { u"public_state"_s, toJson(publicState) },
-                               { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internalState(card, studentId) } }) },
+                               { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internal } }) },
                                { u"new_round"_s, 0 }, { u"closed_at"_s, at.toUTC().toString(Qt::ISODateWithMs) },
                                { u"resolves"_s, before.alsoSettles.isEmpty() ? QString() : toJson(before.alsoSettles) } })
                    .isEmpty();

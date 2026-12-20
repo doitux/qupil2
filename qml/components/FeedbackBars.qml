@@ -31,6 +31,21 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: spoken
     Accessible.onPressAction: bars.words = !bars.words
+    // By keyboard too: Tab, then Space or Enter (review round 10)
+    activeFocusOnTab: true
+    Keys.onSpacePressed: bars.words = !bars.words
+    Keys.onReturnPressed: bars.words = !bars.words
+    Keys.onEnterPressed: bars.words = !bars.words
+
+    Rectangle {
+        visible: bars.activeFocus
+        anchors.fill: parent
+        anchors.margins: -3
+        radius: Theme.radiusSmall
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accentText
+    }
 
     Row {
         id: row

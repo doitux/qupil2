@@ -1938,5 +1938,125 @@
    "size": "390x844",
    "step": "the page without notes says so"
   }
+ },
+ {
+  "name": "R11 a correction keeps the internal state of the lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "{ u\"internal_state\"_s, toJson(QVariantMap { { u\"tasks\"_s, internal } }) },\n                               { u\"new_round\"_s, 0 }, { u\"closed_at\"_s",
+    "replace": "{ u\"internal_state\"_s, toJson(QVariantMap { { u\"tasks\"_s, internalState(card, studentId) } }) },\n                               { u\"new_round\"_s, 0 }, { u\"closed_at\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionDoesNotLockTaskFinishedAfterLesson",
+   "expect": "byId(m_data->practiceTasks(m), t).value(u\"reopenable\"_s).toBool()' returned FALSE"
+  }
+ },
+ {
+  "name": "R11 UI the task arrow in the lesson window takes the keyboard focus",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTaskEdit.qml",
+    "find": "            // (a tap does not take the cursor out of a field, like the other buttons here)\n            focusPolicy: Qt.TabFocus\n            size: 36",
+    "replace": "            // (a tap does not take the cursor out of a field, like the other buttons here)\n            focusPolicy: Qt.NoFocus\n            size: 36"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the étude's arrow has the focus"
+  }
+ },
+ {
+  "name": "R11 UI a point to tick takes the keyboard focus",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaPoint.qml",
+    "find": "    activeFocusOnTab: tickable\n",
+    "replace": "    activeFocusOnTab: false\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the first point has the focus"
+  }
+ },
+ {
+  "name": "R11 UI Space ticks a point",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaPoint.qml",
+    "find": "    Keys.onSpacePressed: if (tickable) toggled()\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the point is ticked"
+  }
+ },
+ {
+  "name": "R11 UI the line of done points takes the keyboard focus",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTask.qml",
+    "find": "            activeFocusOnTab: true\n            Keys.onSpacePressed: block.doneOpen = !block.doneOpen\n",
+    "replace": "            activeFocusOnTab: false\n            Keys.onSpacePressed: block.doneOpen = !block.doneOpen\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-tasks",
+   "size": "390x844",
+   "step": "the line of done points has the focus"
+  }
+ },
+ {
+  "name": "R11 UI Space unfolds the done points",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTask.qml",
+    "find": "            Keys.onSpacePressed: block.doneOpen = !block.doneOpen\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-tasks",
+   "size": "390x844",
+   "step": "see \"^Metronom 60$\""
+  }
+ },
+ {
+  "name": "R11 UI the feedback bars take the keyboard focus",
+  "edits": [
+   {
+    "file": "qml/components/FeedbackBars.qml",
+    "find": "    activeFocusOnTab: true\n",
+    "replace": "    activeFocusOnTab: false\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the feedback bars take the keyboard focus"
+  }
+ },
+ {
+  "name": "R11 UI Space shows the words of the feedback",
+  "edits": [
+   {
+    "file": "qml/components/FeedbackBars.qml",
+    "find": "    Keys.onSpacePressed: bars.words = !bars.words\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-lesson-flow",
+   "size": "390x844",
+   "step": "the words are shown"
+  }
  }
 ]

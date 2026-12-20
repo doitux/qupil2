@@ -93,7 +93,10 @@ decided since waits for the next closing, I-24) and gets its current text; a tas
 withdrawn (made private or removed) goes. New things enter a correction only when the teacher
 marks them as really given in that lesson (`correct(..., additions)`): a forgotten point or a
 whole forgotten task of this student on this card. A new idea is never a correction (I-17); it
-stays a draft until the next closing.
+stays a draft until the next closing. The internal state of a correction is the one the lesson left, too: a task
+finished or paused since keeps its state of then (so "Doch nicht geschafft" stays possible until
+the next real closing), a task the correction adds comes as given, a task created since is not
+part of it (review round 10).
 
 **Finished stays finished (B1, 17.12.2026, D-02):** a finished task can be set back only while
 no closing has shown it finished (public or internal state); after that a new main task is

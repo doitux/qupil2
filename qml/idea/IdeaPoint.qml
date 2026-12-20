@@ -28,6 +28,22 @@ Item {
     Accessible.checked: done
     Accessible.onPressAction: if (tickable) toggled()
     Accessible.onToggleAction: if (tickable) toggled()
+    // A point to tick is reached by keyboard too: Tab, then Space or Enter (review round 10)
+    activeFocusOnTab: tickable
+    Keys.onSpacePressed: if (tickable) toggled()
+    Keys.onReturnPressed: if (tickable) toggled()
+    Keys.onEnterPressed: if (tickable) toggled()
+
+    // The keyboard focus: a frame around the line
+    Rectangle {
+        visible: row.activeFocus
+        anchors.fill: parent
+        anchors.margins: -3
+        radius: Theme.radiusSmall
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accentText
+    }
 
     RowLayout {
         id: line

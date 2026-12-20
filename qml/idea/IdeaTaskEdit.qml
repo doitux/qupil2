@@ -136,24 +136,22 @@ ColumnLayout {
             Accessible.name: qsTrId("idea.due.name").arg(task.title)
             onClicked: task.win.setTask(task.index, "due", !task.due)
         }
-        // The arrow unfolds too (it was only a picture: a tap on it did nothing). The title
-        // beside it is what a screen reader gets
-        Item {
+        // The arrow unfolds too, also by keyboard (Tab, Space or Enter; review round 10), like
+        // the arrow on the student's card
+        IconButton {
             objectName: "ideaTaskFold"
             Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 32
-            Layout.topMargin: -3
+            Layout.topMargin: -5
             Layout.rightMargin: -8
-            Icon {
-                anchors.centerIn: parent
-                width: 16
-                height: 16
-                name: "chevronDown"
-                color: Theme.icon
-                rotation: task.open ? 180 : 0
-            }
-            TapHandler { onTapped: task.win.setTask(task.index, "open", !task.open) }
+            // (a tap does not take the cursor out of a field, like the other buttons here)
+            focusPolicy: Qt.TabFocus
+            size: 36
+            iconSize: 16
+            quiet: true
+            iconName: "chevronDown"
+            iconRotation: task.open ? 180 : 0
+            text: task.open ? qsTrId("idea.task.fold.close").arg(task.title) : qsTrId("idea.task.fold.open").arg(task.title)
+            onClicked: task.win.setTask(task.index, "open", !task.open)
         }
     }
 

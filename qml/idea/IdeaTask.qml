@@ -212,6 +212,20 @@ ColumnLayout {
             Accessible.role: Accessible.Button
             Accessible.name: qsTrId("practice.points_done", block.donePoints.length)
             Accessible.onPressAction: block.doneOpen = !block.doneOpen
+            // By keyboard too: Tab, then Space or Enter (review round 10)
+            activeFocusOnTab: true
+            Keys.onSpacePressed: block.doneOpen = !block.doneOpen
+            Keys.onReturnPressed: block.doneOpen = !block.doneOpen
+            Keys.onEnterPressed: block.doneOpen = !block.doneOpen
+            Rectangle {
+                visible: parent.activeFocus
+                anchors.fill: parent
+                anchors.margins: -3
+                radius: Theme.radiusSmall
+                color: "transparent"
+                border.width: 2
+                border.color: Theme.accentText
+            }
             RowLayout {
                 id: doneRow
                 anchors.verticalCenter: parent.verticalCenter

@@ -278,7 +278,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 ### Phase 3 – Lehrer-Oberfläche, Einzelunterricht (4–6 Tage), im Testmodus
 - „+ Stunde“ und „Vorbereiten“ mit laufenden Aufgaben, „dran“ und leeren Eingabefeldern (D-16, D-17)
-- Direkt nach dem Merge von PR #29, als eigener PR mit Bildern vorab: „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, D-17 vom 20.12.2026, OP-58) und, im selben PR, eine weitere Stunde am selben Tag über „+ Stunde“ (D-06, OP-59)
+- Direkt nach dem Merge von PR #29, als eigener PR mit Bildern vorab: „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, D-17 vom 20.12.2026, OP-58) und, im selben PR, eine weitere Stunde am selben Tag über „+ Stunde“ (D-06, OP-59), „dran“ über den Stundenabschluss (D-09, OP-60) und der Hinweis „nicht abgeschlossen“ erst ab Beginn der Stunde (OP-61)
 - „Speichern“ und „Stunde abschließen“ getrennt, mit dezentem Hinweis bei vergessenem Abschluss
 - Zustände der Aufgabe: Pausieren „bis etwa“, Wiederaufnehmen, „Pause vorbei“ (D-20); Abschließen einer Aufgabe
 - Unterrichtsverlauf mit kompakter Ansicht, Rückmeldungsbalken je Übephase und Korrektur
