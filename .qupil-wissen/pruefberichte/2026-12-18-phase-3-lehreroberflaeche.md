@@ -463,6 +463,18 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 | Der UI-Schritt „Fokus bleibt nach der Leertaste“ setzte den Fokus selbst; „alle privat: leer“ wurde nicht geprüft | Prüft nur noch, ob der Fokus geblieben ist; zweiter Schüler mit nur privaten Notizen | UI `practice-tasks`, `lessonPreviewLooksPastTwentyPrivateNotes` |
 | Die Regelprüfung übersah `this->finishPlan(…)` und eine vorher gelesene Zeile als „geladen“ | `this->` zählt; der Türsteher muss den eigenen Parameter für den geladenen Text bekommen (2 Gegentests) | `tools/dev/test_check_rules.py` |
 
+**Vor Runde 10 (ganzer Diff, auf `013642c1`): 0 Blocker, 7 Befunde „Später“.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| Fokusrahmen und gewählte Fassung sahen im hellen Design gleich aus | Gewählt = weiche Akzentfläche, Fokus = Rahmen | Bild `practice-conflict-focus` |
+| Der Screenreader las nur „Fassung 1 · Datum“ | Beschreibung mit dem Inhalt der Fassung | `qml/pages/StudentDetail.qml` |
+| Fokus per `forceActiveFocus`, Enter ungeprüft | Echter Tab auf Fassung 2, Enter wählt sie | UI `practice-lesson-flow` |
+| Konzept: „+ Stunde immer leer“ gegen das Weiterarbeiten an einer gespeicherten Stunde (D-06, D-10) | Als Rückfrage vermerkt (D-17, OP-58), keine stille Änderung | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| Konzept: Ziel von „Stunde daraus machen“ bei schon abgeschlossener Stunde; wann der Knopf erscheint | Als Fragen in OP-58 für die Bilder | OP-58 |
+| Konzept: D-10, Fall G und Zusammenfassung widersprachen 3A | 3A-Vermerk ergänzt | Gesamtkonzept |
+| Konzept: Paul-Schritt 5 übersprang „Was war dran?“ | Ergänzt | Gesamtkonzept §7.3 |
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -605,9 +617,9 @@ am 20.12.2026 entschieden hast: Sie kommen direkt nach dem Merge in einem eigene
 
 | Befund (Quelle) | Was daraus wurde | Nachweis |
 |---|---|---|
-| Vorbereitung erscheint nicht in „+ Stunde“ (ChatGPT B1) | Entscheidung: Variante C – „+ Stunde“ bleibt immer leer, die Vorbereitung wird an ihrer Karte angewählt („Stunde daraus machen“ bei Karten mit Aufgaben); Gesamtkonzept D-17, D-28, Paul angepasst, ohne Widerspruch zur übrigen Logik; Bau nach dem Merge | OP-58, `.qupil-wissen/projekt-entscheidungen.md` |
+| Vorbereitung erscheint nicht in „+ Stunde“ (ChatGPT B1) | Entscheidung: Variante C – „+ Stunde“ bleibt immer leer, die Vorbereitung wird an ihrer Karte angewählt („Stunde daraus machen“ bei Karten mit Aufgaben); Gesamtkonzept D-17, D-28, Paul angepasst; die Vorprüfung fand noch Stellen (D-10, Fall G, Zusammenfassung, Paul-Schritt 5) und offene Fragen, die jetzt vermerkt bzw. in OP-58 stehen; Bau nach dem Merge | OP-58, `.qupil-wissen/projekt-entscheidungen.md` |
 | Keine zweite Stunde am selben Tag; „+ Stunde“ öffnet die abgeschlossene (ChatGPT B2, als Datenverlust gemeldet: verloren geht nur, was man im sichtbaren Feld selbst löscht) | Entscheidung: „+ Stunde“ fragt künftig „ansehen“ oder „weitere Stunde“; deren Abschluss beginnt eine neue Übe-Runde; Bau nach dem Merge zusammen mit C | OP-59 |
-| Konfliktfassung nicht per Tastatur wählbar (ChatGPT B3) | Fassungen sind fokussierbare Auswahlknöpfe (Tab, Leertaste, Enter, Screenreader, Fokusrahmen) | UI `practice-lesson-flow` |
+| Konfliktfassung nicht per Tastatur wählbar (ChatGPT B3) | Fassungen sind fokussierbare Auswahlknöpfe: Tab, Leertaste, Enter, Screenreader mit Name und Inhalt der Fassung; gewählt = Fläche, Fokus = Rahmen | UI `practice-lesson-flow` (echter Tab, Leertaste, Enter, Bilder angesehen) |
 | (Später, ChatGPT W1) Leere Seite ohne Hinweis, wenn „Aufgaben verwenden“ aus ist | Der Hinweis zählt nur sichtbare Bereiche. Der erste rote Schritt suchte den Hinweis über den Barrierefreiheitsbaum, in dem reiner Text nicht steht; er sucht jetzt unter den Elementen, der Sabotagefall belegt ihn | UI `practice-private-note` |
 | (Später, ChatGPT W2) D-36 nennt einen Abschluss bei ruhender Führung, Variante 3A hat dort keinen Knopf | Im Gesamtkonzept bei D-36 vermerkt | `.qupil-wissen/themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md` |
 | (Später, DeepSeek 1) Regelprüfung übersieht `DataService::finishPlan(…)` | Erkannt (Gegentest) | `tools/dev/test_check_rules.py` |

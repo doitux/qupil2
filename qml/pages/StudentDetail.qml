@@ -1251,15 +1251,19 @@ Item {
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: chosen
                 Accessible.name: qsTrId("practice.conflict.version").arg(index + 1).arg(Data.formatDate(modelData.date || "", true))
+                // What the version says, read out as well (the lines below are plain text)
+                Accessible.description: (modelData.lines || []).map(l => l.title + (l.changes.length > 0
+                                        ? ": " + l.changes.map(c => c.kind + " " + c.text).join(", ") : "")).join("; ")
                 Accessible.onPressAction: practiceConflictSheet.chosen = modelData.id
                 onClicked: practiceConflictSheet.chosen = modelData.id
                 Keys.onReturnPressed: practiceConflictSheet.chosen = modelData.id
                 Keys.onEnterPressed: practiceConflictSheet.chosen = modelData.id
                 background: Rectangle {
+                    // Chosen: the soft accent fill; the focus: the frame (both can be told apart)
                     radius: Theme.radiusLarge
-                    color: Theme.surface
-                    border.width: versionCard.chosen || versionCard.visualFocus ? 2 : 1
-                    border.color: versionCard.chosen ? Theme.accent : versionCard.visualFocus ? Theme.accentText : Theme.border
+                    color: versionCard.chosen ? Theme.accentSoft : Theme.surface
+                    border.width: versionCard.visualFocus ? 2 : 1
+                    border.color: versionCard.visualFocus ? Theme.accentText : versionCard.chosen ? Theme.accent : Theme.border
                 }
                 contentItem: ColumnLayout {
                     spacing: 6

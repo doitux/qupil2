@@ -3333,6 +3333,18 @@ void UiTest::addCases()
                        Node take;
                        return find(u"^Diese Fassung verwenden$"_s, &take) && take.item && take.item->isEnabled();
                    })
+                << key(Qt::Key_Tab, u"Tab goes to the second version"_s)
+                << check(u"the second version has the focus"_s, [this] {
+                       Node version;
+                       return find(u"^Fassung 2 · "_s, &version) && version.item && version.item->hasActiveFocus();
+                   })
+                << key(Qt::Key_Return, u"Enter chooses it"_s)
+                << check(u"Enter chose the second version"_s, [this] {
+                       Node first, second;
+                       return find(u"^Fassung 1 · "_s, &first) && find(u"^Fassung 2 · "_s, &second) && first.item && second.item
+                              && second.item->property("chosen").toBool() && !first.item->property("chosen").toBool();
+                   })
+                << snap(u"practice-conflict-focus"_s)
                 << key(Qt::Key_Escape, u"close without choosing"_s) << gone(u"^Diese Fassung verwenden$"_s)
                 << act(u"the lesson ends today again"_s, [this, flowMembership] {
                        m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, m_data->today() } });
