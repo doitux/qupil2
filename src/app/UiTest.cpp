@@ -3442,6 +3442,51 @@ void UiTest::addCases()
                        return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->property("words").toBool();
                    });
 
+        // Review round 11 (B1): Qupil leaves test mode (on a phone: in the background) while a
+        // lesson window is open. The window closes without saving; nothing reaches the real data,
+        // not even a draft
+        auto realNotes = std::make_shared<int>(-1);
+        auto realDraft = std::make_shared<QString>();
+        Case &leave = add(u"practice-testmode-leave"_s,
+                          u"test mode, phase 3: leaving test mode closes an open lesson window, the real data stays as it was"_s);
+        leave.steps << act(u"the real data before (invented)"_s, [this, realNotes, realDraft] {
+                           if (m_app->testMode())
+                               m_app->setTestMode(false);
+                           *realNotes = m_app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s).size();
+                           *realDraft = m_app->keptDraft(u"note"_s);
+                       })
+                    << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                    << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                    << act(u"today's lesson of Lena is new"_s, [this, sampleMembership] {
+                           QString membership;
+                           if (!sampleMembership(u"Lena Muster"_s, &membership))
+                               return;
+                           const QString today = m_data->practiceLesson(membership, m_data->today()).value(u"entry_id"_s).toString();
+                           if (!today.isEmpty())
+                               m_app->store()->update(u"lesson_entry"_s, today, { { u"state"_s, 2 } });
+                       })
+                    << openStudent(u"Lena Muster"_s)
+                    << tap(u"^Stunde$"_s, u"open the lesson window"_s) << see(u"^(Stunde abschließen|Abschließen)$"_s)
+                    << tap(u"edit:^Notiz$"_s) << type(u"UI-Testnotiz vor dem Wechsel"_s)
+                    << act(u"Qupil leaves test mode (as in the background)"_s, [this] { m_app->setTestMode(false); })
+                    << check(u"normal mode again"_s, [this] { return !m_app->testMode() && !m_app->busy(); }, 10000)
+                    << gone(u"^(Stunde abschließen|Abschließen)$"_s)
+                    << check(u"the window is closed"_s, [this] {
+                           for (QObject *o : m_window->findChildren<QObject *>())
+                               if (o->property("withTasks").isValid() && o->property("visible").toBool())
+                                   return false;
+                           return true;
+                       })
+                    << check(u"nothing reached the real data"_s, [this, realNotes] {
+                           const QList<QVariantMap> notes = m_app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s);
+                           for (const QVariantMap &n : notes)
+                               if (n.value(u"content"_s).toString().contains(u"UI-Testnotiz"_s))
+                                   return false;
+                           return int(notes.size()) == *realNotes;
+                       })
+                    << check(u"the real draft is as it was"_s, [this, realDraft] { return m_app->keptDraft(u"note"_s) == *realDraft; })
+                    << snap(u"practice-testmode-leave"_s);
+
         // "Nur für mich" for a whole note (D-35, test mode): never in a message
         Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
         n.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })

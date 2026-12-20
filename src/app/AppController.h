@@ -287,6 +287,9 @@ signals:
     void filePicked(const QString &purpose, const QUrl &file, const QString &error);
     //! The whole database was replaced (import / restore): reload everything
     void dataReplaced();
+    //! The open data is about to close (test mode on or off, restore, take-over, reset): every
+    //! open window closes now, without saving, while the data it came from is still open
+    void dataClosing();
     //! Test mode: the sample data was reset deliberately (fresh invented data is ready)
     void testDataReset();
     //! resetDevice: the data is gone; sync and Wi-Fi forget their accounts and pairings

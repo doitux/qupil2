@@ -69,6 +69,8 @@ class TestPracticeHistory : public QObject
         singleCard(name, student, &membership);
         return membership;
     }
+    static QVariant fromJson(const QString &json) { return QJsonDocument::fromJson(json.toUtf8()).toVariant(); }
+
     static QVariantMap byId(const QVariantList &list, const QString &id)
     {
         for (const QVariant &v : list)
@@ -1186,6 +1188,84 @@ private slots:
         const QVariantMap kept = line(m_practice->history(mia, card).value(0).toMap(), mine);
         QVERIFY(!kept.isEmpty());
         QVERIFY(kept.value(u"private"_s).toBool());
+    }
+
+    void correctionKeepsHistoricalOrderAfterReordering()
+    {
+        // Review round 11 (B2 A): the corrected lesson keeps its order of then; the card and the
+        // next closing have today's
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString a = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString b = m_practice->addTask(card, mia, u"Gigue"_s);
+        hold(card, u"2026-11-04"_s);
+        QVERIFY(m_practice->moveTask(b, -1));   // today: Gigue, Menuett
+        const QString forgotten = m_practice->addPoint(a, u"Auftakt zählen"_s);
+        QVERIFY(!m_practice->correct(mia, card, at(u"2026-11-05"_s), { forgotten }).isEmpty());
+        const auto order = [](const QVariantMap &e) {
+            QStringList ids;
+            for (const QVariant &v : e.value(u"lines"_s).toList())
+                ids << v.toMap().value(u"task_id"_s).toString();
+            return ids;
+        };
+        QCOMPARE(order(m_practice->history(mia, card).value(0).toMap()), (QStringList { a, b }));
+        hold(card, u"2026-11-11"_s);
+        QCOMPARE(order(m_practice->history(mia, card).value(0).toMap()), (QStringList { b, a }));
+    }
+
+    void correctionOfForgottenTaskKeepsLaterPrivatePointOut()
+    {
+        // Review round 11 (B2 B): a task really given but entered later comes with the points
+        // chosen; a private thought added to it since is not part of the old lesson. It shows
+        // with the next closing
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        m_practice->addTask(card, mia, u"Menuett"_s);
+        hold(card, u"2026-11-04"_s);
+        const QString late = m_practice->addTask(card, mia, u"Gigue"_s);
+        const QString given = m_practice->addPoint(late, u"Takt 1–8"_s);
+        const QString thought = m_practice->addPoint(late, u"Eltern ansprechen"_s, true);
+        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s), { late, given });
+        QVERIFY(!corrected.isEmpty());
+        QCOMPARE(changes(line(m_practice->history(mia, card).value(0).toMap(), late)), QStringList { u"+ Takt 1–8"_s });
+        // The internal state holds the given point, open and public, and not the thought
+        const QVariantList internal = fromJson(m_store->get(u"lesson_close"_s, corrected).value(u"internal_state"_s).toString())
+                                          .toMap().value(u"tasks"_s).toList();
+        const QVariantList points = byId(internal, late).value(u"points"_s).toList();
+        QCOMPARE(points.size(), 1);
+        QCOMPARE(points.first().toMap().value(u"id"_s).toString(), given);
+        QVERIFY(!points.first().toMap().value(u"private"_s).toBool());
+        hold(card, u"2026-11-11"_s);
+        bool shown = false;
+        for (const QVariant &v : line(m_practice->history(mia, card).value(0).toMap(), late).value(u"changes"_s).toList())
+            shown = shown || v.toMap().value(u"point_id"_s).toString() == thought;
+        QVERIFY(shown);
+    }
+
+    void correctionInternalStateHoldsWhatItGives()
+    {
+        // Round 11 (DeepSeek 1): a point added after the lesson and given by the correction is in
+        // its internal state, open and public; a point private and ticked in the lesson, public
+        // since and given by the correction, stands open there
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Menuett"_s);
+        const QString secret = m_practice->addPoint(t, u"Auftakt zählen"_s, true);
+        QVERIFY(m_practice->tickPoint(secret, u"2026-11-04"_s));
+        hold(card, u"2026-11-04"_s);
+        const QString later = m_practice->addPoint(t, u"Takt 9"_s);
+        QVERIFY(m_practice->setPointPrivate(secret, false));
+        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s), { later, secret });
+        QVERIFY(!corrected.isEmpty());
+        const QVariantList internal = fromJson(m_store->get(u"lesson_close"_s, corrected).value(u"internal_state"_s).toString())
+                                          .toMap().value(u"tasks"_s).toList();
+        const QVariantList points = byId(internal, t).value(u"points"_s).toList();
+        for (const QString &pid : { later, secret }) {
+            const QVariantMap p = byId(points, pid);
+            QVERIFY2(!p.isEmpty(), qPrintable(pid));
+            QVERIFY(!p.value(u"private"_s).toBool());
+            QVERIFY(p.value(u"done_on"_s).toString().isEmpty());
+        }
     }
 
     // ---------------------------------------------------------------- review round 3

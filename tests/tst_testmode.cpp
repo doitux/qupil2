@@ -218,8 +218,15 @@ private slots:
         // First save as a note in the isolated sample database, too: normal notes stay usable.
         QVERIFY(!data->addNote(membershipId, today, u"Testmodus-Notiz"_s, false).isEmpty());
 
-        // Leave test mode: the productive database is back and unchanged; the sample database stays.
+        // Leave test mode: first every open window is told to close, while the sample data is still
+        // open (review round 11, B1); then the productive database is back and unchanged.
+        bool closingWhileSampleOpen = false;
+        const auto closingSeen = QObject::connect(app.get(), &AppController::dataClosing, [&] {
+            closingWhileSampleOpen = app->testMode() && app->database()->isOpen() && app->databasePath() != productivePath;
+        });
         app->setTestMode(false);
+        QObject::disconnect(closingSeen);
+        QVERIFY(closingWhileSampleOpen);
         QVERIFY(!app->testMode());
         QVERIFY(app->database()->isOpen());
         QCOMPARE(app->databasePath(), productivePath);
