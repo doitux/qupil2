@@ -582,6 +582,20 @@ Fenster. Rot `6de96879`, grün `31094bf3`.
 | (Später, DeepSeek 1) Signatur und Kommentare des Türstehers veraltet | Berichtigt | `docs/tasks-model.md`, `src/app/DataService.h` |
 | (Später, DeepSeek 2) Die Regelprüfung übersieht ein Schreiben über eine gated Funktion (`planToTasks` über `finishPlan`) | Zählt jetzt als Schreiben; `appendToNote` mit Grund in der Ausnahmeliste; die Prüfung auf `get(` gilt für jeden Türsteher-Aufruf (2 Gegentests) | `tools/dev/test_check_rules.py` |
 
+## 23. Läufe nach Runde 8
+
+- Sabotage: ein voller Lauf aller 126 Fälle auf `cbd7bf8f`: 125 erkannt, jeder an seiner benannten Stelle. Nicht
+  erkannt: „Enter klappt den Verlauf auf“. Enter wird unter Linux doppelt abgedeckt, vom eigenen Handler und von Qt
+  selbst. Der eigene Handler bleibt für Systeme, deren Knöpfe nur auf die Leertaste reagieren; der UI-Schritt prüft
+  Enter weiter. Den Fall habe ich gestrichen (`9f434466`, jetzt 125 Fälle). Die Ausgabe des Werkzeugs steht
+  unverändert in `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt`.
+- `tools/dev/check-all.sh` auf `cbd7bf8f` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 61 von 61, die des
+  Sabotage-Werkzeugs 11 von 11, Bau ok, alle 13 CTest-Programme grün (`tst_practice_history` 87 Fälle), dieselben 17
+  UI-Fälle wie in §19 je Handy (390×844) und Tablet (1280×800) grün, diesmal ohne Absturz; Bilder des Verlaufs
+  angesehen.
+- CI (Qt 6.8.3) auf `cbd7bf8f`, Push- und PR-Lauf je: Linux, Windows, macOS, Sanitizer, Project rules,
+  TestFlight-Textlänge, iOS, Android, Übersetzungen grün.
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -594,7 +608,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`; grün `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
-| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21); CI-Ergebnis in §21 und im Prüfauftrag Runde 8 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
+| `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23); CI-Ergebnis in §23 und im Prüfauftrag Runde 9 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
 | `A-UI` | Oberflächentest je neuer Funktion | Jede neue Bedienung hat einen Schritt (§12, §14: „Stunde nachtragen“, Tag vor dem Beginn, Konflikt auf der beendeten Karte, Kopie und Planung privater Notizen; §22: Verlauf per Tastatur) | UI `practice-lesson-flow`, `practice-private-note`, `practice-tasks`, `dialogs-lesson-window` |
 | `A-S1` | Kein Datensatz verloren | Zuordnung mit neuen Aufgaben bleibt beim Entfernen; Löschen gesperrt, solange das Archiv das neue Modell nicht aufnimmt (OP-24); Abschlüsse nur für Schüler, die die Stunde hatten; fremde Aufgaben werden weder verschoben noch gelöscht; anderswo Gelöschtes bleibt gelöscht, ohne das Übrige zu verlieren; Kopien behalten ihren Text; ein altes Fenster über anderswo Gelöschtem meldet es statt still „gespeichert“; private Planblöcke und Bereiche anderer Kopien gehen nicht verloren (Türsteher); das Pausenende der gewählten Fassung bleibt, auch eine offene Pause, und ein alter Abschluss ohne Angabe sagt nichts darüber, gewählt oder nicht; ein altes Fenster überschreibt keinen Text einer anderswo ganz privat geschalteten Notiz und keine private Gruppenkopie | `choosingAnOldClosingWithoutEndKeepsTheEnd`, `choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd`, `gateKnowsANoteSwitchedPrivate`, `gateKnowsACopyWithTheSwitch`, `gateRefusesARowDeletedMeanwhile`, `gateLooksAtEveryCopy`, `gateRefusesAnOldTextOnEveryPlanPath`, `choosingAnOpenPauseClearsTheOtherEnd`, `removingANewStudentKeepsTheirTasks`, `studentWithNewTasksIsNotDeleted`, `privateNotesAreKeptInTheArchive`, `closingCountsOnlyWhoHadTheLesson`, `movingTakesOnlyTheStudentsOwnTask`, `deletedElsewhereIsSkipped`, `keepingPrivateKeepsEachCopysText`, `choosingAPausedVersionKeepsItsEnd`, UI `practice-private-note` |
 | `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung in Phase 3, Schema-Version bleibt 8 (von der Regelprüfung erzwungen) | `src/core/Schema.h` |
