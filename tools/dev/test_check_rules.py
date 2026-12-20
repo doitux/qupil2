@@ -539,6 +539,11 @@ def _(root):
     return gate_repo(root, GATED_CPP + WRAPPER.replace("return finishPlan(", "return this->finishPlan("))
 
 
+@case("writing through DataService::finishPlan without the gate fails", "planToTasks writes a note or plan through finishPlan without the gate")
+def _(root):
+    return gate_repo(root, GATED_CPP + WRAPPER.replace("return finishPlan(", "return DataService::finishPlan("))
+
+
 @case("a gate with a row read in the function fails", "planToTasks gives the gate 'plan.value")
 def _(root):
     return gate_repo(root, GATED_CPP + WRAPPER.replace(

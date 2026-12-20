@@ -3313,6 +3313,26 @@ void UiTest::addCases()
                            }
                    })
                 << see(u"^Auswählen$"_s)
+                // Without a mouse: a version takes the focus with Tab, Space chooses it, and only
+                // then the button to use it is on (review round 9: the versions were plain cards)
+                << tap(u"^Auswählen$"_s, u"open the conflict"_s) << see(u"^Fassung 1 · "_s)
+                << check(u"a version takes the keyboard focus"_s, [this] {
+                       Node version;
+                       if (!find(u"^Fassung 1 · "_s, &version) || !version.item || !version.item->activeFocusOnTab())
+                           return false;
+                       version.item->forceActiveFocus(Qt::TabFocusReason);
+                       return version.item->hasActiveFocus();
+                   })
+                << check(u"nothing chosen yet"_s, [this] {
+                       Node take;
+                       return find(u"^Diese Fassung verwenden$"_s, &take) && take.item && !take.item->isEnabled();
+                   })
+                << key(Qt::Key_Space, u"Space chooses the version"_s)
+                << check(u"the chosen version can be used"_s, [this] {
+                       Node take;
+                       return find(u"^Diese Fassung verwenden$"_s, &take) && take.item && take.item->isEnabled();
+                   })
+                << key(Qt::Key_Escape, u"close without choosing"_s) << gone(u"^Diese Fassung verwenden$"_s)
                 << act(u"the lesson ends today again"_s, [this, flowMembership] {
                        m_app->store()->update(u"membership"_s, *flowMembership, { { u"end_date"_s, m_data->today() } });
                        for (QObject *o : m_window->findChildren<QObject *>())
@@ -3354,6 +3374,25 @@ void UiTest::addCases()
                    })
                 // Off: no task card, no history (D-36, review round 2)
                 << gone(u"^Neue Aufgabe$"_s) << gone(u"^UI-Gigue, neu$"_s)
+                // Nothing left to show on the page (no notes, tasks and history hidden): the usual
+                // hint for an empty page, not a blank one (review round 9)
+                << act(u"no notes and plans left (invented data)"_s, [this, flowMembership] {
+                       for (const QVariant &v : m_data->notes(*flowMembership))
+                           m_data->deleteNote(v.toMap().value(u"id"_s).toString(), false);
+                       for (const QVariant &v : m_data->plans(*flowMembership))
+                           m_data->deletePlan(v.toMap().value(u"id"_s).toString(), false);
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
+                               o->setProperty("membershipId", QString());
+                               o->setProperty("membershipId", *flowMembership);
+                           }
+                   })
+                << check(u"the page without notes says so"_s, [this, flowMembership] {
+                       if (!m_data->notes(*flowMembership).isEmpty() || m_data->practiceTasks(*flowMembership).isEmpty())
+                           return false;   // the case must have tasks and no notes here
+                       Node hint;
+                       return find(u"^Noch keine Notizen"_s, &hint) && hint.item && hint.item->isVisible();
+                   })
                 << tap(u"^Notiz$"_s, u"open the note window"_s) << see(u"^Nur für mich$"_s)
                 << gone(u"^(Stunde abschließen|Abschließen)$"_s)
                 << tap(u"edit:^Notiz$"_s) << type(u"UI-Gespräch mit der Mutter"_s)
