@@ -601,8 +601,7 @@ Fenster. Rot `6de96879`, grün `31094bf3`.
 ## 24. Prüfrunde 9 (ChatGPT und DeepSeek auf `cbd7bf8f`) und Reparatur
 
 ChatGPT: 3 Blocker, 2 „Später“; DeepSeek: kein Blocker, 2 „Später“. Zwei der Blocker sind neue Funktionen, die du
-am 20.12.2026 entschieden hast: Sie kommen direkt nach dem Merge in einem eigenen PR. Rot `1611f240`, grün im
-folgenden Commit.
+am 20.12.2026 entschieden hast: Sie kommen direkt nach dem Merge in einem eigenen PR. Rot `1611f240`, grün `99629022`.
 
 | Befund (Quelle) | Was daraus wurde | Nachweis |
 |---|---|---|
@@ -623,7 +622,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`; grün `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`; grün `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23); CI-Ergebnis in §23 und im Prüfauftrag Runde 9 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
