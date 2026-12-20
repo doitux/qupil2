@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "UiTest.h"
+#include "ReminderAlert.h"
 
 #include <cmath>
 #include <QAccessible>
@@ -3467,9 +3468,21 @@ void UiTest::addCases()
                            if (!today.isEmpty())
                                m_app->store()->update(u"lesson_entry"_s, today, { { u"state"_s, 2 } });
                        })
-                    << openStudent(u"Lena Muster"_s)
+                    // Lena's page opened from the today page (its own stack, pre-check before round 12)
+                    << act(u"the today page"_s, [this] { QMetaObject::invokeMethod(m_window.data(), "selectPage", Q_ARG(QVariant, 0)); })
+                    << tap(u"^Lena Muster$"_s, u"Lena's page from the today page"_s)
                     << tap(u"^Stunde$"_s, u"open the lesson window"_s) << see(u"^(Stunde abschließen|Abschließen)$"_s)
                     << tap(u"edit:^Notiz$"_s) << type(u"UI-Testnotiz vor dem Wechsel"_s)
+                    // A reminder of the sample data waits, too (pre-check before round 12)
+                    << act(u"the reminders of the sample data come up"_s, [] {
+                           if (ReminderAlert *reminders = ReminderAlert::instance()) {
+                               reminders->showAll();
+                               reminders->showAll();   // two groups: the second must not come up later
+                           }
+                       })
+                    << check(u"a reminder of the sample data waits"_s, [] {
+                           return ReminderAlert::instance() && !ReminderAlert::instance()->pending().isEmpty();
+                       })
                     << act(u"Qupil leaves test mode (as in the background)"_s, [this] { m_app->setTestMode(false); })
                     << check(u"normal mode again"_s, [this] { return !m_app->testMode() && !m_app->busy(); }, 10000)
                     << gone(u"^(Stunde abschließen|Abschließen)$"_s)
@@ -3487,6 +3500,16 @@ void UiTest::addCases()
                            return int(notes.size()) == *realNotes;
                        })
                     << check(u"the real draft is as it was"_s, [this] { return m_app->keptDraft(u"note"_s).contains(u"UI-Entwurf echt"_s); })
+                    << check(u"no reminder of the sample data is left"_s, [] {
+                           return ReminderAlert::instance() && ReminderAlert::instance()->pending().isEmpty();
+                       })
+                    << check(u"the student page of the sample data is gone"_s, [this] {
+                           for (QObject *o : m_window->findChildren<QObject *>())
+                               if (o->property("practiceOn").isValid() && o->property("visible").toBool()
+                                   && !o->property("studentId").toString().isEmpty())
+                                   return false;
+                           return true;
+                       })
                     << snap(u"practice-testmode-leave"_s)
                     << act(u"the draft from before back"_s, [this, realDraft] { m_app->keepDraft(u"note"_s, *realDraft); });
 

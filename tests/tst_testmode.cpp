@@ -234,6 +234,12 @@ private slots:
         QCOMPARE(data->notes(productive.membershipId).size(), 1);
         QVERIFY(data->plainText(data->notes(productive.membershipId).first().toMap().value(u"content"_s).toString())
                     .contains(u"Produktive Notiz"_s));
+        // A window still holding the sample lesson cannot add a note to the real data, not even
+        // one that nobody sees (pre-check before round 12)
+        const int realNotes = int(app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s).size());
+        QVERIFY(data->addNote(membershipId, today, u"Alte Testmodus-Notiz"_s, false).isEmpty());
+        QVERIFY(data->addNote(QString(), today, u"Notiz ohne Stunde"_s, false).isEmpty());
+        QCOMPARE(int(app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s).size()), realNotes);
         const QStringList productiveTables = tableNames(*app->database());
         QVERIFY(!productiveTables.contains(u"practice_task"_s));
         QVERIFY(!productiveTables.contains(u"task_point"_s));
