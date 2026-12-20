@@ -1,6 +1,6 @@
 # Qupil 2 – Offene Punkte („später“)
 
-Stand: 18.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in einem Prüfbericht oder Review als
+Stand: 20.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in einem Prüfbericht oder Review als
 „später“ eingestuft wird, steht hier mit Nummer, Herkunft und Zielphase. Vor dem Start einer Phase liest der
 ausführende Agent alle Punkte mit dieser Zielphase und nimmt sie in seine Aufgabenliste auf. Der Prüfbericht der
 Phase nennt jeden davon mit Nummer und Stand (erledigt mit Test, oder verschoben mit Grund – dann entscheidet der
@@ -52,6 +52,7 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-53 | Ziel: Phase 3 | Stand: verschoben | Nachgetragene Stunde (Tag vor der neuesten abgeschlossenen) im Verlauf nach Datum einsortieren, keine neue Übephase (Variante B). Entscheidung des Nutzers am 18.12.2026: erst PR #29 ohne neue Funktion reparieren und mergen, dann als eigener PR (Runde 4, Bilder angesehen).
 - OP-54 | Ziel: Phase 3 | Stand: verschoben | Lehnt die zentrale Prüfung für Privates/Gelöschtes ein Speichern ab, bleibt das Fenster mit dem getippten Text offen und bietet „neu laden“ an (heute: Meldung, Eingabe verworfen). Entscheidung des Nutzers am 19.12.2026: neue Funktion, daher nach dem Merge als eigener PR (Review-Runde 6).
 - OP-56 | Ziel: Phase 3 | Stand: verschoben | Der Türsteher lehnt zu streng ab: Hat eine Notiz schon eine private Stelle, wird auch eine harmlose Änderung anderswo am öffentlichen Teil als „inzwischen privat“ gewertet; die privaten Teile von geladenem und jetzigem Stand vergleichen statt jede Änderung abzulehnen, mit Test (Review-Runde 7, ChatGPT W1; sichere Richtung, nach Regel Y „Später“, nach dem Merge).
+- OP-58 | Ziel: Phase 3 | Stand: verschoben | „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, Entscheidung des Nutzers am 20.12.2026): über „Was war dran?“ ins Stundenfenster mit dem Angehakten und „dran“; Übernommenes verbraucht, der Rest bleibt Vorbereitung; „+ Stunde“ bleibt leer. Mit den Bildern zu klären: Hat die Stunde schon eine Notiz, wird der Text angehängt? Direkt nach dem Merge als eigener PR, zuerst Bilder; Akzeptanzfall Paul als Test (Review-Runde 9, ChatGPT B1).
 
 ## Phase 7 (Gruppen, Karten)
 
