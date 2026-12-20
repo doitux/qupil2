@@ -371,6 +371,28 @@ private slots:
         QVERIFY(early.now() > HybridClock::make(20000, 2));
     }
 
+    void closeTellsFirstWhileOpen()
+    {
+        // Review round 11 (B1): closing the data tells first, while it is still open, so every
+        // window that writes to it closes before the next data opens; closed data tells nothing
+        Database db;
+        QString error;
+        QVERIFY2(db.open(file(u"close.db"_s), &error), qPrintable(error));
+        QCOMPARE(db.schemaVersion(), Schema::Version);
+        int told = 0;
+        bool openWhenTold = false;
+        connect(&db, &Database::aboutToClose, this, [&] {
+            ++told;
+            openWhenTold = db.isOpen();
+        });
+        db.close();
+        QCOMPARE(told, 1);
+        QVERIFY(openWhenTold);
+        QVERIFY(!db.isOpen());
+        db.close();
+        QCOMPARE(told, 1);
+    }
+
     void storeWritesAndLogs()
     {
         Database db;
