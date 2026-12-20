@@ -2103,5 +2103,50 @@
    "test": "correctionOfAPointMadePublicSinceShowsItOnce",
    "expect": "'!line(e, hidden).value(u\"private\"_s).toBool()' returned FALSE"
   }
+ },
+ {
+  "name": "R11 a given point keeps its tick of the lesson in a correction",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            p.insert(u\"done_on\"_s, wv.toMap().value(u\"done_on\"_s));\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionKeepsPointStatesOfTheLesson",
+   "expect": "Compared lists differ at index 0."
+  }
+ },
+ {
+  "name": "R11 a forgotten point is given open",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            p.insert(u\"done_on\"_s, QString());   // given open in that lesson\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionKeepsPointStatesOfTheLesson",
+   "expect": "Compared lists differ at index 1."
+  }
+ },
+ {
+  "name": "R11 a private task deleted since keeps its line in a correction",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    for (const QVariant &v : previousInternal)\n        if (findById(internal, v.toMap().value(u\"id\"_s).toString()).isEmpty())\n            internal << v;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionKeepsAPrivateTaskDeletedSince",
+   "expect": "'!kept.isEmpty()' returned FALSE"
+  }
  }
 ]

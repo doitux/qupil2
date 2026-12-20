@@ -98,7 +98,9 @@ finished or paused since keeps its state of then (so "Doch nicht geschafft" stay
 the next real closing). A whole task the correction adds counts as given running in that lesson,
 also when it was finished or paused since. What the correction gives is public in both states:
 a task or point that was private then and is public now is no private line or point of it. A
-task created since and not added is not part of it (review round 10).
+point keeps its tick of then (ticked since waits for the next closing); a forgotten point added
+by the correction was given open. A task created since and not added is not part of it; a task
+of the lesson deleted since keeps its words there (review round 10).
 
 **Finished stays finished (B1, 17.12.2026, D-02):** a finished task can be set back only while
 no closing has shown it finished (public or internal state); after that a new main task is

@@ -951,21 +951,25 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
         QHash<QString, QVariantMap> current;
         for (const QVariant &pv : t.value(u"points"_s).toList())
             current.insert(pv.toMap().value(u"id"_s).toString(), pv.toMap());
+        // A point keeps its tick of then: ticked or unticked since waits for the next closing
+        // (I-24, second pre-check before round 11)
         for (const QVariant &wv : wasPoints) {
             const QString pid = wv.toMap().value(u"id"_s).toString();
-            const QVariantMap p = current.value(pid);
+            QVariantMap p = current.value(pid);
             if (p.isEmpty() || p.value(u"private"_s).toBool())
                 continue;
+            p.insert(u"done_on"_s, wv.toMap().value(u"done_on"_s));
             points << p;
             taken.insert(pid);
         }
         for (const QVariant &pv : t.value(u"points"_s).toList()) {
-            const QVariantMap p = pv.toMap();
+            QVariantMap p = pv.toMap();
             const QString pid = p.value(u"id"_s).toString();
             if (taken.contains(pid) || !chosen.contains(pid) || p.value(u"private"_s).toBool())
                 continue;
             if (p.value(u"published_in"_s).toString().isEmpty())
                 publish << pid;
+            p.insert(u"done_on"_s, QString());   // given open in that lesson
             points << p;
         }
         return points;
@@ -1033,6 +1037,10 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
         e.insert(u"points"_s, points);
         internal << e;
     }
+    // A task of the lesson that is gone since keeps its words there (a private one its line)
+    for (const QVariant &v : previousInternal)
+        if (findById(internal, v.toMap().value(u"id"_s).toString()).isEmpty())
+            internal << v;
     Store *store = m_data->m_store;
     store->beginBatch();
     bool ok = !store->create(u"lesson_close"_s,
