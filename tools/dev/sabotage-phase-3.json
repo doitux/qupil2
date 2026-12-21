@@ -2686,7 +2686,7 @@
   "unit": {
    "binary": "tst_core",
    "test": "replacingLoadsTheFolderFirst",
-   "expect": "studentsIn(loaded, u\"Übrig\"_s)"
+   "expect": "'r.complete()' returned FALSE"
   }
  },
  {
