@@ -3513,6 +3513,90 @@ void UiTest::addCases()
                     << snap(u"practice-testmode-leave"_s)
                     << act(u"the draft from before back"_s, [this, realDraft] { m_app->keepDraft(u"note"_s, *realDraft); });
 
+        // Review round 12: the windows "More" brings (sheet music, address import), a root
+        // dialog, the toast's "Undo" and a file picked late: after leaving test mode none of
+        // them is left, nothing reaches the real data
+        auto realItems = std::make_shared<int>(-1);
+        auto realStudents = std::make_shared<int>(-1);
+        auto csvFile = std::make_shared<QString>();
+        const auto visibleWith = [this](const char *property) {
+            for (QObject *o : m_window->findChildren<QObject *>())
+                if (o->property(property).isValid() && o->property("visible").toBool())
+                    return o;
+            return static_cast<QObject *>(nullptr);
+        };
+        const auto named = [this](const QString &name) { return m_window->findChild<QObject *>(name); };
+        Case &more = add(u"practice-testmode-more"_s,
+                         u"test mode: leaving it closes the windows of \"More\", dialogs and late picks, the real data stays as it was"_s);
+        more.steps << act(u"the real data before (invented)"_s, [this, realItems, realStudents, csvFile] {
+                          if (m_app->testMode())
+                              m_app->setTestMode(false);
+                          *realItems = int(m_app->store()->select(u"library_item"_s, u"1 = 1"_s, {}, u"id"_s).size());
+                          *realStudents = int(m_app->store()->select(u"student"_s, u"1 = 1"_s, {}, u"id"_s).size());
+                          *csvFile = QDir(m_folder).filePath(u"ui-erfunden.csv"_s);
+                          QFile f(*csvFile);
+                          if (f.open(QIODevice::WriteOnly))
+                              f.write("Vorname;Nachname\nUi;Importiert\n");
+                      })
+                   << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                   << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                   << act(u"More, sheet music"_s, [this, visibleWith] {
+                          QMetaObject::invokeMethod(m_window.data(), "selectPage", Q_ARG(QVariant, 4));
+                          for (QObject *o : m_window->findChildren<QObject *>())
+                              if (o->property("readyPieces").isValid())
+                                  QMetaObject::invokeMethod(o, "showSubPage", Q_ARG(QVariant, u"library"_s));
+                      })
+                   << tap(u"^Neue Noten$"_s, u"a new title"_s)
+                   << act(u"the new title is filled in (invented)"_s, [visibleWith] {
+                          if (QObject *editor = visibleWith("lendTo"))
+                              QMetaObject::invokeMethod(editor, "set", Q_ARG(QVariant, u"title"_s), Q_ARG(QVariant, u"UI-Noten Testmodus"_s));
+                      })
+                   << act(u"an address import is ready"_s, [this, csvFile] {
+                          for (QObject *o : m_window->findChildren<QObject *>())
+                              if (o->property("mapping").isValid() && o->property("fields").isValid())
+                                  QMetaObject::invokeMethod(o, "picked", Q_ARG(QVariant, QUrl::fromLocalFile(*csvFile)));
+                      })
+                   << check(u"the import window is open"_s, [visibleWith] { return visibleWith("mapping") != nullptr; })
+                   << act(u"the reset question is open, the toast offers Undo"_s, [named] {
+                          if (QObject *dialog = named(u"resetTestDataDialog"_s))
+                              QMetaObject::invokeMethod(dialog, "open");
+                          if (QObject *toast = named(u"toast"_s))
+                              toast->setProperty("undo", true);
+                      })
+                   << act(u"Qupil leaves test mode (as in the background)"_s, [this] { m_app->setTestMode(false); })
+                   << check(u"normal mode again"_s, [this] { return !m_app->testMode() && !m_app->busy(); }, 10000)
+                   << check(u"the sheet music window is closed"_s, [visibleWith] { return visibleWith("lendTo") == nullptr; }, 3000)
+                   << check(u"the import window is closed"_s, [visibleWith] { return visibleWith("mapping") == nullptr; }, 3000)
+                   << check(u"the reset question is closed"_s, [named] {
+                          QObject *dialog = named(u"resetTestDataDialog"_s);
+                          return dialog && !dialog->property("visible").toBool();
+                      }, 3000)
+                   << check(u"the toast offers no Undo of the old data"_s, [named] {
+                          QObject *toast = named(u"toast"_s);
+                          return toast && toast->property("undo").isNull();
+                      })
+                   << check(u"More is back on its first level"_s, [this] {
+                          for (QObject *o : m_window->findChildren<QObject *>())
+                              if (o->property("readyPieces").isValid())
+                                  return o->property("depth").toInt() <= 1;
+                          return false;
+                      }, 3000)
+                   << act(u"a file picked before arrives late"_s, [named, csvFile] {
+                          if (QObject *picker = named(u"csvPicker"_s)) {
+                              picker->setProperty("selectedFile", QUrl::fromLocalFile(*csvFile));
+                              QMetaObject::invokeMethod(picker, "accepted");
+                          }
+                      })
+                   << check(u"the late file opens nothing"_s, [visibleWith] { return visibleWith("mapping") == nullptr; }, 2000)
+                   << check(u"nothing reached the real data"_s, [this, realItems, realStudents] {
+                          for (const QVariantMap &i : m_app->store()->select(u"library_item"_s, u"1 = 1"_s, {}, u"id"_s))
+                              if (i.value(u"title"_s).toString().contains(u"UI-Noten"_s))
+                                  return false;
+                          return int(m_app->store()->select(u"library_item"_s, u"1 = 1"_s, {}, u"id"_s).size()) == *realItems
+                                 && int(m_app->store()->select(u"student"_s, u"1 = 1"_s, {}, u"id"_s).size()) == *realStudents;
+                      })
+                   << snap(u"practice-testmode-more"_s);
+
         // "Nur für mich" for a whole note (D-35, test mode): never in a message
         Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
         n.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })

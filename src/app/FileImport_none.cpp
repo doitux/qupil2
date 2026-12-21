@@ -20,4 +20,15 @@ void pickFile(const QString &into,
         done(QString(), QString(), QString());
 }
 
+void deferForTests(bool defer)
+{
+    (void)defer;
+}
+
+void finishForTests(const QString &path, const QString &name)
+{
+    (void)path;
+    (void)name;
+}
+
 } // namespace FileImport

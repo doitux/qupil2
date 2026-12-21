@@ -27,4 +27,9 @@ bool available();
 void pickFile(const QString &into,
               std::function<void(const QString &path, const QString &name, const QString &error)> done);
 
+//! Tests only (desktop): the next picks wait until finishForTests() answers them, like the
+//! system's picker that answers later
+void deferForTests(bool defer);
+void finishForTests(const QString &path, const QString &name);
+
 } // namespace FileImport

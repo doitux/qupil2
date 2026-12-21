@@ -18,6 +18,8 @@
 #include <functional>
 
 #include "AppController.h"
+#include <QSignalSpy>
+#include "FileImport.h"
 #include "Clock.h"
 #include "DataService.h"
 #include "Database.h"
@@ -595,6 +597,34 @@ private slots:
     }
 
     // Incompatible schema-9 file without the additive task tables is rejected, not replaced.
+    void filePickedAfterTheDataClosedOpensNothing()
+    {
+        // Review round 12: a file asked for while one database was open and answered after it
+        // closed (test mode on or off meanwhile) opens nothing; the caller stops waiting
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        FileImport::deferForTests(true);
+        QSignalSpy picked(app.get(), &AppController::filePicked);
+        app->pickFile(u"csv"_s);
+        QCOMPARE(picked.count(), 0);
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy() && app->database()->isOpen(); }));
+        const QString file = QDir(temp.path()).filePath(u"erfunden.csv"_s);
+        FileImport::finishForTests(file, u"erfunden.csv"_s);
+        QCOMPARE(picked.count(), 1);
+        QVERIFY(picked.at(0).at(1).toUrl().isEmpty());
+        QVERIFY(picked.at(0).at(2).toString().isEmpty());
+        // Asked and answered with the same data open: it comes through
+        app->pickFile(u"csv"_s);
+        FileImport::finishForTests(file, u"erfunden.csv"_s);
+        QCOMPARE(picked.count(), 2);
+        QCOMPARE(picked.at(1).at(1).toUrl(), QUrl::fromLocalFile(file));
+        FileImport::deferForTests(false);
+    }
+
     void incompatibleTestDatabaseIsRejected()
     {
         QTemporaryDir temp;

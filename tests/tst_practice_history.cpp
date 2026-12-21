@@ -1268,6 +1268,27 @@ private slots:
         }
     }
 
+    void correctionInternalStateHasTheTitleAndStateAsGiven()
+    {
+        // Round 12 (DeepSeek 3): the internal state of a correction has the title the public one
+        // has, and a task added as running has no pause date left
+        QString mia;
+        const QString card = singleCard(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(card, mia, u"Tkat 1–8"_s);
+        hold(card, u"2026-11-04"_s);
+        QVERIFY(m_practice->setTaskTitle(t, u"Takt 1–8"_s));
+        const QString paused = m_practice->addTask(card, mia, u"Gigue"_s);
+        QVERIFY(m_practice->setTaskState(paused, Practice::Paused, u"2026-12-01"_s));
+        const QString corrected = m_practice->correct(mia, card, at(u"2026-11-05"_s), { m_practice->addPoint(t, u"Auftakt"_s), paused });
+        QVERIFY(!corrected.isEmpty());
+        const QVariantMap stored = m_store->get(u"lesson_close"_s, corrected);
+        const QVariantList pub = fromJson(stored.value(u"public_state"_s).toString()).toMap().value(u"tasks"_s).toList();
+        const QVariantList internal = fromJson(stored.value(u"internal_state"_s).toString()).toMap().value(u"tasks"_s).toList();
+        QCOMPARE(byId(internal, t).value(u"title"_s).toString(), byId(pub, t).value(u"title"_s).toString());
+        QCOMPARE(byId(internal, paused).value(u"state"_s).toInt(), int(Practice::Active));
+        QVERIFY(byId(internal, paused).value(u"paused_until"_s).toString().isEmpty());
+    }
+
     // ---------------------------------------------------------------- review round 3
 
     //! A task of the lesson window's draft as the window sends it: what it shows now and what it

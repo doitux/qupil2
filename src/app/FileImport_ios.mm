@@ -104,6 +104,14 @@ bool available()
     return true;
 }
 
+void deferForTests(bool)
+{
+}
+
+void finishForTests(const QString &, const QString &)
+{
+}
+
 void pickFile(const QString &into,
               std::function<void(const QString &path, const QString &name, const QString &error)> done)
 {

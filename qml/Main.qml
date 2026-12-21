@@ -808,6 +808,7 @@ ApplicationWindow {
 
     AppDialog {
         id: resetTestDataDialog
+        objectName: "resetTestDataDialog"
         title: qsTrId("testmode.reset")
         text: qsTrId("testmode.reset.confirm")
         iconName: "trash"
