@@ -4185,6 +4185,14 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
         <translation>All changes to the invented sample data will be lost. Your real data is not touched.</translation>
     </message>
+    <message id="work.no_thread">
+        <source>That did not work just now. Please try again.</source>
+        <translation>That did not work just now. Please try again.</translation>
+    </message>
+    <message id="sync.dropped_started_over">
+        <source>Other data was opened meanwhile. The Nextcloud folder was started over already – please enter the password again to join it.</source>
+        <translation>Other data was opened meanwhile. The Nextcloud folder was started over already – please enter the password again to join it.</translation>
+    </message>
     <message id="sync.dropped">
         <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
         <translation>Other data was opened meanwhile – nothing was changed. Please try again.</translation>

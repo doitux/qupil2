@@ -232,17 +232,23 @@ round 12), so every sheet and dialog of the app is reached, also one a page brin
 - the reminders waiting to pop up are dropped (`ReminderAlert::forgetPending`), nothing ticked
   is deleted.
 
-Every worker thread goes through `BackgroundWork.h` (a rule fails any other; the take-over and
-the text conversion are listed with their own guard). Its result reaches only the data it began
+Every worker thread goes through `BackgroundWork.h`, always with the app (a rule fails any other
+thread and a worker without the app; the take-over, the text conversion and the metronome's audio
+thread are listed, counted, with their own guard). Its result reaches only the data it began
 with (review rounds 12 and 13):
 - `inWorker` holds the open data meanwhile (`AppController::beginSync`): test mode, restore,
-  take-over and reset wait or are refused until it has written (the practice book; sync over the
-  Nextcloud and Wi-Fi hold it themselves); a refused test mode switch says so (`setTestMode`
-  returns false, the About page shows "a sync is running");
+  take-over and reset wait or are refused until it has written (the practice book, sync over the
+  Nextcloud and over Wi-Fi); a refused test mode switch says so (`setTestMode` returns false, the
+  About page shows "a sync is running");
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (unlocking the Nextcloud, checking its folder, pairing over Wi-Fi: they replace or join the
-  data themselves); the user is told to try again;
-- a worker that cannot start says so and holds nothing.
+  data themselves); the user is told to try again (after starting the Nextcloud folder over: that
+  it was started over, joining comes next); a folder check dropped by the switch runs again;
+- a worker that cannot start says so ("That did not work just now") and holds nothing; a Wi-Fi
+  connection it would have served is closed.
+
+A reminder ticked in a pop-up of the old data is not deleted after the switch: its waiting
+pop-ups were dropped, and with none waiting `ReminderAlert::acknowledge` does nothing.
 
 "Save to Files" on iOS answering after a switch does not mark the new data as backed up. Menus close on
 any tap outside and are not closed by this. So no window opened on one database writes to the

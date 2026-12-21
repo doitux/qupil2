@@ -92,6 +92,9 @@ SyncController::SyncController(AppController *app, QObject *parent)
         m_soon.stop();
         if (!m_app->testMode() && m_autoSync)
             QTimer::singleShot(3000, this, &SyncController::syncNow);
+        // A folder check dropped by the switch is done again (round 13)
+        if (!m_app->testMode() && connected() && m_key.isEmpty() && !m_checking)
+            checkFolder();
     });
     connect(app, &AppController::deviceReset, this, &SyncController::resetAll);
     connect(app, &AppController::dataReplaced, this, [this] {
@@ -452,8 +455,10 @@ void SyncController::checkFolder()
         saveSettings();
         emit folderExistsChanged();
     }, stop);
-    if (!started)
+    if (!started) {
         stop();
+        setError(qtTrId("work.no_thread"));
+    }
 }
 
 void SyncController::setPassword(const QString &password, JoinMode joinMode)
@@ -466,9 +471,10 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     setError(QString());
     // Not held (it replaces the data itself): if other data is open when the answer comes, its
     // key, decision and replacement are not applied to them – the password is asked again
-    const auto dropped = [this] {
+    const auto dropped = [this, joinMode] {
         setBusy(false);
-        emit message(qtTrId("sync.dropped"));
+        // Starting over changed the folder on the server already: say so, joining comes next
+        emit message(qtTrId(joinMode == StartOver ? "sync.dropped_started_over" : "sync.dropped"));
     };
     const bool started = inWorkerForData<Result>(m_app, this, [account, password, joinMode] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
@@ -510,8 +516,10 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         emit folderExistsChanged();
         syncNow();
     }, dropped);
-    if (!started)
-        dropped();
+    if (!started) {
+        setBusy(false);
+        emit message(qtTrId("work.no_thread"));
+    }
 }
 
 void SyncController::syncNow()
@@ -533,7 +541,6 @@ void SyncController::syncNow()
     const QStringList removeDevices = QSettings().value(u"device/remove"_s).toStringList();
     struct Result { FolderSync::Status status = FolderSync::Status::Failed; FolderSync::Stats stats; QString error; int http = 0; };
     setBusy(true);
-    m_app->beginSync();
     const auto work = [account, key, databasePath, deviceName, appVersion, removeDevices] {
         Result r;
         // Own connection: the GUI keeps working while the sync runs
@@ -606,9 +613,10 @@ void SyncController::syncNow()
             m_syncAgain = false;
             QTimer::singleShot(500, this, &SyncController::syncNow);
         }
-        m_app->endSync();   // last: may finish an import that waited
     };
-    // The data is held already (beginSync above); no thread: done as failed, which lets go
-    if (!inWorker<Result>(nullptr, this, work, done))
-        done(Result {});
+    // Held by inWorker (after done() it lets go: that may finish an import that waited)
+    if (!inWorker<Result>(m_app, this, work, done)) {
+        setBusy(false);
+        setError(qtTrId("work.no_thread"));
+    }
 }

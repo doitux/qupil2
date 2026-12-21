@@ -365,10 +365,10 @@ bool WifiController::hasLocalData() const
     return m_app->database()->isOpen() && !m_app->database()->isEmpty() && !m_app->awaitingSync();
 }
 
+// The open data is held by inWorker (BackgroundWork.h); these only count for busy
 void WifiController::beginWork()
 {
     ++m_running;
-    m_app->beginSync();
     if (m_running == 1)
         emit busyChanged();
 }
@@ -378,7 +378,6 @@ void WifiController::endWork()
     m_running = std::max(0, m_running - 1);
     if (m_running == 0)
         emit busyChanged();
-    m_app->endSync();   // last: may finish an import that waited
 }
 
 // ---------------------------------------------------------------------------- pairing
@@ -507,8 +506,11 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
             break;
         }
     }, dropped);
-    if (!started)
-        dropped();
+    if (!started) {
+        m_connecting = false;
+        emit busyChanged();
+        emit message(qtTrId("work.no_thread"));
+    }
 }
 
 void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, quint16 port, bool paused)
@@ -673,9 +675,12 @@ void WifiController::syncWith(const QString &peerId)
         emit peersChanged();
         endWork();
     };
-    // The data is held already (beginWork above); no thread: done as failed, which lets go
-    if (!inWorker<Result>(nullptr, this, work, done))
-        done(Result {});
+    // Held by inWorker; no thread: ended as failed
+    if (!inWorker<Result>(m_app, this, work, done)) {
+        Result failed;
+        failed.error = qtTrId("work.no_thread");
+        done(failed);
+    }
 }
 
 void WifiController::accept(qintptr socketDescriptor)
@@ -761,9 +766,13 @@ void WifiController::accept(qintptr socketDescriptor)
         }
         endWork();
     };
-    // The data is held already (beginWork above); no thread: done as failed, which lets go
-    if (!inWorker<Result>(nullptr, this, work, done))
-        done(Result {});
+    // Held by inWorker; no thread: the socket is closed, the other side hears it at once
+    if (!inWorker<Result>(m_app, this, work, done)) {
+        QTcpSocket socket;
+        if (socket.setSocketDescriptor(socketDescriptor))
+            socket.abort();
+        endWork();
+    }
 }
 
 void WifiController::applied(const Wifi::Stats &stats)

@@ -2435,6 +2435,14 @@ E("testmode.reset.confirm",
   de="Alle Änderungen an den erfundenen Testdaten gehen verloren. Ihre echten Daten bleiben unberührt.",
   fr="Toutes les modifications des données d'essai inventées seront perdues. Vos vraies données ne sont pas touchées.",
   es="Se perderán todos los cambios en los datos de prueba inventados. Sus datos reales no se modifican.")
+E("work.no_thread", en="That did not work just now. Please try again.",
+  de="Das ging gerade nicht. Bitte noch einmal versuchen.",
+  fr="Cela n’a pas fonctionné pour l’instant. Veuillez réessayer.",
+  es="Ahora mismo no ha funcionado. Vuelva a intentarlo.")
+E("sync.dropped_started_over", en="Other data was opened meanwhile. The Nextcloud folder was started over already – please enter the password again to join it.",
+  de="Inzwischen sind andere Daten geöffnet. Der Nextcloud-Ordner wurde schon neu begonnen – bitte das Passwort noch einmal eingeben, um ihm beizutreten.",
+  fr="D’autres données ont été ouvertes entre-temps. Le dossier Nextcloud a déjà été recommencé – veuillez saisir à nouveau le mot de passe pour le rejoindre.",
+  es="Mientras tanto se abrieron otros datos. La carpeta de Nextcloud ya se ha empezado de nuevo: introduzca otra vez la contraseña para unirse.")
 E("sync.dropped", en="Other data was opened meanwhile – nothing was changed. Please try again.",
   de="Inzwischen sind andere Daten geöffnet – es wurde nichts geändert. Bitte noch einmal versuchen.",
   fr="D’autres données ont été ouvertes entre-temps – rien n’a été modifié. Veuillez réessayer.",

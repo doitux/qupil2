@@ -4185,6 +4185,14 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
         <translation>Se perderán todos los cambios en los datos de prueba inventados. Sus datos reales no se modifican.</translation>
     </message>
+    <message id="work.no_thread">
+        <source>That did not work just now. Please try again.</source>
+        <translation>Ahora mismo no ha funcionado. Vuelva a intentarlo.</translation>
+    </message>
+    <message id="sync.dropped_started_over">
+        <source>Other data was opened meanwhile. The Nextcloud folder was started over already – please enter the password again to join it.</source>
+        <translation>Mientras tanto se abrieron otros datos. La carpeta de Nextcloud ya se ha empezado de nuevo: introduzca otra vez la contraseña para unirse.</translation>
+    </message>
     <message id="sync.dropped">
         <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
         <translation>Mientras tanto se abrieron otros datos: no se ha cambiado nada. Vuelva a intentarlo.</translation>

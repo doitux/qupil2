@@ -531,6 +531,23 @@ häufiger), 7 Befunde „Später“; rot `e2776dad`.**
 Das Übeheft selbst hat keinen Test-Binary, das den Nextcloud-Code bindet; die Änderung dort reicht nur die Sperre
 durch (Commit-Zeile „No-test: BookletService“), die Sperre selbst ist getestet.
 
+**Vor Runde 14 (Reparatur der Runde 13, auf `44182138`): 0 Blocker, 9 Befunde „Später“.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| `inWorker(nullptr, …)` hielt nichts und verwarf nichts; die Regel sah es nicht | Jeder Worker mit der App; Sync und WLAN halten jetzt über `inWorker` statt selbst; Regel verbietet `nullptr` | Gegentest „a worker without the app fails“ |
+| Ausnahmen der Regel galten für ganze Dateien; `new QThread`, `moveToThread`, `std::async` nicht erkannt | Gezählt je Datei; alle erkannt; das Metronom (Audio, keine Daten) steht mit Grund in der Liste | Gegentests „a second thread …“, „new QThread fails“ |
+| Fehlstart meldete „andere Daten geöffnet“ oder nichts | Eigene Meldung „Das ging gerade nicht …“ | `src/app/SyncController.cpp`, `src/app/WifiController.cpp` |
+| WLAN: Fehlstart ließ die Verbindung offen | Sie wird geschlossen | `src/app/WifiController.cpp` |
+| Neu-Beginnen des Nextcloud-Ordners verworfen: Meldung „nichts geändert“ stimmte nicht | Eigene Meldung: der Ordner ist neu begonnen, bitte beitreten | `src/app/SyncController.cpp` |
+| Verworfene Ordnerprüfung wurde nicht wiederholt | Nach dem Ende des Testmodus erneut | `src/app/SyncController.cpp` |
+| Abgehakte Erinnerung: Reihenfolge der Handler nicht abgesichert | Ohne wartende Erinnerung löscht `acknowledge` nichts | `src/app/ReminderAlert.cpp` |
+| Wartende Test-Haken blieben nach einem gescheiterten Test gesetzt | `cleanup()` setzt sie zurück | `tests/tst_testmode.cpp` |
+| Bericht und Doku | Ergänzt | dieser Bericht, `docs/tasks-model.md` |
+
+Ohne Sabotagefall bleiben die Aufrufstellen in Abgleich und WLAN (kein Test-Binary dafür, siehe §32) und
+`AppFolderDialog.noteAsked` (nur der alte Desktop-Import nutzt sie; gleicher Code wie in `AppFileDialog`).
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -802,7 +819,10 @@ ChatGPT: 1 Blocker; DeepSeek: derselbe Blocker, dazu 4 „Später“. Rot `cf376
 
 Kein Test-Binary bindet den Code des Nextcloud-Abgleichs und des WLAN ein; dort ist nur der Weg über `BackgroundWork.h`
 geändert (Commit-Zeile „No-test: SyncController, WifiController“), der Baustein selbst ist getestet und die Regel
-stellt sicher, dass kein Thread an ihm vorbeigeht.
+stellt sicher, dass kein Thread an ihm vorbeigeht und keiner ohne die App läuft.
+
+Die Vorprüfung vor Runde 14 fand keinen Blocker; ihre Befunde sind behoben (rot `e92d2a3c`, Abschnitt „Vorprüfung
+durch einen frischen Agenten“).
 
 ## Abgleich mit den Leitlinien
 
@@ -813,7 +833,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`, `cf376964`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `1586b9db`, `76f8200c`, `53e966a4`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`, `cf376964`, `e92d2a3c`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `1586b9db`, `76f8200c`, `53e966a4`, `62bc1d6a`, `44182138`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29, §31, §33); CI-Ergebnis in §33 und im Prüfauftrag Runde 14 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |

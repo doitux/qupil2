@@ -689,8 +689,9 @@ def check_file_dialogs():
 
 # Worker threads that do not go through BackgroundWork.h, each with why the data cannot change
 WORKER_THREADS_ELSEWHERE = {
-    "src/app/AppController.cpp": "take-over: m_busy refuses every switch until it is done",
-    "src/app/DocumentService.cpp": "conversion: rewrites only if the stored text is still the same (mayRewrite)",
+    "src/app/AppController.cpp": (1, "take-over: m_busy refuses every switch until it is done"),
+    "src/app/DocumentService.cpp": (1, "conversion: rewrites only if the stored text is still the same (mayRewrite)"),
+    "src/app/Metronome.cpp": (2, "the audio thread of the metronome: it touches no data"),
 }
 
 
@@ -702,12 +703,22 @@ def check_worker_threads():
         return
     for path in sorted(list(src.glob("**/*.cpp")) + list(src.glob("**/*.h")) + list(src.glob("**/*.mm"))):
         rel = path.relative_to(ROOT).as_posix()
-        if rel == "src/app/BackgroundWork.h" or rel in WORKER_THREADS_ELSEWHERE:
+        if rel == "src/app/BackgroundWork.h":
             continue
         text = without_comments(path.read_text(encoding="utf-8", errors="replace"))
-        for m in re.finditer(r"QThread::create|QtConcurrent::|std::thread\b|QThreadPool", text):
+        found = list(re.finditer(r"QThread::create|QtConcurrent::|std::thread\b|std::async\b|QThreadPool|new QThread\b|moveToThread\s*\(", text))
+        if rel in WORKER_THREADS_ELSEWHERE:
+            allowed = WORKER_THREADS_ELSEWHERE[rel][0]
+            if len(found) > allowed:
+                fail("Hintergrundarbeit", rel, f"{len(found)} worker threads in {rel}, {allowed} allowed")
+        else:
+            for m in found:
+                line = text.count("\n", 0, m.start()) + 1
+                fail("Hintergrundarbeit", f"{rel}:{line}", f"{m.group(0)} outside BackgroundWork.h (its result could reach other data)")
+        # A worker without the app neither holds the data nor drops its result
+        for m in re.finditer(r"\binWorker(?:ForData)?\s*<[^;]*?>\s*\(\s*nullptr\b", text):
             line = text.count("\n", 0, m.start()) + 1
-            fail("Hintergrundarbeit", f"{rel}:{line}", f"{m.group(0)} outside BackgroundWork.h (its result could reach other data)")
+            fail("Hintergrundarbeit", f"{rel}:{line}", "inWorker without the app holds nothing")
 
 
 def main():
