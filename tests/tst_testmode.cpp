@@ -117,6 +117,14 @@ class TestTestMode : public QObject
     Q_OBJECT
 
 private slots:
+    void cleanup()
+    {
+        // A test that failed half way must not leave the next one waiting
+        FileImport::deferForTests(false);
+        FileExport::deferForTests(false);
+        failWorkerStartForTests() = false;
+    }
+
     void initTestCase()
     {
         QCoreApplication::setOrganizationName(u"QupilTestModeTest"_s);

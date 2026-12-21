@@ -499,6 +499,21 @@ def _(root):
     return worker_repo(root, "Thing.cpp", "void f() { auto *t = QThread::create([] {}); t->start(); }\n")
 
 
+@case("a worker without the app fails", "inWorker without the app holds nothing")
+def _(root):
+    return worker_repo(root, "Thing.cpp", "void f() { inWorker<int>(nullptr, this, [] { return 1; }, [](int) {}); }\n")
+
+
+@case("a second thread in an allowed file fails", "2 worker threads in src/app/AppController.cpp, 1 allowed")
+def _(root):
+    return worker_repo(root, "AppController.cpp", "void f() { QThread::create([] {}); }\nvoid g() { QThread::create([] {}); }\n")
+
+
+@case("new QThread fails", "new QThread outside BackgroundWork.h")
+def _(root):
+    return worker_repo(root, "Thing.cpp", "void f() { auto *t = new QThread; t->start(); }\n")
+
+
 @case("QtConcurrent fails", "QtConcurrent:: outside BackgroundWork.h")
 def _(root):
     return worker_repo(root, "Thing.cpp", "void f() { QtConcurrent::run([] {}); }\n")
