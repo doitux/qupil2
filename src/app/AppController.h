@@ -231,6 +231,9 @@ public:
     //! The same, called by work that holds the data itself (inWorker, BackgroundWork.h): its
     //! own hold does not stand in its way, another one does (review round 14)
     bool replaceWithEmptyFromHeldWork();
+private:
+    bool replaceWithEmpty(int ownHolds);
+public:
     //! Empty data that waits for its first sync (no default lists yet)
     bool awaitingSync() const;
     //! The first sync is done: from now on this is normal data

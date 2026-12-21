@@ -2523,5 +2523,20 @@
    "size": "390x844",
    "step": "a file picked after opening again opens the import"
   }
+ },
+ {
+  "name": "R15 work that holds the data may replace them itself",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    return replaceWithEmpty(1);\n",
+    "replace": "    return replaceWithEmpty(0);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkMayReplaceItsOwnData",
+   "expect": "'replaced' returned FALSE"
+  }
  }
 ]

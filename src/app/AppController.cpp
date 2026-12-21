@@ -1213,12 +1213,17 @@ void AppController::endSync()
 
 bool AppController::replaceWithEmptyFromHeldWork()
 {
-    return false;
+    return replaceWithEmpty(1);
 }
 
 bool AppController::replaceWithEmpty()
 {
-    if (m_busy || m_syncRunning > 0)
+    return replaceWithEmpty(0);
+}
+
+bool AppController::replaceWithEmpty(int ownHolds)
+{
+    if (m_busy || m_syncRunning > ownHolds)
         return false;
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)

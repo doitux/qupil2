@@ -238,12 +238,14 @@ thread are listed, counted, with their own guard). Its result reaches only the d
 with (review rounds 12 and 13):
 - `inWorker` holds the open data meanwhile (`AppController::beginSync`): test mode, restore,
   take-over and reset wait or are refused until it has written (the practice book, sync over the
-  Nextcloud and over Wi-Fi); a refused test mode switch says so (`setTestMode` returns false, the
-  About page shows "a sync is running");
+  Nextcloud and over Wi-Fi, and setting up the Nextcloud: unlocking may create the folder and
+  starting over replaces it on the server, so its answer is never dropped – review round 14);
+  a refused test mode switch says so (`setTestMode` returns false, the About page shows "a sync
+  is running"); work that holds the data replaces them itself with
+  `replaceWithEmptyFromHeldWork` – its own hold does not stand in its way, another one does;
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
-  (unlocking the Nextcloud, checking its folder, pairing over Wi-Fi: they replace or join the
-  data themselves); the user is told to try again (after starting the Nextcloud folder over: that
-  it was started over, joining comes next); a folder check dropped by the switch runs again;
+  (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
+  user is told to try again; a folder check dropped by the switch runs again;
 - a worker that cannot start says so ("That did not work just now") and holds nothing; a Wi-Fi
   connection it would have served is closed.
 

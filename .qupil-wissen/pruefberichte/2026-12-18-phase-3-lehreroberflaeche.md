@@ -163,6 +163,12 @@ als OP-35 bei Phase 6.
 - OP-59 | Stand: verschoben | Grund: eine weitere Stunde am selben Tag ist eine neue Funktion; Entscheidung des Nutzers am 20.12.2026: direkt nach dem Merge zusammen mit OP-58, zuerst mit Bildern; ihr Abschluss beginnt eine neue Übe-Runde
 - OP-60 | Stand: verschoben | Grund: „dran“ über den Stundenabschluss (D-09) hängt daran, welche Stunde welche Markierungen zeigt; Entscheidung des Nutzers am 20.12.2026 (Variante B): im PR mit OP-58 und OP-59, zuerst Bilder
 - OP-61 | Stand: verschoben | Grund: der Hinweis „nicht abgeschlossen“ bei einer Vorbereitung für heute gehört zur Frage, wann eine Vorbereitung zur Stunde wird; Entscheidung des Nutzers am 20.12.2026 (Variante B, mit dem Vorschlag beschlossen, W2 in denselben PR zu nehmen): im PR mit OP-58 und OP-59
+- OP-64 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), nur bei Ressourcenmangel; PR direkt nach dem Merge
+- OP-65 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), nur veraltete Anzeige
+- OP-66 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), Regel mit Gegentest im nächsten PR
+- OP-67 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), Restfenster von Millisekunden ohne Datenverlust
+- OP-68 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), nur ein Meldungstext
+- OP-69 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), nur Testaufräumen
 
 ## 10. Prüfrunde 2 (drei Reviews auf `c488167`) und Nachtrag (drei Reviews auf `34f17ce8`), Reparatur
 
@@ -841,6 +847,26 @@ durch einen frischen Agenten“).
 - CI (Qt 6.8.3) auf `d9198d3b`, Push- und PR-Lauf je: Desktop (Linux, Windows, macOS, Sanitizer, Project rules),
   Mobile (TestFlight-Textlänge, iOS, Android) und Übersetzungen grün.
 
+## 34. Prüfrunde 14 (ChatGPT und DeepSeek auf `d9198d3b`) und Reparatur
+
+ChatGPT: 0 Blocker, Merge empfohlen, 1 „Später“ (W1). DeepSeek: 1 Blocker, 6 „Später“. Erstmals nach Leitplanke B
+eingeordnet (Leitlinien §4.4, Entscheidung vom 21.12.2026). Rot `9e7171f1`, grün siehe Commit danach.
+
+| Befund (Quelle) | Was daraus wurde | Nachweis |
+|---|---|---|
+| Nextcloud-Ordner neu beginnen, dann ein Datenwechsel vor der Antwort: die Antwort wurde verworfen, auf dem Server lag schon ein neuer, leerer Ordner; beim nächsten Entsperren war „Durch die Daten aus der Nextcloud ersetzen“ vorausgewählt und hätte die echten Daten des Geräts geleert (DeepSeek, Blocker; nach Leitplanke B Punkt 3 – verlorene Daten – ein Blocker, obwohl der Bereich zentral abgesichert ist) | Das Einrichten der Nextcloud (erstes Entsperren und Neubeginn) hält die Daten bis zum Ende fest (`inWorker` statt `inWorkerForData`); kein Wechsel, solange es läuft. Das Ersetzen durch die Daten des Ordners geht aus der festhaltenden Arbeit über `replaceWithEmptyFromHeldWork` (nur die eigene Sperre zählt nicht); der erste Abgleich läuft danach in derselben Sperre. Der Text „sync.dropped_started_over“ entfällt | `heldWorkMayReplaceItsOwnData`; Sabotage `R15 work that holds the data may replace them itself` |
+| (Später, DeepSeek) Windows erkennt einen nicht startenden Thread nicht | OP-64 | Liste |
+| (Später, DeepSeek) Verworfene Ordnerprüfung nicht nach jedem Wechsel neu | OP-65 | Liste |
+| (Später, DeepSeek) `pick()` und Ordnerauswahl in keinem Test | OP-66 | Liste |
+| (Später, DeepSeek) Restfenster beim Abhaken einer Erinnerung | OP-67 | Liste |
+| (Später, DeepSeek) Meldung beim verworfenen WLAN-Koppeln ungenau | OP-68 | Liste |
+| (Später, ChatGPT W1) Aufräumen der Test-Threads in `tst_testmode` | OP-69 | Liste |
+
+Die sechs Punkte stehen unter „Offene Punkte“ (OP-64 bis OP-69).
+
+Kein Test-Binary bindet den Nextcloud-Abgleich ein; geändert ist dort nur, dass das Einrichten über `inWorker` läuft und
+`replaceWithEmptyFromHeldWork` ruft (Commit-Zeile „No-test: SyncController“). Beide Bausteine sind getestet.
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -859,7 +885,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung in Phase 3, Schema-Version bleibt 8 (von der Regelprüfung erzwungen) | `src/core/Schema.h` |
 | `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse nur über Abschluss, Korrektur, Auswahl; keine Korrektur bei Konflikt, nach Zusammenlegung oder nach dem Ende; keine Auswahl über eine beendete Zuordnung; nachgetragene Stunden nur für Schüler dieses Tages | `noCorrectionWhileVersionsDisagree`, `noCorrectionRightAfterAJoin`, `endedLessonIsReadOnly`, `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson` |
 | `A-S4` | Nichts Privates nach außen | Geprüfte Wege: Hausaufgabe, Teilen (wie die Notiz jetzt ist), Schüler-PDF, Tagesübersicht, Vorschau der Notiz und der Planung, Planungsblock, Notiz aus Planung, Planung aus privater Notiz (auch gelöscht oder anderswo neu markiert), Planung zu Aufgaben und zu Notiz, Kopien, Gruppen; ein altes Fenster macht nichts wieder öffentlich – zentral im Türsteher (`gateAllows`) für alle Schreibwege und alle Kopien, Kopien und Planungen aus einer Notiz über `sourceNowPrivate`; eine Notiz nur aus privatem Text wird nicht geteilt. Offen und entschieden: ältere Geräte (OP-30), Schreibreihenfolge (OP-37), der veröffentlichte Stand ohne nachträglich privat gestellte Punkte vor der Schüler-App (OP-57, Phase 4) | `privateTextNeverLeavesWithTheHomework`, `sharingReadsTheNoteAsItIsNow`, `planPreviewLeavesOutWhatIsOnlyForMe`, `oldTextDoesNotUndoAPrivateRange`, `planToNoteRefusesAPlanMadePrivateMeanwhile`, `privatePlanNeverBecomesATask`, `privateNoteStaysPrivateWhereTheSwitchCannot`, `copyOfANoteMadePrivateMeanwhileStaysPrivate`, `keepingPrivateMarksEveryCopyAlsoWhenOneIsPrivate`, `sharingLeavesOutANoteWithOnlyPrivateText`, UI `practice-private-note` |
-| `A-S5` | Fremde Dateien löschen nichts | nicht anwendbar: kein Sync-, Nextcloud- oder WLAN-Weg geändert; mehrere Geräte nur über die Basiswerte des Fensters (§12) | `staleWindowKeepsWhatChangedElsewhere` |
+| `A-S5` | Fremde Dateien löschen nichts | Nextcloud- und WLAN-Wege nur in ihrer Bindung an die offenen Daten geändert (§32, §34): das Einrichten der Nextcloud hält die Daten bis zum Ende fest, ein neu begonnener Ordner kann nicht mehr neben einer verworfenen Antwort liegen und danach die Daten des Geräts leeren; sonst mehrere Geräte nur über die Basiswerte des Fensters (§12) | `heldWorkMayReplaceItsOwnData`, `workInTheBackgroundHoldsTheData`, `staleWindowKeepsWhatChangedElsewhere` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §7 und der Prüfauftrag nach Vorlage bitten um den vollständigen Diff | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“ mit Stand und Nachweis; OP-39 auf deine Entscheidung erledigt; OP-53, OP-54, OP-56, OP-58, OP-59, OP-60, OP-61 verschoben; OP-38, OP-62 und OP-63 bei Phase 6, OP-57 bei Phase 4 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage dieses Berichts hat einen Test, einen Eintrag in der Liste oder eine Regel; die Regelprüfung schlägt jeden Verweis nach. Was sie nicht kann (ob ein Test den ganzen Punkt deckt), steht hier und bleibt beim Reviewer | `tools/dev/test_check_rules.py` |

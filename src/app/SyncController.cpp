@@ -469,14 +469,11 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; };
     setBusy(true);
     setError(QString());
-    // Not held (it replaces the data itself): if other data is open when the answer comes, its
-    // key, decision and replacement are not applied to them – the password is asked again
-    const auto dropped = [this, joinMode] {
-        setBusy(false);
-        // Starting over changed the folder on the server already: say so, joining comes next
-        emit message(qtTrId(joinMode == StartOver ? "sync.dropped_started_over" : "sync.dropped"));
-    };
-    const bool started = inWorkerForData<Result>(m_app, this, [account, password, joinMode] {
+    // Held until it is done (review round 14): unlocking may create the folder, starting over
+    // replaces it on the server – dropping the answer after a switch would leave the server
+    // changed and the next default ("replace by the folder's") could empty this device's data.
+    // So no switch of the data while it runs; it replaces them itself (replaceWithEmptyFromHeldWork)
+    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
@@ -504,7 +501,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         saveSettings();
         if (r.existed && joinMode == ReplaceLocal && !m_app->awaitingSync()) {
             m_replacingData = true;
-            const bool replaced = m_app->replaceWithEmpty();
+            const bool replaced = m_app->replaceWithEmptyFromHeldWork();
             m_replacingData = false;
             if (!replaced) {
                 forgetKey(QString());
@@ -514,8 +511,8 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         }
         emit accountChanged();
         emit folderExistsChanged();
-        syncNow();
-    }, dropped);
+        syncNow();   // holds the data itself, nested in this hold
+    });
     if (!started) {
         setBusy(false);
         emit message(qtTrId("work.no_thread"));
