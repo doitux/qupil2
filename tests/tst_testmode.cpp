@@ -738,37 +738,102 @@ private slots:
         QCOMPARE(app->database()->meta(u"last_backup"_s), before);
     }
 
-    void heldWorkMayReplaceItsOwnData()
+    static int studentsIn(const QString &path, const QString &forename)
     {
-        // Review round 14: setting up the Nextcloud holds the data until it is done, also while it
-        // replaces them by the folder's; nothing else can replace them meanwhile
+        const QString name = u"count-"_s + QString::number(quintptr(&path)) + forename;
+        int n = -1;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, name);
+            db.setDatabaseName(path);
+            db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (db.open()) {
+                QSqlQuery q(db);
+                q.prepare(u"SELECT COUNT(*) FROM student WHERE forename = ? AND deleted = 0"_s);
+                q.addBindValue(forename);
+                if (q.exec() && q.next())
+                    n = q.value(0).toInt();
+            }
+        }
+        QSqlDatabase::removeDatabase(name);
+        return n;
+    }
+
+    static bool makeLoaded(const QString &path)
+    {
+        QDir().mkpath(QFileInfo(path).path());
+        Database db;
+        if (!db.open(path))
+            return false;
+        Store store(&db);
+        return !store.create(u"student"_s, { { u"forename"_s, u"Geladen"_s }, { u"surname"_s, u"Ordner"_s } }).isEmpty();
+    }
+
+    void heldWorkSwapsInTheLoadedData()
+    {
+        // Review rounds 14 and 15: the folder's data, loaded completely, take the place of the
+        // device's data only from the work that holds them – exactly its own hold
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
         QVERIFY(makeProductive(temp.path()).ok);
         auto app = std::make_unique<AppController>(temp.path(), nullptr);
         QCOMPARE(app->phase(), AppController::Ready);
+        const QString live = app->databasePath();
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+
+        // Without a hold: refused, the data stay
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded));
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+        QVERIFY(!QFileInfo::exists(loaded));   // nothing left behind
+
+        // Beside another hold: refused, the data stay
+        QVERIFY(makeLoaded(loaded));
+        app->beginSync();
+        bool besideFinished = false, refusedBesideAnother = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded);
+            besideFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return besideFinished; }));
+        app->endSync();
+        QVERIFY(refusedBesideAnother);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+        QVERIFY(!QFileInfo::exists(loaded));
+
+        // A file that is no database: refused, the data from before stay open
+        const QString junk = QDir(temp.path()).filePath(u"work/junk.db"_s);
+        {
+            QFile f(junk);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("kein SQLite");
+        }
+        bool junkFinished = false, junkRefused = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            junkRefused = !app->replaceWithLoadedFromHeldWork(junk);
+            junkFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return junkFinished; }));
+        QVERIFY(junkRefused);
+        QCOMPARE(app->phase(), AppController::Ready);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+
+        // From its own hold: the loaded data are the data now, with a safety copy before
+        QVERIFY(makeLoaded(loaded));
         bool finished = false, plainRefused = false, replaced = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
             plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
-            replaced = app->replaceWithEmptyFromHeldWork();
+            replaced = app->replaceWithLoadedFromHeldWork(loaded);
             finished = true;
         }));
         QVERIFY(waitUntil([&] { return finished; }));
         QVERIFY(plainRefused);
         QVERIFY(replaced);
-        QVERIFY(app->awaitingSync());
+        QCOMPARE(studentsIn(live, u"Geladen"_s), 1);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 0);
+        QVERIFY(!app->awaitingSync());   // already the folder's
+        QVERIFY(!QFileInfo::exists(loaded));
+        QVERIFY(!QDir(QDir(temp.path()).filePath(u"backups"_s)).entryList({ u"before-sync*"_s }, QDir::Files).isEmpty());
         QVERIFY(!app->syncRunning());
-
-        // Another hold running at the same time: not even the held work replaces the data
-        app->beginSync();
-        bool secondFinished = false, refusedBesideAnother = false;
-        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refusedBesideAnother = !app->replaceWithEmptyFromHeldWork();
-            secondFinished = true;
-        }));
-        QVERIFY(waitUntil([&] { return secondFinished; }));
-        app->endSync();
-        QVERIFY(refusedBesideAnother);
     }
 
     void incompatibleTestDatabaseIsRejected()

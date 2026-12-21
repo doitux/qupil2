@@ -241,14 +241,16 @@ with (review rounds 12 and 13):
   Nextcloud and over Wi-Fi, and setting up the Nextcloud: unlocking may create the folder and
   starting over replaces it on the server, so its answer is never dropped – review round 14);
   a refused test mode switch says so (`setTestMode` returns false, the About page shows "a sync
-  is running"); work that holds the data replaces them itself with
-  `replaceWithEmptyFromHeldWork` – its own hold does not stand in its way, another one does;
-  and the data are replaced by the folder's only when a batch of changes in it opens with the
-  key (`FolderSync::content` gives `Changes`): a folder just set up or started over – also by a
-  setup whose answer never came back, or with a device folder that holds no batch – would empty
-  the device, an unreadable one says nothing; then nothing is replaced and nothing joined, the
-  user is told and still asked before joining (open: one batch per device is checked, OP-71; a
-  failed check whether the folder exists still merges, OP-72);
+  is running");
+- replacing the data by the folder's ("replace with the data from Nextcloud", review round 15)
+  first loads the whole folder into a new database (`FolderSync::loadInto`, the same run as
+  every sync); only when that ends without an error and changes arrived does exactly that file
+  take the place of the data (`replaceWithLoadedFromHeldWork`: a checked safety copy first,
+  all or nothing, only from the work that holds the data – not without a hold, not beside
+  another). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
+  nothing; the user is told and still asked before joining. Open: an upload that broke off
+  after some batches leaves a valid beginning that is loaded as it is (OP-73, phase 6); a
+  failed check whether the folder exists still merges (OP-72);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;

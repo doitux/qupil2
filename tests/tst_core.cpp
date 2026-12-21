@@ -1383,14 +1383,24 @@ private slots:
         cloud.offline = false;
     }
 
-    void emptyFolderNeverReplacesTheData()
+    static int studentsIn(const QString &path, const QString &surname)
     {
-        // Review round 15 (pre-check): only a folder with changes that open with the key may
-        // replace a device's data; an empty one would empty the device
-        using C = FolderSync::Content;
+        Database db;
+        if (!db.open(path))
+            return -1;
+        QSqlQuery q(db.connection());
+        q.prepare(u"SELECT COUNT(*) FROM student WHERE surname = ? AND deleted = 0"_s);
+        q.addBindValue(surname);
+        return q.exec() && q.next() ? q.value(0).toInt() : -1;
+    }
+
+    void replacingLoadsTheFolderFirst()
+    {
+        // Review round 15: replacing a device's data by the folder's first loads the whole
+        // folder into a new database; only a complete load with data may take their place
         MemoryFolder cloud;
         Database a;
-        QVERIFY(a.open(file(u"fs-empty.db"_s)));
+        QVERIFY(a.open(file(u"fs-load-a.db"_s)));
         a.clock().setWallClock(&TestCore::fakeWall);
         Store sa(&a);
         sa.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s }, { u"forename"_s, u"Mia"_s } });
@@ -1398,21 +1408,62 @@ private slots:
         FolderSync::Status status;
         const QByteArray key = fa.unlock(u"Geige 3/4"_s, &status);
         QCOMPARE(status, FolderSync::Status::Ok);
-        QCOMPARE(fa.content(key), C::Empty);   // set up, nothing in it yet
-        // An upload that broke off: the device folder exists, no batch in it
+        const QString loaded = file(u"work/from-folder.db"_s);
+        auto load = [&](const QByteArray &k) { return FolderSync::loadInto(loaded, &cloud, k, u"Neu"_s, u"2.0.0 (test)"_s); };
+
+        // Set up, nothing in it yet: no data, nothing left behind
+        FolderSync::Loaded r = load(key);
+        QCOMPARE(r.status, FolderSync::Status::Ok);
+        QCOMPARE(r.applied, 0);
+        QVERIFY(!r.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // An upload that broke off: a device folder without a batch
         cloud.folders.insert(u"Qupil/changes/abgebrochen"_s);
-        QCOMPARE(fa.content(key), C::Empty);
         cloud.files.insert(u"Qupil/changes/abgebrochen/notiz.txt"_s, "kein Stapel");
-        QCOMPARE(fa.content(key), C::Empty);
+        QVERIFY(!load(key).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // A batch that opens but holds no changes
+        const QString emptyBatch = u"leer/000000000001-000000000001.bin"_s;
+        cloud.folders.insert(u"Qupil/changes/leer"_s);
+        cloud.files.insert(u"Qupil/changes/"_s + emptyBatch, Crypto::seal(key, SyncFormat::encode({}), emptyBatch.toUtf8()));
+        QVERIFY(!load(key).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.files.remove(u"Qupil/changes/"_s + emptyBatch);
+        cloud.folders.remove(u"Qupil/changes/leer"_s);
+
+        // The device's data in the folder: loaded completely, exactly what will replace
         QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
-        QCOMPARE(fa.content(key), C::Changes);   // a device's changes are in it
-        QCOMPARE(fa.content(QByteArray(key.size(), 'x')), C::Unreadable);   // they do not open
+        r = load(key);
+        QVERIFY(r.complete());
+        QCOMPARE(studentsIn(loaded, u"Beispiel"_s), 1);
+        QFile::remove(loaded);
+
+        // A later batch that is broken, or from a newer Qupil: nothing is kept
+        const QString origin = a.deviceId();
+        const QString broken = origin + u"/999999999990-999999999999.bin"_s;
+        cloud.files.insert(u"Qupil/changes/"_s + broken, "kaputt");
+        r = load(key);
+        QVERIFY(!r.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.files.insert(u"Qupil/changes/"_s + broken, Crypto::seal(key, SyncFormat::encodeV3({}), broken.toUtf8()));
+        r = load(key);
+        QCOMPARE(r.status, FolderSync::Status::Outdated);
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.files.remove(u"Qupil/changes/"_s + broken);
+
+        // Another password meanwhile (another device started over): nothing is kept
+        QVERIFY(!load(QByteArray(key.size(), 'x')).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // The server cannot be reached
         cloud.offline = true;
-        QCOMPARE(fa.content(key), C::Unreadable);
+        QVERIFY(!load(key).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
         cloud.offline = false;
+        // Started over: empty again
         const QByteArray newKey = fa.startOver(u"Geige 4/4"_s, &status);
         QCOMPARE(status, FolderSync::Status::Ok);
-        QCOMPARE(fa.content(newKey), C::Empty);   // started over: empty again
+        QVERIFY(!load(newKey).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
     }
 
     void folderSync()

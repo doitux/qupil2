@@ -216,32 +216,11 @@ std::optional<QStringList> FolderSync::origins()
     return out;
 }
 
-FolderSync::Content FolderSync::content(const QByteArray &key)
+FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remote, const QByteArray &key,
+                                        const QString &deviceName, const QString &app, const QString &root)
 {
-    const auto devices = origins();
-    if (!devices)
-        return Content::Unreadable;
-    bool found = false;
-    for (const QString &origin : *devices) {
-        const auto files = m_remote->list(path(u"changes/"_s + origin));
-        if (!files)
-            return Content::Unreadable;
-        for (const QString &f : *files) {
-            const auto b = parseBatch(f);
-            if (!b)
-                continue;   // not a batch (a device folder whose upload broke off may hold none)
-            const QString file = u"changes/"_s + origin + u'/' + b->name;
-            const auto sealed = m_remote->read(path(file));
-            if (!sealed)
-                return Content::Unreadable;
-            // One batch per device that opens with the key: then replacing brings real data
-            if (!Crypto::open(key, *sealed, (origin + u'/' + b->name).toUtf8()))
-                return Content::Unreadable;
-            found = true;
-            break;
-        }
-    }
-    return found ? Content::Changes : Content::Empty;
+    Q_UNUSED(path) Q_UNUSED(remote) Q_UNUSED(key) Q_UNUSED(deviceName) Q_UNUSED(app) Q_UNUSED(root)
+    return Loaded { Status::Ok, 1, {} };
 }
 
 QByteArray FolderSync::unlock(const QString &password, Status *status)

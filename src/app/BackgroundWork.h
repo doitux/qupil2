@@ -7,7 +7,7 @@
 //   inWorker         holds the open data meanwhile (AppController::beginSync): test mode,
 //                    restore, take-over and reset wait or are refused (practice book, sync,
 //                    setting up the Nextcloud – it changes the server, its answer is never
-//                    dropped; it replaces the data through replaceWithEmptyFromHeldWork);
+//                    dropped; it replaces the data through replaceWithLoadedFromHeldWork);
 //   inWorkerForData  does not hold it; if it was switched meanwhile, the result is dropped and
 //                    dropped() runs instead (checking the Nextcloud folder, pairing over Wi-Fi:
 //                    they change nothing on the server).

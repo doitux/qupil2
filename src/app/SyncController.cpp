@@ -8,6 +8,8 @@ using Qupil::inWorkerForData;
 
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QJsonArray>
@@ -466,14 +468,21 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; FolderSync::Content content = FolderSync::Content::Empty; bool existed = false; int http = 0; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; FolderSync::Loaded loaded; };
+    // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
+    // database, then – only when that is complete – it takes the place of the data. Not when
+    // the data are already waiting for the folder's (nothing of this device to keep)
+    const bool replace = joinMode == ReplaceLocal && !m_app->awaitingSync();
+    const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
+    const QString deviceName = m_deviceName;
+    const QString appVersion = m_app->versionText();
     setBusy(true);
     setError(QString());
     // Held until it is done (review round 14): unlocking may create the folder, starting over
     // replaces it on the server – dropping the answer after a switch would leave the server
     // changed and the next default ("replace by the folder's") could empty this device's data.
-    // So no switch of the data while it runs; it replaces them itself (replaceWithEmptyFromHeldWork)
-    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode] {
+    // So no switch of the data while it runs; it replaces them itself (replaceWithLoadedFromHeldWork)
+    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, loadedPath, deviceName, appVersion] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
@@ -481,11 +490,10 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
         r.error = sync.error();
         r.http = folder.lastStatus();
-        // What replacing would bring (review round 15): only changes that open with the key
-        if (!r.key.isEmpty() && joinMode == ReplaceLocal && r.existed)
-            r.content = sync.content(r.key);
+        if (!r.key.isEmpty() && replace && r.existed)
+            r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
-    }, [this, joinMode](const Result &r) {
+    }, [this, replace, loadedPath](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -497,10 +505,11 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.failed").arg(text));
             return;
         }
-        if (joinMode == ReplaceLocal && r.existed && r.content != FolderSync::Content::Changes) {
-            // Replacing by an empty or unreadable folder would empty this device (or say nothing
-            // about it): nothing is replaced, nothing joined, the question stays (review round 15)
-            const QString text = qtTrId(r.content == FolderSync::Content::Empty ? "sync.replace_empty" : "sync.replace_unreadable");
+        if (replace && r.existed && !r.loaded.complete()) {
+            // The folder could not be loaded completely, or holds no data: nothing is replaced,
+            // nothing joined, the question stays (loadInto removed what it had loaded)
+            const QString text = r.loaded.status == FolderSync::Status::Ok
+                ? qtTrId("sync.replace_empty") : qtTrId("sync.replace_unreadable");
             setError(text);
             emit message(text);
             return;
@@ -508,9 +517,9 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         m_key = r.key;
         m_folderExists = true;
         saveSettings();
-        if (joinMode == ReplaceLocal && r.existed && !m_app->awaitingSync()) {
+        if (replace && r.existed) {
             m_replacingData = true;
-            const bool replaced = m_app->replaceWithEmptyFromHeldWork();
+            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath);
             m_replacingData = false;
             if (!replaced) {
                 forgetKey(QString());

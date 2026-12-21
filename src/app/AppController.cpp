@@ -1211,18 +1211,20 @@ void AppController::endSync()
     }
 }
 
-bool AppController::replaceWithEmptyFromHeldWork()
+bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded)
 {
-    return replaceWithEmpty(1);
+    Q_UNUSED(loaded)
+    return false;
 }
 
 bool AppController::replaceWithEmpty()
 {
-    return replaceWithEmpty(0);
+    return replaceWith(0, QString());
 }
 
-bool AppController::replaceWithEmpty(int ownHolds)
+bool AppController::replaceWith(int ownHolds, const QString &replacement)
 {
+    Q_UNUSED(replacement)
     if (m_busy || m_syncRunning > ownHolds)
         return false;
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {

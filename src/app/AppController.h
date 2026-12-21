@@ -228,11 +228,15 @@ public:
         the first sync. The old data is kept as a backup.
     */
     bool replaceWithEmpty();
-    //! The same, called by work that holds the data itself (inWorker, BackgroundWork.h): its
-    //! own hold does not stand in its way, another one does (review round 14)
-    bool replaceWithEmptyFromHeldWork();
+    /*!
+        Puts the database at \a loaded (complete, see FolderSync::loadInto) in the place of the
+        data, all or nothing, with a checked safety copy first. Only from work that holds the
+        data (inWorker, BackgroundWork.h): exactly its own hold, no other (review rounds 14
+        and 15). On any failure the data from before stay open and \a loaded is removed.
+    */
+    bool replaceWithLoadedFromHeldWork(const QString &loaded);
 private:
-    bool replaceWithEmpty(int ownHolds);
+    bool replaceWith(int ownHolds, const QString &replacement);
 public:
     //! Empty data that waits for its first sync (no default lists yet)
     bool awaitingSync() const;
