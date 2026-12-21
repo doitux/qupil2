@@ -2319,7 +2319,7 @@
   "edits": [
    {
     "file": "qml/AppFileDialog.qml",
-    "find": "    onAccepted: if (askedFor === App.dataGeneration) chosen(selectedFile)\n",
+    "find": "    onAccepted: askedFor === App.dataGeneration ? chosen(selectedFile) : dropped()\n",
     "replace": "    onAccepted: chosen(selectedFile)\n"
    }
   ],
@@ -2349,7 +2349,7 @@
   "edits": [
    {
     "file": "qml/Main.qml",
-    "find": "            Qt.callLater(window.moreHome)\n",
+    "find": "            if (App.testModeError === \"\")   // a failed switch keeps its message on its page\n                Qt.callLater(window.moreHome)\n",
     "replace": ""
    }
   ],
@@ -2431,7 +2431,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "workInTheBackgroundHoldsTheData",
-   "expect": "'!app->testMode()' returned FALSE"
+   "expect": "'!app->setTestMode(true)' returned FALSE"
   }
  },
  {
