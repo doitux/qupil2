@@ -2523,5 +2523,95 @@
    "size": "390x844",
    "step": "a file picked after opening again opens the import"
   }
+ },
+ {
+  "name": "R16 a load that did not complete is kept",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (!out.complete())\n        TakeOver::removeDatabaseFiles(path);   // the device's data stay as they are\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "replacingLoadsTheFolderFirst",
+   "expect": "'!QFileInfo::exists(loaded)' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 a load without data counts as complete",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.h",
+    "find": "        bool complete() const { return status == Status::Ok && applied > 0; }\n",
+    "replace": "        bool complete() const { return status == Status::Ok; }\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "replacingLoadsTheFolderFirst",
+   "expect": "'!r.complete()' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 held replace without any hold",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (m_busy || m_syncRunning != ownHolds)\n",
+    "replace": "    if (m_busy || m_syncRunning > ownHolds)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded)' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 a refused swap leaves the loaded file",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (!replaced)\n        Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "'!QFileInfo::exists(loaded)' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 loaded data wait for a sync",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (replacement.isEmpty())\n        m_db->setMeta(u\"awaiting_sync\"_s, u\"1\"_s);   // loaded data are the folder's already\n",
+    "replace": "    m_db->setMeta(u\"awaiting_sync\"_s, u\"1\"_s);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "'!app->awaitingSync()' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 the swap puts in an empty database",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "Qupil::TakeOver::swapInto(live, replacement, held,",
+    "replace": "Qupil::TakeOver::swapInto(live, QString(), held,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "studentsIn(live, u\"Geladen\"_s)"
+  }
  }
 ]

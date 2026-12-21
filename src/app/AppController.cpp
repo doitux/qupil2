@@ -1213,8 +1213,10 @@ void AppController::endSync()
 
 bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded)
 {
-    Q_UNUSED(loaded)
-    return false;
+    const bool replaced = !loaded.isEmpty() && replaceWith(1, loaded);
+    if (!replaced)
+        Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
+    return replaced;
 }
 
 bool AppController::replaceWithEmpty()
@@ -1224,8 +1226,8 @@ bool AppController::replaceWithEmpty()
 
 bool AppController::replaceWith(int ownHolds, const QString &replacement)
 {
-    Q_UNUSED(replacement)
-    if (m_busy || m_syncRunning > ownHolds)
+    // Exactly the holds of the caller: none from outside, its own from held work (round 15)
+    if (m_busy || m_syncRunning != ownHolds)
         return false;
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)
@@ -1239,9 +1241,9 @@ bool AppController::replaceWith(int ownHolds, const QString &replacement)
     m_db->close();
     const QString live = databasePath();
     QString error;
-    // All or nothing: the data from before comes back if the empty data does not open (S1)
+    // All or nothing: the data from before comes back if the new data do not open (S1)
     const QString held = QDir(m_dataDir).filePath(u"work/before-sync.db"_s);
-    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, QString(), held, [this, &error] { return openDatabase(&error); });
+    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, replacement, held, [this, &error] { return openDatabase(&error); });
     if (swap != Qupil::TakeOver::Swap::Swapped) {
         if (swap == Qupil::TakeOver::Swap::Held)
             keepDatabaseFiles(held, QDir(m_dataDir).filePath(u"backups/kept-%1.db"_s.arg(timestamp())));
@@ -1252,7 +1254,8 @@ bool AppController::replaceWith(int ownHolds, const QString &replacement)
         return false;
     }
     removeDatabaseFiles(held);   // the data from before is in the checked safety backup
-    m_db->setMeta(u"awaiting_sync"_s, u"1"_s);
+    if (replacement.isEmpty())
+        m_db->setMeta(u"awaiting_sync"_s, u"1"_s);   // loaded data are the folder's already
     m_lastTakeOver.clear();
     emit lastTakeOverChanged();
     setPhase(Ready);

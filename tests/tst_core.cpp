@@ -1433,8 +1433,17 @@ private slots:
 
         // The device's data in the folder: loaded completely, exactly what will replace
         QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        auto changeFiles = [&cloud] {
+            QStringList out;
+            for (auto it = cloud.files.cbegin(); it != cloud.files.cend(); ++it)
+                if (it.key().startsWith(u"Qupil/changes/"_s))
+                    out << it.key();
+            return out;
+        };
+        const QStringList changesBefore = changeFiles();
         r = load(key);
         QVERIFY(r.complete());
+        QCOMPARE(changeFiles(), changesBefore);   // loading brings nothing of its own into the folder
         QCOMPARE(studentsIn(loaded, u"Beispiel"_s), 1);
         QFile::remove(loaded);
 

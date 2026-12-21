@@ -3,6 +3,8 @@
 #include "FolderSync.h"
 
 #include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -16,6 +18,8 @@
 #include "Database.h"
 #include "Ids.h"
 #include "Schema.h"
+#include "Store.h"
+#include "TakeOver.h"
 
 using namespace Qt::StringLiterals;
 
@@ -219,8 +223,25 @@ std::optional<QStringList> FolderSync::origins()
 FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remote, const QByteArray &key,
                                         const QString &deviceName, const QString &app, const QString &root)
 {
-    Q_UNUSED(path) Q_UNUSED(remote) Q_UNUSED(key) Q_UNUSED(deviceName) Q_UNUSED(app) Q_UNUSED(root)
-    return Loaded { Status::Ok, 1, {} };
+    Loaded out;
+    TakeOver::removeDatabaseFiles(path);   // nothing of an earlier attempt
+    QDir().mkpath(QFileInfo(path).path());
+    {
+        Database db;
+        if (!db.open(path, &out.error))
+            return out;
+        Store store(&db);
+        FolderSync sync(&store, remote, root);
+        sync.setAppVersion(app);
+        Stats stats;
+        out.status = sync.run(key, deviceName, &stats);
+        out.applied = stats.applied;
+        out.error = sync.error();
+        db.close();
+    }
+    if (!out.complete())
+        TakeOver::removeDatabaseFiles(path);   // the device's data stay as they are
+    return out;
 }
 
 QByteArray FolderSync::unlock(const QString &password, Status *status)
