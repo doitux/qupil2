@@ -1383,6 +1383,30 @@ private slots:
         cloud.offline = false;
     }
 
+    void emptyFolderNeverReplacesTheData()
+    {
+        // Review round 15 (pre-check): a folder just set up or started over holds no changes;
+        // replacing a device's data by it would empty the device
+        MemoryFolder cloud;
+        Database a;
+        QVERIFY(a.open(file(u"fs-empty.db"_s)));
+        a.clock().setWallClock(&TestCore::fakeWall);
+        Store sa(&a);
+        sa.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s }, { u"forename"_s, u"Mia"_s } });
+        FolderSync fa(&sa, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fa.unlock(u"Geige 3/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QVERIFY(!fa.mayReplaceLocal());   // set up, nothing in it yet
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        QVERIFY(fa.mayReplaceLocal());    // a device's changes are in it
+        fa.startOver(u"Geige 4/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QVERIFY(!fa.mayReplaceLocal());   // started over: empty again
+        cloud.offline = true;
+        QVERIFY(!fa.mayReplaceLocal());   // cannot be read: not replaced
+    }
+
     void folderSync()
     {
         MemoryFolder cloud;

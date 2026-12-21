@@ -86,6 +86,12 @@ public:
     //! Devices whose changes are in the folder (readable without the password); nullopt on error
     std::optional<QStringList> origins();
     /*!
+        May a device replace its data by the folder's? Only when changes of a device are in it:
+        a folder just set up or started over holds only key.json, replacing by it would empty
+        the device (review round 15, pre-check). False when the folder cannot be read.
+    */
+    bool mayReplaceLocal();
+    /*!
         First device: creates key.json for this password. Other devices: checks
         the password. Returns the key to keep on this device (empty on failure).
     */

@@ -216,6 +216,11 @@ std::optional<QStringList> FolderSync::origins()
     return out;
 }
 
+bool FolderSync::mayReplaceLocal()
+{
+    return true;
+}
+
 QByteArray FolderSync::unlock(const QString &password, Status *status)
 {
     *status = Status::Failed;

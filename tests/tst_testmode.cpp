@@ -758,6 +758,17 @@ private slots:
         QVERIFY(replaced);
         QVERIFY(app->awaitingSync());
         QVERIFY(!app->syncRunning());
+
+        // Another hold running at the same time: not even the held work replaces the data
+        app->beginSync();
+        bool secondFinished = false, refusedBesideAnother = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            refusedBesideAnother = !app->replaceWithEmptyFromHeldWork();
+            secondFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return secondFinished; }));
+        app->endSync();
+        QVERIFY(refusedBesideAnother);
     }
 
     void incompatibleTestDatabaseIsRejected()
