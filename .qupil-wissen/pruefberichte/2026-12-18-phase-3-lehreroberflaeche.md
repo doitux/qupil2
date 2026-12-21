@@ -169,6 +169,7 @@ als OP-35 bei Phase 6.
 - OP-67 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), Restfenster von Millisekunden ohne Datenverlust
 - OP-68 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), nur ein Meldungstext
 - OP-69 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026, Einordnung von ihm bestätigt), nur Testaufräumen
+- OP-70 | Stand: verschoben | Grund: Leitplanke B „Später“ (Entscheidung des Nutzers am 21.12.2026): eine Regel mit Gegentest, dass `SyncController::setPassword` über `inWorker` läuft und `replaceWithEmptyFromHeldWork` nur im Abschluss eines `inWorker` gerufen wird; heute schützt der Schutz an der Quelle (`mayReplaceLocal`) auch ohne sie
 
 ## 10. Prüfrunde 2 (drei Reviews auf `c488167`) und Nachtrag (drei Reviews auf `34f17ce8`), Reparatur
 
@@ -554,6 +555,16 @@ durch (Commit-Zeile „No-test: BookletService“), die Sperre selbst ist getest
 Ohne Sabotagefall bleiben die Aufrufstellen in Abgleich und WLAN (kein Test-Binary dafür, siehe §32) und
 `AppFolderDialog.noteAsked` (nur der alte Desktop-Import nutzt sie; gleicher Code wie in `AppFileDialog`).
 
+**Vor Runde 15 (Reparatur der Runde 14, auf `83bb12dd`): 1 Blocker (im Zweifel), 4 Befunde „Später“.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| Derselbe Schaden wie in Runde 14 auf zwei anderen Wegen: eine Übernahme oder Wiederherstellung, die auf das Einrichten wartet und danach den Schlüssel vergessen lässt, oder die App wird zwischen Änderung am Server und Antwort beendet. In beiden Fällen liegt ein leerer Ordner (nur `key.json`) auf dem Server, „Durch die Daten aus der Nextcloud ersetzen“ ist vorausgewählt und hätte das Gerät geleert (Blocker im Zweifel, Leitplanke B Punkt 3) | An einer Stelle für alle Wege: ersetzt wird nur durch einen Ordner, in dem Änderungen eines Geräts liegen (`FolderSync::mayReplaceLocal`); ein leerer oder unlesbarer Ordner ersetzt nie, die Daten des Geräts bleiben und werden hochgeladen | `emptyFolderNeverReplacesTheData`; Sabotage `R15 an empty folder replaces the data` |
+| `replaceWithEmptyFromHeldWork` neben einer zweiten Sperre ungetestet | Test mit zwei Sperren | `heldWorkMayReplaceItsOwnData`; Sabotage `R15 held work replaces beside another hold` |
+| Schlug das Ersetzen fehl, war „vor dem Beitreten fragen“ schon gelöscht | `joinDecided` erst nach dem Ersetzen | `src/app/SyncController.cpp` |
+| Kommentar in `BackgroundWork.h` nannte das Entsperren noch unter `inWorkerForData` | Berichtigt | `src/app/BackgroundWork.h` |
+| (Später) Nichts stellt sicher, dass `setPassword` über `inWorker` läuft und `replaceWithEmptyFromHeldWork` nur aus einer Sperre gerufen wird | OP-70 | Liste |
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -864,8 +875,10 @@ eingeordnet (Leitlinien §4.4, Entscheidung vom 21.12.2026). Rot `9e7171f1`, gr�
 
 Die sechs Punkte stehen unter „Offene Punkte“ (OP-64 bis OP-69).
 
-Kein Test-Binary bindet den Nextcloud-Abgleich ein; geändert ist dort nur, dass das Einrichten über `inWorker` läuft und
-`replaceWithEmptyFromHeldWork` ruft (Commit-Zeile „No-test: SyncController“). Beide Bausteine sind getestet.
+Kein Test-Binary bindet den Nextcloud-Abgleich ein; geändert ist dort nur, dass das Einrichten über `inWorker` läuft,
+`replaceWithEmptyFromHeldWork` ruft und nur ersetzt, wenn `FolderSync::mayReplaceLocal` es erlaubt (Commit-Zeile
+„No-test: SyncController“). Alle drei Bausteine sind getestet. Die Vorprüfung vor Runde 15 fand einen weiteren Weg zum
+selben Schaden; er ist an der Quelle geschlossen (Abschnitt „Vorprüfung durch einen frischen Agenten“).
 
 ## Abgleich mit den Leitlinien
 
@@ -876,7 +889,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`, `cf376964`, `e92d2a3c`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `1586b9db`, `76f8200c`, `53e966a4`, `62bc1d6a`, `44182138`, `01b3165d`, `d9198d3b`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`, `cf376964`, `e92d2a3c`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `1586b9db`, `76f8200c`, `53e966a4`, `62bc1d6a`, `44182138`, `01b3165d`, `d9198d3b`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; Runde 14: rot `9e7171f1`, `c56f94f3`, grün `83bb12dd` und der Commit danach; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29, §31, §33); CI-Ergebnis in §33 und im Prüfauftrag Runde 14 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
@@ -885,7 +898,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung in Phase 3, Schema-Version bleibt 8 (von der Regelprüfung erzwungen) | `src/core/Schema.h` |
 | `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse nur über Abschluss, Korrektur, Auswahl; keine Korrektur bei Konflikt, nach Zusammenlegung oder nach dem Ende; keine Auswahl über eine beendete Zuordnung; nachgetragene Stunden nur für Schüler dieses Tages | `noCorrectionWhileVersionsDisagree`, `noCorrectionRightAfterAJoin`, `endedLessonIsReadOnly`, `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson` |
 | `A-S4` | Nichts Privates nach außen | Geprüfte Wege: Hausaufgabe, Teilen (wie die Notiz jetzt ist), Schüler-PDF, Tagesübersicht, Vorschau der Notiz und der Planung, Planungsblock, Notiz aus Planung, Planung aus privater Notiz (auch gelöscht oder anderswo neu markiert), Planung zu Aufgaben und zu Notiz, Kopien, Gruppen; ein altes Fenster macht nichts wieder öffentlich – zentral im Türsteher (`gateAllows`) für alle Schreibwege und alle Kopien, Kopien und Planungen aus einer Notiz über `sourceNowPrivate`; eine Notiz nur aus privatem Text wird nicht geteilt. Offen und entschieden: ältere Geräte (OP-30), Schreibreihenfolge (OP-37), der veröffentlichte Stand ohne nachträglich privat gestellte Punkte vor der Schüler-App (OP-57, Phase 4) | `privateTextNeverLeavesWithTheHomework`, `sharingReadsTheNoteAsItIsNow`, `planPreviewLeavesOutWhatIsOnlyForMe`, `oldTextDoesNotUndoAPrivateRange`, `planToNoteRefusesAPlanMadePrivateMeanwhile`, `privatePlanNeverBecomesATask`, `privateNoteStaysPrivateWhereTheSwitchCannot`, `copyOfANoteMadePrivateMeanwhileStaysPrivate`, `keepingPrivateMarksEveryCopyAlsoWhenOneIsPrivate`, `sharingLeavesOutANoteWithOnlyPrivateText`, UI `practice-private-note` |
-| `A-S5` | Fremde Dateien löschen nichts | Nextcloud- und WLAN-Wege nur in ihrer Bindung an die offenen Daten geändert (§32, §34): das Einrichten der Nextcloud hält die Daten bis zum Ende fest, ein neu begonnener Ordner kann nicht mehr neben einer verworfenen Antwort liegen und danach die Daten des Geräts leeren; sonst mehrere Geräte nur über die Basiswerte des Fensters (§12) | `heldWorkMayReplaceItsOwnData`, `workInTheBackgroundHoldsTheData`, `staleWindowKeepsWhatChangedElsewhere` |
+| `A-S5` | Fremde Dateien löschen nichts | Nextcloud- und WLAN-Wege nur in ihrer Bindung an die offenen Daten geändert (§32, §34): das Einrichten der Nextcloud hält die Daten bis zum Ende fest; ein Ordner ohne Änderungen eines Geräts (neu eingerichtet, neu begonnen, auf welchem Weg auch immer) ersetzt die Daten des Geräts nie; sonst mehrere Geräte nur über die Basiswerte des Fensters (§12) | `emptyFolderNeverReplacesTheData`, `heldWorkMayReplaceItsOwnData`, `workInTheBackgroundHoldsTheData`, `staleWindowKeepsWhatChangedElsewhere` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §7 und der Prüfauftrag nach Vorlage bitten um den vollständigen Diff | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“ mit Stand und Nachweis; OP-39 auf deine Entscheidung erledigt; OP-53, OP-54, OP-56, OP-58, OP-59, OP-60, OP-61 verschoben; OP-38, OP-62 und OP-63 bei Phase 6, OP-57 bei Phase 4 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage dieses Berichts hat einen Test, einen Eintrag in der Liste oder eine Regel; die Regelprüfung schlägt jeden Verweis nach. Was sie nicht kann (ob ein Test den ganzen Punkt deckt), steht hier und bleibt beim Reviewer | `tools/dev/test_check_rules.py` |

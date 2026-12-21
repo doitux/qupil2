@@ -466,7 +466,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool replaceable = false; int http = 0; };
     setBusy(true);
     setError(QString());
     // Held until it is done (review round 14): unlocking may create the folder, starting over
@@ -477,13 +477,15 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
-        const auto existed = sync.isSetUp();
-        r.existed = existed.value_or(false);
+        const bool existed = sync.isSetUp().value_or(false);
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
         r.error = sync.error();
         r.http = folder.lastStatus();
+        // Replaced by the folder's only when changes of a device are in it: a folder just set up
+        // or started over (also by a run that never came back) would empty this device's data
+        r.replaceable = !r.key.isEmpty() && joinMode == ReplaceLocal && existed && sync.mayReplaceLocal();
         return r;
-    }, [this, joinMode](const Result &r) {
+    }, [this](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -497,18 +499,18 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         }
         m_key = r.key;
         m_folderExists = true;
-        m_app->joinDecided();
         saveSettings();
-        if (r.existed && joinMode == ReplaceLocal && !m_app->awaitingSync()) {
+        if (r.replaceable && !m_app->awaitingSync()) {
             m_replacingData = true;
             const bool replaced = m_app->replaceWithEmptyFromHeldWork();
             m_replacingData = false;
             if (!replaced) {
                 forgetKey(QString());
                 emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
-                return;
+                return;   // still asked before joining next time (the decision did not happen)
             }
         }
+        m_app->joinDecided();
         emit accountChanged();
         emit folderExistsChanged();
         syncNow();   // holds the data itself, nested in this hold

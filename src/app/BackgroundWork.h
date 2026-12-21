@@ -5,10 +5,12 @@
 // thread (a rule makes sure no other worker thread is started, review round 13). Its result
 // always reaches the data the work began with:
 //   inWorker         holds the open data meanwhile (AppController::beginSync): test mode,
-//                    restore, take-over and reset wait or are refused (practice book);
+//                    restore, take-over and reset wait or are refused (practice book, sync,
+//                    setting up the Nextcloud – it changes the server, its answer is never
+//                    dropped; it replaces the data through replaceWithEmptyFromHeldWork);
 //   inWorkerForData  does not hold it; if it was switched meanwhile, the result is dropped and
-//                    dropped() runs instead (unlocking the Nextcloud, pairing over Wi-Fi: they
-//                    replace or join the data themselves, a hold would stand in their way).
+//                    dropped() runs instead (checking the Nextcloud folder, pairing over Wi-Fi:
+//                    they change nothing on the server).
 // Both return false when no thread could start; then nothing runs and nothing is held.
 
 #pragma once

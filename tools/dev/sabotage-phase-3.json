@@ -2538,5 +2538,35 @@
    "test": "heldWorkMayReplaceItsOwnData",
    "expect": "'replaced' returned FALSE"
   }
+ },
+ {
+  "name": "R15 an empty folder replaces the data",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    return devices && !devices->isEmpty();\n",
+    "replace": "    return true;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "emptyFolderNeverReplacesTheData",
+   "expect": "'!fa.mayReplaceLocal()' returned FALSE"
+  }
+ },
+ {
+  "name": "R15 held work replaces beside another hold",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    return replaceWithEmpty(1);\n",
+    "replace": "    return replaceWithEmpty(2);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkMayReplaceItsOwnData",
+   "expect": "'refusedBesideAnother' returned FALSE"
+  }
  }
 ]
