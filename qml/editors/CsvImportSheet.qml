@@ -126,7 +126,12 @@ Sheet {
             label: sheet.fieldLabel(modelData)
             allowEmpty: false
             options: [qsTrId("import.csv.skip_field")].concat(sheet.headers)
-            value: (sheet.mapping[modelData] ?? -1) >= 0 ? sheet.headers[sheet.mapping[modelData]] : qsTrId("import.csv.skip_field")
+            // A column the file has (a mapping of an earlier file may point past its columns:
+            // Qt 6.8 warned "Unable to assign [undefined]", review round 12)
+            value: {
+                const column = sheet.mapping[modelData] ?? -1
+                return column >= 0 && column < sheet.headers.length ? sheet.headers[column] : qsTrId("import.csv.skip_field")
+            }
             onPicked: (value) => {
                 const m = Object.assign({}, sheet.mapping)
                 m[modelData] = sheet.headers.indexOf(value)
