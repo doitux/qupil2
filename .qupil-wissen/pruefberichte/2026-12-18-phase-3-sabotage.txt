@@ -1,4 +1,4 @@
-Sabotage check 2026-12-21 08:36, commit 53e966a4, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+Sabotage check 2026-12-21 13:49, commit 01b3165d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -44,7 +44,7 @@ caught       R4 UI 'Doch nicht geschafft' not after a closing showed it  (UI pra
 caught       R2 UI no 'Nur für mich' in a group  (UI practice-private-note) – caught at step 49: no more "^Nur für mich$"
 caught       R2 UI note from a plan keeps 'Nur für mich'  (UI practice-private-note) – caught at step 38: the note from the plan is only for me
 caught       R2 UI no pause while preparing  (UI practice-lesson-flow) – caught at step 121: no more "^Pausieren: UI-Lied$"
-caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 71: the pause from the other device is kept
+WRONG STEP   R3 UI window sends its base values  (UI practice-lesson-flow) – WRONG STEP: step 70: no more "^Diese Stunde ist schon abgeschlossen"
 caught       R3 UI task sheet sends what it loaded  (UI practice-lesson-flow) – caught at step 79: the point from the other device is still there
 caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow) – caught at step 147: no more "edit:^Weitere Aufgabe$"
 caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow) – caught at step 145: the hint of an ended lesson
@@ -141,9 +141,9 @@ caught       R11 a task made public since is no private line of the correction  
 caught       R11 a given point keeps its tick of the lesson in a correction  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 0. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Takt 1\u20138" Expected ((QStringList { u"+ Takt 1–8"_s, u"+ Au
 caught       R11 a forgotten point is given open  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 1. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Auftakt z\u00E4hlen" Expected ((QStringList { u"+ Takt 1–8"_s, 
 caught       R11 a private task deleted since keeps its line in a correction  (correctionKeepsAPrivateTaskDeletedSince) – caught: '!kept.isEmpty()' returned FALSE. ()
-caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a297c9-4e92-718a-875d-bf0df3687951" Expected ((QStringLi
+caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a298e4-3e86-7fb3-abc0-e46c1a790e68" Expected ((QStringLi
 caught       R12 a task added by a correction brings no thought made since  (correctionOfForgottenTaskKeepsLaterPrivatePointOut) – caught: Compared lists have different sizes. Actual   (changes(line(m_practice->history(mia, card).value(0).toMap(), late))) size: 2 Expected (QStringList { u"+ Takt 1–
-caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a297c9-6e0e-79c2-bbe9-a329a101dcc7)
+caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a298e4-568d-7557-ba1f-ab3f9b814a8c)
 caught       R12 closing the data tells the windows first  (persistenceAcrossLeaveAndRestart) – caught: 'closingWhileSampleOpen' returned FALSE. ()
 caught       R12 UI leaving test mode closes the editing windows  (UI practice-testmode-leave) – caught at step 15: no more "^(Stunde abschließen/Abschließen)$"
 caught       R12 UI a window of the sample data leaves the real draft alone  (UI practice-testmode-leave) – caught at step 18: the real draft is as it was
@@ -152,21 +152,23 @@ caught       R12 UI the reminders of the old data are dropped  (UI practice-test
 caught       R12 UI the pages of the data are made new  (UI practice-testmode-leave) – caught at step 20: the student page of the sample data is gone
 caught       R13 UI every sheet closes itself when the data closes  (UI practice-testmode-more) – caught at step 14: the import window is closed
 caught       R13 UI every dialog closes itself when the data closes  (UI practice-testmode-more) – caught at step 15: the reset question is closed
-PATTERN FOUND 0 TIMES in qml/AppFileDialog.qml R13 UI a file picked late opens nothing  (UI practice-testmode-more) – PATTERN FOUND 0 TIMES in qml/AppFileDialog.qml
+caught       R13 UI a file picked late opens nothing  (UI practice-testmode-more) – caught at step 19: the late file opens nothing
 caught       R13 UI the toast's Undo of the old data goes  (UI practice-testmode-more) – caught at step 16: the toast offers no Undo of the old data
-BUILD FAILED R13 UI More goes back to its first level  (UI practice-testmode-more) – BUILD FAILED
+caught       R13 UI More goes back to its first level  (UI practice-testmode-more) – caught at step 17: More is back on its first level
 caught       R13 a pick of the system answered after the data closed opens nothing  (filePickedAfterTheDataClosedOpensNothing) – caught: 'picked.at(0).at(1).toUrl().isEmpty()' returned FALSE. ()
 caught       R13 a correction's internal state has the title as given  (correctionInternalStateHasTheTitleAndStateAsGiven) – caught: Compared values are not the same Actual   (byId(internal, t).value(u"title"_s).toString()): "Tkat 1\u20138" Expected (byId(pub, t).value(u"title"_s).toString())
 caught       R13 a task given running keeps no pause date  (correctionInternalStateHasTheTitleAndStateAsGiven) – caught: 'byId(internal, paused).value(u"paused_until"_s).toString().isEmpty()' returned FALSE. ()
 caught       R13 UI the closings of the data are counted  (UI practice-testmode-more) – caught at step 19: the late file opens nothing
-WRONG FAILURE R13 background work holds the open data  (workInTheBackgroundHoldsTheData) – WRONG FAILURE: FAIL!  : TestTestMode::workInTheBackgroundHoldsTheData() '!app->setTestMode(true)' returned FALSE. ()
+caught       R13 background work holds the open data  (workInTheBackgroundHoldsTheData) – caught: '!app->setTestMode(true)' returned FALSE. ()
 caught       R13 a refused test mode switch says so  (workInTheBackgroundHoldsTheData) – caught: '!app->setTestMode(true)' returned FALSE. ()
 caught       R13 the windows hear of a closing with the count up  (persistenceAcrossLeaveAndRestart) – caught: Compared values are not the same Actual   (generationSeen)      : 1 Expected (generationBefore + 1): 2
-160 of 163 caught; build restored: ok
+caught       R14 work for the data drops its result after a switch  (workForDataIsDroppedAfterASwitch) – caught: 'dropped' returned FALSE. ()
+caught       R14 a worker that cannot start holds nothing  (workThatCannotStartSaysSo) – caught: '!app->syncRunning()' returned FALSE. ()
+caught       R14 a late 'Save to Files' marks nothing  (backupSavedAfterASwitchMarksNothing) – caught: '!exported.at(0).at(0).toMap().value(u"ok"_s).toBool()' returned FALSE. ()
+caught       R14 UI pick() notes the data asked for  (UI practice-testmode-more) – caught at step 21: a file picked after opening again opens the import
+166 of 167 caught; build restored: ok
 
-Re-run of the three cases whose definitions were fixed (code unchanged, commit 89288481):
-Sabotage check 2026-12-21 10:01, commit 89288481, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
-caught       R13 UI a file picked late opens nothing  (UI practice-testmode-more) – caught at step 19: the late file opens nothing
-caught       R13 UI More goes back to its first level  (UI practice-testmode-more) – caught at step 17: More is back on its first level
-caught       R13 background work holds the open data  (workInTheBackgroundHoldsTheData) – caught: '!app->setTestMode(true)' returned FALSE. ()
-3 of 3 caught; build restored: ok
+Re-run of R3 alone (same code, 01b3165d):
+Sabotage check 2026-12-21 15:13, commit 01b3165d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 71: the pause from the other device is kept
+1 of 1 caught; build restored: ok

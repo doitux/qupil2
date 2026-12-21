@@ -807,7 +807,7 @@ zurück (`damagedTestDatabaseIsKeptUntilReset`); ein alter Dialog dazu schließt
 
 ## 32. Prüfrunde 13 (ChatGPT und DeepSeek auf `62bc1d6a`) und Reparatur
 
-ChatGPT: 1 Blocker; DeepSeek: derselbe Blocker, dazu 4 „Später“. Rot `cf376964`, grün siehe §33.
+ChatGPT: 1 Blocker; DeepSeek: derselbe Blocker, dazu 4 „Später“. Rot `cf376964`, grün `44182138`; nach der Vorprüfung rot `e92d2a3c`, grün `01b3165d`, dazu `d9198d3b`.
 
 | Befund (Quelle) | Was daraus wurde | Nachweis |
 |---|---|---|
@@ -824,6 +824,23 @@ stellt sicher, dass kein Thread an ihm vorbeigeht und keiner ohne die App läuft
 Die Vorprüfung vor Runde 14 fand keinen Blocker; ihre Befunde sind behoben (rot `e92d2a3c`, Abschnitt „Vorprüfung
 durch einen frischen Agenten“).
 
+## 33. Läufe nach Runde 13
+
+- Sabotage: ein voller Lauf aller 167 Fälle auf `01b3165d`: 166 erkannt. R3 („window sends its base values“) schlug einen
+  Schritt zu früh an (Schritt 70: das Stundenfenster schloss unter der Last des Laufs nicht rechtzeitig, statt Schritt 71);
+  allein wiederholt, gleicher Code: an seinem Schritt 71 erkannt. Beide Ausgaben unverändert in
+  `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt`.
+- Der zweite Blick nach der Vorprüfung fand keinen Blocker; danach nur noch eine Meldung im WLAN und die Regel genauer
+  (`d9198d3b`, kein Sabotagefall betroffen). Offen bleibt (Später): eine Erinnerungsgruppe der neuen Daten, die in den
+  Millisekunden zwischen Datenwechsel und dem Schließen des alten Dialogs eintrifft, würde als gesehen gelten; nichts wird
+  gelöscht.
+- `tools/dev/check-all.sh` auf `d9198d3b` (lokal Qt 6.4): Regelprüfung streng ok, Gegentests 72 von 72 und 11 von 11,
+  Bau ok, alle 13 CTest-Programme grün, 26 UI-Fälle je Handy und Tablet grün. Qt 6.4 stürzte ohne Bildschirm sechsmal
+  zufällig ab (zweimal Handy, viermal Tablet), der nächste Versuch war jeweils grün. Um eine Ursache im neuen Code
+  auszuschließen, liefen 14 der Fälle (Testmodus, Übernahme, Zurücksetzen, Seiten) unter dem Debugger: grün, kein Absturz.
+- CI (Qt 6.8.3) auf `d9198d3b`, Push- und PR-Lauf je: Desktop (Linux, Windows, macOS, Sanitizer, Project rules),
+  Mobile (TestFlight-Textlänge, iOS, Android) und Übersetzungen grün.
+
 ## Abgleich mit den Leitlinien
 
 Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` (immer der ganze Code).
@@ -833,7 +850,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`, `cf376964`, `e92d2a3c`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `1586b9db`, `76f8200c`, `53e966a4`, `62bc1d6a`, `44182138`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`, `cf376964`, `e92d2a3c`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `1586b9db`, `76f8200c`, `53e966a4`, `62bc1d6a`, `44182138`, `01b3165d`, `d9198d3b`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29, §31, §33); CI-Ergebnis in §33 und im Prüfauftrag Runde 14 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |
