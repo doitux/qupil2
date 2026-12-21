@@ -2673,5 +2673,65 @@
    "test": "heldWorkSwapsInTheLoadedData",
    "expect": "'noneRefused' returned FALSE"
   }
+ },
+ {
+  "name": "R16 a load keeps what an earlier attempt left",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    TakeOver::removeDatabaseFiles(path);   // nothing of an earlier attempt\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "replacingLoadsTheFolderFirst",
+   "expect": "studentsIn(loaded, u\"Übrig\"_s)"
+  }
+ },
+ {
+  "name": "R16 Wi-Fi: default lists count as data",
+  "edits": [
+   {
+    "file": "src/core/WifiSession.cpp",
+    "find": "        out.hasData = out.status == Status::Ok && !db.isEmpty();\n",
+    "replace": "        out.hasData = out.status == Status::Ok && out.applied > 0;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "wifiPairAndSync",
+   "expect": "'!fromIpad.complete()' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 Wi-Fi: a load that did not complete is kept",
+  "edits": [
+   {
+    "file": "src/core/WifiSession.cpp",
+    "find": "    if (!out.complete())\n        TakeOver::removeDatabaseFiles(path);   // the data here stay as they are\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "wifiPairAndSync",
+   "expect": "'!QFileInfo::exists(loaded)' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 Wi-Fi: nothing loaded counts as loaded",
+  "edits": [
+   {
+    "file": "src/core/WifiSession.cpp",
+    "find": "        out.status = sync(channel, &store, me, peer, &stats, &out.error);\n",
+    "replace": "        out.status = Status::Ok;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "wifiPairAndSync",
+   "expect": "'fromIpad.complete()' returned FALSE"
+  }
  }
 ]

@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QDate>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -1413,8 +1414,10 @@ private slots:
 
         // Set up, nothing in it yet: no data, nothing left behind, nothing written
         const QStringList setUpFiles = cloud.files.keys();
+        const QSet<QString> setUpFolders = cloud.folders;
         FolderSync::Loaded r = load(key);
         QCOMPARE(cloud.files.keys(), setUpFiles);
+        QCOMPARE(cloud.folders, setUpFolders);
         QCOMPARE(r.status, FolderSync::Status::Ok);
         QCOMPARE(r.applied, 0);
         QVERIFY(!r.complete());
@@ -1457,9 +1460,20 @@ private slots:
         // Loading only reads: no changes and no device file of its own in the folder (also
         // when nothing is swapped in afterwards – the sync after the swap writes them)
         const QStringList filesBefore = cloud.files.keys();
+        const QSet<QString> foldersBefore = cloud.folders;
+        // What an earlier attempt left behind is never part of the load
+        {
+            QDir().mkpath(QFileInfo(loaded).path());
+            Database old;
+            QVERIFY(old.open(loaded));
+            Store so(&old);
+            so.create(u"student"_s, { { u"surname"_s, u"Übrig"_s }, { u"forename"_s, u"Alt"_s } });
+        }
         r = load(key);
         QVERIFY(r.complete());
+        QCOMPARE(studentsIn(loaded, u"Übrig"_s), 0);
         QCOMPARE(cloud.files.keys(), filesBefore);
+        QCOMPARE(cloud.folders, foldersBefore);
         QCOMPARE(studentsIn(loaded, u"Beispiel"_s), 1);
         QFile::remove(loaded);
 

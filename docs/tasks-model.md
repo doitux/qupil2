@@ -250,9 +250,11 @@ with (review rounds 12 and 13):
   take the place of the data (`replaceWithLoadedFromHeldWork`: a checked safety copy first,
   all or nothing, only from the work that holds the data – not without a hold, not beside
   another). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
-  nothing; the user is told and still asked before joining. Open: an upload that broke off
-  after some batches leaves a valid beginning that is loaded as it is (OP-73, phase 6); a
-  failed check whether the folder exists still merges (OP-72);
+  nothing; the user is told and still asked before joining. "Replace with the other device's
+  data" over Wi-Fi works the same way (`WifiSync::loadInto`, `WifiController::replaceByPeer`).
+  Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a
+  valid but incomplete folder that is loaded as it is (OP-73, phase 6); a failed check whether
+  the folder exists still merges (OP-72);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;

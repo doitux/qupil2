@@ -814,6 +814,7 @@ private slots:
         }));
         QVERIFY(waitUntil([&] { return junkFinished; }));
         QVERIFY(junkRefused);
+        QVERIFY(!QFileInfo::exists(junk));
         QCOMPARE(app->phase(), AppController::Ready);
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
