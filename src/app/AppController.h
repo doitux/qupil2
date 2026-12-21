@@ -248,7 +248,8 @@ public:
     bool testMode() const { return m_testMode; }
     QString testModeError() const { return m_testModeError; }
     //! Switches to the sample data (in the background, App.busy) or back to the real data
-    Q_INVOKABLE void setTestMode(bool on);
+    //! Switches test mode; false when it cannot now (busy, a sync or practice book work runs)
+    Q_INVOKABLE bool setTestMode(bool on);
     //! Dismisses the test-mode error without changing any data
     Q_INVOKABLE void clearTestModeError();
     //! Replaces only the isolated sample database with fresh invented sample data

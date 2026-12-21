@@ -226,12 +226,16 @@ private slots:
         // Leave test mode: first every open window is told to close, while the sample data is still
         // open (review round 11, B1); then the productive database is back and unchanged.
         bool closingWhileSampleOpen = false;
+        const int generationBefore = app->dataGeneration();
+        int generationSeen = -1;
         const auto closingSeen = QObject::connect(app.get(), &AppController::dataClosing, [&] {
             closingWhileSampleOpen = app->testMode() && app->database()->isOpen() && app->databasePath() != productivePath;
+            generationSeen = app->dataGeneration();   // already counted when the windows hear it
         });
         app->setTestMode(false);
         QObject::disconnect(closingSeen);
         QVERIFY(closingWhileSampleOpen);
+        QCOMPARE(generationSeen, generationBefore + 1);
         QVERIFY(!app->testMode());
         QVERIFY(app->database()->isOpen());
         QCOMPARE(app->databasePath(), productivePath);
@@ -645,12 +649,12 @@ private slots:
                 QThread::msleep(5);
             return 1;
         }, [&](int) { writtenInto = app->databasePath(); });
-        app->setTestMode(true);   // refused while the work runs
+        QVERIFY(!app->setTestMode(true));   // refused while the work runs, and it says so
         QVERIFY(!app->testMode());
         release = true;
         QVERIFY(waitUntil([&] { return !writtenInto.isEmpty(); }));
         QCOMPARE(writtenInto, realPath);
-        app->setTestMode(true);   // afterwards it works
+        QVERIFY(app->setTestMode(true));   // afterwards it works
         QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
     }
 

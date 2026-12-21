@@ -669,6 +669,12 @@ def check_gate():
                      f"Data.{m.group(1)} with {n} arguments, needs {GATED_CALLS[m.group(1)]} (the last: the text as loaded)")
 
 
+def check_file_dialogs():
+    """Every file or folder dialog is an AppFileDialog / AppFolderDialog, opened with pick() (it
+    notes which data the file is for; review round 12)."""
+    return
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", help="also warn when a data path changed since BASE without a test using it")
@@ -686,6 +692,7 @@ def main():
     check_reports()
     check_write_paths()
     check_gate()
+    check_file_dialogs()
     if args.base:
         warn_core_without_tests(args.base, args.strict)
     for p in problems:

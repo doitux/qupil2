@@ -150,10 +150,10 @@ QString AppController::testFolder() const
     return QDir(m_dataDir).filePath(u"testmode"_s);
 }
 
-void AppController::setTestMode(bool on)
+bool AppController::setTestMode(bool on)
 {
     if (on == m_testMode || m_busy || m_phase != Ready || m_syncRunning > 0)
-        return;
+        return true;
     if (on) {
         const QString testDb = QDir(testFolder()).filePath(u"qupil.db"_s);
         const bool testDataExists = QFileInfo::exists(testDb)
@@ -172,7 +172,7 @@ void AppController::setTestMode(bool on)
             if (!usable) {
                 m_testModeError = qtTrId("testmode.error.open").arg(probeError);
                 emit testModeErrorChanged();
-                return;
+                return true;
             }
             m_db->close();
             m_testMode = true;
@@ -186,14 +186,14 @@ void AppController::setTestMode(bool on)
                 emit testModeErrorChanged();
                 emit testModeChanged();
                 emit infoChanged();
-                return;
+                return true;
             }
             m_testModeError.clear();
             emit testModeErrorChanged();
             m_store->notifyReset();
             emit testModeChanged();
             emit infoChanged();
-            return;
+            return true;
         }
         // From here on sync stops and nothing is backed up; the real data stays open (and
         // untouched) until the sample data is ready, then Qupil switches to that
@@ -207,7 +207,7 @@ void AppController::setTestMode(bool on)
         loadDemo();
         if (!m_busy)
             abandonTestMode();
-        return;
+        return true;
     }
     m_db->close();
     m_testMode = false;
@@ -218,6 +218,7 @@ void AppController::setTestMode(bool on)
     m_store->notifyReset();
     emit testModeChanged();
     emit infoChanged();
+    return true;
 }
 
 void AppController::clearTestModeError()

@@ -447,6 +447,39 @@ def _(root):
     make_repo(root, report=lambda c: good_report(c).replace("2 Befunde, beide repariert", "Alles angesehen, alles gut"))
 
 
+# ---------------------------------------------------------------- file dialogs (round 12)
+
+PICKER_QML = ("import Qupil\nItem {\n    AppFileDialog { id: picker; onChosen: (file) => use(file) }\n"
+              "    AppFolderDialog {\n        id: folders\n    }\n    function go() { picker.pick() }\n}\n")
+
+
+def picker_repo(root, qml):
+    make_repo(root)
+    (root / "qml").mkdir()
+    (root / "qml/Picker.qml").write_text(qml, encoding="utf-8")
+    return {"extra": ["check_file_dialogs"]}
+
+
+@case("a file dialog opened with pick() passes", "")
+def _(root):
+    return picker_repo(root, PICKER_QML)
+
+
+@case("a file dialog opened with open() fails", "picker.open() takes no note of the data")
+def _(root):
+    return picker_repo(root, PICKER_QML.replace("picker.pick()", "picker.open()"))
+
+
+@case("a folder dialog opened with open() fails", "folders.open() takes no note of the data")
+def _(root):
+    return picker_repo(root, PICKER_QML.replace("picker.pick()", "folders.open()"))
+
+
+@case("a plain FileDialog fails", "FileDialog instead of AppFileDialog")
+def _(root):
+    return picker_repo(root, PICKER_QML.replace("AppFileDialog { id: picker", "FileDialog { id: picker"))
+
+
 # ---------------------------------------------------------------- the gate (19.12.2026)
 
 GATED_CPP = ("bool DataService::updateNote(const QString &id, const QString &loaded)\n{\n"
