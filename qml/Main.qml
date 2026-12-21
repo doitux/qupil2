@@ -972,7 +972,7 @@ ApplicationWindow {
         function onSaveRequested(file, name) {
             pdfSaveDialog.file = file
             pdfSaveDialog.selectedFile = pdfSaveDialog.currentFolder + "/" + name
-            pdfSaveDialog.open()
+            pdfSaveDialog.pick()
         }
     }
     // Android: where a PDF goes (the system's save dialog)
@@ -1113,7 +1113,8 @@ ApplicationWindow {
         // Test mode on or off: "More" goes back to its first level, its pages showed the other
         // data (a restore or take-over keeps its page: it shows the progress there)
         function onTestModeChanged() {
-            Qt.callLater(window.moreHome)
+            if (App.testModeError === "")   // a failed switch keeps its message on its page
+                Qt.callLater(window.moreHome)
         }
         function onTestDataReset() {
             window.closeEditors()

@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
-// The file dialog of Qupil: chosen(file) only for the data that was open when it opened.
+// The file dialog of Qupil: chosen(file) only for the data that was open when pick() opened it.
 // When the open data closes (test mode on or off, restore, take-over) it closes, and a file
 // that still arrives afterwards opens nothing (review round 12).
 //
 //   AppFileDialog { id: picker; title: "…"; onChosen: (file) => use(file) }
+//   picker.pick()   // not open(): it notes which data the file is for
 
 import QtQuick
 import QtQuick.Dialogs
@@ -15,15 +16,19 @@ FileDialog {
     id: dialog
 
     signal chosen(url file)
-    property bool stale: false
+    //! The data a file was asked for: pick() notes it, a file for other data opens nothing
+    property int askedFor: -1
 
-    onVisibleChanged: if (visible) stale = false
-    onAccepted: if (!stale) chosen(selectedFile)
+    //! Opens the dialog (instead of open()): the file then belongs to the data open now
+    function pick() {
+        askedFor = App.dataGeneration
+        open()
+    }
+    onAccepted: if (askedFor === App.dataGeneration) chosen(selectedFile)
 
     Connections {
         target: App
         function onDataClosing() {
-            dialog.stale = true
             if (dialog.visible)
                 dialog.close()
         }

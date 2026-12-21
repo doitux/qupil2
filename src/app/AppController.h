@@ -94,6 +94,9 @@ class AppController : public QObject
         start; switching it on again opens the saved sample database.
     */
     Q_PROPERTY(bool testMode READ testMode NOTIFY testModeChanged FINAL)
+    //! Counts how often the open data closed: a file dialog takes a file only for the data
+    //! that was open when it was asked for (AppFileDialog.qml, review round 12)
+    Q_PROPERTY(int dataGeneration READ dataGeneration NOTIFY dataClosing FINAL)
     //! Why the saved sample database could not be opened (shown with a deliberate reset offer)
     Q_PROPERTY(QString testModeError READ testModeError NOTIFY testModeErrorChanged FINAL)
 
@@ -219,6 +222,7 @@ public:
     void beginSync();
     void endSync();
     bool syncRunning() const { return m_syncRunning > 0; }
+    int dataGeneration() const { return int(m_dataGeneration); }
     /*!
         Replaces the data on this device with an empty database that waits for
         the first sync. The old data is kept as a backup.

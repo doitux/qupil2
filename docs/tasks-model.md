@@ -219,22 +219,28 @@ Test mode runs on its own sample database. Whatever closes the open data – tes
 or off (a phone leaves test mode when Qupil goes to the background), a restore, a take-over, a
 reset – `Database::close()` first sends `aboutToClose`, while the old data is still open.
 `AppController` passes it on as `dataClosing`. Then, in the building blocks themselves (review
-round 12), so every window of the app is reached, also one a page brings along:
+round 12), so every sheet and dialog of the app is reached, also one a page brings along:
 - every sheet (`Sheet.qml`) and every dialog (`AppDialog.qml`) closes itself, without saving or
   accepting; only the pairing sheet keeps open (`keepOnDataClosing`: it shows the take-over);
-- every file or folder dialog (`AppFileDialog.qml`, `AppFolderDialog.qml`) closes, and a file
-  that arrives afterwards opens nothing; a file the system's picker brings after the data closed
-  is dropped (`AppController::pickFile`), the caller stops waiting as if cancelled;
+- every file or folder dialog (`AppFileDialog.qml`, `AppFolderDialog.qml`, opened with `pick()`)
+  closes, and a file asked for with other data opens nothing (`App.dataGeneration`); a file the
+  system's picker brings after the data closed is dropped (`AppController::pickFile`), the caller
+  stops waiting as if cancelled;
 - `Main.qml` makes the pages of the data (today, students, events) new right after the switch,
   takes back the toast's "Undo", and on a test mode switch brings "More" back to its first level
   (a restore or take-over keeps its page: it shows the progress there);
 - the reminders waiting to pop up are dropped (`ReminderAlert::forgetPending`), nothing ticked
   is deleted.
 
-So no window opened on one database writes to the other. As a last net, `addNote` refuses a
+Work that runs in the background and writes its result afterwards (the practice book's
+Nextcloud calls, `BackgroundWork.h`) holds the open data meanwhile (`AppController::beginSync`):
+test mode, restore, take-over and reset wait or are refused until it has written. Menus close on
+any tap outside and are not closed by this. So no window opened on one database writes to the
+other. As a last net, `addNote` refuses a
 lesson that is not in the open data. A note window opened in test mode never keeps or clears the
 real draft (`fromTestMode`). Tests: `closeTellsFirstWhileOpen`, `persistenceAcrossLeaveAndRestart`,
-`filePickedAfterTheDataClosedOpensNothing`, UI `practice-testmode-leave` and
+`filePickedAfterTheDataClosedOpensNothing`, `workInTheBackgroundHoldsTheData`, UI
+`practice-testmode-leave` and
 `practice-testmode-more`.
 
 ## Write paths and their guards (review round 4)

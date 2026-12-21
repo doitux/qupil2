@@ -12,15 +12,19 @@ FolderDialog {
     id: dialog
 
     signal chosen(url folder)
-    property bool stale: false
+    //! The data a file was asked for: pick() notes it, a file for other data opens nothing
+    property int askedFor: -1
 
-    onVisibleChanged: if (visible) stale = false
-    onAccepted: if (!stale) chosen(selectedFolder)
+    //! Opens the dialog (instead of open()): the file then belongs to the data open now
+    function pick() {
+        askedFor = App.dataGeneration
+        open()
+    }
+    onAccepted: if (askedFor === App.dataGeneration) chosen(selectedFolder)
 
     Connections {
         target: App
         function onDataClosing() {
-            dialog.stale = true
             if (dialog.visible)
                 dialog.close()
         }

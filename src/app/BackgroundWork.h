@@ -21,12 +21,21 @@ template<typename Result, typename Work, typename Done>
 void inWorker(AppController *app, QObject *context, Work work, Done done)
 {
     QPointer<QObject> guard(context);
-    QThread *thread = QThread::create([guard, work, done] {
+    QPointer<AppController> holder(app);
+    if (app)
+        app->beginSync();   // the data stays the open one until done() has written
+    QThread *thread = QThread::create([guard, holder, work, done] {
         Result result = work();
-        if (guard)
-            QMetaObject::invokeMethod(guard.data(), [result, done] { done(result); }, Qt::QueuedConnection);
+        QObject *target = holder ? static_cast<QObject *>(holder.data()) : guard.data();
+        if (!target)
+            return;
+        QMetaObject::invokeMethod(target, [guard, holder, result, done] {
+            if (guard)
+                done(result);
+            if (holder)
+                holder->endSync();
+        }, Qt::QueuedConnection);
     });
-    (void)app;
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
 }

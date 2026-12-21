@@ -41,7 +41,7 @@ Sheet {
             App.pickFile("csv")   // iOS: the system's picker brings a copy
             return
         }
-        picker.open()
+        picker.pick()
     }
     function picked(file) {
         sheet.file = file

@@ -20,7 +20,7 @@ Item {
     property string picking: ""
 
     function chooseLegacyFolder() {
-        folderDialog.open()
+        folderDialog.pick()
     }
     function chooseLegacyFile() {
         pick("legacy")
@@ -35,7 +35,7 @@ Item {
             return
         }
         fileDialog.purpose = purpose
-        fileDialog.open()
+        fileDialog.pick()
     }
     function start(source, purpose) {
         if (!replacing) {
@@ -49,7 +49,7 @@ Item {
     function createBackup() {
         if (App.saveDialogAvailable) {
             saveDialog.selectedFile = saveDialog.currentFolder + "/" + App.suggestedBackupName()
-            saveDialog.open()
+            saveDialog.pick()
         } else if (App.exportPickerAvailable) {
             exporting = true
             App.exportBackup()   // iOS: "Save to Files", the result comes with backupExported

@@ -506,6 +506,17 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 | Zusagen ohne Absicherung (Seiten, Erinnerungen) | Je ein UI-Schritt mit Sabotagefall | `tools/dev/sabotage-phase-3.json` |
 | Bericht: §29, Runde 12 und Läufe fehlten noch | Ergänzt | dieser Bericht |
 
+**Vor Runde 13 (Reparatur der Runde 12, auf `1586b9db`): 1 Blocker, 4 Befunde „Später“, 2 zum Ablauf.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| Blocker: Eine Antwort der Nextcloud beim Koppeln (Übeheft) kam nach einem Wechsel der Daten und schrieb die echte Kopplung in die Testdaten | Zentral: Arbeit im Hintergrund hält die geöffneten Daten, bis ihr Ergebnis geschrieben ist (`BackgroundWork.h`, die vorhandene Sperre `beginSync`); der Wechsel wartet oder wird abgelehnt | `workInTheBackgroundHoldsTheData` |
+| Später: Nach einem Wechsel hätte niemand geprüft, dass eine neue Dateiauswahl wieder durchkommt | Die Dateiauswahl merkt sich beim Öffnen (`pick()`), für welche Daten sie fragt; kein Verlass auf die Sichtbarkeit des Systemdialogs. UI-Schritt dazu (ohne den Dialog wirklich zu öffnen: Qt 6.4 ohne Bildschirm stürzt beim zweiten Öffnen ab) | UI `practice-testmode-more` |
+| Später: Eine Fehlermeldung beim Einschalten des Testmodus verschwand mit der Seite „Über“ | „Mehr“ geht nur nach einem gelungenen Wechsel auf die erste Ebene | `qml/Main.qml` |
+| Später: Menüs schließen sich nicht selbst; Hinweis, wenn eine Dateiauswahl verworfen wird | Menüs schließen bei jedem Tippen daneben; Text in `docs/tasks-model.md` entsprechend genauer. Der Hinweis bleibt offen (kein Datenweg) | – |
+| Ablauf: Sabotagefall „every sheet closes itself“ prüfte den falschen Schritt | Schritt „the import window is closed“ | `tools/dev/sabotage-phase-3.json` |
+| Ablauf: §31 fehlte noch | Ergänzt | dieser Bericht |
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -742,6 +753,9 @@ ChatGPT: 1 Blocker; DeepSeek: derselbe Blocker, dazu 2 „Später“. Rot `91b77
 | (Später, DeepSeek 2) Dialoge im Hauptfenster und „Rückgängig“ blieben stehen | Dialoge über denselben Baustein; „Rückgängig“ der alten Daten fällt weg | UI `practice-testmode-more` |
 | (Später, DeepSeek 3) Interner Stand der Korrektur: alter Titel, Pausendatum einer laufend gegebenen Aufgabe | Titel wie gegeben, kein Pausendatum | `correctionInternalStateHasTheTitleAndStateAsGiven` |
 
+Die Vorprüfung vor Runde 13 (Abschnitt „Vorprüfung durch einen frischen Agenten“) fand einen Blocker auf der C++-Seite
+(Übeheft), behoben (rot `125441f4`).
+
 „Testdaten zurücksetzen“ bleibt auch außerhalb des Testmodus möglich: So setzt man eine beschädigte Testdatenbank
 zurück (`damagedTestDatabaseIsKeptUntilReset`); ein alter Dialog dazu schließt sich jetzt beim Wechsel.
 
@@ -754,7 +768,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29, §31); CI-Ergebnis in §31 und im Prüfauftrag Runde 13 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |

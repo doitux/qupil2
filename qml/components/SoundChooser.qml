@@ -25,7 +25,7 @@ ColumnLayout {
             picking = true
             App.pickFile("sound")   // iOS: the system's picker brings a copy
         } else {
-            soundPicker.open()
+            soundPicker.pick()
         }
     }
 

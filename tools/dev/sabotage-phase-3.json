@@ -2319,7 +2319,7 @@
   "edits": [
    {
     "file": "qml/AppFileDialog.qml",
-    "find": "    onAccepted: if (!stale) chosen(selectedFile)\n",
+    "find": "    onAccepted: if (askedFor === App.dataGeneration) chosen(selectedFile)\n",
     "replace": "    onAccepted: chosen(selectedFile)\n"
    }
   ],
@@ -2402,6 +2402,36 @@
    "binary": "tst_practice_history",
    "test": "correctionInternalStateHasTheTitleAndStateAsGiven",
    "expect": "paused_until\"_s).toString().isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "R13 UI the closings of the data are counted",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    connect(m_db.get(), &Database::aboutToClose, this, [this] { ++m_dataGeneration; });\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "the late file opens nothing"
+  }
+ },
+ {
+  "name": "R13 background work holds the open data",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "    if (app)\n        app->beginSync();   // the data stays the open one until done() has written\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "workInTheBackgroundHoldsTheData",
+   "expect": "'!app->testMode()' returned FALSE"
   }
  }
 ]
