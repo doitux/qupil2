@@ -3567,7 +3567,7 @@ void UiTest::addCases()
                    // without a screen cannot show the file dialog and crashes on a second open)
                    << act(u"a file is asked for with the sample data"_s, [this, named] {
                           if (QObject *picker = named(u"csvPicker"_s))
-                              picker->setProperty("askedFor", m_app->dataGeneration());
+                              QMetaObject::invokeMethod(picker, "noteAsked");
                       })
                    << act(u"Qupil leaves test mode (as in the background)"_s, [this] { m_app->setTestMode(false); })
                    << check(u"normal mode again"_s, [this] { return !m_app->testMode() && !m_app->busy(); }, 10000)
@@ -3597,7 +3597,7 @@ void UiTest::addCases()
                    // Opened again with the new data, a file comes through (pre-check before round 13)
                    << act(u"the picker opened again, a file chosen"_s, [this, named, csvFile] {
                           if (QObject *picker = named(u"csvPicker"_s)) {
-                              picker->setProperty("askedFor", m_app->dataGeneration());   // as pick() does
+                              QMetaObject::invokeMethod(picker, "noteAsked");   // what pick() does first
                               picker->setProperty("selectedFile", QUrl::fromLocalFile(*csvFile));
                               QMetaObject::invokeMethod(picker, "accepted");
                           }

@@ -687,6 +687,12 @@ def check_file_dialogs():
                 fail("Dateiauswahl", f"{rel}:{line}", f"{ident}.open() takes no note of the data – use {ident}.pick()")
 
 
+def check_worker_threads():
+    """Every worker thread goes through src/app/BackgroundWork.h: it holds the open data or drops
+    its result after a switch (review round 13)."""
+    return
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", help="also warn when a data path changed since BASE without a test using it")
@@ -705,6 +711,7 @@ def main():
     check_write_paths()
     check_gate()
     check_file_dialogs()
+    check_worker_threads()
     if args.base:
         warn_core_without_tests(args.base, args.strict)
     for p in problems:

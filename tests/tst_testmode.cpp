@@ -22,6 +22,7 @@
 #include <QThread>
 #include <atomic>
 #include "BackgroundWork.h"
+#include "FileExport.h"
 #include "FileImport.h"
 #include "Clock.h"
 #include "DataService.h"
@@ -656,6 +657,77 @@ private slots:
         QCOMPARE(writtenInto, realPath);
         QVERIFY(app->setTestMode(true));   // afterwards it works
         QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
+    }
+
+    void workForDataIsDroppedAfterASwitch()
+    {
+        // Review round 13: work that does not hold the data (unlocking the Nextcloud, pairing over
+        // Wi-Fi) writes nothing when the data was switched meanwhile; without a switch it does
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        std::atomic<bool> release { false };
+        bool written = false, dropped = false;
+        QVERIFY(inWorkerForData<int>(app.get(), app.get(), [&release] {
+            while (!release)
+                QThread::msleep(5);
+            return 1;
+        }, [&](int) { written = true; }, [&] { dropped = true; }));
+        QVERIFY(app->setTestMode(true));   // not held: the switch goes ahead
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
+        release = true;
+        QVERIFY(waitUntil([&] { return written || dropped; }));
+        QVERIFY(dropped);
+        QVERIFY(!written);
+        written = dropped = false;
+        QVERIFY(inWorkerForData<int>(app.get(), app.get(), [] { return 2; }, [&](int) { written = true; }, [&] { dropped = true; }));
+        QVERIFY(waitUntil([&] { return written || dropped; }));
+        QVERIFY(written);
+    }
+
+    void workThatCannotStartSaysSo()
+    {
+        // Pre-check round 13 (DeepSeek 2): a worker that cannot start says so and holds nothing
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        failWorkerStartForTests() = true;
+        bool done = false;
+        const bool started = inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) { done = true; });
+        const bool startedForData = inWorkerForData<int>(app.get(), app.get(), [] { return 1; }, [&](int) { done = true; }, [] {});
+        failWorkerStartForTests() = false;
+        QVERIFY(!started);
+        QVERIFY(!startedForData);
+        QVERIFY(!app->syncRunning());
+        QTest::qWait(50);
+        QVERIFY(!done);
+    }
+
+    void backupSavedAfterASwitchMarksNothing()
+    {
+        // Review round 13: "Save to Files" (iOS) answering after the data was switched does not
+        // mark the other data as backed up
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        FileExport::deferForTests(true);
+        QSignalSpy exported(app.get(), &AppController::backupExported);
+        app->exportBackup();
+        QCOMPARE(exported.count(), 0);
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy() && app->database()->isOpen(); }));
+        const QString before = app->database()->meta(u"last_backup"_s);
+        FileExport::finishForTests(true, u"erfunden.db"_s);
+        FileExport::deferForTests(false);
+        QCOMPARE(exported.count(), 1);
+        QVERIFY(!exported.at(0).at(0).toMap().value(u"ok"_s).toBool());
+        QCOMPARE(app->database()->meta(u"last_backup"_s), before);
     }
 
     void incompatibleTestDatabaseIsRejected()

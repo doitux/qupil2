@@ -480,6 +480,30 @@ def _(root):
     return picker_repo(root, PICKER_QML.replace("AppFileDialog { id: picker", "FileDialog { id: picker"))
 
 
+# ---------------------------------------------------------------- worker threads (round 13)
+
+def worker_repo(root, name, code):
+    make_repo(root)
+    (root / "src/app").mkdir(parents=True, exist_ok=True)
+    (root / "src/app" / name).write_text(code, encoding="utf-8")
+    return {"extra": ["check_worker_threads"]}
+
+
+@case("a worker through BackgroundWork passes", "")
+def _(root):
+    return worker_repo(root, "Thing.cpp", "void f() { inWorker<int>(app, this, [] { return 1; }, [](int) {}); }\n")
+
+
+@case("an own worker thread fails", "QThread::create outside BackgroundWork.h")
+def _(root):
+    return worker_repo(root, "Thing.cpp", "void f() { auto *t = QThread::create([] {}); t->start(); }\n")
+
+
+@case("QtConcurrent fails", "QtConcurrent outside BackgroundWork.h")
+def _(root):
+    return worker_repo(root, "Thing.cpp", "void f() { QtConcurrent::run([] {}); }\n")
+
+
 # ---------------------------------------------------------------- the gate (19.12.2026)
 
 GATED_CPP = ("bool DataService::updateNote(const QString &id, const QString &loaded)\n{\n"

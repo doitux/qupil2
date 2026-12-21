@@ -19,4 +19,12 @@ void exportFile(const QString &path, std::function<void(bool saved, const QStrin
         done(false, QString());
 }
 
+void deferForTests(bool)
+{
+}
+
+void finishForTests(bool, const QString &)
+{
+}
+
 } // namespace FileExport

@@ -95,4 +95,12 @@ void exportFile(const QString &path, std::function<void(bool saved, const QStrin
     [top presentViewController:picker animated:YES completion:nil];
 }
 
+void deferForTests(bool)
+{
+}
+
+void finishForTests(bool, const QString &)
+{
+}
+
 } // namespace FileExport

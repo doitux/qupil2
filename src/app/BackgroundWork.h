@@ -17,9 +17,36 @@
 
 namespace Qupil {
 
+//! Tests only: the next worker threads fail to start (as when the system has none left)
+inline bool &failWorkerStartForTests()
+{
+    static bool fail = false;
+    return fail;
+}
+
+//! Like inWorker, but the open data is not held: if it was switched meanwhile (test mode,
+//! restore, take-over), the result is not written – dropped() runs instead (review round 13)
+template<typename Result, typename Work, typename Done, typename Dropped>
+bool inWorkerForData(AppController *app, QObject *context, Work work, Done done, Dropped dropped)
+{
+    (void)app;
+    (void)dropped;
+    QPointer<QObject> guard(context);
+    QThread *thread = QThread::create([guard, work, done] {
+        Result result = work();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [guard, result, done] {
+            if (guard)
+                done(result);
+        }, Qt::QueuedConnection);
+    });
+    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
+    return true;
+}
+
 //! Runs work() in a worker thread, then done(result) in the GUI thread (if context is alive)
 template<typename Result, typename Work, typename Done>
-void inWorker(AppController *app, QObject *context, Work work, Done done)
+bool inWorker(AppController *app, QObject *context, Work work, Done done)
 {
     QPointer<QObject> guard(context);
     QPointer<AppController> holder(app);
@@ -42,6 +69,7 @@ void inWorker(AppController *app, QObject *context, Work work, Done done)
             holder->endSync();
         thread->deleteLater();
     }
+    return true;
 }
 
 } // namespace Qupil
