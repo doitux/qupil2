@@ -2435,6 +2435,10 @@ E("testmode.reset.confirm",
   de="Alle Änderungen an den erfundenen Testdaten gehen verloren. Ihre echten Daten bleiben unberührt.",
   fr="Toutes les modifications des données d'essai inventées seront perdues. Vos vraies données ne sont pas touchées.",
   es="Se perderán todos los cambios en los datos de prueba inventados. Sus datos reales no se modifican.")
+E("sync.dropped", en="Other data was opened meanwhile – nothing was changed. Please try again.",
+  de="Inzwischen sind andere Daten geöffnet – es wurde nichts geändert. Bitte noch einmal versuchen.",
+  fr="D’autres données ont été ouvertes entre-temps – rien n’a été modifié. Veuillez réessayer.",
+  es="Mientras tanto se abrieron otros datos: no se ha cambiado nada. Vuelva a intentarlo.")
 E("testmode.busy", en="A sync is running just now. Please try again in a moment.",
   de="Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.",
   fr="Une synchronisation est en cours. Veuillez réessayer dans un instant.",

@@ -499,7 +499,7 @@ def _(root):
     return worker_repo(root, "Thing.cpp", "void f() { auto *t = QThread::create([] {}); t->start(); }\n")
 
 
-@case("QtConcurrent fails", "QtConcurrent outside BackgroundWork.h")
+@case("QtConcurrent fails", "QtConcurrent:: outside BackgroundWork.h")
 def _(root):
     return worker_repo(root, "Thing.cpp", "void f() { QtConcurrent::run([] {}); }\n")
 

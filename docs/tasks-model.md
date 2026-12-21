@@ -232,15 +232,25 @@ round 12), so every sheet and dialog of the app is reached, also one a page brin
 - the reminders waiting to pop up are dropped (`ReminderAlert::forgetPending`), nothing ticked
   is deleted.
 
-Work that runs in the background and writes its result afterwards (the practice book's
-Nextcloud calls, `BackgroundWork.h`) holds the open data meanwhile (`AppController::beginSync`):
-test mode, restore, take-over and reset wait or are refused until it has written; a refused test
-mode switch says so (`setTestMode` returns false, the About page shows "a sync is running"). Menus close on
+Every worker thread goes through `BackgroundWork.h` (a rule fails any other; the take-over and
+the text conversion are listed with their own guard). Its result reaches only the data it began
+with (review rounds 12 and 13):
+- `inWorker` holds the open data meanwhile (`AppController::beginSync`): test mode, restore,
+  take-over and reset wait or are refused until it has written (the practice book; sync over the
+  Nextcloud and Wi-Fi hold it themselves); a refused test mode switch says so (`setTestMode`
+  returns false, the About page shows "a sync is running");
+- `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
+  (unlocking the Nextcloud, checking its folder, pairing over Wi-Fi: they replace or join the
+  data themselves); the user is told to try again;
+- a worker that cannot start says so and holds nothing.
+
+"Save to Files" on iOS answering after a switch does not mark the new data as backed up. Menus close on
 any tap outside and are not closed by this. So no window opened on one database writes to the
 other. As a last net, `addNote` refuses a
 lesson that is not in the open data. A note window opened in test mode never keeps or clears the
 real draft (`fromTestMode`). Tests: `closeTellsFirstWhileOpen`, `persistenceAcrossLeaveAndRestart`,
-`filePickedAfterTheDataClosedOpensNothing`, `workInTheBackgroundHoldsTheData`, UI
+`filePickedAfterTheDataClosedOpensNothing`, `workInTheBackgroundHoldsTheData`,
+`workForDataIsDroppedAfterASwitch`, `workThatCannotStartSaysSo`, `backupSavedAfterASwitchMarksNothing`, UI
 `practice-testmode-leave` and
 `practice-testmode-more`.
 

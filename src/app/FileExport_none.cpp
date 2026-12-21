@@ -12,19 +12,35 @@ bool available()
     return false;
 }
 
+namespace {
+bool s_defer = false;
+std::function<void(bool, const QString &)> s_waiting;
+} // namespace
+
 void exportFile(const QString &path, std::function<void(bool saved, const QString &name)> done)
 {
     (void)path;
+    if (s_defer) {
+        s_waiting = std::move(done);   // tests: answered later, like the system's dialog
+        return;
+    }
     if (done)
         done(false, QString());
 }
 
-void deferForTests(bool)
+void deferForTests(bool defer)
 {
+    s_defer = defer;
+    if (!defer)
+        s_waiting = nullptr;
 }
 
-void finishForTests(bool, const QString &)
+void finishForTests(bool saved, const QString &name)
 {
+    auto done = std::move(s_waiting);
+    s_waiting = nullptr;
+    if (done)
+        done(saved, name);
 }
 
 } // namespace FileExport

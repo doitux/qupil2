@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "SyncController.h"
+#include "BackgroundWork.h"
+
+using Qupil::inWorker;
+using Qupil::inWorkerForData;
 
 #include <QDateTime>
 #include <QDesktopServices>
@@ -46,20 +50,6 @@ struct Account
     QString userId;
     QString password;
 };
-
-//! Runs fn in a worker thread and delivers its result to done() in the GUI thread
-template<typename Result, typename Work, typename Done>
-void inWorker(QObject *context, Work work, Done done)
-{
-    QPointer<QObject> guard(context);   // the app may be closing while the worker runs
-    QThread *thread = QThread::create([guard, work, done] {
-        Result result = work();
-        if (guard)
-            QMetaObject::invokeMethod(guard.data(), [result, done] { done(result); }, Qt::QueuedConnection);
-    });
-    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
-}
 
 } // namespace
 
@@ -436,7 +426,11 @@ void SyncController::checkFolder()
     struct Result { std::optional<bool> exists; QStringList origins; QString error; int http = 0; };
     m_checking = true;
     setBusy(true);
-    inWorker<Result>(this, [account] {
+    const auto stop = [this] {   // the data was switched meanwhile, or no worker started
+        m_checking = false;
+        setBusy(false);
+    };
+    const bool started = inWorkerForData<Result>(m_app, this, [account] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
@@ -457,7 +451,9 @@ void SyncController::checkFolder()
         m_folderOrigins = r.origins;
         saveSettings();
         emit folderExistsChanged();
-    });
+    }, stop);
+    if (!started)
+        stop();
 }
 
 void SyncController::setPassword(const QString &password, JoinMode joinMode)
@@ -468,7 +464,13 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; };
     setBusy(true);
     setError(QString());
-    inWorker<Result>(this, [account, password, joinMode] {
+    // Not held (it replaces the data itself): if other data is open when the answer comes, its
+    // key, decision and replacement are not applied to them – the password is asked again
+    const auto dropped = [this] {
+        setBusy(false);
+        emit message(qtTrId("sync.dropped"));
+    };
+    const bool started = inWorkerForData<Result>(m_app, this, [account, password, joinMode] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
@@ -507,7 +509,9 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         emit accountChanged();
         emit folderExistsChanged();
         syncNow();
-    });
+    }, dropped);
+    if (!started)
+        dropped();
 }
 
 void SyncController::syncNow()
@@ -530,7 +534,7 @@ void SyncController::syncNow()
     struct Result { FolderSync::Status status = FolderSync::Status::Failed; FolderSync::Stats stats; QString error; int http = 0; };
     setBusy(true);
     m_app->beginSync();
-    inWorker<Result>(this, [account, key, databasePath, deviceName, appVersion, removeDevices] {
+    const auto work = [account, key, databasePath, deviceName, appVersion, removeDevices] {
         Result r;
         // Own connection: the GUI keeps working while the sync runs
         Qupil::Database db;
@@ -550,7 +554,8 @@ void SyncController::syncNow()
         r.http = folder.lastStatus();
         db.close();
         return r;
-    }, [this](const Result &r) {
+    };
+    const auto done = [this](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::Ok) {
             m_lastSync = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
@@ -602,5 +607,8 @@ void SyncController::syncNow()
             QTimer::singleShot(500, this, &SyncController::syncNow);
         }
         m_app->endSync();   // last: may finish an import that waited
-    });
+    };
+    // The data is held already (beginSync above); no thread: done as failed, which lets go
+    if (!inWorker<Result>(nullptr, this, work, done))
+        done(Result {});
 }

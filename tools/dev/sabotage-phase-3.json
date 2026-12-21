@@ -2463,5 +2463,65 @@
    "test": "persistenceAcrossLeaveAndRestart",
    "expect": "Compared values are not the same"
   }
+ },
+ {
+  "name": "R14 work for the data drops its result after a switch",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "            if (owner && owner->dataGeneration() != asked)\n",
+    "replace": "            if (false)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "workForDataIsDroppedAfterASwitch",
+   "expect": "'dropped' returned FALSE"
+  }
+ },
+ {
+  "name": "R14 a worker that cannot start holds nothing",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "    if (!started && holder)\n        holder->endSync();   // no thread: nothing is held\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "workThatCannotStartSaysSo",
+   "expect": "'!app->syncRunning()' returned FALSE"
+  }
+ },
+ {
+  "name": "R14 a late 'Save to Files' marks nothing",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        if (!saved || asked != m_dataGeneration) {\n",
+    "replace": "        if (!saved) {\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "backupSavedAfterASwitchMarksNothing",
+   "expect": "'!exported.at(0).at(0).toMap().value(u\"ok\"_s).toBool()' returned FALSE"
+  }
+ },
+ {
+  "name": "R14 UI pick() notes the data asked for",
+  "edits": [
+   {
+    "file": "qml/AppFileDialog.qml",
+    "find": "    function noteAsked() {\n        askedFor = App.dataGeneration\n    }\n",
+    "replace": "    function noteAsked() {\n    }\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "a file picked after opening again opens the import"
+  }
  }
 ]

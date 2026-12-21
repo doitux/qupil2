@@ -687,10 +687,27 @@ def check_file_dialogs():
                 fail("Dateiauswahl", f"{rel}:{line}", f"{ident}.open() takes no note of the data – use {ident}.pick()")
 
 
+# Worker threads that do not go through BackgroundWork.h, each with why the data cannot change
+WORKER_THREADS_ELSEWHERE = {
+    "src/app/AppController.cpp": "take-over: m_busy refuses every switch until it is done",
+    "src/app/DocumentService.cpp": "conversion: rewrites only if the stored text is still the same (mayRewrite)",
+}
+
+
 def check_worker_threads():
     """Every worker thread goes through src/app/BackgroundWork.h: it holds the open data or drops
     its result after a switch (review round 13)."""
-    return
+    src = ROOT / "src"
+    if not src.is_dir():
+        return
+    for path in sorted(list(src.glob("**/*.cpp")) + list(src.glob("**/*.h")) + list(src.glob("**/*.mm"))):
+        rel = path.relative_to(ROOT).as_posix()
+        if rel == "src/app/BackgroundWork.h" or rel in WORKER_THREADS_ELSEWHERE:
+            continue
+        text = without_comments(path.read_text(encoding="utf-8", errors="replace"))
+        for m in re.finditer(r"QThread::create|QtConcurrent::|std::thread\b|QThreadPool", text):
+            line = text.count("\n", 0, m.start()) + 1
+            fail("Hintergrundarbeit", f"{rel}:{line}", f"{m.group(0)} outside BackgroundWork.h (its result could reach other data)")
 
 
 def main():

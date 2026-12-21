@@ -1348,9 +1348,12 @@ void AppController::exportBackup()
                                                   + u"\n\n"_s + error } });
         return;
     }
-    FileExport::exportFile(file, [this, file](bool saved, const QString &name) {
+    const quint64 asked = m_dataGeneration;
+    FileExport::exportFile(file, [this, file, asked](bool saved, const QString &name) {
         QFile::remove(file);
-        if (!saved) {
+        // Saved after other data was opened (iOS "Save to Files" answers later): the file holds
+        // the old data, the new data is not marked as backed up (review round 13)
+        if (!saved || asked != m_dataGeneration) {
             emit backupExported({ { u"ok"_s, false }, { u"cancelled"_s, true } });
             return;
         }

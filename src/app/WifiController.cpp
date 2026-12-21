@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "WifiController.h"
+#include "BackgroundWork.h"
+
+using Qupil::inWorker;
+using Qupil::inWorkerForData;
 
 #include <QDateTime>
 #include <QGuiApplication>
@@ -38,19 +42,6 @@ constexpr int kPeriodicMs = 5 * 60 * 1000;
 constexpr int kPairingMs = 10 * 60 * 1000;
 constexpr int kConnectMs = 5000;
 constexpr int kMaxFailedAttempts = 5;
-
-template<typename Result, typename Work, typename Done>
-void inWorker(QObject *context, Work work, Done done)
-{
-    QPointer<QObject> guard(context);   // the app may be closing while the worker runs
-    QThread *thread = QThread::create([guard, work, done] {
-        Result result = work();
-        if (guard)
-            QMetaObject::invokeMethod(guard.data(), [result, done] { done(result); }, Qt::QueuedConnection);
-    });
-    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
-}
 
 QString nowIso()
 {
@@ -462,7 +453,13 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
     const bool hasData = hasLocalData();
     const QStringList history = m_app->syncHistory();
     struct Result { Wifi::Status status = Wifi::Status::Failed; Wifi::Peer peer; QString error; };
-    inWorker<Result>(this, [host, port, code, me, hasData, history] {
+    // Not held: if other data is open when the answer comes, the pairing is not applied to them
+    const auto dropped = [this] {
+        m_connecting = false;
+        emit busyChanged();
+        emit message(qtTrId("sync.dropped"));
+    };
+    const bool started = inWorkerForData<Result>(m_app, this, [host, port, code, me, hasData, history] {
         Result r;
         QTcpSocket socket;
         socket.connectToHost(host, port);
@@ -509,7 +506,9 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
             emit message(qtTrId("wifi.error.connect").arg(r.error));
             break;
         }
-    });
+    }, dropped);
+    if (!started)
+        dropped();
 }
 
 void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, quint16 port, bool paused)
@@ -633,7 +632,7 @@ void WifiController::syncWith(const QString &peerId)
     const quint16 port = p->port;
     const QString databasePath = m_app->databasePath();
     struct Result { Wifi::Status status = Wifi::Status::Failed; Wifi::Stats stats; QString error; bool reached = false; };
-    inWorker<Result>(this, [me, other, host, port, databasePath] {
+    const auto work = [me, other, host, port, databasePath] {
         Result r;
         QTcpSocket socket;
         socket.connectToHost(host, port);
@@ -653,7 +652,8 @@ void WifiController::syncWith(const QString &peerId)
             socket.waitForDisconnected(1000);
         db.close();
         return r;
-    }, [this, peerId](const Result &r) {
+    };
+    const auto done = [this, peerId](const Result &r) {
         if (PeerInfo *p = peer(peerId)) {
             p->syncing = false;
             if (r.status == Wifi::Status::Ok) {
@@ -672,7 +672,10 @@ void WifiController::syncWith(const QString &peerId)
             applied(r.stats);
         emit peersChanged();
         endWork();
-    });
+    };
+    // The data is held already (beginWork above); no thread: done as failed, which lets go
+    if (!inWorker<Result>(nullptr, this, work, done))
+        done(Result {});
 }
 
 void WifiController::accept(qintptr socketDescriptor)
@@ -698,7 +701,7 @@ void WifiController::accept(qintptr socketDescriptor)
     const QString databasePath = m_app->databasePath();
     beginWork();
     struct Result { Wifi::ServeResult serve; QString host; };
-    inWorker<Result>(this, [socketDescriptor, state, me, databasePath] {
+    const auto work = [socketDescriptor, state, me, databasePath] {
         Result r;
         QTcpSocket socket;
         if (!socket.setSocketDescriptor(socketDescriptor))
@@ -717,7 +720,8 @@ void WifiController::accept(qintptr socketDescriptor)
             socket.waitForDisconnected(1000);
         db.close();
         return r;
-    }, [this](const Result &r) {
+    };
+    const auto done = [this](const Result &r) {
         const Wifi::ServeResult &s = r.serve;
         if (s.kind == Wifi::ServeResult::Paired) {
             if (s.status == Wifi::Status::Ok) {
@@ -756,7 +760,10 @@ void WifiController::accept(qintptr socketDescriptor)
             emit peersChanged();
         }
         endWork();
-    });
+    };
+    // The data is held already (beginWork above); no thread: done as failed, which lets go
+    if (!inWorker<Result>(nullptr, this, work, done))
+        done(Result {});
 }
 
 void WifiController::applied(const Wifi::Stats &stats)

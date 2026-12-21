@@ -4185,6 +4185,10 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
         <translation>Toutes les modifications des données d&apos;essai inventées seront perdues. Vos vraies données ne sont pas touchées.</translation>
     </message>
+    <message id="sync.dropped">
+        <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
+        <translation>D’autres données ont été ouvertes entre-temps – rien n’a été modifié. Veuillez réessayer.</translation>
+    </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>
         <translation>Une synchronisation est en cours. Veuillez réessayer dans un instant.</translation>

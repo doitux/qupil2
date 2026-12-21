@@ -17,8 +17,12 @@ FolderDialog {
 
     //! Opens the dialog (instead of open()): the file then belongs to the data open now
     function pick() {
-        askedFor = App.dataGeneration
+        noteAsked()
         open()
+    }
+    //! The first half of pick(), on its own so a test can run it without the system's dialog
+    function noteAsked() {
+        askedFor = App.dataGeneration
     }
     //! A file for other data came: nothing is done with it (a temporary file can go)
     signal dropped()
