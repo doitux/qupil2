@@ -2611,7 +2611,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "studentsIn(live, u\"Geladen\"_s)"
+   "expect": "'junkRefused' returned FALSE"
   }
  }
 ]
