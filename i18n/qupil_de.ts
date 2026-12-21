@@ -4194,6 +4194,14 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
         <translation>Inzwischen sind andere Daten geöffnet – es wurde nichts geändert. Bitte noch einmal versuchen.</translation>
     </message>
+    <message id="sync.replace_empty">
+        <source>The Nextcloud folder holds no data yet – nothing was replaced, your data stay as they are. To put them into the folder, choose “Merge with the data from Nextcloud”.</source>
+        <translation>Im Nextcloud-Ordner liegen noch keine Daten – es wurde nichts ersetzt, Ihre Daten bleiben, wie sie sind. Um sie in den Ordner zu bringen, wählen Sie „Mit den Daten aus der Nextcloud zusammenführen“.</translation>
+    </message>
+    <message id="sync.replace_unreadable">
+        <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
+        <translation>Die Daten im Nextcloud-Ordner ließen sich nicht lesen – es wurde nichts ersetzt. Bitte noch einmal versuchen.</translation>
+    </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>
         <translation>Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.</translation>

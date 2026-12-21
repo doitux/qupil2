@@ -466,7 +466,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool replaceable = false; int http = 0; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; FolderSync::Content content = FolderSync::Content::Empty; bool existed = false; int http = 0; };
     setBusy(true);
     setError(QString());
     // Held until it is done (review round 14): unlocking may create the folder, starting over
@@ -477,15 +477,15 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
-        const bool existed = sync.isSetUp().value_or(false);
+        r.existed = sync.isSetUp().value_or(false);
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
         r.error = sync.error();
         r.http = folder.lastStatus();
-        // Replaced by the folder's only when changes of a device are in it: a folder just set up
-        // or started over (also by a run that never came back) would empty this device's data
-        r.replaceable = !r.key.isEmpty() && joinMode == ReplaceLocal && existed && sync.mayReplaceLocal();
+        // What replacing would bring (review round 15): only changes that open with the key
+        if (!r.key.isEmpty() && joinMode == ReplaceLocal && r.existed)
+            r.content = sync.content(r.key);
         return r;
-    }, [this](const Result &r) {
+    }, [this, joinMode](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -497,10 +497,18 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.failed").arg(text));
             return;
         }
+        if (joinMode == ReplaceLocal && r.existed && r.content != FolderSync::Content::Changes) {
+            // Replacing by an empty or unreadable folder would empty this device (or say nothing
+            // about it): nothing is replaced, nothing joined, the question stays (review round 15)
+            const QString text = qtTrId(r.content == FolderSync::Content::Empty ? "sync.replace_empty" : "sync.replace_unreadable");
+            setError(text);
+            emit message(text);
+            return;
+        }
         m_key = r.key;
         m_folderExists = true;
         saveSettings();
-        if (r.replaceable && !m_app->awaitingSync()) {
+        if (joinMode == ReplaceLocal && r.existed && !m_app->awaitingSync()) {
             m_replacingData = true;
             const bool replaced = m_app->replaceWithEmptyFromHeldWork();
             m_replacingData = false;

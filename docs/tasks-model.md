@@ -243,9 +243,11 @@ with (review rounds 12 and 13):
   a refused test mode switch says so (`setTestMode` returns false, the About page shows "a sync
   is running"); work that holds the data replaces them itself with
   `replaceWithEmptyFromHeldWork` – its own hold does not stand in its way, another one does;
-  and the data are replaced by the folder's only when changes of a device are in it
-  (`FolderSync::mayReplaceLocal`): a folder just set up or started over – also by a setup whose
-  answer never came back – would empty the device, so its data stay and are uploaded;
+  and the data are replaced by the folder's only when a batch of changes in it opens with the
+  key (`FolderSync::content` gives `Changes`): a folder just set up or started over – also by a
+  setup whose answer never came back, or with an upload that broke off – would empty the device,
+  an unreadable one says nothing; then nothing is replaced and nothing joined, the user is told
+  and still asked before joining;
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;

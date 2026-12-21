@@ -85,12 +85,17 @@ public:
     std::optional<bool> isSetUp();
     //! Devices whose changes are in the folder (readable without the password); nullopt on error
     std::optional<QStringList> origins();
+    //! What a device would get if it replaced its data by the folder's (review round 15)
+    enum class Content {
+        Changes,      //!< a batch of some device opens with the key: replacing is possible
+        Empty,        //!< no batch (just set up, started over, an upload that broke off)
+        Unreadable    //!< the folder or a batch could not be read or opened
+    };
     /*!
-        May a device replace its data by the folder's? Only when changes of a device are in it:
-        a folder just set up or started over holds only key.json, replacing by it would empty
-        the device (review round 15, pre-check). False when the folder cannot be read.
+        Only Changes may replace a device's data: an empty folder (key.json, maybe an empty
+        device folder) would empty the device; an unreadable one says nothing either way.
     */
-    bool mayReplaceLocal();
+    Content content(const QByteArray &key);
     /*!
         First device: creates key.json for this password. Other devices: checks
         the password. Returns the key to keep on this device (empty on failure).

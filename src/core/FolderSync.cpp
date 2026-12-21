@@ -216,10 +216,10 @@ std::optional<QStringList> FolderSync::origins()
     return out;
 }
 
-bool FolderSync::mayReplaceLocal()
+FolderSync::Content FolderSync::content(const QByteArray &key)
 {
-    const auto devices = origins();
-    return devices && !devices->isEmpty();
+    Q_UNUSED(key)
+    return Content::Changes;
 }
 
 QByteArray FolderSync::unlock(const QString &password, Status *status)

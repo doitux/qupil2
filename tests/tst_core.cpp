@@ -1385,8 +1385,9 @@ private slots:
 
     void emptyFolderNeverReplacesTheData()
     {
-        // Review round 15 (pre-check): a folder just set up or started over holds no changes;
-        // replacing a device's data by it would empty the device
+        // Review round 15 (pre-check): only a folder with changes that open with the key may
+        // replace a device's data; an empty one would empty the device
+        using C = FolderSync::Content;
         MemoryFolder cloud;
         Database a;
         QVERIFY(a.open(file(u"fs-empty.db"_s)));
@@ -1397,14 +1398,21 @@ private slots:
         FolderSync::Status status;
         const QByteArray key = fa.unlock(u"Geige 3/4"_s, &status);
         QCOMPARE(status, FolderSync::Status::Ok);
-        QVERIFY(!fa.mayReplaceLocal());   // set up, nothing in it yet
+        QCOMPARE(fa.content(key), C::Empty);   // set up, nothing in it yet
+        // An upload that broke off: the device folder exists, no batch in it
+        cloud.folders.insert(u"Qupil/changes/abgebrochen"_s);
+        QCOMPARE(fa.content(key), C::Empty);
+        cloud.files.insert(u"Qupil/changes/abgebrochen/notiz.txt"_s, "kein Stapel");
+        QCOMPARE(fa.content(key), C::Empty);
         QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
-        QVERIFY(fa.mayReplaceLocal());    // a device's changes are in it
-        fa.startOver(u"Geige 4/4"_s, &status);
-        QCOMPARE(status, FolderSync::Status::Ok);
-        QVERIFY(!fa.mayReplaceLocal());   // started over: empty again
+        QCOMPARE(fa.content(key), C::Changes);   // a device's changes are in it
+        QCOMPARE(fa.content(QByteArray(key.size(), 'x')), C::Unreadable);   // they do not open
         cloud.offline = true;
-        QVERIFY(!fa.mayReplaceLocal());   // cannot be read: not replaced
+        QCOMPARE(fa.content(key), C::Unreadable);
+        cloud.offline = false;
+        const QByteArray newKey = fa.startOver(u"Geige 4/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QCOMPARE(fa.content(newKey), C::Empty);   // started over: empty again
     }
 
     void folderSync()

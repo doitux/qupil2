@@ -2544,14 +2544,14 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    return devices && !devices->isEmpty();\n",
-    "replace": "    return true;\n"
+    "find": "    return found ? Content::Changes : Content::Empty;\n",
+    "replace": "    return Content::Changes;\n"
    }
   ],
   "unit": {
    "binary": "tst_core",
    "test": "emptyFolderNeverReplacesTheData",
-   "expect": "'!fa.mayReplaceLocal()' returned FALSE"
+   "expect": "Compared values are not the same"
   }
  },
  {
@@ -2567,6 +2567,21 @@
    "binary": "tst_testmode",
    "test": "heldWorkMayReplaceItsOwnData",
    "expect": "'refusedBesideAnother' returned FALSE"
+  }
+ },
+ {
+  "name": "R15 an empty device folder replaces the data",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "            if (!b)\n                continue;   // not a batch (a device folder whose upload broke off may hold none)\n",
+    "replace": "            if (!b) {\n                found = true;\n                continue;\n            }\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "emptyFolderNeverReplacesTheData",
+   "expect": "Compared values are not the same"
   }
  }
 ]
