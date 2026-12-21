@@ -218,12 +218,12 @@ ColumnLayout {
         }
     }
 
-    FileDialog {
+    AppFileDialog {
         id: soundPicker
         title: qsTrId("settings.select_sound")
         fileMode: FileDialog.OpenFile
         // Mobile pickers filter by MIME type: show everything there
         nameFilters: App.desktop ? [qsTrId("settings.filter_sound"), qsTrId("common.filter_all")] : []
-        onAccepted: chooser.alert.chooseSound(selectedFile)
+        onChosen: (file) => chooser.alert.chooseSound(file)
     }
 }

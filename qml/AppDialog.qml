@@ -11,9 +11,19 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Qupil
 
 Popup {
     id: dialog
+
+    //! The open data closes: every dialog closes itself, nothing accepted (review round 12)
+    Connections {
+        target: App
+        function onDataClosing() {
+            if (dialog.visible)
+                dialog.close()
+        }
+    }
 
     property string title
     property string text

@@ -89,6 +89,8 @@ AppController::AppController(const QString &dataDir, QObject *parent)
     // Whatever closes the open data (test mode on or off, restore, take-over, reset): the windows
     // are told first, while their data is still the open one (review round 11, B1)
     connect(m_db.get(), &Database::aboutToClose, this, &AppController::dataClosing);
+    // A file the system's picker brings after that belongs to the old data (round 12)
+    connect(m_db.get(), &Database::aboutToClose, this, [this] { ++m_dataGeneration; });
     QDir().mkpath(m_dataDir);
     QDir().mkpath(QDir(m_dataDir).filePath(u"backups"_s));
     // Test mode is off after every start; its isolated sample database stays on disk
@@ -714,7 +716,14 @@ QString importFolder()
 
 void AppController::pickFile(const QString &purpose)
 {
-    FileImport::pickFile(importFolder(), [this, purpose](const QString &path, const QString &name, const QString &error) {
+    const quint64 asked = m_dataGeneration;
+    FileImport::pickFile(importFolder(), [this, purpose, asked](const QString &path, const QString &name, const QString &error) {
+        // Asked while other data was open (test mode on or off meanwhile): it opens nothing,
+        // the caller stops waiting as if cancelled (review round 12)
+        if (asked != m_dataGeneration) {
+            emit filePicked(purpose, {}, QString());
+            return;
+        }
         if (!error.isEmpty()) {
             //: %1 = file, %2 = technical reason
             emit filePicked(purpose, {}, qtTrId("setup.error.read").arg(name, error));

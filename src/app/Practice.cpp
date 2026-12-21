@@ -1015,6 +1015,9 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     const auto asGivenEntry = [](QVariantMap base, const QVariantMap &asGiven) {
         base.insert(u"private"_s, false);
         base.insert(u"state"_s, asGiven.value(u"state"_s));
+        base.insert(u"title"_s, asGiven.value(u"title"_s));   // the words the public state has
+        if (asGiven.value(u"state"_s).toInt() != Paused)
+            base.insert(u"paused_until"_s, QString());        // given running: no pause left (round 12)
         QVariantList points;
         QSet<QString> givenPoints;
         for (const QVariant &pv : asGiven.value(u"points"_s).toList()) {

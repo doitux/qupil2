@@ -297,6 +297,8 @@ set(QUPIL_QML_FILES
     qml/ActionButton.qml
     qml/Card.qml
     qml/AppDialog.qml
+    qml/AppFileDialog.qml
+    qml/AppFolderDialog.qml
     qml/AppearanceSettings.qml
     qml/DataSettings.qml
     qml/LessonEndSettings.qml

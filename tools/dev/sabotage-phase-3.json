@@ -2213,8 +2213,8 @@
   "name": "R12 UI leaving test mode closes the editing windows",
   "edits": [
    {
-    "file": "qml/Main.qml",
-    "find": "            for (const name in sheets)\n                if (name !== \"pairing\")   // the pairing sheet shows the take-over itself\n                    sheets[name].close()\n",
+    "file": "qml/components/Sheet.qml",
+    "find": "            if (!sheet.keepOnDataClosing && sheet.visible)\n                sheet.close()\n",
     "replace": ""
    }
   ],
@@ -2282,6 +2282,126 @@
    "case": "practice-testmode-leave",
    "size": "390x844",
    "step": "the student page of the sample data is gone"
+  }
+ },
+ {
+  "name": "R13 UI every sheet closes itself when the data closes",
+  "edits": [
+   {
+    "file": "qml/components/Sheet.qml",
+    "find": "            if (!sheet.keepOnDataClosing && sheet.visible)\n                sheet.close()\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "the sheet music window is closed"
+  }
+ },
+ {
+  "name": "R13 UI every dialog closes itself when the data closes",
+  "edits": [
+   {
+    "file": "qml/AppDialog.qml",
+    "find": "            if (dialog.visible)\n                dialog.close()\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "the reset question is closed"
+  }
+ },
+ {
+  "name": "R13 UI a file picked late opens nothing",
+  "edits": [
+   {
+    "file": "qml/AppFileDialog.qml",
+    "find": "    onAccepted: if (!stale) chosen(selectedFile)\n",
+    "replace": "    onAccepted: chosen(selectedFile)\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "the late file opens nothing"
+  }
+ },
+ {
+  "name": "R13 UI the toast's Undo of the old data goes",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "            toast.undo = null\n            Nav.toastAction = null\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "the toast offers no Undo"
+  }
+ },
+ {
+  "name": "R13 UI More goes back to its first level",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "            Qt.callLater(window.moreHome)\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "practice-testmode-more",
+   "size": "390x844",
+   "step": "More is back on its first level"
+  }
+ },
+ {
+  "name": "R13 a pick of the system answered after the data closed opens nothing",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        if (asked != m_dataGeneration) {\n            emit filePicked(purpose, {}, QString());\n            return;\n        }\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "filePickedAfterTheDataClosedOpensNothing",
+   "expect": "'picked.at(0).at(1).toUrl().isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "R13 a correction's internal state has the title as given",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        base.insert(u\"title\"_s, asGiven.value(u\"title\"_s));   // the words the public state has\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionInternalStateHasTheTitleAndStateAsGiven",
+   "expect": "Compared values are not the same"
+  }
+ },
+ {
+  "name": "R13 a task given running keeps no pause date",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (asGiven.value(u\"state\"_s).toInt() != Paused)\n            base.insert(u\"paused_until\"_s, QString());        // given running: no pause left (round 12)\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "correctionInternalStateHasTheTitleAndStateAsGiven",
+   "expect": "paused_until\"_s).toString().isEmpty()' returned FALSE"
   }
  }
 ]

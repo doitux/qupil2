@@ -298,6 +298,8 @@ signals:
     void resetFailed(const QString &message);
 
 private:
+    //! Counts how often the open data closed (picks asked before that open nothing)
+    quint64 m_dataGeneration = 0;
     void finishTakeOver(const Qupil::TakeOver::Outcome &outcome);
     bool startEmpty(bool awaitingSync);
 

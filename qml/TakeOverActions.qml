@@ -85,31 +85,31 @@ Item {
         }
     }
 
-    FolderDialog {
+    AppFolderDialog {
         id: folderDialog
         title: qsTrId("setup.legacy.choose_folder")
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
-        onAccepted: actions.start(selectedFolder, "legacy")
+        onChosen: (folder) => actions.start(folder, "legacy")
     }
 
-    FileDialog {
+    AppFileDialog {
         id: fileDialog
         property string purpose: "backup"
         title: purpose === "backup" ? qsTrId("backup.open.title") : qsTrId("setup.legacy.choose_file")
         fileMode: FileDialog.OpenFile
         // Mobile pickers filter by MIME type and would hide *.db files
         nameFilters: App.desktop ? [qsTrId("backup.filter"), qsTrId("common.filter_all")] : []
-        onAccepted: actions.start(selectedFile, purpose)
+        onChosen: (file) => actions.start(file, purpose)
     }
 
-    FileDialog {
+    AppFileDialog {
         id: saveDialog
         title: qsTrId("backup.create.title")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "db"
         nameFilters: App.desktop ? [qsTrId("backup.filter")] : []
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        onAccepted: actions.showBackupResult(App.createBackup(selectedFile))
+        onChosen: (file) => actions.showBackupResult(App.createBackup(file))
     }
 
     AppDialog {

@@ -85,13 +85,13 @@ Sheet {
         Nav.showPage(1)
     }
 
-    FileDialog {
+    AppFileDialog {
         id: picker
         objectName: "csvPicker"
         title: qsTrId("import.open_file")
         fileMode: FileDialog.OpenFile
         nameFilters: App.desktop ? [qsTrId("import.filter_csv"), qsTrId("common.filter_all")] : []
-        onAccepted: sheet.picked(selectedFile)
+        onChosen: (file) => sheet.picked(file)
     }
 
     Text {

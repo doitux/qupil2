@@ -97,7 +97,8 @@ stays a draft until the next closing. The internal state of a correction starts 
 and takes only what the correction gives (review rounds 10 and 11): a task finished or paused
 since keeps its state of then (so "Doch nicht geschafft" stays possible until the next real
 closing); a task of the lesson deleted since keeps its words there. What the correction gives is
-public in both states, with its points as given; a private point of then that it does not give
+public in both states, with its title and points as given (a task given running keeps no
+pause date); a private point of then that it does not give
 stays. A whole task the correction adds counts as given running in that lesson, also when it was
 finished or paused since, and brings only its given points, no private thought made since. A
 point keeps its tick of then; a forgotten point added by the correction was given open.
@@ -217,14 +218,24 @@ keeping the window open with it is OP-54.
 Test mode runs on its own sample database. Whatever closes the open data – test mode switched on
 or off (a phone leaves test mode when Qupil goes to the background), a restore, a take-over, a
 reset – `Database::close()` first sends `aboutToClose`, while the old data is still open.
-`AppController` passes it on as `dataClosing`; `Main.qml` closes every editing sheet then,
-without saving, and makes the pages of the data (today, students, events) new right after the
-switch, with their own sheets and open student or lesson pages; Metronome and More stay (a
-restore or take-over shows its progress there). The reminders waiting to pop up are dropped
-(`ReminderAlert::forgetPending`), nothing ticked is deleted. So no window opened on one database
-writes to the other. As a last net, `addNote` refuses a lesson that is not in the open data. A
-note window opened in test mode never keeps or clears the real draft (`fromTestMode`). Tests:
-`persistenceAcrossLeaveAndRestart`, UI `practice-testmode-leave`.
+`AppController` passes it on as `dataClosing`. Then, in the building blocks themselves (review
+round 12), so every window of the app is reached, also one a page brings along:
+- every sheet (`Sheet.qml`) and every dialog (`AppDialog.qml`) closes itself, without saving or
+  accepting; only the pairing sheet keeps open (`keepOnDataClosing`: it shows the take-over);
+- every file or folder dialog (`AppFileDialog.qml`, `AppFolderDialog.qml`) closes, and a file
+  that arrives afterwards opens nothing; a file the system's picker brings after the data closed
+  is dropped (`AppController::pickFile`), the caller stops waiting as if cancelled;
+- `Main.qml` makes the pages of the data (today, students, events) new right after the switch,
+  takes back the toast's "Undo", and on a test mode switch brings "More" back to its first level
+  (a restore or take-over keeps its page: it shows the progress there);
+- the reminders waiting to pop up are dropped (`ReminderAlert::forgetPending`), nothing ticked
+  is deleted.
+
+So no window opened on one database writes to the other. As a last net, `addNote` refuses a
+lesson that is not in the open data. A note window opened in test mode never keeps or clears the
+real draft (`fromTestMode`). Tests: `closeTellsFirstWhileOpen`, `persistenceAcrossLeaveAndRestart`,
+`filePickedAfterTheDataClosedOpensNothing`, UI `practice-testmode-leave` and
+`practice-testmode-more`.
 
 ## Write paths and their guards (review round 4)
 

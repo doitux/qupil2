@@ -12,6 +12,7 @@ import Qupil
 
 Sheet {
     id: sheet
+    keepOnDataClosing: true   // it shows the take-over itself
     title: qsTrId("sync.pair")
     showAccept: false
     rejectText: qsTrId("common.done")

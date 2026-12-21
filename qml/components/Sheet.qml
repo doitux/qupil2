@@ -14,6 +14,18 @@ import Qupil
 Popup {
     id: sheet
 
+    //! The open data closes (test mode on or off, restore, take-over): every sheet closes
+    //! itself, without saving, so nothing of the old data reaches the new one (review rounds
+    //! 11 and 12). Only a sheet that shows the switch itself keeps open (pairing)
+    property bool keepOnDataClosing: false
+    Connections {
+        target: App
+        function onDataClosing() {
+            if (!sheet.keepOnDataClosing && sheet.visible)
+                sheet.close()
+        }
+    }
+
     property string title
     property string acceptText: qsTrId("common.save")
     property string rejectText: qsTrId("common.cancel")

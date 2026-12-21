@@ -73,6 +73,11 @@ ApplicationWindow {
     }
     onCurrentPageChanged: makePage(currentPage)
     //! After the open data was switched: today, students and events are made new (B1, round 11)
+    function moreHome() {
+        const loader = pageLayout ? pageLayout.children[4] : null
+        if (loader && loader.item)
+            loader.item.home()
+    }
     function renewDataPages() {
         for (let i = 0; i < 3; ++i) {
             const loader = pageLayout ? pageLayout.children[i] : null
@@ -971,14 +976,14 @@ ApplicationWindow {
         }
     }
     // Android: where a PDF goes (the system's save dialog)
-    FileDialog {
+    AppFileDialog {
         id: pdfSaveDialog
         property url file
         title: qsTrId("doc.save_title")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pdf"
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        onAccepted: Docs.saveCopy(file, selectedFile, App.displayPath(selectedFile))
+        onChosen: (chosenFile) => Docs.saveCopy(file, chosenFile, App.displayPath(chosenFile))
         onRejected: Docs.discard(file)
     }
 
@@ -1090,19 +1095,25 @@ ApplicationWindow {
         // The open data closes (test mode on or off, also when a phone sends Qupil to the
         // background; restore, take-over): every editing window closes now, without saving, so
         // nothing of the old data reaches the new one; the pages show the list again (B1)
+        // (Every sheet and dialog closes itself: Sheet.qml, AppDialog.qml; file pickers:
+        // AppFileDialog.qml; picks of the system: AppController::pickFile)
         function onDataClosing() {
-            for (const name in sheets)
-                if (name !== "pairing")   // the pairing sheet shows the take-over itself
-                    sheets[name].close()
             // Its reminders are gone (ReminderAlert.forgetPending); nothing ticked is deleted
             reminderDialog.done = {}
-            reminderDialog.close()
+            // An "Undo" of the old data goes with it
+            toast.undo = null
+            Nav.toastAction = null
             Nav.testDataReset()
             // The pages of the data (today, students, events) are made new, with their own
             // sheets and open student or lesson pages: nothing of the old data stays on screen.
             // Metronome and More stay (a restore or take-over shows its progress there). Made
             // new right after the switch, when the new data is open
             Qt.callLater(window.renewDataPages)
+        }
+        // Test mode on or off: "More" goes back to its first level, its pages showed the other
+        // data (a restore or take-over keeps its page: it shows the progress there)
+        function onTestModeChanged() {
+            Qt.callLater(window.moreHome)
         }
         function onTestDataReset() {
             window.closeEditors()
