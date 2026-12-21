@@ -4201,6 +4201,14 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
         <translation>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</translation>
     </message>
+    <message id="wifi.replace_empty">
+        <source>The other device holds no data yet – nothing was replaced, your data stay as they are.</source>
+        <translation>The other device holds no data yet – nothing was replaced, your data stay as they are.</translation>
+    </message>
+    <message id="wifi.replace_failed">
+        <source>The other device’s data could not be loaded completely – nothing was replaced. Please try again while both devices are in the same Wi-Fi.</source>
+        <translation>The other device’s data could not be loaded completely – nothing was replaced. Please try again while both devices are in the same Wi-Fi.</translation>
+    </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>
         <translation>A sync is running just now. Please try again in a moment.</translation>

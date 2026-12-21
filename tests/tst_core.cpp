@@ -1794,6 +1794,43 @@ private slots:
         });
         QCOMPARE(clientStatus, Status::AuthFailed);
         QCOMPARE(served.status, Status::AuthFailed);
+
+        // Replacing the data here by the iPad's (pre-check round 16): first loaded completely
+        // into a new database, which then is exactly what replaces them
+        const QString loaded = file(u"work/from-peer.db"_s);
+        Loaded fromIpad;
+        run(u"w-ipad.db"_s, ipad, paired, [&](FrameChannel *ch) {
+            fromIpad = loadInto(loaded, ch, laptop, seenByLaptop);
+        });
+        QVERIFY(fromIpad.complete());
+        {
+            Database db;
+            QVERIFY(db.open(loaded));
+            Store s(&db);
+            QCOMPARE(s.select(u"lesson"_s).size(), 1);
+        }
+        QFile::remove(loaded);
+        // Refused by the iPad (paused there): nothing kept
+        run(u"w-ipad.db"_s, ipad, paused, [&](FrameChannel *ch) {
+            fromIpad = loadInto(loaded, ch, laptop, seenByLaptop);
+        });
+        QCOMPARE(fromIpad.status, Status::Refused);
+        QVERIFY(!fromIpad.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // A device with only the default lists: no data, nothing kept
+        {
+            Database db;
+            QVERIFY(db.open(file(u"w-fresh.db"_s)));
+            Store s(&db);
+            s.create(u"instrument"_s, { { u"name"_s, u"Geige"_s }, { u"position"_s, 0 } });
+        }
+        run(u"w-fresh.db"_s, ipad, paired, [&](FrameChannel *ch) {
+            fromIpad = loadInto(loaded, ch, laptop, seenByLaptop);
+        });
+        QCOMPARE(fromIpad.status, Status::Ok);
+        QVERIFY(fromIpad.applied > 0);
+        QVERIFY(!fromIpad.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
     }
 
     void csvAddressBook()

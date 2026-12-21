@@ -105,6 +105,25 @@ Status pair(FrameChannel *channel, const Identity &me, const QString &code, bool
 Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer &peer, Stats *stats,
             QString *error = nullptr);
 
+//! What loadInto brought (see FolderSync::Loaded)
+struct Loaded
+{
+    Status status = Status::Failed;
+    int applied = 0;
+    bool hasData = false;   //!< students, lessons or appointments (not just default lists)
+    QString error;
+    bool complete() const { return status == Status::Ok && hasData; }
+};
+
+/*!
+    Client: replacing this device's data by the paired device's, first step (review round 15,
+    pre-check round 16): its data are loaded into a new database at \a path with the same
+    sync as always (the new database has nothing to send). Only when complete() the database
+    is there, closed and ready to be swapped in; otherwise the file is removed and this
+    device's data stay as they are.
+*/
+Loaded loadInto(const QString &path, FrameChannel *channel, const Identity &me, const Peer &peer);
+
 //! What the server allows when another device connects
 struct ServerState
 {

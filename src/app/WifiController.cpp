@@ -6,6 +6,8 @@
 using Qupil::inWorker;
 using Qupil::inWorkerForData;
 
+#include <QDir>
+#include <QFileInfo>
 #include <QDateTime>
 #include <QGuiApplication>
 #include <QJSEngine>
@@ -541,19 +543,83 @@ void WifiController::resolveJoin(const QString &peerId, int mode)
     if (!p)
         return;
     if (mode == SyncController::ReplaceLocal && !m_app->awaitingSync()) {
-        if (m_app->busy() || m_app->syncRunning()) {
-            emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
-            return;
+        replaceByPeer(peerId);   // the decision is made once the other device's data are here
+        return;
+    }
+    finishJoin(peerId);
+}
+
+void WifiController::replaceByPeer(const QString &peerId)
+{
+    PeerInfo *p = peer(peerId);
+    if (!p || p->syncing || m_app->busy() || m_app->syncRunning() || m_app->testMode() || p->host.isEmpty()
+        || p->port == 0) {
+        emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
+        return;
+    }
+    ensureIdentity();
+    p->syncing = true;
+    emit peersChanged();
+    beginWork();
+    const Wifi::Identity me = identity();
+    const Wifi::Peer other = p->peer;
+    const QString host = p->host;
+    const quint16 port = p->port;
+    const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-peer.db"_s);
+    // First the other device's data are loaded into a new database (the data here stay open and
+    // untouched); only when that is complete does exactly that file take their place – held
+    // until then, so nothing can switch the data meanwhile
+    const auto work = [me, other, host, port, loadedPath] {
+        Wifi::Loaded r;
+        QTcpSocket socket;
+        socket.connectToHost(host, port);
+        if (!socket.waitForConnected(kConnectMs)) {
+            r.error = socket.errorString();
+            return r;
         }
-        m_replacingData = true;
-        const bool replaced = m_app->replaceWithEmpty();
-        m_replacingData = false;
+        SocketChannel channel(&socket);
+        r = Wifi::loadInto(loadedPath, &channel, me, other);
+        socket.disconnectFromHost();
+        if (socket.state() != QAbstractSocket::UnconnectedState)
+            socket.waitForDisconnected(1000);
+        return r;
+    };
+    const auto done = [this, peerId, loadedPath](const Wifi::Loaded &r) {
+        if (PeerInfo *p = peer(peerId))
+            p->syncing = false;
+        emit peersChanged();
+        bool replaced = false;
+        if (r.complete()) {
+            m_replacingData = true;
+            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath);
+            m_replacingData = false;
+        }
+        endWork();
+        if (!r.complete()) {
+            //: Nothing was replaced, the data here stay as they are
+            emit message(r.status == Wifi::Status::Ok ? qtTrId("wifi.replace_empty")
+                         : r.status == Wifi::Status::Outdated ? qtTrId("wifi.error.version")
+                         : qtTrId("wifi.replace_failed"));
+            return;   // still asked: the decision did not happen
+        }
         if (!replaced) {
             emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
             return;
         }
-        p = peer(peerId);
+        finishJoin(peerId);
+    };
+    if (!inWorker<Wifi::Loaded>(m_app, this, work, done)) {
+        if (PeerInfo *again = peer(peerId))
+            again->syncing = false;
+        emit peersChanged();
+        endWork();
+        emit message(qtTrId("work.no_thread"));
     }
+}
+
+void WifiController::finishJoin(const QString &peerId)
+{
+    PeerInfo *p = peer(peerId);
     m_app->joinDecided();
     // The decision covers the data as it is now: every device that waited may sync
     for (PeerInfo &other : m_peers)

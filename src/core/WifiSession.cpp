@@ -333,6 +333,12 @@ Status pair(FrameChannel *channel, const Identity &me, const QString &code, bool
     return Status::Ok;
 }
 
+Loaded loadInto(const QString &path, FrameChannel *channel, const Identity &me, const Peer &peer)
+{
+    Q_UNUSED(path) Q_UNUSED(channel) Q_UNUSED(me) Q_UNUSED(peer)
+    return Loaded { Status::Ok, 1, true, {} };
+}
+
 Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer &peer, Stats *stats, QString *error)
 {
     Stats local;
