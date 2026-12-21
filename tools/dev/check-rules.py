@@ -716,7 +716,7 @@ def check_worker_threads():
                 line = text.count("\n", 0, m.start()) + 1
                 fail("Hintergrundarbeit", f"{rel}:{line}", f"{m.group(0)} outside BackgroundWork.h (its result could reach other data)")
         # A worker without the app neither holds the data nor drops its result
-        for m in re.finditer(r"\binWorker(?:ForData)?\s*<[^;]*?>\s*\(\s*nullptr\b", text):
+        for m in re.finditer(r"\binWorker(?:ForData)?\s*<(?:[^<>]|<[^<>]*>)*>\s*\(\s*(?:nullptr|NULL|0)\s*,", text):
             line = text.count("\n", 0, m.start()) + 1
             fail("Hintergrundarbeit", f"{rel}:{line}", "inWorker without the app holds nothing")
 

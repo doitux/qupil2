@@ -677,9 +677,8 @@ void WifiController::syncWith(const QString &peerId)
     };
     // Held by inWorker; no thread: ended as failed
     if (!inWorker<Result>(m_app, this, work, done)) {
-        Result failed;
-        failed.error = qtTrId("work.no_thread");
-        done(failed);
+        done(Result {});   // ended as failed
+        emit message(qtTrId("work.no_thread"));
     }
 }
 
