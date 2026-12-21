@@ -2409,8 +2409,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    connect(m_db.get(), &Database::aboutToClose, this, [this] { ++m_dataGeneration; });\n",
-    "replace": ""
+    "find": "        ++m_dataGeneration;\n        emit dataClosing();\n",
+    "replace": "        emit dataClosing();\n"
    }
   ],
   "ui": {
@@ -2432,6 +2432,36 @@
    "binary": "tst_testmode",
    "test": "workInTheBackgroundHoldsTheData",
    "expect": "'!app->testMode()' returned FALSE"
+  }
+ },
+ {
+  "name": "R13 a refused test mode switch says so",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (m_busy || m_phase != Ready || m_syncRunning > 0)\n        return false;\n",
+    "replace": "    if (m_busy || m_phase != Ready || m_syncRunning > 0)\n        return true;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "workInTheBackgroundHoldsTheData",
+   "expect": "'!app->setTestMode(true)' returned FALSE"
+  }
+ },
+ {
+  "name": "R13 the windows hear of a closing with the count up",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        ++m_dataGeneration;\n        emit dataClosing();\n",
+    "replace": "        emit dataClosing();\n        ++m_dataGeneration;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "persistenceAcrossLeaveAndRestart",
+   "expect": "Compared values are not the same"
   }
  }
 ]

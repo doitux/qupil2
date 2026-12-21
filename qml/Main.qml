@@ -985,6 +985,7 @@ ApplicationWindow {
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
         onChosen: (chosenFile) => Docs.saveCopy(file, chosenFile, App.displayPath(chosenFile))
         onRejected: Docs.discard(file)
+        onDropped: Docs.discard(file)
     }
 
     // Reminders "when Qupil starts" and at the start of a lesson (Qupil 1.x pop-ups);

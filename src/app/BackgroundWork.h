@@ -10,6 +10,7 @@
 
 #include "AppController.h"
 
+#include <QCoreApplication>
 #include <QMetaObject>
 #include <QPointer>
 #include <QThread>
@@ -26,10 +27,8 @@ void inWorker(AppController *app, QObject *context, Work work, Done done)
         app->beginSync();   // the data stays the open one until done() has written
     QThread *thread = QThread::create([guard, holder, work, done] {
         Result result = work();
-        QObject *target = holder ? static_cast<QObject *>(holder.data()) : guard.data();
-        if (!target)
-            return;
-        QMetaObject::invokeMethod(target, [guard, holder, result, done] {
+        // The pointers are looked at in the GUI thread only, where the objects live
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [guard, holder, result, done] {
             if (guard)
                 done(result);
             if (holder)
@@ -38,6 +37,11 @@ void inWorker(AppController *app, QObject *context, Work work, Done done)
     });
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
+    if (!thread->isRunning() && !thread->isFinished()) {   // no thread: nothing is held
+        if (holder)
+            holder->endSync();
+        thread->deleteLater();
+    }
 }
 
 } // namespace Qupil

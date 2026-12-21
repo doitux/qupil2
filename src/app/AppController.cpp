@@ -88,9 +88,12 @@ AppController::AppController(const QString &dataDir, QObject *parent)
     s_instance = this;
     // Whatever closes the open data (test mode on or off, restore, take-over, reset): the windows
     // are told first, while their data is still the open one (review round 11, B1)
-    connect(m_db.get(), &Database::aboutToClose, this, &AppController::dataClosing);
-    // A file the system's picker brings after that belongs to the old data (round 12)
-    connect(m_db.get(), &Database::aboutToClose, this, [this] { ++m_dataGeneration; });
+    // counted first: a file asked for before belongs to the old data (round 12), and a window
+    // that reads App.dataGeneration when it hears of the closing reads the new count
+    connect(m_db.get(), &Database::aboutToClose, this, [this] {
+        ++m_dataGeneration;
+        emit dataClosing();
+    });
     QDir().mkpath(m_dataDir);
     QDir().mkpath(QDir(m_dataDir).filePath(u"backups"_s));
     // Test mode is off after every start; its isolated sample database stays on disk
@@ -152,8 +155,11 @@ QString AppController::testFolder() const
 
 bool AppController::setTestMode(bool on)
 {
-    if (on == m_testMode || m_busy || m_phase != Ready || m_syncRunning > 0)
+    if (on == m_testMode)
         return true;
+    // Busy, or a sync or work of the practice book runs: not now, and the caller says so
+    if (m_busy || m_phase != Ready || m_syncRunning > 0)
+        return false;
     if (on) {
         const QString testDb = QDir(testFolder()).filePath(u"qupil.db"_s);
         const bool testDataExists = QFileInfo::exists(testDb)
@@ -172,7 +178,7 @@ bool AppController::setTestMode(bool on)
             if (!usable) {
                 m_testModeError = qtTrId("testmode.error.open").arg(probeError);
                 emit testModeErrorChanged();
-                return true;
+                return false;
             }
             m_db->close();
             m_testMode = true;
@@ -186,7 +192,7 @@ bool AppController::setTestMode(bool on)
                 emit testModeErrorChanged();
                 emit testModeChanged();
                 emit infoChanged();
-                return true;
+                return false;
             }
             m_testModeError.clear();
             emit testModeErrorChanged();

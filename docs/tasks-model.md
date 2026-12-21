@@ -234,7 +234,8 @@ round 12), so every sheet and dialog of the app is reached, also one a page brin
 
 Work that runs in the background and writes its result afterwards (the practice book's
 Nextcloud calls, `BackgroundWork.h`) holds the open data meanwhile (`AppController::beginSync`):
-test mode, restore, take-over and reset wait or are refused until it has written. Menus close on
+test mode, restore, take-over and reset wait or are refused until it has written; a refused test
+mode switch says so (`setTestMode` returns false, the About page shows "a sync is running"). Menus close on
 any tap outside and are not closed by this. So no window opened on one database writes to the
 other. As a last net, `addNote` refuses a
 lesson that is not in the open data. A note window opened in test mode never keeps or clears the

@@ -672,7 +672,19 @@ def check_gate():
 def check_file_dialogs():
     """Every file or folder dialog is an AppFileDialog / AppFolderDialog, opened with pick() (it
     notes which data the file is for; review round 12)."""
-    return
+    for path in sorted((ROOT / "qml").glob("**/*.qml")):
+        if path.name in ("AppFileDialog.qml", "AppFolderDialog.qml"):
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        text = without_comments(path.read_text(encoding="utf-8"))
+        for m in re.finditer(r"(?<![\w.])(FileDialog|FolderDialog)\s*\{", text):
+            line = text.count("\n", 0, m.start()) + 1
+            fail("Dateiauswahl", f"{rel}:{line}", f"{m.group(1)} instead of App{m.group(1)} (a file must belong to the data open when it was asked for)")
+        for m in re.finditer(r"\bApp(?:File|Folder)Dialog\s*\{\s*(?:[^{}]*?\bid\s*:\s*(\w+))", text):
+            ident = m.group(1)
+            for o in re.finditer(r"\b" + ident + r"\.open\s*\(", text):
+                line = text.count("\n", 0, o.start()) + 1
+                fail("Dateiauswahl", f"{rel}:{line}", f"{ident}.open() takes no note of the data – use {ident}.pick()")
 
 
 def main():

@@ -4185,6 +4185,10 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>All changes to the invented sample data will be lost. Your real data is not touched.</source>
         <translation>All changes to the invented sample data will be lost. Your real data is not touched.</translation>
     </message>
+    <message id="testmode.busy">
+        <source>A sync is running just now. Please try again in a moment.</source>
+        <translation>A sync is running just now. Please try again in a moment.</translation>
+    </message>
     <message id="testmode.error.title">
         <source>Sample data not available</source>
         <translation>Sample data not available</translation>

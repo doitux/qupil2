@@ -517,6 +517,20 @@ deshalb ohne einzelnen Sabotagefall: `changedToPrivate` fragt zuerst nach dem Te
 | Ablauf: Sabotagefall „every sheet closes itself“ prüfte den falschen Schritt | Schritt „the import window is closed“ | `tools/dev/sabotage-phase-3.json` |
 | Ablauf: §31 fehlte noch | Ergänzt | dieser Bericht |
 
+**Zweiter Blick vor Runde 13 (Sperre und Dateiauswahl, auf `76f8200c`): 1 Blocker (vorher schon so, durch die Sperre
+häufiger), 7 Befunde „Später“; rot `e2776dad`.**
+
+| Befund | Was daraus wurde | Nachweis |
+|---|---|---|
+| Blocker: Lief gerade ein Abgleich oder das Übeheft, wurde „Testmodus an“ still abgelehnt, die Meldung „Testmodus an“ kam trotzdem; man hätte Testeinträge in die echten Daten getippt | `setTestMode` sagt, ob es ging; sonst „Gerade läuft ein Abgleich …“ | `workInTheBackgroundHoldsTheData` |
+| Später: `dataClosing` kam vor dem Hochzählen | Erst zählen, dann melden | `persistenceAcrossLeaveAndRestart` |
+| Später: kein Test, wenn `pick()` vergessen wird | Regel: jede Dateiauswahl ist `AppFileDialog`/`AppFolderDialog` und wird mit `pick()` geöffnet | `tools/dev/test_check_rules.py` |
+| Später: Thread startet nicht → Sperre bleibt; Zeiger im Worker-Thread geprüft; PDF-Datei blieb nach einer verworfenen Auswahl liegen | Sperre wird dann gelöst; Zeiger nur im GUI-Thread; „dropped“ räumt die Datei weg | `src/app/BackgroundWork.h`, `qml/AppFileDialog.qml` |
+| Später: Sperre kann bei einem stummen Server lange halten; Gerät zurücksetzen sagt bei laufendem Übeheft nichts | Kein Datenrisiko (Wartezeit, kein Hänger); bleibt so | – |
+
+Das Übeheft selbst hat keinen Test-Binary, das den Nextcloud-Code bindet; die Änderung dort reicht nur die Sperre
+durch (Commit-Zeile „No-test: BookletService“), die Sperre selbst ist getestet.
+
 ## 17. Läufe nach Runde 5
 
 - `tools/dev/check-all.sh` am 19.12.2026 auf `cf7b00c2` (lokal Qt 6.4): Regelprüfung streng ok, ihre Gegentests 46
@@ -768,7 +782,7 @@ Code oder Datei); ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Liste des Probierstands für Fenster und Vorbereiten; vorhandene Bausteine erweitert (`DateField`, `SwitchRow`, `Sheet`, `NoteFormat::markedPrivate`); Sabotage-Skript aus dem Ablauf von Runde 2 | Commits `b83875e9`, `3c59606b`; `tools/dev/sabotage.py` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Roter Commit vor dem Code in jeder Runde, rote Läufe in §10, §12 und §14 genannt; Sabotage je Reparatur als Werkzeug mit Fallliste; UI-Fälle nur „erkannt“, wenn der benannte Schritt scheitert. Abweichung aus dem ersten Stand bleibt benannt (§3) | rot `6b665b42`, `401f1697`, `2bcbd431`, `109e86a6`, `8ab6880c`, `303e3d07`, `e71012cc`, `6de96879`, `1611f240`, `aa6bdeb5`, `1de9135f`, `cd07528e`, `564a8f58`, `ac20f2f5`, `91b77e57`, `125441f4`, `e2776dad`; grün `8fcb4099`, `15d2f2e8`, `a7b6f83d`, `5d4ab671`, `263cf13f`, `423d596f`, `3c59606b`, `7dffef12`, `7fb0ca1b`, `8ff239cd`, `7b6108a4`, `47cb433f`, `31094bf3`, `99629022`; `tools/dev/sabotage-phase-3.json`, `.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #29 nach Vorlage, mit Runde 3 | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Lokal und im CI-Job „Project rules“ (streng, alle Commits); Gegentests der Prüfung und des Sabotage-Werkzeugs; Tabelle der Schreibwege; Abschnitt „Vorprüfung durch einen frischen Agenten“ mit Zahl der Befunde; neu: Türsteher-Prüfung (Schreibwege für Notiz und Planung, QML-Aufrufe mit geladenem Text) | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py`, `tools/dev/test_sabotage.py`, `docs/tasks-model.md` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | `check-all.sh` mit allen betroffenen UI-Fällen in beiden Größen, Bilder angesehen (§19, §21, §23, §25, §27, §29, §31); CI-Ergebnis in §31 und im Prüfauftrag Runde 13 (getrennt nach Push- und PR-Lauf) | `tools/dev/check-all.sh` |

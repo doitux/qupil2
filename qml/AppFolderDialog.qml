@@ -20,7 +20,9 @@ FolderDialog {
         askedFor = App.dataGeneration
         open()
     }
-    onAccepted: if (askedFor === App.dataGeneration) chosen(selectedFolder)
+    //! A file for other data came: nothing is done with it (a temporary file can go)
+    signal dropped()
+    onAccepted: askedFor === App.dataGeneration ? chosen(selectedFolder) : dropped()
 
     Connections {
         target: App

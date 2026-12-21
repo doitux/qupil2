@@ -2435,6 +2435,10 @@ E("testmode.reset.confirm",
   de="Alle Änderungen an den erfundenen Testdaten gehen verloren. Ihre echten Daten bleiben unberührt.",
   fr="Toutes les modifications des données d'essai inventées seront perdues. Vos vraies données ne sont pas touchées.",
   es="Se perderán todos los cambios en los datos de prueba inventados. Sus datos reales no se modifican.")
+E("testmode.busy", en="A sync is running just now. Please try again in a moment.",
+  de="Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.",
+  fr="Une synchronisation est en cours. Veuillez réessayer dans un instant.",
+  es="Hay una sincronización en curso. Vuelva a intentarlo en un momento.")
 E("testmode.error.title", en="Sample data not available", de="Testdaten nicht verfügbar",
   fr="Données d'essai indisponibles", es="Datos de prueba no disponibles")
 E("testmode.error.open",
