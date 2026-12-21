@@ -165,6 +165,22 @@ Gelöschtes (Entscheidung 19.12.2026, `docs/tasks-model.md`, „The privacy gate
 Benötigt ein Lösungsansatz mehrfach zusätzliche Sicherheitsmechanismen, ist vor
 weiterer Nachhärtung die Notwendigkeit des Ansatzes zu überprüfen.
 
+**Leitplanke B – zentral abgesicherte Bereiche (Nutzerentscheidung 21.12.2026, gilt ab
+der Bewertung von Runde 14, zusätzlich zu Regel Y):** Ist ein Bereich an einer Stelle
+abgesichert, durch die alle betroffenen Wege gehen müssen, und erzwingt eine Regel- oder
+Testprüfung das (heute: der Türsteher für Privates, das Schließen der Fenster und Dialoge
+beim Datenwechsel, die Dateiauswahl, die Hintergrundarbeit über `BackgroundWork.h`), dann
+gilt für Befunde in diesem Bereich:
+1. **Blocker** bleibt ein neuer Weg an der Absicherung vorbei (ein zweiter Eingang) und ein
+   Loch in der Absicherung selbst.
+2. **„Später“** ist, was erst passiert, nachdem die Absicherung gegriffen hat: Meldungen,
+   Aufräumen, Komfort, Wiederholen. Jeder solche Punkt kommt mit Nummer und Test auf die
+   Liste der offenen Punkte und wird im direkt folgenden PR erledigt.
+3. **Immer Blocker, auch hier:** Privates beim Schüler (S4), verlorene gespeicherte Notizen
+   (S1), Testdaten in echten Daten oder umgekehrt. Im Zweifel zählt ein Befund als Blocker.
+4. Prüfaufträge bitten die Reviewer, auch die Einstufung zu prüfen; ist sie zu mild, ist es
+   ein Blocker. Der Merge in `main` ist kein Release: dafür gelten weiter die Grenzen aus §5.3.
+
 ### 4.5 Dokumentation
 
 Dauerhafte Erkenntnisse werden knapp und an einer eindeutigen Stelle
