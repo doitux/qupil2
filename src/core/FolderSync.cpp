@@ -218,8 +218,30 @@ std::optional<QStringList> FolderSync::origins()
 
 FolderSync::Content FolderSync::content(const QByteArray &key)
 {
-    Q_UNUSED(key)
-    return Content::Changes;
+    const auto devices = origins();
+    if (!devices)
+        return Content::Unreadable;
+    bool found = false;
+    for (const QString &origin : *devices) {
+        const auto files = m_remote->list(path(u"changes/"_s + origin));
+        if (!files)
+            return Content::Unreadable;
+        for (const QString &f : *files) {
+            const auto b = parseBatch(f);
+            if (!b)
+                continue;   // not a batch (a device folder whose upload broke off may hold none)
+            const QString file = u"changes/"_s + origin + u'/' + b->name;
+            const auto sealed = m_remote->read(path(file));
+            if (!sealed)
+                return Content::Unreadable;
+            // One batch per device that opens with the key: then replacing brings real data
+            if (!Crypto::open(key, *sealed, (origin + u'/' + b->name).toUtf8()))
+                return Content::Unreadable;
+            found = true;
+            break;
+        }
+    }
+    return found ? Content::Changes : Content::Empty;
 }
 
 QByteArray FolderSync::unlock(const QString &password, Status *status)
