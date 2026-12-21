@@ -249,7 +249,8 @@ with (review rounds 12 and 13):
   the first device of a folder writes) does exactly that file
   take the place of the data (`replaceWithLoadedFromHeldWork`: a checked safety copy first,
   all or nothing, only from the work that holds the data – not without a hold, not beside
-  another). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
+  another – and only if this device changed nothing while it loaded: such an edit would
+  otherwise be only in the safety copy; the user is asked to replace again). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
   nothing; the user is told and still asked before joining. "Replace with the other device's
   data" over Wi-Fi works the same way (`WifiSync::loadInto`, `WifiController::replaceByPeer`).
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a

@@ -2664,8 +2664,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    const bool replaced = !loaded.isEmpty() && replaceWith(1, loaded);\n",
-    "replace": "    const bool replaced = replaceWith(1, loaded);\n"
+    "find": "    if (loaded.isEmpty())\n        return false;\n",
+    "replace": ""
    }
   ],
   "unit": {
@@ -2732,6 +2732,21 @@
    "binary": "tst_core",
    "test": "wifiPairAndSync",
    "expect": "'fromIpad.complete()' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 an edit during the load does not stop the swap",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    const bool replaced = ownChanges() == ownChangesAtStart && replaceWith(1, loaded);\n",
+    "replace": "    const bool replaced = replaceWith(1, loaded);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "'refusedAfterChange' returned FALSE"
   }
  }
 ]

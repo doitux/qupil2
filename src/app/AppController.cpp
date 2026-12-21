@@ -1213,10 +1213,10 @@ void AppController::endSync()
 
 bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, qint64 ownChangesAtStart)
 {
-    Q_UNUSED(ownChangesAtStart)
     if (loaded.isEmpty())
         return false;
-    const bool replaced = replaceWith(1, loaded);
+    // Changed here while it loaded: replacing would leave that edit only in the safety copy
+    const bool replaced = ownChanges() == ownChangesAtStart && replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
     return replaced;
