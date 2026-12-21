@@ -1,4 +1,6 @@
-Sabotage check 2026-12-21 13:49, commit 01b3165d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+# Phase 3 – Sabotage-Lauf vor Runde 15 (Code-Stand 9c370fb9, 21.12.2026)
+
+Sabotage check 2026-12-21 17:56, commit 9c370fb9, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -44,7 +46,7 @@ caught       R4 UI 'Doch nicht geschafft' not after a closing showed it  (UI pra
 caught       R2 UI no 'Nur für mich' in a group  (UI practice-private-note) – caught at step 49: no more "^Nur für mich$"
 caught       R2 UI note from a plan keeps 'Nur für mich'  (UI practice-private-note) – caught at step 38: the note from the plan is only for me
 caught       R2 UI no pause while preparing  (UI practice-lesson-flow) – caught at step 121: no more "^Pausieren: UI-Lied$"
-WRONG STEP   R3 UI window sends its base values  (UI practice-lesson-flow) – WRONG STEP: step 70: no more "^Diese Stunde ist schon abgeschlossen"
+caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 71: the pause from the other device is kept
 caught       R3 UI task sheet sends what it loaded  (UI practice-lesson-flow) – caught at step 79: the point from the other device is still there
 caught       R3 UI ended lesson: ticks only  (UI practice-lesson-flow) – caught at step 147: no more "edit:^Weitere Aufgabe$"
 caught       R3 UI ended lesson: hint still closes  (UI practice-lesson-flow) – caught at step 145: the hint of an ended lesson
@@ -110,7 +112,7 @@ caught       R7 real data know no private source  (copyOfANoteMadePrivateMeanwhi
 caught       R7 keepNotePrivate does not stop at a private copy  (keepingPrivateMarksEveryCopyAlsoWhenOneIsPrivate) – caught: 'textB.contains(u"Mutter"_s) && !shownB.contains(u"Mutter"_s)' returned FALSE. (Gespräch mit der Mutter)
 caught       R7 nothing public left: no share  (sharingLeavesOutANoteWithOnlyPrivateText) – caught: Compared values are not the same Actual   (onlyPrivate): "note.share.heading\n\n" Expected (QString())  : ""
 caught       R7 an open pause of the chosen version  (choosingAnOpenPauseClearsTheOtherEnd) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "2027-01-29" Expected (QString())                          
-caught       R7 UI the plan window passes what it loaded  (UI practice-private-note) – caught at step 163: the plan marked elsewhere stays private
+WRONG STEP   R7 UI the plan window passes what it loaded  (UI practice-private-note) – WRONG STEP: step 110: no more "^Planen$"
 caught       R7 UI a copy asks its source  (UI practice-private-note) – caught at step 177: the copy of a note made private meanwhile is not public
 caught       R7 an old closing without an end says nothing about it  (choosingAnOldClosingWithoutEndKeepsTheEnd) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "" Expected (u"2027-01-29"_s)                              
 caught       R7 the gate names a private copy  (gateNamesItsReason) – caught: Compared values are not the same Actual   (copy)     : "private" Expected (u"copy"_s): "copy"
@@ -141,9 +143,9 @@ caught       R11 a task made public since is no private line of the correction  
 caught       R11 a given point keeps its tick of the lesson in a correction  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 0. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Takt 1\u20138" Expected ((QStringList { u"+ Takt 1–8"_s, u"+ Au
 caught       R11 a forgotten point is given open  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 1. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Auftakt z\u00E4hlen" Expected ((QStringList { u"+ Takt 1–8"_s, 
 caught       R11 a private task deleted since keeps its line in a correction  (correctionKeepsAPrivateTaskDeletedSince) – caught: '!kept.isEmpty()' returned FALSE. ()
-caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a298e4-3e86-7fb3-abc0-e46c1a790e68" Expected ((QStringLi
+caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a299c7-2cd2-70ca-83bf-fe9bfb35f5f4" Expected ((QStringLi
 caught       R12 a task added by a correction brings no thought made since  (correctionOfForgottenTaskKeepsLaterPrivatePointOut) – caught: Compared lists have different sizes. Actual   (changes(line(m_practice->history(mia, card).value(0).toMap(), late))) size: 2 Expected (QStringList { u"+ Takt 1–
-caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a298e4-568d-7557-ba1f-ab3f9b814a8c)
+caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a299c7-4b2b-70f0-86ba-edc7bba23034)
 caught       R12 closing the data tells the windows first  (persistenceAcrossLeaveAndRestart) – caught: 'closingWhileSampleOpen' returned FALSE. ()
 caught       R12 UI leaving test mode closes the editing windows  (UI practice-testmode-leave) – caught at step 15: no more "^(Stunde abschließen/Abschließen)$"
 caught       R12 UI a window of the sample data leaves the real draft alone  (UI practice-testmode-leave) – caught at step 18: the real draft is as it was
@@ -166,9 +168,14 @@ caught       R14 work for the data drops its result after a switch  (workForData
 caught       R14 a worker that cannot start holds nothing  (workThatCannotStartSaysSo) – caught: '!app->syncRunning()' returned FALSE. ()
 caught       R14 a late 'Save to Files' marks nothing  (backupSavedAfterASwitchMarksNothing) – caught: '!exported.at(0).at(0).toMap().value(u"ok"_s).toBool()' returned FALSE. ()
 caught       R14 UI pick() notes the data asked for  (UI practice-testmode-more) – caught at step 21: a file picked after opening again opens the import
-166 of 167 caught; build restored: ok
+caught       R15 work that holds the data may replace them itself  (heldWorkMayReplaceItsOwnData) – caught: 'replaced' returned FALSE. ()
+caught       R15 an empty folder replaces the data  (emptyFolderNeverReplacesTheData) – caught: Compared values are not the same Actual   (fa.content(key)): 0 Expected (C::Empty)       : 1
+caught       R15 held work replaces beside another hold  (heldWorkMayReplaceItsOwnData) – caught: 'refusedBesideAnother' returned FALSE. ()
+caught       R15 an empty device folder replaces the data  (emptyFolderNeverReplacesTheData) – caught: Compared values are not the same Actual   (fa.content(key)): 0 Expected (C::Empty)       : 1
+170 of 171 caught; build restored: ok
 
-Re-run of R3 alone (same code, 01b3165d):
-Sabotage check 2026-12-21 15:13, commit 01b3165d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
-caught       R3 UI window sends its base values  (UI practice-lesson-flow) – caught at step 71: the pause from the other device is kept
+## Einzellauf des Falls mit falschem Schritt (unter Last zu früh gescheitert, allein erkannt)
+
+Sabotage check 2026-12-21 19:15, commit 9c370fb9, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R7 UI the plan window passes what it loaded  (UI practice-private-note) – caught at step 163: the plan marked elsewhere stays private
 1 of 1 caught; build restored: ok
