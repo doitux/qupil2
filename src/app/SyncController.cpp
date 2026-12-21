@@ -508,8 +508,9 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (replace && r.existed && !r.loaded.complete()) {
             // The folder could not be loaded completely, or holds no data: nothing is replaced,
             // nothing joined, the question stays (loadInto removed what it had loaded)
-            const QString text = r.loaded.status == FolderSync::Status::Ok
-                ? qtTrId("sync.replace_empty") : qtTrId("sync.replace_unreadable");
+            const QString text = r.loaded.status == FolderSync::Status::Ok ? qtTrId("sync.replace_empty")
+                : r.loaded.status == FolderSync::Status::Outdated ? qtTrId("sync.error.newer_version")
+                : qtTrId("sync.replace_unreadable");
             setError(text);
             emit message(text);
             return;

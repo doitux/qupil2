@@ -2544,7 +2544,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.h",
-    "find": "        bool complete() const { return status == Status::Ok && applied > 0; }\n",
+    "find": "        bool complete() const { return status == Status::Ok && hasData; }\n",
     "replace": "        bool complete() const { return status == Status::Ok; }\n"
    }
   ],
@@ -2612,6 +2612,66 @@
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
    "expect": "'junkRefused' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 a load writes into the folder",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (m_readOnly)\n        return Status::Ok;   // loadInto: only what is in the folder, nothing of its own into it\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "replacingLoadsTheFolderFirst",
+   "expect": "Compared lists have different sizes"
+  }
+ },
+ {
+  "name": "R16 default lists count as data",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        out.hasData = out.status == Status::Ok && !db.isEmpty();\n",
+    "replace": "        out.hasData = out.status == Status::Ok && out.applied > 0;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "replacingLoadsTheFolderFirst",
+   "expect": "'!onlyDefaults.complete()' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 held replace beside another hold",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (m_busy || m_syncRunning != ownHolds)\n",
+    "replace": "    if (m_busy || m_syncRunning < ownHolds)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "'refusedBesideAnother' returned FALSE"
+  }
+ },
+ {
+  "name": "R16 held swap with no file named",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    const bool replaced = !loaded.isEmpty() && replaceWith(1, loaded);\n",
+    "replace": "    const bool replaced = replaceWith(1, loaded);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "'noneRefused' returned FALSE"
   }
  }
 ]

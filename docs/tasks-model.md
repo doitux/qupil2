@@ -244,7 +244,9 @@ with (review rounds 12 and 13):
   is running");
 - replacing the data by the folder's ("replace with the data from Nextcloud", review round 15)
   first loads the whole folder into a new database (`FolderSync::loadInto`, the same run as
-  every sync); only when that ends without an error and changes arrived does exactly that file
+  every sync, but only reading – nothing is written into the folder); only when that ends
+  without an error and students, lessons or appointments arrived (not just the default lists
+  the first device of a folder writes) does exactly that file
   take the place of the data (`replaceWithLoadedFromHeldWork`: a checked safety copy first,
   all or nothing, only from the work that holds the data – not without a hold, not beside
   another). An empty, broken, too new or meanwhile changed folder replaces nothing and joins

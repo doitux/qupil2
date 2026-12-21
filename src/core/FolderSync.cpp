@@ -225,6 +225,10 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
 {
     Loaded out;
     TakeOver::removeDatabaseFiles(path);   // nothing of an earlier attempt
+    if (QFileInfo::exists(path)) {
+        out.error = u"%1 could not be removed"_s.arg(path);
+        return out;   // never load into what is left of an earlier attempt
+    }
     QDir().mkpath(QFileInfo(path).path());
     {
         Database db;
@@ -233,9 +237,13 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
         Store store(&db);
         FolderSync sync(&store, remote, root);
         sync.setAppVersion(app);
+        sync.m_readOnly = true;
         Stats stats;
         out.status = sync.run(key, deviceName, &stats);
         out.applied = stats.applied;
+        // Default lists alone (the first device of a folder writes them at once) are no data:
+        // replacing a full device by them would empty it – the same measure as "has data here"
+        out.hasData = out.status == Status::Ok && !db.isEmpty();
         out.error = sync.error();
         db.close();
     }
@@ -335,7 +343,7 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
         return keyStatus;
 
     for (const QString &folder : { u"devices"_s, u"changes"_s }) {
-        if (!m_remote->makeFolder(path(folder)))
+        if (!m_readOnly && !m_remote->makeFolder(path(folder)))
             return fail(m_remote->lastError()), Status::Failed;
     }
 
@@ -400,6 +408,9 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     // Files of older versions bring one change per field: compact them like an updated database
     if (oldFormat && !db->compactChangeLog(&m_error))
         return Status::Failed;
+
+    if (m_readOnly)
+        return Status::Ok;   // loadInto: only what is in the folder, nothing of its own into it
 
     // 2. Upload every change the folder does not have yet – ours and those we got
     //    from other devices by Wi-Fi, so devices that only use the folder get them too
