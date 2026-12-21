@@ -19,6 +19,9 @@
 
 #include "AppController.h"
 #include <QSignalSpy>
+#include <QThread>
+#include <atomic>
+#include "BackgroundWork.h"
 #include "FileImport.h"
 #include "Clock.h"
 #include "DataService.h"
@@ -623,6 +626,32 @@ private slots:
         QCOMPARE(picked.count(), 2);
         QCOMPARE(picked.at(1).at(1).toUrl(), QUrl::fromLocalFile(file));
         FileImport::deferForTests(false);
+    }
+
+    void workInTheBackgroundHoldsTheData()
+    {
+        // Pre-check before round 13: while work of the practice book runs in the background,
+        // the open data is not switched; its result is written into the data it began with
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        const QString realPath = app->databasePath();
+        std::atomic<bool> release { false };
+        QString writtenInto;
+        inWorker<int>(app.get(), app.get(), [&release] {
+            while (!release)
+                QThread::msleep(5);
+            return 1;
+        }, [&](int) { writtenInto = app->databasePath(); });
+        app->setTestMode(true);   // refused while the work runs
+        QVERIFY(!app->testMode());
+        release = true;
+        QVERIFY(waitUntil([&] { return !writtenInto.isEmpty(); }));
+        QCOMPARE(writtenInto, realPath);
+        app->setTestMode(true);   // afterwards it works
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
     }
 
     void incompatibleTestDatabaseIsRejected()

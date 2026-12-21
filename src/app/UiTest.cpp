@@ -3563,6 +3563,10 @@ void UiTest::addCases()
                           if (QObject *toast = named(u"toast"_s))
                               toast->setProperty("undo", true);
                       })
+                   << act(u"a file is asked for with the sample data"_s, [named] {
+                          if (QObject *picker = named(u"csvPicker"_s))
+                              QMetaObject::invokeMethod(picker, "pick");
+                      })
                    << act(u"Qupil leaves test mode (as in the background)"_s, [this] { m_app->setTestMode(false); })
                    << check(u"normal mode again"_s, [this] { return !m_app->testMode() && !m_app->busy(); }, 10000)
                    << check(u"the sheet music window is closed"_s, [visibleWith] { return visibleWith("lendTo") == nullptr; }, 3000)
@@ -3588,6 +3592,20 @@ void UiTest::addCases()
                           }
                       })
                    << check(u"the late file opens nothing"_s, [visibleWith] { return visibleWith("mapping") == nullptr; }, 2000)
+                   // Opened again with the new data, a file comes through (pre-check before round 13)
+                   << act(u"the picker opened again, a file chosen"_s, [named, csvFile] {
+                          if (QObject *picker = named(u"csvPicker"_s)) {
+                              QMetaObject::invokeMethod(picker, "pick");
+                              picker->setProperty("selectedFile", QUrl::fromLocalFile(*csvFile));
+                              QMetaObject::invokeMethod(picker, "accepted");
+                          }
+                      })
+                   << check(u"a file picked after opening again opens the import"_s, [visibleWith] { return visibleWith("mapping") != nullptr; }, 3000)
+                   << act(u"the import window closed again"_s, [visibleWith] {
+                          if (QObject *sheet = visibleWith("mapping"))
+                              QMetaObject::invokeMethod(sheet, "close");
+                      })
+                   << check(u"the import window is gone"_s, [visibleWith] { return visibleWith("mapping") == nullptr; }, 3000)
                    << check(u"nothing reached the real data"_s, [this, realItems, realStudents] {
                           for (const QVariantMap &i : m_app->store()->select(u"library_item"_s, u"1 = 1"_s, {}, u"id"_s))
                               if (i.value(u"title"_s).toString().contains(u"UI-Noten"_s))
