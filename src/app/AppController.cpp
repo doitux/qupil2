@@ -1211,6 +1211,11 @@ void AppController::endSync()
     }
 }
 
+bool AppController::replaceWithEmptyFromHeldWork()
+{
+    return false;
+}
+
 bool AppController::replaceWithEmpty()
 {
     if (m_busy || m_syncRunning > 0)

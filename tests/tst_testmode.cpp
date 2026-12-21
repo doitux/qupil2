@@ -738,6 +738,28 @@ private slots:
         QCOMPARE(app->database()->meta(u"last_backup"_s), before);
     }
 
+    void heldWorkMayReplaceItsOwnData()
+    {
+        // Review round 14: setting up the Nextcloud holds the data until it is done, also while it
+        // replaces them by the folder's; nothing else can replace them meanwhile
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        bool finished = false, plainRefused = false, replaced = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
+            replaced = app->replaceWithEmptyFromHeldWork();
+            finished = true;
+        }));
+        QVERIFY(waitUntil([&] { return finished; }));
+        QVERIFY(plainRefused);
+        QVERIFY(replaced);
+        QVERIFY(app->awaitingSync());
+        QVERIFY(!app->syncRunning());
+    }
+
     void incompatibleTestDatabaseIsRejected()
     {
         QTemporaryDir temp;
