@@ -898,6 +898,11 @@ selben Schaden; er ist an der Quelle geschlossen (Abschnitt „Vorprüfung durch
   it loaded` scheiterte unter Last einen Schritt zu früh (Schritt 110 statt 163) und wurde allein am benannten Schritt
   erkannt. Damit 171 von 171, darunter die vier neuen Fälle `R15 …`
   (`.qupil-wissen/pruefberichte/2026-12-18-phase-3-sabotage.txt`).
+- `tools/dev/check-all.sh` auf `45ce62d4` (lokal Qt 6.4): Regelprüfung streng ok, Gegentests grün, Bau ok, alle 13
+  CTest-Programme grün, 26 UI-Fälle je Handy und Tablet grün (zwei zufällige Abstürze von Qt 6.4 ohne Bildschirm, der
+  nächste Versuch jeweils grün).
+- CI (Qt 6.8.3) auf `45ce62d4`, Push- und PR-Lauf je: Desktop (Linux, Windows, macOS, Sanitizer, Project rules),
+  Mobile (TestFlight-Textlänge, iOS, Android) und Übersetzungen grün.
 
 ## Abgleich mit den Leitlinien
 
