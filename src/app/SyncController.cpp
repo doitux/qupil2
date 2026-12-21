@@ -476,6 +476,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
+    const qint64 ownChangesAtStart = m_app->ownChanges();
     setBusy(true);
     setError(QString());
     // Held until it is done (review round 14): unlocking may create the folder, starting over
@@ -493,7 +494,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (!r.key.isEmpty() && replace && r.existed)
             r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
-    }, [this, replace, loadedPath](const Result &r) {
+    }, [this, replace, loadedPath, ownChangesAtStart](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -520,11 +521,12 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         saveSettings();
         if (replace && r.existed) {
             m_replacingData = true;
-            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath);
+            const bool changed = m_app->ownChanges() != ownChangesAtStart;
+            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ownChangesAtStart);
             m_replacingData = false;
             if (!replaced) {
                 forgetKey(QString());
-                emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
+                emit message(changed ? qtTrId("sync.replace_changed") : qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
                 return;   // still asked before joining next time (the decision did not happen)
             }
         }

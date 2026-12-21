@@ -782,7 +782,7 @@ private slots:
         QVERIFY(makeLoaded(loaded));
 
         // Without a hold: refused, the data stay
-        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded));
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges()));
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
         QVERIFY(!QFileInfo::exists(loaded));   // nothing left behind
 
@@ -791,7 +791,7 @@ private slots:
         app->beginSync();
         bool besideFinished = false, refusedBesideAnother = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded);
+            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges());
             besideFinished = true;
         }));
         QVERIFY(waitUntil([&] { return besideFinished; }));
@@ -809,7 +809,7 @@ private slots:
         }
         bool junkFinished = false, junkRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            junkRefused = !app->replaceWithLoadedFromHeldWork(junk);
+            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->ownChanges());
             junkFinished = true;
         }));
         QVERIFY(waitUntil([&] { return junkFinished; }));
@@ -821,19 +821,39 @@ private slots:
         // No file named: never an empty database in place of the data (pre-check round 16)
         bool noneFinished = false, noneRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            noneRefused = !app->replaceWithLoadedFromHeldWork(QString());
+            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->ownChanges());
             noneFinished = true;
         }));
         QVERIFY(waitUntil([&] { return noneFinished; }));
         QVERIFY(noneRefused);
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
+        // Changed here while it loaded: nothing replaced, the edit is not only in the safety copy
+        QVERIFY(makeLoaded(loaded));
+        const qint64 atStart = app->ownChanges();
+        {
+            Database other;   // a second connection to the open data, as an edit in the app
+            QVERIFY(other.open(live));
+            Store s(&other);
+            QVERIFY(!s.create(u"student"_s, { { u"forename"_s, u"Inzwischen"_s }, { u"surname"_s, u"Test"_s } }).isEmpty());
+        }
+        QVERIFY(app->ownChanges() != atStart);
+        bool changedFinished = false, refusedAfterChange = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            refusedAfterChange = !app->replaceWithLoadedFromHeldWork(loaded, atStart);
+            changedFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return changedFinished; }));
+        QVERIFY(refusedAfterChange);
+        QCOMPARE(studentsIn(live, u"Inzwischen"_s), 1);
+        QVERIFY(!QFileInfo::exists(loaded));
+
         // From its own hold: the loaded data are the data now, with a safety copy before
         QVERIFY(makeLoaded(loaded));
         bool finished = false, plainRefused = false, replaced = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
             plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
-            replaced = app->replaceWithLoadedFromHeldWork(loaded);
+            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges());
             finished = true;
         }));
         QVERIFY(waitUntil([&] { return finished; }));

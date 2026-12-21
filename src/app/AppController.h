@@ -233,8 +233,13 @@ public:
         data, all or nothing, with a checked safety copy first. Only from work that holds the
         data (inWorker, BackgroundWork.h): exactly its own hold, no other (review rounds 14
         and 15). On any failure the data from before stay open and \a loaded is removed.
+        \a ownChangesAtStart: ownChanges() when the loading began – if this device changed
+        something since (the app stays usable while it loads), nothing is replaced, so no edit
+        ends up only in the safety copy (pre-check round 16).
     */
-    bool replaceWithLoadedFromHeldWork(const QString &loaded);
+    bool replaceWithLoadedFromHeldWork(const QString &loaded, qint64 ownChangesAtStart);
+    //! The last change this device wrote (its own sequence number in the change log)
+    qint64 ownChanges() const;
 private:
     bool replaceWith(int ownHolds, const QString &replacement);
 public:

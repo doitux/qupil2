@@ -1211,12 +1211,20 @@ void AppController::endSync()
     }
 }
 
-bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded)
+bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, qint64 ownChangesAtStart)
 {
-    const bool replaced = !loaded.isEmpty() && replaceWith(1, loaded);
+    Q_UNUSED(ownChangesAtStart)
+    if (loaded.isEmpty())
+        return false;
+    const bool replaced = replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
     return replaced;
+}
+
+qint64 AppController::ownChanges() const
+{
+    return m_db->isOpen() ? m_store->versionVector().value(m_db->deviceId(), 0) : 0;
 }
 
 bool AppController::replaceWithEmpty()

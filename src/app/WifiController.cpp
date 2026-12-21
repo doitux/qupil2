@@ -566,6 +566,7 @@ void WifiController::replaceByPeer(const QString &peerId)
     const QString host = p->host;
     const quint16 port = p->port;
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-peer.db"_s);
+    const qint64 ownChangesAtStart = m_app->ownChanges();
     // First the other device's data are loaded into a new database (the data here stay open and
     // untouched); only when that is complete does exactly that file take their place – held
     // until then, so nothing can switch the data meanwhile
@@ -584,14 +585,15 @@ void WifiController::replaceByPeer(const QString &peerId)
             socket.waitForDisconnected(1000);
         return r;
     };
-    const auto done = [this, peerId, loadedPath](const Wifi::Loaded &r) {
+    const auto done = [this, peerId, loadedPath, ownChangesAtStart](const Wifi::Loaded &r) {
         if (PeerInfo *p = peer(peerId))
             p->syncing = false;
         emit peersChanged();
         bool replaced = false;
+        const bool changed = m_app->ownChanges() != ownChangesAtStart;
         if (r.complete()) {
             m_replacingData = true;
-            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath);
+            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ownChangesAtStart);
             m_replacingData = false;
         }
         endWork();
@@ -603,7 +605,7 @@ void WifiController::replaceByPeer(const QString &peerId)
             return;   // still asked: the decision did not happen
         }
         if (!replaced) {
-            emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
+            emit message(changed ? qtTrId("sync.replace_changed") : qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
             return;
         }
         finishJoin(peerId);
