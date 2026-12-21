@@ -817,6 +817,16 @@ private slots:
         QCOMPARE(app->phase(), AppController::Ready);
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
+        // No file named: never an empty database in place of the data (pre-check round 16)
+        bool noneFinished = false, noneRefused = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            noneRefused = !app->replaceWithLoadedFromHeldWork(QString());
+            noneFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return noneFinished; }));
+        QVERIFY(noneRefused);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+
         // From its own hold: the loaded data are the data now, with a safety copy before
         QVERIFY(makeLoaded(loaded));
         bool finished = false, plainRefused = false, replaced = false;

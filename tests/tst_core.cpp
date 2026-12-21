@@ -1411,8 +1411,10 @@ private slots:
         const QString loaded = file(u"work/from-folder.db"_s);
         auto load = [&](const QByteArray &k) { return FolderSync::loadInto(loaded, &cloud, k, u"Neu"_s, u"2.0.0 (test)"_s); };
 
-        // Set up, nothing in it yet: no data, nothing left behind
+        // Set up, nothing in it yet: no data, nothing left behind, nothing written
+        const QStringList setUpFiles = cloud.files.keys();
         FolderSync::Loaded r = load(key);
+        QCOMPARE(cloud.files.keys(), setUpFiles);
         QCOMPARE(r.status, FolderSync::Status::Ok);
         QCOMPARE(r.applied, 0);
         QVERIFY(!r.complete());
@@ -1431,19 +1433,33 @@ private slots:
         cloud.files.remove(u"Qupil/changes/"_s + emptyBatch);
         cloud.folders.remove(u"Qupil/changes/leer"_s);
 
+        // Only the default lists of a device that set up the folder first (pre-check round 16):
+        // no students, lessons or appointments – replacing a full device by it would empty it
+        {
+            MemoryFolder fresh;
+            Database d;
+            QVERIFY(d.open(file(u"fs-load-defaults.db"_s)));
+            d.clock().setWallClock(&TestCore::fakeWall);
+            Store sd(&d);
+            sd.create(u"instrument"_s, { { u"name"_s, u"Geige"_s }, { u"position"_s, 0 } });
+            FolderSync fd(&sd, &fresh);
+            const QByteArray k = fd.unlock(u"Bratsche 4/4"_s, &status);
+            QCOMPARE(fd.run(k, u"iPad"_s, nullptr), FolderSync::Status::Ok);
+            const FolderSync::Loaded onlyDefaults = FolderSync::loadInto(loaded, &fresh, k, u"Neu"_s, u"2.0.0 (test)"_s);
+            QCOMPARE(onlyDefaults.status, FolderSync::Status::Ok);
+            QVERIFY(onlyDefaults.applied > 0);
+            QVERIFY(!onlyDefaults.complete());
+            QVERIFY(!QFileInfo::exists(loaded));
+        }
+
         // The device's data in the folder: loaded completely, exactly what will replace
         QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
-        auto changeFiles = [&cloud] {
-            QStringList out;
-            for (auto it = cloud.files.cbegin(); it != cloud.files.cend(); ++it)
-                if (it.key().startsWith(u"Qupil/changes/"_s))
-                    out << it.key();
-            return out;
-        };
-        const QStringList changesBefore = changeFiles();
+        // Loading only reads: no changes and no device file of its own in the folder (also
+        // when nothing is swapped in afterwards – the sync after the swap writes them)
+        const QStringList filesBefore = cloud.files.keys();
         r = load(key);
         QVERIFY(r.complete());
-        QCOMPARE(changeFiles(), changesBefore);   // loading brings nothing of its own into the folder
+        QCOMPARE(cloud.files.keys(), filesBefore);
         QCOMPARE(studentsIn(loaded, u"Beispiel"_s), 1);
         QFile::remove(loaded);
 
