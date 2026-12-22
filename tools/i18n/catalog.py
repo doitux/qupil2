@@ -3137,8 +3137,8 @@ E("practice.prepare.take_info", en="What is ticked goes into the note of the les
   fr="Ce qui est coché va dans la note du cours, le reste demeure préparé pour le cours suivant (%1). Les devoirs choisis suivent d’eux-mêmes.",
   es="Lo marcado pasa a la nota de la clase; el resto queda preparado para la próxima clase (%1). Las tareas elegidas se pasan solas.",
   c="%1 = date of the next lesson")
-E("practice.prepare.closed", en="This lesson is already finished.", de="Diese Stunde ist schon abgeschlossen.",
-  fr="Ce cours est déjà terminé.", es="Esta clase ya está finalizada.")
+E("practice.prepare.closed", en="The lesson on that day is finished, the preparation is left over.", de="Die Stunde an dem Tag ist abgeschlossen, die Vorbereitung ist übrig.",
+  fr="Le cours de ce jour est terminé, la préparation est restée.", es="La clase de ese día está finalizada; la preparación ha quedado pendiente.")
 E("practice.prepare.discard.confirm", en="The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.",
   de="Die Vorbereitung für %1 wird gelöscht. Die ausgewählten Aufgaben bleiben, sie sind nur nicht mehr als „dran“ markiert.",
   fr="La préparation pour %1 sera supprimée. Les devoirs choisis restent, ils ne sont simplement plus marqués comme prévus.",
@@ -3151,3 +3151,7 @@ E("practice.second.text", en="Today’s lesson is finished. What would you like 
 E("practice.second.new", en="Add another lesson", de="Weitere Stunde anlegen", fr="Ajouter un autre cours", es="Añadir otra clase")
 E("practice.second.view", en="View this lesson", de="Diese Stunde ansehen", fr="Voir ce cours", es="Ver esta clase")
 E("practice.history.nth", en="%1 · lesson %2", de="%1 · %2. Stunde", fr="%1 · cours %2", es="%1 · clase %2", c="Several lessons on one day: %1 = date, %2 = 1, 2 …")
+E("sync.replace_loading", en="The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.",
+  de="Die Daten werden geladen. Bitte bearbeiten Sie bis dahin nichts: Beim Ersetzen schließen sich offene Fenster.",
+  fr="Les données sont en cours de chargement. Veuillez ne rien modifier d’ici là : les fenêtres ouvertes se fermeront lors du remplacement.",
+  es="Se están cargando los datos. No edite nada mientras tanto: las ventanas abiertas se cerrarán al reemplazarlos.")

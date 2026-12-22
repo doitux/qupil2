@@ -420,7 +420,7 @@ public:
     /*!
         The lesson of a card on a day as "+ Stunde" and "Vorbereiten" see it: { entry_id, state
         (0 prepared, 1 held, 2 cancelled; -1 none yet), closed (closed for the student), due (ids
-        of tasks planned for it), note_id, plan_id }. \a entryId "new": another lesson on a day
+        of tasks planned for it), note_id, plan_id, prepared (only prepared, not written down) }. \a entryId "new": another lesson on a day
         whose lesson is closed (OP-59), with the marks standing then.
     */
     Q_INVOKABLE QVariantMap practiceLesson(const QString &membershipId, const QString &date,

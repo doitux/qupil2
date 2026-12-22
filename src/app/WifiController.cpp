@@ -577,6 +577,7 @@ void WifiController::replaceByPeer(const QString &peerId)
     const quint16 port = p->port;
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-peer.db"_s);
     const AppController::ReplaceTicket ticket = m_app->beginReplace();
+    emit message(qtTrId("sync.replace_loading"));
     // First the other device's data are loaded into a new database (the data here stay open and
     // untouched); only when that is complete does exactly that file take their place – held
     // until then, so nothing can switch the data meanwhile

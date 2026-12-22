@@ -614,7 +614,7 @@ bool DataService::lessonEnded(const QVariantMap &membership, const QString &date
 QVariantMap DataService::practiceLesson(const QString &membershipId, const QString &date, const QString &entryId) const
 {
     QVariantMap out { { u"entry_id"_s, QString() }, { u"state"_s, -1 }, { u"closed"_s, false }, { u"due"_s, QStringList() },
-                      { u"note_id"_s, QString() }, { u"plan_id"_s, QString() } };
+                      { u"note_id"_s, QString() }, { u"plan_id"_s, QString() }, { u"prepared"_s, false } };
     const QString card = m_practice->cardOf(membershipId);
     const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
     if (card.isEmpty() || student.isEmpty())
@@ -632,6 +632,7 @@ QVariantMap DataService::practiceLesson(const QString &membershipId, const QStri
     out.insert(u"due"_s, m_practice->dueTasks(card, date, id));
     out.insert(u"note_id"_s, e.value(u"note_id"_s).toString());
     out.insert(u"plan_id"_s, e.value(u"plan_id"_s).toString());
+    out.insert(u"prepared"_s, onlyPrepared(e));
     out.insert(u"closed"_s, !rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? AND student_id = ? LIMIT 1"_s,
                                   { e.value(u"id"_s), student })
                                  .isEmpty());
@@ -788,7 +789,7 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
         entry = lessonOfDay(card, date);
     }
     if (ok && entry.isEmpty()) {
-        entry = m_practice->addLesson(card, date);
+        entry = m_practice->addLesson(card, date, prepare ? kPrepared : QString());
         ok = !entry.isEmpty();
     }
     if (ok && !noteId.isEmpty() && m_store->get(u"lesson_entry"_s, entry).value(u"note_id"_s).toString() != noteId)
@@ -854,17 +855,14 @@ bool DataService::savePracticePreparation(const QString &membershipId, const QSt
     // The lesson the window showed (I-15), else that day's
     ok = ok && (entryId.isEmpty() || isLessonOf(entryId, card, date));
     QString entry = !ok ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;
+    // Prepared, not written down: its card shows the chosen tasks (OP-58). Only a lesson made
+    // here – one saved in the lesson window is written down, also without a note
     if (ok && entry.isEmpty()) {
-        entry = m_practice->addLesson(card, date);
+        entry = m_practice->addLesson(card, date, kPrepared);
         ok = !entry.isEmpty();
     }
     // Without what the window loaded: the list as a whole
     ok = ok && m_practice->setDue(entry, kept, loadedDue.isValid() ? loadedDue.toStringList() : m_practice->dueTasks(card, date, entry));
-    // Prepared, not written down yet: its card shows the chosen tasks (OP-58)
-    const QVariantMap now = m_store->get(u"lesson_entry"_s, entry);
-    if (ok && now.value(u"note_id"_s).toString().isEmpty() && now.value(u"state"_s).toInt() == 0
-        && now.value(u"preparation"_s).toString() != kPrepared)
-        ok = m_store->update(u"lesson_entry"_s, entry, { { u"preparation"_s, kPrepared } });
     if (ok && m_store->get(u"lesson_entry"_s, entry).value(u"plan_id"_s).toString() != planId)
         ok = m_store->update(u"lesson_entry"_s, entry, { { u"plan_id"_s, planId } });
     return m_store->endBatch(ok) && ok;
@@ -876,7 +874,10 @@ QVariantList DataService::practicePreparations(const QString &membershipId) cons
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
     const QString student = membership.value(u"student_id"_s).toString();
     const QString card = m_practice->cardOf(membershipId);
-    if (card.isEmpty() || !m_practice->taskManagementActive(student, card) || lessonEnded(membership, today()))
+    // No card yet (it comes with the first task or lesson): "Aufgaben verwenden" is on there
+    // (D-36, as in practiceCardInfo), so its plans offer the same
+    if (!m_practice->available() || student.isEmpty() || lessonEnded(membership, today())
+        || (!card.isEmpty() && !m_practice->taskManagementActive(student, card)))
         return written;
     // The chosen tasks with what is still open, for the teacher only (private points too)
     const auto chosen = [&](const QString &date, const QString &entry) {
@@ -917,7 +918,7 @@ QVariantList DataService::practicePreparations(const QString &membershipId) cons
     // Chosen tasks and nothing written: a card of its own
     for (const QVariant &v : rows(u"SELECT * FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND state = 0 AND preparation = ? "
                                   u"ORDER BY date, id"_s,
-                                  { card, kPrepared })) {
+                                  { card.isEmpty() ? u"-"_s : card, kPrepared })) {
         const QVariantMap e = v.toMap();
         const QString date = e.value(u"date"_s).toString();
         const QVariantList tasks = days.contains(date) || !onlyPrepared(e) ? QVariantList() : chosen(date, e.value(u"id"_s).toString());
@@ -960,18 +961,12 @@ QString DataService::postponePreparation(const QString &membershipId, const QStr
     m_store->beginBatch();
     const QString target = planId.isEmpty() ? nextLessonDate(membershipId, date)
                                             : postponePlan(planId, groupCopies(u"plan"_s, planId).size() > 1);
-    bool ok = !card.isEmpty() && !target.isEmpty();
-    // A lesson only prepared goes along; one written down or closed stays where it was
+    bool ok = !target.isEmpty();
+    // A lesson only prepared goes along; one written down or closed stays where it was. A lesson
+    // on the new day has the marks already (they stand until taken back)
     const QString entry = ok ? preparedLesson(card, date) : QString();
-    if (!entry.isEmpty()) {
-        const QString there = lessonOfDay(card, target);
-        if (there.isEmpty()) {
-            ok = m_practice->moveLesson(entry, target);
-        } else {
-            const QStringList marks = m_practice->dueTasks(card, date, entry);
-            ok = m_practice->setDue(there, marks, {}) && m_practice->cancelLesson(entry);
-        }
-    }
+    if (!entry.isEmpty())
+        ok = lessonOfDay(card, target).isEmpty() ? m_practice->moveLesson(entry, target) : m_practice->cancelLesson(entry);
     return m_store->endBatch(ok) && ok ? target : QString();
 }
 
@@ -982,16 +977,33 @@ bool DataService::discardPreparation(const QString &membershipId, const QString 
     if (lessonEnded(membership, today()) || !planOf(planId, membership.value(u"student_id"_s).toString()))
         return false;
     m_store->beginBatch();
-    bool ok = !card.isEmpty() && (planId.isEmpty() || deletePlan(planId, groupCopies(u"plan"_s, planId).size() > 1));
+    bool ok = (planId.isEmpty() || deletePlan(planId, groupCopies(u"plan"_s, planId).size() > 1));
     const QString entry = ok ? preparedLesson(card, date) : QString();
-    if (!entry.isEmpty())   // with the marks chosen there: they would stand in the next lesson
-        ok = m_practice->setDue(entry, {}, m_practice->dueTasks(card, date, entry)) && m_practice->cancelLesson(entry);
+    if (!entry.isEmpty()) {   // with the marks the card shows: they would stand in the next lesson
+        QStringList shown;
+        for (const QString &id : m_practice->dueTasks(card, date, entry))
+            if (m_practice->task(id).value(u"state"_s).toInt() == Practice::Active)
+                shown << id;
+        ok = m_practice->setDue(entry, {}, shown) && m_practice->cancelLesson(entry);
+    }
     return m_store->endBatch(ok) && ok;
 }
 
 QString DataService::joinedNote(const QString &text, const QString &more) const
 {
-    return NoteFormat::joined(text, more);
+    // The note stays as it was written. Only plain lines before a block get empty lines between
+    // them: the first would become a heading and fold the others away
+    const QString own = NoteFormat::normalized(text);
+    const QList<NoteFormat::Block> added = NoteFormat::blocks(more);
+    const bool addsBlocks = NoteFormat::hasBlocks(added);
+    const bool hasGaps = own.contains(u"\n\n"_s);
+    if (own.trimmed().isEmpty() || (addsBlocks && !hasGaps && !NoteFormat::hasBlocks(NoteFormat::blocks(own))))
+        return NoteFormat::joined(own, more);
+    const QString gap = hasGaps || addsBlocks ? u"\n\n"_s : u"\n"_s;
+    QStringList parts { own };
+    for (const NoteFormat::Block &b : added)
+        parts << b.text();
+    return parts.join(gap);
 }
 
 bool DataService::planIntoNote(const QString &planId, const QString &noteId, const QString &content, const QString &rest,

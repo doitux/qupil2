@@ -2744,8 +2744,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "        && m_store->versionVector() == ticket.data;\n",
-    "replace": ";\n"
+    "find": "        && m_store->versionVector() == ticket.data && ",
+    "replace": "        && "
    }
   ],
   "unit": {
@@ -2759,8 +2759,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "        && m_store->versionVector() == ticket.data;\n",
-    "replace": "        && m_store->versionVector().value(m_db->deviceId()) == ticket.data.value(m_db->deviceId());\n"
+    "find": "        && m_store->versionVector() == ticket.data && ",
+    "replace": "        && m_store->versionVector().value(m_db->deviceId()) == ticket.data.value(m_db->deviceId()) && "
    }
   ],
   "unit": {
@@ -3116,7 +3116,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "dueMarkSurvivesLessonClosing",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
   }
  },
  {
@@ -3131,7 +3131,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "dueMarkSurvivesLessonClosing",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, u\"2026-12-29\"_s))"
   }
  },
  {
@@ -3146,7 +3146,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "dueMarkSurvivesLessonClosing",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, u\"2027-01-05\"_s))"
   }
  },
  {
@@ -3161,7 +3161,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "dueMarkHidesWithTheTick",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
   }
  },
  {
@@ -3176,7 +3176,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "dueMarkHidesWithTheTick",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
   }
  },
  {
@@ -3191,7 +3191,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "aMarkOfAnotherDeviceStays",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
   }
  },
  {
@@ -3206,7 +3206,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "aMarkOfAnotherDeviceStays",
-   "expect": "returned FALSE"
+   "expect": "marks({ b, foreign }"
   }
  },
  {
@@ -3221,7 +3221,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "aSecondLessonOnTheSameDay",
-   "expect": "returned FALSE"
+   "expect": "second != first"
   }
  },
  {
@@ -3311,7 +3311,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "preparationsShowTheChosenTasks",
-   "expect": "returned FALSE"
+   "expect": "cards(QTime(16, 0)).isEmpty()"
   }
  },
  {
@@ -3326,7 +3326,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "preparationBecomesALesson",
-   "expect": "returned FALSE"
+   "expect": "!take("
   }
  },
  {
@@ -3341,7 +3341,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "preparationBecomesALesson",
-   "expect": "returned FALSE"
+   "expect": "again, foreign"
   }
  },
  {
@@ -3349,8 +3349,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "            ok = m_practice->moveLesson(entry, target);\n",
-    "replace": "            ok = true;\n"
+    "find": "ok = lessonOfDay(card, target).isEmpty() ? m_practice->moveLesson(entry, target) : m_practice->cancelLesson(entry);",
+    "replace": "ok = true;"
    }
   ],
   "unit": {
@@ -3364,14 +3364,14 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "ok = m_practice->setDue(entry, {}, m_practice->dueTasks(card, date, entry)) && m_practice->cancelLesson(entry);",
+    "find": "ok = m_practice->setDue(entry, {}, shown) && m_practice->cancelLesson(entry);",
     "replace": "ok = m_practice->cancelLesson(entry);"
    }
   ],
   "unit": {
    "binary": "tst_practice_history",
    "test": "preparationMovesWithItsTasks",
-   "expect": "different sizes"
+   "expect": "(dueOn(m, after))"
   }
  },
  {
@@ -3386,7 +3386,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "preparationOfAnotherOrAnEndedLesson",
-   "expect": "returned FALSE"
+   "expect": "postponePreparation(m, day, foreign)"
   }
  },
  {
@@ -3401,7 +3401,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "preparationOfAnotherOrAnEndedLesson",
-   "expect": "returned FALSE"
+   "expect": "postponePreparation(m, day, QString())"
   }
  },
  {
@@ -3492,6 +3492,186 @@
    "case": "practice-preparation",
    "size": "390x844",
    "step": "see \"^UI-Menuett, noch 2 \""
+  }
+ },
+ {
+  "name": "N5 no way on for a plan without a card",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "|| (!card.isEmpty() && !m_practice->taskManagementActive(student, card)))",
+    "replace": "|| !m_practice->taskManagementActive(student, card))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aPlanWithoutACard",
+   "expect": "card.contains(u\"next\"_s)"
+  }
+ },
+ {
+  "name": "N5 discarding needs a card",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    bool ok = (planId.isEmpty() || deletePlan",
+    "replace": "    bool ok = !card.isEmpty() && (planId.isEmpty() || deletePlan"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aPlanWithoutACard",
+   "expect": "discardPreparation(m, next, plan)"
+  }
+ },
+ {
+  "name": "N5 a moved lesson keeps its old marks",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (date > entry.value(u\"date\"_s).toString() && !entry.value(u\"dran\"_s).toString().isEmpty())",
+    "replace": "    if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingAnOldPreparationKeepsLaterMarks",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N5 a lesson written down becomes a preparation again",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // Without what the window loaded: the list as a whole\n",
+    "replace": "    ok = ok && m_store->update(u\"lesson_entry\"_s, entry, { { u\"preparation\"_s, kPrepared } });\n    // Without what the window loaded: the list as a whole\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aWrittenLessonIsNoPreparation",
+   "expect": "(u\"unclosed\"_s)"
+  }
+ },
+ {
+  "name": "N5 discarding takes marks the card does not show",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "            if (m_practice->task(id).value(u\"state\"_s).toInt() == Practice::Active)\n                shown << id;",
+    "replace": "            shown << id;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "discardingKeepsWhatTheCardDoesNotShow",
+   "expect": "(dueOn(m, u\"2099-01-13\"_s))"
+  }
+ },
+ {
+  "name": "N5 the note loses its empty lines",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "(addsBlocks && !hasGaps && !NoteFormat::hasBlocks(NoteFormat::blocks(own))))",
+    "replace": "true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "joinedNoteKeepsTheNote",
+   "expect": "joinedNote(u\"A\\n\\nB\"_s, u\"Neu\"_s)"
+  }
+ },
+ {
+  "name": "N5 a replacement beside a sync fails in silence",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": " && !(m_finishingHeldWork && (m_busy || m_syncRunning != 1));",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "replaceBesideOtherWorkSaysSo",
+   "expect": "Replaced::Changed"
+  }
+ },
+ {
+  "name": "N5 a failed folder check covers the pause",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            if (r.http == 401 || m_error.isEmpty())\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedCheckKeepsTheReasonOfThePause",
+   "expect": "(device.sync->error())"
+  }
+ },
+ {
+  "name": "N5 a dropped folder check is not repeated",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (m_key.isEmpty())\n            checkFolder();   // for the data open now",
+    "replace": "        if (false)\n            checkFolder();   // for the data open now"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "folderCheckedAgainAfterAShortTestMode",
+   "expect": "folderExists()"
+  }
+ },
+ {
+  "name": "N5 replacing begins without a word",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        emit message(qtTrId(\"sync.replace_loading\"));",
+    "replace": "        ;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudReplaces",
+   "expect": "(messages.count())"
+  }
+ },
+ {
+  "name": "N5 the device id is not known at the start",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "            noteDeviceId();   // known from the start",
+    "replace": "            // known from the start"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudReplaces",
+   "expect": "!listed(oldId)"
+  }
+ },
+ {
+  "name": "N5 UI the preparation stands below the history",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "            // What is planned for the next lessons (not notes yet), right below the tasks and above\n            // everything that has been (user's decision 22.12.2026: tasks, plan, history, notes)\n            Repeater {\n                model: detail.preparations\n                delegate: PlanCard {\n                    objectName: \"planCard\"\n                    required property var modelData\n                    Layout.fillWidth: true\n                    plan: modelData\n                }\n            }\n            // The history of the card (test mode only, phase 3)\n            PracticeHistoryCard {\n                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed\n                Layout.fillWidth: true\n                entries: detail.practiceHistory || []\n                coupled: !!(detail.practiceInfo || {}).coupled\n                firstName: detail.student.forename || \"\"\n                onCorrectRequested: practiceCorrectionSheet.start()\n            }\n",
+    "replace": "            // The history of the card (test mode only, phase 3)\n            PracticeHistoryCard {\n                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed\n                Layout.fillWidth: true\n                entries: detail.practiceHistory || []\n                coupled: !!(detail.practiceInfo || {}).coupled\n                firstName: detail.student.forename || \"\"\n                onCorrectRequested: practiceCorrectionSheet.start()\n            }\n            // What is planned for the next lessons (not notes yet), right below the tasks and above\n            // everything that has been (user's decision 22.12.2026: tasks, plan, history, notes)\n            Repeater {\n                model: detail.preparations\n                delegate: PlanCard {\n                    objectName: \"planCard\"\n                    required property var modelData\n                    Layout.fillWidth: true\n                    plan: modelData\n                }\n            }\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "the preparation stands between the tasks and the history"
   }
  }
 ]

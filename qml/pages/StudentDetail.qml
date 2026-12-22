@@ -1339,6 +1339,17 @@ Item {
                         Nav.editLessonOn(detail.currentMembership, day, "")
                 }
             }
+            // What is planned for the next lessons (not notes yet), right below the tasks and above
+            // everything that has been (user's decision 22.12.2026: tasks, plan, history, notes)
+            Repeater {
+                model: detail.preparations
+                delegate: PlanCard {
+                    objectName: "planCard"
+                    required property var modelData
+                    Layout.fillWidth: true
+                    plan: modelData
+                }
+            }
             // The history of the card (test mode only, phase 3)
             PracticeHistoryCard {
                 visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed
@@ -1347,15 +1358,6 @@ Item {
                 coupled: !!(detail.practiceInfo || {}).coupled
                 firstName: detail.student.forename || ""
                 onCorrectRequested: practiceCorrectionSheet.start()
-            }
-            // Plans first: what is planned for the next lessons (not notes yet)
-            Repeater {
-                model: detail.preparations
-                delegate: PlanCard {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    plan: modelData
-                }
             }
             // Practice book: one card per lesson with its tasks
             Repeater {

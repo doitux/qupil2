@@ -476,14 +476,20 @@ void SyncController::checkFolder()
         if (generation != m_accountGeneration)
             return;   // about the account before
         if (!r.exists) {
-            setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
+            // Never over a reason that stands there (the sync pauses because of other data)
+            if (r.http == 401 || m_error.isEmpty())
+                setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
             return;
         }
         m_folderExists = *r.exists;
         m_folderOrigins = r.origins;
         saveSettings();
         emit folderExistsChanged();
-    }, stop);
+    }, [this, stop] {
+        stop();
+        if (m_key.isEmpty())
+            checkFolder();   // for the data open now (not in the test mode)
+    });
     if (!started) {
         stop();
         setError(qtTrId("work.no_thread"));
@@ -507,6 +513,8 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const quint64 generation = m_accountGeneration;
     setBusy(true);
     setError(QString());
+    if (replace)
+        emit message(qtTrId("sync.replace_loading"));   // open windows close with the swap (OP-75)
     // Held until it is done (review round 14): unlocking may create the folder, starting over
     // replaces it on the server – dropping the answer after a switch would leave the server
     // changed and the next default ("replace by the folder's") could empty this device's data.

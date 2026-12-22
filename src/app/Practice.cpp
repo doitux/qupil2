@@ -619,8 +619,14 @@ QString Practice::addLesson(const QString &cardId, const QString &date, const QS
 
 bool Practice::moveLesson(const QString &entryId, const QString &date)
 {
-    // A different date, the same lesson (I-01); its closings are not touched
-    return !date.isEmpty() && updateLive(u"lesson_entry"_s, entryId, { { u"date"_s, date } });
+    // A different date, the same lesson (I-01); its closings are not touched. On a later day it
+    // has the marks that stand there: its old list would pass over a lesson in between, where a
+    // mark was set or taken back
+    const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
+    QVariantMap fields { { u"date"_s, date } };
+    if (date > entry.value(u"date"_s).toString() && !entry.value(u"dran"_s).toString().isEmpty())
+        fields.insert(u"dran"_s, toJson(standingMarks(lessonRows(entry.value(u"card_id"_s).toString()), date, {})));
+    return !date.isEmpty() && updateLive(u"lesson_entry"_s, entryId, fields);
 }
 
 bool Practice::cancelLesson(const QString &entryId)

@@ -5625,8 +5625,8 @@ Auteur : %2</translation>
         <translation>Ce qui est coché va dans la note du cours, le reste demeure préparé pour le cours suivant (%1). Les devoirs choisis suivent d’eux-mêmes.</translation>
     </message>
     <message id="practice.prepare.closed">
-        <source>This lesson is already finished.</source>
-        <translation>Ce cours est déjà terminé.</translation>
+        <source>The lesson on that day is finished, the preparation is left over.</source>
+        <translation>Le cours de ce jour est terminé, la préparation est restée.</translation>
     </message>
     <message id="practice.prepare.discard.confirm">
         <source>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</source>
@@ -5653,6 +5653,10 @@ Auteur : %2</translation>
         <source>%1 · lesson %2</source>
         <extracomment>Several lessons on one day: %1 = date, %2 = 1, 2 …</extracomment>
         <translation>%1 · cours %2</translation>
+    </message>
+    <message id="sync.replace_loading">
+        <source>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</source>
+        <translation>Les données sont en cours de chargement. Veuillez ne rien modifier d’ici là : les fenêtres ouvertes se fermeront lors du remplacement.</translation>
     </message>
 </context>
 </TS>

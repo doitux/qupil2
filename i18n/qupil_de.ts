@@ -5626,8 +5626,8 @@ Autor: %2</translation>
         <translation>Was angehakt ist, kommt in die Notiz der Stunde, der Rest bleibt für die nächste Stunde vorbereitet (%1). Die ausgewählten Aufgaben kommen von selbst mit.</translation>
     </message>
     <message id="practice.prepare.closed">
-        <source>This lesson is already finished.</source>
-        <translation>Diese Stunde ist schon abgeschlossen.</translation>
+        <source>The lesson on that day is finished, the preparation is left over.</source>
+        <translation>Die Stunde an dem Tag ist abgeschlossen, die Vorbereitung ist übrig.</translation>
     </message>
     <message id="practice.prepare.discard.confirm">
         <source>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</source>
@@ -5654,6 +5654,10 @@ Autor: %2</translation>
         <source>%1 · lesson %2</source>
         <extracomment>Several lessons on one day: %1 = date, %2 = 1, 2 …</extracomment>
         <translation>%1 · %2. Stunde</translation>
+    </message>
+    <message id="sync.replace_loading">
+        <source>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</source>
+        <translation>Die Daten werden geladen. Bitte bearbeiten Sie bis dahin nichts: Beim Ersetzen schließen sich offene Fenster.</translation>
     </message>
 </context>
 </TS>

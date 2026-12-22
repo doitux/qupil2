@@ -102,6 +102,7 @@ AppController::AppController(const QString &dataDir, QObject *parent)
         QString error;
         if (openDatabase(&error)) {
             m_phase = Ready;
+            noteDeviceId();   // known from the start: replaced later, the old one leaves the folder's list
             QTimer::singleShot(5000, this, &AppController::autoBackupIfDue);
         } else {
             m_startupError = error;
@@ -1231,8 +1232,10 @@ AppController::Replaced AppController::replaceWithLoaded(const QString &loaded, 
     // Still the decision and the data it was taken for: otherwise a later choice would be passed
     // over, or a change made meanwhile (here or synced from another device) would end up only
     // in the safety copy
+    // … and nothing else at work beside the caller's own hold (a sync with another device began
+    // meanwhile): told like a change, there is no other message for it
     const bool stillHolds = ticket.generation == m_replaceGeneration && m_db->isOpen()
-        && m_store->versionVector() == ticket.data;
+        && m_store->versionVector() == ticket.data && !(m_finishingHeldWork && (m_busy || m_syncRunning != 1));
     const bool replaced = stillHolds && m_finishingHeldWork && replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it

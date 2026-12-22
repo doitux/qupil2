@@ -5625,8 +5625,8 @@ Author: %2</translation>
         <translation>What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.</translation>
     </message>
     <message id="practice.prepare.closed">
-        <source>This lesson is already finished.</source>
-        <translation>This lesson is already finished.</translation>
+        <source>The lesson on that day is finished, the preparation is left over.</source>
+        <translation>The lesson on that day is finished, the preparation is left over.</translation>
     </message>
     <message id="practice.prepare.discard.confirm">
         <source>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</source>
@@ -5653,6 +5653,10 @@ Author: %2</translation>
         <source>%1 · lesson %2</source>
         <extracomment>Several lessons on one day: %1 = date, %2 = 1, 2 …</extracomment>
         <translation>%1 · lesson %2</translation>
+    </message>
+    <message id="sync.replace_loading">
+        <source>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</source>
+        <translation>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</translation>
     </message>
 </context>
 </TS>

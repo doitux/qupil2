@@ -39,6 +39,8 @@ Sheet {
     property string loadedPlan
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
+    //! "Vorbereiten" of a lesson that is prepared already: "Verwerfen" also without a text
+    property bool preparedLesson: false
     //! The lesson the window was opened for (two on one day stay two, I-15)
     property string lessonEntry
     property string date
@@ -171,6 +173,7 @@ Sheet {
         }
         dayAsked = ""
         withTasks = false
+        preparedLesson = false
         lessonEntry = ""
         if (!notLesson)
             setupTasks(false)
@@ -195,6 +198,7 @@ Sheet {
             return
         const lesson = Data.practiceLesson(membershipId, date, entryAsked)
         lessonClosed = !asPrepare && !!lesson.closed
+        preparedLesson = asPrepare && !!lesson.prepared
         // "new": another lesson on a day whose lesson is closed (OP-59)
         lessonEntry = lesson.entry_id || (entryAsked === "new" ? "new" : "")
         // "+ Stunde" again the same day: the lesson's note, not a second one
@@ -750,13 +754,16 @@ Sheet {
 
     ActionButton {
         focusPolicy: Qt.TabFocus
-        visible: editor.plan ? editor.planId !== "" : editor.noteId !== ""
+        visible: editor.plan ? editor.planId !== "" || editor.preparedLesson : editor.noteId !== ""
         Layout.alignment: Qt.AlignLeft
         kind: "quiet"
         iconName: "trash"
         text: editor.plan ? qsTrId("plan.discard") : qsTrId("note.delete")
         onClicked: {
-            if (editor.plan)
+            // With tasks as on its card: the prepared lesson and its marks go too (OP-58)
+            if (editor.plan && editor.withTasks)
+                Data.discardPreparation(editor.membershipId, editor.date, editor.planId)
+            else if (editor.plan)
                 Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
             else
                 Data.deleteNote(editor.noteId, editor.forAll && editor.groupSize > 1)
