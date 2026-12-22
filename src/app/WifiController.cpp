@@ -461,7 +461,7 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
     const auto dropped = [this] {
         m_connecting = false;
         emit busyChanged();
-        emit message(qtTrId("sync.dropped"));
+        emit message(qtTrId("wifi.error.pair_dropped"));
     };
     const bool started = inWorkerForData<Result>(m_app, this, [host, port, code, me, hasData, history] {
         Result r;

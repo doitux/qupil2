@@ -4189,9 +4189,9 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>That did not work just now. Please try again.</source>
         <translation>Ahora mismo no ha funcionado. Vuelva a intentarlo.</translation>
     </message>
-    <message id="sync.dropped">
-        <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
-        <translation>Mientras tanto se abrieron otros datos: no se ha cambiado nada. Vuelva a intentarlo.</translation>
+    <message id="wifi.error.pair_dropped">
+        <source>Other data was opened while the devices were pairing, so the pairing does not count for this device. Please pair them once more.</source>
+        <translation>Mientras se vinculaban los dispositivos se abrieron otros datos, así que la vinculación no vale para este dispositivo. Vuelva a vincularlos.</translation>
     </message>
     <message id="sync.replace_empty">
         <source>The Nextcloud folder holds no data yet – nothing was replaced, your data stay as they are. To put them into the folder, choose “Merge with the data from Nextcloud”.</source>

@@ -810,8 +810,10 @@ private slots:
         QSignalSpy messages(device.wifi.get(), &WifiController::message);
         device.wifi->pairWithAddress(u"127.0.0.1:%1"_s.arg(ipad.port), u"482913"_s);
         QVERIFY(waitUntil([&] { return ipad.connected(); }));
-        device.app->setTestMode(true);
-        QVERIFY(device.app->testMode());
+        // The first time the sample data are made first, the real data stay open until then
+        QSignalSpy closing(device.app.get(), &AppController::dataClosing);
+        QVERIFY(device.app->setTestMode(true));
+        QVERIFY(waitUntil([&] { return closing.count() > 0 && !device.app->busy(); }, 40000));
         ipad.letGo();
         QVERIFY(waitUntil([&] { return messages.count() > 0; }));
         QCOMPARE(messages.count(), 1);

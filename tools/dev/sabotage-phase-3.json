@@ -3088,5 +3088,20 @@
    "test": "closingDataWithoutPopUpsCountsToo",
    "expect": "(data.reminders().size())"
   }
+ },
+ {
+  "name": "N3 a dropped pairing is told in general words",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "qtTrId(\"wifi.error.pair_dropped\")",
+    "replace": "qtTrId(\"work.no_thread\")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "pairingWhileOtherDataOpens",
+   "expect": "\"wifi.error.pair_dropped\""
+  }
  }
 ]
