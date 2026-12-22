@@ -114,6 +114,17 @@ public:
     bool cancelLesson(const QString &entryId);
     QVariantMap lesson(const QString &entryId) const;
     /*!
+        "dran" (D-09), read here and nowhere else: the tasks marked for the lesson \a entryId, or
+        (empty) for a new one on \a date. A mark stands until the teacher takes it back, also over
+        a closing: a lesson without a list of its own has the one of the lesson before it. Finished
+        and deleted tasks are not in it; a mark comes back when "geschafft" is taken back
+        (question 3 A, 22.12.2026).
+    */
+    QStringList dueTasks(const QString &cardId, const QString &date, const QString &entryId = {}) const;
+    //! Writes the marks of a lesson: only what differs from \a base (what the window loaded), in
+    //! this lesson and in every later one that has a list of its own already
+    bool setDue(const QString &entryId, const QStringList &due, const QStringList &base);
+    /*!
         Closes a held lesson (I-24): deliberate state changes are already applied; per
         student of the card, with active task management the active, student-visible tasks
         get a new round and draft points are published; with resting task management only
@@ -208,6 +219,10 @@ private:
         QStringList alsoSettles;    // other ends with the same content the next closing settles
     };
     Chain chain(const QString &studentId, const QString &cardId) const;
+    //! The card's lessons in their order: by date, on one day the closed ones first
+    QVariantList lessonRows(const QString &cardId) const;
+    //! The list that counts for a lesson as it is stored, finished tasks included
+    static QStringList standingMarks(const QVariantList &lessons, const QString &date, const QString &entryId);
     bool cardHasContent(const QString &cardId) const;
     bool mergeCards(const QString &into, const QString &from);
     QVariantList closingRows(const QString &studentId, const QString &cardId) const;

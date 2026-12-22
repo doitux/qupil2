@@ -531,6 +531,18 @@ private:
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first
     QString lessonOfDay(const QString &card, const QString &date) const;
+    //! That day's lesson when it is only prepared (not written down, not closed), else empty
+    QString preparedLesson(const QString &card, const QString &date) const;
+    static bool onlyPrepared(const QVariantMap &entry);
+    //! \a planId is a plan of \a student (or empty)
+    bool planOf(const QString &planId, const QString &student) const;
+    //! The lesson of \a date has begun (without a fixed time: the day is over)
+    bool lessonBegun(const QString &membershipId, const QString &date) const;
+    //! "heute, 14:00" or the date with the lesson's time
+    QString lessonWhen(const QString &membershipId, const QString &date) const;
+    //! The marks of a window without tasks deleted meanwhile; \a ok false with one of another card
+    QStringList dueOf(const QStringList &due, const QString &card, const QString &student, const QSet<QString> &ours,
+                      bool *ok) const;
     //! \a entryId is a lesson (not cancelled) of \a card on \a date
     bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
     //! The student no longer has the lesson on \a date (end_date: the first day without)

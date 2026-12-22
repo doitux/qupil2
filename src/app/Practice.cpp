@@ -644,6 +644,83 @@ QVariantMap Practice::lesson(const QString &entryId) const
              { u"dran"_s, fromJson(row.value(u"dran"_s).toString()).toStringList() } };
 }
 
+QVariantList Practice::lessonRows(const QString &cardId) const
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return {};
+    // Cancelled ones too: a mark does not go because a lesson did not take place
+    QVariantList binds;
+    const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
+    return m_data->rows(u"SELECT * FROM (SELECT id, card_id, date, state, dran, (SELECT MIN(closed_at) FROM lesson_close "
+                        u"WHERE deleted = 0 AND entry_id = lesson_entry.id) AS closed FROM lesson_entry "
+                        u"WHERE deleted = 0 AND "_s + where
+                            + u") ORDER BY date, (closed IS NULL AND state <> 2), closed, id"_s,
+                        binds);
+}
+
+QStringList Practice::standingMarks(const QVariantList &lessons, const QString &date, const QString &entryId)
+{
+    // Its own list, or the one of the nearest lesson before it that has one ("[]" is a list:
+    // everything was taken back; empty: none was ever written there)
+    bool reached = false;
+    for (auto it = lessons.crbegin(); it != lessons.crend(); ++it) {
+        const QVariantMap l = it->toMap();
+        reached = reached || (entryId.isEmpty() ? l.value(u"date"_s).toString() <= date : l.value(u"id"_s).toString() == entryId);
+        const QString own = l.value(u"dran"_s).toString();
+        if (reached && !own.isEmpty())
+            return fromJson(own).toStringList();
+    }
+    return {};
+}
+
+QStringList Practice::dueTasks(const QString &cardId, const QString &date, const QString &entryId) const
+{
+    QStringList out;
+    for (const QString &id : standingMarks(lessonRows(cardId), date, entryId)) {
+        const QVariantMap t = task(id);
+        if (!t.isEmpty() && t.value(u"state"_s).toInt() != Finished)
+            out << id;
+    }
+    return out;
+}
+
+bool Practice::setDue(const QString &entryId, const QStringList &due, const QStringList &base)
+{
+    const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
+    if (!isLive(entry))
+        return false;
+    const auto changed = [&](QStringList list) {
+        list.removeIf([&](const QString &id) { return base.contains(id) && !due.contains(id); });
+        for (const QString &id : due)
+            if (!base.contains(id) && !list.contains(id))
+                list << id;
+        return list;
+    };
+    const QVariantList lessons = lessonRows(entry.value(u"card_id"_s).toString());
+    QStringList own = changed(standingMarks(lessons, entry.value(u"date"_s).toString(), entryId));
+    // What can come back no more goes, or the list would grow for years
+    own.removeIf([&](const QString &id) {
+        const QVariantMap t = task(id);
+        return t.isEmpty() || (t.value(u"state"_s).toInt() == Finished && !canReopen(id));
+    });
+    m_data->m_store->beginBatch();
+    bool ok = updateLive(u"lesson_entry"_s, entryId, { { u"dran"_s, toJson(own) } });
+    bool later = false;
+    for (const QVariant &v : lessons) {
+        const QVariantMap l = v.toMap();
+        const QString text = l.value(u"dran"_s).toString();
+        if (later && !text.isEmpty()) {
+            const QStringList before = fromJson(text).toStringList();
+            const QStringList after = changed(before);
+            if (after != before)
+                ok = ok && updateLive(u"lesson_entry"_s, l.value(u"id"_s).toString(), { { u"dran"_s, toJson(after) } });
+        }
+        later = later || l.value(u"id"_s).toString() == entryId;
+    }
+    return m_data->m_store->endBatch(ok) && ok;
+}
+
 QVariantList Practice::closingRows(const QString &studentId, const QString &cardId) const
 {
     QVariantList binds { studentId };

@@ -896,6 +896,31 @@ private slots:
         QCOMPARE(m_data->practiceHistory(m).size(), 1);
     }
 
+    void preparationOfAnotherOrAnEndedLesson()
+    {
+        // Moving and discarding take only the student's own plan and nothing through an ended
+        // lesson, nor to a day the student no longer comes
+        Clock::pretend(QDate(2026, 12, 15), QTime(9, 0));
+        QString lena, mia;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString other = screenLesson(u"Mia"_s, &mia);
+        const QString t = m_practice->addTask(m_practice->cardOf(m), lena, u"Menuett"_s);
+        const QString day = u"2026-12-15"_s;
+        const QString foreign = m_data->savePlan(other, QString(), day, u"Mia"_s, false, QString());
+        QVERIFY(m_data->savePracticePreparation(m, day, { t }, QString()));
+        QVERIFY(m_data->postponePreparation(m, day, foreign).isEmpty());
+        QVERIFY(!m_data->discardPreparation(m, day, foreign));
+        QCOMPARE(m_data->plans(other).first().toMap().value(u"date"_s).toString(), day);
+        QCOMPARE(m_data->practicePreparations(m).size(), 1);
+        QVERIFY(m_store->update(u"membership"_s, m, { { u"end_date"_s, u"2026-12-20"_s } }));
+        QVERIFY(m_data->postponePreparation(m, day, QString()).isEmpty());   // the 22nd: no longer
+        QCOMPARE(dueOn(m, day), QStringList { t });
+        Clock::pretend(QDate(2026, 12, 21), QTime(9, 0));
+        QVERIFY(!m_data->discardPreparation(m, day, QString()));
+        QCOMPARE(dueOn(m, day), QStringList { t });
+        Clock::pretend(QDate());
+    }
+
     void correctionAndChoiceFromTheScreen()
     {
         QString mia;
