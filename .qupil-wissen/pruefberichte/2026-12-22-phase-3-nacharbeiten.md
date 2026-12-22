@@ -1,0 +1,151 @@
+# Prüfbericht Phase 3, Nacharbeiten: Ränder nach Runde 17, Vorbereitung wird zur Stunde, zweite Stunde, „dran“
+
+Datum: 22.12.2026. Branch `feature/phase-3-nacharbeiten`, PR #30, Basis `main` mit PR #29 (`a1f030c1`). Vorgänger:
+`.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. Alles zu Aufgaben, „dran“, Vorbereitungen und „Nur für mich“ gilt weiter nur im
+Testmodus (Schema 8 für echte Daten). Auf echten Daten laufen die Teile zum Ersetzen (Nextcloud, WLAN), die Meldungen
+dazu, die Erinnerungs-Pop-ups und die Gerätekennung.
+
+## 1. Was sich ändert
+
+**Entscheidungen des Nutzers vom 22.12.2026** (Bilder vorab, drei Fragen, je Variante A; `.qupil-wissen/projekt-entscheidungen.md`):
+- Die Karte einer Vorbereitung zeigt die ausgewählten Aufgaben mit aufklappbaren Punkten, auch ohne geschriebenen Text.
+  „dran“ und „für die Vorbereitung ausgewählt“ sind dasselbe.
+- „Stunde daraus machen“ (Einzelunterricht, ab dem Tag der Stunde): Bei geschriebenem Text fragt „Was war dran?“, was in die
+  Notiz kommt; die Aufgaben kommen von selbst mit. Hat die Stunde schon eine Notiz, kommt der Text unten daran. Der Rest
+  bleibt für die nächste Stunde vorbereitet.
+- Ist diese Stunde schon abgeschlossen, bietet die Karte „Auf nächste Stunde schieben“; „Verwerfen“ steht unter „⋯“.
+- „+ Stunde“ an einem Tag mit abgeschlossener Stunde fragt: weitere Stunde oder diese ansehen. Jede hat eigene Notiz und
+  eigenen Abschluss; der Verlauf nummeriert sie.
+- „dran“ steht, bis es zurückgenommen wird, auch über den Abschluss. Mit „geschafft“ verschwindet es und ist wieder da,
+  wenn „geschafft“ zurückgenommen wird.
+- Der Hinweis „nicht abgeschlossen“ kommt bei einer reinen Vorbereitung erst ab Beginn der Stunde.
+- Reihenfolge auf der Schülerseite: Aufgaben, Vorbereitungen, Unterrichtsverlauf, Notizen.
+
+**Ränder aus den Prüfrunden 7 und 14 bis 17:** OP-56, OP-64 bis OP-70, OP-72, OP-74 bis OP-77, OP-79, OP-80 (Abschnitt „Offene Punkte“).
+
+## 2. Wie es gebaut ist (zentral, eine Stelle je Frage)
+
+- **„dran“:** `Practice::dueTasks` liest, `Practice::setDue` schreibt, sonst niemand. `lesson_entry.dran` ist die ganze Liste
+  einer Stunde; ohne eigene Liste gilt die der Stunde davor. Eine Änderung geht auch in spätere Stunden, die schon eine Liste
+  haben. Das Fenster schickt, was es geladen hat (`baseDue`), damit Marken eines anderen Geräts bleiben. Keine Schemaänderung.
+- **Vorbereitung:** `lesson_entry.preparation` ist `prepared`, wenn „Vorbereiten“ die Stunde angelegt hat, und wird leer, sobald
+  das Stundenfenster sie speichert. `DataService::practicePreparations` liefert die Karten, `postponePreparation` und
+  `discardPreparation` bewegen Text und vorbereitete Stunde zusammen. Eine notierte oder abgeschlossene Stunde wird dabei nie
+  bewegt.
+- **Text in eine vorhandene Notiz:** `DataService::planIntoNote`, beide Zeilen durch den Türsteher, beide oder keine.
+- **Zweite Stunde:** die Kennung `new` in `practiceLesson` und `savePracticeLesson`; gefragt wird an einer Stelle (`qml/Main.qml`), auch vom
+  Stundenplan aus.
+- **Türsteher (OP-56):** `DataService::changedToPrivate` vergleicht die privaten Teile von jetzt mit den geladenen: dieselben Wörter,
+  gleich oft, nicht zugleich öffentlich. Alles andere lehnt weiter ab.
+- **Ersetzen:** Wer noch arbeitet, sagt sich selbst an (`src/app/BackgroundWork.h`); späte Antworten für ein Konto oder ein Gerät, das es nicht mehr
+  gibt, werden verworfen; „ersetzen“ wird nie still zu „zusammenführen“; jeder Grund hat eine Meldung.
+
+## 3. Test zuerst
+
+Rot vor Grün, je eigener Commit: `df26f8ab`/`37cdb1fa` (OP-80), `43a2639a`/`7b661b3e` (OP-64 bis OP-79), `38fa83f3`/`8212d96c` (OP-56, OP-67),
+`97571e89`/`5622de5c` (OP-68), `6355ec42`/`834a306a` (OP-58 bis OP-61), `e73d073b`/`6f60a998` und `76379e71`/`e209abfa` (Befunde der beiden Vorprüfungen). Neu: `tests/tst_controllers.cpp` (Nextcloud und WLAN gegen
+einen Server und ein zweites Gerät im Test), `tests/tst_reminders.cpp`, UI-Fall `practice-preparation`.
+**Abweichung:** `8212d96c` und `5622de5c` waren committet, bevor die Regelprüfung „Datenweg ohne Test“ für `src/app/NoteFormat.cpp` grün war; der
+fehlende direkte Test (`privateRanges`) kam mit `6355ec42`. Seitdem ist sie in jedem Commit grün.
+
+## 4. Fünf Fälle vor dem Review
+
+- **Leer/fehlt:** Planung ohne Stundenkarte, Vorbereitung ohne Text, Stunde ohne Notiz, Karte ohne Marken.
+- **Abbruch mittendrin:** `planIntoNote` und das Verschieben laufen in einem Schreibvorgang; Notiz anderswo gelöscht: nichts halb.
+- **Fremdes:** Aufgabe einer anderen Karte, Planung oder Notiz eines anderen Schülers werden abgelehnt.
+- **Mehrere:** zwei Stunden am Tag, Listen in drei Stunden hintereinander, zwei Geräte.
+- **Jeder Zustand:** vor, während und nach der Stunde; offen, gespeichert, abgeschlossen; beendeter Unterricht.
+
+## Vorprüfung durch einen frischen Agenten
+
+**Erster Agent** (hat den Code nicht geschrieben, Stand `93ed3b87`): 2 Blocker und 6 kleinere Befunde, alle behoben, je mit rotem Test in `e73d073b`
+und Reparatur in `6f60a998`:
+- Blocker: Eine Planung bei einem Schüler ohne Stundenkarte bot keinen Weg in die Stunde und ließ sich nicht verwerfen (`aPlanWithoutACard`).
+- Blocker: Eine alte Vorbereitung zu verschieben löschte später gesetzte Marken (`movingAnOldPreparationKeepsLaterMarks`).
+- Eine notierte Stunde wurde wieder „nur vorbereitet“ (`aWrittenLessonIsNoPreparation`); ein Ersetzen neben anderer Arbeit scheiterte stumm
+  (`replaceBesideOtherWorkSaysSo`); der Netzfehler überdeckte den Grund der Pause (`aFailedCheckKeepsTheReasonOfThePause`); „Verwerfen“ im Fenster ging am
+  gemeinsamen Weg vorbei (`qml/editors/NoteEditor.qml`); die vorhandene Notiz verlor Leerzeilen (`joinedNoteKeepsTheNote`); die Ordnerprüfung wurde nach einem kurzen
+  Testmodus nicht wiederholt (`folderCheckedAgainAfterAShortTestMode`); Verwerfen nahm Marken mit, die die Karte nicht zeigt
+  (`discardingKeepsWhatTheCardDoesNotShow`).
+- Türsteher aus Sicht eines Angreifers (verschobene, verlängerte, geteilte, doppelte und zugleich öffentliche Stellen, Kopien, Planung): kein Weg gefunden.
+
+**Zweiter Agent** auf die Reparaturen (Stand `6f60a998`): 1 Blocker und 4 kleinere Befunde, alle behoben, rot `76379e71`, Reparatur `e209abfa`:
+- Blocker, durch die Reparatur entstanden: Eine Vorbereitung verlor ihre Aufgaben, wenn am neuen Tag eine verworfene lag
+  (`movingAPreparationToADayWithADiscardedOne`).
+- `preparingALessonSavedForLater`, `joinedNoteKeepsTheNote`, `preparationOfAnotherOrAnEndedLesson` (übrige Planung nach dem Ende verwerfen) und
+  `aFailedCheckKeepsTheReasonOfThePause` (kein Thread).
+
+**Dabei selbst gefunden:** Die Gerätekennung war beim Start mit vorhandenen Daten nicht vermerkt; nach einem Ersetzen blieb das alte Gerät in der
+Liste des Ordners (`nextcloudReplaces`).
+
+## 5. Läufe
+
+@@RUNS@@
+
+## 6. Fragen an die Reviewer
+
+1. Bitte den **ganzen neuen Code** prüfen, in der Tiefe, nicht nur diese Fragen: den vollständigen Diff `main...feature/phase-3-nacharbeiten`.
+2. **„dran“ (`Practice::standingMarks`, `setDue`, `moveLesson`):** Gibt es eine Folge von Stunden, Terminen oder Geräten, in der eine
+   zurückgenommene Marke wiederkommt oder eine gesetzte verschwindet?
+3. **Türsteher (OP-56):** Er lehnt jetzt weniger ab. Kommt damit etwas, das anderswo „Nur für mich“ wurde, über ein altes
+   Fenster, eine Kopie oder eine Planung wieder nach außen (S4)?
+4. **`planIntoNote` und das Stundenfenster:** Kann Text der Notiz oder der Vorbereitung verloren gehen oder doppelt stehen?
+5. **Ersetzen auf echten Daten:** Bleibt ein Weg, auf dem Daten gegen die letzte Entscheidung ersetzt werden, oder auf dem
+   die Meldung etwas anderes sagt, als geschah?
+6. **`noteDeviceId` beim Start** (echte Daten): Kann dadurch ein noch benutztes Gerät aus der Geräteliste des Ordners fallen?
+
+## Offene Punkte
+
+- OP-01 | Stand: erledigt | Nachweis: `hintOpensTheLessonThatIsOpen` (beide Reihenfolgen der Kennungen, zwei offene Stunden), `lessonWindowSavesIntoTheLessonItShowed`, `olderApiClosesTheLessonItNames`, UI `practice-lesson-flow`; Commits `423d596f`, `b83875e9`, `3c59606b`
+- OP-02 | Stand: erledigt | Nachweis: `endedLessonGetsNoNewTasks`, `endedLessonIsReadOnly`, `linkedLessonEndedKeepsTheOtherOpen`, `endedLessonRefusesTheLastWays` (Konfliktwahl, „Aufgaben verwenden“, alte Schnittstelle), UI `practice-lesson-flow`; alle Schreibwege mit ihrer Prüfung in `docs/tasks-model.md`; Entscheidung A vom 18.12.2026; Commits `423d596f`, `3c59606b`, `7dffef12`
+- OP-03 | Stand: erledigt | Nachweis: `finishedByMistakeCanBeTakenBack`, `finishedAfterTheLastLessonLocksWithTheNext`, UI `practice-lesson-flow`
+- OP-04 | Stand: erledigt | Nachweis: ohne eigenen Test (Rolle eines Bedienelements, §4.6: keine Einzeltests für Bedienelemente), Commit `b83875e9`
+- OP-05 | Stand: erledigt | Nachweis: UI `practice-private-note` (Speichern scheitert, die Karte bleibt an), Commit `b83875e9`
+- OP-39 | Stand: erledigt | Nachweis: `catchUpOffersTheLastLessonBeforeTheEnd`, UI `practice-lesson-flow` („Stunde nachtragen“ auf der beendeten Karte, Endtag und Tag vor dem Beginn abgelehnt, Abschluss mit Notiz); Entscheidung des Nutzers vom 18.12.2026 (Variante A); Commits `7e48ffb9`, `6a888aa7`
+- OP-53 | Stand: verschoben | Grund: nachgetragene Stunde nach Datum einsortieren, ohne neue Übephase; Entscheidung des Nutzers am 18.12.2026: erst diesen PR ohne neue Funktion reparieren und mergen, dann als eigener PR
+- OP-54 | Stand: verschoben | Grund: bei einer Ablehnung durch die zentrale Prüfung bleibt das Fenster mit dem getippten Text offen („neu laden“); neue Funktion, Entscheidung des Nutzers am 19.12.2026: nach dem Merge als eigener PR
+- OP-56 | Stand: erledigt | Nachweis: `aKnownPrivatePartDoesNotBlockAPublicChange`, `privateRanges`; abgelehnt wird nur ein neuer privater Teil (dieselben Wörter, gleich oft, nicht zugleich öffentlich); Commit `8212d96c`
+- OP-58 | Stand: erledigt | Nachweis: `preparationsShowTheChosenTasks`, `preparationBecomesALesson`, `preparationMovesWithItsTasks`, `movingAnOldPreparationKeepsLaterMarks`, `aPlanWithoutACard`, `aWrittenLessonIsNoPreparation`, `discardingKeepsWhatTheCardDoesNotShow`, `joinedNoteKeepsTheNote`, `movingAPreparationToADayWithADiscardedOne`, `preparingALessonSavedForLater`, UI `practice-preparation`; Bilder und drei Fragen vom Nutzer am 22.12.2026 entschieden (je Variante A)
+- OP-59 | Stand: erledigt | Nachweis: `aSecondLessonOnTheSameDay`, UI `practice-preparation`
+- OP-60 | Stand: erledigt | Nachweis: `dueMarkSurvivesLessonClosing`, `dueMarkHidesWithTheTick`, `aMarkOfAnotherDeviceStays`, UI `practice-preparation`
+- OP-61 | Stand: erledigt | Nachweis: `theHintWaitsForTheLesson`; ohne feste Uhrzeit kommt der Hinweis, wenn der Tag vorbei ist
+- OP-64 | Stand: erledigt | Nachweis: `aWorkerThatNeverRunsHoldsNothing`, `workThatCannotStartSaysSo`; der Thread meldet seinen Start selbst (`src/app/BackgroundWork.h`)
+- OP-65 | Stand: erledigt | Nachweis: `folderCheckedAgainForReplacedData`, `folderCheckedAgainAfterAShortTestMode`, `aFailedCheckKeepsTheReasonOfThePause`
+- OP-66 | Stand: erledigt | Nachweis: ohne eigenen Test in der App (Qt 6.4 öffnet den Dialog im Test nicht zweimal): Regel „Dateiauswahl“ in `tools/dev/check-rules.py` mit Gegentests in `tools/dev/test_check_rules.py`, Commit `81894ef1`
+- OP-67 | Stand: erledigt | Nachweis: `aTickOfClosedDataDeletesNothing`, `closingDataWithoutPopUpsCountsToo`
+- OP-68 | Stand: erledigt | Nachweis: `pairingWhileOtherDataOpens`
+- OP-69 | Stand: erledigt | Nachweis: ohne eigenen Test (Aufräumen der Tests selbst): `runningWorkers` in `tests/tst_testmode.cpp` und `tests/tst_controllers.cpp`, Commit `81894ef1`
+- OP-70 | Stand: erledigt | Nachweis: `replaceOnlyFromTheWorkThatHolds`, `nextcloudReplaces`, `replacingNeedsAFolderThatAnswers`, `nextcloudDisconnectedWhileJoining`; Regel „Ersetzen“ in `tools/dev/check-rules.py` (Schein vor dem Laden, Laden hält die Daten) mit Gegentests
+- OP-71 | Stand: erledigt | Nachweis: Runde 15 (§36): ersetzt wird nur, was vollständig in eine neue Datenbank geladen ist (`FolderSync::loadInto`, `replaceWithLoadedFromHeldWork`); `replacingLoadsTheFolderFirst` (leerer, zu neuer, kaputter späterer Stapel), `heldWorkSwapsInTheLoadedData`
+- OP-72 | Stand: erledigt | Nachweis: `replacingNeedsAFolderThatAnswers`
+- OP-74 | Stand: erledigt | Nachweis: ohne eigenen Test (Schärfe der Sabotagefälle in `tools/dev/sabotage-phase-3.json`): jeder Fall erwartet jetzt den Vergleich, der scheitern soll; Commit `6f60a998`
+- OP-75 | Stand: erledigt | Nachweis: `replacingNeedsAFolderThatAnswers`, `wifiReplaceThatFails`, `replaceBesideOtherWorkSaysSo`, `nextcloudReplaces` (am Anfang gesagt: offene Fenster schließen sich beim Ersetzen)
+- OP-76 | Stand: erledigt | Nachweis: `aFailedTakeOverLeavesTheLoadingAlone`
+- OP-77 | Stand: erledigt | Nachweis: `replaceRefusedInTheTestMode`, `nextcloudReplaces` (die alte Gerätekennung verlässt den Ordner beim ersten Abgleich)
+- OP-79 | Stand: erledigt | Nachweis: `wifiReplaceThatFails`, `wifiDecidedOtherwiseWhileReplacing`, `wifiReplaces`; Regel „Ersetzen“ in `tools/dev/check-rules.py`
+- OP-80 | Stand: erledigt | Nachweis: `nextcloudDisconnectedWhileReplacing`, `nextcloudDisconnectedWhileJoining`, `folderCheckDoesNotEndTheSetup`, `lateAnswerOfASignInAfterAReset`, `disconnectedWhileSyncing`, `wifiDecidedOtherwiseWhileReplacing`
+
+## Abgleich mit den Leitlinien
+
+Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md`. Jeder Verweis in `Backticks` wird von der Regelprüfung
+nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
+
+| Schlüssel | Regel | Wie erfüllt | Nachweis |
+|---|---|---|---|
+| `A-4.6.1` | Erst suchen, dann bauen | Aufgaben auf der Karte in derselben Form wie die Blöcke einer Notiz, dieselben Zeilen; „Was war dran?“ und das Stundenfenster erweitert statt neu; `finishPlan`, `updateNote`, `postponePlan` wiederverwendet | `qml/editors/PlanFinish.qml`, `qml/editors/NoteEditor.qml` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N6; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`; `tools/dev/sabotage-phase-3.json` |
+| `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #30 nach Vorlage | `.github/pull_request_template.md` |
+| `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests; neu: Schein vor dem Laden, `pick()` der Dateiauswahl, `planIntoNote` im Türsteher | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
+| `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
+| `A-UI` | Oberflächentest je neuer Funktion | Karte, Reihenfolge der Seite, Übernehmen, Marke und Häkchen, zweite Stunde, Verlauf mit Nummern, Schieben, Verwerfen; Tastatur im Stundenfenster mit dem neuen Knopf „dran“ | UI `practice-preparation`, `practice-lesson-flow` |
+| `A-S1` | Kein Datensatz verloren | Text und Notiz in einem Schreibvorgang oder gar nicht; eine notierte oder abgeschlossene Stunde wird nie verschoben oder abgesagt; „ersetzen“ ohne Antwort des Ordners ändert nichts | `preparationBecomesALesson`, `aWrittenLessonIsNoPreparation`, `replacingNeedsAFolderThatAnswers` |
+| `A-S2` | Schemaänderungen ergänzend | nicht anwendbar: keine Schemaänderung; vorhandene Felder „dran“ und „preparation“ von Schema 9 (nur Testmodus) | `src/core/Schema.h` |
+| `A-S3` | Abgeschlossene Stunden unverändert | Eine weitere Stunde ist ein eigener Eintrag mit eigenem Abschluss; die erste bleibt | `aSecondLessonOnTheSameDay` |
+| `A-S4` | Nichts Privates nach außen | Türsteher lehnt jeden neuen privaten Teil ab, auch länger, doppelt oder zugleich öffentlich; Planungstext behält seine Bereiche; „dran“ steht in keinem öffentlichen Stand | `aKnownPrivatePartDoesNotBlockAPublicChange`, `privateRanges` |
+| `A-S5` | Fremde Dateien löschen nichts | Nur lesend laden, dann tauschen, mit Schein; ein leerer, neuerer oder stummer Ordner ersetzt nichts | `replacingNeedsAFolderThatAnswers`, `wifiReplaceThatFails` |
+| `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78 Phase 6 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test, Listeneintrag oder Regel; die Reihenfolge der Schülerseite sichert ein UI-Schritt | UI `practice-preparation`; `tools/dev/test_check_rules.py` |
+| `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `aPlanWithoutACard`, `preparationOfAnotherOrAnEndedLesson` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen mit Test vor der Reparatur und Sabotagefällen N5 und N6; Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 dieses PR; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
