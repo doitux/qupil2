@@ -123,6 +123,7 @@ private slots:
         FileImport::deferForTests(false);
         FileExport::deferForTests(false);
         failWorkerStartForTests() = false;
+        hangWorkerStartForTests() = false;
     }
 
     void initTestCase()
@@ -885,6 +886,59 @@ private slots:
         QVERIFY(!QFileInfo::exists(loaded));
         QVERIFY(!QDir(QDir(temp.path()).filePath(u"backups"_s)).entryList({ u"before-sync*"_s }, QDir::Files).isEmpty());
         QVERIFY(!app->syncRunning());
+    }
+
+    void replaceOnlyFromTheWorkThatHolds()
+    {
+        // OP-70: one hold is not enough, it must be the caller's own – here somebody else's
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        const QString live = app->databasePath();
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+        app->beginSync();   // a sync of somebody else
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace()));
+        app->endSync();
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+    }
+
+    void replaceRefusedInTheTestMode()
+    {
+        // OP-77: never the sample data, whoever asks
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QVERIFY(app->setTestMode(true));
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+        bool finished = false, refused = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            refused = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            finished = true;
+        }));
+        QVERIFY(waitUntil([&] { return finished; }));
+        QVERIFY(refused);
+        QCOMPARE(studentsIn(app->databasePath(), u"Geladen"_s), 0);
+    }
+
+    void aWorkerThatNeverRunsHoldsNothing()
+    {
+        // OP-64: the thread seems to run, but the work never begins – the data are let go and a
+        // late start does not do the work after all
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        hangWorkerStartForTests() = true;
+        bool done = false;
+        QVERIFY(!inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) { done = true; }));
+        hangWorkerStartForTests() = false;
+        QVERIFY(!app->syncRunning());
+        QVERIFY(!done);
     }
 
     void incompatibleTestDatabaseIsRejected()

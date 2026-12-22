@@ -89,6 +89,7 @@ public:
 
     QUrl url() const { return QUrl(u"http://127.0.0.1:%1"_s.arg(m_server.serverPort())); }
     void holdNext(const QByteArray &text) { m_holdText = text; }
+    void failNext(const QByteArray &text) { m_failText = text; }
     bool holding() const { return m_held != nullptr; }
     void release()
     {
@@ -131,6 +132,11 @@ private:
             if (socket)
                 handle(socket, first, destination, body);
         };
+        if (!m_failText.isEmpty() && first.contains(m_failText)) {
+            m_failText.clear();
+            reply(socket, 503);
+            return;
+        }
         if (!m_holdText.isEmpty() && first.contains(m_holdText)) {
             m_holdText.clear();
             m_held = answer;
@@ -227,17 +233,33 @@ private:
 
     QTcpServer m_server;
     QHash<QTcpSocket *, QByteArray> m_buffers;
-    QByteArray m_holdText;
+    QByteArray m_holdText, m_failText;
     std::function<void()> m_held;
+};
+
+//! Breaks off after some frames
+class CutChannel : public SocketChannel
+{
+public:
+    CutChannel(QTcpSocket *socket, int frames)
+        : SocketChannel(socket)
+        , m_left(frames)
+    {
+    }
+    bool send(const QByteArray &frame) override { return m_left-- > 0 && SocketChannel::send(frame); }
+
+private:
+    int m_left;
 };
 
 //! Another device in the same Wi-Fi: answers one connection, but only after letGo()
 class OtherDevice
 {
 public:
-    OtherDevice(const QString &database, const WifiSync::Identity &me, const WifiSync::ServerState &state)
+    OtherDevice(const QString &database, const WifiSync::Identity &me, const WifiSync::ServerState &state,
+                int frames = 1000000)
     {
-        m_thread.reset(QThread::create([this, database, me, state] {
+        m_thread.reset(QThread::create([this, database, me, state, frames] {
             QTcpServer server;
             server.listen(QHostAddress::LocalHost, 0);
             port = server.serverPort();
@@ -252,7 +274,7 @@ public:
             if (!db.open(database))
                 return;
             Store store(&db);
-            SocketChannel channel(socket.get());
+            CutChannel channel(socket.get(), frames);
             WifiSync::serve(&channel, &store, me, state);
             socket->disconnectFromHost();
             if (socket->state() != QAbstractSocket::UnconnectedState)
@@ -538,6 +560,101 @@ private slots:
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
     }
 
+    void replacingNeedsAFolderThatAnswers_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("says");
+        QTest::newRow("empty folder") << u"empty"_s << u"sync.replace_empty"_s;
+        QTest::newRow("first question fails") << u"first"_s << u"sync.replace_unreadable"_s;   // OP-72
+        QTest::newRow("loading fails") << u"loading"_s << u"sync.replace_unreadable"_s;
+        QTest::newRow("only changes of a newer Qupil") << u"newer"_s << u"sync.error.newer_version"_s;   // OP-75
+    }
+
+    void replacingNeedsAFolderThatAnswers()
+    {
+        // "Replace" never becomes anything else: nothing replaced, nothing joined or uploaded,
+        // the question stays and the reason is told
+        QFETCH(QString, what);
+        QFETCH(QString, says);
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        if (what == u"empty"_s || what == u"newer"_s) {
+            for (const QString &f : cloud.files.keys())
+                if (f.startsWith(u"Qupil/changes/"_s))
+                    cloud.files.remove(f);
+        }
+        if (what == u"newer"_s) {
+            WebDavFolder folder(cloud.url(), u"lehrkraft"_s, u"lehrkraft"_s, u"geheim"_s);
+            FolderSync sync(nullptr, &folder);
+            FolderSync::Status status;
+            const QByteArray key = sync.unlock(kPassword, &status);
+            Change c;
+            c.origin = u"zukunft"_s;
+            c.seq = 1;
+            c.time = 1;
+            c.entity = u"noch_unbekannt"_s;
+            c.rowId = u"x"_s;
+            c.fields = { { u"text"_s, u"neu"_s } };
+            c.schema = Schema::Version + 1;
+            const QString batch = u"zukunft/000000000001-000000000001.bin"_s;
+            cloud.folders.insert(u"Qupil/changes/zukunft"_s);
+            cloud.files.insert(u"Qupil/changes/"_s + batch, Crypto::seal(key, SyncFormat::encode({ c }), batch.toUtf8()));
+        }
+        const QMap<QString, QByteArray> before = cloud.files;
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        if (what == u"first"_s)
+            cloud.failNext("PROPFIND /remote.php/dav/files/lehrkraft/Qupil ");
+        else if (what == u"loading"_s)
+            cloud.failNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QVERIFY(device.asks());
+        QVERIFY(device.sync->needsPassword());
+        QCOMPARE(cloud.files, before);
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), says);
+    }
+
+    void aFailedTakeOverLeavesTheLoadingAlone()
+    {
+        // OP-76: a take-over that fails meanwhile tidies up its own files only
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        QSignalSpy failed(device.app.get(), &AppController::takeOverFailed);
+        device.app->takeOver(QUrl::fromLocalFile(device.work(u"gibt-es-nicht.db"_s)));
+        QVERIFY(waitUntil([&] { return failed.count() == 1; }));
+        QVERIFY(QFileInfo::exists(device.work(u"from-folder.db"_s)));
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
+        QCOMPARE(failed.count(), 1);
+    }
+
+    void folderCheckedAgainForReplacedData()
+    {
+        // OP-65: whether the folder shares the data is asked anew when the data are others
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        QVERIFY(waitUntil([&] { return device.sync->checking(); }));   // three seconds after the start
+        QVERIFY(waitUntil([&] { return !device.sync->busy(); }));
+        const int before = cloud.requests;
+        emit device.app->dataReplaced();
+        QVERIFY(waitUntil([&] { return cloud.requests > before && !device.sync->busy(); }, 3000));
+    }
+
     void lateAnswerOfASignInAfterAReset()
     {
         // Signed in in the browser, then Qupil was reset before the server told the user id:
@@ -572,6 +689,58 @@ private slots:
         QVERIFY(!device.asks());
         QVERIFY(!paused(*device.wifi));
         QVERIFY(waitUntil([&] { return !device.wifi->busy(); }, 40000));
+    }
+
+    void wifiReplaceThatFails_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("says");
+        QTest::addColumn<QString>("problem");
+        QTest::newRow("paused there") << u"paused"_s << u"wifi.error.refused"_s << QString();
+        QTest::newRow("not known there") << u"unknown"_s << u"wifi.problem.unknown"_s << u"unknown"_s;
+        QTest::newRow("breaks off") << u"cut"_s << u"wifi.replace_failed"_s << QString();
+        QTest::newRow("no data there") << u"empty"_s << u"wifi.replace_empty"_s << QString();
+    }
+
+    void wifiReplaceThatFails()
+    {
+        // OP-79: the reason is told, the data here and there stay, the question stays
+        QFETCH(QString, what);
+        QFETCH(QString, says);
+        QFETCH(QString, problem);
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        if (what == u"empty"_s) {
+            QDir().mkpath(QFileInfo(other).path());
+            Database db;
+            QVERIFY(db.open(other));
+        } else {
+            QVERIFY(addStudent(other, u"Woanders"_s));
+        }
+        WifiSync::ServerState state = knowsLaptop();
+        if (what == u"paused"_s)
+            state.paused << m_laptop.id;
+        else if (what == u"unknown"_s)
+            state.peers.clear();
+        pairedWith(1);
+        QVERIFY(device.start(true));
+        QVERIFY(addStudent(device.work(u"from-peer.db"_s), u"Rest"_s));   // of an earlier attempt
+        const auto ipad = std::make_unique<OtherDevice>(other, m_ipad, state, what == u"cut"_s ? 2 : 1000000);
+        device.wifi.reset();
+        pairedWith(ipad->port);
+        device.wifi = std::make_unique<WifiController>(device.app.get(), device.sync.get(), nullptr);
+        QSignalSpy messages(device.wifi.get(), &WifiController::message);
+        ipad->letGo();
+        device.wifi->resolveJoin(m_ipad.id, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.app->syncRunning(); }, 40000));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(other, u"Hier"_s), 0);
+        QVERIFY(device.asks());
+        QVERIFY(paused(*device.wifi));
+        QVERIFY(!QFileInfo::exists(device.work(u"from-peer.db"_s)));
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), says);
+        QCOMPARE(device.wifi->peers().first().toMap().value(u"problem"_s).toString(), problem);
     }
 
     void wifiDecidedOtherwiseWhileReplacing_data()

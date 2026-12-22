@@ -33,6 +33,14 @@ inline bool &failWorkerStartForTests()
     return fail;
 }
 
+//! Tests only: the next worker threads seem to run, but never do the work (Windows with no
+//! thread left: QThread says "running" and nothing happens)
+inline bool &hangWorkerStartForTests()
+{
+    static bool hang = false;
+    return hang;
+}
+
 namespace detail {
 
 //! Starts job in a worker thread; false when there is none
@@ -40,6 +48,8 @@ inline bool startWorker(std::function<void()> job)
 {
     if (failWorkerStartForTests())
         return false;
+    if (hangWorkerStartForTests())
+        job = [] { };
     QThread *thread = QThread::create(std::move(job));
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
