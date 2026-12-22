@@ -278,7 +278,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 ### Phase 3 – Lehrer-Oberfläche, Einzelunterricht (4–6 Tage), im Testmodus
 - „+ Stunde“ und „Vorbereiten“ mit laufenden Aufgaben, „dran“ und leeren Eingabefeldern (D-16, D-17)
-- Direkt nach dem Merge von PR #29, als eigener PR mit Bildern vorab: „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, D-17 vom 20.12.2026, OP-58) und, im selben PR, eine weitere Stunde am selben Tag über „+ Stunde“ (D-06, OP-59), „dran“ über den Stundenabschluss (D-09, OP-60) und der Hinweis „nicht abgeschlossen“ erst ab Beginn der Stunde (OP-61)
+- Als eigener PR nach PR #29 (PR #30, Bilder am 22.12.2026 bestätigt): „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, D-17 vom 20.12.2026, OP-58) und, im selben PR, eine weitere Stunde am selben Tag über „+ Stunde“ (D-06, OP-59), „dran“ über den Stundenabschluss (D-09, OP-60) und der Hinweis „nicht abgeschlossen“ erst ab Beginn der Stunde (OP-61)
 - „Speichern“ und „Stunde abschließen“ getrennt, mit dezentem Hinweis bei vergessenem Abschluss
 - Zustände der Aufgabe: Pausieren „bis etwa“, Wiederaufnehmen, „Pause vorbei“ (D-20); Abschließen einer Aufgabe
 - Unterrichtsverlauf mit kompakter Ansicht, Rückmeldungsbalken je Übephase und Korrektur
@@ -290,7 +290,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Im Testmodus lässt sich der ganze Lehrerablauf am iPad ausprobieren, auch für die Kollegen über den Testmodus-Build. Erstes Ausliefern nach rund 1,5 Wochen ab Start.
 
-**Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29, Entwurf), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. Offen: Prüfrunde mit externem Reviewer. „Nur für mich“ wird mit der Freischaltung in Phase 6 eingeschaltet (Entscheidung 18.12.2026, A).
+**Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. **22.12.2026: gemergt** nach Review-Runde 17 ohne Blocker. Die Nacharbeiten (OP-56, OP-64 bis OP-80) und die vier Wünsche (OP-58 bis OP-61) folgen in PR #30. „Nur für mich“ wird mit der Freischaltung in Phase 6 eingeschaltet (Entscheidung 18.12.2026, A).
 
 ### Phase 4 – Schüler-App „Das läuft“ und Rückmeldung (3–4 Tage)
 - `heft2.qupil`: je Karte die laufenden Aufgaben mit öffentlichen Punkten, Runde und „Geübt/Klappt“; pausierte und abgeschlossene Aufgaben nachrangig (D-15)

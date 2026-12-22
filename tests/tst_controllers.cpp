@@ -475,9 +475,21 @@ private slots:
         signIn(cloud);
         QVERIFY(device.start());
         QVERIFY(fillFolder(cloud, device.temp.path()));
+        // This device was in the folder's list before: with the replaced data it is a new one
+        const QString oldId = device.app->database()->deviceId();
+        const auto listed = [&](const QString &id) { return cloud.files.contains(u"Qupil/devices/%1.bin"_s.arg(id)); };
+        cloud.files.insert(u"Qupil/devices/%1.bin"_s.arg(oldId), QByteArray("old"));
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
         device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        // Said at once: an open window closes with the swap, what is typed there is not saved (OP-75)
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.replace_loading"_s);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
+        const QString newId = device.app->database()->deviceId();
+        QVERIFY(newId != oldId);
+        QVERIFY(!listed(oldId));   // the first sync after the swap took the old one out (OP-77)
+        QVERIFY(listed(newId));
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 0);
         QVERIFY(!device.sync->needsPassword());
         QVERIFY(!device.asks());
@@ -621,8 +633,8 @@ private slots:
         QVERIFY(device.asks());
         QVERIFY(device.sync->needsPassword());
         QCOMPARE(cloud.files, before);
-        QCOMPARE(messages.count(), 1);
-        QCOMPARE(messages.first().first().toString(), says);
+        QCOMPARE(messages.count(), 2);   // "loading …", then the reason
+        QCOMPARE(messages.last().first().toString(), says);
     }
 
     void aFailedTakeOverLeavesTheLoadingAlone()
@@ -659,6 +671,44 @@ private slots:
         const int before = cloud.requests;
         emit device.app->dataReplaced();
         QVERIFY(waitUntil([&] { return cloud.requests > before && !device.sync->busy(); }, 3000));
+    }
+
+    void aFailedCheckKeepsTheReasonOfThePause()
+    {
+        // A backup restored without a network: why the sync pauses matters more than that the
+        // folder could not be asked just now
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QSettings().setValue(u"sync/key"_s, QByteArray(Crypto::KeySize, 'k').toBase64());
+        QVERIFY(device.start());
+        cloud.failNext("PROPFIND");
+        const int before = cloud.requests;
+        emit device.app->dataReplaced();
+        QVERIFY(waitUntil([&] { return cloud.requests > before && !device.sync->busy(); }, 3000));
+        QCOMPARE(device.sync->error(), u"sync.paused_after_replace"_s);
+    }
+
+    void folderCheckedAgainAfterAShortTestMode()
+    {
+        // Test mode on and off again while the folder is being asked: that answer is dropped, so
+        // the folder is asked once more
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QSettings().setValue(u"sync/folderExists"_s, false);   // not known yet
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.holdNext("PROPFIND");
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));   // the check after the start
+        QSignalSpy closing(device.app.get(), &AppController::dataClosing);
+        QVERIFY(device.app->setTestMode(true));
+        QVERIFY(waitUntil([&] { return closing.count() > 0 && !device.app->busy(); }, 40000));
+        QVERIFY(device.app->setTestMode(false));
+        QVERIFY(!device.app->testMode());
+        QVERIFY(!device.sync->folderExists());
+        cloud.release();
+        QVERIFY(waitUntil([&] { return device.sync->folderExists(); }, 5000));
     }
 
     void lateAnswerOfASignInAfterAReset()
@@ -744,8 +794,9 @@ private slots:
         QVERIFY(device.asks());
         QVERIFY(paused(*device.wifi));
         QVERIFY(!QFileInfo::exists(device.work(u"from-peer.db"_s)));
-        QCOMPARE(messages.count(), 1);
-        QCOMPARE(messages.first().first().toString(), says);
+        QCOMPARE(messages.count(), 2);   // "loading …", then the reason
+        QCOMPARE(messages.first().first().toString(), u"sync.replace_loading"_s);
+        QCOMPARE(messages.last().first().toString(), says);
         QCOMPARE(device.wifi->peers().first().toMap().value(u"problem"_s).toString(), problem);
     }
 

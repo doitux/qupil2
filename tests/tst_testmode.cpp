@@ -906,6 +906,31 @@ private slots:
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
     }
 
+    void replaceBesideOtherWorkSaysSo()
+    {
+        // The data are loaded, but another sync holds them just then: nothing is replaced, and
+        // the caller hears that something was going on ("Failed" has a message of its own already)
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+        QSignalSpy told(app.get(), &AppController::takeOverFailed);
+        bool finished = false;
+        AppController::Replaced result = AppController::Replaced::Yes;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            app->beginSync();   // the sync of another device
+            result = app->replaceWithLoaded(loaded, app->beginReplace());
+            app->endSync();
+            finished = true;
+        }));
+        QVERIFY(waitUntil([&] { return finished; }));
+        QCOMPARE(told.count(), 0);
+        QVERIFY(result == AppController::Replaced::Changed);
+        QCOMPARE(studentsIn(app->databasePath(), u"Produktiv"_s), 1);
+    }
+
     void replaceRefusedInTheTestMode()
     {
         // OP-77: never the sample data, whoever asks

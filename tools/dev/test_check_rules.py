@@ -541,12 +541,14 @@ def _(root):
 
 SYNC_CPP = ("void SyncController::disconnectNextcloud()\n{\n    m_app->cancelReplace();\n}\n"
             "void SyncController::fetchUserId(const QString &a)\n{\n    m_app->cancelReplace();\n}\n"
-            "void SyncController::resetAll()\n{\n    m_app->cancelReplace();\n}\n")
+            "void SyncController::resetAll()\n{\n    m_app->cancelReplace();\n}\n"
+            "void SyncController::setPassword(int m)\n{\n    t = m_app->beginReplace();\n    inWorker<R>(m_app, this, w, d);\n}\n")
 WIFI_CPP = ("void WifiController::resolveJoin(const QString &p, int mode)\n{\n    m_app->cancelReplace();\n}\n"
             "void WifiController::forget(const QString &p)\n{\n    m_app->cancelReplace();\n}\n"
             "void WifiController::setEnabled(bool on)\n{\n    m_app->cancelReplace();\n}\n"
             "void WifiController::addPeer(const Peer &p)\n{\n    m_app->cancelReplace();\n}\n"
-            "void WifiController::resetAll()\n{\n    m_app->cancelReplace();\n}\n")
+            "void WifiController::resetAll()\n{\n    m_app->cancelReplace();\n}\n"
+            "void WifiController::replaceByPeer(int p)\n{\n    t = m_app->beginReplace();\n    inWorker<R>(m_app, this, w, d);\n}\n")
 
 
 def replace_repo(root, sync=SYNC_CPP, wifi=WIFI_CPP):
@@ -576,6 +578,17 @@ def _(root):
 @case("cancelReplace only in a string fails", "SyncController::resetAll changes the decision without cancelReplace()")
 def _(root):
     return replace_repo(root, sync=SYNC_CPP.replace("resetAll()\n{\n    m_app->cancelReplace();", "resetAll()\n{\n    log(\"cancelReplace()\");"))
+
+
+@case("a ticket taken after the loading began fails", "WifiController::replaceByPeer takes no ticket (beginReplace) before it loads")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("    t = m_app->beginReplace();\n    inWorker<R>(m_app, this, w, d);\n",
+                                                    "    inWorker<R>(m_app, this, w, d);\n    t = m_app->beginReplace();\n"))
+
+
+@case("loading to replace without holding the data fails", "SyncController::setPassword takes no ticket (beginReplace) before it loads in inWorker")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("inWorker<R>", "inWorkerForData<R>"))
 
 
 @case("switching Wi-Fi off without cancelReplace fails", "WifiController::setEnabled changes the decision without cancelReplace()")

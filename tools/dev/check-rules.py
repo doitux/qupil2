@@ -740,6 +740,11 @@ REPLACE_DECISIONS = {
     "src/app/SyncController.cpp": ("SyncController", ["disconnectNextcloud", "fetchUserId", "resetAll"]),
     "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll", "setEnabled", "addPeer"]),
 }
+# The functions that load the data to replace with
+REPLACE_STARTS = {
+    "src/app/SyncController.cpp": ("SyncController", "setPassword"),
+    "src/app/WifiController.cpp": ("WifiController", "replaceByPeer"),
+}
 
 
 def check_replace_decisions():
@@ -760,6 +765,18 @@ def check_replace_decisions():
                 fail("Ersetzen", rel, f"{cls}::{name} not found (it decides about replacing)")
             elif not re.search(r"\bcancelReplace\s*\(\s*\)", body):
                 fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace()")
+    # The ticket is taken in the GUI thread before the loading starts, and the loading holds the
+    # data (inWorker, not inWorkerForData): else a change in between would be swapped away (OP-70, 79)
+    for rel, (cls, name) in REPLACE_STARTS.items():
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
+        for body in [b for n, b in found if n == name] or [""]:
+            ticket = re.search(r"\bbeginReplace\s*\(\s*\)", body)
+            work = re.search(r"\binWorker\s*<", body)
+            if not ticket or not work or work.start() < ticket.start():
+                fail("Ersetzen", rel, f"{cls}::{name} takes no ticket (beginReplace) before it loads in inWorker")
 
 
 def main():
