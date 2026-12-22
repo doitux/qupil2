@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "WifiSession.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,7 +14,10 @@
 
 #include "Crypto.h"
 #include "FolderSync.h"
+#include "Database.h"
 #include "Schema.h"
+#include "Store.h"
+#include "TakeOver.h"
 
 using namespace Qt::StringLiterals;
 
@@ -331,6 +336,34 @@ Status pair(FrameChannel *channel, const Identity &me, const QString &code, bool
     peer->hasData = theirs->value(u"hasData"_s).toBool();
     readAbout(*theirs, &peer->app, &peer->schema);
     return Status::Ok;
+}
+
+Loaded loadInto(const QString &path, FrameChannel *channel, const Identity &me, const Peer &peer)
+{
+    Loaded out;
+    TakeOver::removeDatabaseFiles(path);   // nothing of an earlier attempt
+    if (QFileInfo::exists(path)) {
+        out.error = u"%1 could not be removed"_s.arg(path);
+        return out;   // never load into what is left of an earlier attempt
+    }
+    QDir().mkpath(QFileInfo(path).path());
+    {
+        Database db;
+        if (!db.open(path, &out.error)) {
+            TakeOver::removeDatabaseFiles(path);   // nothing of a database that did not open
+            return out;
+        }
+        Store store(&db);
+        Stats stats;
+        out.status = sync(channel, &store, me, peer, &stats, &out.error);
+        out.applied = stats.applied;
+        // Default lists alone are no data (the same measure as for the Nextcloud folder)
+        out.hasData = out.status == Status::Ok && !db.isEmpty();
+        db.close();
+    }
+    if (!out.complete())
+        TakeOver::removeDatabaseFiles(path);   // the data here stay as they are
+    return out;
 }
 
 Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer &peer, Stats *stats, QString *error)

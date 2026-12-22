@@ -14,6 +14,8 @@ ColumnLayout {
     property string label
     property string date
     property bool allowEmpty: false
+    //! Shown, not changeable (the lesson window: its lesson keeps its day, review round 2)
+    property bool locked: false
 
     //! The user picked a date ("" = cleared); the field does not change "date" itself
     signal picked(string value)
@@ -40,7 +42,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 48
         focusPolicy: Qt.StrongFocus
-        Accessible.role: Accessible.Button
+        enabled: !field.locked
+        Accessible.role: field.locked ? Accessible.StaticText : Accessible.Button
         Accessible.name: field.label + " " + display.text
         onClicked: {
             const d = field.parse(field.date)
@@ -50,8 +53,8 @@ ColumnLayout {
         }
         background: Rectangle {
             radius: 12
-            color: Theme.surface
-            border.width: button.visualFocus || popup.opened ? 2 : 1
+            color: field.locked ? Theme.surfaceAlt : Theme.surface
+            border.width: button.visualFocus || popup.opened ? 2 : field.locked ? 0 : 1
             border.color: button.visualFocus || popup.opened ? Theme.accent : Theme.border
         }
         contentItem: RowLayout {
@@ -61,7 +64,7 @@ ColumnLayout {
                 Layout.preferredWidth: 20
                 Layout.preferredHeight: 20
                 name: "calendar"
-                color: Theme.accentText
+                color: field.locked ? Theme.icon : Theme.accentText
             }
             Text {
                 id: display

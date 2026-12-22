@@ -18,6 +18,12 @@
 #include <functional>
 
 #include "AppController.h"
+#include <QSignalSpy>
+#include <QThread>
+#include <atomic>
+#include "BackgroundWork.h"
+#include "FileExport.h"
+#include "FileImport.h"
 #include "Clock.h"
 #include "DataService.h"
 #include "Database.h"
@@ -111,6 +117,14 @@ class TestTestMode : public QObject
     Q_OBJECT
 
 private slots:
+    void cleanup()
+    {
+        // A test that failed half way must not leave the next one waiting
+        FileImport::deferForTests(false);
+        FileExport::deferForTests(false);
+        failWorkerStartForTests() = false;
+    }
+
     void initTestCase()
     {
         QCoreApplication::setOrganizationName(u"QupilTestModeTest"_s);
@@ -218,8 +232,19 @@ private slots:
         // First save as a note in the isolated sample database, too: normal notes stay usable.
         QVERIFY(!data->addNote(membershipId, today, u"Testmodus-Notiz"_s, false).isEmpty());
 
-        // Leave test mode: the productive database is back and unchanged; the sample database stays.
+        // Leave test mode: first every open window is told to close, while the sample data is still
+        // open (review round 11, B1); then the productive database is back and unchanged.
+        bool closingWhileSampleOpen = false;
+        const int generationBefore = app->dataGeneration();
+        int generationSeen = -1;
+        const auto closingSeen = QObject::connect(app.get(), &AppController::dataClosing, [&] {
+            closingWhileSampleOpen = app->testMode() && app->database()->isOpen() && app->databasePath() != productivePath;
+            generationSeen = app->dataGeneration();   // already counted when the windows hear it
+        });
         app->setTestMode(false);
+        QObject::disconnect(closingSeen);
+        QVERIFY(closingWhileSampleOpen);
+        QCOMPARE(generationSeen, generationBefore + 1);
         QVERIFY(!app->testMode());
         QVERIFY(app->database()->isOpen());
         QCOMPARE(app->databasePath(), productivePath);
@@ -227,6 +252,12 @@ private slots:
         QCOMPARE(data->notes(productive.membershipId).size(), 1);
         QVERIFY(data->plainText(data->notes(productive.membershipId).first().toMap().value(u"content"_s).toString())
                     .contains(u"Produktive Notiz"_s));
+        // A window still holding the sample lesson cannot add a note to the real data, not even
+        // one that nobody sees (pre-check before round 12)
+        const int realNotes = int(app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s).size());
+        QVERIFY(data->addNote(membershipId, today, u"Alte Testmodus-Notiz"_s, false).isEmpty());
+        QVERIFY(data->addNote(QString(), today, u"Notiz ohne Stunde"_s, false).isEmpty());
+        QCOMPARE(int(app->store()->select(u"note"_s, u"1 = 1"_s, {}, u"id"_s).size()), realNotes);
         const QStringList productiveTables = tableNames(*app->database());
         QVERIFY(!productiveTables.contains(u"practice_task"_s));
         QVERIFY(!productiveTables.contains(u"task_point"_s));
@@ -542,7 +573,7 @@ private slots:
         };
         QCOMPARE(data->savePracticeTask(studentId, membershipId, firstId, u"Erste Aufgabe geändert"_s, editedPoints),
                  firstId);
-        QVERIFY(data->deletePracticeTask(secondId));
+        QVERIFY(data->deletePracticeTask(membershipId, secondId));
         const QString thirdId = data->savePracticeTask(
             studentId, membershipId, QString(), u"Dritte Aufgabe"_s,
             { QVariantMap { { u"text"_s, u"Punkt D"_s }, { u"done"_s, true }, { u"priv"_s, false } } });
@@ -582,6 +613,280 @@ private slots:
     }
 
     // Incompatible schema-9 file without the additive task tables is rejected, not replaced.
+    void filePickedAfterTheDataClosedOpensNothing()
+    {
+        // Review round 12: a file asked for while one database was open and answered after it
+        // closed (test mode on or off meanwhile) opens nothing; the caller stops waiting
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        FileImport::deferForTests(true);
+        QSignalSpy picked(app.get(), &AppController::filePicked);
+        app->pickFile(u"csv"_s);
+        QCOMPARE(picked.count(), 0);
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy() && app->database()->isOpen(); }));
+        const QString file = QDir(temp.path()).filePath(u"erfunden.csv"_s);
+        FileImport::finishForTests(file, u"erfunden.csv"_s);
+        QCOMPARE(picked.count(), 1);
+        QVERIFY(picked.at(0).at(1).toUrl().isEmpty());
+        QVERIFY(picked.at(0).at(2).toString().isEmpty());
+        // Asked and answered with the same data open: it comes through
+        app->pickFile(u"csv"_s);
+        FileImport::finishForTests(file, u"erfunden.csv"_s);
+        QCOMPARE(picked.count(), 2);
+        QCOMPARE(picked.at(1).at(1).toUrl(), QUrl::fromLocalFile(file));
+        FileImport::deferForTests(false);
+    }
+
+    void workInTheBackgroundHoldsTheData()
+    {
+        // Pre-check before round 13: while work of the practice book runs in the background,
+        // the open data is not switched; its result is written into the data it began with
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        const QString realPath = app->databasePath();
+        std::atomic<bool> release { false };
+        QString writtenInto;
+        inWorker<int>(app.get(), app.get(), [&release] {
+            while (!release)
+                QThread::msleep(5);
+            return 1;
+        }, [&](int) { writtenInto = app->databasePath(); });
+        QVERIFY(!app->setTestMode(true));   // refused while the work runs, and it says so
+        QVERIFY(!app->testMode());
+        release = true;
+        QVERIFY(waitUntil([&] { return !writtenInto.isEmpty(); }));
+        QCOMPARE(writtenInto, realPath);
+        QVERIFY(app->setTestMode(true));   // afterwards it works
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
+    }
+
+    void workForDataIsDroppedAfterASwitch()
+    {
+        // Review round 13: work that does not hold the data (unlocking the Nextcloud, pairing over
+        // Wi-Fi) writes nothing when the data was switched meanwhile; without a switch it does
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        std::atomic<bool> release { false };
+        bool written = false, dropped = false;
+        QVERIFY(inWorkerForData<int>(app.get(), app.get(), [&release] {
+            while (!release)
+                QThread::msleep(5);
+            return 1;
+        }, [&](int) { written = true; }, [&] { dropped = true; }));
+        QVERIFY(app->setTestMode(true));   // not held: the switch goes ahead
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
+        release = true;
+        QVERIFY(waitUntil([&] { return written || dropped; }));
+        QVERIFY(dropped);
+        QVERIFY(!written);
+        written = dropped = false;
+        QVERIFY(inWorkerForData<int>(app.get(), app.get(), [] { return 2; }, [&](int) { written = true; }, [&] { dropped = true; }));
+        QVERIFY(waitUntil([&] { return written || dropped; }));
+        QVERIFY(written);
+    }
+
+    void workThatCannotStartSaysSo()
+    {
+        // Pre-check round 13 (DeepSeek 2): a worker that cannot start says so and holds nothing
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        failWorkerStartForTests() = true;
+        bool done = false;
+        const bool started = inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) { done = true; });
+        const bool startedForData = inWorkerForData<int>(app.get(), app.get(), [] { return 1; }, [&](int) { done = true; }, [] {});
+        failWorkerStartForTests() = false;
+        QVERIFY(!started);
+        QVERIFY(!startedForData);
+        QVERIFY(!app->syncRunning());
+        QTest::qWait(50);
+        QVERIFY(!done);
+    }
+
+    void backupSavedAfterASwitchMarksNothing()
+    {
+        // Review round 13: "Save to Files" (iOS) answering after the data was switched does not
+        // mark the other data as backed up
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        FileExport::deferForTests(true);
+        QSignalSpy exported(app.get(), &AppController::backupExported);
+        app->exportBackup();
+        QCOMPARE(exported.count(), 0);
+        app->setTestMode(true);
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy() && app->database()->isOpen(); }));
+        const QString before = app->database()->meta(u"last_backup"_s);
+        FileExport::finishForTests(true, u"erfunden.db"_s);
+        FileExport::deferForTests(false);
+        QCOMPARE(exported.count(), 1);
+        QVERIFY(!exported.at(0).at(0).toMap().value(u"ok"_s).toBool());
+        QCOMPARE(app->database()->meta(u"last_backup"_s), before);
+    }
+
+    static int studentsIn(const QString &path, const QString &forename)
+    {
+        const QString name = u"count-"_s + QString::number(quintptr(&path)) + forename;
+        int n = -1;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, name);
+            db.setDatabaseName(path);
+            db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+            if (db.open()) {
+                QSqlQuery q(db);
+                q.prepare(u"SELECT COUNT(*) FROM student WHERE forename = ? AND deleted = 0"_s);
+                q.addBindValue(forename);
+                if (q.exec() && q.next())
+                    n = q.value(0).toInt();
+            }
+        }
+        QSqlDatabase::removeDatabase(name);
+        return n;
+    }
+
+    static bool makeLoaded(const QString &path)
+    {
+        QDir().mkpath(QFileInfo(path).path());
+        Database db;
+        if (!db.open(path))
+            return false;
+        Store store(&db);
+        return !store.create(u"student"_s, { { u"forename"_s, u"Geladen"_s }, { u"surname"_s, u"Ordner"_s } }).isEmpty();
+    }
+
+    void heldWorkSwapsInTheLoadedData()
+    {
+        // Review rounds 14 and 15: the folder's data, loaded completely, take the place of the
+        // device's data only from the work that holds them – exactly its own hold
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QCOMPARE(app->phase(), AppController::Ready);
+        const QString live = app->databasePath();
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+
+        // Without a hold: refused, the data stay
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace()));
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+        QVERIFY(!QFileInfo::exists(loaded));   // nothing left behind
+
+        // Beside another hold: refused, the data stay
+        QVERIFY(makeLoaded(loaded));
+        app->beginSync();
+        bool besideFinished = false, refusedBesideAnother = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            besideFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return besideFinished; }));
+        app->endSync();
+        QVERIFY(refusedBesideAnother);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+        QVERIFY(!QFileInfo::exists(loaded));
+
+        // A file that is no database: refused, the data from before stay open
+        const QString junk = QDir(temp.path()).filePath(u"work/junk.db"_s);
+        {
+            QFile f(junk);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("kein SQLite");
+        }
+        bool junkFinished = false, junkRefused = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->beginReplace());
+            junkFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return junkFinished; }));
+        QVERIFY(junkRefused);
+        QVERIFY(!QFileInfo::exists(junk));
+        QCOMPARE(app->phase(), AppController::Ready);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+
+        // No file named: never an empty database in place of the data (pre-check round 16)
+        bool noneFinished = false, noneRefused = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->beginReplace());
+            noneFinished = true;
+        }));
+        QVERIFY(waitUntil([&] { return noneFinished; }));
+        QVERIFY(noneRefused);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+
+        // While it loaded, the data changed here, a sync brought another device's change, or the
+        // decision was taken back: nothing is replaced, nothing ends up only in the safety copy
+        auto refusedAfter = [&](const std::function<void()> &meanwhile) {
+            if (!makeLoaded(loaded))
+                return false;
+            const AppController::ReplaceTicket ticket = app->beginReplace();
+            meanwhile();
+            bool finished = false, refused = false;
+            if (!inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+                    refused = !app->replaceWithLoadedFromHeldWork(loaded, ticket);
+                    finished = true;
+                }))
+                return false;
+            return waitUntil([&] { return finished; }) && refused && !QFileInfo::exists(loaded);
+        };
+        QVERIFY(refusedAfter([&] {
+            Database other;   // a second connection to the open data, as an edit in the app
+            QVERIFY(other.open(live));
+            Store s(&other);
+            QVERIFY(!s.create(u"student"_s, { { u"forename"_s, u"Inzwischen"_s }, { u"surname"_s, u"Test"_s } }).isEmpty());
+        }));
+        QCOMPARE(studentsIn(live, u"Inzwischen"_s), 1);
+        QVERIFY(refusedAfter([&] {
+            Database other;   // as a sync with another device
+            QVERIFY(other.open(live));
+            Store s(&other);
+            Change c;
+            c.origin = u"anderes-geraet"_s;
+            c.seq = 1;
+            c.time = 1;
+            c.entity = u"student"_s;
+            c.rowId = u"von-woanders"_s;
+            c.fields = { { u"forename"_s, u"Woanders"_s }, { u"surname"_s, u"Test"_s } };
+            c.schema = Schema::Version;
+            QCOMPARE(s.applyRemote({ c }), 1);
+        }));
+        QCOMPARE(studentsIn(live, u"Woanders"_s), 1);
+        QVERIFY(refusedAfter([&] { app->cancelReplace(); }));
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+
+        // From its own hold: the loaded data are the data now, with a safety copy before
+        QVERIFY(makeLoaded(loaded));
+        bool finished = false, plainRefused = false, replaced = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
+            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            finished = true;
+        }));
+        QVERIFY(waitUntil([&] { return finished; }));
+        QVERIFY(plainRefused);
+        QVERIFY(replaced);
+        QCOMPARE(studentsIn(live, u"Geladen"_s), 1);
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 0);
+        QVERIFY(!app->awaitingSync());   // already the folder's
+        QVERIFY(!QFileInfo::exists(loaded));
+        QVERIFY(!QDir(QDir(temp.path()).filePath(u"backups"_s)).entryList({ u"before-sync*"_s }, QDir::Files).isEmpty());
+        QVERIFY(!app->syncRunning());
+    }
+
     void incompatibleTestDatabaseIsRejected()
     {
         QTemporaryDir temp;

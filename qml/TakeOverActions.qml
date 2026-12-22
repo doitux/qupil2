@@ -20,7 +20,7 @@ Item {
     property string picking: ""
 
     function chooseLegacyFolder() {
-        folderDialog.open()
+        folderDialog.pick()
     }
     function chooseLegacyFile() {
         pick("legacy")
@@ -35,7 +35,7 @@ Item {
             return
         }
         fileDialog.purpose = purpose
-        fileDialog.open()
+        fileDialog.pick()
     }
     function start(source, purpose) {
         if (!replacing) {
@@ -49,7 +49,7 @@ Item {
     function createBackup() {
         if (App.saveDialogAvailable) {
             saveDialog.selectedFile = saveDialog.currentFolder + "/" + App.suggestedBackupName()
-            saveDialog.open()
+            saveDialog.pick()
         } else if (App.exportPickerAvailable) {
             exporting = true
             App.exportBackup()   // iOS: "Save to Files", the result comes with backupExported
@@ -85,31 +85,31 @@ Item {
         }
     }
 
-    FolderDialog {
+    AppFolderDialog {
         id: folderDialog
         title: qsTrId("setup.legacy.choose_folder")
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
-        onAccepted: actions.start(selectedFolder, "legacy")
+        onChosen: (folder) => actions.start(folder, "legacy")
     }
 
-    FileDialog {
+    AppFileDialog {
         id: fileDialog
         property string purpose: "backup"
         title: purpose === "backup" ? qsTrId("backup.open.title") : qsTrId("setup.legacy.choose_file")
         fileMode: FileDialog.OpenFile
         // Mobile pickers filter by MIME type and would hide *.db files
         nameFilters: App.desktop ? [qsTrId("backup.filter"), qsTrId("common.filter_all")] : []
-        onAccepted: actions.start(selectedFile, purpose)
+        onChosen: (file) => actions.start(file, purpose)
     }
 
-    FileDialog {
+    AppFileDialog {
         id: saveDialog
         title: qsTrId("backup.create.title")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "db"
         nameFilters: App.desktop ? [qsTrId("backup.filter")] : []
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        onAccepted: actions.showBackupResult(App.createBackup(selectedFile))
+        onChosen: (file) => actions.showBackupResult(App.createBackup(file))
     }
 
     AppDialog {

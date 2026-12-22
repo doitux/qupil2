@@ -150,6 +150,10 @@ private:
     void addPeer(const Qupil::WifiSync::Peer &peer, const QString &host, quint16 port, bool paused);
     void pairAt(const QString &host, quint16 port, const QString &code);
     void syncWith(const QString &peerId);
+    //! "Replace with the other device's data": load first, then swap (pre-check round 16)
+    void replaceByPeer(const QString &peerId);
+    //! The join decision is made: every device that waited may sync
+    void finishJoin(const QString &peerId);
     void syncAll();
     void accept(qintptr socketDescriptor);
     void applied(const Qupil::WifiSync::Stats &stats);

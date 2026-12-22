@@ -10,6 +10,8 @@ QtObject {
     //! Height taken at the bottom right by the running metronome (Main.qml): floating
     //! buttons of a page ("+ Note") sit above it instead of under it
     property real playerInset: 0
+    //! Room the test-mode label takes at the bottom (floating buttons stay above it)
+    property real testInset: 0
     //! Height of the on-screen keyboard over the window (set by Main.qml): Android and iOS
     property real keyboardInset: 0
     //! iOS: an editor opened for typing, the keyboard is about to come (Main.qml makes room)
@@ -64,6 +66,9 @@ QtObject {
     signal newStudent()
     signal editLesson(string lessonId, int weekday)
     signal editNote(string membershipId, string noteId)
+    //! The lesson window of a day (test mode with tasks: a lesson saved but not closed), for
+    //! exactly that lesson (\a entryId; two on one day stay two, I-15)
+    signal editLessonOn(string membershipId, string date, string entryId)
     //! A new note (today) that starts with the text of an older one – as in Qupil 1.x,
     //! where tapping a note copied it into the field for the next one
     signal newNoteFrom(string membershipId, string noteId)

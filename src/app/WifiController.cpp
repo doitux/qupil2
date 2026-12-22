@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "WifiController.h"
+#include "BackgroundWork.h"
 
+using Qupil::inWorker;
+using Qupil::inWorkerForData;
+
+#include <QDir>
+#include <QFileInfo>
 #include <QDateTime>
 #include <QGuiApplication>
 #include <QJSEngine>
@@ -25,6 +31,7 @@
 #include "SocketChannel.h"
 #include "Store.h"
 #include "SyncController.h"
+#include "TakeOver.h"
 
 using namespace Qt::StringLiterals;
 namespace Wifi = Qupil::WifiSync;
@@ -38,19 +45,6 @@ constexpr int kPeriodicMs = 5 * 60 * 1000;
 constexpr int kPairingMs = 10 * 60 * 1000;
 constexpr int kConnectMs = 5000;
 constexpr int kMaxFailedAttempts = 5;
-
-template<typename Result, typename Work, typename Done>
-void inWorker(QObject *context, Work work, Done done)
-{
-    QPointer<QObject> guard(context);   // the app may be closing while the worker runs
-    QThread *thread = QThread::create([guard, work, done] {
-        Result result = work();
-        if (guard)
-            QMetaObject::invokeMethod(guard.data(), [result, done] { done(result); }, Qt::QueuedConnection);
-    });
-    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
-}
 
 QString nowIso()
 {
@@ -374,10 +368,10 @@ bool WifiController::hasLocalData() const
     return m_app->database()->isOpen() && !m_app->database()->isEmpty() && !m_app->awaitingSync();
 }
 
+// The open data is held by inWorker (BackgroundWork.h); these only count for busy
 void WifiController::beginWork()
 {
     ++m_running;
-    m_app->beginSync();
     if (m_running == 1)
         emit busyChanged();
 }
@@ -387,7 +381,6 @@ void WifiController::endWork()
     m_running = std::max(0, m_running - 1);
     if (m_running == 0)
         emit busyChanged();
-    m_app->endSync();   // last: may finish an import that waited
 }
 
 // ---------------------------------------------------------------------------- pairing
@@ -462,7 +455,13 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
     const bool hasData = hasLocalData();
     const QStringList history = m_app->syncHistory();
     struct Result { Wifi::Status status = Wifi::Status::Failed; Wifi::Peer peer; QString error; };
-    inWorker<Result>(this, [host, port, code, me, hasData, history] {
+    // Not held: if other data is open when the answer comes, the pairing is not applied to them
+    const auto dropped = [this] {
+        m_connecting = false;
+        emit busyChanged();
+        emit message(qtTrId("sync.dropped"));
+    };
+    const bool started = inWorkerForData<Result>(m_app, this, [host, port, code, me, hasData, history] {
         Result r;
         QTcpSocket socket;
         socket.connectToHost(host, port);
@@ -509,7 +508,12 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
             emit message(qtTrId("wifi.error.connect").arg(r.error));
             break;
         }
-    });
+    }, dropped);
+    if (!started) {
+        m_connecting = false;
+        emit busyChanged();
+        emit message(qtTrId("work.no_thread"));
+    }
 }
 
 void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, quint16 port, bool paused)
@@ -536,23 +540,98 @@ void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, qui
 
 void WifiController::resolveJoin(const QString &peerId, int mode)
 {
+    m_app->cancelReplace();   // a new decision: a replace still loading must not swap
     PeerInfo *p = peer(peerId);
     if (!p)
         return;
-    if (mode == SyncController::ReplaceLocal && !m_app->awaitingSync()) {
-        if (m_app->busy() || m_app->syncRunning()) {
-            emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
-            return;
-        }
-        m_replacingData = true;
-        const bool replaced = m_app->replaceWithEmpty();
-        m_replacingData = false;
-        if (!replaced) {
-            emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
-            return;
-        }
-        p = peer(peerId);
+    if (p->syncing) {
+        // Still loading for an earlier decision: that one will not swap now; decide again after
+        emit message(qtTrId("sync.replace_changed"));
+        return;
     }
+    if (mode == SyncController::ReplaceLocal && !m_app->awaitingSync()) {
+        replaceByPeer(peerId);   // the decision is made once the other device's data are here
+        return;
+    }
+    finishJoin(peerId);
+}
+
+void WifiController::replaceByPeer(const QString &peerId)
+{
+    PeerInfo *p = peer(peerId);
+    if (!p || p->syncing || m_app->busy() || m_app->syncRunning() || m_app->testMode() || p->host.isEmpty()
+        || p->port == 0) {
+        emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
+        return;
+    }
+    ensureIdentity();
+    p->syncing = true;
+    emit peersChanged();
+    beginWork();
+    const Wifi::Identity me = identity();
+    const Wifi::Peer other = p->peer;
+    const QString host = p->host;
+    const quint16 port = p->port;
+    const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-peer.db"_s);
+    const AppController::ReplaceTicket ticket = m_app->beginReplace();
+    // First the other device's data are loaded into a new database (the data here stay open and
+    // untouched); only when that is complete does exactly that file take their place – held
+    // until then, so nothing can switch the data meanwhile
+    const auto work = [me, other, host, port, loadedPath] {
+        Wifi::Loaded r;
+        QTcpSocket socket;
+        socket.connectToHost(host, port);
+        if (!socket.waitForConnected(kConnectMs)) {
+            r.error = socket.errorString();
+            return r;
+        }
+        SocketChannel channel(&socket);
+        r = Wifi::loadInto(loadedPath, &channel, me, other);
+        socket.disconnectFromHost();
+        if (socket.state() != QAbstractSocket::UnconnectedState)
+            socket.waitForDisconnected(1000);
+        return r;
+    };
+    const auto done = [this, peerId, loadedPath, ticket](const Wifi::Loaded &r) {
+        if (PeerInfo *p = peer(peerId))
+            p->syncing = false;
+        emit peersChanged();
+        bool replaced = false;
+        const PeerInfo *still = peer(peerId);
+        const bool stillAsked = still && still->paused;   // removed or decided meanwhile: no swap
+        if (r.complete() && stillAsked) {
+            m_replacingData = true;
+            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
+            m_replacingData = false;
+        } else {
+            Qupil::TakeOver::removeDatabaseFiles(loadedPath);
+        }
+        endWork();
+        if (!r.complete()) {
+            //: Nothing was replaced, the data here stay as they are
+            emit message(r.status == Wifi::Status::Ok ? qtTrId("wifi.replace_empty")
+                         : r.status == Wifi::Status::Outdated ? qtTrId("wifi.error.version")
+                         : qtTrId("wifi.replace_failed"));
+            return;   // still asked: the decision did not happen
+        }
+        if (!replaced) {
+            emit message(qtTrId("sync.replace_changed"));   // changed or decided meanwhile, or failed
+            return;
+        }
+        finishJoin(peerId);
+    };
+    if (!inWorker<Wifi::Loaded>(m_app, this, work, done)) {
+        if (PeerInfo *again = peer(peerId))
+            again->syncing = false;
+        emit peersChanged();
+        endWork();
+        emit message(qtTrId("work.no_thread"));
+    }
+}
+
+void WifiController::finishJoin(const QString &peerId)
+{
+    PeerInfo *p = peer(peerId);
     m_app->joinDecided();
     // The decision covers the data as it is now: every device that waited may sync
     for (PeerInfo &other : m_peers)
@@ -566,6 +645,7 @@ void WifiController::resolveJoin(const QString &peerId, int mode)
 
 void WifiController::forget(const QString &peerId)
 {
+    m_app->cancelReplace();   // a replace by this device still loading must not swap
     for (int i = 0; i < m_peers.size(); ++i) {
         if (m_peers.at(i).peer.id == peerId) {
             m_peers.removeAt(i);
@@ -582,6 +662,7 @@ void WifiController::forget(const QString &peerId)
 //! see a new device, which they can pair with again)
 void WifiController::resetAll()
 {
+    m_app->cancelReplace();
     stopPairing();
     m_peers.clear();
     m_found.clear();
@@ -633,7 +714,7 @@ void WifiController::syncWith(const QString &peerId)
     const quint16 port = p->port;
     const QString databasePath = m_app->databasePath();
     struct Result { Wifi::Status status = Wifi::Status::Failed; Wifi::Stats stats; QString error; bool reached = false; };
-    inWorker<Result>(this, [me, other, host, port, databasePath] {
+    const auto work = [me, other, host, port, databasePath] {
         Result r;
         QTcpSocket socket;
         socket.connectToHost(host, port);
@@ -653,7 +734,8 @@ void WifiController::syncWith(const QString &peerId)
             socket.waitForDisconnected(1000);
         db.close();
         return r;
-    }, [this, peerId](const Result &r) {
+    };
+    const auto done = [this, peerId](const Result &r) {
         if (PeerInfo *p = peer(peerId)) {
             p->syncing = false;
             if (r.status == Wifi::Status::Ok) {
@@ -672,7 +754,12 @@ void WifiController::syncWith(const QString &peerId)
             applied(r.stats);
         emit peersChanged();
         endWork();
-    });
+    };
+    // Held by inWorker; no thread: ended as failed
+    if (!inWorker<Result>(m_app, this, work, done)) {
+        done(Result {});   // ended as failed
+        emit message(qtTrId("work.no_thread"));
+    }
 }
 
 void WifiController::accept(qintptr socketDescriptor)
@@ -698,7 +785,7 @@ void WifiController::accept(qintptr socketDescriptor)
     const QString databasePath = m_app->databasePath();
     beginWork();
     struct Result { Wifi::ServeResult serve; QString host; };
-    inWorker<Result>(this, [socketDescriptor, state, me, databasePath] {
+    const auto work = [socketDescriptor, state, me, databasePath] {
         Result r;
         QTcpSocket socket;
         if (!socket.setSocketDescriptor(socketDescriptor))
@@ -717,7 +804,8 @@ void WifiController::accept(qintptr socketDescriptor)
             socket.waitForDisconnected(1000);
         db.close();
         return r;
-    }, [this](const Result &r) {
+    };
+    const auto done = [this](const Result &r) {
         const Wifi::ServeResult &s = r.serve;
         if (s.kind == Wifi::ServeResult::Paired) {
             if (s.status == Wifi::Status::Ok) {
@@ -756,7 +844,14 @@ void WifiController::accept(qintptr socketDescriptor)
             emit peersChanged();
         }
         endWork();
-    });
+    };
+    // Held by inWorker; no thread: the socket is closed, the other side hears it at once
+    if (!inWorker<Result>(m_app, this, work, done)) {
+        QTcpSocket socket;
+        if (socket.setSocketDescriptor(socketDescriptor))
+            socket.abort();
+        endWork();
+    }
 }
 
 void WifiController::applied(const Wifi::Stats &stats)

@@ -118,7 +118,7 @@ private slots:
         QVERIFY(m_data->practiceTasks(m_membership).isEmpty());
         QVERIFY(m_data->savePracticeTask(m_student, m_membership, QString(), u"Frei"_s,
                                          { QVariantMap { { u"text"_s, u"Punkt"_s } } }).isEmpty());
-        QVERIFY(!m_data->deletePracticeTask(u"irgendetwas"_s));
+        QVERIFY(!m_data->deletePracticeTask(m_membership, u"irgendetwas"_s));
         QVERIFY(m_data->practiceLessons(m_membership).isEmpty());
         QVERIFY(m_data->completePracticeLesson(m_student, m_membership, u"2026-12-15"_s).isEmpty());
         QVERIFY(m_store->create(u"practice_task"_s, { { u"student_id"_s, m_student },
@@ -471,9 +471,10 @@ private slots:
     void planToTasks()
     {
         const QString plan = m_data->savePlan(m_membership, QString(), u"2026-11-17"_s,
-                                              u"**Bach**\nTakt 1–8\nPedal später\n\n**Etüde**\nNr. 3\n\n**Jazz**\nBlues in F"_s, false);
+                                              u"**Bach**\nTakt 1–8\nPedal später\n\n**Etüde**\nNr. 3\n\n**Jazz**\nBlues in F"_s, false, QString());
         QVERIFY(!plan.isEmpty());
-        QVERIFY(m_data->planToTasks(plan, u"**Bach**\nTakt 1–8\nPedal später\n\n**Etüde**\nNr. 3"_s, u"**Jazz**\nBlues in F"_s, false));
+        QVERIFY(m_data->planToTasks(plan, u"**Bach**\nTakt 1–8\nPedal später\n\n**Etüde**\nNr. 3"_s, u"**Jazz**\nBlues in F"_s, false,
+                                    QString(), m_data->get(u"plan"_s, plan).value(u"content"_s).toString()));
         const QVariantList list = m_data->tasksOn(m_membership, u"2026-11-17"_s);
         QCOMPARE(list.size(), 2);
         QCOMPARE(list.at(0).toMap().value(u"title"_s).toString(), u"Bach"_s);
@@ -499,7 +500,7 @@ private slots:
         QCOMPARE(blocks, u"**Bach**\nTakt 1–8\n\n**Etüde**\n\n**Nur eine Zeile**"_s);
         QCOMPARE(m_data->blocksAsTasks(blocks).size(), 3);
         // Saved as a plan, unchanged
-        const QString plan = m_data->savePlan(m_membership, QString(), u"2026-12-01"_s, blocks, false);
+        const QString plan = m_data->savePlan(m_membership, QString(), u"2026-12-01"_s, blocks, false, QString());
         QCOMPARE(m_data->plans(m_membership).value(0).toMap().value(u"content"_s).toString(), blocks);
         Q_UNUSED(plan)
     }
@@ -507,8 +508,9 @@ private slots:
     void planPrivatePart()
     {
         const QString plan = m_data->savePlan(m_membership, QString(), u"2026-11-17"_s,
-                                              u"**Bach**\nTakt 1–8\n\n**Gespräch**\nLeihinstrument"_s, false);
-        QVERIFY(m_data->planToTasks(plan, u"**Bach**\nTakt 1–8"_s, QString(), false, u"**Gespräch**\nLeihinstrument"_s));
+                                              u"**Bach**\nTakt 1–8\n\n**Gespräch**\nLeihinstrument"_s, false, QString());
+        QVERIFY(m_data->planToTasks(plan, u"**Bach**\nTakt 1–8"_s, QString(), false, u"**Gespräch**\nLeihinstrument"_s,
+                                    m_data->get(u"plan"_s, plan).value(u"content"_s).toString()));
         QCOMPARE(m_data->tasksOn(m_membership, u"2026-11-17"_s).size(), 1);
         const QVariantList notes = m_data->notes(m_membership);
         QCOMPARE(notes.size(), 1);

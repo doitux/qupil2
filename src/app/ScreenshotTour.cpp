@@ -280,14 +280,14 @@ void ScreenshotTour::addSamplePlans()
                                 u"Neues Stück aussuchen: Gavotte oder Menuett"_s
                               : u"**G major scale** over two octaves, slowly with metronome (60)\nBourrée: bars 9–16 by heart\n"
                                 u"Choose a new piece: gavotte or minuet"_s,
-                           false);
+                           false, {});
         } else if (lesson.value(u"kind"_s).toInt() == 2) {
             m_plan = data->savePlan(membership, {}, today,
                                     de ? u"Aufwärmen: Rhythmus-Kanon im 6/8-Takt\nLagenwechsel 1.–3. Lage: abhören\n"
                                          u"Duett „Frühling“: Einsätze und Dynamik"_s
                                        : u"Warm-up: rhythm canon in 6/8\nShifting 1st–3rd position: check\n"
                                          u"Duet “Spring”: entries and dynamics"_s,
-                                    true);
+                                    true, {});
         }
     }
 }
@@ -386,7 +386,7 @@ void ScreenshotTour::addLongNote()
                                              u"- String crossings slowly first\n"
                                              u"\n"
                                              u"Recital: decide the order of the pieces"_s,
-                                        false);
+                                        false, {});
             break;
         }
     }

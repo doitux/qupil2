@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2006-2026 Felix Hammer
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+//
+// The one way to run work in a worker thread whose result is written afterwards in the GUI
+// thread (a rule makes sure no other worker thread is started, review round 13). Its result
+// always reaches the data the work began with:
+//   inWorker         holds the open data meanwhile (AppController::beginSync): test mode,
+//                    restore, take-over and reset wait or are refused (practice book, sync,
+//                    setting up the Nextcloud – it changes the server, its answer is never
+//                    dropped; it replaces the data through replaceWithLoadedFromHeldWork);
+//   inWorkerForData  does not hold it; if it was switched meanwhile, the result is dropped and
+//                    dropped() runs instead (checking the Nextcloud folder, pairing over Wi-Fi:
+//                    they change nothing on the server).
+// Both return false when no thread could start; then nothing runs and nothing is held.
+
+#pragma once
+
+#include "AppController.h"
+
+#include <QCoreApplication>
+#include <QMetaObject>
+#include <QPointer>
+#include <QThread>
+
+#include <functional>
+
+namespace Qupil {
+
+//! Tests only: the next worker threads fail to start (as when the system has none left)
+inline bool &failWorkerStartForTests()
+{
+    static bool fail = false;
+    return fail;
+}
+
+namespace detail {
+
+//! Starts job in a worker thread; false when there is none
+inline bool startWorker(std::function<void()> job)
+{
+    if (failWorkerStartForTests())
+        return false;
+    QThread *thread = QThread::create(std::move(job));
+    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
+    if (!thread->isRunning() && !thread->isFinished()) {
+        thread->deleteLater();
+        return false;
+    }
+    return true;
+}
+
+} // namespace detail
+
+//! Runs work() in a worker thread, then done(result) in the GUI thread (if context is alive),
+//! holding the open data in between
+template<typename Result, typename Work, typename Done>
+bool inWorker(AppController *app, QObject *context, Work work, Done done)
+{
+    QPointer<QObject> guard(context);
+    QPointer<AppController> holder(app);
+    if (app)
+        app->beginSync();   // the data stays the open one until done() has written
+    const bool started = detail::startWorker([guard, holder, work, done] {
+        Result result = work();
+        // The pointers are looked at in the GUI thread only, where the objects live
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [guard, holder, result, done] {
+            if (guard)
+                done(result);
+            if (holder)
+                holder->endSync();
+        }, Qt::QueuedConnection);
+    });
+    if (!started && holder)
+        holder->endSync();   // no thread: nothing is held
+    return started;
+}
+
+//! Runs work() in a worker thread, then done(result) in the GUI thread – or dropped() when the
+//! open data was switched meanwhile (counted by AppController::dataGeneration)
+template<typename Result, typename Work, typename Done, typename Dropped>
+bool inWorkerForData(AppController *app, QObject *context, Work work, Done done, Dropped dropped)
+{
+    QPointer<QObject> guard(context);
+    QPointer<AppController> owner(app);
+    const int asked = app ? app->dataGeneration() : 0;
+    return detail::startWorker([guard, owner, asked, work, done, dropped] {
+        Result result = work();
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [guard, owner, asked, result, done, dropped] {
+            if (!guard)
+                return;
+            if (owner && owner->dataGeneration() != asked)
+                dropped();   // other data is open now: nothing of this result goes into it
+            else
+                done(result);
+        }, Qt::QueuedConnection);
+    });
+}
+
+} // namespace Qupil

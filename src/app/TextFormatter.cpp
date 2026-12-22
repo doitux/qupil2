@@ -88,6 +88,16 @@ void TextFormatter::toggleColor(const QColor &color)
     toggle(int(TextFormatting::Attribute::Colored), color);
 }
 
+bool TextFormatter::privateRange() const
+{
+    return has(int(TextFormatting::Attribute::Private));
+}
+
+void TextFormatter::togglePrivate()
+{
+    toggle(int(TextFormatting::Attribute::Private));
+}
+
 bool TextFormatter::isEmpty() const
 {
     QTextDocument *doc = m_document ? m_document->textDocument() : nullptr;

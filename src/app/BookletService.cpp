@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 
 #include "BookletService.h"
+#include "BackgroundWork.h"
 
 #include <QJSEngine>
 #include <QJsonArray>
@@ -31,20 +32,6 @@ BookletService *s_instance = nullptr;
 //! Where the students' folders are, next to the sync folder "Qupil" (not in it)
 const QString kRoot = u"Qupil Übeheft"_s;
 constexpr int kSoonMs = 20 * 1000;
-
-//! Runs fn in a worker thread and delivers its result to done() in the GUI thread
-template<typename Result, typename Work, typename Done>
-void inWorker(QObject *context, Work work, Done done)
-{
-    QPointer<QObject> guard(context);
-    QThread *thread = QThread::create([guard, work, done] {
-        Result result = work();
-        if (guard)
-            QMetaObject::invokeMethod(guard.data(), [result, done] { done(result); }, Qt::QueuedConnection);
-    });
-    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
-}
 
 //! Random text from an alphabet without look-alikes
 QString randomText(int length)
@@ -162,7 +149,7 @@ void BookletService::couple(const QString &studentId)
         std::optional<NextcloudShares::Share> share;
         QString folder, password, error;
     };
-    inWorker<Result>(this, [account] {
+    if (!inWorker<Result>(m_app, this, [account] {
         Result r;
         WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
         r.folder = kRoot + u'/' + randomText(12);
@@ -191,7 +178,10 @@ void BookletService::couple(const QString &studentId)
             { u"created"_s, Clock::today().toString(Qt::ISODate) }, { u"receives"_s, r.share->canReceive() ? 1 : 0 } });
         emit coupled(studentId, id.isEmpty() ? u"save"_s : QString());
         publishAll();
-    });
+    })) {
+        setRunning(job, false);   // no worker thread: tried again later
+        emit coupled(studentId, u"offline"_s);
+    }
 }
 
 void BookletService::endCoupling(const QString &studentId)
@@ -239,7 +229,7 @@ void BookletService::endCoupling(const QString &studentId)
                        c.value(u"password"_s).toString(), c.value(u"folder"_s).toString() });
     }
     using State = NextcloudShares::LinkState;
-    inWorker<QList<State>>(this, [account, links] {
+    if (!inWorker<QList<State>>(m_app, this, [account, links] {
         NextcloudShares api(account.server, account.loginName, account.appPassword);
         QList<State> states;
         for (const Link &l : links) {
@@ -272,7 +262,10 @@ void BookletService::endCoupling(const QString &studentId)
         // Not reachable: try again later; still working: removable only from the account
         // or the Nextcloud it was made on
         emit ended(studentId, unknown ? u"offline"_s : works ? u"link-works"_s : QString());
-    });
+    })) {
+        setRunning(job, false);   // no worker thread: tried again later
+        emit ended(studentId, u"offline"_s);
+    }
 }
 
 QString BookletService::link(const QString &studentId) const
@@ -347,7 +340,7 @@ void BookletService::publish(const QString &onlyStudentId)
         bool ok = false;
         bool listed = false;   // the folder could be read: no files means no device
     };
-    inWorker<QList<Answers>>(this, [account, students, write] {
+    if (!inWorker<QList<Answers>>(m_app, this, [account, students, write] {
         WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
         QList<Answers> out;
         for (const Student &s : students) {
@@ -409,11 +402,14 @@ void BookletService::publish(const QString &onlyStudentId)
             setRunning(u"publish"_s, false);
             return;
         }
-        inWorker<bool>(this, [account, toDelete] {
-            WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
-            for (const QString &path : toDelete)
-                dav.remove(path);
-            return true;
-        }, [this](bool) { setRunning(u"publish"_s, false); });
-    });
+        if (!inWorker<bool>(m_app, this, [account, toDelete] {
+                WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
+                for (const QString &path : toDelete)
+                    dav.remove(path);
+                return true;
+            }, [this](bool) { setRunning(u"publish"_s, false); }))
+            setRunning(u"publish"_s, false);   // no worker thread: deleted next round
+    })) {
+        setRunning(u"publish"_s, false);   // no worker thread: the next round tries again
+    }
 }

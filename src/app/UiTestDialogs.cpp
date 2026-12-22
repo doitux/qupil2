@@ -104,7 +104,8 @@ QQuickItem *flickOf(QObject *editor)
     int best = 1 << 30;
     auto *content = editor ? editor->property("contentItem").value<QQuickItem *>() : nullptr;
     collect(content, [&](QQuickItem *i) {
-        if (!i->inherits("QQuickFlickable") || i->inherits("QQuickListView") || !i->isVisible())
+        if (!i->inherits("QQuickFlickable") || i->inherits("QQuickListView") || !i->isVisible()
+            || i->objectName() == u"sheetToolbar"_s)
             return;
         int depth = 0;
         for (QQuickItem *p = i; p && p != content; p = p->parentItem())
@@ -113,6 +114,18 @@ QQuickItem *flickOf(QObject *editor)
             best = depth;
             found = i;
         }
+    });
+    return found;
+}
+
+//! The item of the sheet with this object name
+QQuickItem *itemNamed(QObject *editor, const QString &name)
+{
+    QQuickItem *found = nullptr;
+    auto *content = editor ? editor->property("contentItem").value<QQuickItem *>() : nullptr;
+    collect(content, [&](QQuickItem *i) {
+        if (!found && i->objectName() == name)
+            found = i;
     });
     return found;
 }
@@ -170,6 +183,8 @@ void UiTest::addDialogCases()
     const QList<Dialog> dialogs = {
         { u"NoteEditor"_s, u"note"_s, u"edit"_s, [id] { return QVariantList { id("membership"), QString() }; } },
         { u"NoteEditor"_s, u"plan"_s, u"editPlan"_s, [id] { return QVariantList { id("membership"), QString() }; } },
+        // "+ Stunde" with the lesson's tasks and "Stunde abschließen" (phase 3, Tastatur B)
+        { u"NoteEditor"_s, u"lesson-window"_s, u"editLessonPreview"_s, [id] { return QVariantList { id("membership") }; } },
         { u"TaskEditor"_s, u"tasks"_s, u"edit"_s, [id] { return QVariantList { id("membership"), id("today") }; } },
         { u"PlanFinish"_s, u"plan-finish"_s, u"start"_s, [id] { return QVariantList { id("membership"), id("plan") }; } },
         { u"PlanFinish"_s, u"plan-from-note"_s, u"startFromNote"_s, [id] { return QVariantList { id("membership"), id("note") }; } },
@@ -223,7 +238,7 @@ void UiTest::addDialogCases()
             ids->insert(u"student"_s, student);
             ids->insert(u"today"_s, today);
             ids->insert(u"plan"_s, m_data->savePlan(membership, {}, today,
-                                                    u"**UI-Etüde Nr. 8**\nTakt 1–16 langsam\nTakt 17–32\n\nUI-Tonleiter G-Dur"_s, false));
+                                                    u"**UI-Etüde Nr. 8**\nTakt 1–16 langsam\nTakt 17–32\n\nUI-Tonleiter G-Dur"_s, false, {}));
             ids->insert(u"note"_s, m_data->addNote(membership, u"2026-01-05"_s,
                                                    u"**UI-Sonatine**\n1. Satz\n2. Satz\n\nUI-Bogenhaltung"_s, false));
             // Coupled (as another device of the teacher would sync it): tasks and the sheet's name field
@@ -414,14 +429,31 @@ void UiTest::addDialogCases()
                                        bad << u"sheet under the keyboard (bottom %1, keyboard at %2)"_s.arg(qRound(bottom)).arg(qRound(kbTop));
                                    const QString acceptText = run->editor->property("acceptText").toString();
                                    const bool showAccept = run->editor->property("showAccept").toBool();
-                                   for (const QString &text : showAccept ? QStringList { acceptText, run->editor->property("rejectText").toString() }
-                                                                         : QStringList { run->editor->property("rejectText").toString() }) {
+                                   QStringList shown = showAccept ? QStringList { acceptText, run->editor->property("rejectText").toString() }
+                                                                  : QStringList { run->editor->property("rejectText").toString() };
+                                   // The second action ("Stunde abschließen") stays in the bar above the keyboard
+                                   if (run->editor->property("hasSecond").toBool())
+                                       shown << run->editor->property("secondShortText").toString();
+                                   for (const QString &text : std::as_const(shown)) {
                                        QQuickItem *b = buttonOf(run->editor, text);
                                        const QRectF r = sceneRect(b);
                                        if (!b)
                                            bad << u"„%1“ not shown"_s.arg(text);
                                        else if (r.top() < -0.5 || r.bottom() > kbTop + 1 || r.left() < -0.5 || r.right() > m_window->width() + 0.5)
                                            bad << u"„%1“ cut off or under the keyboard (%2)"_s.arg(text, rectText(r));
+                                   }
+                                   // The bar above the keyboard never runs under the second action; what
+                                   // does not fit scrolls sideways (review round 2)
+                                   QQuickItem *bar = itemNamed(run->editor, u"sheetToolbar"_s);
+                                   QQuickItem *second = itemNamed(run->editor, u"sheetSecondSmall"_s);
+                                   if (bar && second && bar->isVisible() && second->isVisible()) {
+                                       const QRectF a = sceneRect(bar);
+                                       const QRectF b = sceneRect(second);
+                                       if (a.right() > b.left() + 0.5)
+                                           bad << u"the format buttons run under „%1“ (%2, %3)"_s.arg(
+                                               second->property("text").toString(), rectText(a), rectText(b));
+                                       if (bar->property("contentWidth").toReal() > a.width() + 0.5 && !bar->property("interactive").toBool())
+                                           bad << u"format buttons cut off without scrolling"_s;
                                    }
                                    if (!run->field->hasActiveFocus())
                                        bad << u"the field lost the cursor"_s;
@@ -493,6 +525,8 @@ void UiTest::addDialogCases()
                     QStringList texts { run->editor->property("rejectText").toString() };
                     if (showAccept)
                         texts.prepend(run->editor->property("acceptText").toString());
+                    if (run->editor->property("hasSecond").toBool())
+                        texts << run->editor->property(run->editor->property("bottomButton").toBool() ? "secondShortText" : "secondText").toString();
                     for (const QString &text : texts) {
                         QQuickItem *b = buttonOf(run->editor, text);
                         const QRectF r = sceneRect(b);

@@ -34,6 +34,12 @@ Sheet {
     property var privates: []
     //! Set when blocks of this note go into the plan of the next lesson
     property string fromNoteId
+    //! That note was "Nur für mich" when the sheet opened (another device may delete it
+    //! meanwhile: the plan stays private all the same, review round 4)
+    property bool sourcePrivate: false
+    //! That note's text when the sheet opened: a range "Nur für mich" added elsewhere meanwhile
+    //! makes the plan private too (round 6)
+    property string sourceLoaded
     //! … from a lesson's tasks (startFromTasks) instead of a note
     property bool fromTasks: false
     property bool forAll: false
@@ -73,20 +79,23 @@ Sheet {
     }
 
     //! "Edit before saving": the note editor takes over
-    signal editRequested(string membershipId, string planId, string content, string rest, int restCount)
+    //! \a loaded: the plan as this sheet loaded it (the editor compares with it, round 6)
+    signal editRequested(string membershipId, string planId, string content, string rest, int restCount, string loaded)
     //! The same for a coupled student: the tasks editor, with the private part as the note
-    signal editTasksRequested(string membershipId, string planId, string covered, string privateText, string rest)
+    signal editTasksRequested(string membershipId, string planId, string covered, string privateText, string rest, string loaded)
 
     function start(membership, id) {
         membershipId = membership
         fromNoteId = ""
         fromTasks = false
+        sourcePrivate = false
         plan = Data.plans(membership).find(p => p.id === id) || ({})
         blocks = plan.blocks || []
         checks = blocks.map(() => true)
         lineChecks = blocks.map(() => null)
         peeked = blocks.map(() => false)
-        privates = blocks.map(() => false)
+        // A block with anything "Nur für mich" is locked from the start (S4, review round 4)
+        privates = blocks.map(b => Data.hasPrivate(b.text || ""))
         nextDate = plan.date ? Data.nextLessonDate(membership, plan.date) : ""
         open()
     }
@@ -96,6 +105,8 @@ Sheet {
         fromNoteId = noteId
         fromTasks = false
         const n = Data.notes(membership).find(x => x.id === noteId) || ({})
+        sourcePrivate = n.visibility === 1
+        sourceLoaded = n.content || ""
         plan = ({ id: "", date: n.date || "" })
         blocks = Data.blocks(n.content || "")
         checks = blocks.map(() => false)
@@ -112,6 +123,7 @@ Sheet {
         membershipId = membership
         fromNoteId = "tasks"
         fromTasks = true
+        sourcePrivate = false
         const list = Data.tasksOn(membership, date)
         plan = ({ id: "", date: date })
         blocks = Data.blocks(Data.tasksAsBlocks(list))
@@ -131,9 +143,17 @@ Sheet {
         const hidden = []
         blocks.forEach((b, i) => {
             const state = blockState(i)
-            const into = privates[i] === true ? hidden : done
+            // Locked blocks go into the private note only on the coupled way (tasks); as a note
+            // they stay in it with their private ranges (review round 5: they were lost there)
+            const locked = coupled && privates[i] === true
+            const into = locked ? hidden : done
+            // A locked block left for the next lesson stays private there too (review round 5)
+            const keep = text => locked ? Data.markedPrivate(text) : text
             if (state !== 1) {
-                (state === 2 ? into : left).push(b.text)
+                if (state === 2)
+                    into.push(b.text)
+                else
+                    left.push(keep(b.text))
                 return
             }
             // The heading bold as a whole: alone, the part stays a block (NoteFormat::blocks)
@@ -142,7 +162,7 @@ Sheet {
                           ? t : "**" + t.replace(/\*\*/g, "") + "**"
             const lines = linesOf(i)
             into.push([title].concat(lines.filter((x, j) => lineTicked(i, j))).join("\n"))
-            left.push([title].concat(lines.filter((x, j) => !lineTicked(i, j))).join("\n"))
+            left.push(keep([title].concat(lines.filter((x, j) => !lineTicked(i, j))).join("\n")))
         })
         const sep = grouped ? "\n\n" : "\n"
         return [done.join(sep), left.join(sep), left.length, hidden.join(sep)]
@@ -210,6 +230,12 @@ Sheet {
                + (left.length > 0 ? " " + qsTrId("plan.finish.blocks_left").arg(names(left, false)).arg(next) : "")
     }
 
+    //! The message when the gate refused finishing the plan (deleted, private or a private copy)
+    function refusedText() {
+        return Data.gateRefusal("plan", plan.id, (plan.shared || 1) > 1, plan.content || "", false) === "copy"
+               ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere")
+    }
+
     title: fromNoteId ? qsTrId("plan.from_note.title") : qsTrId("plan.finish.title")
     //! Coupled with the practice book: what was covered becomes tasks, not a note
     readonly property bool coupled: Data.revision >= 0 && membershipId !== ""
@@ -219,12 +245,25 @@ Sheet {
     onAccepted: {
         const [done, left] = parts()
         if (fromNoteId) {
-            if (Data.savePlan(membershipId, "", nextDate, done, forAll))
+            // From a note "Nur für mich": the plan keeps it so (its ranges come along as they are);
+            // otherwise the note made from the plan later would be public (S4, own review round 3)
+            // Private when it was or is now – a new range, the switch, or gone meanwhile (it may have
+            // been made private before it was deleted): asked at the gate's side (round 6)
+            const nowPrivate = !fromTasks && Data.sourceNowPrivate(fromNoteId, sourceLoaded)
+            const planned = sourcePrivate || nowPrivate ? Data.markedPrivate(done) : done
+            // Added to the plan of that day: refused only when another copy of it has text "Nur für
+            // mich" this sheet does not show – said so (fresh check before round 7)
+            if (Data.savePlan(membershipId, "", nextDate, planned, forAll, ""))
                 Nav.toast(qsTrId("plan.from_note.done").arg(Data.formatDate(nextDate, true)))
+            else
+                Nav.toast(qsTrId("plan.copy_private"))
         } else if (coupled) {
-            Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3])
+            // Refused when the plan got a range "Nur für mich" elsewhere meanwhile: said so (round 6)
+            if (!Data.planToTasks(plan.id, done, left, (plan.shared || 1) > 1, parts()[3], plan.content || ""))
+                Nav.toast(refusedText())
         } else {
-            Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1)
+            if (Data.planToNote(plan.id, done, left, (plan.shared || 1) > 1, plan.content || "") === "")
+                Nav.toast(refusedText())
         }
     }
 
@@ -464,11 +503,15 @@ Sheet {
             const membership = sheet.membershipId
             const id = sheet.plan.id
             const coupled = sheet.coupled
+            const loaded = sheet.plan.content || ""
             sheet.close()
+            // Coupled: the private ranges of unlocked blocks go into the note too – the tasks editor
+            // leaves them out of the tasks (blocksAsTasks), they must not get lost (round 6)
+            const ranges = coupled ? Data.blocks(done).filter(b => Data.hasPrivate(b.text)).map(b => Data.markedPrivate(b.text)) : []
             if (coupled)
-                sheet.editTasksRequested(membership, id, done, hidden, left)
+                sheet.editTasksRequested(membership, id, done, [hidden].concat(ranges).filter(x => x !== "").join("\n\n"), left, loaded)
             else
-                sheet.editRequested(membership, id, done, left, count)
+                sheet.editRequested(membership, id, done, left, count, loaded)
         }
     }
 }

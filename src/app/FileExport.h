@@ -23,4 +23,9 @@ bool available();
 */
 void exportFile(const QString &path, std::function<void(bool saved, const QString &name)> done);
 
+//! Tests only (desktop): the next export waits until finishForTests() answers it, like the
+//! system's "Save to Files" that answers later
+void deferForTests(bool defer);
+void finishForTests(bool saved, const QString &name);
+
 } // namespace FileExport

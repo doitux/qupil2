@@ -68,11 +68,12 @@ SubPage {
                         if (taps >= 7) {
                             taps = 0
                             const wanted = !App.testMode
-                            App.setTestMode(wanted)
-                            if (!wanted)
-                                Nav.toast(qsTrId("testmode.off"))
+                            // Refused while a sync or the practice book works: say so, the
+                            // teacher must not think the sample data is open (round 12)
+                            if (App.setTestMode(wanted))
+                                Nav.toast(qsTrId(wanted ? "testmode.on" : "testmode.off"))
                             else if (App.testModeError === "")
-                                Nav.toast(qsTrId("testmode.on"))
+                                Nav.toast(qsTrId("testmode.busy"))
                         } else if (taps >= 4) {
                             Nav.toast(qsTrId(App.testMode ? "testmode.taps_off" : "testmode.taps_on", 7 - taps))
                         } else if (taps === 1) {

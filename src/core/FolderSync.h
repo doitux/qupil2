@@ -85,6 +85,28 @@ public:
     std::optional<bool> isSetUp();
     //! Devices whose changes are in the folder (readable without the password); nullopt on error
     std::optional<QStringList> origins();
+    //! What loadInto brought
+    struct Loaded
+    {
+        Status status = Status::Failed;
+        int applied = 0;   //!< changes that arrived
+        bool hasData = false;   //!< students, lessons or appointments (not just default lists)
+        QString error;
+        bool complete() const { return status == Status::Ok && hasData; }
+    };
+    /*!
+        Replacing a device's data by the folder's, first step (review round 15): the whole
+        folder is loaded into a new database at \a path, with the same run as every sync, but
+        only reading: nothing is written into the folder (the sync after the swap does that).
+        Complete only with students, lessons or appointments, not just default lists.
+        Only when complete() the database is there, closed and ready to be swapped in – it is
+        exactly what replaces the data. Otherwise the file is removed and the device's data
+        stay as they are: an empty folder, a broken, empty or too new batch, a folder that
+        changed meanwhile (another password) never empty the device.
+    */
+    static Loaded loadInto(const QString &path, RemoteFolder *remote, const QByteArray &key,
+                           const QString &deviceName, const QString &app,
+                           const QString &root = QStringLiteral("Qupil"));
     /*!
         First device: creates key.json for this password. Other devices: checks
         the password. Returns the key to keep on this device (empty on failure).
@@ -129,6 +151,7 @@ private:
     QString m_error;
     QString m_app;
     QStringList m_removeDevices;
+    bool m_readOnly = false;   //!< loadInto: download only, nothing written into the folder
 };
 
 //! Changes as compact, compressed bytes (sync files and Wi-Fi messages)

@@ -59,6 +59,7 @@ AbstractButton {
             implicitWidth: 52
             implicitHeight: 32
             radius: 16
+            opacity: row.enabled ? 1 : 0.5   // locked (e.g. kept on by a coupling)
             color: row.checked ? Theme.switchOn : Theme.switchOff
             Behavior on color { ColorAnimation { duration: 120 } }
             Rectangle {

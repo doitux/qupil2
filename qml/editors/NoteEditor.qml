@@ -5,6 +5,10 @@
 // chosen under Appearance).
 // In group lessons it can be saved for all students of the lesson.
 // Also the plan of a lesson (editPlan) and a note made from a plan (fromPlan).
+// Test mode with tasks (phase 3): "+ Stunde" is this window with the lesson's tasks above the
+// note, "Speichern" (only saves) and "Stunde abschließen" (publishes); "Vorbereiten" is the
+// plan with the tasks to mark as due (decisions 17.12.2026). A card without task management
+// keeps the plain note window (3A).
 
 import QtQuick
 import QtQuick.Controls
@@ -16,6 +20,27 @@ Sheet {
 
     property string membershipId
     property string noteId
+    //! The lesson's tasks above the note (test mode, task management on, a single lesson)
+    property bool withTasks: false
+    property string studentId
+    //! "Nur für mich" (D-35): whole notes and marked ranges, in test mode (schema 9) only –
+    //! older devices know neither, so it waits for the release (phase 6)
+    readonly property bool privateAllowed: App.testMode && Data.practiceTasksAvailable() && !plan && singleLesson
+                                           && groupSize === 1
+    property bool notePrivate: false
+    //! "Nur für mich" as the window loaded it: only a change in the window is written (another
+    //! device may have made the note private meanwhile, S4, review round 5)
+    property bool loadedPrivate: false
+    //! The note's stored text when the window loaded it: a range "Nur für mich" added elsewhere
+    //! meanwhile refuses the old text (S4, round 6)
+    property string loadedStored
+    //! The plan's stored text when the window loaded it (the gate refuses an old text over a
+    //! range "Nur für mich" added elsewhere, or a plan deleted meanwhile; review round 6)
+    property string loadedPlan
+    //! The lesson of that day is already closed: no second closing (I-09)
+    property bool lessonClosed: false
+    //! The lesson the window was opened for (two on one day stay two, I-15)
+    property string lessonEntry
     property string date
     property bool forAll: true
     property var info: ({})
@@ -23,50 +48,205 @@ Sheet {
     property string copiedFrom
     //! The line above the text instead of the one for a copied note
     property string copiedText
+    //! "Neue Notiz aus dieser": the older note and its text as loaded – made private or deleted
+    //! meanwhile, the new note is kept private (Data.sourceNowPrivate, review round 6)
+    property string copiedSource
+    property string copiedLoaded
     //! A lesson plan instead of a note (planId: the plan changed, "" for a new one)
     property bool plan: false
     property string planId
     //! A note made from a plan: the plan, and what stays planned (one point per line)
     property string fromPlanId
+    //! The plan's content when the note from it was started (a plan made private meanwhile is refused)
+    property string fromPlanLoaded
     property string rest
 
     readonly property int groupSize: info.groupSize || 1
+    //! A single lesson (a group with one student now is still a group: its notes are for all, phase 7)
+    readonly property bool singleLesson: info.kind === 1
     //! Qupil is quitting: the editor closing then keeps its draft
     property bool quitting: false
     //! Opened again with a draft: the line above the text has no "Clear" ("Cancel" drops it)
     property bool draft: false
 
+    //! The day a new note is for (editLesson); empty: today
+    property string dayAsked
+    //! edit() called by editPlan, copy or fromPlan: no lesson window (its note must not be
+    //! taken over: the plan or the copy is a text of its own)
+    property bool notLesson: false
+    //! A note from a plan keeps the plan's day (planToNote takes it); in the lesson window and
+    //! "Vorbereiten" choosing a day opens that day's lesson (pickDate)
+    readonly property bool dateLocked: fromPlanId !== ""
+    //! An ended lesson (decision 18.12.2026, A): ticks, "geschafft", the note and closing only
+    property bool lessonEnded: false
+    //! What the window showed when it was loaded: a new day is chosen only before anything changed
+    property string loadedNote
+    property string loadedTasks
+    function changed() {
+        return formatter.markup() !== loadedNote || (withTasks && lessonTasks.snapshot() !== loadedTasks)
+    }
+    //! The lesson window and "Vorbereiten": choosing a day opens that day's lesson (or plan) in
+    //! the same window – before anything was changed, so nothing typed is lost (review round 3)
+    function pickDate(value) {
+        const day = value || Data.today()
+        if (day === date)
+            return true
+        if (!withTasks) {
+            date = day
+            return true
+        }
+        if (changed()) {
+            Nav.toast(qsTrId("practice.lesson.date_first"))
+            return false
+        }
+        const member = Data.get("membership", membershipId)
+        if (member.end_date && day >= member.end_date) {
+            Nav.toast(qsTrId("practice.lesson.date_after_end"))
+            return false
+        }
+        // Nor a day before the lesson began (start_date: the first day with, review round 4)
+        if (member.start_date && day < member.start_date) {
+            Nav.toast(qsTrId("practice.lesson.date_before_start"))
+            return false
+        }
+        if (plan) {
+            const p = Data.plans(membershipId).find(x => x.date === day)
+            planId = p ? p.id : ""
+            noteText.text = p ? Data.noteHtml(p.content || "", Theme.noteMark) : ""
+            date = day
+            setupTasks(true)
+        } else {
+            noteId = ""
+            notePrivate = false
+            noteText.text = ""
+            date = day
+            setupTasks(false)
+        }
+        rememberLoaded()
+        return true
+    }
+    function rememberLoaded() {
+        loadedPrivate = notePrivate
+        loadedStored = noteId ? (Data.get("note", noteId).content || "") : ""
+        loadedPlan = plan && planId ? (Data.get("plan", planId).content || "") : ""
+        loadedNote = formatter.markup()
+        loadedTasks = withTasks ? lessonTasks.snapshot() : ""
+    }
+    //! The lesson window of an earlier day (a lesson saved but not closed): that lesson
+    property string entryAsked
+    function editLesson(membership, day, entry) {
+        dayAsked = day
+        entryAsked = entry || ""
+        edit(membership, "")
+    }
     function edit(membership, note) {
         membershipId = membership
         noteId = note
         draft = false
         copiedFrom = ""
         copiedText = ""
+        copiedSource = ""
+        copiedLoaded = ""
         plan = false
         planId = ""
         fromPlanId = ""
         rest = ""
         info = Data.membershipInfo(membership)
         const defaultForAll = Data.setting("save_for_all_students", 1) !== 0
+        notePrivate = false
+        lessonClosed = false
         if (note) {
             const n = Data.get("note", note)
+            notePrivate = n.visibility === 1
             date = n.date || Data.today()
             noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
             const copies = Data.notes(membership).find(x => x.id === note)
             forAll = defaultForAll && copies !== undefined && copies.shared > 1
         } else {
-            date = Data.today()
+            date = dayAsked !== "" ? dayAsked : Data.today()
             noteText.text = ""
             forAll = defaultForAll
         }
+        dayAsked = ""
+        withTasks = false
+        lessonEntry = ""
+        if (!notLesson)
+            setupTasks(false)
+        entryAsked = ""
         open()
-        noteText.forceActiveFocus()
+        rememberLoaded()
+        // With tasks the list comes first: the keyboard stays down until one types
+        if (!withTasks)
+            noteText.forceActiveFocus()
+    }
+
+    //! Test mode: the lesson's tasks come into the window (a new lesson note or the plan)
+    function setupTasks(asPrepare) {
+        studentId = Data.get("membership", membershipId).student_id || ""
+        const member = Data.get("membership", membershipId)
+        // Not for a lesson the student has left (end_date: the first day without, OP-02)
+        const active = (!member.end_date || member.end_date > date) && (!member.start_date || member.start_date <= date)
+        lessonEnded = !!member.end_date && member.end_date <= Data.today()
+        withTasks = App.testMode && Data.practiceTasksAvailable() && studentId !== "" && singleLesson && active
+                    && (asPrepare || noteId === "") && !!Data.practiceCardInfo(membershipId).managed
+        if (!withTasks)
+            return
+        const lesson = Data.practiceLesson(membershipId, date, entryAsked)
+        lessonClosed = !asPrepare && !!lesson.closed
+        lessonEntry = lesson.entry_id || ""
+        // "+ Stunde" again the same day: the lesson's note, not a second one
+        if (!asPrepare && noteId === "" && lesson.note_id && Data.get("note", lesson.note_id).id) {
+            noteId = lesson.note_id
+            const n = Data.get("note", noteId)
+            noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
+            // A note "Nur für mich" stays so (review phase 3)
+            notePrivate = n.visibility === 1
+        }
+        practiceAdapter.membershipId = membershipId
+        practiceAdapter.name = Data.get("student", studentId).forename || ""
+        practiceAdapter.date = date
+        practiceAdapter.due = lesson.due || []
+        lessonTasks.ticksOnly = lessonEnded
+        lessonTasks.load(asPrepare)
+    }
+    //! The lesson window as it looks with tasks, without a test-mode database: for the
+    //! keyboard test of every editor sheet (UiTestDialogs, "dialogs-lesson")
+    function editLessonPreview(membership) {
+        edit(membership, "")
+        withTasks = true
+        practiceAdapter.membershipId = membership
+        practiceAdapter.date = date
+        practiceAdapter.due = []
+        lessonTasks.load(false)
+    }
+    //! Saves the tasks of the window (after the note or plan is saved)
+    function saveTasks(savedNote, savedPlan, close) {
+        const d = practiceAdapter.lessonDraft(lessonTasks.draft())
+        if (plan) {
+            // Preparing changes no state (D-27): the server leaves ticks and states alone
+            d.prepare = true
+            const due = lessonTasks.draft().tasks.filter(t => t.due && t.state === "run" && !t.isNew).map(t => t.id)
+            const entry = Data.savePracticeLesson(studentId, membershipId, date, d, "", false, lessonEntry)
+            if (entry === "" || !Data.savePracticePreparation(membershipId, date, due, savedPlan, entry))
+                Nav.toast(qsTrId("practice.prepare.failed"))
+            return
+        }
+        if (Data.savePracticeLesson(studentId, membershipId, date, d, savedNote, close, lessonEntry) === "")
+            Nav.toast(close ? qsTrId("practice.lesson.close_failed") : qsTrId("practice.lesson.save_failed"))
+        else if (close)
+            Nav.toast(qsTrId("practice.lesson.finished"))
     }
 
     //! New note for today with the text of an older one, to adjust for the next lesson
     function copy(membership, sourceNote) {
         const n = Data.get("note", sourceNote)
+        notLesson = true
         edit(membership, "")
+        notLesson = false
+        // A copy of a note "Nur für mich" is one too
+        notePrivate = n.visibility === 1
+        copiedSource = sourceNote
+        copiedLoaded = n.content || ""
         copiedFrom = n.date || ""
         noteText.text = Data.noteHtml(n.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
@@ -74,7 +254,9 @@ Sheet {
 
     //! The plan for a lesson: \a id, or (empty) the one for the next lesson, new if there is none
     function editPlan(membership, id) {
+        notLesson = true
         edit(membership, "")
+        notLesson = false
         plan = true
         const plans = Data.plans(membership)
         let p = id ? plans.find(x => x.id === id) : undefined
@@ -89,13 +271,19 @@ Sheet {
             forAll = Data.setting("save_for_all_students", 1) !== 0 && p.shared > 1
         }
         noteText.cursorPosition = noteText.length
+        setupTasks(true)
+        rememberLoaded()
     }
 
     //! The note made from the ticked points of a plan, to adjust before saving
-    function fromPlan(membership, id, content, restContent, restCount) {
+    function fromPlan(membership, id, content, restContent, restCount, loaded) {
+        notLesson = true
         edit(membership, "")
+        notLesson = false
         const p = Data.plans(membership).find(x => x.id === id) || {}
         fromPlanId = id
+        // What the planning sheet loaded, not the plan now (round 6: compared new with new)
+        fromPlanLoaded = loaded !== undefined ? loaded : (p.content || "")
         rest = restContent
         date = p.date || Data.today()
         forAll = (p.shared || 1) > 1
@@ -113,6 +301,7 @@ Sheet {
         plan = !!d.plan
         planId = plan && d.planId && Data.plans(d.membershipId).some(x => x.id === d.planId) ? d.planId : ""
         fromPlanId = !plan && d.fromPlanId && Data.plans(d.membershipId).some(x => x.id === d.fromPlanId) ? d.fromPlanId : ""
+        fromPlanLoaded = fromPlanId ? (Data.plans(d.membershipId).find(x => x.id === d.fromPlanId) || {}).content || "" : ""
         rest = fromPlanId ? (d.rest || "") : ""
         date = d.date || Data.today()
         forAll = !!d.forAll
@@ -122,8 +311,12 @@ Sheet {
         copiedText = qsTrId("note.draft_restored").arg(d.savedOn ? Data.formatDate(d.savedOn) : "").arg(d.savedAt || "")
         copiedFrom = date
     }
+    // Opened with the sample data: its draft is never kept and never touches the real one, also
+    // when test mode ended meanwhile (review round 11)
+    property bool fromTestMode: false
+    onAboutToShow: fromTestMode = App.testMode
     function keepDraft() {
-        if (!opened || leaving || noteText.length === 0 || App.testMode)
+        if (!opened || leaving || noteText.length === 0 || App.testMode || fromTestMode)
             return
         const now = new Date()
         Nav.saveNoteDraft({
@@ -146,23 +339,66 @@ Sheet {
         }
     }
     // Saved, cancelled or closed: no draft any more
-    onClosed: if (!quitting) Nav.clearNoteDraft()
+    onClosed: if (!quitting && !fromTestMode) Nav.clearNoteDraft()
 
-    title: plan ? (planId ? qsTrId("plan.edit") : qsTrId("plan.new")) : noteId ? qsTrId("note.edit") : qsTrId("note.new")
-    acceptText: plan ? qsTrId("plan.save") : qsTrId("note.save")
-    canAccept: noteText.length > 0
+    title: withTasks ? (plan ? qsTrId("practice.prepare") : qsTrId("practice.lesson.title"))
+                     : plan ? (planId ? qsTrId("plan.edit") : qsTrId("plan.new")) : noteId ? qsTrId("note.edit") : qsTrId("note.new")
+    acceptText: plan ? qsTrId("plan.save") : withTasks ? qsTrId("common.save") : qsTrId("note.save")
+    canAccept: noteText.length > 0 || withTasks
+    // "+ Stunde": "Stunde abschließen" publishes (decision 17.12.2026, Tastatur B)
+    secondText: withTasks && !plan && !lessonClosed ? qsTrId("practice.lesson.complete") : ""
+    secondShortText: qsTrId("practice.lesson.complete.short")
     onAccepted: {
         // Stored compactly: **bold**, *italic*, ++underlined++, ==marked==
         const content = formatter.markup()
-        if (plan)
-            Data.savePlan(membershipId, planId, date, content, forAll && groupSize > 1)
-        else if (fromPlanId)
-            Data.planToNote(fromPlanId, content, rest, forAll && groupSize > 1)
-        else if (noteId)
-            Data.updateNote(noteId, date, content, forAll && groupSize > 1)
-        else
-            Data.addNote(membershipId, date, content, forAll && groupSize > 1)
+        const shared = forAll && groupSize > 1
+        let savedNote = noteId
+        let savedPlan = planId
+        // A copy of a note made private or deleted meanwhile is kept private (S4, review round 6)
+        if (copiedSource !== "" && !plan && Data.sourceNowPrivate(copiedSource, copiedLoaded))
+            notePrivate = true
+        if (noteText.length > 0 || !withTasks) {
+            if (plan) {
+                // Refused at the gate (deleted or marked "Nur für mich" elsewhere meanwhile): nothing
+                // else of the window is saved either (review round 6)
+                savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)
+                if (savedPlan === "") {
+                    // A new plan goes into the one of that day: only its copies can refuse
+                    Nav.toast(planId === "" || Data.gateRefusal("plan", planId, shared, loadedPlan, false) === "copy"
+                              ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
+                    return
+                }
+            } else if (fromPlanId) {
+                savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
+                if (savedNote === "") {
+                    Nav.toast(qsTrId("note.from_plan.failed"))
+                    return
+                }
+            }
+            else if (noteId)
+            {
+                if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {
+                    Nav.toast(Data.gateRefusal("note", noteId, shared, loadedStored, loadedPrivate) === "copy"
+                              ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
+                    return   // nothing of the window is saved; opened again, it shows the new state
+                }
+            }
+            else
+                savedNote = Data.addNote(membershipId, date, content, shared)
+        }
+        // "Nur für mich" also for a note made from a plan or a copy; where the switch cannot keep
+        // it (a group lesson, two copies) all of it as a range – never public (S4, review round 4)
+        if (savedNote && notePrivate) {
+            if (!Data.keepNotePrivate(membershipId, savedNote))
+                Nav.toast(qsTrId("note.private.failed"))
+        } else if (privateAllowed && savedNote && loadedPrivate && !Data.setNoteVisibility(membershipId, savedNote, false)) {
+            Nav.toast(qsTrId("note.private.failed"))   // made public in this window, and that failed
+        }
+        if (withTasks)
+            saveTasks(savedNote, savedPlan, secondPending)
     }
+
+    PracticeAdapter { id: practiceAdapter }
 
     //! Phones: lesson and date in one line, the shorter hint, no "Note" label, so the
     //! text has room above the keyboard
@@ -196,8 +432,9 @@ Sheet {
         }
         DateField {
             Layout.preferredWidth: 168
+            locked: editor.dateLocked
             date: editor.date
-            onPicked: (value) => editor.date = value || Data.today()
+            onPicked: (value) => editor.pickDate(value)
         }
     }
     // Lesson and students the note is for
@@ -256,8 +493,9 @@ Sheet {
     DateField {
         visible: !editor.tight
         label: editor.plan ? qsTrId("plan.for_lesson") : qsTrId("common.date")
+        locked: editor.dateLocked
         date: editor.date
-        onPicked: (value) => editor.date = value || Data.today()
+        onPicked: (value) => editor.pickDate(value)
     }
 
     // Started from an older note: say so, and offer an empty start. Emptying keeps the
@@ -361,8 +599,47 @@ Sheet {
                 radius: 9
                 color: Theme.noteMark
             }
+        },
+        // A range "Nur für mich" (D-35): stays out of everything that leaves the device
+        FormatButton {
+            visible: editor.privateAllowed && (!editor.withTasks || noteText.activeFocus)
+            checked: formatter.privateRange
+            Accessible.name: qsTrId("format.private")
+            onClicked: { editor.commitComposing(); formatter.togglePrivate() }
+            Icon {
+                anchors.centerIn: parent
+                width: 18
+                height: 18
+                name: "lock"
+                color: parent.checked ? Theme.textOnInverse : Theme.text
+            }
         }
     ]
+
+    Text {
+        visible: editor.withTasks && editor.lessonClosed
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: qsTrId("practice.lesson.already_closed")
+        color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: 14
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
+    }
+
+    // The lesson's tasks (test mode, phase 3): the same list as in the trial
+    IdeaLessonTasks {
+        id: lessonTasks
+        visible: editor.withTasks
+        demo: practiceAdapter
+        studentId: editor.studentId
+        extraAllowed: false
+        // Not in the real window: ticking all at once (D-03) and a lock on what is prepared (D-05)
+        tickAllAllowed: false
+        prepareLocks: false
+        prepareStates: false
+    }
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -428,6 +705,14 @@ Sheet {
     }
 
     SwitchRow {
+        visible: editor.privateAllowed
+        text: qsTrId("note.only_for_me")
+        hint: qsTrId("note.only_for_me.hint")
+        checked: editor.notePrivate
+        onToggled: editor.notePrivate = checked
+    }
+
+    SwitchRow {
         visible: editor.groupSize > 1
         text: qsTrId("note.save_for_all", editor.groupSize)
         hint: qsTrId("note.save_for_all_hint")
@@ -453,6 +738,9 @@ Sheet {
 
     component FormatButton: AbstractButton {
         id: format
+        // With the lesson's tasks the bar also holds "Abschließen": the format buttons only
+        // while the note itself is edited
+        visible: !editor.withTasks || noteText.activeFocus
         implicitWidth: 44
         implicitHeight: 40
         checkable: true

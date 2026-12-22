@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QColor>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -94,6 +95,9 @@ class AppController : public QObject
         start; switching it on again opens the saved sample database.
     */
     Q_PROPERTY(bool testMode READ testMode NOTIFY testModeChanged FINAL)
+    //! Counts how often the open data closed: a file dialog takes a file only for the data
+    //! that was open when it was asked for (AppFileDialog.qml, review round 12)
+    Q_PROPERTY(int dataGeneration READ dataGeneration NOTIFY dataClosing FINAL)
     //! Why the saved sample database could not be opened (shown with a deliberate reset offer)
     Q_PROPERTY(QString testModeError READ testModeError NOTIFY testModeErrorChanged FINAL)
 
@@ -219,11 +223,37 @@ public:
     void beginSync();
     void endSync();
     bool syncRunning() const { return m_syncRunning > 0; }
+    int dataGeneration() const { return int(m_dataGeneration); }
     /*!
         Replaces the data on this device with an empty database that waits for
         the first sync. The old data is kept as a backup.
     */
     bool replaceWithEmpty();
+    /*!
+        Puts the database at \a loaded (complete, see FolderSync::loadInto) in the place of the
+        data, all or nothing, with a checked safety copy first. Only from work that holds the
+        data (inWorker, BackgroundWork.h): exactly its own hold, no other (review rounds 14
+        and 15). On any failure the data from before stay open and \a loaded is removed.
+        \a ticket: from beginReplace() when the loading began. Nothing is replaced when it no
+        longer holds: the data changed meanwhile – here or by a sync with another device – or
+        the decision to replace was taken back (cancelReplace). So no change ends up only in
+        the safety copy and no later decision is passed over (pre-check and review round 16).
+    */
+    struct ReplaceTicket
+    {
+        quint64 generation = 0;
+        QHash<QString, qint64> data;   //!< every device's last change in the open data (VersionVector)
+    };
+    bool replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket);
+    //! Before loading what is to replace the data: a ticket the swap checks
+    ReplaceTicket beginReplace();
+    //! A decision about replacing changed (another choice, the device or the account removed):
+    //! a replace that is still loading will not swap
+    void cancelReplace();
+private:
+    bool replaceWith(int ownHolds, const QString &replacement);
+    quint64 m_replaceGeneration = 0;
+public:
     //! Empty data that waits for its first sync (no default lists yet)
     bool awaitingSync() const;
     //! The first sync is done: from now on this is normal data
@@ -244,7 +274,8 @@ public:
     bool testMode() const { return m_testMode; }
     QString testModeError() const { return m_testModeError; }
     //! Switches to the sample data (in the background, App.busy) or back to the real data
-    Q_INVOKABLE void setTestMode(bool on);
+    //! Switches test mode; false when it cannot now (busy, a sync or practice book work runs)
+    Q_INVOKABLE bool setTestMode(bool on);
     //! Dismisses the test-mode error without changing any data
     Q_INVOKABLE void clearTestModeError();
     //! Replaces only the isolated sample database with fresh invented sample data
@@ -287,6 +318,9 @@ signals:
     void filePicked(const QString &purpose, const QUrl &file, const QString &error);
     //! The whole database was replaced (import / restore): reload everything
     void dataReplaced();
+    //! The open data is about to close (test mode on or off, restore, take-over, reset): every
+    //! open window closes now, without saving, while the data it came from is still open
+    void dataClosing();
     //! Test mode: the sample data was reset deliberately (fresh invented data is ready)
     void testDataReset();
     //! resetDevice: the data is gone; sync and Wi-Fi forget their accounts and pairings
@@ -295,6 +329,8 @@ signals:
     void resetFailed(const QString &message);
 
 private:
+    //! Counts how often the open data closed (picks asked before that open nothing)
+    quint64 m_dataGeneration = 0;
     void finishTakeOver(const Qupil::TakeOver::Outcome &outcome);
     bool startEmpty(bool awaitingSync);
 

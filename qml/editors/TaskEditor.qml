@@ -39,7 +39,19 @@ Sheet {
     property string planId
     //! Made from this plan: what is left of it stays planned (planRest)
     property string fromPlanId
+    //! The plan's text when the editor took it over (a range "Nur für mich" added elsewhere
+    //! meanwhile refuses the save, round 6)
+    property string fromPlanLoaded
     property string planRest
+    //! The lesson's note and the plan as loaded: a range "Nur für mich" added elsewhere meanwhile
+    //! refuses the save (S4, round 6)
+    property string noteLoaded
+    //! The note's switch "Nur für mich" when the editor loaded it (the gate, decision 19.12.2026)
+    property bool noteLoadedPrivate: false
+    property string planLoaded
+    //! The plan's blocks with a range "Nur für mich": not shown as tasks, kept when the plan is
+    //! saved (round 6: they were lost)
+    property var planPrivateBlocks: []
     property string fromText
 
     function edit(membership, day) {
@@ -68,6 +80,8 @@ Sheet {
             tasks.append(blank())
         const note = Data.notes(membershipId).find(n => n.date === date)
         noteId = note ? note.id : ""
+        noteLoaded = note ? (note.content || "") : ""
+        noteLoadedPrivate = note ? note.visibility === 1 : false
         privateText.text = note ? Data.noteHtml(note.content || "", Theme.noteMark) : ""
         privateOpen = noteId !== ""
         currentTask = -1
@@ -89,6 +103,8 @@ Sheet {
         }
         forAll = Data.setting("save_for_all_students", 1) !== 0
         tasks.clear()
+        planLoaded = p ? (p.content || "") : ""
+        planPrivateBlocks = p ? Data.blocks(p.content || "").filter(b => Data.hasPrivate(b.text)).map(b => Data.markedPrivate(b.text)) : []
         if (p) {
             planId = p.id
             date = p.date
@@ -104,10 +120,11 @@ Sheet {
         Qt.callLater(() => focusTitle(tasks.count - 1))
     }
     //! The covered part of a plan as new tasks of its lesson, to adjust before saving
-    function fromPlan(membership, id, covered, privatePart, rest) {
+    function fromPlan(membership, id, covered, privatePart, rest, loaded) {
         const p = Data.plans(membership).find(x => x.id === id) || {}
         edit(membership, p.date || Data.today())
         fromPlanId = id
+        fromPlanLoaded = loaded !== undefined ? loaded : (p.content || "")
         planRest = rest
         forAll = (p.shared || 1) > 1
         fromText = qsTrId("plan.from_all").arg(Data.formatDate(date))
@@ -121,7 +138,9 @@ Sheet {
         // Marked private: into the note of the lesson
         if (privatePart.trim() !== "") {
             const note = Data.notes(membershipId).find(n => n.date === date)
-            const content = (note ? (note.content || "").trim() + "\n\n" : "") + privatePart.trim()
+            // In test mode the block becomes a range "Nur für mich" (S4, review round 3); real notes
+            // know no ranges and keep the old way
+            const content = (note ? (note.content || "").trim() + "\n\n" : "") + Data.markedPrivate(privatePart.trim())
             privateText.text = Data.noteHtml(content, Theme.noteMark)
             privateOpen = true
         }
@@ -213,6 +232,20 @@ Sheet {
         return !editor.planMode && (privateText.length > 0 || editor.noteId !== "")
     }
     onAccepted: {
+        // Before anything is written, at the gate the saves pass as well (decision 19.12.2026): a
+        // plan or note deleted or marked "Nur für mich" elsewhere meanwhile – nothing is saved
+        const shared = editor.forAll && editor.groupSize > 1
+        const planRefused = fromPlanId !== "" ? Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded, false)
+                          : planMode && planId !== "" ? Data.gateRefusal("plan", planId, shared, planLoaded, false) : ""
+        if (planRefused !== "") {
+            Nav.toast(planRefused === "copy" ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
+            return
+        }
+        const noteRefused = !planMode && noteId !== "" ? Data.gateRefusal("note", noteId, shared, noteLoaded, noteLoadedPrivate) : ""
+        if (noteRefused !== "") {
+            Nav.toast(noteRefused === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
+            return
+        }
         const list = []
         for (let i = 0; i < tasks.count; ++i) {
             const t = tasks.get(i)
@@ -230,22 +263,22 @@ Sheet {
         }
         const all = editor.forAll && editor.groupSize > 1
         if (editor.planMode) {
-            const content = Data.tasksAsBlocks(list)
+            const content = [Data.tasksAsBlocks(list)].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
             if (content.trim() !== "")
-                Data.savePlan(editor.membershipId, editor.planId, editor.date, content, all)
+                Data.savePlan(editor.membershipId, editor.planId, editor.date, content, all, editor.planLoaded)
             else if (editor.planId !== "")
                 Data.deletePlan(editor.planId, all)
             return
         }
         Data.saveTasks(editor.membershipId, editor.date, list, all)
         if (editor.fromPlanId !== "")
-            Data.finishPlan(editor.fromPlanId, editor.planRest, all)
+            Data.finishPlan(editor.fromPlanId, editor.planRest, all, editor.fromPlanLoaded)
         const content = formatter.markup()
         if (editor.noteId !== "") {
             if (content.trim() === "")
                 Data.deleteNote(editor.noteId, all)
             else
-                Data.updateNote(editor.noteId, editor.date, content, all)
+                Data.updateNote(editor.noteId, editor.date, content, all, editor.noteLoaded, editor.noteLoadedPrivate)
         } else if (content.trim() !== "") {
             Data.addNote(editor.membershipId, editor.date, content, all)
         }

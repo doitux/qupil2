@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "DocumentService.h"
 
+#include "NoteFormat.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDate>
@@ -570,12 +572,33 @@ QString DocumentService::dayOverviewHtml(const QString &dateIso, int notesPerLes
                 const QVariantMap student = s.toMap();
                 // Lessons kept together: the latest notes of all of them
                 const QStringList all = m_data->together(student.value(u"membership_id"_s).toString());
-                const QVariantList latest = m_data->rows(
-                    u"SELECT date, content FROM note WHERE deleted = 0 AND membership_id IN (%1) ORDER BY date DESC LIMIT ?"_s
-                        .arg(DataService::placeholders(all.size())),
-                    QVariantList(all.cbegin(), all.cend()) << notesPerLesson);
-                for (const QVariant &n : latest) {
-                    const QVariantMap note = n.toMap();
+                // The overview lies on the music stand: nothing "Nur für mich" (S4, review round 2;
+                // SELECT *: schema 8 has no visibility)
+                // Read page by page until enough notes with something to show (review round 5: not
+                // all notes of a long lesson, and a note that is all private takes no place)
+                QList<QVariantMap> picked;
+                const int page = std::max(notesPerLesson * 2, 10);
+                for (int offset = 0; picked.size() < notesPerLesson; offset += page) {
+                    QVariantList binds(all.cbegin(), all.cend());
+                    binds << page << offset;
+                    const QVariantList latest = m_data->rows(
+                        u"SELECT * FROM note WHERE deleted = 0 AND membership_id IN (%1) ORDER BY date DESC, id LIMIT ? OFFSET ?"_s
+                            .arg(DataService::placeholders(all.size())),
+                        binds);
+                    for (const QVariant &n : latest) {
+                        QVariantMap note = n.toMap();
+                        if (note.value(u"visibility"_s).toInt() == 1)
+                            continue;
+                        note.insert(u"content"_s, NoteFormat::withoutPrivate(note.value(u"content"_s).toString()));
+                        if (NoteFormat::privateRanges() && m_data->plainText(note.value(u"content"_s).toString()).trimmed().isEmpty())
+                            continue;   // (real data: as before)
+                        if (picked.size() < notesPerLesson)
+                            picked << note;
+                    }
+                    if (latest.size() < page)
+                        break;
+                }
+                for (const QVariantMap &note : std::as_const(picked)) {
                     QString when = u"<u>"_s + esc(m_data->formatDate(note.value(u"date"_s).toString())) + u"</u>"_s;
                     if (!shared || whose.size() > 1)
                         when += u"<br><i>"_s + esc(student.value(u"listName"_s).toString()) + u"</i>"_s;
@@ -722,6 +745,9 @@ QString DocumentService::archiveEvent(const QString &eventId)
 
 QString DocumentService::studentArchiveHtml(const QString &studentId) const
 {
+    // Notes "Nur für mich" (whole, or with marked ranges): kept complete in the internal part,
+    // which the student's PDF leaves out (D-34/D-35; review phase 3: S1)
+    QList<QStringList> privateNotes;
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     const QString forename = s.value(u"forename"_s).toString();
     const QString surname = s.value(u"surname"_s).toString();
@@ -825,11 +851,19 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
         for (int i = 0; i < memberships.size(); ++i) {
             const QString membership = memberships.at(i).toMap().value(u"id"_s).toString();
             QList<QStringList> notes;
-            for (const QVariant &n : m_data->rows(u"SELECT date, content FROM note WHERE deleted = 0 AND membership_id = ? "
+            for (const QVariant &n : m_data->rows(u"SELECT * FROM note WHERE deleted = 0 AND membership_id = ? "
                                                   u"ORDER BY date"_s, { membership })) {
                 const QVariantMap note = n.toMap();
+                const QString content = note.value(u"content"_s).toString();
+                const bool whole = note.value(u"visibility"_s).toInt() == 1;
+                if (whole || NoteFormat::hasPrivate(content))
+                    privateNotes << QStringList { esc(m_data->formatDate(note.value(u"date"_s).toString())),
+                                                  esc(titles.at(i)), m_data->noteHtml(content) };
+                // The standard part: nothing "Nur für mich"
+                if (whole)
+                    continue;
                 notes << QStringList { esc(m_data->formatDate(note.value(u"date"_s).toString())),
-                                       m_data->noteHtml(note.value(u"content"_s).toString()) };
+                                       m_data->noteHtml(NoteFormat::withoutPrivate(note.value(u"content"_s).toString())) };
             }
             if (!notes.isEmpty())
                 body += u"<h3>"_s + esc(qtTrId("common.lesson_notes") + u" – "_s + titles.at(i)) + u"</h3>"_s
@@ -911,6 +945,9 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
 
     // Internal part: kept in the archive, left out of the PDF (D-34, E8 of 16.12.2026)
     QString internal;
+    if (!privateNotes.isEmpty())
+        internal += u"<h3>"_s + esc(qtTrId("archive.doc.private_notes")) + u"</h3>"_s
+                    + table({ qtTrId("common.date"), qtTrId("common.lesson"), qtTrId("common.note") }, privateNotes, false);
     QList<QStringList> plans;
     for (const QVariant &v : m_data->rows(u"SELECT p.date, p.content FROM plan p JOIN membership m ON m.id = p.membership_id "
                                           u"WHERE p.deleted = 0 AND m.student_id = ? ORDER BY p.date"_s, { studentId })) {

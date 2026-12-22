@@ -15,7 +15,7 @@
 ## Checked
 - [ ] `tools/dev/check-all.sh` green (rules, build, tests without UI)
 - [ ] affected UI cases in phone and wide layout, screenshots looked at
-- [ ] Review report for the reviewer (only at critical points, see guidelines)
+- [ ] Review report for the reviewer (asks for the whole new code in depth, holds "Abgleich mit den Leitlinien", names the open points of the phase) (only at critical points, see guidelines)
 - [ ] `docs/` updated in the same PR if documented behaviour changed; `.qupil-wissen` for new decisions (guidelines §4.5)
 
 ## Not checked / not part of this change

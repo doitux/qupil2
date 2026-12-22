@@ -225,8 +225,19 @@ void ReminderAlert::showAll()
     emit pendingChanged();
 }
 
+void ReminderAlert::forgetPending()
+{
+    if (m_pending.isEmpty())
+        return;
+    m_pending.clear();
+    emit pendingChanged();
+}
+
 void ReminderAlert::acknowledge(const QStringList &doneIds)
 {
+    // Nothing waits (the data closed meanwhile, forgetPending): ticks of the old data go nowhere
+    if (m_pending.isEmpty())
+        return;
     for (const QString &id : doneIds)
         m_data->remove(u"reminder"_s, id);
     if (!m_pending.isEmpty()) {

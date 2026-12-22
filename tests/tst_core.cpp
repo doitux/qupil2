@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QDate>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -369,6 +370,28 @@ private slots:
         early.setWallClock([] { return still; });
         early.observe(HybridClock::make(20000, 2));
         QVERIFY(early.now() > HybridClock::make(20000, 2));
+    }
+
+    void closeTellsFirstWhileOpen()
+    {
+        // Review round 11 (B1): closing the data tells first, while it is still open, so every
+        // window that writes to it closes before the next data opens; closed data tells nothing
+        Database db;
+        QString error;
+        QVERIFY2(db.open(file(u"close.db"_s), &error), qPrintable(error));
+        QCOMPARE(db.schemaVersion(), Schema::Version);
+        int told = 0;
+        bool openWhenTold = false;
+        connect(&db, &Database::aboutToClose, this, [&] {
+            ++told;
+            openWhenTold = db.isOpen();
+        });
+        db.close();
+        QCOMPARE(told, 1);
+        QVERIFY(openWhenTold);
+        QVERIFY(!db.isOpen());
+        db.close();
+        QCOMPARE(told, 1);
     }
 
     void storeWritesAndLogs()
@@ -1361,6 +1384,127 @@ private slots:
         cloud.offline = false;
     }
 
+    static int studentsIn(const QString &path, const QString &surname)
+    {
+        Database db;
+        if (!db.open(path))
+            return -1;
+        QSqlQuery q(db.connection());
+        q.prepare(u"SELECT COUNT(*) FROM student WHERE surname = ? AND deleted = 0"_s);
+        q.addBindValue(surname);
+        return q.exec() && q.next() ? q.value(0).toInt() : -1;
+    }
+
+    void replacingLoadsTheFolderFirst()
+    {
+        // Review round 15: replacing a device's data by the folder's first loads the whole
+        // folder into a new database; only a complete load with data may take their place
+        MemoryFolder cloud;
+        Database a;
+        QVERIFY(a.open(file(u"fs-load-a.db"_s)));
+        a.clock().setWallClock(&TestCore::fakeWall);
+        Store sa(&a);
+        sa.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s }, { u"forename"_s, u"Mia"_s } });
+        FolderSync fa(&sa, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fa.unlock(u"Geige 3/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        const QString loaded = file(u"work/from-folder.db"_s);
+        auto load = [&](const QByteArray &k) { return FolderSync::loadInto(loaded, &cloud, k, u"Neu"_s, u"2.0.0 (test)"_s); };
+
+        // Set up, nothing in it yet: no data, nothing left behind, nothing written
+        const QStringList setUpFiles = cloud.files.keys();
+        const QSet<QString> setUpFolders = cloud.folders;
+        FolderSync::Loaded r = load(key);
+        QCOMPARE(cloud.files.keys(), setUpFiles);
+        QCOMPARE(cloud.folders, setUpFolders);
+        QCOMPARE(r.status, FolderSync::Status::Ok);
+        QCOMPARE(r.applied, 0);
+        QVERIFY(!r.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // An upload that broke off: a device folder without a batch
+        cloud.folders.insert(u"Qupil/changes/abgebrochen"_s);
+        cloud.files.insert(u"Qupil/changes/abgebrochen/notiz.txt"_s, "kein Stapel");
+        QVERIFY(!load(key).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // A batch that opens but holds no changes
+        const QString emptyBatch = u"leer/000000000001-000000000001.bin"_s;
+        cloud.folders.insert(u"Qupil/changes/leer"_s);
+        cloud.files.insert(u"Qupil/changes/"_s + emptyBatch, Crypto::seal(key, SyncFormat::encode({}), emptyBatch.toUtf8()));
+        QVERIFY(!load(key).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.files.remove(u"Qupil/changes/"_s + emptyBatch);
+        cloud.folders.remove(u"Qupil/changes/leer"_s);
+
+        // Only the default lists of a device that set up the folder first (pre-check round 16):
+        // no students, lessons or appointments – replacing a full device by it would empty it
+        {
+            MemoryFolder fresh;
+            Database d;
+            QVERIFY(d.open(file(u"fs-load-defaults.db"_s)));
+            d.clock().setWallClock(&TestCore::fakeWall);
+            Store sd(&d);
+            sd.create(u"instrument"_s, { { u"name"_s, u"Geige"_s }, { u"position"_s, 0 } });
+            FolderSync fd(&sd, &fresh);
+            const QByteArray k = fd.unlock(u"Bratsche 4/4"_s, &status);
+            QCOMPARE(fd.run(k, u"iPad"_s, nullptr), FolderSync::Status::Ok);
+            const FolderSync::Loaded onlyDefaults = FolderSync::loadInto(loaded, &fresh, k, u"Neu"_s, u"2.0.0 (test)"_s);
+            QCOMPARE(onlyDefaults.status, FolderSync::Status::Ok);
+            QVERIFY(onlyDefaults.applied > 0);
+            QVERIFY(!onlyDefaults.complete());
+            QVERIFY(!QFileInfo::exists(loaded));
+        }
+
+        // The device's data in the folder: loaded completely, exactly what will replace
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        // Loading only reads: no changes and no device file of its own in the folder (also
+        // when nothing is swapped in afterwards – the sync after the swap writes them)
+        const QStringList filesBefore = cloud.files.keys();
+        const QSet<QString> foldersBefore = cloud.folders;
+        // What an earlier attempt left behind is never part of the load
+        {
+            QDir().mkpath(QFileInfo(loaded).path());
+            Database old;
+            QVERIFY(old.open(loaded));
+            Store so(&old);
+            so.create(u"student"_s, { { u"surname"_s, u"Übrig"_s }, { u"forename"_s, u"Alt"_s } });
+        }
+        r = load(key);
+        QVERIFY(r.complete());
+        QCOMPARE(studentsIn(loaded, u"Übrig"_s), 0);
+        QCOMPARE(cloud.files.keys(), filesBefore);
+        QCOMPARE(cloud.folders, foldersBefore);
+        QCOMPARE(studentsIn(loaded, u"Beispiel"_s), 1);
+        QFile::remove(loaded);
+
+        // A later batch that is broken, or from a newer Qupil: nothing is kept
+        const QString origin = a.deviceId();
+        const QString broken = origin + u"/999999999990-999999999999.bin"_s;
+        cloud.files.insert(u"Qupil/changes/"_s + broken, "kaputt");
+        r = load(key);
+        QVERIFY(!r.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.files.insert(u"Qupil/changes/"_s + broken, Crypto::seal(key, SyncFormat::encodeV3({}), broken.toUtf8()));
+        r = load(key);
+        QCOMPARE(r.status, FolderSync::Status::Outdated);
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.files.remove(u"Qupil/changes/"_s + broken);
+
+        // Another password meanwhile (another device started over): nothing is kept
+        QVERIFY(!load(QByteArray(key.size(), 'x')).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // The server cannot be reached
+        cloud.offline = true;
+        QVERIFY(!load(key).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        cloud.offline = false;
+        // Started over: empty again
+        const QByteArray newKey = fa.startOver(u"Geige 4/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QVERIFY(!load(newKey).complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+    }
+
     void folderSync()
     {
         MemoryFolder cloud;
@@ -1664,6 +1808,43 @@ private slots:
         });
         QCOMPARE(clientStatus, Status::AuthFailed);
         QCOMPARE(served.status, Status::AuthFailed);
+
+        // Replacing the data here by the iPad's (pre-check round 16): first loaded completely
+        // into a new database, which then is exactly what replaces them
+        const QString loaded = file(u"work/from-peer.db"_s);
+        Loaded fromIpad;
+        run(u"w-ipad.db"_s, ipad, paired, [&](FrameChannel *ch) {
+            fromIpad = loadInto(loaded, ch, laptop, seenByLaptop);
+        });
+        QVERIFY(fromIpad.complete());
+        {
+            Database db;
+            QVERIFY(db.open(loaded));
+            Store s(&db);
+            QCOMPARE(s.select(u"lesson"_s).size(), 1);
+        }
+        QFile::remove(loaded);
+        // Refused by the iPad (paused there): nothing kept
+        run(u"w-ipad.db"_s, ipad, paused, [&](FrameChannel *ch) {
+            fromIpad = loadInto(loaded, ch, laptop, seenByLaptop);
+        });
+        QCOMPARE(fromIpad.status, Status::Refused);
+        QVERIFY(!fromIpad.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
+        // A device with only the default lists: no data, nothing kept
+        {
+            Database db;
+            QVERIFY(db.open(file(u"w-fresh.db"_s)));
+            Store s(&db);
+            s.create(u"instrument"_s, { { u"name"_s, u"Geige"_s }, { u"position"_s, 0 } });
+        }
+        run(u"w-fresh.db"_s, ipad, paired, [&](FrameChannel *ch) {
+            fromIpad = loadInto(loaded, ch, laptop, seenByLaptop);
+        });
+        QCOMPARE(fromIpad.status, Status::Ok);
+        QVERIFY(fromIpad.applied > 0);
+        QVERIFY(!fromIpad.complete());
+        QVERIFY(!QFileInfo::exists(loaded));
     }
 
     void csvAddressBook()

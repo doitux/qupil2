@@ -1,9 +1,15 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "SyncController.h"
+#include "BackgroundWork.h"
+
+using Qupil::inWorker;
+using Qupil::inWorkerForData;
 
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QJsonArray>
@@ -47,20 +53,6 @@ struct Account
     QString password;
 };
 
-//! Runs fn in a worker thread and delivers its result to done() in the GUI thread
-template<typename Result, typename Work, typename Done>
-void inWorker(QObject *context, Work work, Done done)
-{
-    QPointer<QObject> guard(context);   // the app may be closing while the worker runs
-    QThread *thread = QThread::create([guard, work, done] {
-        Result result = work();
-        if (guard)
-            QMetaObject::invokeMethod(guard.data(), [result, done] { done(result); }, Qt::QueuedConnection);
-    });
-    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
-}
-
 } // namespace
 
 SyncController::SyncController(AppController *app, QObject *parent)
@@ -102,6 +94,9 @@ SyncController::SyncController(AppController *app, QObject *parent)
         m_soon.stop();
         if (!m_app->testMode() && m_autoSync)
             QTimer::singleShot(3000, this, &SyncController::syncNow);
+        // A folder check dropped by the switch is done again (round 13)
+        if (!m_app->testMode() && connected() && m_key.isEmpty() && !m_checking)
+            checkFolder();
     });
     connect(app, &AppController::deviceReset, this, &SyncController::resetAll);
     connect(app, &AppController::dataReplaced, this, [this] {
@@ -332,6 +327,7 @@ void SyncController::cancelLogin()
 // The WebDAV path uses the user id, which can differ from the login name (e.g. e-mail login)
 void SyncController::fetchUserId(const QString &loginName, const QString &appPassword, const QUrl &server)
 {
+    m_app->cancelReplace();   // another account: a replace still loading must not swap
     QUrl url = server;
     url.setPath(url.path() + u"/ocs/v1.php/cloud/user"_s);
     url.setQuery(u"format=json"_s);
@@ -357,6 +353,7 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
 
 void SyncController::disconnectNextcloud()
 {
+    m_app->cancelReplace();   // a replace still loading must not swap any more
     cancelLogin();
     Qupil::Crypto::wipe(m_key);
     m_appPassword.clear();
@@ -392,6 +389,7 @@ void SyncController::removeDevice(const QString &id)
 //! Qupil on this device is reset: no account, no server, the device name of a new install
 void SyncController::resetAll()
 {
+    m_app->cancelReplace();
     cancelLogin();
     m_soon.stop();
     m_pollEndpoint.clear();
@@ -436,7 +434,11 @@ void SyncController::checkFolder()
     struct Result { std::optional<bool> exists; QStringList origins; QString error; int http = 0; };
     m_checking = true;
     setBusy(true);
-    inWorker<Result>(this, [account] {
+    const auto stop = [this] {   // the data was switched meanwhile, or no worker started
+        m_checking = false;
+        setBusy(false);
+    };
+    const bool started = inWorkerForData<Result>(m_app, this, [account] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
@@ -457,7 +459,11 @@ void SyncController::checkFolder()
         m_folderOrigins = r.origins;
         saveSettings();
         emit folderExistsChanged();
-    });
+    }, stop);
+    if (!started) {
+        stop();
+        setError(qtTrId("work.no_thread"));
+    }
 }
 
 void SyncController::setPassword(const QString &password, JoinMode joinMode)
@@ -465,20 +471,33 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; FolderSync::Loaded loaded; };
+    // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
+    // database, then – only when that is complete – it takes the place of the data. Not when
+    // the data are already waiting for the folder's (nothing of this device to keep)
+    const bool replace = joinMode == ReplaceLocal && !m_app->awaitingSync();
+    const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
+    const QString deviceName = m_deviceName;
+    const QString appVersion = m_app->versionText();
+    const AppController::ReplaceTicket ticket = m_app->beginReplace();
     setBusy(true);
     setError(QString());
-    inWorker<Result>(this, [account, password, joinMode] {
+    // Held until it is done (review round 14): unlocking may create the folder, starting over
+    // replaces it on the server – dropping the answer after a switch would leave the server
+    // changed and the next default ("replace by the folder's") could empty this device's data.
+    // So no switch of the data while it runs; it replaces them itself (replaceWithLoadedFromHeldWork)
+    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, loadedPath, deviceName, appVersion] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
-        const auto existed = sync.isSetUp();
-        r.existed = existed.value_or(false);
+        r.existed = sync.isSetUp().value_or(false);
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
         r.error = sync.error();
         r.http = folder.lastStatus();
+        if (!r.key.isEmpty() && replace && r.existed)
+            r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
-    }, [this, joinMode](const Result &r) {
+    }, [this, replace, loadedPath, ticket](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -490,24 +509,38 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.failed").arg(text));
             return;
         }
+        if (replace && r.existed && !r.loaded.complete()) {
+            // The folder could not be loaded completely, or holds no data: nothing is replaced,
+            // nothing joined, the question stays (loadInto removed what it had loaded)
+            const QString text = r.loaded.status == FolderSync::Status::Ok ? qtTrId("sync.replace_empty")
+                : r.loaded.status == FolderSync::Status::Outdated ? qtTrId("sync.error.newer_version")
+                : qtTrId("sync.replace_unreadable");
+            setError(text);
+            emit message(text);
+            return;
+        }
         m_key = r.key;
         m_folderExists = true;
-        m_app->joinDecided();
         saveSettings();
-        if (r.existed && joinMode == ReplaceLocal && !m_app->awaitingSync()) {
+        if (replace && r.existed) {
             m_replacingData = true;
-            const bool replaced = m_app->replaceWithEmpty();
+            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
             m_replacingData = false;
             if (!replaced) {
                 forgetKey(QString());
-                emit message(qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
-                return;
+                emit message(qtTrId("sync.replace_changed"));   // changed meanwhile, or failed
+                return;   // still asked before joining next time (the decision did not happen)
             }
         }
+        m_app->joinDecided();
         emit accountChanged();
         emit folderExistsChanged();
-        syncNow();
+        syncNow();   // holds the data itself, nested in this hold
     });
+    if (!started) {
+        setBusy(false);
+        emit message(qtTrId("work.no_thread"));
+    }
 }
 
 void SyncController::syncNow()
@@ -529,8 +562,7 @@ void SyncController::syncNow()
     const QStringList removeDevices = QSettings().value(u"device/remove"_s).toStringList();
     struct Result { FolderSync::Status status = FolderSync::Status::Failed; FolderSync::Stats stats; QString error; int http = 0; };
     setBusy(true);
-    m_app->beginSync();
-    inWorker<Result>(this, [account, key, databasePath, deviceName, appVersion, removeDevices] {
+    const auto work = [account, key, databasePath, deviceName, appVersion, removeDevices] {
         Result r;
         // Own connection: the GUI keeps working while the sync runs
         Qupil::Database db;
@@ -550,7 +582,8 @@ void SyncController::syncNow()
         r.http = folder.lastStatus();
         db.close();
         return r;
-    }, [this](const Result &r) {
+    };
+    const auto done = [this](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::Ok) {
             m_lastSync = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
@@ -601,6 +634,10 @@ void SyncController::syncNow()
             m_syncAgain = false;
             QTimer::singleShot(500, this, &SyncController::syncNow);
         }
-        m_app->endSync();   // last: may finish an import that waited
-    });
+    };
+    // Held by inWorker (after done() it lets go: that may finish an import that waited)
+    if (!inWorker<Result>(m_app, this, work, done)) {
+        setBusy(false);
+        setError(qtTrId("work.no_thread"));
+    }
 }

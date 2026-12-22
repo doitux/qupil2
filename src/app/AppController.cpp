@@ -86,6 +86,14 @@ AppController::AppController(const QString &dataDir, QObject *parent)
 {
     Q_ASSERT_X(!s_instance, "AppController", "only one instance allowed");
     s_instance = this;
+    // Whatever closes the open data (test mode on or off, restore, take-over, reset): the windows
+    // are told first, while their data is still the open one (review round 11, B1)
+    // counted first: a file asked for before belongs to the old data (round 12), and a window
+    // that reads App.dataGeneration when it hears of the closing reads the new count
+    connect(m_db.get(), &Database::aboutToClose, this, [this] {
+        ++m_dataGeneration;
+        emit dataClosing();
+    });
     QDir().mkpath(m_dataDir);
     QDir().mkpath(QDir(m_dataDir).filePath(u"backups"_s));
     // Test mode is off after every start; its isolated sample database stays on disk
@@ -115,8 +123,10 @@ AppController::AppController(const QString &dataDir, QObject *parent)
 
 AppController::~AppController()
 {
-    if (m_db)
+    if (m_db) {
+        disconnect(m_db.get(), nullptr, this, nullptr);   // the windows are gone already
         m_db->close();
+    }
     if (s_instance == this)
         s_instance = nullptr;
 }
@@ -143,10 +153,13 @@ QString AppController::testFolder() const
     return QDir(m_dataDir).filePath(u"testmode"_s);
 }
 
-void AppController::setTestMode(bool on)
+bool AppController::setTestMode(bool on)
 {
-    if (on == m_testMode || m_busy || m_phase != Ready || m_syncRunning > 0)
-        return;
+    if (on == m_testMode)
+        return true;
+    // Busy, or a sync or work of the practice book runs: not now, and the caller says so
+    if (m_busy || m_phase != Ready || m_syncRunning > 0)
+        return false;
     if (on) {
         const QString testDb = QDir(testFolder()).filePath(u"qupil.db"_s);
         const bool testDataExists = QFileInfo::exists(testDb)
@@ -165,7 +178,7 @@ void AppController::setTestMode(bool on)
             if (!usable) {
                 m_testModeError = qtTrId("testmode.error.open").arg(probeError);
                 emit testModeErrorChanged();
-                return;
+                return false;
             }
             m_db->close();
             m_testMode = true;
@@ -179,14 +192,14 @@ void AppController::setTestMode(bool on)
                 emit testModeErrorChanged();
                 emit testModeChanged();
                 emit infoChanged();
-                return;
+                return false;
             }
             m_testModeError.clear();
             emit testModeErrorChanged();
             m_store->notifyReset();
             emit testModeChanged();
             emit infoChanged();
-            return;
+            return true;
         }
         // From here on sync stops and nothing is backed up; the real data stays open (and
         // untouched) until the sample data is ready, then Qupil switches to that
@@ -200,7 +213,7 @@ void AppController::setTestMode(bool on)
         loadDemo();
         if (!m_busy)
             abandonTestMode();
-        return;
+        return true;
     }
     m_db->close();
     m_testMode = false;
@@ -211,6 +224,7 @@ void AppController::setTestMode(bool on)
     m_store->notifyReset();
     emit testModeChanged();
     emit infoChanged();
+    return true;
 }
 
 void AppController::clearTestModeError()
@@ -278,6 +292,8 @@ bool AppController::openDatabase(QString *error)
     if (!backup.isEmpty() && QFileInfo::exists(backup))
         rotate(u"before-update-"_s, kKeepSafetyBackups);
     if (opened) {
+        // "Nur für mich" in notes: only the test-mode database until the release (decision A)
+        NoteFormat::setPrivateRanges(m_testMode);
         // Changes for data this device did not know before the update (e.g. lesson plans)
         m_store->catchUp();
         // What came from a newer Qupil and is not shown here (counted again after an update)
@@ -707,7 +723,14 @@ QString importFolder()
 
 void AppController::pickFile(const QString &purpose)
 {
-    FileImport::pickFile(importFolder(), [this, purpose](const QString &path, const QString &name, const QString &error) {
+    const quint64 asked = m_dataGeneration;
+    FileImport::pickFile(importFolder(), [this, purpose, asked](const QString &path, const QString &name, const QString &error) {
+        // Asked while other data was open (test mode on or off meanwhile): it opens nothing,
+        // the caller stops waiting as if cancelled (review round 12)
+        if (asked != m_dataGeneration) {
+            emit filePicked(purpose, {}, QString());
+            return;
+        }
         if (!error.isEmpty()) {
             //: %1 = file, %2 = technical reason
             emit filePicked(purpose, {}, qtTrId("setup.error.read").arg(name, error));
@@ -1188,9 +1211,40 @@ void AppController::endSync()
     }
 }
 
+bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket)
+{
+    if (loaded.isEmpty())
+        return false;
+    // Still the decision and the data it was taken for: otherwise a later choice would be passed
+    // over, or a change made meanwhile (here or synced from another device) would end up only
+    // in the safety copy
+    const bool stillHolds = ticket.generation == m_replaceGeneration && m_db->isOpen()
+        && m_store->versionVector() == ticket.data;
+    const bool replaced = stillHolds && replaceWith(1, loaded);
+    if (!replaced)
+        Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
+    return replaced;
+}
+
+AppController::ReplaceTicket AppController::beginReplace()
+{
+    return ReplaceTicket { ++m_replaceGeneration, m_db->isOpen() ? m_store->versionVector() : QHash<QString, qint64>() };
+}
+
+void AppController::cancelReplace()
+{
+    ++m_replaceGeneration;
+}
+
 bool AppController::replaceWithEmpty()
 {
-    if (m_busy || m_syncRunning > 0)
+    return replaceWith(0, QString());
+}
+
+bool AppController::replaceWith(int ownHolds, const QString &replacement)
+{
+    // Exactly the holds of the caller: none from outside, its own from held work (round 15)
+    if (m_busy || m_syncRunning != ownHolds)
         return false;
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)
@@ -1204,9 +1258,9 @@ bool AppController::replaceWithEmpty()
     m_db->close();
     const QString live = databasePath();
     QString error;
-    // All or nothing: the data from before comes back if the empty data does not open (S1)
+    // All or nothing: the data from before comes back if the new data do not open (S1)
     const QString held = QDir(m_dataDir).filePath(u"work/before-sync.db"_s);
-    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, QString(), held, [this, &error] { return openDatabase(&error); });
+    const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(live, replacement, held, [this, &error] { return openDatabase(&error); });
     if (swap != Qupil::TakeOver::Swap::Swapped) {
         if (swap == Qupil::TakeOver::Swap::Held)
             keepDatabaseFiles(held, QDir(m_dataDir).filePath(u"backups/kept-%1.db"_s.arg(timestamp())));
@@ -1217,7 +1271,8 @@ bool AppController::replaceWithEmpty()
         return false;
     }
     removeDatabaseFiles(held);   // the data from before is in the checked safety backup
-    m_db->setMeta(u"awaiting_sync"_s, u"1"_s);
+    if (replacement.isEmpty())
+        m_db->setMeta(u"awaiting_sync"_s, u"1"_s);   // loaded data are the folder's already
     m_lastTakeOver.clear();
     emit lastTakeOverChanged();
     setPhase(Ready);
@@ -1325,9 +1380,12 @@ void AppController::exportBackup()
                                                   + u"\n\n"_s + error } });
         return;
     }
-    FileExport::exportFile(file, [this, file](bool saved, const QString &name) {
+    const quint64 asked = m_dataGeneration;
+    FileExport::exportFile(file, [this, file, asked](bool saved, const QString &name) {
         QFile::remove(file);
-        if (!saved) {
+        // Saved after other data was opened (iOS "Save to Files" answers later): the file holds
+        // the old data, the new data is not marked as backed up (review round 13)
+        if (!saved || asked != m_dataGeneration) {
             emit backupExported({ { u"ok"_s, false }, { u"cancelled"_s, true } });
             return;
         }

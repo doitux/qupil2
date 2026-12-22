@@ -72,6 +72,21 @@ ApplicationWindow {
         return { item: loader.item, fresh: fresh }
     }
     onCurrentPageChanged: makePage(currentPage)
+    //! After the open data was switched: today, students and events are made new (B1, round 11)
+    function moreHome() {
+        const loader = pageLayout ? pageLayout.children[4] : null
+        if (loader && loader.item)
+            loader.item.home()
+    }
+    function renewDataPages() {
+        for (let i = 0; i < 3; ++i) {
+            const loader = pageLayout ? pageLayout.children[i] : null
+            if (loader && loader.active) {
+                loader.active = false
+                loader.active = true
+            }
+        }
+    }
 
     /*!
         System back button (Android), called from C++ (BackKey): one step back in
@@ -524,10 +539,10 @@ ApplicationWindow {
     Component {
         id: planFinish
         PlanFinish {
-            onEditRequested: (membership, plan, content, rest, restCount) =>
-                             window.sheet("note").fromPlan(membership, plan, content, rest, restCount)
-            onEditTasksRequested: (membership, plan, covered, privateText, rest) =>
-                                  window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest)
+            onEditRequested: (membership, plan, content, rest, restCount, loaded) =>
+                             window.sheet("note").fromPlan(membership, plan, content, rest, restCount, loaded)
+            onEditTasksRequested: (membership, plan, covered, privateText, rest, loaded) =>
+                                  window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest, loaded)
         }
     }
     Component { id: pieceEditor; PieceEditor {} }
@@ -577,6 +592,7 @@ ApplicationWindow {
         function onNewStudent() { window.sheet("student").start() }
         function onEditLesson(id, weekday) { window.sheet("lesson").edit(id, weekday) }
         function onEditNote(membership, note) { window.sheet("note").edit(membership, note) }
+        function onEditLessonOn(membership, day, entry) { window.sheet("note").editLesson(membership, day, entry) }
         function onNewNoteFrom(membership, note) { window.sheet("note").copy(membership, note) }
         // A student coupled with the practice book plans in tasks (the same editor)
         function onEditPlan(membership, plan) {
@@ -797,6 +813,7 @@ ApplicationWindow {
 
     AppDialog {
         id: resetTestDataDialog
+        objectName: "resetTestDataDialog"
         title: qsTrId("testmode.reset")
         text: qsTrId("testmode.reset.confirm")
         iconName: "trash"
@@ -857,6 +874,11 @@ ApplicationWindow {
             }
         }
         TapHandler { onTapped: window.currentPage = 3 }
+    }
+    Binding {
+        target: Nav
+        property: "testInset"
+        value: testLabel.visible ? testLabel.height + 8 : 0
     }
     Binding {
         target: Nav
@@ -950,19 +972,20 @@ ApplicationWindow {
         function onSaveRequested(file, name) {
             pdfSaveDialog.file = file
             pdfSaveDialog.selectedFile = pdfSaveDialog.currentFolder + "/" + name
-            pdfSaveDialog.open()
+            pdfSaveDialog.pick()
         }
     }
     // Android: where a PDF goes (the system's save dialog)
-    FileDialog {
+    AppFileDialog {
         id: pdfSaveDialog
         property url file
         title: qsTrId("doc.save_title")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pdf"
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        onAccepted: Docs.saveCopy(file, selectedFile, App.displayPath(selectedFile))
+        onChosen: (chosenFile) => Docs.saveCopy(file, chosenFile, App.displayPath(chosenFile))
         onRejected: Docs.discard(file)
+        onDropped: Docs.discard(file)
     }
 
     // Reminders "when Qupil starts" and at the start of a lesson (Qupil 1.x pop-ups);
@@ -1069,6 +1092,30 @@ ApplicationWindow {
         function onTakeOverFailed(message) {
             failedDialog.text = message
             failedDialog.open()
+        }
+        // The open data closes (test mode on or off, also when a phone sends Qupil to the
+        // background; restore, take-over): every editing window closes now, without saving, so
+        // nothing of the old data reaches the new one; the pages show the list again (B1)
+        // (Every sheet and dialog closes itself: Sheet.qml, AppDialog.qml; file pickers:
+        // AppFileDialog.qml; picks of the system: AppController::pickFile)
+        function onDataClosing() {
+            // Its reminders are gone (ReminderAlert.forgetPending); nothing ticked is deleted
+            reminderDialog.done = {}
+            // An "Undo" of the old data goes with it
+            toast.undo = null
+            Nav.toastAction = null
+            Nav.testDataReset()
+            // The pages of the data (today, students, events) are made new, with their own
+            // sheets and open student or lesson pages: nothing of the old data stays on screen.
+            // Metronome and More stay (a restore or take-over shows its progress there). Made
+            // new right after the switch, when the new data is open
+            Qt.callLater(window.renewDataPages)
+        }
+        // Test mode on or off: "More" goes back to its first level, its pages showed the other
+        // data (a restore or take-over keeps its page: it shows the progress there)
+        function onTestModeChanged() {
+            if (App.testModeError === "")   // a failed switch keeps its message on its page
+                Qt.callLater(window.moreHome)
         }
         function onTestDataReset() {
             window.closeEditors()

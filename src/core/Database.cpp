@@ -527,6 +527,8 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
 
 void Database::close()
 {
+    if (isOpen())
+        emit aboutToClose();
     if (QSqlDatabase::contains(m_connectionName)) {
         {
             QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
