@@ -945,6 +945,42 @@ private slots:
         QCOMPARE(dueOn(m, u"2026-12-15"_s), QStringList { a });
     }
 
+    void movingAPreparationToADayWithADiscardedOne()
+    {
+        // The preparation for the 15th was discarded, the one of the 8th is moved there: it keeps
+        // its tasks – what was discarded was the other one (second look, 22.12.2026)
+        Clock::pretend(QDate(2026, 12, 8), QTime(16, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString t = m_practice->addTask(m_practice->cardOf(m), lena, u"Menuett"_s);
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { t }, QString()));
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-15"_s, { t }, QString()));
+        QVERIFY(m_data->discardPreparation(m, u"2026-12-15"_s, QString()));
+        QCOMPARE(dueOn(m, u"2026-12-15"_s), QStringList());
+        QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), u"2026-12-15"_s);
+        QCOMPARE(dueOn(m, u"2026-12-15"_s), QStringList { t });
+        QCOMPARE(m_data->practicePreparations(m).size(), 1);
+    }
+
+    void preparingALessonSavedForLater()
+    {
+        // Saved for a later day in the lesson window without a note, then prepared: nothing was
+        // held there yet, so it is a preparation with its card
+        Clock::pretend(QDate(2026, 12, 15), QTime(9, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString t = m_practice->addTask(m_practice->cardOf(m), lena, u"Menuett"_s);
+        const QString later = u"2026-12-22"_s;
+        const QString entry = m_data->savePracticeLesson(lena, m, later, marks({}, {}), {}, false);
+        QVERIFY(m_data->savePracticePreparation(m, later, { t }, QString(), entry));
+        QCOMPARE(m_data->practicePreparations(m).size(), 1);
+        // With a note it is a lesson written down, whatever its day
+        const QString note = m_data->addNote(m, u"2026-12-29"_s, u"Notiz"_s, false);
+        const QString written = m_data->savePracticeLesson(lena, m, u"2026-12-29"_s, marks({ t }, { t }), note, false);
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-29"_s, { t }, QString(), written));
+        QCOMPARE(m_data->practicePreparations(m).size(), 1);
+    }
+
     void aWrittenLessonIsNoPreparation()
     {
         // Saved in the lesson window without a note, then "Vorbereiten" of the same day saved: it
@@ -999,6 +1035,7 @@ private slots:
         QCOMPARE(m_data->joinedNote(u"A\n\nB"_s, u"Neu 1\nNeu 2"_s), u"A\n\nB\n\nNeu 1\n\nNeu 2"_s);
         QCOMPARE(m_data->joinedNote(u"Kopf\nZeile"_s, u"Neu"_s), u"Kopf\nZeile\nNeu"_s);
         const QString block = u"**Technik**\nBogen"_s;
+        QCOMPARE(m_data->joinedNote(block, u"Neu"_s), block + u"\n\nNeu"_s);   // not a line of that block
         QCOMPARE(m_data->joinedNote(u"A\n\nB"_s, block), u"A\n\nB\n\n"_s + block);
         // Plain lines and a block: an empty line between the lines, else they would fold away
         QCOMPARE(m_data->joinedNote(u"A\nB"_s, block), u"A\n\nB\n\n"_s + block);
@@ -1025,6 +1062,11 @@ private slots:
         QCOMPARE(dueOn(m, day), QStringList { t });
         Clock::pretend(QDate(2026, 12, 21), QTime(9, 0));
         QVERIFY(!m_data->discardPreparation(m, day, QString()));
+        QCOMPARE(dueOn(m, day), QStringList { t });
+        // A text left over there can still be thrown away, nothing else changes
+        const QString left = m_data->savePlan(m, QString(), day, u"Rest"_s, false, QString());
+        QVERIFY(m_data->discardPreparation(m, day, left));
+        QVERIFY(m_data->plans(m).isEmpty());
         QCOMPARE(dueOn(m, day), QStringList { t });
         Clock::pretend(QDate());
     }

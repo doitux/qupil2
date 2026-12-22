@@ -687,6 +687,12 @@ private slots:
         emit device.app->dataReplaced();
         QVERIFY(waitUntil([&] { return cloud.requests > before && !device.sync->busy(); }, 3000));
         QCOMPARE(device.sync->error(), u"sync.paused_after_replace"_s);
+        // The same when no thread starts for the question
+        hangWorkerStartForTests() = true;
+        emit device.app->dataReplaced();
+        hangWorkerStartForTests() = false;
+        QVERIFY(!device.sync->busy());
+        QCOMPARE(device.sync->error(), u"sync.paused_after_replace"_s);
     }
 
     void folderCheckedAgainAfterAShortTestMode()
