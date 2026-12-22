@@ -2046,6 +2046,11 @@ private slots:
         const QString longerPart = saveAfter(u"Ton %%ruhiger. Mutter krank.%%"_s);
         const QString oneMore = saveAfter(u"%%Ton ruhiger.%% Bogen %%Mutter krank.%%"_s);
         const QString sameTwice = saveAfter(u"%%Mutter krank.%% Ton. %%Mutter krank.%%"_s);
+        // The same words stood publicly as well: which of them became private is not known
+        const QString twoPlaces = u"Etüde. %%Etüde.%%"_s;
+        const QString both = m_data->addNote(m, u"2026-12-15"_s, twoPlaces, false);
+        const bool prepared = m_data->updateNote(both, u"2026-12-15"_s, u"%%Etüde.%% Neu"_s, false, twoPlaces, false);
+        const bool alsoPublic = m_data->updateNote(both, u"2026-12-15"_s, twoPlaces, false, twoPlaces, false);
         NoteFormat::setPrivateRanges(false);
         QCOMPARE(publicChange, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
         QCOMPARE(madePublic, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
@@ -2053,6 +2058,8 @@ private slots:
         QCOMPARE(longerPart, u"refused: Ton %%ruhiger. Mutter krank.%%"_s);
         QCOMPARE(oneMore, u"refused: %%Ton ruhiger.%% Bogen %%Mutter krank.%%"_s);
         QCOMPARE(sameTwice, u"refused: %%Mutter krank.%% Ton. %%Mutter krank.%%"_s);
+        QVERIFY(prepared);
+        QVERIFY(!alsoPublic);
     }
 
     void planToNoteRefusesAPlanMadePrivateMeanwhile()

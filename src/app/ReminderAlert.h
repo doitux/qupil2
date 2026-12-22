@@ -98,6 +98,7 @@ private:
     QTimer m_apply;
     QSet<QString> m_seen;   //!< lesson id | date: already looked at
     QVariantList m_pending;
+    int m_dataRun = 0;      //!< counts the data that closed: whose pop-up an answer belongs to
     bool m_started = false;
     bool m_quiet = false;
 };

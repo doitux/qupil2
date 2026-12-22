@@ -12,6 +12,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <algorithm>
+
 #include "Clock.h"
 #include "NoteFormat.h"
 #include "Practice.h"
@@ -418,7 +420,17 @@ bool DataService::changedToPrivate(const QString &current, const QString &loaded
     if (!NoteFormat::privateRanges())
         return false;
     const QString now = NoteFormat::normalized(current);
-    return now != NoteFormat::normalized(loaded) && NoteFormat::hasPrivate(now);
+    const QString shown = NoteFormat::normalized(loaded);
+    if (now == shown)
+        return false;
+    // Only what the window does not show as private counts (OP-56): each private part of now must
+    // have been one of the loaded text – the same words, as often – and not stand in its public
+    // text as well. A change of the public part alone does not block
+    QStringList known = NoteFormat::privateParts(shown);
+    const QString open = NoteFormat::publicText(shown);
+    const QStringList parts = NoteFormat::privateParts(now);
+    return std::any_of(parts.cbegin(), parts.cend(),
+                       [&](const QString &part) { return !known.removeOne(part) || open.contains(part); });
 }
 
 namespace {

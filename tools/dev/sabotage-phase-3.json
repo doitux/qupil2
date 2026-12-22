@@ -1404,8 +1404,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return now != NoteFormat::normalized(loaded) && NoteFormat::hasPrivate(now);",
-    "replace": "return now != NoteFormat::normalized(loaded);"
+    "find": "    return std::any_of(parts.cbegin(), parts.cend(),\n",
+    "replace": "    return true;\n    return std::any_of(parts.cbegin(), parts.cend(),\n"
    }
   ],
   "unit": {
@@ -2997,6 +2997,96 @@
    "binary": "tst_controllers",
    "test": "wifiReplaceThatFails",
    "expect": "'device.asks()' returned FALSE"
+  }
+ },
+ {
+  "name": "N3 any private part blocks again",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !known.removeOne(part) || open.contains(part);",
+    "replace": "return !part.isNull();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(publicChange)"
+  }
+ },
+ {
+  "name": "N3 a new private part passes the gate",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !known.removeOne(part) || open.contains(part);",
+    "replace": "return open.contains(part) && known.removeOne(part);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(otherPart)"
+  }
+ },
+ {
+  "name": "N3 one more part with the same words",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !known.removeOne(part) || open.contains(part);",
+    "replace": "return !known.contains(part) || open.contains(part);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(sameTwice)"
+  }
+ },
+ {
+  "name": "N3 words that also stood publicly",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !known.removeOne(part) || open.contains(part);",
+    "replace": "return !known.removeOne(part);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "'!alsoPublic' returned"
+  }
+ },
+ {
+  "name": "N3 a tick of closed data counts",
+  "edits": [
+   {
+    "file": "src/app/ReminderAlert.cpp",
+    "find": "    if (dataRun != m_dataRun || m_pending.isEmpty())",
+    "replace": "    if (m_pending.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_reminders",
+   "test": "aTickOfClosedDataDeletesNothing",
+   "expect": "(data.reminders().size())"
+  }
+ },
+ {
+  "name": "N3 data without pop-ups closes uncounted",
+  "edits": [
+   {
+    "file": "src/app/ReminderAlert.cpp",
+    "find": "    ++m_dataRun;   // also when nothing waits: an answer may still be on its way\n    if (m_pending.isEmpty())\n        return;\n",
+    "replace": "    if (m_pending.isEmpty())\n        return;\n    ++m_dataRun;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_reminders",
+   "test": "closingDataWithoutPopUpsCountsToo",
+   "expect": "(data.reminders().size())"
   }
  }
 ]

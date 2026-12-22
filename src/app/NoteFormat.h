@@ -64,6 +64,8 @@ bool privateRanges();
 QString markedPrivate(const QString &note);
 //! The note has a range marked "Nur für mich"
 bool hasPrivate(const QString &note);
+//! The texts of the ranges marked "Nur für mich", in order (a range ends with its line)
+QStringList privateParts(const QString &note);
 
 //! A block of a note or plan: its heading and the lines below it (none for a plain point)
 struct Block

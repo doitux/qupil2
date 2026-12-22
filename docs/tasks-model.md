@@ -192,7 +192,9 @@ passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planT
 - the row itself is deleted – a silent "saved" would lose what was typed (S1); on real data as well
   (a deleted copy of a group note is simply not written: `groupCopies` leaves it out);
 - (test mode only) the row got text "Nur für mich" since the window loaded `loaded`, i.e. its text
-  now differs from `loaded` and has a range (`changedToPrivate`) – the old text would make it public
+  now has a private part that `loaded` did not have (`changedToPrivate`: the same words, as often,
+  and not standing in the public text of `loaded` too; a change of the public part alone does not
+  block, OP-56) – the old text would make it public
   (S4); or (a note) it has the switch "Nur für mich" now, did not when the window loaded it
   (`loadedPrivate`), and its text differs – the old text would lose what was written with it (S1,
   review round 7);
