@@ -29,6 +29,7 @@
 #include <memory>
 
 #include "AppController.h"
+#include "BackgroundWork.h"
 #include "Crypto.h"
 #include "Database.h"
 #include "Discovery.h"
@@ -460,7 +461,12 @@ private slots:
         m_laptop = identity(u"laptop-id"_s, u"Laptop"_s);
     }
 
-    void cleanup() { QSettings().clear(); }
+    void cleanup()
+    {
+        QVERIFY(waitUntil([] { return runningWorkers() == 0; }));   // also after a failed case (OP-69)
+        QCoreApplication::processEvents();
+        QSettings().clear();
+    }
 
     void nextcloudReplaces()
     {

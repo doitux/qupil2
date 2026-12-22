@@ -44,6 +44,13 @@ inline bool &hangWorkerStartForTests()
     return hang;
 }
 
+//! Work that has begun and not ended yet: a test waits for it before the next one starts (OP-69)
+inline std::atomic<int> &runningWorkers()
+{
+    static std::atomic<int> count { 0 };
+    return count;
+}
+
 namespace detail {
 
 //! Starts job in a worker thread; false when there is none
@@ -62,8 +69,10 @@ inline bool startWorker(std::function<void()> job)
     std::function<void()> run = [start, job = std::move(job)] {
         if (start->decided.exchange(true))
             return;   // too late: the caller has gone on without it
+        ++runningWorkers();
         start->running.release();
         job();
+        --runningWorkers();
     };
     if (hangWorkerStartForTests())
         run = [] { };

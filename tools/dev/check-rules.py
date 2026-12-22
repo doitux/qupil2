@@ -672,6 +672,18 @@ def check_gate():
 def check_file_dialogs():
     """Every file or folder dialog is an AppFileDialog / AppFolderDialog, opened with pick() (it
     notes which data the file is for; review round 12)."""
+    # The two dialogs themselves: no test can open the system's dialog twice, so the rule reads
+    # that pick() notes the data before it opens, and that a file is only used for those (OP-66)
+    for name, selected in (("AppFileDialog", "selectedFile"), ("AppFolderDialog", "selectedFolder")):
+        for path in sorted((ROOT / "qml").glob(f"**/{name}.qml")):
+            rel = path.relative_to(ROOT).as_posix()
+            text = re.sub(r"\s+", " ", without_comments(path.read_text(encoding="utf-8"), strings=True))
+            if "function pick() { noteAsked() open() }" not in text:
+                fail("Dateiauswahl", rel, f"{name}.pick() must note the data first, then open: noteAsked(), open()")
+            if "function noteAsked() { askedFor = App.dataGeneration }" not in text:
+                fail("Dateiauswahl", rel, f"{name}.noteAsked() must keep App.dataGeneration")
+            if f"onAccepted: askedFor === App.dataGeneration ? chosen({selected}) : dropped()" not in text:
+                fail("Dateiauswahl", rel, f"{name} must hand on a file only for the data it was asked for")
     for path in sorted((ROOT / "qml").glob("**/*.qml")):
         if path.name in ("AppFileDialog.qml", "AppFolderDialog.qml"):
             continue

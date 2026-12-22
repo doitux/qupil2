@@ -124,6 +124,8 @@ private slots:
         FileExport::deferForTests(false);
         failWorkerStartForTests() = false;
         hangWorkerStartForTests() = false;
+        QVERIFY(waitUntil([] { return runningWorkers() == 0; }));
+        QCoreApplication::processEvents();   // what they still had to say goes to nobody
     }
 
     void initTestCase()

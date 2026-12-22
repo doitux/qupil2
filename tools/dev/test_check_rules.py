@@ -453,11 +453,29 @@ PICKER_QML = ("import Qupil\nItem {\n    AppFileDialog { id: picker; onChosen: (
               "    AppFolderDialog {\n        id: folders\n    }\n    function go() { picker.pick() }\n}\n")
 
 
-def picker_repo(root, qml):
+def picker_repo(root, qml, change=lambda name, text: text):
     make_repo(root)
     (root / "qml").mkdir()
     (root / "qml/Picker.qml").write_text(qml, encoding="utf-8")
+    for name in ("AppFileDialog", "AppFolderDialog"):   # the real ones
+        text = (HERE.parents[1] / "qml" / f"{name}.qml").read_text(encoding="utf-8")
+        (root / "qml" / f"{name}.qml").write_text(change(name, text), encoding="utf-8")
     return {"extra": ["check_file_dialogs"]}
+
+
+@case("a pick() that opens before it notes the data fails", "AppFileDialog.pick() must note the data first")
+def _(root):
+    return picker_repo(root, PICKER_QML, lambda n, t: t.replace("        noteAsked()\n        open()", "        open()\n        noteAsked()") if n == "AppFileDialog" else t)
+
+
+@case("a folder pick() that notes nothing fails", "AppFolderDialog.pick() must note the data first")
+def _(root):
+    return picker_repo(root, PICKER_QML, lambda n, t: t.replace("        noteAsked()\n        open()", "        open()") if n == "AppFolderDialog" else t)
+
+
+@case("a file handed on for any data fails", "AppFileDialog must hand on a file only for the data it was asked for")
+def _(root):
+    return picker_repo(root, PICKER_QML, lambda n, t: t.replace("askedFor === App.dataGeneration ? chosen(selectedFile) : dropped()", "chosen(selectedFile)"))
 
 
 @case("a file dialog opened with pick() passes", "")
