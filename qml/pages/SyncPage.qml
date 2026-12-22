@@ -205,6 +205,7 @@ SubPage {
         }
         ActionButton {
             visible: Sync.connected
+            enabled: !Sync.busy   // not while the data from the folder are loading (review round 16)
             Layout.leftMargin: -8
             kind: "quiet"
             text: qsTrId("sync.nextcloud.disconnect")
@@ -469,7 +470,9 @@ SubPage {
                         + (modelData.lastSync ? " · " + Labels.syncWhen(modelData.lastSync, page.now) : "")
                 note: Labels.versionLine(modelData, App.schemaVersion)
                 noteWarn: Labels.versionState(modelData, App.schemaVersion) !== ""
-                canDecide: modelData.paused && modelData.problem === ""
+                // Not while it loads for an earlier decision (review round 16)
+                canDecide: modelData.paused && modelData.problem === "" && !modelData.syncing
+                canForget: !modelData.syncing
                 onDecide: Nav.decideJoin(modelData.id, modelData.name)
                 onForget: {
                     forgetDialog.peerId = modelData.id
@@ -723,6 +726,7 @@ SubPage {
         property bool warn
         property bool syncing
         property bool canDecide
+        property bool canForget: true
         //! Its Qupil (and whether it is behind or ahead)
         property string note
         property bool noteWarn: false
@@ -782,6 +786,7 @@ SubPage {
             text: qsTrId("wifi.forget")
             size: 36
             tint: Theme.icon
+            enabled: peerRow.canForget
             onClicked: peerRow.forget()
         }
     }

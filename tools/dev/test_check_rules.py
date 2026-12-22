@@ -519,6 +519,45 @@ def _(root):
     return worker_repo(root, "Thing.cpp", "void f() { QtConcurrent::run([] {}); }\n")
 
 
+# ---------------------------------------------------------------- replace decisions (round 16)
+
+SYNC_CPP = ("void SyncController::disconnectNextcloud()\n{\n    m_app->cancelReplace();\n}\n"
+            "void SyncController::fetchUserId(const QString &a)\n{\n    m_app->cancelReplace();\n}\n"
+            "void SyncController::resetAll()\n{\n    m_app->cancelReplace();\n}\n")
+WIFI_CPP = ("void WifiController::resolveJoin(const QString &p, int mode)\n{\n    m_app->cancelReplace();\n}\n"
+            "void WifiController::forget(const QString &p)\n{\n    m_app->cancelReplace();\n}\n"
+            "void WifiController::resetAll()\n{\n    m_app->cancelReplace();\n}\n")
+
+
+def replace_repo(root, sync=SYNC_CPP, wifi=WIFI_CPP):
+    make_repo(root)
+    (root / "src/app").mkdir(parents=True, exist_ok=True)
+    (root / "src/app/SyncController.cpp").write_text(sync, encoding="utf-8")
+    (root / "src/app/WifiController.cpp").write_text(wifi, encoding="utf-8")
+    return {"extra": ["check_replace_decisions"]}
+
+
+@case("decisions that take back a running replace pass", "")
+def _(root):
+    return replace_repo(root)
+
+
+@case("forgetting a device without cancelReplace fails", "WifiController::forget changes the decision without cancelReplace()")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("p)\n{\n    m_app->cancelReplace();", "p)\n{\n    removePeer();"))
+
+
+@case("cancelReplace only in a comment fails", "SyncController::disconnectNextcloud changes the decision without cancelReplace()")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("{\n    m_app->cancelReplace();\n}\nvoid SyncController::fetchUserId",
+                                                    "{\n    // m_app->cancelReplace();\n}\nvoid SyncController::fetchUserId"))
+
+
+@case("a missing decision function fails", "WifiController::resolveJoin not found")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("resolveJoin", "decideJoin"))
+
+
 # ---------------------------------------------------------------- the gate (19.12.2026)
 
 GATED_CPP = ("bool DataService::updateNote(const QString &id, const QString &loaded)\n{\n"

@@ -327,6 +327,7 @@ void SyncController::cancelLogin()
 // The WebDAV path uses the user id, which can differ from the login name (e.g. e-mail login)
 void SyncController::fetchUserId(const QString &loginName, const QString &appPassword, const QUrl &server)
 {
+    m_app->cancelReplace();   // another account: a replace still loading must not swap
     QUrl url = server;
     url.setPath(url.path() + u"/ocs/v1.php/cloud/user"_s);
     url.setQuery(u"format=json"_s);
@@ -352,6 +353,7 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
 
 void SyncController::disconnectNextcloud()
 {
+    m_app->cancelReplace();   // a replace still loading must not swap any more
     cancelLogin();
     Qupil::Crypto::wipe(m_key);
     m_appPassword.clear();
@@ -387,6 +389,7 @@ void SyncController::removeDevice(const QString &id)
 //! Qupil on this device is reset: no account, no server, the device name of a new install
 void SyncController::resetAll()
 {
+    m_app->cancelReplace();
     cancelLogin();
     m_soon.stop();
     m_pollEndpoint.clear();
@@ -476,7 +479,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
-    const qint64 ownChangesAtStart = m_app->ownChanges();
+    const AppController::ReplaceTicket ticket = m_app->beginReplace();
     setBusy(true);
     setError(QString());
     // Held until it is done (review round 14): unlocking may create the folder, starting over
@@ -494,7 +497,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (!r.key.isEmpty() && replace && r.existed)
             r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
-    }, [this, replace, loadedPath, ownChangesAtStart](const Result &r) {
+    }, [this, replace, loadedPath, ticket](const Result &r) {
         setBusy(false);
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
@@ -521,12 +524,11 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         saveSettings();
         if (replace && r.existed) {
             m_replacingData = true;
-            const bool changed = m_app->ownChanges() != ownChangesAtStart;
-            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ownChangesAtStart);
+            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
             m_replacingData = false;
             if (!replaced) {
                 forgetKey(QString());
-                emit message(changed ? qtTrId("sync.replace_changed") : qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
+                emit message(qtTrId("sync.replace_changed"));   // changed meanwhile, or failed
                 return;   // still asked before joining next time (the decision did not happen)
             }
         }

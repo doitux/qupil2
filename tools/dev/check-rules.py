@@ -721,6 +721,30 @@ def check_worker_threads():
             fail("Hintergrundarbeit", f"{rel}:{line}", "inWorker without the app holds nothing")
 
 
+#: Every place where a decision about replacing the data changes takes back a replace that is
+#: still loading (review round 16): file -> (class, functions)
+REPLACE_DECISIONS = {
+    "src/app/SyncController.cpp": ("SyncController", ["disconnectNextcloud", "fetchUserId", "resetAll"]),
+    "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll"]),
+}
+
+
+def check_replace_decisions():
+    """A replace that is still loading does not swap after the decision changed: each listed
+    function calls cancelReplace() (review round 16)."""
+    for rel, (cls, names) in REPLACE_DECISIONS.items():
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        bodies = dict(function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace")), cls))
+        for name in names:
+            body = bodies.get(name)
+            if body is None:
+                fail("Ersetzen", rel, f"{cls}::{name} not found (it decides about replacing)")
+            elif not re.search(r"\bcancelReplace\s*\(\s*\)", body):
+                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace()")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", help="also warn when a data path changed since BASE without a test using it")
@@ -740,6 +764,7 @@ def main():
     check_gate()
     check_file_dialogs()
     check_worker_threads()
+    check_replace_decisions()
     if args.base:
         warn_core_without_tests(args.base, args.strict)
     for p in problems:

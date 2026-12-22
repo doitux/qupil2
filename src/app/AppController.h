@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QColor>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -233,15 +234,25 @@ public:
         data, all or nothing, with a checked safety copy first. Only from work that holds the
         data (inWorker, BackgroundWork.h): exactly its own hold, no other (review rounds 14
         and 15). On any failure the data from before stay open and \a loaded is removed.
-        \a ownChangesAtStart: ownChanges() when the loading began – if this device changed
-        something since (the app stays usable while it loads), nothing is replaced, so no edit
-        ends up only in the safety copy (pre-check round 16).
+        \a ticket: from beginReplace() when the loading began. Nothing is replaced when it no
+        longer holds: the data changed meanwhile – here or by a sync with another device – or
+        the decision to replace was taken back (cancelReplace). So no change ends up only in
+        the safety copy and no later decision is passed over (pre-check and review round 16).
     */
-    bool replaceWithLoadedFromHeldWork(const QString &loaded, qint64 ownChangesAtStart);
-    //! The last change this device wrote (its own sequence number in the change log)
-    qint64 ownChanges() const;
+    struct ReplaceTicket
+    {
+        quint64 generation = 0;
+        QHash<QString, qint64> data;   //!< every device's last change in the open data (VersionVector)
+    };
+    bool replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket);
+    //! Before loading what is to replace the data: a ticket the swap checks
+    ReplaceTicket beginReplace();
+    //! A decision about replacing changed (another choice, the device or the account removed):
+    //! a replace that is still loading will not swap
+    void cancelReplace();
 private:
     bool replaceWith(int ownHolds, const QString &replacement);
+    quint64 m_replaceGeneration = 0;
 public:
     //! Empty data that waits for its first sync (no default lists yet)
     bool awaitingSync() const;

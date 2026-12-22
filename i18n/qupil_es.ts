@@ -4210,8 +4210,8 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <translation>No se pudieron cargar por completo los datos del otro dispositivo: no se ha reemplazado nada. Vuelva a intentarlo cuando ambos dispositivos estén en la misma red wifi.</translation>
     </message>
     <message id="sync.replace_changed">
-        <source>Something was changed here while the data were loading – nothing was replaced, so that nothing is lost. Please replace again.</source>
-        <translation>Se cambió algo aquí mientras se cargaban los datos: no se ha reemplazado nada para que no se pierda nada. Vuelva a reemplazar.</translation>
+        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</source>
+        <translation>No se ha reemplazado nada: mientras se cargaban los datos cambió algo (los datos, la decisión o la conexión). Sus datos siguen igual; vuelva a reemplazar si aún lo desea.</translation>
     </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>

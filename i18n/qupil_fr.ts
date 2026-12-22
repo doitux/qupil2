@@ -4210,8 +4210,8 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>Les données de l’autre appareil n’ont pas pu être chargées entièrement – rien n’a été remplacé. Veuillez réessayer lorsque les deux appareils sont sur le même Wi-Fi.</translation>
     </message>
     <message id="sync.replace_changed">
-        <source>Something was changed here while the data were loading – nothing was replaced, so that nothing is lost. Please replace again.</source>
-        <translation>Quelque chose a été modifié ici pendant le chargement – rien n’a été remplacé, pour que rien ne se perde. Veuillez remplacer à nouveau.</translation>
+        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</source>
+        <translation>Rien n’a été remplacé : pendant le chargement, quelque chose a changé – les données, la décision ou la connexion. Vos données restent telles quelles ; remplacez à nouveau si vous le souhaitez toujours.</translation>
     </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>

@@ -782,7 +782,7 @@ private slots:
         QVERIFY(makeLoaded(loaded));
 
         // Without a hold: refused, the data stay
-        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges()));
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace()));
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
         QVERIFY(!QFileInfo::exists(loaded));   // nothing left behind
 
@@ -791,7 +791,7 @@ private slots:
         app->beginSync();
         bool besideFinished = false, refusedBesideAnother = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges());
+            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
             besideFinished = true;
         }));
         QVERIFY(waitUntil([&] { return besideFinished; }));
@@ -809,7 +809,7 @@ private slots:
         }
         bool junkFinished = false, junkRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->ownChanges());
+            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->beginReplace());
             junkFinished = true;
         }));
         QVERIFY(waitUntil([&] { return junkFinished; }));
@@ -821,39 +821,59 @@ private slots:
         // No file named: never an empty database in place of the data (pre-check round 16)
         bool noneFinished = false, noneRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->ownChanges());
+            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->beginReplace());
             noneFinished = true;
         }));
         QVERIFY(waitUntil([&] { return noneFinished; }));
         QVERIFY(noneRefused);
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
-        // Changed here while it loaded: nothing replaced, the edit is not only in the safety copy
-        QVERIFY(makeLoaded(loaded));
-        const qint64 atStart = app->ownChanges();
-        {
+        // While it loaded, the data changed here, a sync brought another device's change, or the
+        // decision was taken back: nothing is replaced, nothing ends up only in the safety copy
+        auto refusedAfter = [&](const std::function<void()> &meanwhile) {
+            if (!makeLoaded(loaded))
+                return false;
+            const AppController::ReplaceTicket ticket = app->beginReplace();
+            meanwhile();
+            bool finished = false, refused = false;
+            if (!inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+                    refused = !app->replaceWithLoadedFromHeldWork(loaded, ticket);
+                    finished = true;
+                }))
+                return false;
+            return waitUntil([&] { return finished; }) && refused && !QFileInfo::exists(loaded);
+        };
+        QVERIFY(refusedAfter([&] {
             Database other;   // a second connection to the open data, as an edit in the app
             QVERIFY(other.open(live));
             Store s(&other);
             QVERIFY(!s.create(u"student"_s, { { u"forename"_s, u"Inzwischen"_s }, { u"surname"_s, u"Test"_s } }).isEmpty());
-        }
-        QVERIFY(app->ownChanges() != atStart);
-        bool changedFinished = false, refusedAfterChange = false;
-        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refusedAfterChange = !app->replaceWithLoadedFromHeldWork(loaded, atStart);
-            changedFinished = true;
         }));
-        QVERIFY(waitUntil([&] { return changedFinished; }));
-        QVERIFY(refusedAfterChange);
         QCOMPARE(studentsIn(live, u"Inzwischen"_s), 1);
-        QVERIFY(!QFileInfo::exists(loaded));
+        QVERIFY(refusedAfter([&] {
+            Database other;   // as a sync with another device
+            QVERIFY(other.open(live));
+            Store s(&other);
+            Change c;
+            c.origin = u"anderes-geraet"_s;
+            c.seq = 1;
+            c.time = 1;
+            c.entity = u"student"_s;
+            c.rowId = u"von-woanders"_s;
+            c.fields = { { u"forename"_s, u"Woanders"_s }, { u"surname"_s, u"Test"_s } };
+            c.schema = Schema::Version;
+            QCOMPARE(s.applyRemote({ c }), 1);
+        }));
+        QCOMPARE(studentsIn(live, u"Woanders"_s), 1);
+        QVERIFY(refusedAfter([&] { app->cancelReplace(); }));
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
         // From its own hold: the loaded data are the data now, with a safety copy before
         QVERIFY(makeLoaded(loaded));
         bool finished = false, plainRefused = false, replaced = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
             plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
-            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges());
+            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
             finished = true;
         }));
         QVERIFY(waitUntil([&] { return finished; }));

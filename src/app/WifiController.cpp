@@ -31,6 +31,7 @@ using Qupil::inWorkerForData;
 #include "SocketChannel.h"
 #include "Store.h"
 #include "SyncController.h"
+#include "TakeOver.h"
 
 using namespace Qt::StringLiterals;
 namespace Wifi = Qupil::WifiSync;
@@ -539,9 +540,15 @@ void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, qui
 
 void WifiController::resolveJoin(const QString &peerId, int mode)
 {
+    m_app->cancelReplace();   // a new decision: a replace still loading must not swap
     PeerInfo *p = peer(peerId);
     if (!p)
         return;
+    if (p->syncing) {
+        // Still loading for an earlier decision: that one will not swap now; decide again after
+        emit message(qtTrId("sync.replace_changed"));
+        return;
+    }
     if (mode == SyncController::ReplaceLocal && !m_app->awaitingSync()) {
         replaceByPeer(peerId);   // the decision is made once the other device's data are here
         return;
@@ -566,7 +573,7 @@ void WifiController::replaceByPeer(const QString &peerId)
     const QString host = p->host;
     const quint16 port = p->port;
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-peer.db"_s);
-    const qint64 ownChangesAtStart = m_app->ownChanges();
+    const AppController::ReplaceTicket ticket = m_app->beginReplace();
     // First the other device's data are loaded into a new database (the data here stay open and
     // untouched); only when that is complete does exactly that file take their place – held
     // until then, so nothing can switch the data meanwhile
@@ -585,16 +592,19 @@ void WifiController::replaceByPeer(const QString &peerId)
             socket.waitForDisconnected(1000);
         return r;
     };
-    const auto done = [this, peerId, loadedPath, ownChangesAtStart](const Wifi::Loaded &r) {
+    const auto done = [this, peerId, loadedPath, ticket](const Wifi::Loaded &r) {
         if (PeerInfo *p = peer(peerId))
             p->syncing = false;
         emit peersChanged();
         bool replaced = false;
-        const bool changed = m_app->ownChanges() != ownChangesAtStart;
-        if (r.complete()) {
+        const PeerInfo *still = peer(peerId);
+        const bool stillAsked = still && still->paused;   // removed or decided meanwhile: no swap
+        if (r.complete() && stillAsked) {
             m_replacingData = true;
-            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ownChangesAtStart);
+            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
             m_replacingData = false;
+        } else {
+            Qupil::TakeOver::removeDatabaseFiles(loadedPath);
         }
         endWork();
         if (!r.complete()) {
@@ -605,7 +615,7 @@ void WifiController::replaceByPeer(const QString &peerId)
             return;   // still asked: the decision did not happen
         }
         if (!replaced) {
-            emit message(changed ? qtTrId("sync.replace_changed") : qtTrId("sync.failed").arg(qtTrId("sync.error.replace")));
+            emit message(qtTrId("sync.replace_changed"));   // changed or decided meanwhile, or failed
             return;
         }
         finishJoin(peerId);
@@ -635,6 +645,7 @@ void WifiController::finishJoin(const QString &peerId)
 
 void WifiController::forget(const QString &peerId)
 {
+    m_app->cancelReplace();   // a replace by this device still loading must not swap
     for (int i = 0; i < m_peers.size(); ++i) {
         if (m_peers.at(i).peer.id == peerId) {
             m_peers.removeAt(i);
@@ -651,6 +662,7 @@ void WifiController::forget(const QString &peerId)
 //! see a new device, which they can pair with again)
 void WifiController::resetAll()
 {
+    m_app->cancelReplace();
     stopPairing();
     m_peers.clear();
     m_found.clear();

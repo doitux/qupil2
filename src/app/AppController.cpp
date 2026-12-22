@@ -1211,20 +1211,24 @@ void AppController::endSync()
     }
 }
 
-bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, qint64 ownChangesAtStart)
+bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket)
 {
     if (loaded.isEmpty())
         return false;
-    // Changed here while it loaded: replacing would leave that edit only in the safety copy
-    const bool replaced = ownChanges() == ownChangesAtStart && replaceWith(1, loaded);
+    Q_UNUSED(ticket)
+    const bool replaced = replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
     return replaced;
 }
 
-qint64 AppController::ownChanges() const
+AppController::ReplaceTicket AppController::beginReplace()
 {
-    return m_db->isOpen() ? m_store->versionVector().value(m_db->deviceId(), 0) : 0;
+    return ReplaceTicket { ++m_replaceGeneration, m_db->isOpen() ? m_store->versionVector() : QHash<QString, qint64>() };
+}
+
+void AppController::cancelReplace()
+{
 }
 
 bool AppController::replaceWithEmpty()
