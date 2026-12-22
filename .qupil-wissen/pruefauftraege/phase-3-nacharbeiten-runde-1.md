@@ -8,7 +8,7 @@ Stand prüfen (oder den neuesten Stand des Branches, falls diese Datei dann eine
 Repository `github.com/doitux/qupil2`, Branch `feature/phase-3-nacharbeiten`, PR #30, Basis `main` (dort ist PR #29 gemergt).
 
 **Dein Auftrag ist der gesamte neue und geänderte Code, in der Tiefe:** der vollständige Diff
-`main...feature/phase-3-nacharbeiten` (45 Dateien, rund +4200/−240 Zeilen ohne `i18n/`; erzeugte Übersetzungsdateien in `i18n/`
+`main...feature/phase-3-nacharbeiten` (47 Dateien, rund +4350/−240 Zeilen ohne `i18n/`; erzeugte Übersetzungsdateien in `i18n/`
 kannst du überspringen). Dazu gehören C++ (`src/app/Practice*`, `DataService*`, `NoteFormat*`, `AppController*`,
 `SyncController*`, `WifiController*`, `BackgroundWork.h`, `ReminderAlert*`, `src/core/FolderSync*`, `UiTest.cpp`), QML
 (`qml/pages/StudentDetail.qml`, `qml/editors/NoteEditor.qml`, `qml/editors/PlanFinish.qml`, `qml/Main.qml`, `qml/components/*`, `qml/idea/*`), Tests
