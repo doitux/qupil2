@@ -763,7 +763,7 @@ QString DataService::savePracticeLesson(const QString &studentId, const QString 
 }
 
 bool DataService::savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
-                                          const QString &planId, const QString &entryId)
+                                          const QString &planId, const QString &entryId, const QVariant &)
 {
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
     const QString student = membership.value(u"student_id"_s).toString();
@@ -810,6 +810,32 @@ bool DataService::savePracticePreparation(const QString &membershipId, const QSt
     if (ok && m_store->get(u"lesson_entry"_s, entry).value(u"plan_id"_s).toString() != planId)
         ok = m_store->update(u"lesson_entry"_s, entry, { { u"plan_id"_s, planId } });
     return m_store->endBatch(ok) && ok;
+}
+
+QVariantList DataService::practicePreparations(const QString &membershipId) const
+{
+    return plans(membershipId);
+}
+
+QString DataService::postponePreparation(const QString &, const QString &, const QString &)
+{
+    return {};
+}
+
+bool DataService::discardPreparation(const QString &, const QString &, const QString &)
+{
+    return false;
+}
+
+QString DataService::joinedNote(const QString &text, const QString &more) const
+{
+    return NoteFormat::joined(text, more);
+}
+
+bool DataService::planIntoNote(const QString &, const QString &, const QString &, const QString &, const QString &,
+                               const QString &, bool)
+{
+    return false;
 }
 
 QString DataService::correctPracticeLesson(const QString &studentId, const QString &membershipId, const QStringList &additions)
