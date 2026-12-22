@@ -2386,7 +2386,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "correctionInternalStateHasTheTitleAndStateAsGiven",
-   "expect": "Compared values are not the same"
+   "expect": "(byId(internal, t).value(u\"title\"_s).toString())"
   }
  },
  {
@@ -2461,7 +2461,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "persistenceAcrossLeaveAndRestart",
-   "expect": "Compared values are not the same"
+   "expect": "(generationSeen)"
   }
  },
  {
@@ -2631,7 +2631,7 @@
   "unit": {
    "binary": "tst_core",
    "test": "replacingLoadsTheFolderFirst",
-   "expect": "Compared lists have different sizes"
+   "expect": "(cloud.files.keys())"
   }
  },
  {
@@ -2816,7 +2816,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "folderCheckDoesNotEndTheSetup",
-   "expect": "returned FALSE"
+   "expect": "busy(); }, 4500)"
   }
  },
  {
@@ -2831,7 +2831,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "lateAnswerOfASignInAfterAReset",
-   "expect": "returned FALSE"
+   "expect": "connected(); }, 1500)"
   }
  },
  {
@@ -2861,7 +2861,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "wifiDecidedOtherwiseWhileReplacing",
-   "expect": "Compared values are not the same"
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
   }
  },
  {
@@ -2876,7 +2876,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "wifiDecidedOtherwiseWhileReplacing",
-   "expect": "Compared values are not the same"
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
   }
  },
  {
@@ -2921,7 +2921,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "aWorkerThatNeverRunsHoldsNothing",
-   "expect": "returned FALSE"
+   "expect": "'!inWorker<int>"
   }
  },
  {
@@ -2941,7 +2941,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "replacingNeedsAFolderThatAnswers",
-   "expect": "returned FALSE"
+   "expect": "'device.asks()'"
   }
  },
  {
@@ -2971,7 +2971,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "aFailedTakeOverLeavesTheLoadingAlone",
-   "expect": "returned FALSE"
+   "expect": "device.work(u\"from-folder.db\"_s)"
   }
  },
  {
@@ -2986,7 +2986,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "folderCheckedAgainForReplacedData",
-   "expect": "returned FALSE"
+   "expect": "cloud.requests > before"
   }
  },
  {

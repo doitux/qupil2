@@ -80,7 +80,18 @@ Liste des Ordners (`nextcloudReplaces`).
 
 ## 5. Läufe
 
-@@RUNS@@
+Code-Stand `e209abfa`; danach nur Bericht, Fallliste der Sabotage und Prüfauftrag.
+
+- **Sabotage voll** (Variante A): 248 Fälle, im Gesamtlauf 246 an der benannten Stelle erkannt, keiner unbemerkt. Zwei scheiterten an einer anderen
+  Stelle und sind im Nachlauf wie benannt erkannt: „R3 UI ended lesson: hint still closes“ (ein Schritt davor war unter Last zu langsam, Fall unverändert) und
+  „R16 held replace beside another hold“ (seit `6f60a998` gibt es zwei Sicherungen, der Fall schaltet jetzt beide aus). Ausgabe:
+  `.qupil-wissen/pruefberichte/2026-12-22-phase-3-sabotage.txt`. Elf ältere Fälle erwarten seitdem genaue statt allgemeiner Texte; geprüft an den Ausgaben dieses Laufs.
+- **`tools/dev/check-all.sh`** (lokal Qt 6.4): Regelprüfung streng ok, Gegentests der Regelprüfung 84 von 84, die des Sabotage-Werkzeugs 11 von 11, Bau ok, alle 15
+  CTest-Programme ohne Oberfläche grün, 27 UI-Fälle je Handy und Tablet grün, Bilder angesehen.
+- **CI (Qt 6.8.3)** auf `e209abfa`, Push- und PR-Lauf: Linux und Windows (mit allen UI-Fällen), Sanitizer, Project rules, Android, TestFlight-Textlänge und Übersetzungen
+  grün. **macOS und iOS sind nicht gelaufen:** GitHub hatte keinen Mac frei („not acquired by Runner“). Sie müssen vor dem Merge grün sein (Pflichtprüfungen auf `main`).
+- Davor waren Linux und Windows auf `93ed3b87` rot: drei UI-Fälle passten nicht zu den neuen Fenstern (ein doppelter Satz auf der Karte, ein Aufruf mit zu wenig Argumenten,
+  Annahmen über frühere Fälle). Behoben in `6f60a998`.
 
 ## 6. Fragen an die Reviewer
 
