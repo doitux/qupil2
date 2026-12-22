@@ -1,6 +1,6 @@
-# Phase 3 – Sabotage-Lauf vor Runde 16 (Code-Stand 42a67770, 22.12.2026)
+# Phase 3 – Sabotage-Lauf vor Runde 17 (Code-Stand 6cd6c9bf, 22.12.2026)
 
-Sabotage check 2026-12-21 23:45, commit 42a67770, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+Sabotage check 2026-12-22 07:29, commit 6cd6c9bf, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -143,9 +143,9 @@ caught       R11 a task made public since is no private line of the correction  
 caught       R11 a given point keeps its tick of the lesson in a correction  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 0. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Takt 1\u20138" Expected ((QStringList { u"+ Takt 1–8"_s, u"+ Au
 caught       R11 a forgotten point is given open  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 1. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Auftakt z\u00E4hlen" Expected ((QStringList { u"+ Takt 1–8"_s, 
 caught       R11 a private task deleted since keeps its line in a correction  (correctionKeepsAPrivateTaskDeletedSince) – caught: '!kept.isEmpty()' returned FALSE. ()
-caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a29b04-9e51-7946-bf0e-922a991b5b8a" Expected ((QStringLi
+caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a29cb2-a213-7b70-9c59-7f6b2697540c" Expected ((QStringLi
 caught       R12 a task added by a correction brings no thought made since  (correctionOfForgottenTaskKeepsLaterPrivatePointOut) – caught: Compared lists have different sizes. Actual   (changes(line(m_practice->history(mia, card).value(0).toMap(), late))) size: 2 Expected (QStringList { u"+ Takt 1–
-caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a29b04-b7c9-7998-a863-6091f43acef3)
+caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a29cb2-c68a-7bf6-8c7c-ebbb0d1acc7d)
 caught       R12 closing the data tells the windows first  (persistenceAcrossLeaveAndRestart) – caught: 'closingWhileSampleOpen' returned FALSE. ()
 caught       R12 UI leaving test mode closes the editing windows  (UI practice-testmode-leave) – caught at step 15: no more "^(Stunde abschließen/Abschließen)$"
 caught       R12 UI a window of the sample data leaves the real draft alone  (UI practice-testmode-leave) – caught at step 18: the real draft is as it was
@@ -170,7 +170,7 @@ caught       R14 a late 'Save to Files' marks nothing  (backupSavedAfterASwitchM
 caught       R14 UI pick() notes the data asked for  (UI practice-testmode-more) – caught at step 21: a file picked after opening again opens the import
 caught       R16 a load that did not complete is kept  (replacingLoadsTheFolderFirst) – caught: '!QFileInfo::exists(loaded)' returned FALSE. ()
 caught       R16 a load without data counts as complete  (replacingLoadsTheFolderFirst) – caught: '!r.complete()' returned FALSE. ()
-WRONG FAILURE R16 held replace without any hold  (heldWorkSwapsInTheLoadedData) – WRONG FAILURE: FAIL!  : TestTestMode::heldWorkSwapsInTheLoadedData() '!app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges())' returned FALSE. ()
+caught       R16 held replace without any hold  (heldWorkSwapsInTheLoadedData) – caught: '!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace())' returned FALSE. ()
 caught       R16 a refused swap leaves the loaded file  (heldWorkSwapsInTheLoadedData) – caught: '!QFileInfo::exists(loaded)' returned FALSE. ()
 caught       R16 loaded data wait for a sync  (heldWorkSwapsInTheLoadedData) – caught: '!app->awaitingSync()' returned FALSE. ()
 caught       R16 the swap puts in an empty database  (heldWorkSwapsInTheLoadedData) – caught: 'junkRefused' returned FALSE. ()
@@ -182,11 +182,7 @@ caught       R16 a load keeps what an earlier attempt left  (replacingLoadsTheFo
 caught       R16 Wi-Fi: default lists count as data  (wifiPairAndSync) – caught: '!fromIpad.complete()' returned FALSE. ()
 caught       R16 Wi-Fi: a load that did not complete is kept  (wifiPairAndSync) – caught: '!QFileInfo::exists(loaded)' returned FALSE. ()
 caught       R16 Wi-Fi: nothing loaded counts as loaded  (wifiPairAndSync) – caught: 'fromIpad.complete()' returned FALSE. ()
-caught       R16 an edit during the load does not stop the swap  (heldWorkSwapsInTheLoadedData) – caught: 'refusedAfterChange' returned FALSE. ()
-181 of 182 caught; build restored: ok
-
-## Einzellauf des Falls mit veralteter Erwartung (Text der Prüfung um die Änderungsmarke ergänzt; am richtigen Schritt erkannt), auf 810213c6
-
-Sabotage check 2026-12-22 01:04, commit 810213c6, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
-caught       R16 held replace without any hold  (heldWorkSwapsInTheLoadedData) – caught: '!app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges())' returned FALSE. ()
-1 of 1 caught; build restored: ok
+caught       R17 a change during the load does not stop the swap  (heldWorkSwapsInTheLoadedData) – caught: 'refusedAfter([&] { Database other; QVERIFY(other.open(live)); Store s(&other); QVERIFY(!s.create(u"student"_s, { { u"forename"_s, u"Inzwischen"_s }, { u"surnam
+caught       R17 only this device's changes stop the swap  (heldWorkSwapsInTheLoadedData) – caught: 'refusedAfter([&] { Database other; QVERIFY(other.open(live)); Store s(&other); Change c; c.origin = u"anderes-geraet"_s; c.seq = 1; c.time = 1; c.entity = u"st
+caught       R17 a taken-back decision still swaps  (heldWorkSwapsInTheLoadedData) – caught: 'refusedAfter([&] { app->cancelReplace(); })' returned FALSE. ()
+184 of 184 caught; build restored: ok
