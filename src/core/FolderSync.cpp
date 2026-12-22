@@ -246,6 +246,9 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
         // Default lists alone (the first device of a folder writes them at once) are no data:
         // replacing a full device by them would empty it – the same measure as "has data here"
         out.hasData = out.status == Status::Ok && !db.isEmpty();
+        // Not empty, only not to be read by this Qupil (OP-75)
+        if (out.status == Status::Ok && !out.hasData && store.heldBack() > 0)
+            out.status = Status::Outdated;
         out.error = sync.error();
         db.close();
     }

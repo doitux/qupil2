@@ -4210,8 +4210,12 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <translation>The other device’s data could not be loaded completely – nothing was replaced. Please try again while both devices are in the same Wi-Fi.</translation>
     </message>
     <message id="sync.replace_changed">
-        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</source>
-        <translation>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</translation>
+        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are. If you replace again, what is new here is replaced too.</source>
+        <translation>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are. If you replace again, what is new here is replaced too.</translation>
+    </message>
+    <message id="wifi.error.refused">
+        <source>On the other device it is still open how the data go together. Please decide there first.</source>
+        <translation>On the other device it is still open how the data go together. Please decide there first.</translation>
     </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>

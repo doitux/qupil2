@@ -105,6 +105,9 @@ SyncController::SyncController(AppController *app, QObject *parent)
             return;   // a backup put into the sample data: the real data is the same
         if (!m_replacingData && connected() && !m_key.isEmpty())
             forgetKey(qtTrId("sync.paused_after_replace"));
+        // Whether the folder shares the data is another question for other data (OP-65)
+        if (!m_replacingData && connected())
+            checkFolder();
     });
     connect(app, &AppController::busyChanged, this, [this] {
         if (!m_app->busy() && m_syncAgain) {
@@ -492,7 +495,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; FolderSync::Loaded loaded; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; bool unknown = false; int http = 0; FolderSync::Loaded loaded; };
     // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
     // database, then – only when that is complete – it takes the place of the data. Not when
     // the data are already waiting for the folder's (nothing of this device to keep)
@@ -512,7 +515,15 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
-        r.existed = sync.isSetUp().value_or(false);
+        const std::optional<bool> setUp = sync.isSetUp();
+        r.existed = setUp.value_or(false);
+        r.unknown = !setUp;
+        if (replace && r.unknown) {
+            // Not known whether there is a folder: "replace" must not become "merge" (OP-72)
+            r.error = sync.error();
+            r.http = folder.lastStatus();
+            return r;
+        }
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
         r.error = sync.error();
         r.http = folder.lastStatus();
@@ -524,6 +535,15 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (generation != m_accountGeneration) {
             // Disconnected meanwhile: nothing was joined, the question stays, no key is kept
             Qupil::TakeOver::removeDatabaseFiles(loadedPath);
+            return;
+        }
+        // The technical reason beside the plain one, for a question to the administrator
+        const auto unreadable = [](const QString &reason) {
+            return reason.isEmpty() ? QString() : u" ("_s + reason + u')';
+        };
+        if (replace && r.unknown && r.http != 401) {
+            setError(qtTrId("sync.replace_unreadable") + unreadable(r.error));
+            emit message(qtTrId("sync.replace_unreadable"));
             return;
         }
         if (r.status == FolderSync::Status::WrongPassword) {
@@ -542,7 +562,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             const QString text = r.loaded.status == FolderSync::Status::Ok ? qtTrId("sync.replace_empty")
                 : r.loaded.status == FolderSync::Status::Outdated ? qtTrId("sync.error.newer_version")
                 : qtTrId("sync.replace_unreadable");
-            setError(text);
+            setError(r.loaded.status == FolderSync::Status::Failed ? text + unreadable(r.loaded.error) : text);
             emit message(text);
             return;
         }
@@ -551,11 +571,13 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         saveSettings();
         if (replace && r.existed) {
             m_replacingData = true;
-            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
+            const AppController::Replaced replaced = m_app->replaceWithLoaded(loadedPath, ticket);
             m_replacingData = false;
-            if (!replaced) {
+            if (replaced != AppController::Replaced::Yes) {
                 forgetKey(QString());
-                emit message(qtTrId("sync.replace_changed"));   // changed meanwhile, or failed
+                // Failed: the reason is on the screen already (takeOverFailed)
+                if (replaced == AppController::Replaced::Changed)
+                    emit message(qtTrId("sync.replace_changed"));
                 return;   // still asked before joining next time (the decision did not happen)
             }
         }

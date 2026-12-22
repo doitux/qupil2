@@ -223,6 +223,9 @@ public:
     void beginSync();
     void endSync();
     bool syncRunning() const { return m_syncRunning > 0; }
+    //! inWorker (BackgroundWork.h) only: its done() runs now, still holding the data. So a
+    //! single hold then is the caller's own, not somebody else's (OP-70)
+    void setFinishingHeldWork(bool on) { m_finishingHeldWork = on; }
     int dataGeneration() const { return int(m_dataGeneration); }
     /*!
         Replaces the data on this device with an empty database that waits for
@@ -244,7 +247,14 @@ public:
         quint64 generation = 0;
         QHash<QString, qint64> data;   //!< every device's last change in the open data (VersionVector)
     };
-    bool replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket);
+    //! Changed: the ticket no longer holds, nothing was tried. Failed: tried or not possible,
+    //! the reason went out with takeOverFailed or there is no hold of the caller
+    enum class Replaced { Yes, Changed, Failed };
+    Replaced replaceWithLoaded(const QString &loaded, const ReplaceTicket &ticket);
+    bool replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket)
+    {
+        return replaceWithLoaded(loaded, ticket) == Replaced::Yes;
+    }
     //! Before loading what is to replace the data: a ticket the swap checks
     ReplaceTicket beginReplace();
     //! A decision about replacing changed (another choice, the device or the account removed):
@@ -253,6 +263,7 @@ public:
 private:
     bool replaceWith(int ownHolds, const QString &replacement);
     quint64 m_replaceGeneration = 0;
+    bool m_finishingHeldWork = false;
 public:
     //! Empty data that waits for its first sync (no default lists yet)
     bool awaitingSync() const;
@@ -332,6 +343,8 @@ private:
     //! Counts how often the open data closed (picks asked before that open nothing)
     quint64 m_dataGeneration = 0;
     void finishTakeOver(const Qupil::TakeOver::Outcome &outcome);
+    QString takeOverFolder() const;
+    void removeTakeOverFolder();
     bool startEmpty(bool awaitingSync);
 
     bool openDatabase(QString *error);

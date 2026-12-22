@@ -359,6 +359,9 @@ Loaded loadInto(const QString &path, FrameChannel *channel, const Identity &me, 
         out.applied = stats.applied;
         // Default lists alone are no data (the same measure as for the Nextcloud folder)
         out.hasData = out.status == Status::Ok && !db.isEmpty();
+        // Not empty, only not to be read by this Qupil (OP-75)
+        if (out.status == Status::Ok && !out.hasData && store.heldBack() > 0)
+            out.status = Status::Outdated;
         db.close();
     }
     if (!out.complete())

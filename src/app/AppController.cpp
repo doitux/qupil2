@@ -879,13 +879,26 @@ QString AppController::displayFolder(const QUrl &url) const
 
 // ---------------------------------------------------------------------------- take over
 
+// Its own part of the work folder: a take-over cleans up there while the data of another device
+// may be loading beside it (OP-76)
+QString AppController::takeOverFolder() const
+{
+    return QDir(m_dataDir).filePath(u"work/take-over"_s);
+}
+
+void AppController::removeTakeOverFolder()
+{
+    QDir(takeOverFolder()).removeRecursively();
+    QDir(m_dataDir).rmdir(u"work"_s);   // only when nothing else is in it
+}
+
 void AppController::takeOver(const QUrl &source)
 {
     if (m_busy)
         return;
     setBusy(true);
     setProgress(0, u"lookup"_s);
-    const QString workDir = QDir(m_dataDir).filePath(u"work"_s);
+    const QString workDir = takeOverFolder();
     // The demo data needs no copy of its 1.x database
     const QString backupDir = m_demoPending ? QString() : QDir(m_dataDir).filePath(u"backups"_s);
     const QString from = openablePath(source);
@@ -921,7 +934,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         if (m_testPending)
             abandonTestMode();
         setBusy(false);
-        QDir(QDir(m_dataDir).filePath(u"work"_s)).removeRecursively();
+        removeTakeOverFolder();
         QDir(importFolder()).removeRecursively();
         emit takeOverFailed(error);
     };
@@ -953,7 +966,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         QDir().mkpath(QFileInfo(live).absolutePath());
     // All or nothing: the data from before is moved aside, not deleted, until the new data
     // is in place and opens; otherwise it comes back (S1)
-    const QString held = QDir(m_dataDir).filePath(u"work/previous.db"_s);
+    const QString held = QDir(takeOverFolder()).filePath(u"previous.db"_s);
     const QString stamp = timestamp();
     const QString notApplied = QDir(m_dataDir).filePath(u"backups/not-applied-%1.db"_s.arg(stamp));
     const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(
@@ -972,7 +985,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         return;
     }
     removeDatabaseFiles(held);   // the data from before is in the checked safety backup
-    QDir(QDir(m_dataDir).filePath(u"work"_s)).removeRecursively();
+    removeTakeOverFolder();
     QDir(importFolder()).removeRecursively();   // a picked copy (iOS)
 
     if (m_testPending) {
@@ -1211,19 +1224,19 @@ void AppController::endSync()
     }
 }
 
-bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket)
+AppController::Replaced AppController::replaceWithLoaded(const QString &loaded, const ReplaceTicket &ticket)
 {
     if (loaded.isEmpty())
-        return false;
+        return Replaced::Failed;
     // Still the decision and the data it was taken for: otherwise a later choice would be passed
     // over, or a change made meanwhile (here or synced from another device) would end up only
     // in the safety copy
     const bool stillHolds = ticket.generation == m_replaceGeneration && m_db->isOpen()
         && m_store->versionVector() == ticket.data;
-    const bool replaced = stillHolds && replaceWith(1, loaded);
+    const bool replaced = stillHolds && m_finishingHeldWork && replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
-    return replaced;
+    return replaced ? Replaced::Yes : stillHolds ? Replaced::Failed : Replaced::Changed;
 }
 
 AppController::ReplaceTicket AppController::beginReplace()
@@ -1243,8 +1256,9 @@ bool AppController::replaceWithEmpty()
 
 bool AppController::replaceWith(int ownHolds, const QString &replacement)
 {
-    // Exactly the holds of the caller: none from outside, its own from held work (round 15)
-    if (m_busy || m_syncRunning != ownHolds)
+    // Exactly the holds of the caller: none from outside, its own from held work (round 15);
+    // never the sample data (OP-77)
+    if (m_busy || m_testMode || m_syncRunning != ownHolds)
         return false;
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)

@@ -2559,8 +2559,13 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    if (m_busy || m_syncRunning != ownHolds)\n",
-    "replace": "    if (m_busy || m_syncRunning > ownHolds)\n"
+    "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)\n",
+    "replace": "    if (m_busy || m_testMode || m_syncRunning > ownHolds)\n"
+   },
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "stillHolds && m_finishingHeldWork && replaceWith(1, loaded)",
+    "replace": "stillHolds && replaceWith(1, loaded)"
    }
   ],
   "unit": {
@@ -2649,8 +2654,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    if (m_busy || m_syncRunning != ownHolds)\n",
-    "replace": "    if (m_busy || m_syncRunning < ownHolds)\n"
+    "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)\n",
+    "replace": "    if (m_busy || m_testMode || m_syncRunning < ownHolds)\n"
    }
   ],
   "unit": {
@@ -2664,7 +2669,7 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    if (loaded.isEmpty())\n        return false;\n",
+    "find": "    if (loaded.isEmpty())\n        return Replaced::Failed;\n",
     "replace": ""
    }
   ],
@@ -2867,6 +2872,126 @@
    "binary": "tst_controllers",
    "test": "wifiDecidedOtherwiseWhileReplacing",
    "expect": "Compared values are not the same"
+  }
+ },
+ {
+  "name": "N2 somebody else's hold is enough",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "stillHolds && m_finishingHeldWork && replaceWith(1, loaded)",
+    "replace": "stillHolds && replaceWith(1, loaded)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "replaceOnlyFromTheWorkThatHolds",
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace())' returned FALSE"
+  }
+ },
+ {
+  "name": "N2 the sample data are replaced",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)",
+    "replace": "    if (m_busy || m_syncRunning != ownHolds)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "replaceRefusedInTheTestMode",
+   "expect": "'refused' returned FALSE"
+  }
+ },
+ {
+  "name": "N2 a thread that never runs counts as started",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "    return start->decided.exchange(true);   // given up",
+    "replace": "    return true;   // given up"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "aWorkerThatNeverRunsHoldsNothing",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N2 an unanswered first question merges",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (replace && r.unknown) {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "replacingNeedsAFolderThatAnswers",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N2 a newer Qupil's folder counts as empty",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        if (out.status == Status::Ok && !out.hasData && store.heldBack() > 0)\n            out.status = Status::Outdated;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "replacingNeedsAFolderThatAnswers",
+   "expect": "\"sync.replace_empty\""
+  }
+ },
+ {
+  "name": "N2 a take-over clears the loading",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    QDir(takeOverFolder()).removeRecursively();\n    QDir(m_dataDir).rmdir(u\"work\"_s);",
+    "replace": "    QDir(QDir(m_dataDir).filePath(u\"work\"_s)).removeRecursively();\n    QDir(m_dataDir).rmdir(u\"work\"_s);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedTakeOverLeavesTheLoadingAlone",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N2 the folder is not asked for replaced data",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (!m_replacingData && connected())\n            checkFolder();\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "folderCheckedAgainForReplacedData",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N2 Wi-Fi: joined although nothing was replaced",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "            return;   // still asked: the decision did not happen\n        }\n        if (replaced",
+    "replace": "        }\n        if (false && replaced"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiReplaceThatFails",
+   "expect": "'device.asks()' returned FALSE"
   }
  }
 ]

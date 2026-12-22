@@ -20,9 +20,12 @@
 #include <QCoreApplication>
 #include <QMetaObject>
 #include <QPointer>
+#include <QSemaphore>
 #include <QThread>
 
+#include <atomic>
 #include <functional>
+#include <memory>
 
 namespace Qupil {
 
@@ -48,16 +51,29 @@ inline bool startWorker(std::function<void()> job)
 {
     if (failWorkerStartForTests())
         return false;
+    // The thread itself tells that it runs: on Windows a thread that could not be created
+    // still looks as if it did (OP-64)
+    struct Start
+    {
+        std::atomic<bool> decided { false };   // whoever is first: the thread, or giving up on it
+        QSemaphore running;
+    };
+    const auto start = std::make_shared<Start>();
+    std::function<void()> run = [start, job = std::move(job)] {
+        if (start->decided.exchange(true))
+            return;   // too late: the caller has gone on without it
+        start->running.release();
+        job();
+    };
     if (hangWorkerStartForTests())
-        job = [] { };
-    QThread *thread = QThread::create(std::move(job));
+        run = [] { };
+    QThread *thread = QThread::create(std::move(run));
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
-    if (!thread->isRunning() && !thread->isFinished()) {
-        thread->deleteLater();
-        return false;
-    }
-    return true;
+    // At once, unless there is no thread left or the machine stands still
+    if (start->running.tryAcquire(1, hangWorkerStartForTests() ? 50 : 5000))
+        return true;
+    return start->decided.exchange(true);   // given up – or it began this very moment
 }
 
 } // namespace detail
@@ -75,10 +91,14 @@ bool inWorker(AppController *app, QObject *context, Work work, Done done)
         Result result = work();
         // The pointers are looked at in the GUI thread only, where the objects live
         QMetaObject::invokeMethod(QCoreApplication::instance(), [guard, holder, result, done] {
+            if (holder)
+                holder->setFinishingHeldWork(true);
             if (guard)
                 done(result);
-            if (holder)
+            if (holder) {
+                holder->setFinishingHeldWork(false);
                 holder->endSync();
+            }
         }, Qt::QueuedConnection);
     });
     if (!started && holder)

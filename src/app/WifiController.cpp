@@ -599,26 +599,37 @@ void WifiController::replaceByPeer(const QString &peerId)
         if (PeerInfo *p = peer(peerId))
             p->syncing = false;
         emit peersChanged();
-        bool replaced = false;
-        const PeerInfo *still = peer(peerId);
+        AppController::Replaced replaced = AppController::Replaced::Changed;
+        PeerInfo *still = peer(peerId);
         const bool stillAsked = still && still->paused;   // removed or decided meanwhile: no swap
         if (r.complete() && stillAsked) {
             m_replacingData = true;
-            replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
+            replaced = m_app->replaceWithLoaded(loadedPath, ticket);
             m_replacingData = false;
         } else {
             Qupil::TakeOver::removeDatabaseFiles(loadedPath);
         }
         endWork();
         if (!r.complete()) {
-            //: Nothing was replaced, the data here stay as they are
+            // Nothing was replaced, the data here stay as they are. Only "pair again" is kept as a
+            // problem: with any other the question must still be answerable after an update there
+            const bool unknown = r.status == Wifi::Status::UnknownDevice || r.status == Wifi::Status::AuthFailed;
+            if (still && unknown) {
+                still->problem = u"unknown"_s;
+                saveSettings();
+                emit peersChanged();
+            }
             emit message(r.status == Wifi::Status::Ok ? qtTrId("wifi.replace_empty")
                          : r.status == Wifi::Status::Outdated ? qtTrId("wifi.error.version")
+                         : r.status == Wifi::Status::Refused ? qtTrId("wifi.error.refused")
+                         : unknown ? qtTrId("wifi.problem.unknown")
                          : qtTrId("wifi.replace_failed"));
             return;   // still asked: the decision did not happen
         }
-        if (!replaced) {
-            emit message(qtTrId("sync.replace_changed"));   // changed or decided meanwhile, or failed
+        if (replaced != AppController::Replaced::Yes) {
+            // Failed: the reason is on the screen already (takeOverFailed)
+            if (replaced == AppController::Replaced::Changed)
+                emit message(qtTrId("sync.replace_changed"));
             return;
         }
         finishJoin(peerId);
