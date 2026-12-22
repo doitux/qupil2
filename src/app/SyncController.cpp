@@ -31,6 +31,7 @@ using Qupil::inWorkerForData;
 #include "Database.h"
 #include "FolderSync.h"
 #include "Store.h"
+#include "TakeOver.h"
 #include "WebDavFolder.h"
 
 using namespace Qt::StringLiterals;
@@ -211,6 +212,13 @@ void SyncController::setBusy(bool busy)
         return;
     m_busy = busy;
     emit busyChanged();
+    if (!busy && m_checkAgain) {
+        m_checkAgain = false;
+        QTimer::singleShot(0, this, [this] {
+            if (m_key.isEmpty())
+                checkFolder();
+        });
+    }
 }
 
 void SyncController::setError(const QString &error)
@@ -327,7 +335,6 @@ void SyncController::cancelLogin()
 // The WebDAV path uses the user id, which can differ from the login name (e.g. e-mail login)
 void SyncController::fetchUserId(const QString &loginName, const QString &appPassword, const QUrl &server)
 {
-    m_app->cancelReplace();   // another account: a replace still loading must not swap
     QUrl url = server;
     url.setPath(url.path() + u"/ocs/v1.php/cloud/user"_s);
     url.setQuery(u"format=json"_s);
@@ -336,8 +343,13 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
     request.setRawHeader("OCS-APIRequest", "true");
     request.setTransferTimeout(30000);
     QNetworkReply *reply = m_network.get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, loginName, appPassword, server] {
+    const quint64 account = m_accountGeneration;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, loginName, appPassword, server, account] {
         reply->deleteLater();
+        if (account != m_accountGeneration)
+            return;   // disconnected or reset meanwhile: a late answer brings no account back
+        ++m_accountGeneration;
+        m_app->cancelReplace();   // another account: a replace still loading must not swap
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QString id = o.value(u"ocs"_s).toObject().value(u"data"_s).toObject().value(u"id"_s).toString();
         m_server = server;
@@ -354,6 +366,7 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
 void SyncController::disconnectNextcloud()
 {
     m_app->cancelReplace();   // a replace still loading must not swap any more
+    ++m_accountGeneration;
     cancelLogin();
     Qupil::Crypto::wipe(m_key);
     m_appPassword.clear();
@@ -390,6 +403,7 @@ void SyncController::removeDevice(const QString &id)
 void SyncController::resetAll()
 {
     m_app->cancelReplace();
+    ++m_accountGeneration;
     cancelLogin();
     m_soon.stop();
     m_pollEndpoint.clear();
@@ -430,7 +444,12 @@ void SyncController::checkFolder()
 {
     if (!connected() || m_app->testMode())
         return;
+    if (m_busy) {
+        m_checkAgain = true;   // not beside a setup or a sync: its end would end their "busy"
+        return;
+    }
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
+    const quint64 generation = m_accountGeneration;
     struct Result { std::optional<bool> exists; QStringList origins; QString error; int http = 0; };
     m_checking = true;
     setBusy(true);
@@ -448,9 +467,11 @@ void SyncController::checkFolder()
         r.error = sync.error();
         r.http = folder.lastStatus();
         return r;
-    }, [this](const Result &r) {
+    }, [this, generation](const Result &r) {
         m_checking = false;
         setBusy(false);
+        if (generation != m_accountGeneration)
+            return;   // about the account before
         if (!r.exists) {
             setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
             return;
@@ -480,6 +501,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
     const AppController::ReplaceTicket ticket = m_app->beginReplace();
+    const quint64 generation = m_accountGeneration;
     setBusy(true);
     setError(QString());
     // Held until it is done (review round 14): unlocking may create the folder, starting over
@@ -497,8 +519,13 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (!r.key.isEmpty() && replace && r.existed)
             r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
-    }, [this, replace, loadedPath, ticket](const Result &r) {
+    }, [this, replace, loadedPath, ticket, generation](const Result &r) {
         setBusy(false);
+        if (generation != m_accountGeneration) {
+            // Disconnected meanwhile: nothing was joined, the question stays, no key is kept
+            Qupil::TakeOver::removeDatabaseFiles(loadedPath);
+            return;
+        }
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
             return;
@@ -583,9 +610,13 @@ void SyncController::syncNow()
         db.close();
         return r;
     };
-    const auto done = [this](const Result &r) {
+    const quint64 generation = m_accountGeneration;
+    const auto done = [this, generation](const Result &r) {
         setBusy(false);
-        if (r.status == FolderSync::Status::Ok) {
+        const bool sameAccount = generation == m_accountGeneration;
+        if (!sameAccount && r.status != FolderSync::Status::Ok) {
+            // Disconnected meanwhile: an error of the account before is no news any more
+        } else if (r.status == FolderSync::Status::Ok) {
             m_lastSync = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
             if (!r.stats.removedDevices.isEmpty()) {
                 QSettings s;
@@ -598,6 +629,10 @@ void SyncController::syncNow()
             for (const FolderSync::Device &d : r.stats.devices) {
                 m_devices << QVariantMap { { u"id"_s, d.id }, { u"name"_s, d.name }, { u"platform"_s, d.platform },
                                            { u"app"_s, d.app }, { u"lastSync"_s, d.lastSync }, { u"schema"_s, d.schema } };
+            }
+            if (!sameAccount) {   // what arrived is in the data and shown, the account is gone
+                m_lastSync.clear();
+                m_devices.clear();
             }
             m_error.clear();
             saveSettings();

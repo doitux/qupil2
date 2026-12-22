@@ -206,8 +206,10 @@ void WifiController::setEnabled(bool on)
         return;
     m_enabled = on;
     saveSettings();
-    if (!on)
+    if (!on) {
+        m_app->cancelReplace();   // a replace still loading over Wi-Fi must not swap
         stopPairing();
+    }
     updateRunning();
     emit stateChanged();
 }
@@ -518,6 +520,7 @@ void WifiController::pairAt(const QString &host, quint16 port, const QString &co
 
 void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, quint16 port, bool paused)
 {
+    m_app->cancelReplace();   // paired again: the question is asked anew, the old answer is void
     if (PeerInfo *existing = peer(newPeer.id)) {
         existing->peer = newPeer;     // paired again: new keys
         existing->host = host;

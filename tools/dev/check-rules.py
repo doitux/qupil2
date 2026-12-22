@@ -725,7 +725,7 @@ def check_worker_threads():
 #: still loading (review round 16): file -> (class, functions)
 REPLACE_DECISIONS = {
     "src/app/SyncController.cpp": ("SyncController", ["disconnectNextcloud", "fetchUserId", "resetAll"]),
-    "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll"]),
+    "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll", "setEnabled", "addPeer"]),
 }
 
 
@@ -736,10 +736,14 @@ def check_replace_decisions():
         path = ROOT / rel
         if not path.is_file():
             continue
-        bodies = dict(function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace")), cls))
+        # Without strings: a call named in a message is no call
+        found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
         for name in names:
-            body = bodies.get(name)
-            if body is None:
+            matching = [b for n, b in found if n == name]
+            body = matching[0] if matching else None
+            if len(matching) > 1:
+                fail("Ersetzen", rel, f"{cls}::{name} is defined more than once: the rule cannot tell which one decides")
+            elif body is None:
                 fail("Ersetzen", rel, f"{cls}::{name} not found (it decides about replacing)")
             elif not re.search(r"\bcancelReplace\s*\(\s*\)", body):
                 fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace()")

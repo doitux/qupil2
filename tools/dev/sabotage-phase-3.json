@@ -2778,5 +2778,95 @@
    "test": "heldWorkSwapsInTheLoadedData",
    "expect": "refusedAfter([&] { app->cancelReplace(); })"
   }
+ },
+ {
+  "name": "N1 a disconnect while joining still joins",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (generation != m_accountGeneration) {\n            // Disconnected meanwhile: nothing was joined, the question stays, no key is kept\n",
+    "replace": "        if (false) {\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudDisconnectedWhileJoining",
+   "expect": "'device.asks()' returned FALSE"
+  }
+ },
+ {
+  "name": "N1 the folder check runs beside the setup",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "    if (m_busy) {\n        m_checkAgain = true;   // not beside a setup or a sync: its end would end their \"busy\"\n        return;\n    }\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "folderCheckDoesNotEndTheSetup",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N1 a late sign-in answer brings the account back",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (account != m_accountGeneration)\n            return;   // disconnected or reset meanwhile: a late answer brings no account back\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "lateAnswerOfASignInAfterAReset",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N1 a sync after disconnecting keeps the old account's devices",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            if (!sameAccount) {   // what arrived is in the data and shown, the account is gone\n                m_lastSync.clear();\n                m_devices.clear();\n            }\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "disconnectedWhileSyncing",
+   "expect": "'device.sync->lastSync().isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "N1 Wi-Fi off still swaps",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "        m_app->cancelReplace();   // a replace still loading over Wi-Fi must not swap\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiDecidedOtherwiseWhileReplacing",
+   "expect": "Compared values are not the same"
+  }
+ },
+ {
+  "name": "N1 paired again still swaps",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "    m_app->cancelReplace();   // paired again: the question is asked anew, the old answer is void\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiDecidedOtherwiseWhileReplacing",
+   "expect": "Compared values are not the same"
+  }
  }
 ]

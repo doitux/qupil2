@@ -497,6 +497,29 @@ private slots:
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
     }
 
+    void disconnectedWhileSyncing()
+    {
+        // What arrived stays, but the account that is gone shows no last sync and no devices
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(!device.sync->lastSync().isEmpty());
+        cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/key.json");
+        device.sync->syncNow();
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        device.sync->disconnectNextcloud();
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(device.sync->lastSync().isEmpty());
+        QVERIFY(device.sync->devices().isEmpty());
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+    }
+
     void folderCheckDoesNotEndTheSetup()
     {
         // The check three seconds after the start comes while the password is set up: busy stays

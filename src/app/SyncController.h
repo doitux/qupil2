@@ -151,6 +151,9 @@ private:
     QStringList m_folderOrigins;   // devices with changes in the folder (from the last check)
     bool m_busy = false;
     bool m_checking = false;
+    bool m_checkAgain = false;   // a folder check that came while something else was running
+    //! Another account, none any more, or a reset: answers for the one before are not applied
+    quint64 m_accountGeneration = 0;
     bool m_syncAgain = false;
     bool m_applyingRemote = false;
     bool m_replacingData = false;
