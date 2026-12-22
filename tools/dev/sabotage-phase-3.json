@@ -3574,8 +3574,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "(addsBlocks && !hasGaps && !NoteFormat::hasBlocks(NoteFormat::blocks(own))))",
-    "replace": "true)"
+    "find": "if (own.trimmed().isEmpty() || (addsBlocks && !hasGaps))",
+    "replace": "if (true)"
    }
   ],
   "unit": {
@@ -3672,6 +3672,81 @@
    "case": "practice-preparation",
    "size": "390x844",
    "step": "the preparation stands between the tasks and the history"
+  }
+ },
+ {
+  "name": "N6 a discarded preparation takes the marks of a moved one",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "return l.toMap().value(u\"state\"_s).toInt() == 2;",
+    "replace": "return l.isNull();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingAPreparationToADayWithADiscardedOne",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N6 a lesson saved for later never becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (ok && date > today() && now.value",
+    "replace": "    if (false && now.value"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparingALessonSavedForLater",
+   "expect": "practicePreparations(m).size()"
+  }
+ },
+ {
+  "name": "N6 a line goes into the block above",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": " || NoteFormat::hasBlocks(NoteFormat::blocks(own));",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "joinedNoteKeepsTheNote",
+   "expect": "joinedNote(block, u\"Neu\"_s)"
+  }
+ },
+ {
+  "name": "N6 a text left over in an ended lesson stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        return !planId.isEmpty() && deletePlan(planId, groupCopies(u\"plan\"_s, planId).size() > 1);",
+    "replace": "        return false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationOfAnotherOrAnEndedLesson",
+   "expect": "discardPreparation(m, day, left)"
+  }
+ },
+ {
+  "name": "N6 no thread covers the pause",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (m_error.isEmpty())\n            setError(qtTrId(\"work.no_thread\"));",
+    "replace": "        setError(qtTrId(\"work.no_thread\"));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedCheckKeepsTheReasonOfThePause",
+   "expect": "(device.sync->error())"
   }
  }
 ]

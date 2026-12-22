@@ -492,7 +492,8 @@ void SyncController::checkFolder()
     });
     if (!started) {
         stop();
-        setError(qtTrId("work.no_thread"));
+        if (m_error.isEmpty())
+            setError(qtTrId("work.no_thread"));
     }
 }
 

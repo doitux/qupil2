@@ -861,6 +861,11 @@ bool DataService::savePracticePreparation(const QString &membershipId, const QSt
         entry = m_practice->addLesson(card, date, kPrepared);
         ok = !entry.isEmpty();
     }
+    // One saved for a later day without a note: nothing was held yet, it is a preparation too
+    const QVariantMap now = m_store->get(u"lesson_entry"_s, entry);
+    if (ok && date > today() && now.value(u"note_id"_s).toString().isEmpty() && now.value(u"state"_s).toInt() == 0
+        && now.value(u"preparation"_s).toString().isEmpty())
+        ok = m_store->update(u"lesson_entry"_s, entry, { { u"preparation"_s, kPrepared } });
     // Without what the window loaded: the list as a whole
     ok = ok && m_practice->setDue(entry, kept, loadedDue.isValid() ? loadedDue.toStringList() : m_practice->dueTasks(card, date, entry));
     if (ok && m_store->get(u"lesson_entry"_s, entry).value(u"plan_id"_s).toString() != planId)
@@ -974,8 +979,10 @@ bool DataService::discardPreparation(const QString &membershipId, const QString 
 {
     const QVariantMap membership = m_store->get(u"membership"_s, membershipId);
     const QString card = m_practice->cardOf(membershipId);
-    if (lessonEnded(membership, today()) || !planOf(planId, membership.value(u"student_id"_s).toString()))
+    if (!planOf(planId, membership.value(u"student_id"_s).toString()))
         return false;
+    if (lessonEnded(membership, today()))   // the card is a record; a text left over can go
+        return !planId.isEmpty() && deletePlan(planId, groupCopies(u"plan"_s, planId).size() > 1);
     m_store->beginBatch();
     bool ok = (planId.isEmpty() || deletePlan(planId, groupCopies(u"plan"_s, planId).size() > 1));
     const QString entry = ok ? preparedLesson(card, date) : QString();
@@ -996,8 +1003,8 @@ QString DataService::joinedNote(const QString &text, const QString &more) const
     const QString own = NoteFormat::normalized(text);
     const QList<NoteFormat::Block> added = NoteFormat::blocks(more);
     const bool addsBlocks = NoteFormat::hasBlocks(added);
-    const bool hasGaps = own.contains(u"\n\n"_s);
-    if (own.trimmed().isEmpty() || (addsBlocks && !hasGaps && !NoteFormat::hasBlocks(NoteFormat::blocks(own))))
+    const bool hasGaps = own.contains(u"\n\n"_s) || NoteFormat::hasBlocks(NoteFormat::blocks(own));
+    if (own.trimmed().isEmpty() || (addsBlocks && !hasGaps))
         return NoteFormat::joined(own, more);
     const QString gap = hasGaps || addsBlocks ? u"\n\n"_s : u"\n"_s;
     QStringList parts { own };

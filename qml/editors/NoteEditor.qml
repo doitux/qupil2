@@ -761,9 +761,10 @@ Sheet {
         text: editor.plan ? qsTrId("plan.discard") : qsTrId("note.delete")
         onClicked: {
             // With tasks as on its card: the prepared lesson and its marks go too (OP-58)
-            if (editor.plan && editor.withTasks)
-                Data.discardPreparation(editor.membershipId, editor.date, editor.planId)
-            else if (editor.plan)
+            if (editor.plan && editor.withTasks) {
+                if (!Data.discardPreparation(editor.membershipId, editor.date, editor.planId))
+                    Nav.toast(qsTrId("practice.prepare.failed"))
+            } else if (editor.plan)
                 Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
             else
                 Data.deleteNote(editor.noteId, editor.forAll && editor.groupSize > 1)
