@@ -232,8 +232,10 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
     QDir().mkpath(QFileInfo(path).path());
     {
         Database db;
-        if (!db.open(path, &out.error))
+        if (!db.open(path, &out.error)) {
+            TakeOver::removeDatabaseFiles(path);   // nothing of a database that did not open
             return out;
+        }
         Store store(&db);
         FolderSync sync(&store, remote, root);
         sync.setAppVersion(app);

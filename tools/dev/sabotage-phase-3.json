@@ -2566,7 +2566,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges())' returned FALSE"
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace())' returned FALSE"
   }
  },
  {
@@ -2735,18 +2735,48 @@
   }
  },
  {
-  "name": "R16 an edit during the load does not stop the swap",
+  "name": "R17 a change during the load does not stop the swap",
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    const bool replaced = ownChanges() == ownChangesAtStart && replaceWith(1, loaded);\n",
-    "replace": "    const bool replaced = replaceWith(1, loaded);\n"
+    "find": "        && m_store->versionVector() == ticket.data;\n",
+    "replace": ";\n"
    }
   ],
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "'refusedAfterChange' returned FALSE"
+   "expect": "refusedAfter([&] { Database other; QVERIFY(other.open(live))"
+  }
+ },
+ {
+  "name": "R17 only this device's changes stop the swap",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        && m_store->versionVector() == ticket.data;\n",
+    "replace": "        && m_store->versionVector().value(m_db->deviceId()) == ticket.data.value(m_db->deviceId());\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "Woanders"
+  }
+ },
+ {
+  "name": "R17 a taken-back decision still swaps",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    ++m_replaceGeneration;\n}\n",
+    "replace": "}\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "heldWorkSwapsInTheLoadedData",
+   "expect": "refusedAfter([&] { app->cancelReplace(); })"
   }
  }
 ]

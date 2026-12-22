@@ -1215,8 +1215,12 @@ bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, const R
 {
     if (loaded.isEmpty())
         return false;
-    Q_UNUSED(ticket)
-    const bool replaced = replaceWith(1, loaded);
+    // Still the decision and the data it was taken for: otherwise a later choice would be passed
+    // over, or a change made meanwhile (here or synced from another device) would end up only
+    // in the safety copy
+    const bool stillHolds = ticket.generation == m_replaceGeneration && m_db->isOpen()
+        && m_store->versionVector() == ticket.data;
+    const bool replaced = stillHolds && replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
     return replaced;
@@ -1229,6 +1233,7 @@ AppController::ReplaceTicket AppController::beginReplace()
 
 void AppController::cancelReplace()
 {
+    ++m_replaceGeneration;
 }
 
 bool AppController::replaceWithEmpty()

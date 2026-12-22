@@ -349,8 +349,10 @@ Loaded loadInto(const QString &path, FrameChannel *channel, const Identity &me, 
     QDir().mkpath(QFileInfo(path).path());
     {
         Database db;
-        if (!db.open(path, &out.error))
+        if (!db.open(path, &out.error)) {
+            TakeOver::removeDatabaseFiles(path);   // nothing of a database that did not open
             return out;
+        }
         Store store(&db);
         Stats stats;
         out.status = sync(channel, &store, me, peer, &stats, &out.error);
