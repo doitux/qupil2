@@ -2656,6 +2656,11 @@
     "file": "src/app/AppController.cpp",
     "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)\n",
     "replace": "    if (m_busy || m_testMode || m_syncRunning < ownHolds)\n"
+   },
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "(m_busy || m_syncRunning != 1)",
+    "replace": "(m_busy || m_syncRunning < 1)"
    }
   ],
   "unit": {
