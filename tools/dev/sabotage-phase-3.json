@@ -2566,7 +2566,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded)' returned FALSE"
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->ownChanges())' returned FALSE"
   }
  },
  {
