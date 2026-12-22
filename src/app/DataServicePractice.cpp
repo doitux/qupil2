@@ -883,11 +883,19 @@ QVariantList DataService::practicePreparations(const QString &membershipId) cons
         QVariantList out;
         for (const QString &id : m_practice->dueTasks(card, date, entry)) {
             const QVariantMap t = m_practice->task(id);
-            QVariantList points;
+            if (t.value(u"state"_s).toInt() != Practice::Active)
+                continue;   // paused: not for this lesson
+            QStringList points;
             for (const QVariant &pv : t.value(u"points"_s).toList())
                 if (pv.toMap().value(u"done_on"_s).toString().isEmpty())
-                    points << QVariantMap { { u"text"_s, pv.toMap().value(u"text"_s) }, { u"private"_s, pv.toMap().value(u"private"_s) } };
-            out << QVariantMap { { u"id"_s, id }, { u"title"_s, t.value(u"title"_s) }, { u"points"_s, points } };
+                    points << pv.toMap().value(u"text"_s).toString();
+            // In the shape of blocks(): the card shows tasks and written blocks with the same rows
+            QStringList lines;
+            for (const QString &p : std::as_const(points))
+                lines << u"– "_s + NoteFormat::fromPlainText(p);
+            const QString title = t.value(u"title"_s).toString();
+            out << QVariantMap { { u"id"_s, id }, { u"title"_s, NoteFormat::fromPlainText(title) }, { u"heading"_s, title },
+                                 { u"body"_s, lines.join(u'\n') }, { u"more"_s, int(lines.size()) }, { u"points"_s, points } };
         }
         return out;
     };

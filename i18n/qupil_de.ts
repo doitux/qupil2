@@ -5611,5 +5611,49 @@ Autor: %2</translation>
         <extracomment>%1 = New / Done / Paused, %2 = the task&apos;s title</extracomment>
         <translation>Entfernen: %1 %2</translation>
     </message>
+    <message id="practice.prepare.make_lesson">
+        <source>Turn into a lesson</source>
+        <extracomment>Button on the card of a preparation: opens the lesson window with it</extracomment>
+        <translation>Stunde daraus machen</translation>
+    </message>
+    <message id="practice.prepare.take">
+        <source>Take into the lesson</source>
+        <translation>In die Stunde übernehmen</translation>
+    </message>
+    <message id="practice.prepare.take_info">
+        <source>What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.</source>
+        <extracomment>%1 = date of the next lesson</extracomment>
+        <translation>Was angehakt ist, kommt in die Notiz der Stunde, der Rest bleibt für die nächste Stunde vorbereitet (%1). Die ausgewählten Aufgaben kommen von selbst mit.</translation>
+    </message>
+    <message id="practice.prepare.closed">
+        <source>This lesson is already finished.</source>
+        <translation>Diese Stunde ist schon abgeschlossen.</translation>
+    </message>
+    <message id="practice.prepare.discard.confirm">
+        <source>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</source>
+        <extracomment>%1 = plan.today_at or a date</extracomment>
+        <translation>Die Vorbereitung für %1 wird gelöscht. Die ausgewählten Aufgaben bleiben, sie sind nur nicht mehr als „dran“ markiert.</translation>
+    </message>
+    <message id="practice.second.title">
+        <source>There was a lesson today already</source>
+        <translation>Heute gab es schon eine Stunde</translation>
+    </message>
+    <message id="practice.second.text">
+        <source>Today’s lesson is finished. What would you like to do?</source>
+        <translation>Die Stunde von heute ist abgeschlossen. Was möchten Sie tun?</translation>
+    </message>
+    <message id="practice.second.new">
+        <source>Add another lesson</source>
+        <translation>Weitere Stunde anlegen</translation>
+    </message>
+    <message id="practice.second.view">
+        <source>View this lesson</source>
+        <translation>Diese Stunde ansehen</translation>
+    </message>
+    <message id="practice.history.nth">
+        <source>%1 · lesson %2</source>
+        <extracomment>Several lessons on one day: %1 = date, %2 = 1, 2 …</extracomment>
+        <translation>%1 · %2. Stunde</translation>
+    </message>
 </context>
 </TS>

@@ -518,9 +518,9 @@ GATE_NOT_NEEDED = {
 }
 # QML calls of gated functions with the number of arguments they need (the last is the loaded
 # text): a call without it would fail only at run time, silently
-# index of the loaded text in each of them
-GATED_LOADED = {"updateNote": 4, "savePlan": 5, "finishPlan": 3, "planToNote": 4, "planToTasks": 5}
-GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
+# index of the loaded text (or texts) in each of them
+GATED_LOADED = {"updateNote": 4, "savePlan": 5, "finishPlan": 3, "planToNote": 4, "planToTasks": 5, "planIntoNote": (4, 5)}
+GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6, "planIntoNote": 7}
 NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
 
 
@@ -657,7 +657,8 @@ def check_gate():
                      f"Data.{m.group(1)} gets the text read now (Data.get) instead of the one the window loaded")
         for m in re.finditer(r"\bData\.(" + "|".join(GATED_CALLS) + r")\s*\(", text):
             args = call_args(text, m.end() - 1)
-            loaded = args[GATED_LOADED[m.group(1)]] if len(args) > GATED_LOADED[m.group(1)] else ""
+            where = GATED_LOADED[m.group(1)]   # planIntoNote: the plan's and the note's loaded text
+            loaded = " ".join(args[i] for i in (where if isinstance(where, tuple) else (where,)) if i < len(args))
             if "Data.get(" in loaded:
                 line = text.count("\n", 0, m.start()) + 1
                 fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",

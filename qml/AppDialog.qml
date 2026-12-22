@@ -30,6 +30,8 @@ Popup {
     property string acceptText: qsTrId("common.ok")
     property string rejectText: ""
     property bool destructive: false
+    //! False: the choices are buttons in the content, only "Cancel" stays below
+    property bool acceptShown: true
     property string iconName: ""
     //! Extra content between text and buttons
     default property alias extra: extraColumn.data
@@ -120,6 +122,7 @@ Popup {
                 }
             }
             ActionButton {
+                visible: dialog.acceptShown
                 kind: dialog.destructive ? "danger" : "primary"
                 text: dialog.acceptText
                 onClicked: {

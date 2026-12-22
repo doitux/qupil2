@@ -3129,3 +3129,25 @@ E("idea.entry.edit.hint", en="A changed text is changed at the task too. What yo
   es="Un texto cambiado cambia también en la tarea. Lo que quite se deshace allí.")
 E("idea.entry.undo.name", en="Remove: %1 %2", de="Entfernen: %1 %2", fr="Retirer : %1 %2", es="Quitar: %1 %2",
   c="%1 = New / Done / Paused, %2 = the task's title")
+E("practice.prepare.make_lesson", en="Turn into a lesson", de="Stunde daraus machen", fr="En faire un cours", es="Convertir en clase",
+  c="Button on the card of a preparation: opens the lesson window with it")
+E("practice.prepare.take", en="Take into the lesson", de="In die Stunde übernehmen", fr="Reprendre dans le cours", es="Pasar a la clase")
+E("practice.prepare.take_info", en="What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.",
+  de="Was angehakt ist, kommt in die Notiz der Stunde, der Rest bleibt für die nächste Stunde vorbereitet (%1). Die ausgewählten Aufgaben kommen von selbst mit.",
+  fr="Ce qui est coché va dans la note du cours, le reste demeure préparé pour le cours suivant (%1). Les devoirs choisis suivent d’eux-mêmes.",
+  es="Lo marcado pasa a la nota de la clase; el resto queda preparado para la próxima clase (%1). Las tareas elegidas se pasan solas.",
+  c="%1 = date of the next lesson")
+E("practice.prepare.closed", en="This lesson is already finished.", de="Diese Stunde ist schon abgeschlossen.",
+  fr="Ce cours est déjà terminé.", es="Esta clase ya está finalizada.")
+E("practice.prepare.discard.confirm", en="The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.",
+  de="Die Vorbereitung für %1 wird gelöscht. Die ausgewählten Aufgaben bleiben, sie sind nur nicht mehr als „dran“ markiert.",
+  fr="La préparation pour %1 sera supprimée. Les devoirs choisis restent, ils ne sont simplement plus marqués comme prévus.",
+  es="Se eliminará la preparación para %1. Las tareas elegidas se conservan; solo dejan de estar marcadas.", c="%1 = plan.today_at or a date")
+E("practice.second.title", en="There was a lesson today already", de="Heute gab es schon eine Stunde",
+  fr="Il y a déjà eu un cours aujourd’hui", es="Hoy ya hubo una clase")
+E("practice.second.text", en="Today’s lesson is finished. What would you like to do?",
+  de="Die Stunde von heute ist abgeschlossen. Was möchten Sie tun?", fr="Le cours d’aujourd’hui est terminé. Que souhaitez-vous faire ?",
+  es="La clase de hoy está finalizada. ¿Qué desea hacer?")
+E("practice.second.new", en="Add another lesson", de="Weitere Stunde anlegen", fr="Ajouter un autre cours", es="Añadir otra clase")
+E("practice.second.view", en="View this lesson", de="Diese Stunde ansehen", fr="Voir ce cours", es="Ver esta clase")
+E("practice.history.nth", en="%1 · lesson %2", de="%1 · %2. Stunde", fr="%1 · cours %2", es="%1 · clase %2", c="Several lessons on one day: %1 = date, %2 = 1, 2 …")

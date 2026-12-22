@@ -445,7 +445,7 @@ public:
                                              const QVariant &loadedDue = QVariant());
     /*!
         The cards of what is prepared (OP-58): the plans() of the lesson, each with { tasks (the
-        chosen tasks: { id, title, points (the open ones: text, private) }), entry (the prepared
+        chosen tasks in the shape of blocks(), with id and points: the open ones), entry (the prepared
         lesson), next ("lesson": today or before, "Stunde daraus machen"; "postpone": the lesson
         of that day is closed; "": only prepared) }. A preparation with chosen tasks and no text
         is a card of its own (id empty). Without task management: plans() as they are.

@@ -541,6 +541,8 @@ ApplicationWindow {
         PlanFinish {
             onEditRequested: (membership, plan, content, rest, restCount, loaded) =>
                              window.sheet("note").fromPlan(membership, plan, content, rest, restCount, loaded)
+            onLessonRequested: (membership, plan, content, rest, restCount, loaded) =>
+                               window.sheet("note").lessonFromPlan(membership, plan, content, rest, restCount, loaded)
             onEditTasksRequested: (membership, plan, covered, privateText, rest, loaded) =>
                                   window.sheet("tasks").fromPlan(membership, plan, covered, privateText, rest, loaded)
         }
@@ -587,11 +589,66 @@ ApplicationWindow {
         }
     }
 
+    //! Today's lesson of a card with tasks when it is closed already and no other one is open
+    function closedLessonToday(membership) {
+        if (!App.testMode || !Data.practiceTasksAvailable() || Data.membershipInfo(membership).kind !== 1
+                || !Data.practiceCardInfo(membership).managed)
+            return ""
+        const lesson = Data.practiceLesson(membership, Data.today())
+        return lesson.closed ? lesson.entry_id : ""
+    }
+    AppDialog {
+        id: secondLesson
+        objectName: "secondLessonDialog"
+        property string membership
+        property string closed
+        function ask(m, entry) {
+            membership = m
+            closed = entry
+            open()
+        }
+        function go(entry) {
+            close()
+            window.sheet("note").editLesson(membership, Data.today(), entry)
+        }
+        iconName: "calendar"
+        title: qsTrId("practice.second.title")
+        text: qsTrId("practice.second.text")
+        rejectText: qsTrId("common.cancel")
+        acceptShown: false
+        ActionButton {
+            Layout.fillWidth: true
+            kind: "primary"
+            text: qsTrId("practice.second.new")
+            onClicked: secondLesson.go("new")
+        }
+        ActionButton {
+            Layout.fillWidth: true
+            kind: "secondary"
+            text: qsTrId("practice.second.view")
+            onClicked: secondLesson.go(secondLesson.closed)
+        }
+    }
+
     Connections {
         target: Nav
         function onNewStudent() { window.sheet("student").start() }
         function onEditLesson(id, weekday) { window.sheet("lesson").edit(id, weekday) }
-        function onEditNote(membership, note) { window.sheet("note").edit(membership, note) }
+        // "+ Stunde" (from every page) on a day whose lesson is closed: asked first (OP-59)
+        function onEditNote(membership, note) {
+            const closed = note === "" ? window.closedLessonToday(membership) : ""
+            if (closed !== "")
+                secondLesson.ask(membership, closed)
+            else
+                window.sheet("note").edit(membership, note)
+        }
+        function onEditPreparation(membership, plan, date) { window.sheet("note").editPlan(membership, plan, date) }
+        function onLessonFromPreparation(membership, plan, date) {
+            if (plan !== "")
+                window.sheet("planFinish").startForLesson(membership, plan)
+            else
+                window.sheet("note").editLesson(membership, date, "")   // nothing written: the marks are there
+        }
         function onEditLessonOn(membership, day, entry) { window.sheet("note").editLesson(membership, day, entry) }
         function onNewNoteFrom(membership, note) { window.sheet("note").copy(membership, note) }
         // A student coupled with the practice book plans in tasks (the same editor)
