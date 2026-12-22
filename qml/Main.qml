@@ -1009,8 +1009,9 @@ ApplicationWindow {
         // OK, Escape: seen; ticked student reminders are deleted
         onClosed: {
             const ids = Object.keys(done).filter(id => done[id])
+            const dataRun = group ? group.dataRun : -1   // ticks count only for the data shown
             Qt.callLater(() => {
-                ReminderAlert.acknowledge(ids)
+                ReminderAlert.acknowledge(dataRun, ids)
                 showNext()
             })
         }

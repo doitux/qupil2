@@ -619,6 +619,22 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_metronome PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME metronome COMMAND tst_metronome)
 
+    # Reminders popping up: which data a tick belongs to
+    qt_add_executable(tst_reminders tests/tst_reminders.cpp
+        src/app/ReminderAlert.h src/app/ReminderAlert.cpp src/app/AlertSound.h src/app/AlertSound.cpp
+        src/app/SystemAlerts.h src/app/SystemAlerts.cpp src/app/SystemAlerts_none.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
+        src/app/TextFormatting.h src/app/TextFormatting.cpp)
+    if(LINUX)
+        target_sources(tst_reminders PRIVATE src/app/AlertPlayer.h src/app/AlertPlayer.cpp)
+    endif()
+    target_include_directories(tst_reminders PRIVATE src/app src/core)
+    target_link_libraries(tst_reminders PRIVATE qupilcore Qt6::Gui Qt6::Multimedia Qt6::Qml Qt6::Test)
+    set_target_properties(tst_reminders PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME reminders COMMAND tst_reminders)
+    set_tests_properties(reminders PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # Lesson notes and archive entries: the compact formats, old HTML of Qupil 1.x
     qt_add_executable(tst_notes tests/tst_notes.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp

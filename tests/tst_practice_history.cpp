@@ -2023,6 +2023,38 @@ private slots:
         QVERIFY(plainChange);
     }
 
+    void aKnownPrivatePartDoesNotBlockAPublicChange()
+    {
+        // The window shows a note with a part "Nur für mich"; elsewhere only the public part
+        // changed: nothing became private, so the last change wins (OP-56). Another private
+        // part, a longer one or one more is still refused (S4)
+        NoteFormat::setPrivateRanges(true);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString loaded = u"Ton ruhiger. %%Mutter krank.%%"_s;
+        const auto saveAfter = [&](const QString &elsewhere) {
+            const QString note = m_data->addNote(m, u"2026-12-15"_s, loaded, false);
+            if (!m_data->updateNote(note, u"2026-12-15"_s, elsewhere, false, loaded, false))
+                return u"not prepared"_s;
+            const QString mine = u"Ton ruhiger, Bogen. %%Mutter krank.%%"_s;
+            const bool saved = m_data->updateNote(note, u"2026-12-15"_s, mine, false, loaded, false);
+            return (saved ? u"saved: "_s : u"refused: "_s) + stored(u"note"_s, note);
+        };
+        const QString publicChange = saveAfter(u"Ton viel ruhiger. %%Mutter krank.%%"_s);
+        const QString madePublic = saveAfter(u"Ton viel ruhiger. Mutter gesund."_s);
+        const QString otherPart = saveAfter(u"Ton ruhiger. %%Vater krank.%%"_s);
+        const QString longerPart = saveAfter(u"Ton %%ruhiger. Mutter krank.%%"_s);
+        const QString oneMore = saveAfter(u"%%Ton ruhiger.%% Bogen %%Mutter krank.%%"_s);
+        const QString sameTwice = saveAfter(u"%%Mutter krank.%% Ton. %%Mutter krank.%%"_s);
+        NoteFormat::setPrivateRanges(false);
+        QCOMPARE(publicChange, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
+        QCOMPARE(madePublic, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
+        QCOMPARE(otherPart, u"refused: Ton ruhiger. %%Vater krank.%%"_s);
+        QCOMPARE(longerPart, u"refused: Ton %%ruhiger. Mutter krank.%%"_s);
+        QCOMPARE(oneMore, u"refused: %%Ton ruhiger.%% Bogen %%Mutter krank.%%"_s);
+        QCOMPARE(sameTwice, u"refused: %%Mutter krank.%% Ton. %%Mutter krank.%%"_s);
+    }
+
     void planToNoteRefusesAPlanMadePrivateMeanwhile()
     {
         // "Als Notiz speichern" with the blocks the sheet loaded; meanwhile the plan was marked

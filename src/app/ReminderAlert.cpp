@@ -233,7 +233,7 @@ void ReminderAlert::forgetPending()
     emit pendingChanged();
 }
 
-void ReminderAlert::acknowledge(const QStringList &doneIds)
+void ReminderAlert::acknowledge(int, const QStringList &doneIds)
 {
     // Nothing waits (the data closed meanwhile, forgetPending): ticks of the old data go nowhere
     if (m_pending.isEmpty())
