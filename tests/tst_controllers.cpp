@@ -1,0 +1,605 @@
+// SPDX-FileCopyrightText: 2006-2026 Felix Hammer
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+//
+// The controllers for the Nextcloud and the Wi-Fi with the real app controller: a small WebDAV
+// server and a second device in this process, whose answers the test can hold back – what
+// happens when the user decides otherwise while something is still loading (OP-70, OP-79, OP-80).
+
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
+#include <QPointer>
+#include <QSemaphore>
+#include <QSet>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QSqlQuery>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QThread>
+#include <functional>
+#include <memory>
+
+#include "AppController.h"
+#include "Crypto.h"
+#include "Database.h"
+#include "Discovery.h"
+#include "FolderSync.h"
+#include "Schema.h"
+#include "SocketChannel.h"
+#include "Store.h"
+#include "SyncController.h"
+#include "WebDavFolder.h"
+#include "WifiController.h"
+
+using namespace Qt::StringLiterals;
+using namespace Qupil;
+
+namespace {
+
+//! No device discovery in a test: nothing is announced in the network it runs in
+class NoDiscovery : public Discovery
+{
+public:
+    using Discovery::Discovery;
+    void announce(const QString &, const QString &, quint16, bool) override { }
+    void withdraw() override { }
+    void browse() override { }
+    void stopBrowsing() override { }
+};
+
+bool waitUntil(const std::function<bool()> &condition, int timeoutMs = 20000)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!condition()) {
+        if (timer.elapsed() > timeoutMs)
+            return false;
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(5);
+    }
+    return true;
+}
+
+/*!
+    As much of a Nextcloud as Qupil uses, in memory. holdNext() keeps the next request that
+    contains a text waiting until release().
+*/
+class FakeCloud : public QObject
+{
+public:
+    FakeCloud()
+    {
+        connect(&m_server, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *socket = m_server.nextPendingConnection()) {
+                connect(socket, &QTcpSocket::readyRead, this, [this, socket] { read(socket); });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        m_server.listen(QHostAddress::LocalHost, 0);
+    }
+
+    QUrl url() const { return QUrl(u"http://127.0.0.1:%1"_s.arg(m_server.serverPort())); }
+    void holdNext(const QByteArray &text) { m_holdText = text; }
+    bool holding() const { return m_held != nullptr; }
+    void release()
+    {
+        const auto answer = std::move(m_held);
+        m_held = nullptr;
+        if (answer)
+            answer();
+    }
+
+    QMap<QString, QByteArray> files;
+    QSet<QString> folders;
+    int requests = 0;
+
+private:
+    void read(QTcpSocket *socket)
+    {
+        QByteArray &buffer = m_buffers[socket];
+        buffer += socket->readAll();
+        const qsizetype end = buffer.indexOf("\r\n\r\n");
+        if (end < 0)
+            return;
+        qsizetype length = 0;
+        QByteArray destination;
+        const QList<QByteArray> lines = buffer.left(end).split('\n');
+        for (const QByteArray &line : lines) {
+            const qsizetype colon = line.indexOf(':');
+            const QByteArray name = line.left(colon).toLower();
+            if (name == "content-length")
+                length = line.mid(colon + 1).trimmed().toLongLong();
+            else if (name == "destination")
+                destination = line.mid(colon + 1).trimmed();
+        }
+        if (buffer.size() < end + 4 + length)
+            return;
+        const QByteArray body = buffer.mid(end + 4, length);
+        const QByteArray first = lines.first().trimmed();
+        m_buffers.remove(socket);
+        ++requests;
+        const auto answer = [this, socket = QPointer<QTcpSocket>(socket), first, destination, body] {
+            if (socket)
+                handle(socket, first, destination, body);
+        };
+        if (!m_holdText.isEmpty() && first.contains(m_holdText)) {
+            m_holdText.clear();
+            m_held = answer;
+            return;
+        }
+        answer();
+    }
+
+    static QString filePath(const QByteArray &target)
+    {
+        QString path = QUrl(QString::fromLatin1(target)).path(QUrl::FullyDecoded);
+        path = path.section(u"/remote.php/dav/files/"_s, 1).section(u'/', 1);   // without the user
+        while (path.endsWith(u'/'))
+            path.chop(1);
+        return path;
+    }
+
+    static void reply(QTcpSocket *socket, int status, const QByteArray &body = {})
+    {
+        socket->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nConnection: close\r\nContent-Length: "
+                      + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        socket->disconnectFromHost();
+    }
+
+    void handle(QTcpSocket *socket, const QByteArray &first, const QByteArray &destination, const QByteArray &body)
+    {
+        const QList<QByteArray> words = first.split(' ');
+        const QByteArray verb = words.value(0);
+        const QByteArray target = words.value(1);
+        if (target.contains("/index.php/login/v2/poll")) {
+            reply(socket, 200, QJsonDocument(QJsonObject { { u"server"_s, url().toString() }, { u"loginName"_s, u"neu"_s },
+                                                           { u"appPassword"_s, u"geheim"_s } }).toJson());
+        } else if (target.contains("/index.php/login/v2")) {
+            reply(socket, 200, QJsonDocument(QJsonObject {
+                { u"login"_s, url().toString() + u"/anmelden"_s },
+                { u"poll"_s, QJsonObject { { u"token"_s, u"t"_s }, { u"endpoint"_s, url().toString() + u"/index.php/login/v2/poll"_s } } } }).toJson());
+        } else if (target.contains("/ocs/v1.php/cloud/user")) {
+            reply(socket, 200, R"({"ocs":{"data":{"id":"neu"}}})");
+        } else {
+            dav(socket, verb, filePath(target), filePath(destination), body);
+        }
+    }
+
+    void dav(QTcpSocket *socket, const QByteArray &verb, const QString &path, const QString &to, const QByteArray &body)
+    {
+        if (verb == "MKCOL") {
+            const bool known = folders.contains(path);
+            folders.insert(path);
+            reply(socket, known ? 405 : 201);
+        } else if (verb == "PUT") {
+            files.insert(path, body);
+            reply(socket, 201);
+        } else if (verb == "GET") {
+            files.contains(path) ? reply(socket, 200, files.value(path)) : reply(socket, 404);
+        } else if (verb == "DELETE") {
+            reply(socket, files.remove(path) ? 204 : 404);
+        } else if (verb == "MOVE") {
+            const auto renamed = [&](const QString &p) { return to + p.mid(path.size()); };
+            QMap<QString, QByteArray> f;
+            for (auto it = files.cbegin(); it != files.cend(); ++it)
+                f.insert(it.key().startsWith(path + u'/') ? renamed(it.key()) : it.key(), it.value());
+            QSet<QString> d;
+            for (const QString &p : std::as_const(folders))
+                d.insert(p == path || p.startsWith(path + u'/') ? renamed(p) : p);
+            files = f;
+            folders = d;
+            reply(socket, 201);
+        } else if (verb == "PROPFIND") {
+            if (!folders.contains(path)) {
+                reply(socket, 404);
+                return;
+            }
+            QByteArray xml = "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\">";
+            const auto entry = [&](const QString &p, bool folder) {
+                xml += "<d:response><d:href>/remote.php/dav/files/lehrkraft/" + QUrl::toPercentEncoding(p, "/")
+                    + (folder ? "/" : "") + "</d:href><d:propstat><d:prop><d:resourcetype>"
+                    + (folder ? "<d:collection/>" : "") + "</d:resourcetype></d:prop></d:propstat></d:response>";
+            };
+            const auto inside = [&](const QString &p) {
+                return p.startsWith(path + u'/') && !p.mid(path.size() + 1).contains(u'/');
+            };
+            entry(path, true);
+            for (const QString &p : std::as_const(folders))
+                if (inside(p))
+                    entry(p, true);
+            for (auto it = files.cbegin(); it != files.cend(); ++it)
+                if (inside(it.key()))
+                    entry(it.key(), false);
+            reply(socket, 207, xml + "</d:multistatus>");
+        } else {
+            reply(socket, 405);
+        }
+    }
+
+    QTcpServer m_server;
+    QHash<QTcpSocket *, QByteArray> m_buffers;
+    QByteArray m_holdText;
+    std::function<void()> m_held;
+};
+
+//! Another device in the same Wi-Fi: answers one connection, but only after letGo()
+class OtherDevice
+{
+public:
+    OtherDevice(const QString &database, const WifiSync::Identity &me, const WifiSync::ServerState &state)
+    {
+        m_thread.reset(QThread::create([this, database, me, state] {
+            QTcpServer server;
+            server.listen(QHostAddress::LocalHost, 0);
+            port = server.serverPort();
+            m_listening.release();
+            if (!server.waitForNewConnection(20000))
+                return;
+            std::unique_ptr<QTcpSocket> socket(server.nextPendingConnection());
+            m_connected.release();
+            if (!m_go.tryAcquire(1, 20000))
+                return;
+            Database db;
+            if (!db.open(database))
+                return;
+            Store store(&db);
+            SocketChannel channel(socket.get());
+            WifiSync::serve(&channel, &store, me, state);
+            socket->disconnectFromHost();
+            if (socket->state() != QAbstractSocket::UnconnectedState)
+                socket->waitForDisconnected(1000);
+        }));
+        m_thread->start();
+        m_listening.acquire();
+    }
+    ~OtherDevice()
+    {
+        m_go.release();
+        if (!m_connected.available()) {   // nobody came: do not wait for the timeout
+            QTcpSocket s;
+            s.connectToHost(QHostAddress::LocalHost, port);
+            s.waitForConnected(1000);
+        }
+        m_thread->wait();
+    }
+    bool connected() { return m_connected.available() > 0; }
+    void letGo() { m_go.release(); }
+
+    quint16 port = 0;
+
+private:
+    std::unique_ptr<QThread> m_thread;
+    QSemaphore m_listening, m_connected, m_go;
+};
+
+bool addStudent(const QString &path, const QString &forename)
+{
+    QDir().mkpath(QFileInfo(path).path());
+    Database db;
+    if (!db.open(path))
+        return false;
+    Store store(&db);
+    return !store.create(u"student"_s, { { u"forename"_s, forename }, { u"surname"_s, u"Beispiel"_s } }).isEmpty();
+}
+
+int studentsIn(const QString &path, const QString &forename)
+{
+    const QString name = u"count-"_s + forename;
+    int n = -1;
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(u"QSQLITE"_s, name);
+        db.setDatabaseName(path);
+        db.setConnectOptions(u"QSQLITE_OPEN_READONLY"_s);
+        if (db.open()) {
+            QSqlQuery q(db);
+            q.prepare(u"SELECT COUNT(*) FROM student WHERE forename = ? AND deleted = 0"_s);
+            q.addBindValue(forename);
+            if (q.exec() && q.next())
+                n = q.value(0).toInt();
+        }
+    }
+    QSqlDatabase::removeDatabase(name);
+    return n;
+}
+
+const QString kPassword = u"Geige 3/4"_s;
+
+} // namespace
+
+Discovery *Discovery::create(QObject *parent)
+{
+    return new NoDiscovery(parent);
+}
+
+class TestControllers : public QObject
+{
+    Q_OBJECT
+
+private:
+    //! This device: a student of its own, the account of the fake Nextcloud, two controllers
+    struct Device
+    {
+        QTemporaryDir temp;
+        std::unique_ptr<AppController> app;
+        std::unique_ptr<SyncController> sync;
+        std::unique_ptr<WifiController> wifi;
+
+        QString live() const { return QDir(temp.path()).filePath(u"qupil.db"_s); }
+        QString work(const QString &name) const { return QDir(temp.path()).filePath(u"work/"_s + name); }
+        bool asks() const { return app->database()->meta(u"ask_before_joining"_s) == u"1"_s; }
+
+        bool start(bool withWifi = false)
+        {
+            if (!temp.isValid() || !addStudent(live(), u"Hier"_s))
+                return false;
+            app = std::make_unique<AppController>(temp.path(), nullptr);
+            if (app->phase() != AppController::Ready)
+                return false;
+            app->database()->setMeta(u"ask_before_joining"_s, u"1"_s);   // as after a restore
+            sync = std::make_unique<SyncController>(app.get(), nullptr);
+            if (withWifi)
+                wifi = std::make_unique<WifiController>(app.get(), sync.get(), nullptr);
+            return true;
+        }
+        ~Device()
+        {
+            wifi.reset();
+            sync.reset();
+            app.reset();
+        }
+    };
+
+    static void signIn(const FakeCloud &cloud)
+    {
+        QSettings s;
+        s.beginGroup(u"sync"_s);
+        s.setValue(u"server"_s, cloud.url().toString());
+        s.setValue(u"loginName"_s, u"lehrkraft"_s);
+        s.setValue(u"userId"_s, u"lehrkraft"_s);
+        s.setValue(u"appPassword"_s, u"geheim"_s);
+        s.setValue(u"auto"_s, false);
+        s.setValue(u"folderExists"_s, true);
+    }
+
+    //! Another device's data in the folder
+    static bool fillFolder(const FakeCloud &cloud, const QString &dir)
+    {
+        const QString path = QDir(dir).filePath(u"other.db"_s);
+        if (!addStudent(path, u"Woanders"_s))
+            return false;
+        Database db;
+        if (!db.open(path))
+            return false;
+        Store store(&db);
+        WebDavFolder folder(cloud.url(), u"lehrkraft"_s, u"lehrkraft"_s, u"geheim"_s);
+        FolderSync sync(&store, &folder);
+        FolderSync::Status status;
+        const QByteArray key = sync.unlock(kPassword, &status);
+        return status == FolderSync::Status::Ok && sync.run(key, u"iPad"_s, nullptr) == FolderSync::Status::Ok;
+    }
+
+    WifiSync::Identity m_ipad;     // the other device
+    WifiSync::Identity m_laptop;   // this one
+
+    void pairedWith(quint16 port)
+    {
+        QSettings s;
+        s.beginGroup(u"wifi"_s);
+        s.setValue(u"enabled"_s, true);
+        s.setValue(u"id"_s, m_laptop.id);
+        s.setValue(u"secret"_s, m_laptop.secretKey.toBase64());
+        s.setValue(u"peers"_s, QJsonDocument(QJsonArray { QJsonObject {
+            { u"id"_s, m_ipad.id }, { u"name"_s, m_ipad.name },
+            { u"key"_s, QString::fromLatin1(m_ipad.publicKey.toBase64()) },
+            { u"host"_s, u"127.0.0.1"_s }, { u"port"_s, port }, { u"paused"_s, true } } }).toJson());
+    }
+
+    WifiSync::ServerState knowsLaptop() const
+    {
+        WifiSync::ServerState state;
+        WifiSync::Peer laptop;
+        laptop.id = m_laptop.id;
+        laptop.name = m_laptop.name;
+        laptop.publicKey = m_laptop.publicKey;
+        state.peers << laptop;
+        state.hasData = true;
+        return state;
+    }
+
+    static bool paused(const WifiController &wifi)
+    {
+        return !wifi.peers().isEmpty() && wifi.peers().first().toMap().value(u"paused"_s).toBool();
+    }
+
+    QTemporaryDir m_settings;
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_settings.isValid());
+        QCoreApplication::setOrganizationName(u"QupilControllersTest"_s);
+        QCoreApplication::setApplicationName(u"QupilControllersTest"_s);
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settings.path());
+        const auto identity = [](const QString &id, const QString &name) {
+            const Crypto::KeyPair keys = Crypto::x25519KeyPair();
+            return WifiSync::Identity { id, name, keys.secretKey, keys.publicKey, u"2.0.0 (test)"_s };
+        };
+        m_ipad = identity(u"ipad-id"_s, u"iPad"_s);
+        m_laptop = identity(u"laptop-id"_s, u"Laptop"_s);
+    }
+
+    void cleanup() { QSettings().clear(); }
+
+    void nextcloudReplaces()
+    {
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 0);
+        QVERIFY(!device.sync->needsPassword());
+        QVERIFY(!device.asks());
+        QVERIFY(!device.sync->lastSync().isEmpty());   // the first sync ran after the swap
+    }
+
+    void nextcloudDisconnectedWhileReplacing()
+    {
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        device.sync->disconnectNextcloud();
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+        QVERIFY(device.asks());
+        QVERIFY(!device.sync->connected());
+        QVERIFY(!QFileInfo::exists(device.work(u"from-folder.db"_s)));
+    }
+
+    void nextcloudDisconnectedWhileJoining()
+    {
+        // Disconnected before the answer: nothing was joined, so the question stays, and the
+        // key of the account that is gone is not kept
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/key.json");
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        device.sync->disconnectNextcloud();
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(device.asks());
+        QVERIFY(QSettings().value(u"sync/key"_s).toByteArray().isEmpty());
+        QVERIFY(!device.sync->folderExists());
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+    }
+
+    void folderCheckDoesNotEndTheSetup()
+    {
+        // The check three seconds after the start comes while the password is set up: busy stays
+        // until the setup is done (otherwise "disconnect" and a second setup were possible)
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        QVERIFY(!waitUntil([&] { return !device.sync->busy(); }, 4500));
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
+    }
+
+    void lateAnswerOfASignInAfterAReset()
+    {
+        // Signed in in the browser, then Qupil was reset before the server told the user id:
+        // the late answer must not bring the account back
+        FakeCloud cloud;
+        Device device;
+        QVERIFY(device.start());
+        QDesktopServices::setUrlHandler(u"http"_s, this, "ignoreUrl");
+        cloud.holdNext("/ocs/v1.php/cloud/user");
+        device.sync->connectNextcloud(cloud.url().toString());
+        const bool held = waitUntil([&] { return cloud.holding(); });
+        QDesktopServices::unsetUrlHandler(u"http"_s);
+        QVERIFY(held);
+        emit device.app->deviceReset();
+        cloud.release();
+        QVERIFY(!waitUntil([&] { return device.sync->connected(); }, 1500));
+        QVERIFY(QSettings().value(u"sync/appPassword"_s).toString().isEmpty());
+    }
+
+    void wifiReplaces()
+    {
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        OtherDevice ipad(other, m_ipad, knowsLaptop());
+        pairedWith(ipad.port);
+        QVERIFY(device.start(true));
+        device.wifi->resolveJoin(m_ipad.id, SyncController::ReplaceLocal);
+        ipad.letGo();
+        QVERIFY(waitUntil([&] { return studentsIn(device.live(), u"Woanders"_s) == 1; }));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 0);
+        QVERIFY(!device.asks());
+        QVERIFY(!paused(*device.wifi));
+        QVERIFY(waitUntil([&] { return !device.wifi->busy(); }, 40000));
+    }
+
+    void wifiDecidedOtherwiseWhileReplacing_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::newRow("forgotten") << u"forget"_s;
+        QTest::newRow("merge chosen") << u"merge"_s;
+        QTest::newRow("Wi-Fi off") << u"off"_s;
+        QTest::newRow("paired again") << u"pair"_s;
+    }
+
+    void wifiDecidedOtherwiseWhileReplacing()
+    {
+        QFETCH(QString, what);
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        OtherDevice ipad(other, m_ipad, knowsLaptop());
+        WifiSync::ServerState pairing = knowsLaptop();
+        pairing.pairingCode = u"482913"_s;
+        OtherDevice ipadPairing(other, m_ipad, pairing);
+        pairedWith(ipad.port);
+        QVERIFY(device.start(true));
+        device.wifi->resolveJoin(m_ipad.id, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return ipad.connected(); }));
+
+        if (what == u"forget"_s) {
+            device.wifi->forget(m_ipad.id);
+        } else if (what == u"merge"_s) {
+            device.wifi->resolveJoin(m_ipad.id, SyncController::Merge);
+        } else if (what == u"off"_s) {
+            device.wifi->setEnabled(false);
+        } else {
+            QSignalSpy asked(device.wifi.get(), &WifiController::joinChoiceNeeded);
+            ipadPairing.letGo();
+            device.wifi->pairWithAddress(u"127.0.0.1:%1"_s.arg(ipadPairing.port), u"482913"_s);
+            QVERIFY(waitUntil([&] { return asked.count() == 1; }));
+        }
+        ipad.letGo();
+        QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+        QVERIFY(device.asks());   // still to be decided
+        QVERIFY(!QFileInfo::exists(device.work(u"from-peer.db"_s)));
+        if (what != u"forget"_s)
+            QVERIFY(paused(*device.wifi));
+    }
+
+public slots:
+    void ignoreUrl(const QUrl &) { }
+};
+
+QTEST_MAIN(TestControllers)
+#include "tst_controllers.moc"

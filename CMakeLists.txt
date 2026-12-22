@@ -647,6 +647,29 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_testmode PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME testmode COMMAND tst_testmode)
 
+    # The Nextcloud and Wi-Fi controllers against a WebDAV server and a second device in the test
+    qt_add_executable(tst_controllers
+        tests/tst_controllers.cpp
+        src/app/AppController.h src/app/AppController.cpp
+        src/app/SyncController.h src/app/SyncController.cpp
+        src/app/WifiController.h src/app/WifiController.cpp
+        src/app/Discovery.h src/app/SocketChannel.h
+        src/app/WebDavFolder.h src/app/WebDavFolder.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp
+        src/app/FileExport.h src/app/FileExport_none.cpp
+        src/app/FileImport.h src/app/FileImport_none.cpp
+        src/app/TextShare.h src/app/TextShare_none.cpp
+        src/core/LanguageManager.h src/core/LanguageManager.cpp)
+    target_include_directories(tst_controllers PRIVATE src/app src/core)
+    target_link_libraries(tst_controllers PRIVATE qupilcore Qt6::Gui Qt6::Network Qt6::Qml Qt6::Test)
+    if(WIN32)
+        target_link_libraries(tst_controllers PRIVATE shell32)
+    endif()
+    set_target_properties(tst_controllers PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME controllers COMMAND tst_controllers)
+    set_tests_properties(controllers PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 300)
+
     # Practice book: tasks of coupled students, moving on, group copies, feedback
     qt_add_executable(tst_tasks tests/tst_tasks.cpp src/app/DataService.h src/app/DataService.cpp
         src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
