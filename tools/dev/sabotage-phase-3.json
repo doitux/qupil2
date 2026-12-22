@@ -2926,6 +2926,11 @@
     "file": "src/app/SyncController.cpp",
     "find": "        if (replace && r.unknown) {",
     "replace": "        if (false) {"
+   },
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (replace && r.unknown && r.http != 401) {",
+    "replace": "        if (false) {"
    }
   ],
   "unit": {
