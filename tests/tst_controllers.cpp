@@ -795,6 +795,31 @@ private slots:
             QVERIFY(paused(*device.wifi));
     }
 
+    void pairingWhileOtherDataOpens()
+    {
+        // OP-68: the data changed while the devices were pairing: no device is entered, and the
+        // message says that the pairing does not count and must be done again
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        WifiSync::ServerState pairing;
+        pairing.hasData = true;
+        pairing.pairingCode = u"482913"_s;
+        OtherDevice ipad(other, m_ipad, pairing);
+        QVERIFY(device.start(true));
+        QSignalSpy messages(device.wifi.get(), &WifiController::message);
+        device.wifi->pairWithAddress(u"127.0.0.1:%1"_s.arg(ipad.port), u"482913"_s);
+        QVERIFY(waitUntil([&] { return ipad.connected(); }));
+        device.app->setTestMode(true);
+        QVERIFY(device.app->testMode());
+        ipad.letGo();
+        QVERIFY(waitUntil([&] { return messages.count() > 0; }));
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"wifi.error.pair_dropped"_s);
+        QVERIFY(device.wifi->peers().isEmpty());
+        QVERIFY(!device.wifi->busy());
+    }
+
 public slots:
     void ignoreUrl(const QUrl &) { }
 };
