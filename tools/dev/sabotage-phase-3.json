@@ -19,7 +19,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "info.insert(u\"unclosedId\"_s, open.first().toMap().value(u\"id\"_s).toString());",
+    "find": "info.insert(u\"unclosedId\"_s, e.value(u\"id\"_s).toString());",
     "replace": ""
    }
   ],
@@ -49,8 +49,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "const QString id = entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
-    "replace": "const QString id = lessonOfDay(card, date);"
+    "find": "entryId == kNewLesson ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
+    "replace": "entryId == kNewLesson ? QString() : lessonOfDay(card, date);"
    }
   ],
   "unit": {
@@ -659,8 +659,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)",
-    "replace": "Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)"
+    "find": "savedNote = noteId === \"\" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)",
+    "replace": "const made = noteId === \"\" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)"
    }
   ],
   "ui": {
@@ -3102,6 +3102,396 @@
    "binary": "tst_controllers",
    "test": "pairingWhileOtherDataOpens",
    "expect": "\"wifi.error.pair_dropped\""
+  }
+ },
+ {
+  "name": "N4 a mark ends with its lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (reached && !own.isEmpty())\n            return",
+    "replace": "        if (reached)\n            return"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkSurvivesLessonClosing",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 a mark taken back stays in the next lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (later && !text.isEmpty()) {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkSurvivesLessonClosing",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 none left is not stored",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "{ { u\"dran\"_s, toJson(own) } });\n    bool later",
+    "replace": "{ { u\"dran\"_s, own.isEmpty() ? QString() : toJson(own) } });\n    bool later"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkSurvivesLessonClosing",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 a finished task stays due",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (!t.isEmpty() && t.value(u\"state\"_s).toInt() != Finished)\n            out << id;",
+    "replace": "        if (!t.isEmpty())\n            out << id;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkHidesWithTheTick",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 the mark is lost with the tick",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "(t.value(u\"state\"_s).toInt() == Finished && !canReopen(id));",
+    "replace": "t.value(u\"state\"_s).toInt() == Finished;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkHidesWithTheTick",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 the window overwrites marks of another device",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "loadedDue.isValid() ? loadedDue.toStringList() : m_practice->dueTasks(card, date, entry)",
+    "replace": "m_practice->dueTasks(card, date, entry)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aMarkOfAnotherDeviceStays",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 a foreign task is marked",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        *ok = *ok && ours.contains(id);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aMarkOfAnotherDeviceStays",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 another lesson lands in the closed one",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (ok && entryId == kNewLesson) {\n    } else if",
+    "replace": "    if (ok && entryId == kNewLesson) {\n        entry = lessonOfDay(card, date);\n    } else if"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aSecondLessonOnTheSameDay",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 another lesson shows the closed one",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "entryId == kNewLesson ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
+    "replace": "entryId.isEmpty() || entryId == kNewLesson ? lessonOfDay(card, date) : entryId;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aSecondLessonOnTheSameDay",
+   "expect": "(fresh.value(u\"entry_id\"_s).toString())"
+  }
+ },
+ {
+  "name": "N4 lessons of a day without number",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "onDay.value(date) > 1 ? n : 0",
+    "replace": "0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aSecondLessonOnTheSameDay",
+   "expect": "(u\"of_day\"_s).toInt()"
+  }
+ },
+ {
+  "name": "N4 the hint comes in the morning",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        if (onlyPrepared(e) && !lessonBegun(membershipId, e.value(u\"date\"_s).toString()))\n            continue;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theHintWaitsForTheLesson",
+   "expect": "(morning)"
+  }
+ },
+ {
+  "name": "N4 the card shows ticked points",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "                if (pv.toMap().value(u\"done_on\"_s).toString().isEmpty())\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationsShowTheChosenTasks",
+   "expect": "(u\"points\"_s).toList().size()"
+  }
+ },
+ {
+  "name": "N4 no way on after the closing",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "closed ? u\"postpone\"_s : date <= today()",
+    "replace": "date <= today()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationsShowTheChosenTasks",
+   "expect": "u\"postpone\"_s"
+  }
+ },
+ {
+  "name": "N4 a saved lesson stays a preparation",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (ok && !prepare && !m_store->get(u\"lesson_entry\"_s, entry).value(u\"preparation\"_s).toString().isEmpty())",
+    "replace": "    if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationsShowTheChosenTasks",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 the plan is used up although the note is gone",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (!gateAllows(u\"note\"_s, noteId, false, loadedNote, loadedPrivate))\n        return false;\n    const QVariantMap note",
+    "replace": "    if (!gateAllows(u\"note\"_s, noteId, false, loadedNote, loadedPrivate))\n        return finishPlan(planId, rest, false, loadedPlan);\n    const QVariantMap note"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationBecomesALesson",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 the note of another student is written",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (studentOf(note).isEmpty() || studentOf(note) != studentOf(m_store->get(u\"plan\"_s, planId)))\n        return false;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationBecomesALesson",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 the prepared lesson stays behind",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "            ok = m_practice->moveLesson(entry, target);\n",
+    "replace": "            ok = true;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationMovesWithItsTasks",
+   "expect": "(u\"unclosed\"_s)"
+  }
+ },
+ {
+  "name": "N4 discarding leaves the marks",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "ok = m_practice->setDue(entry, {}, m_practice->dueTasks(card, date, entry)) && m_practice->cancelLesson(entry);",
+    "replace": "ok = m_practice->cancelLesson(entry);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationMovesWithItsTasks",
+   "expect": "different sizes"
+  }
+ },
+ {
+  "name": "N4 a plan of another student is moved",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (lessonEnded(membership, today()) || !planOf(planId, membership.value(u\"student_id\"_s).toString())\n        || lessonEnded(membership, nextLessonDate",
+    "replace": "if (lessonEnded(membership, today())\n        || lessonEnded(membership, nextLessonDate"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationOfAnotherOrAnEndedLesson",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 a preparation moves beyond the end",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "\n        || lessonEnded(membership, nextLessonDate(membershipId, date)))",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationOfAnotherOrAnEndedLesson",
+   "expect": "returned FALSE"
+  }
+ },
+ {
+  "name": "N4 UI the note of the lesson is replaced",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "noteId ? Data.joinedNote(loadedStored, content) : content, Theme",
+    "replace": "content, Theme"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "the note the lesson had, below it what was taken over (question 1 A)"
+  }
+ },
+ {
+  "name": "N4 UI the mark stays with the tick",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTaskEdit.qml",
+    "find": " && !task.isNew && !task.ticked && ",
+    "replace": " && !task.isNew && "
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "no more \"^Dran: UI-Menuett$\""
+  }
+ },
+ {
+  "name": "N4 UI plus lesson opens the closed one",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "            if (closed !== \"\")",
+    "replace": "            if (false)"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "see \"^Weitere Stunde anlegen$\""
+  }
+ },
+ {
+  "name": "N4 UI another lesson is the closed one",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "(entryAsked === \"new\" ? \"new\" : \"\")",
+    "replace": "\"\""
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "two lessons with a note each, the marks as they were left"
+  }
+ },
+ {
+  "name": "N4 UI the marks of the window are not sent",
+  "edits": [
+   {
+    "file": "qml/components/PracticeAdapter.qml",
+    "find": "return { due: d.tasks.filter(t => t.due && !t.isNew).map(t => t.id),",
+    "replace": "return { due: d.tasks.filter(t => t.baseDue && !t.isNew).map(t => t.id),"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "two lessons with a note each, the marks as they were left"
+  }
+ },
+ {
+  "name": "N4 UI the chosen tasks are missing on the card",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                visible: card.tasks.length > 0\n                Layout.fillWidth: true\n                blocks",
+    "replace": "                visible: false\n                Layout.fillWidth: true\n                blocks"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "see \"^UI-Menuett, noch 2 \""
   }
  }
 ]
