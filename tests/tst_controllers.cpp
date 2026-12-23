@@ -114,6 +114,7 @@ private:
             return;
         qsizetype length = 0;
         QByteArray destination;
+        bool onlyNew = false;
         const QList<QByteArray> lines = buffer.left(end).split('\n');
         for (const QByteArray &line : lines) {
             const qsizetype colon = line.indexOf(':');
@@ -122,6 +123,8 @@ private:
                 length = line.mid(colon + 1).trimmed().toLongLong();
             else if (name == "destination")
                 destination = line.mid(colon + 1).trimmed();
+            else if (name == "if-none-match")
+                onlyNew = line.mid(colon + 1).trimmed() == "*";
         }
         if (buffer.size() < end + 4 + length)
             return;
@@ -129,9 +132,9 @@ private:
         const QByteArray first = lines.first().trimmed();
         m_buffers.remove(socket);
         ++requests;
-        const auto answer = [this, socket = QPointer<QTcpSocket>(socket), first, destination, body] {
+        const auto answer = [this, socket = QPointer<QTcpSocket>(socket), first, destination, body, onlyNew] {
             if (socket)
-                handle(socket, first, destination, body);
+                handle(socket, first, destination, body, onlyNew);
         };
         if (!m_failText.isEmpty() && first.contains(m_failText)) {
             m_failText.clear();
@@ -162,7 +165,7 @@ private:
         socket->disconnectFromHost();
     }
 
-    void handle(QTcpSocket *socket, const QByteArray &first, const QByteArray &destination, const QByteArray &body)
+    void handle(QTcpSocket *socket, const QByteArray &first, const QByteArray &destination, const QByteArray &body, bool onlyNew)
     {
         const QList<QByteArray> words = first.split(' ');
         const QByteArray verb = words.value(0);
@@ -177,16 +180,18 @@ private:
         } else if (target.contains("/ocs/v1.php/cloud/user")) {
             reply(socket, 200, R"({"ocs":{"data":{"id":"neu"}}})");
         } else {
-            dav(socket, verb, filePath(target), filePath(destination), body);
+            dav(socket, verb, filePath(target), filePath(destination), body, onlyNew);
         }
     }
 
-    void dav(QTcpSocket *socket, const QByteArray &verb, const QString &path, const QString &to, const QByteArray &body)
+    void dav(QTcpSocket *socket, const QByteArray &verb, const QString &path, const QString &to, const QByteArray &body, bool onlyNew)
     {
         if (verb == "MKCOL") {
             const bool known = folders.contains(path);
             folders.insert(path);
             reply(socket, known ? 405 : 201);
+        } else if (verb == "PUT" && onlyNew && files.contains(path)) {
+            reply(socket, 412);   // If-None-Match: * – never over a file that is there
         } else if (verb == "PUT") {
             files.insert(path, body);
             reply(socket, 201);
@@ -761,6 +766,81 @@ private slots:
         device.sync->setPassword(kPassword, SyncController::Merge);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning() && studentsIn(device.live(), u"Woanders"_s) == 1; }));
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+    }
+
+    void aFolderThatAppearsWhileSettingUp_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<bool>("startOver");
+        QTest::newRow("after it was looked for") << QByteArray("MKCOL /remote.php/dav/files/lehrkraft/Qupil ") << false;
+        QTest::newRow("after its key was looked for") << QByteArray("PUT /remote.php/dav/files/lehrkraft/Qupil/key.json") << false;
+        QTest::newRow("starting over, another device was faster") << QByteArray("PUT /remote.php/dav/files/lehrkraft/Qupil/key.json") << true;
+    }
+
+    void aFolderThatAppearsWhileSettingUp()
+    {
+        // While a new folder is set up here, another one takes its place (renamed back, another
+        // device): not joined unasked, its key file not overwritten – else its data could not be
+        // read any more – and nothing uploaded (review round 3)
+        QFETCH(QByteArray, before);
+        QFETCH(bool, startOver);
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        const auto files = cloud.files;
+        const auto folders = cloud.folders;
+        if (!startOver) {
+            cloud.files.clear();
+            cloud.folders.clear();
+            device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+            QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+            QVERIFY(!device.sync->folderExists());
+        }
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        cloud.holdNext(before);
+        device.sync->setPassword(kPassword, startOver ? SyncController::StartOver : SyncController::Merge);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        cloud.files.insert(files);
+        cloud.folders.unite(folders);
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QMap<QString, QByteArray> there;
+        for (auto it = cloud.files.cbegin(); it != cloud.files.cend(); ++it)
+            if (it.key().startsWith(u"Qupil/"_s))
+                there.insert(it.key(), it.value());
+        QCOMPARE(there, files);
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+        QVERIFY(device.sync->folderExists());
+        QVERIFY(device.sync->needsPassword());
+        QVERIFY(device.asks());
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.folder_there"_s);
+    }
+
+    void togetherNeedsTheFolderItWasAskedAbout()
+    {
+        // "Together with the data of the Nextcloud", and the folder is gone meanwhile: no new one
+        // with a password typed only once, the user is told
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        QVERIFY(device.start());
+        QVERIFY(waitUntil([&] { return device.sync->folderExists() && !device.sync->busy(); }));
+        cloud.files.clear();
+        cloud.folders.clear();
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(cloud.files.isEmpty() && cloud.folders.isEmpty());
+        QVERIFY(!device.sync->folderExists());
+        QVERIFY(device.sync->needsPassword());
+        QVERIFY(device.asks());
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.replace_gone"_s);
     }
 
     void aFailedTakeOverLeavesTheLoadingAlone()

@@ -1343,7 +1343,8 @@ private slots:
                     const QString to = m_data->postponePreparation(m, from, QString());
                     story << u"move %1 to %2"_s.arg(from, to);
                     const int t = index(to);
-                    if (to.isEmpty() || t >= kDays)
+                    QVERIFY2(!to.isEmpty(), qPrintable(story.join(u'\n')));   // the lesson has no end: always possible
+                    if (t >= kDays)
                         return;
                     // What the card shows is on the new day, unless taken back by hand on the way;
                     // it stands on from there until it was. Nothing else changes
