@@ -4202,8 +4202,8 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <translation>No se pudieron leer los datos de la carpeta de Nextcloud: no se ha reemplazado nada. Vuelva a intentarlo.</translation>
     </message>
     <message id="sync.folder_other">
-        <source>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. Please choose what is to happen with the data and enter the password of the folder.</source>
-        <translation>La carpeta de Nextcloud contiene ahora otros datos que este dispositivo: no se ha combinado ni subido nada. Elija qué debe ocurrir con los datos e introduzca la contraseña de la carpeta.</translation>
+        <source>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. If Qupil asks about the data, choose what is to happen with them; then enter the password of the folder.</source>
+        <translation>La carpeta de Nextcloud contiene ahora otros datos que este dispositivo: no se ha combinado ni subido nada. Si Qupil pregunta por los datos, elija qué debe ocurrir con ellos; después introduzca la contraseña de la carpeta.</translation>
     </message>
     <message id="sync.folder_kept">
         <source>The Qupil folder in the Nextcloud held data without its key file (“key.json”). It is kept there under the name “%1”; a new folder is used.</source>

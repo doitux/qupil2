@@ -4538,5 +4538,20 @@
    "test": "sameDataThatAreNoLongerThere",
    "expect": "'!device.sync->sharesData()' returned"
   }
+ },
+ {
+  "name": "N11 a clock that is behind changes what a closed lesson shows",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "&& closed >= closedAt)",
+    "replace": "&& closed.isEmpty() && !closedAt.isEmpty() && false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closedByAClockThatIsBehind",
+   "expect": "(dueOn(m, day, here))"
+  }
  }
 ]

@@ -1153,7 +1153,15 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     const QString card = rootCard(entry.value(u"card_id"_s).toString());
     if (card.isEmpty())
         return {};
-    const QString closedAt = at.toUTC().toString(Qt::ISODateWithMs);
+    QString closedAt = at.toUTC().toString(Qt::ISODateWithMs);
+    // After the lessons of that day that are closed already, also when the clock of the device
+    // that closed them is ahead: their order says what each of them shows (review round 4)
+    for (const QVariant &v : lessonRows(card)) {
+        const QVariantMap row = v.toMap();
+        const QString closed = row.value(u"closed"_s).toString();
+        if (row.value(u"id"_s) != entryId && row.value(u"date"_s) == entry.value(u"date"_s) && closed >= closedAt)
+            closedAt = QDateTime::fromString(closed, Qt::ISODateWithMs).addMSecs(1).toUTC().toString(Qt::ISODateWithMs);
+    }
     QList<LessonMarks> lessons = lessonMarks(card);   // in the order before the closing
     QStringList made;
     QList<QPair<QString, QString>> publish;   // point, closing

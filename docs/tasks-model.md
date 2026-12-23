@@ -157,7 +157,8 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   included (`Practice::lessonMarks`, `standing`; written by `storeMarks`
   only: `setDue`, `moveLesson`, `handMarks`, `cancelLesson`, `closeLesson`, `mergeCards`). The newest decision counts for its lesson and all later ones (`changeMark`),
   also when the lesson is cancelled or moves away from others of its day (`settleDay`)
-  or is closed before an open one it followed (`keepShown`).
+  or is closed before an open one it followed (`keepShown`). A closing always comes after those
+  of its day that are there already, whatever the clocks say (`closeLesson`).
   Until round 2 of PR #30 each lesson held the whole list (`[…]`): read as the changes to the
   lesson before, written in the new form with the next change on that card.
   A finished task is not shown as due; its mark comes back when "geschafft" is taken back
