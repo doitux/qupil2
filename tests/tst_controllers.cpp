@@ -913,6 +913,8 @@ private slots:
             device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
             QVERIFY(waitUntil([&] { return cloud.holding(); }));
             device.wifi->resolveJoin(m_ipad.id, SyncController::Merge);
+            // Its try is over (nobody there): only the decision keeps the swap away
+            QVERIFY(waitUntil([&] { return !device.wifi->peers().first().toMap().value(u"syncing"_s).toBool(); }, 40000));
             cloud.release();
         }
         QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.sync->busy() && !device.app->syncRunning(); }, 40000));

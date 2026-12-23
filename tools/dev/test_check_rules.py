@@ -590,6 +590,21 @@ def _(root):
     return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", ""))
 
 
+@case("the other way taken back only sometimes fails", "WifiController::resolveJoin leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n", "    if (mode)\n        m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n"))
+
+
+@case("the other way taken back after a return fails", "SyncController::setPassword leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", "    if (m == 2)\n        return;\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n"))
+
+
+@case("the other way taken back after the loading began fails", "SyncController::setPassword leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", "").replace("    inWorker<R>(m_app, this, w, d);\n", "    inWorker<R>(m_app, this, w, d);\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n"))
+
+
 @case("a ticket of the other way of syncing fails", "WifiController::replaceByPeer takes no ticket (beginReplace) before it loads")
 def _(root):
     return replace_repo(root, wifi=WIFI_CPP.replace("beginReplace(AppController::ReplaceBy::Wifi)", "beginReplace(AppController::ReplaceBy::Nextcloud)"))

@@ -1029,12 +1029,20 @@ private slots:
                                                                        { u"date"_s, heldOn }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
                                                                        { u"dran"_s, u"[\"%1\"]"_s.arg(task) } });
         QVERIFY(!app->store()->create(u"task_point"_s, { { u"task_id"_s, task }, { u"text"_s, u"Takt 1"_s }, { u"done_on"_s, heldOn } }).isEmpty());
+        // The same with a task finished there, and no point
+        const QString doneOn = Clock::today().addDays(-14).toString(Qt::ISODate);
+        const QString finished = app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
+                                                                           { u"date"_s, doneOn }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
+                                                                           { u"dran"_s, u"[\"%1\"]"_s.arg(task) } });
+        const QString scale = data->savePracticeTask(student, m, {}, u"Tonleiter"_s, {});
+        QVERIFY(app->store()->update(u"practice_task"_s, scale, { { u"state"_s, 2 }, { u"finished"_s, doneOn } }));
         QVERIFY(app->database()->setMeta(u"preparations_marked"_s, QString()));
         QCOMPARE(data->practicePreparations(m).size(), 0);
         QVERIFY(again());
         QCOMPARE(preparation(old), u"prepared"_s);
         QCOMPARE(preparation(noted), QString());
         QCOMPARE(preparation(held), QString());
+        QCOMPARE(preparation(finished), QString());
         QCOMPARE(data->practicePreparations(m).size(), 1);
         // Only once: saved in the lesson window without a note, it stays a lesson written down
         QVERIFY(!data->savePracticeLesson(student, m, later, { { u"tasks"_s, QVariantList() }, { u"due"_s, QStringList { task } },

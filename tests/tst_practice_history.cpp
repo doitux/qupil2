@@ -1022,6 +1022,29 @@ private slots:
         QCOMPARE(dueOn(n, third), QStringList { waltz });
     }
 
+    void aMovedPreparationLeavesNoOldMarkBehind()
+    {
+        // On the 15th a discarded one left the étude; in the open preparation of that day it is
+        // taken back, then all of it moves on. A lesson on the 15th after all has not got it
+        // back (second look, round 1)
+        Clock::pretend(QDate(2026, 12, 15), QTime(9, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString menuett = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
+        const QString day = u"2026-12-15"_s;
+        QVERIFY(m_data->savePracticePreparation(m, day, { menuett, etude }, QString()));
+        QVERIFY(m_data->setPracticeTaskState(m, etude, u"pause"_s, {}));
+        QVERIFY(m_data->discardPreparation(m, day, QString()));
+        QVERIFY(m_data->setPracticeTaskState(m, etude, u"run"_s, {}));
+        QCOMPARE(dueOn(m, day), QStringList { etude });
+        QVERIFY(m_data->savePracticePreparation(m, day, { menuett }, QString()));
+        QCOMPARE(m_data->postponePreparation(m, day, QString()), u"2026-12-22"_s);
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { menuett });
+        QVERIFY(!dueOn(m, day).contains(etude));
+    }
+
     void theNewestClosedLessonOfTheDay()
     {
         // Two closed lessons on one day: the day's lesson is the one closed last, whatever the
