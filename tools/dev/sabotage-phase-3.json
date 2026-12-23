@@ -2979,8 +2979,8 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "        if (!m_replacingData && connected())\n            checkFolder();\n",
-    "replace": ""
+    "find": "            emit folderExistsChanged();\n            checkFolder();\n        }\n    });",
+    "replace": "            emit folderExistsChanged();\n        }\n    });"
    }
   ],
   "unit": {
