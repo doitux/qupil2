@@ -2639,8 +2639,6 @@ private slots:
         const bool blankSaved = m_data->updateNote(hollow, u"2026-12-15"_s, u"Ton viel ruhiger. %% %%"_s, false, blank, false)
                                 && m_data->updateNote(hollow, u"2026-12-15"_s, u"Ton ruhiger, Bogen."_s, false, blank, false);
         NoteFormat::setPrivateRanges(false);
-        QCOMPARE(slipped, QStringList());
-        QVERIFY(blankSaved);
         QCOMPARE(publicChange, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
         QCOMPARE(madePublic, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
         QCOMPARE(otherPart, u"refused: Ton ruhiger. %%Vater krank.%%"_s);
@@ -2649,6 +2647,8 @@ private slots:
         QCOMPARE(sameTwice, u"refused: %%Mutter krank.%% Ton. %%Mutter krank.%%"_s);
         QVERIFY(prepared);
         QVERIFY(!alsoPublic);
+        QCOMPARE(slipped, QStringList());
+        QVERIFY(blankSaved);
     }
 
     void planToNoteRefusesAPlanMadePrivateMeanwhile()

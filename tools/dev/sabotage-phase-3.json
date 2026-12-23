@@ -2571,7 +2571,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace())' returned FALSE"
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi))' returned FALSE"
   }
  },
  {
@@ -2891,7 +2891,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "replaceOnlyFromTheWorkThatHolds",
-   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace())' returned FALSE"
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi))' returned FALSE"
   }
  },
  {
