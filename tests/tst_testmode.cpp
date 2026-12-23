@@ -786,7 +786,7 @@ private slots:
         QVERIFY(makeLoaded(loaded));
 
         // Without a hold: refused, the data stay
-        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace()));
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi)));
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
         QVERIFY(!QFileInfo::exists(loaded));   // nothing left behind
 
@@ -795,7 +795,7 @@ private slots:
         app->beginSync();
         bool besideFinished = false, refusedBesideAnother = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
             besideFinished = true;
         }));
         QVERIFY(waitUntil([&] { return besideFinished; }));
@@ -813,7 +813,7 @@ private slots:
         }
         bool junkFinished = false, junkRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->beginReplace());
+            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->beginReplace(AppController::ReplaceBy::Wifi));
             junkFinished = true;
         }));
         QVERIFY(waitUntil([&] { return junkFinished; }));
@@ -825,7 +825,7 @@ private slots:
         // No file named: never an empty database in place of the data (pre-check round 16)
         bool noneFinished = false, noneRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->beginReplace());
+            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->beginReplace(AppController::ReplaceBy::Wifi));
             noneFinished = true;
         }));
         QVERIFY(waitUntil([&] { return noneFinished; }));
@@ -837,7 +837,7 @@ private slots:
         auto refusedAfter = [&](const std::function<void()> &meanwhile) {
             if (!makeLoaded(loaded))
                 return false;
-            const AppController::ReplaceTicket ticket = app->beginReplace();
+            const AppController::ReplaceTicket ticket = app->beginReplace(AppController::ReplaceBy::Wifi);
             meanwhile();
             bool finished = false, refused = false;
             if (!inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
@@ -869,7 +869,7 @@ private slots:
             QCOMPARE(s.applyRemote({ c }), 1);
         }));
         QCOMPARE(studentsIn(live, u"Woanders"_s), 1);
-        QVERIFY(refusedAfter([&] { app->cancelReplace(); }));
+        QVERIFY(refusedAfter([&] { app->cancelReplace(AppController::ReplaceBy::Wifi); }));
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
         // From its own hold: the loaded data are the data now, with a safety copy before
@@ -877,7 +877,7 @@ private slots:
         bool finished = false, plainRefused = false, replaced = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
             plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
-            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
             finished = true;
         }));
         QVERIFY(waitUntil([&] { return finished; }));
@@ -902,7 +902,7 @@ private slots:
         const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
         QVERIFY(makeLoaded(loaded));
         app->beginSync();   // a sync of somebody else
-        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace()));
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi)));
         app->endSync();
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
     }
@@ -922,7 +922,7 @@ private slots:
         AppController::Replaced result = AppController::Replaced::Yes;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
             app->beginSync();   // the sync of another device
-            result = app->replaceWithLoaded(loaded, app->beginReplace());
+            result = app->replaceWithLoaded(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
             app->endSync();
             finished = true;
         }));
@@ -945,7 +945,7 @@ private slots:
         QVERIFY(makeLoaded(loaded));
         bool finished = false, refused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refused = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            refused = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
             finished = true;
         }));
         QVERIFY(waitUntil([&] { return finished; }));

@@ -425,12 +425,15 @@ bool DataService::changedToPrivate(const QString &current, const QString &loaded
         return false;
     // Only what the window does not show as private counts (OP-56): each private part of now must
     // have been one of the loaded text – the same words, as often – and not stand in its public
-    // text as well. A change of the public part alone does not block
+    // text as well. A change of the public part alone does not block. Compared without regard to
+    // the spaces: publicText() tidies them, a part keeps them (review round 1 of PR #30)
     QStringList known = NoteFormat::privateParts(shown);
-    const QString open = NoteFormat::publicText(shown);
+    const QString open = NoteFormat::publicText(shown).simplified();
     const QStringList parts = NoteFormat::privateParts(now);
-    return std::any_of(parts.cbegin(), parts.cend(),
-                       [&](const QString &part) { return !known.removeOne(part) || open.contains(part); });
+    return std::any_of(parts.cbegin(), parts.cend(), [&](const QString &part) {
+        const QString words = part.simplified();
+        return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));
+    });
 }
 
 namespace {
@@ -584,9 +587,11 @@ bool DataService::setPracticeTaskState(const QString &membershipId, const QStrin
 
 QString DataService::lessonOfDay(const QString &card, const QString &date) const
 {
-    // The open lesson first: a window opened for "today" never lands in one already closed
+    // The open lesson first: a window opened for "today" never lands in one already closed. Of
+    // several closed ones the one closed last (OP-59)
     const QVariantList found = rows(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND date = ? AND state <> 2 "
-                                    u"ORDER BY state = 1, id LIMIT 1"_s,
+                                    u"ORDER BY state = 1, (SELECT MIN(closed_at) FROM lesson_close WHERE deleted = 0 "
+                                    u"AND entry_id = lesson_entry.id) DESC, id LIMIT 1"_s,
                                     { card, date });
     return found.isEmpty() ? QString() : found.first().toMap().value(u"id"_s).toString();
 }

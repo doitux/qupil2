@@ -53,7 +53,7 @@ Item {
     readonly property var plans: { if (Data.revision < 0) return undefined; return currentMembership ? Data.plans(currentMembership) : [] }
     //! What is prepared: the plans, with task management each with its chosen tasks (OP-58)
     readonly property var preparations: {
-        if (Data.revision < 0) return undefined
+        if (Data.revision < 0 || clockTurns < 0) return undefined
         return lessonWithTasks ? Data.practicePreparations(currentMembership) : plans
     }
     //! Coupled with the practice book app: tasks instead of notes (a card per lesson, the
@@ -91,10 +91,27 @@ Item {
             return []
         return Data.practiceTasks(currentMembership)
     }
+    //! What only the clock changes while the page stays open: the lesson begins (its hint comes,
+    //! OP-61) or a new day does (the preparation can become the lesson)
+    property int clockTurns: 0
+    property string clockSaw: ""
+    Timer {
+        objectName: "lessonClock"
+        interval: 20000
+        running: detail.practiceOn && detail.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            const sees = Data.today() + " " + (Data.practiceCardInfo(detail.currentMembership).unclosedId || "")
+            if (detail.clockSaw !== "" && detail.clockSaw !== sees)
+                ++detail.clockTurns
+            detail.clockSaw = sees
+        }
+    }
     //! The lesson card's history and what the task card needs (test mode only, schema 9)
     readonly property bool practiceOn: App.testMode && currentMembership !== "" && Data.practiceTasksAvailable()
     readonly property var practiceInfo: {
-        if (Data.revision < 0) return undefined
+        if (Data.revision < 0 || clockTurns < 0) return undefined
         return practiceOn ? Data.practiceCardInfo(currentMembership) : ({})
     }
     readonly property var practiceHistory: {

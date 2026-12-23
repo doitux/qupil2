@@ -352,7 +352,7 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
         if (account != m_accountGeneration)
             return;   // disconnected or reset meanwhile: a late answer brings no account back
         ++m_accountGeneration;
-        m_app->cancelReplace();   // another account: a replace still loading must not swap
+        m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);   // another account: a replace still loading must not swap
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QString id = o.value(u"ocs"_s).toObject().value(u"data"_s).toObject().value(u"id"_s).toString();
         m_server = server;
@@ -368,7 +368,7 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
 
 void SyncController::disconnectNextcloud()
 {
-    m_app->cancelReplace();   // a replace still loading must not swap any more
+    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);   // a replace still loading must not swap any more
     ++m_accountGeneration;
     cancelLogin();
     Qupil::Crypto::wipe(m_key);
@@ -405,7 +405,7 @@ void SyncController::removeDevice(const QString &id)
 //! Qupil on this device is reset: no account, no server, the device name of a new install
 void SyncController::resetAll()
 {
-    m_app->cancelReplace();
+    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);
     ++m_accountGeneration;
     cancelLogin();
     m_soon.stop();
@@ -510,7 +510,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
-    const AppController::ReplaceTicket ticket = m_app->beginReplace();
+    const AppController::ReplaceTicket ticket = m_app->beginReplace(AppController::ReplaceBy::Nextcloud);
     const quint64 generation = m_accountGeneration;
     setBusy(true);
     setError(QString());

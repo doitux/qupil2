@@ -153,7 +153,7 @@ private:
     //! "Replace with the other device's data": load first, then swap (pre-check round 16)
     void replaceByPeer(const QString &peerId);
     //! The join decision is made: every device that waited may sync
-    void finishJoin(const QString &peerId);
+    void finishJoin(const QString &peerId, bool replaced = false);
     void syncAll();
     void accept(qintptr socketDescriptor);
     void applied(const Qupil::WifiSync::Stats &stats);

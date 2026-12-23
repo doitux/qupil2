@@ -242,8 +242,11 @@ public:
         the decision to replace was taken back (cancelReplace). So no change ends up only in
         the safety copy and no later decision is passed over (pre-check and review round 16).
     */
+    //! The two ways of syncing: a decision about one does not take back a replace by the other
+    enum class ReplaceBy { Nextcloud, Wifi };
     struct ReplaceTicket
     {
+        ReplaceBy by = ReplaceBy::Nextcloud;
         quint64 generation = 0;
         QHash<QString, qint64> data;   //!< every device's last change in the open data (VersionVector)
     };
@@ -256,13 +259,13 @@ public:
         return replaceWithLoaded(loaded, ticket) == Replaced::Yes;
     }
     //! Before loading what is to replace the data: a ticket the swap checks
-    ReplaceTicket beginReplace();
-    //! A decision about replacing changed (another choice, the device or the account removed):
-    //! a replace that is still loading will not swap
-    void cancelReplace();
+    ReplaceTicket beginReplace(ReplaceBy by);
+    //! A decision about replacing this way changed (another choice, the device or the account
+    //! removed): a replace that is still loading will not swap
+    void cancelReplace(ReplaceBy by);
 private:
     bool replaceWith(int ownHolds, const QString &replacement);
-    quint64 m_replaceGeneration = 0;
+    QHash<ReplaceBy, quint64> m_replaceGeneration;
     bool m_finishingHeldWork = false;
 public:
     //! Empty data that waits for its first sync (no default lists yet)
@@ -351,6 +354,7 @@ private:
     //! Files of data that is there but not open moved to backups/unreadable-…; false if
     //! they cannot be moved (then nothing may replace or delete them)
     bool keepFilesOfClosedData();
+    void markPreparations();
     int upgradeNotes();
     int upgradeArchives();
     bool safetyBackup(const QString &reason);

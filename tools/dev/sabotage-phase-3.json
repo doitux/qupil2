@@ -4,8 +4,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "u\"ORDER BY state = 1, id LIMIT 1\"_s",
-    "replace": "u\"ORDER BY id LIMIT 1\"_s"
+    "find": "u\"ORDER BY state = 1, (SELECT",
+    "replace": "u\"ORDER BY (SELECT"
    }
   ],
   "unit": {
@@ -1404,8 +1404,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "    return std::any_of(parts.cbegin(), parts.cend(),\n",
-    "replace": "    return true;\n    return std::any_of(parts.cbegin(), parts.cend(),\n"
+    "find": "    return std::any_of(parts.cbegin(), parts.cend(), [&](const QString &part) {\n        const QString words",
+    "replace": "    return true;\n    return std::any_of(parts.cbegin(), parts.cend(), [&](const QString &part) {\n        const QString words"
    }
   ],
   "unit": {
@@ -2779,14 +2779,14 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    ++m_replaceGeneration;\n}\n",
+    "find": "    ++m_replaceGeneration[by];\n}\n",
     "replace": "}\n"
    }
   ],
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "refusedAfter([&] { app->cancelReplace(); })"
+   "expect": "refusedAfter([&] { app->cancelReplace(AppController::ReplaceBy::Wifi); })"
   }
  },
  {
@@ -2854,7 +2854,7 @@
   "edits": [
    {
     "file": "src/app/WifiController.cpp",
-    "find": "        m_app->cancelReplace();   // a replace still loading over Wi-Fi must not swap\n",
+    "find": "        m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // a replace still loading over Wi-Fi must not swap\n",
     "replace": ""
    }
   ],
@@ -2869,7 +2869,7 @@
   "edits": [
    {
     "file": "src/app/WifiController.cpp",
-    "find": "    m_app->cancelReplace();   // paired again: the question is asked anew, the old answer is void\n",
+    "find": "    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // paired again: the question is asked anew, the old answer is void\n",
     "replace": ""
    }
   ],
@@ -3009,7 +3009,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return !known.removeOne(part) || open.contains(part);",
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
     "replace": "return !part.isNull();"
    }
   ],
@@ -3024,8 +3024,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return !known.removeOne(part) || open.contains(part);",
-    "replace": "return open.contains(part) && known.removeOne(part);"
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
+    "replace": "return open.contains(words) && known.removeOne(part);"
    }
   ],
   "unit": {
@@ -3039,8 +3039,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return !known.removeOne(part) || open.contains(part);",
-    "replace": "return !known.contains(part) || open.contains(part);"
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
+    "replace": "return !known.contains(part) || open.contains(words);"
    }
   ],
   "unit": {
@@ -3054,7 +3054,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return !known.removeOne(part) || open.contains(part);",
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
     "replace": "return !known.removeOne(part);"
    }
   ],
@@ -3752,6 +3752,216 @@
    "binary": "tst_controllers",
    "test": "aFailedCheckKeepsTheReasonOfThePause",
    "expect": "(device.sync->error())"
+  }
+ },
+ {
+  "name": "N7 the public text keeps its spaces",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "NoteFormat::publicText(shown).simplified();",
+    "replace": "NoteFormat::publicText(shown);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(slipped)"
+  }
+ },
+ {
+  "name": "N7 the private part keeps its spaces",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const QString words = part.simplified();",
+    "replace": "const QString words = part;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(slipped)"
+  }
+ },
+ {
+  "name": "N7 an empty range blocks",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !words.isEmpty() && (",
+    "replace": "return ("
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "'blankSaved' returned"
+  }
+ },
+ {
+  "name": "N7 a mark left by the discarded one is lost",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            if (!marks.contains(id))\n                marks << id;\n        fields",
+    "replace": "            if (false)\n                marks << id;\n        fields"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingKeepsAMarkLeftByTheDiscardedOne",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N7 any closed lesson of the day",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "AND entry_id = lesson_entry.id) DESC, id LIMIT 1",
+    "replace": "AND entry_id = lesson_entry.id), id LIMIT 1"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theNewestClosedLessonOfTheDay",
+   "expect": "(m_data->practiceLesson(m, day).value(u\"entry_id\"_s).toString())"
+  }
+ },
+ {
+  "name": "N7 older preparations stay unknown",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        markPreparations();\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(old))"
+  }
+ },
+ {
+  "name": "N7 older preparations are looked for at every start",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": " || !m_db->meta(done).isEmpty())\n        return;\n    QStringList entries;",
+    "replace": ")\n        return;\n    QStringList entries;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(old))"
+  }
+ },
+ {
+  "name": "N7 a lesson with a note becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "AND COALESCE(note_id, '') = '' AND",
+    "replace": "AND"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(noted))"
+  }
+ },
+ {
+  "name": "N7 a third device brings the old data back",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "other.paused = replaced && other.peer.id != peerId;",
+    "replace": "other.paused = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiReplaceKeepsAThirdDeviceWaiting",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N7 together lets only one device sync",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "other.paused = replaced && other.peer.id != peerId;",
+    "replace": "other.paused = other.peer.id != peerId;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiMergeLetsEveryDeviceSync",
+   "expect": "'!device.wifi->peers().at(1)"
+  }
+ },
+ {
+  "name": "N7 a decision takes back the other way too (Nextcloud)",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "void AppController::cancelReplace(ReplaceBy by)\n{\n",
+    "replace": "void AppController::cancelReplace(ReplaceBy by)\n{\n    ++m_replaceGeneration[by == ReplaceBy::Wifi ? ReplaceBy::Nextcloud : ReplaceBy::Wifi];\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudReplaceGoesOnBesideWifi",
+   "expect": "studentsIn(device.live(), u\"Woanders\"_s)"
+  }
+ },
+ {
+  "name": "N7 a decision takes back the other way too (Wi-Fi)",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "void AppController::cancelReplace(ReplaceBy by)\n{\n",
+    "replace": "void AppController::cancelReplace(ReplaceBy by)\n{\n    ++m_replaceGeneration[by == ReplaceBy::Wifi ? ReplaceBy::Nextcloud : ReplaceBy::Wifi];\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiReplaceGoesOnBesideTheNextcloud",
+   "expect": "studentsIn(device.live(), u\"Woanders\"_s)"
+  }
+ },
+ {
+  "name": "N7 a refused thread is waited for",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "if (!thread->isRunning() && !thread->isFinished()) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "aThreadThatCannotStartIsToldAtOnce",
+   "expect": "took.elapsed() < 2000"
+  }
+ },
+ {
+  "name": "N7 UI the clock alone brings no hint",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                ++detail.clockTurns\n",
+    "replace": "                detail.clockTurns = 0\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "see \"noch nicht abgeschlossen$\""
   }
  }
 ]

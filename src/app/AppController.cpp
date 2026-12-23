@@ -297,6 +297,7 @@ bool AppController::openDatabase(QString *error)
         NoteFormat::setPrivateRanges(m_testMode);
         // Changes for data this device did not know before the update (e.g. lesson plans)
         m_store->catchUp();
+        markPreparations();
         // What came from a newer Qupil and is not shown here (counted again after an update)
         m_store->recountHeldBack();
         // Compact notes and archives of older versions, then give the space back
@@ -317,6 +318,31 @@ bool AppController::openDatabase(QString *error)
         *error = qtTrId("setup.error.open").arg(*error);
     }
     return false;
+}
+
+/*!
+    Sample data of the version before: "Vorbereiten" (nothing else) wrote marks ("dran") into the
+    lesson, but not that it is only prepared (DataService::onlyPrepared). Done once, when they
+    open for the first time with this version: later a lesson with marks and without a note may
+    be one saved in the lesson window (review round 1 of PR #30).
+*/
+void AppController::markPreparations()
+{
+    const QString done = u"preparations_marked"_s;
+    if (!m_testMode || m_db->schemaVersion() < 9 || !m_db->meta(done).isEmpty())
+        return;
+    QStringList entries;
+    QSqlQuery q(m_db->connection());
+    bool ok = q.exec(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND state = 0 AND COALESCE(dran, '') <> '' "
+                     u"AND COALESCE(note_id, '') = '' AND COALESCE(preparation, '') = ''"_s);
+    while (ok && q.next())
+        entries << q.value(0).toString();
+    q.finish();
+    m_store->beginBatch();
+    for (const QString &id : std::as_const(entries))
+        ok = ok && m_store->update(u"lesson_entry"_s, id, { { u"preparation"_s, u"prepared"_s } });
+    if (m_store->endBatch(ok) && ok)
+        m_db->setMeta(done, u"1"_s);
 }
 
 /*!
@@ -1234,7 +1260,7 @@ AppController::Replaced AppController::replaceWithLoaded(const QString &loaded, 
     // in the safety copy
     // … and nothing else at work beside the caller's own hold (a sync with another device began
     // meanwhile): told like a change, there is no other message for it
-    const bool stillHolds = ticket.generation == m_replaceGeneration && m_db->isOpen()
+    const bool stillHolds = ticket.generation == m_replaceGeneration.value(ticket.by) && m_db->isOpen()
         && m_store->versionVector() == ticket.data && !(m_finishingHeldWork && (m_busy || m_syncRunning != 1));
     const bool replaced = stillHolds && m_finishingHeldWork && replaceWith(1, loaded);
     if (!replaced)
@@ -1242,14 +1268,14 @@ AppController::Replaced AppController::replaceWithLoaded(const QString &loaded, 
     return replaced ? Replaced::Yes : stillHolds ? Replaced::Failed : Replaced::Changed;
 }
 
-AppController::ReplaceTicket AppController::beginReplace()
+AppController::ReplaceTicket AppController::beginReplace(ReplaceBy by)
 {
-    return ReplaceTicket { ++m_replaceGeneration, m_db->isOpen() ? m_store->versionVector() : QHash<QString, qint64>() };
+    return ReplaceTicket { by, ++m_replaceGeneration[by], m_db->isOpen() ? m_store->versionVector() : QHash<QString, qint64>() };
 }
 
-void AppController::cancelReplace()
+void AppController::cancelReplace(ReplaceBy by)
 {
-    ++m_replaceGeneration;
+    ++m_replaceGeneration[by];
 }
 
 bool AppController::replaceWithEmpty()

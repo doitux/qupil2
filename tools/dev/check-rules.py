@@ -740,6 +740,12 @@ REPLACE_DECISIONS = {
     "src/app/SyncController.cpp": ("SyncController", ["disconnectNextcloud", "fetchUserId", "resetAll"]),
     "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll", "setEnabled", "addPeer"]),
 }
+REPLACE_BY = {"SyncController": "Nextcloud", "WifiController": "Wifi"}
+# Returns that may stand before it: nothing changed yet
+REPLACE_RETURNS = {
+    "setEnabled": ["if (on == m_enabled) return;"],
+    "fetchUserId": ["if (account != m_accountGeneration) return;"],
+}
 # The functions that load the data to replace with
 REPLACE_STARTS = {
     "src/app/SyncController.cpp": ("SyncController", "setPassword"),
@@ -763,8 +769,18 @@ def check_replace_decisions():
                 fail("Ersetzen", rel, f"{cls}::{name} is defined more than once: the rule cannot tell which one decides")
             elif body is None:
                 fail("Ersetzen", rel, f"{cls}::{name} not found (it decides about replacing)")
-            elif not re.search(r"\bcancelReplace\s*\(\s*\)", body):
-                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace()")
+                continue
+            # With its own way of syncing: the other one's replace goes on (OP-80)
+            call = re.search(r"\bcancelReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % REPLACE_BY[cls], body)
+            if not call:
+                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace({REPLACE_BY[cls]})")
+                continue
+            # A return before it would pass it over; only the listed ones, where nothing is decided
+            before = " ".join(body[:call.start()].split())
+            for known in REPLACE_RETURNS.get(name, []):
+                before = before.replace(known, "")
+            if re.search(r"\breturn\b", before):
+                fail("Ersetzen", rel, f"{cls}::{name} can return before cancelReplace()")
     # The ticket is taken in the GUI thread before the loading starts, and the loading holds the
     # data (inWorker, not inWorkerForData): else a change in between would be swapped away (OP-70, 79)
     for rel, (cls, name) in REPLACE_STARTS.items():
@@ -773,7 +789,7 @@ def check_replace_decisions():
             continue
         found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
         for body in [b for n, b in found if n == name] or [""]:
-            ticket = re.search(r"\bbeginReplace\s*\(\s*\)", body)
+            ticket = re.search(r"\bbeginReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % REPLACE_BY[cls], body)
             work = re.search(r"\binWorker\s*<", body)
             if not ticket or not work or work.start() < ticket.start():
                 fail("Ersetzen", rel, f"{cls}::{name} takes no ticket (beginReplace) before it loads in inWorker")

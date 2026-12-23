@@ -87,6 +87,11 @@ inline bool startWorker(std::function<void()> job)
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     if (!refuseWorkerStartForTests())
         thread->start();
+    // The system refused it (not on Windows, there it seems to run): told at once, nothing left over
+    if (!thread->isRunning() && !thread->isFinished()) {
+        delete thread;
+        return false;
+    }
     // At once, unless there is no thread left or the machine stands still
     if (start->running.tryAcquire(1, hangWorkerStartForTests() ? 50 : 5000))
         return true;
