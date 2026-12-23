@@ -2925,7 +2925,7 @@
   }
  },
  {
-  "name": "N2 an unanswered first question merges",
+  "name": "N2 an unanswered first question is passed over",
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
@@ -2941,7 +2941,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "replacingNeedsAFolderThatAnswers",
-   "expect": "'device.asks()'"
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
   }
  },
  {
@@ -4226,6 +4226,21 @@
     "file": "src/app/SyncController.cpp",
     "find": "        r.there = forNew && setUp.value_or(false);",
     "replace": "        r.there = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatIsThereAgainIsAskedAbout",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N9 a password for a new folder joins one nobody could look for",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if ((replace || forNew) && r.unknown) {",
+    "replace": "        if (replace && r.unknown) {"
    }
   ],
   "unit": {

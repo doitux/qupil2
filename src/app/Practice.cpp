@@ -636,15 +636,12 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
         LessonMarks &moved = lessons[from];
         if (from < to && lessons.at(from + 1).date < date) {
             // Lessons between: for them everything stays as it was, the next one takes it over
-            // – where no lesson of its day says something about the task already
             LessonMarks &next = lessons[from + 1];
-            const int dayEnd = lastUntil(lessons, next.date);
-            const auto open = [&](const QString &id) { return lastChange(lessons, id, from, dayEnd) == LessonMarks::None; };
             for (const QString &id : std::as_const(moved.set))
-                if (open(id))
+                if (next.change(id) == LessonMarks::None)
                     next.set << id;
             for (const QString &id : std::as_const(moved.taken))
-                if (open(id))
+                if (next.change(id) == LessonMarks::None)
                     next.taken << id;
             next.changed = true;
             moved.set.clear();
@@ -847,11 +844,12 @@ void Practice::settleDay(QList<LessonMarks> &lessons, int at, bool stays)
 {
     // This lesson leaves its place in the order of its day: cancelled (stays) it comes before
     // the closed ones, moved it is gone. What it said last about a task still counts there: the
-    // others of the day do not say the opposite any more
+    // others of the day do not say the opposite any more (a closed one keeps what it showed when
+    // this one only moves)
     const LessonMarks here = lessons.at(at);
     for (int i = 0; i < at; ++i) {
         LessonMarks &l = lessons[i];
-        if (l.date != here.date)
+        if (l.date != here.date || (!stays && l.state == 1))
             continue;
         const auto gone = [&](const QString &id) { return here.taken.contains(id) || here.dropped.contains(id); };
         const auto set = [&](const QString &id) { return here.set.contains(id); };
