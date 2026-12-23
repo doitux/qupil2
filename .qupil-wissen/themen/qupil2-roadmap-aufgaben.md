@@ -169,7 +169,7 @@ Ein Vorschlag, der aus dem Experiment und dem Prototyp zusammengeführt ist. Die
 | `membership.card_id` | Termin → Karte. Verbinden (D-07) setzt die Karte; bei zwei Karten mit Aufgaben werden die Aufgaben ohne Kopie auf die verbleibende Karte umgehängt. Die Karte überdauert einen Terminwechsel |
 | `practice_task` | Hauptaufgabe: Karte (`card_id`), Schüler, `group_key`, `own_fields` (individuell geänderte Felder einer Gruppenkopie, damit „für alle“ sie nicht überschreibt), Titel, Art, Zustand, `paused_until`, Position, privat, `piece_id` (D-14), `edited`, `source_task_id` |
 | `task_point` | Punkt: Aufgabe, Text, Position, erledigt am, privat, `published_in` (leer = Entwurf, D-05/D-25) |
-| `lesson_entry` | konkrete Stunde: zufällige ID, Karte, Datum, Vorbereitung (Entwurf), „dran“-Liste, Verweis auf Notiz/Planung |
+| `lesson_entry` | konkrete Stunde: zufällige ID, Karte, Datum, Vorbereitung (Entwurf), Änderungen an „dran“, Verweis auf Notiz/Planung |
 | `lesson_close` | unveränderlicher Abschluss je Schüler: Stunde, Vorgänger, Art (Abschluss / Korrektur / Übernahme bei der Freischaltung / Auswahl bei Konflikt), öffentlicher und interner Stand, `new_round` (nur bei Art Abschluss) |
 | `note.visibility` | normal / „Nur für mich“ für die ganze Notiz (D-35); einzelne Textbereiche „Nur für mich“ als Markierung im Notiztext, ohne eigenes Feld |
 | `student_archive.internal_content`, `format_version` | vollständiges internes Archiv (D-29), als normale versionierte Felder; `content` wird die Standardfassung (D-34) |

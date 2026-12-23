@@ -25,9 +25,9 @@ dazu, die Erinnerungs-Pop-ups und die Gerätekennung.
 
 ## 2. Wie es gebaut ist (zentral, eine Stelle je Frage)
 
-- **„dran“:** `Practice::dueTasks` liest, `Practice::setDue` schreibt, sonst niemand. `lesson_entry.dran` ist die ganze Liste
-  einer Stunde; ohne eigene Liste gilt die der Stunde davor. Eine Änderung geht auch in spätere Stunden, die schon eine Liste
-  haben. Das Fenster schickt, was es geladen hat (`baseDue`), damit Marken eines anderen Geräts bleiben. Keine Schemaänderung.
+- **„dran“:** `Practice::dueTasks` liest, `Practice::setDue` schreibt, sonst niemand. `lesson_entry.dran` hält seit Runde 2 nur, was sich in der
+  Stunde geändert hat (gesetzt, zurückgenommen, verworfen); es gilt die Summe aller Stunden bis dahin (§8). Verschieben und Absagen
+  gehen über `moveLesson`, `handMarks` und `cancelLesson`. Das Fenster schickt, was es geladen hat (`baseDue`), damit Marken eines anderen Geräts bleiben. Keine Schemaänderung.
 - **Vorbereitung:** `lesson_entry.preparation` ist `prepared`, wenn „Vorbereiten“ die Stunde angelegt hat, und wird leer, sobald
   das Stundenfenster sie speichert. `DataService::practicePreparations` liefert die Karten, `postponePreparation` und
   `discardPreparation` bewegen Text und vorbereitete Stunde zusammen. Eine notierte oder abgeschlossene Stunde wird dabei nie
@@ -155,6 +155,56 @@ iPhone (Tastatureinstellung, Laufzeit) zeigt erst der nächste Nachtlauf, siehe 
 - **CI (Qt 6.8.3)** auf `25252072`: Linux, Windows, Sanitizer, Project rules, Android und TestFlight-Textlänge im Push- und im PR-Lauf grün. **macOS und iOS sind
   im PR-Lauf grün**, im Push-Lauf desselben Commits bekamen sie keinen Mac und wurden abgebrochen. Vor dem Merge müssen sie auf dem letzten Commit grün sein.
 
+## 8. Review-Runde 2 (23.12.2026)
+
+Drei Reviews (DeepSeek und zweimal ChatGPT in getrennten Chats). Zusammen 4 verschiedene Freigabeblocker und 2 kleinere Hinweise; alle am Code nachgeprüft,
+alle stimmen, alle behoben. Rot `1ee6c60e`, Reparatur `0556899a`.
+
+| Befund | Einstufung | Reparatur | Test |
+|---|---|---|---|
+| ChatGPT 1, B1: Eine zwischendurch zurückgenommene Marke kommt wieder, wenn eine ältere Vorbereitung darüber hinweg verschoben wird | Blocker | „dran“ neu gespeichert, siehe unten | `movingPastALessonWhereItWasTakenBack` |
+| ChatGPT 2, B1: Nach dem Verschieben fehlt die Marke in der nächsten schon vorbereiteten Stunde | Blocker | ebenso | `aMovedMarkStandsInTheLessonsAfter` |
+| Alle drei: Eine gehaltene Stunde der Version davor (ohne Notiz, Häkchen, Abschluss) gilt nach dem Update als Vorbereitung | Blocker | nur Stunden, die noch kommen; heutige und ältere bleiben Stunden (sichere Richtung) | `preparationsFromBeforeTheUpdateAreRecognized` |
+| ChatGPT 1, B2: „Ersetzen“ richtet einen neuen Nextcloud-Ordner ein und lädt hoch, wenn der alte inzwischen weg ist (echte Daten) | Blocker | „Ersetzen“ legt nie einen Ordner an, meldet es und fragt neu | `replacingNeedsAFolderThatAnswers` (drei neue Zeilen) |
+| ChatGPT 1, W1: Gegenproben zu `planIntoNote` | Später | Planung gelöscht, Planung oder Notiz inzwischen teilweise privat | `preparationBecomesALesson` |
+| ChatGPT 1, W2: `docs/tasks-model.md` beschreibt OP-72 überholt | Später | berichtigt | – |
+
+**Warum „dran“ neu gespeichert wird:** In beiden Runden und mehreren Vorprüfungen lag der Fehler an derselben Stelle. Jede Stunde hielt eine ganze Liste; beim Verschieben
+war nicht mehr zu erkennen, ob eine Aufgabe von Hand zurückgenommen oder nur mit einer anderen Vorbereitung verworfen wurde. Jetzt hält `lesson_entry.dran` je Stunde nur die
+Änderungen: gesetzt, zurückgenommen, verworfen (`Practice::lessonMarks`). Was gilt, ist die Summe aller Stunden bis dahin. Die alten Listen (nur Testdaten) werden als
+Änderungen gelesen (`marksOfTheVersionBefore`). Schema und Felder bleiben, wie sie sind.
+
+**Zufallstest:** `marksInAnyOrder` spielt 60 feste, zufällig erzeugte Folgen aus Vorbereiten, Pausieren, Halten (auch zweite Stunden), Verwerfen, Verschieben und Tageswechsel durch und
+vergleicht nach jedem Schritt alle Tage mit einem eigenen Protokoll. Im alten Code scheiterten 5 von 60. Beim Umbau liefen von Hand mehrere tausend weitere Folgen (`QUPIL_SEEDS`); jeder dabei
+gefundene Fehler hat einen festen Test (`takenBackOutlastsADiscard`). **Grenze:** erledigte und gelöschte Aufgaben, Korrekturen und mehrere Geräte kommen darin nicht vor.
+
+**Vorprüfung der Reparaturen durch einen frischen Agenten:** 2 Blocker und 3 kleinere Befunde, nachgestellt (rot `cdf15769`) und behoben (`f92e9a87`):
+- Blocker, durch die Reparatur zu „Ersetzen“ sichtbar geworden: War der Ordner beim nächsten Versuch wieder da, trat ein Passwort „für einen neuen Ordner“ dem alten ungefragt bei. Jetzt kommt die Frage
+  (`aFolderThatIsThereAgainIsAskedAbout`). Das galt vorher schon, wenn ein zweites Gerät den Ordner inzwischen angelegt hatte.
+- Blocker: Eine zurückgenommene Marke kam neben einer verworfenen Vorbereitung desselben Tages wieder (`takenBackBesideADiscardedOne`, `Practice::settleDay`), ebenso neben einer abgeschlossenen
+  Stunde (`discardingBesideAClosedLesson`, nur mit zwei Geräten).
+- Kleiner: Der Zufallstest prüfte abgelehnte Schritte und die Tage dazwischen nicht; ein Sabotagefall erwartete den falschen Vergleich.
+
+**Zweiter Blick** (Stand `f92e9a87`): kein Blocker, 4 kleinere Befunde, behoben (rot `9c148d6a`, Reparatur `a442c78f`): Von zwei Stunden eines Tages verlor die erste beim Verschieben ihre Marke
+in der eigenen Ansicht (`aLessonBetweenKeepsItsMarks`); der Text `sync.folder_there` passte nicht für ein Gerät ohne Daten; zwei Sabotagefälle; ein fehlender Test für die
+unbeantwortete erste Abfrage.
+
+**Bewusst so:** An den Tagen, die eine Karte beim Verschieben verlässt, gilt, was dort ohne sie galt. Wird eine spätere Vorbereitung verworfen und danach eine ältere auf einen Tag davor verschoben,
+bleibt die Aufgabe ab dem verworfenen Tag weg, wenn sie zwischendurch nie verschwunden war.
+
+**Fehler im Ablauf:** Commit `0556899a` entstand, obwohl die Regelprüfung zwei Punkte meldete (Zeile für `handMarks` fehlte; die Prüfung hielt eine innere Struktur für die Klasse der Datei). Beides in
+`a2cb5457` behoben; seitdem committet ein Skript nur bei grüner Prüfung (nur auf diesem Rechner, nicht im Repository).
+
+**Läufe** (App-Code `a442c78f`; danach nur Tests und Fallliste `e8809ec7`, Bericht, Prüfauftrag):
+- **Sabotage voll:** 281 Fälle, 277 an der benannten Stelle erkannt. **Drei blieben unbemerkt:** Einer (`N7 a lesson with a note …`), weil der Testeintrag im neuen Format keine Marken mehr hatte; zwei
+  (`N8`), weil `settleDay` dieselben Fälle jetzt ebenfalls abdeckt. Der erste Test ist geschärft, für die verbliebene Aufgabe der Zeile gibt es einen eigenen
+  (`theNewestDecisionOfADayOutlastsItsClosing`), der doppelte Fall ist entfallen (jetzt 280). Ein UI-Fall scheiterte an einem früheren, unbeteiligten Schritt. Nachlauf mit diesen dreien und zwei Nachbarfällen: 5 von 5 wie
+  benannt erkannt. Ausgabe: `.qupil-wissen/pruefberichte/2026-12-23-phase-3-sabotage-runde-3.txt`.
+- **`tools/dev/check-all.sh`** (lokal Qt 6.4) auf `a442c78f`: Regelprüfung streng ok, Gegentests 96 von 96, alle 15 CTest-Programme, 27 UI-Fälle je Handy und Tablet grün (je Größe ein Neustart nach dem bekannten
+  zufälligen Absturz von Qt 6.4 ohne Bildschirm). Auf `e8809ec7` liefen die beiden geänderten Testprogramme.
+- **CI (Qt 6.8.3)** auf `a442c78f`: Linux, Windows, Sanitizer, Project rules, Android und TestFlight-Textlänge im Push- und im PR-Lauf grün, **macOS und iOS** je einmal grün und einmal abgebrochen (kein freier
+  Mac). Vor dem Merge müssen sie auf dem letzten Commit grün sein.
+
 ## Offene Punkte
 
 - OP-01 | Stand: erledigt | Nachweis: `hintOpensTheLessonThatIsOpen` (beide Reihenfolgen der Kennungen, zwei offene Stunden), `lessonWindowSavesIntoTheLessonItShowed`, `olderApiClosesTheLessonItNames`, UI `practice-lesson-flow`; Commits `423d596f`, `b83875e9`, `3c59606b`
@@ -194,7 +244,7 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Aufgaben auf der Karte in derselben Form wie die Blöcke einer Notiz, dieselben Zeilen; „Was war dran?“ und das Stundenfenster erweitert statt neu; `finishPlan`, `updateNote`, `postponePlan` wiederverwendet | `qml/editors/PlanFinish.qml`, `qml/editors/NoteEditor.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N8; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`, `e45d2761`, `711806ff`; `tools/dev/sabotage-phase-3.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N9; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`, `e45d2761`, `711806ff`, `1ee6c60e`, `cdf15769`, `9c148d6a`; `tools/dev/sabotage-phase-3.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #30 nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests; neu: Schein vor dem Laden, `pick()` der Dateiauswahl, `planIntoNote` im Türsteher | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
@@ -208,5 +258,5 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78, OP-82, OP-83 Phase 6; OP-81 Phase 4 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test, Listeneintrag oder Regel; die Reihenfolge der Schülerseite sichert ein UI-Schritt | UI `practice-preparation`; `tools/dev/test_check_rules.py` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `aPlanWithoutACard`, `preparationOfAnotherOrAnEndedLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen und der Runde 1 mit Test vor der Reparatur und Sabotagefällen N5 bis N8; je Reparatur ein frischer Blick auf vorher, während, nachher und die Nachbarstellen (§7); Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), jetzt Runde 2; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen und der Runden 1 und 2 mit Test vor der Reparatur und Sabotagefällen N5 bis N9; je Reparatur ein frischer Blick auf vorher, während, nachher und die Nachbarstellen (§7, §8); Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), Runde 2 mit 4 (§8), jetzt Runde 3; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
