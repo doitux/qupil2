@@ -919,8 +919,14 @@ private slots:
     void aFolderWithoutItsKeyFile_data()
     {
         QTest::addColumn<bool>("startOver");
-        QTest::newRow("a password for a new folder") << false;
-        QTest::newRow("starting over") << true;
+        QTest::addColumn<bool>("empty");
+        QTest::addColumn<bool>("fails");
+        QTest::newRow("a password for a new folder") << false << false << false;
+        QTest::newRow("starting over") << true << false << false;
+        // An empty key file opens for no password either (fresh check of round 4)
+        QTest::newRow("the key file is empty") << false << true << false;
+        // Put aside, but the new one could not be set up: the user still learns where it is
+        QTest::newRow("the first try fails") << false << false << true;
     }
 
     void aFolderWithoutItsKeyFile()
@@ -934,15 +940,28 @@ private slots:
         signIn(cloud);
         QVERIFY(device.start());
         QVERIFY(fillFolder(cloud, device.temp.path()));
+        QFETCH(bool, empty);
+        QFETCH(bool, fails);
         cloud.files.remove(u"Qupil/key.json"_s);
+        const auto data = cloud.files;
+        QVERIFY(!data.isEmpty());
+        if (empty)
+            cloud.files.insert(u"Qupil/key.json"_s, QByteArray());
         const auto old = cloud.files;
-        QVERIFY(!old.isEmpty());
         if (!startOver) {
             device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
             QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
             QVERIFY(!device.sync->folderExists());
         }
         QSignalSpy messages(device.sync.get(), &SyncController::message);
+        if (fails) {
+            cloud.failNext("PUT /remote.php/dav/files/lehrkraft/Qupil/key.json");
+            device.sync->setPassword(u"Neu 7/8"_s, SyncController::Merge);
+            QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+            QVERIFY(device.sync->needsPassword());
+            QCOMPARE(messages.count(), 1);
+            QVERIFY(messages.first().first().toString().contains(u"sync.folder_kept"_s));
+        }
         device.sync->setPassword(u"Neu 7/8"_s, startOver ? SyncController::StartOver : SyncController::Merge);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
         QVERIFY(waitUntil([&] { return !device.sync->needsPassword() && !device.sync->busy() && !device.app->syncRunning(); }));
@@ -952,7 +971,7 @@ private slots:
                 kept.insert(u"Qupil/"_s + it.key().section(u'/', 1), it.value());
         QCOMPARE(kept, old);
         QVERIFY(cloud.files.contains(u"Qupil/key.json"_s));
-        for (auto it = old.cbegin(); it != old.cend(); ++it)
+        for (auto it = data.cbegin(); it != data.cend(); ++it)
             QVERIFY2(!cloud.files.contains(it.key()), qPrintable(it.key()));
         QCOMPARE(device.sync->error(), QString());
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
