@@ -1263,6 +1263,7 @@ private slots:
         // A correction has a time of its own and does not move the lesson
         QVERIFY(m_practice->setTaskTitle(t, u"Menuett in G"_s));
         QVERIFY(!m_practice->correct(lena, card, now.addSecs(60), {}).isEmpty());
+        QCOMPARE(m_data->practiceLesson(m, day).value(u"entry_id"_s).toString(), here);   // the one closed last
         QCOMPARE(dueOn(m, day, here), QStringList { t });
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
     }

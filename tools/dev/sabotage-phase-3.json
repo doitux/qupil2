@@ -4608,5 +4608,20 @@
    "test": "closedByAClockThatIsBehind",
    "expect": "(dueOn(m, day, here))"
   }
+ },
+ {
+  "name": "N11 a correction changes which lesson of the day was the last",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "u\"AND kind = 0 AND entry_id = lesson_entry.id) DESC",
+    "replace": "u\"AND entry_id = lesson_entry.id) DESC"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closedByAClockThatIsBehind",
+   "expect": "entry_id"
+  }
  }
 ]
