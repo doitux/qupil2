@@ -1156,6 +1156,7 @@ private slots:
             QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, day }, { u"state"_s, 0 } }), id);
         QVERIFY(m_data->savePracticePreparation(m, day, {}, QString(), first));
         QVERIFY(m_data->savePracticePreparation(m, day, { t }, QString(), second));
+        QCOMPARE(dueOn(m, day, first), QStringList { t });   // the newest decision counts for the whole day
         QCOMPARE(m_data->savePracticeLesson(lena, m, day, marks({ t }, { t }), {}, true, second), second);
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
     }
@@ -1210,15 +1211,17 @@ private slots:
         QVERIFY(!m_practice->closeLesson(fourth, at(later)).isEmpty());
         QCOMPARE(dueOn(m, later, fourth), QStringList { t });
         QCOMPARE(dueOn(m, later, third), QStringList { t });
-        // Marked in one, taken back in the other, both arrived by sync: the other moves on
+        // Marked in one, taken back in the other, both arrived by sync: the other moves on. A task
+        // that stood before that day, and one that did not
+        const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
         const QString last = u"2026-12-17"_s;
         const QString fifth = u"33333333-3333-4333-8333-333333333333"_s;
         const QString sixth = u"cccccccc-cccc-4ccc-8ccc-cccccccccccc"_s;
         for (const auto &[id, change] : { std::pair(fifth, u"set"_s), std::pair(sixth, u"taken"_s) })
             QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, last }, { u"state"_s, 0 },
-                                                          { u"dran"_s, u"{\"%1\":[\"%2\"]}"_s.arg(change, t) } }), id);
+                                                          { u"dran"_s, u"{\"%1\":[\"%2\",\"%3\"]}"_s.arg(change, t, etude) } }), id);
         QVERIFY(m_practice->moveLesson(sixth, u"2026-12-22"_s));
-        QCOMPARE(dueOn(m, last, fifth), QStringList { t });
+        QCOMPARE(dueOn(m, last, fifth), (QStringList { t, etude }));
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList());
         // … or it is closed: what counted after that day counts still, both ways
         for (const bool standsAfter : { false, true }) {
