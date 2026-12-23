@@ -1160,6 +1160,68 @@ private slots:
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
     }
 
+    void movingIntoAClosedLesson()
+    {
+        // The preparation of the 15th was discarded, the lesson of the 15th closed before it
+        // begins; the older card moves there ("next lesson" is today): what it shows is not lost,
+        // it stands from there on (review round 3)
+        Clock::pretend(QDate(2026, 12, 15), QTime(9, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString t = m_practice->addTask(m_practice->cardOf(m), lena, u"Menuett"_s);
+        const QString day = u"2026-12-15"_s;
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { t }, QString()));
+        QVERIFY(m_data->savePracticePreparation(m, day, { t }, QString()));
+        QVERIFY(m_data->discardPreparation(m, day, QString()));
+        QVERIFY(!m_data->savePracticeLesson(lena, m, day, marks({}, {}), {}, true).isEmpty());
+        QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), day);
+        QCOMPARE(dueOn(m, day), QStringList { t });
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
+    }
+
+    void twoOpenLessonsOfADay()
+    {
+        // From two devices. Closing or moving one of them changes nothing in what either shows
+        // (review round 3)
+        Clock::pretend(QDate(2026, 12, 15), QTime(16, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString day = u"2026-12-15"_s;
+        const QString first = u"11111111-1111-4111-8111-111111111111"_s;
+        const QString second = u"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"_s;
+        for (const QString &id : { first, second })
+            QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, day }, { u"state"_s, 0 } }), id);
+        // Taken back in the first; the second only follows it, and still does when it is closed
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { t }, QString()));
+        QVERIFY(m_data->savePracticePreparation(m, day, {}, QString(), first));
+        QCOMPARE(dueOn(m, day, second), QStringList());
+        QVERIFY(!m_practice->closeLesson(second, at(day)).isEmpty());
+        QCOMPARE(dueOn(m, day, second), QStringList());
+        QCOMPARE(dueOn(m, day, first), QStringList());
+        // Marked in the first; the second shows it too, closed as well
+        const QString later = u"2026-12-16"_s;
+        const QString third = u"22222222-2222-4222-8222-222222222222"_s;
+        const QString fourth = u"dddddddd-dddd-4ddd-8ddd-dddddddddddd"_s;
+        for (const QString &id : { third, fourth })
+            QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, later }, { u"state"_s, 0 } }), id);
+        QVERIFY(m_data->savePracticePreparation(m, later, { t }, QString(), third));
+        QVERIFY(!m_practice->closeLesson(fourth, at(later)).isEmpty());
+        QCOMPARE(dueOn(m, later, fourth), QStringList { t });
+        QCOMPARE(dueOn(m, later, third), QStringList { t });
+        // Marked in one, taken back in the other, both arrived by sync: the other moves on
+        const QString last = u"2026-12-17"_s;
+        const QString fifth = u"33333333-3333-4333-8333-333333333333"_s;
+        const QString sixth = u"cccccccc-cccc-4ccc-8ccc-cccccccccccc"_s;
+        for (const auto &[id, change] : { std::pair(fifth, u"set"_s), std::pair(sixth, u"taken"_s) })
+            QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, last }, { u"state"_s, 0 },
+                                                          { u"dran"_s, u"{\"%1\":[\"%2\"]}"_s.arg(change, t) } }), id);
+        QVERIFY(m_practice->moveLesson(sixth, u"2026-12-22"_s));
+        QCOMPARE(dueOn(m, last, fifth), QStringList { t });
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList());
+    }
+
     void discardingBesideAClosedLesson()
     {
         // The day's lesson is closed and marked a task; another one prepared on that day (from

@@ -820,6 +820,33 @@ private slots:
         QCOMPARE(messages.first().first().toString(), u"sync.folder_there"_s);
     }
 
+    void aWaitingDeviceSeesTheFolderToo()
+    {
+        // A device that waits for the first data and saw no folder: "choose a password". One is
+        // there after all, with another password: the page has to ask for that one, or every new
+        // password is "wrong" for ever (review round 3)
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QSettings().setValue(u"sync/folderExists"_s, false);
+        cloud.failNext("PROPFIND /remote.php/dav/files/lehrkraft/Qupil ");   // the look at the start
+        QVERIFY(device.start());
+        QVERIFY(device.app->database()->setMeta(u"awaiting_sync"_s, u"1"_s));
+        QVERIFY(waitUntil([&] { return !device.sync->busy(); }));
+        QVERIFY(!device.sync->folderExists());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        const auto files = cloud.files;
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        device.sync->setPassword(u"ein ganz neues"_s, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(device.sync->folderExists());
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.folder_there"_s);
+        QCOMPARE(cloud.files, files);
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning() && studentsIn(device.live(), u"Woanders"_s) == 1; }));
+    }
+
     void togetherNeedsTheFolderItWasAskedAbout()
     {
         // "Together with the data of the Nextcloud", and the folder is gone meanwhile: no new one
