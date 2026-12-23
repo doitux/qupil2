@@ -636,7 +636,32 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
                 marks << id;
         fields.insert(u"dran"_s, toJson(marks));
     }
-    return !date.isEmpty() && updateLive(u"lesson_entry"_s, entryId, fields);
+    if (date.isEmpty())
+        return false;
+    m_data->m_store->beginBatch();
+    const bool ok = (date == entry.value(u"date"_s).toString() || alignCancelled(entry))
+                    && updateLive(u"lesson_entry"_s, entryId, fields);
+    return m_data->m_store->endBatch(ok) && ok;
+}
+
+bool Practice::alignCancelled(const QVariantMap &entry)
+{
+    // entry leaves its day (cancelled or moved). Others cancelled on that day have lists from
+    // before: from now on they say what stands with it, else a mark taken back in it would
+    // stand again there, or the order of the cancelled ones would decide (round 1 of PR #30)
+    const QString id = entry.value(u"id"_s).toString();
+    const QString date = entry.value(u"date"_s).toString();
+    const QVariantList lessons = lessonRows(entry.value(u"card_id"_s).toString());
+    const QString marks = toJson(standingMarks(lessons, date, id));
+    bool ok = true;
+    for (const QVariant &v : lessons) {
+        const QVariantMap l = v.toMap();
+        const QString text = l.value(u"dran"_s).toString();
+        if (l.value(u"id"_s).toString() != id && l.value(u"date"_s).toString() == date && l.value(u"state"_s).toInt() == 2
+            && !text.isEmpty() && text != marks)
+            ok = ok && updateLive(u"lesson_entry"_s, l.value(u"id"_s).toString(), { { u"dran"_s, marks } });
+    }
+    return ok;
 }
 
 bool Practice::cancelLesson(const QString &entryId)
@@ -645,21 +670,9 @@ bool Practice::cancelLesson(const QString &entryId)
     if (!available()
         || !m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty())
         return false;
-    // Another one cancelled on that day has a list too, from before: from now on it says the
-    // same, else the order of the two would decide which marks stand (round 1 of PR #30)
-    const QVariantMap entry = m_data->m_store->get(u"lesson_entry"_s, entryId);
-    const QString date = entry.value(u"date"_s).toString();
-    const QVariantList lessons = lessonRows(entry.value(u"card_id"_s).toString());
-    const QString marks = toJson(standingMarks(lessons, date, entryId));
     m_data->m_store->beginBatch();
-    bool ok = updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
-    for (const QVariant &v : lessons) {
-        const QVariantMap l = v.toMap();
-        const QString text = l.value(u"dran"_s).toString();
-        if (l.value(u"id"_s).toString() != entryId && l.value(u"date"_s).toString() == date
-            && l.value(u"state"_s).toInt() == 2 && !text.isEmpty() && text != marks)
-            ok = ok && updateLive(u"lesson_entry"_s, l.value(u"id"_s).toString(), { { u"dran"_s, marks } });
-    }
+    const bool ok = alignCancelled(m_data->m_store->get(u"lesson_entry"_s, entryId))
+                    && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
     return m_data->m_store->endBatch(ok) && ok;
 }
 

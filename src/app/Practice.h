@@ -223,6 +223,8 @@ private:
     QVariantList lessonRows(const QString &cardId) const;
     //! The list that counts for a lesson as it is stored, finished tasks included
     static QStringList standingMarks(const QVariantList &lessons, const QString &date, const QString &entryId);
+    //! \a entry leaves its day: the lessons cancelled there get the marks that stand with it
+    bool alignCancelled(const QVariantMap &entry);
     bool cardHasContent(const QString &cardId) const;
     bool mergeCards(const QString &into, const QString &from);
     QVariantList closingRows(const QString &studentId, const QString &cardId) const;

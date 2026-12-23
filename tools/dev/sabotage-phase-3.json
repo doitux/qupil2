@@ -3969,8 +3969,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "== 2 && !text.isEmpty() && text != marks)",
-    "replace": "== 2 && text.isNull())"
+    "find": "            && !text.isEmpty() && text != marks)",
+    "replace": "            && text.isNull())"
    }
   ],
   "unit": {
@@ -4037,6 +4037,36 @@
    "binary": "tst_testmode",
    "test": "preparationsFromBeforeTheUpdateAreRecognized",
    "expect": "(preparation(held))"
+  }
+ },
+ {
+  "name": "N8 a moved preparation leaves an old mark",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "(date == entry.value(u\"date\"_s).toString() || alignCancelled(entry))",
+    "replace": "(!entry.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aMovedPreparationLeavesNoOldMarkBehind",
+   "expect": "'!dueOn(m, day).contains(etude)' returned"
+  }
+ },
+ {
+  "name": "N8 a lesson with a finished task becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "lesson_entry.date IN (t.finished, p.done_on))",
+    "replace": "lesson_entry.date IN (p.done_on))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(finished))"
   }
  }
 ]

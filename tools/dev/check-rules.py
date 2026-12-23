@@ -750,6 +750,9 @@ REPLACE_JOINS = {
     "src/app/SyncController.cpp": ("SyncController", "setPassword"),
     "src/app/WifiController.cpp": ("WifiController", "resolveJoin"),
 }
+REPLACE_GUARDS = {
+    "setPassword": "if (!connected() || password.isEmpty() || m_busy || m_app->testMode()) return;",
+}
 # The functions that load the data to replace with
 REPLACE_STARTS = {
     "src/app/SyncController.cpp": ("SyncController", "setPassword"),
@@ -800,7 +803,13 @@ def check_replace_decisions():
         other = "Wifi" if REPLACE_BY[cls] == "Nextcloud" else "Nextcloud"
         found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
         for body in [b for n, b in found if n == name] or [""]:
-            if not re.search(r"\bcancelReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % other, body):
+            # Before the loading begins, not under a condition, no return before it but the guard
+            # at the top (nothing is decided there)
+            call = re.search(r"([{};])\s*m_app\s*->\s*cancelReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % other, body)
+            before = body[:call.start(1)] if call else ""
+            guard = REPLACE_GUARDS.get(name, "")
+            if (not call or re.search(r"\breturn\b|\binWorker\s*<", " ".join((before + ";").split()).replace(guard, ""))
+                    or before.lstrip().removeprefix("{").count("{") > before.count("}")):
                 fail("Ersetzen", rel, f"{cls}::{name} leaves the other way's replace running")
     # The ticket is taken in the GUI thread before the loading starts, and the loading holds the
     # data (inWorker, not inWorkerForData): else a change in between would be swapped away (OP-70, 79)

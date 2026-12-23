@@ -164,7 +164,7 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   `discardPreparation` take the text and the prepared lesson together; a lesson written down or
   closed is never moved or cancelled by them. A preparation that moves takes the marks standing
   on the new day, also those left by one discarded there (a paused task). Several
-  cancelled ones on one day have the same list (`Practice::cancelLesson`). Sample data of the
+  cancelled ones on one day get the marks of the lesson that leaves it (`Practice::alignCancelled`). Sample data of the
   version before did not note `prepared`: `AppController::markPreparations` does it once, when
   they open for the first time (`preparations_marked` in `meta`).
 - **Another lesson on the same day (OP-59).** The id `new` asks for one of its own
