@@ -249,7 +249,9 @@ bool Practice::mergeCards(const QString &into, const QString &from)
                                { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internal } }) }, { u"new_round"_s, 0 },
                                { u"closed_at"_s, now }, { u"resolves"_s, toJson(settles) } };
     }
-    bool ok = true;
+    // Marks of the version before are whole lists, each about its own card: read apart, before the
+    // two histories are one (review round 3)
+    bool ok = storeMarks(lessonMarks(into)) && storeMarks(lessonMarks(from));
     // The tasks and the open lessons move over (no copies); held lessons and closings stay
     for (const QVariant &v : m_data->rows(u"SELECT id FROM practice_task WHERE deleted = 0 AND card_id = ?"_s, { from }))
         ok = ok && store->update(u"practice_task"_s, v.toMap().value(u"id"_s).toString(), { { u"card_id"_s, into } });

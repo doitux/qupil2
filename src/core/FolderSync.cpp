@@ -257,14 +257,19 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
     return out;
 }
 
-QByteArray FolderSync::unlock(const QString &password, Status *status, bool create)
+QByteArray FolderSync::unlock(const QString &password, Status *status, Want want)
 {
     *status = Status::Failed;
-    if (create && !m_remote->makeFolder(m_root)) {
+    if (want != Want::Existing && !m_remote->makeFolder(m_root)) {
         fail(m_remote->lastError());
         return {};
     }
     const auto existing = m_remote->read(path(u"key.json"_s));
+    if (existing && want == Want::New) {
+        fail(u"key.json is there"_s);
+        *status = Status::AlreadyThere;
+        return {};
+    }
     if (existing) {
         const QJsonObject info = QJsonDocument::fromJson(*existing).object();
         const QByteArray salt = QByteArray::fromBase64(info.value(u"salt"_s).toString().toLatin1());
@@ -285,7 +290,7 @@ QByteArray FolderSync::unlock(const QString &password, Status *status, bool crea
         fail(m_remote->lastError());
         return {};
     }
-    if (!create) {
+    if (want == Want::Existing) {
         fail(u"key.json missing"_s);
         *status = Status::NoPassword;
         return {};
@@ -301,9 +306,16 @@ QByteArray FolderSync::unlock(const QString &password, Status *status, bool crea
         { u"check"_s, QString::fromLatin1(Crypto::seal(key, kCheckText, kCheckAd).toBase64()) },
         { u"created"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate) },
     };
-    if (!m_remote->write(path(u"key.json"_s), QJsonDocument(info).toJson())) {
+    // Never over a key file that appeared meanwhile: what is encrypted with it could not be read
+    // any more
+    if (!m_remote->create(path(u"key.json"_s), QJsonDocument(info).toJson())) {
         Crypto::wipe(key);
+        const bool there = m_remote->lastErrorWasThere();
+        if (there && want == Want::Either)
+            return unlock(password, status, Want::Existing);
         fail(m_remote->lastError());
+        if (there)
+            *status = Status::AlreadyThere;
         return {};
     }
     *status = Status::Ok;
@@ -323,7 +335,7 @@ QByteArray FolderSync::startOver(const QString &password, Status *status)
             return {};
         }
     }
-    return unlock(password, status);
+    return unlock(password, status, Want::New);
 }
 
 FolderSync::Status FolderSync::checkKey(const QByteArray &key)

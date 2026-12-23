@@ -292,8 +292,10 @@ with (review rounds 12 and 13):
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a
   valid but incomplete folder that is loaded as it is (OP-73, phase 6). A check that fails, or a
   folder or key file that is gone meanwhile, ends the replace too: it never sets up a new folder
-  (`FolderSync::unlock(…, create = false)`, OP-72). The other way round, a password for a new
-  folder joins none that is there after all: the question comes (`aFolderThatIsThereAgainIsAskedAbout`);
+  (OP-72). `FolderSync::unlock` is told what the page asked about (`Want`): the folder that is
+  there, a new one, or either (only a device without data of its own). A new one joins none that is there after
+  all, its key file is created with `If-None-Match: *` and never written over another one: the
+  question comes (`aFolderThatIsThereAgainIsAskedAbout`, `aFolderThatAppearsWhileSettingUp`);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;

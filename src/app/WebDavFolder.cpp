@@ -43,7 +43,8 @@ QUrl WebDavFolder::url(const QString &path) const
 }
 
 WebDavFolder::Reply WebDavFolder::send(const QByteArray &verb, const QString &path, const QByteArray &body,
-                                       const QByteArray &contentType, int depth, const QByteArray &destination)
+                                       const QByteArray &contentType, int depth, const QByteArray &destination,
+                                       bool onlyNew)
 {
     QNetworkRequest request(url(path));
     request.setRawHeader("Authorization", m_auth);
@@ -57,6 +58,8 @@ WebDavFolder::Reply WebDavFolder::send(const QByteArray &verb, const QString &pa
         request.setRawHeader("Destination", destination);
         request.setRawHeader("Overwrite", "F");
     }
+    if (onlyNew)
+        request.setRawHeader("If-None-Match", "*");   // the server refuses to write over a file (412)
     request.setTransferTimeout(kTimeoutMs);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
@@ -155,6 +158,17 @@ bool WebDavFolder::write(const QString &path, const QByteArray &data)
 {
     m_notFound = false;
     const Reply r = send("PUT", path, data.isEmpty() ? QByteArray(" ") : data, "application/octet-stream");
+    if (r.status == 200 || r.status == 201 || r.status == 204)
+        return true;
+    m_error = !r.error.isEmpty() ? r.error : u"PUT %1: HTTP %2"_s.arg(path).arg(r.status);
+    return false;
+}
+
+bool WebDavFolder::create(const QString &path, const QByteArray &data)
+{
+    m_notFound = false;
+    const Reply r = send("PUT", path, data, "application/octet-stream", -1, {}, true);
+    m_there = r.status == 412;
     if (r.status == 200 || r.status == 201 || r.status == 204)
         return true;
     m_error = !r.error.isEmpty() ? r.error : u"PUT %1: HTTP %2"_s.arg(path).arg(r.status);

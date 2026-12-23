@@ -24,10 +24,12 @@ public:
     std::optional<QStringList> list(const QString &path) override;
     std::optional<QByteArray> read(const QString &path) override;
     bool write(const QString &path, const QByteArray &data) override;
+    bool create(const QString &path, const QByteArray &data) override;
     bool move(const QString &from, const QString &to) override;
     bool remove(const QString &path) override;
     QString lastError() const override { return m_error; }
     bool lastErrorWasNotFound() const override { return m_notFound; }
+    bool lastErrorWasThere() const override { return m_there; }
     //! HTTP status of the last request (401: the app password was revoked)
     int lastStatus() const { return m_lastStatus; }
 
@@ -42,7 +44,8 @@ private:
         QString error;
     };
     Reply send(const QByteArray &verb, const QString &path, const QByteArray &body = {},
-               const QByteArray &contentType = {}, int depth = -1, const QByteArray &destination = {});
+               const QByteArray &contentType = {}, int depth = -1, const QByteArray &destination = {},
+               bool onlyNew = false);
     QUrl url(const QString &path) const;
 
     QNetworkAccessManager m_network;
@@ -50,5 +53,6 @@ private:
     QByteArray m_auth;
     QString m_error;
     bool m_notFound = false;
+    bool m_there = false;
     int m_lastStatus = 0;
 };

@@ -4149,7 +4149,7 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "sync.unlock(password, &r.status, !replace);",
+    "find": "sync.unlock(password, &r.status, want);",
     "replace": "sync.unlock(password, &r.status);"
    }
   ],
@@ -4164,7 +4164,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    if (create && !m_remote->makeFolder(m_root)) {",
+    "find": "    if (want != Want::Existing && !m_remote->makeFolder(m_root)) {",
     "replace": "    if (!m_remote->makeFolder(m_root)) {"
    }
   ],
@@ -4209,8 +4209,13 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "        r.there = forNew && setUp.value_or(false);",
-    "replace": "        r.there = false;"
+    "find": "        if (forNew && setUp.value_or(false)) {",
+    "replace": "        if (false) {"
+   },
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "forNew ? FolderSync::Want::New\n",
+    "replace": "forNew ? FolderSync::Want::Either\n"
    }
   ],
   "unit": {
@@ -4232,6 +4237,111 @@
    "binary": "tst_controllers",
    "test": "aFolderThatIsThereAgainIsAskedAbout",
    "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N10 a new folder opens one that appeared",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (existing && want == Want::New) {",
+    "replace": "    if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatAppearsWhileSettingUp",
+   "expect": "(there)"
+  }
+ },
+ {
+  "name": "N10 the key file of another device is overwritten",
+  "edits": [
+   {
+    "file": "src/app/WebDavFolder.cpp",
+    "find": "\"application/octet-stream\", -1, {}, true);",
+    "replace": "\"application/octet-stream\", -1, {}, false);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatAppearsWhileSettingUp",
+   "expect": "(there)"
+  }
+ },
+ {
+  "name": "N10 starting over opens the folder of another device",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    return unlock(password, status, Want::New);\n",
+    "replace": "    return unlock(password, status, Want::Either);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatAppearsWhileSettingUp",
+   "expect": "(there)"
+  }
+ },
+ {
+  "name": "N10 together sets up a folder that is gone",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "                                         : FolderSync::Want::Existing;",
+    "replace": "                                         : replace ? FolderSync::Want::Existing : FolderSync::Want::Either;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "togetherNeedsTheFolderItWasAskedAbout",
+   "expect": "'cloud.files.isEmpty() && cloud.folders.isEmpty()' returned"
+  }
+ },
+ {
+  "name": "N10 a device without data does not open what appeared",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        if (there && want == Want::Either)",
+    "replace": "        if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "folderSetUpByTwoAtOnce",
+   "expect": "(second)"
+  }
+ },
+ {
+  "name": "N10 linked cards take each other's marks back",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "bool ok = storeMarks(lessonMarks(into)) && storeMarks(lessonMarks(from));",
+    "replace": "bool ok = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice",
+   "test": "linkedCardsKeepTheirMarks",
+   "expect": "(due(u\"2026-11-12\"_s))"
+  }
+ },
+ {
+  "name": "N10 moving is always refused",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    return m_store->endBatch(ok) && ok ? target : QString();",
+    "replace": "    return m_store->endBatch(ok) && ok && target.isNull() ? target : QString();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "marksInAnyOrder",
+   "expect": "marksInAnyOrder("
   }
  }
 ]
