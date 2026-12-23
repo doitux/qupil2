@@ -308,10 +308,16 @@ QByteArray FolderSync::unlock(const QString &password, Status *status, Want want
     };
     // Never over a key file that appeared meanwhile: what is encrypted with it could not be read
     // any more
-    if (!m_remote->create(path(u"key.json"_s), QJsonDocument(info).toJson())) {
-        Crypto::wipe(key);
+    const QByteArray keyFile = QJsonDocument(info).toJson();
+    if (!m_remote->create(path(u"key.json"_s), keyFile)) {
         const bool there = m_remote->lastErrorWasThere();
         fail(m_remote->lastError());
+        // Written, only the answer got lost (or it was sent twice): then the file is this one
+        if (m_remote->read(path(u"key.json"_s)) == keyFile) {
+            *status = Status::Ok;
+            return key;
+        }
+        Crypto::wipe(key);
         if (there)
             *status = Status::AlreadyThere;
         return {};

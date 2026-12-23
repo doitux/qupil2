@@ -4326,7 +4326,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "marksInAnyOrder",
-   "expect": "marksInAnyOrder("
+   "expect": "'!to.isEmpty()' returned"
   }
  },
  {
@@ -4402,6 +4402,51 @@
    "binary": "tst_controllers",
    "test": "aWaitingDeviceSeesTheFolderToo",
    "expect": "'device.sync->folderExists()' returned"
+  }
+ },
+ {
+  "name": "N10 closing turns round what counts after the day",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (l.date != here.date || l.state != 0)\n            continue;\n        const qsizetype changes",
+    "replace": "        if (!l.date.isEmpty())\n            continue;\n        const qsizetype changes"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, next))"
+  }
+ },
+ {
+  "name": "N10 a lost answer leaves the own key file behind",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        if (m_remote->read(path(u\"key.json\"_s)) == keyFile) {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theAnswerToTheKeyFileGetsLost",
+   "expect": "'!device.sync->needsPassword()' returned"
+  }
+ },
+ {
+  "name": "N10 a folder that is gone is still the same data",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            m_folderOrigins.clear();\n            saveSettings();\n            setError(qtTrId(\"sync.replace_gone\"));",
+    "replace": "            saveSettings();\n            setError(qtTrId(\"sync.replace_gone\"));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anotherFolderIsNotTheSameData",
+   "expect": "'!device.sync->sharesData()' returned"
   }
  }
 ]

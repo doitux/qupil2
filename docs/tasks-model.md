@@ -154,8 +154,8 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
 - **"dran" stands until it is taken back (D-09, OP-60).** `lesson_entry.dran` holds only what
   changed in a lesson: `set` (marked), `taken` (taken back by hand), `dropped` (gone because the
   preparation was discarded). What stands is the sum of all lessons up to it, cancelled ones
-  included (`Practice::lessonMarks`, `standing`; written only by `setDue`, `moveLesson` and
-  `handMarks`). The newest decision counts for its lesson and all later ones (`changeMark`),
+  included (`Practice::lessonMarks`, `standing`; written by `storeMarks`
+  only: `setDue`, `moveLesson`, `handMarks`, `cancelLesson`, `closeLesson`, `mergeCards`). The newest decision counts for its lesson and all later ones (`changeMark`),
   also when the lesson is cancelled or moves away from others of its day (`settleDay`)
   or is closed before an open one it followed (`keepShown`).
   Until round 2 of PR #30 each lesson held the whole list (`[…]`): read as the changes to the

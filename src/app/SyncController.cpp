@@ -360,8 +360,11 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
         m_userId = id.isEmpty() ? loginName : id;
         m_appPassword = appPassword;
         m_key.clear();
+        m_folderExists = false;    // of the account before; checkFolder() looks
+        m_folderOrigins.clear();
         saveSettings();
         emit accountChanged();
+        emit folderExistsChanged();
         checkFolder();
     });
 }
@@ -568,6 +571,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         }
         if (r.status == FolderSync::Status::AlreadyThere) {
             m_folderExists = true;
+            m_folderOrigins.clear();   // what was known is about another folder
             saveSettings();
             emit folderExistsChanged();
             emit message(qtTrId("sync.folder_there"));
@@ -578,6 +582,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             // Removed or renamed since it was seen: nothing replaced, joined or uploaded. The page
             // now offers to set one up, which is a decision of its own
             m_folderExists = false;
+            m_folderOrigins.clear();
             saveSettings();
             setError(qtTrId("sync.replace_gone"));
             emit folderExistsChanged();

@@ -878,6 +878,15 @@ void Practice::keepShown(QList<LessonMarks> &lessons, int at)
     for (const QString &id : std::as_const(before))
         if (!shown.contains(id))
             here.taken << id, here.changed = true;
+    // … and the open ones that come after it now say no more the opposite: it was the last word
+    for (int i = 0; i < at; ++i) {
+        LessonMarks &l = lessons[i];
+        if (l.date != here.date || l.state != 0)
+            continue;
+        const qsizetype changes = l.set.removeIf([&](const QString &id) { return here.taken.contains(id); })
+            + l.taken.removeIf([&](const QString &id) { return here.set.contains(id); });
+        l.changed = l.changed || changes > 0;
+    }
 }
 
 void Practice::changeMark(QList<LessonMarks> &lessons, int at, const QString &id, LessonMarks::Change to)
