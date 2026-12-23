@@ -1023,6 +1023,15 @@ private slots:
         // As the version before left them
         QVERIFY(app->store()->update(u"lesson_entry"_s, old, { { u"preparation"_s, QString() } }));
         QVERIFY(app->store()->update(u"lesson_entry"_s, noted, { { u"preparation"_s, QString() }, { u"note_id"_s, note } }));
+        // Today or before, without a note, a tick or a closing: it may have been held and saved
+        // (a task added or paused). Not told apart, so left a lesson (review round 2, all three)
+        QHash<QString, QString> begun;
+        for (const int back : { 0, 1, 21 }) {
+            const QString on = Clock::today().addDays(-back).toString(Qt::ISODate);
+            begun.insert(on, app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
+                                                                       { u"date"_s, on }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
+                                                                       { u"dran"_s, u"[\"%1\"]"_s.arg(task) } }));
+        }
         // Prepared, then ticked in the lesson window without a note: a lesson that was held
         const QString heldOn = Clock::today().addDays(-7).toString(Qt::ISODate);
         const QString held = app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
@@ -1044,6 +1053,12 @@ private slots:
         QCOMPARE(preparation(held), QString());
         QCOMPARE(preparation(finished), QString());
         QCOMPARE(data->practicePreparations(m).size(), 1);
+        for (const QString &on : begun.keys()) {
+            QVERIFY(data->discardPreparation(m, on, QString()));
+            const QVariantMap row = app->store()->get(u"lesson_entry"_s, begun.value(on));
+            const QStringList kept { row.value(u"preparation"_s).toString(), row.value(u"state"_s).toString(), row.value(u"date"_s).toString() };
+            QCOMPARE(kept, (QStringList { QString(), u"0"_s, on }));
+        }
         // Only once: saved in the lesson window without a note, it stays a lesson written down
         QVERIFY(!data->savePracticeLesson(student, m, later, { { u"tasks"_s, QVariantList() }, { u"due"_s, QStringList { task } },
                                                                { u"baseDue"_s, QStringList { task } } }, {}, false).isEmpty());

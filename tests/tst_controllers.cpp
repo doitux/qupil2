@@ -646,6 +646,11 @@ private slots:
         QTest::newRow("first question fails") << u"first"_s << u"sync.replace_unreadable"_s;   // OP-72
         QTest::newRow("loading fails") << u"loading"_s << u"sync.replace_unreadable"_s;
         QTest::newRow("only changes of a newer Qupil") << u"newer"_s << u"sync.error.newer_version"_s;   // OP-75
+        // Removed or renamed since it was seen: "replace" must not set up a new one and fill it
+        // with the data here (review round 2)
+        QTest::newRow("the folder is gone") << u"gone"_s << u"sync.replace_gone"_s;
+        QTest::newRow("its key file is gone") << u"key"_s << u"sync.replace_gone"_s;
+        QTest::newRow("its key file goes meanwhile") << u"key meanwhile"_s << u"sync.replace_gone"_s;
     }
 
     void replacingNeedsAFolderThatAnswers()
@@ -681,15 +686,34 @@ private slots:
             cloud.folders.insert(u"Qupil/changes/zukunft"_s);
             cloud.files.insert(u"Qupil/changes/"_s + batch, Crypto::seal(key, SyncFormat::encode({ c }), batch.toUtf8()));
         }
-        const QMap<QString, QByteArray> before = cloud.files;
+        if (what == u"gone"_s) {
+            cloud.files.clear();
+            for (const QString &f : QStringList(cloud.folders.begin(), cloud.folders.end()))
+                if (f.startsWith(u"Qupil"_s))
+                    cloud.folders.remove(f);
+        } else if (what == u"key"_s) {
+            cloud.files.remove(u"Qupil/key.json"_s);
+        }
+        QMap<QString, QByteArray> before = cloud.files;
+        const auto folders = cloud.folders;
         QSignalSpy messages(device.sync.get(), &SyncController::message);
+        if (what == u"key meanwhile"_s) {
+            before.remove(u"Qupil/key.json"_s);
+            cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/key.json");
+            device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+            QVERIFY(waitUntil([&] { return cloud.holding(); }));
+            cloud.files.remove(u"Qupil/key.json"_s);
+            cloud.release();
+        }
         if (what == u"first"_s)
             cloud.failNext("PROPFIND /remote.php/dav/files/lehrkraft/Qupil ");
         else if (what == u"loading"_s)
             cloud.failNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
-        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        if (what != u"key meanwhile"_s)
+            device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(cloud.folders, folders);
         QVERIFY(device.asks());
         QVERIFY(device.sync->needsPassword());
         QCOMPARE(cloud.files, before);

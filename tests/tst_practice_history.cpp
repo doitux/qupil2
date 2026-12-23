@@ -7,6 +7,7 @@
 // (decision 17.12.2026). Written before the code (guidelines, rule 2). Invented data only.
 
 #include <QJsonDocument>
+#include <QRandomGenerator>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -838,6 +839,28 @@ private slots:
         QVERIFY(!take(u"Bogenhaltung"_s, text));
         QCOMPARE(stored(u"plan"_s, plan), text);
         const QString note2 = m_data->addNote(m, day, u"Bogenhaltung"_s, false);
+        // The plan deleted, the plan or the note made private in part meanwhile: the same, and the
+        // other row stays as it was
+        const auto refused = [&](const QString &p) {
+            return !m_data->planIntoNote(p, note2, joined, u"Vorspieltermin nennen"_s, text, u"Bogenhaltung"_s, false)
+                   && stored(u"note"_s, note2) == u"Bogenhaltung"_s;
+        };
+        QVERIFY(m_store->update(u"plan"_s, plan, { { u"deleted"_s, 1 } }));
+        const bool goneRefused = refused(plan);
+        QVERIFY(m_store->update(u"plan"_s, plan, { { u"deleted"_s, 0 } }));
+        NoteFormat::setPrivateRanges(true);
+        const QString hidden = u"%%Mutter fragen%%\nVorspieltermin nennen"_s;
+        QVERIFY(m_store->update(u"plan"_s, plan, { { u"content"_s, hidden } }));
+        const bool planRefused = refused(plan) && stored(u"plan"_s, plan) == hidden;
+        QVERIFY(m_store->update(u"plan"_s, plan, { { u"content"_s, text } }));
+        QVERIFY(m_store->update(u"note"_s, note2, { { u"content"_s, u"%%Bogenhaltung%%"_s } }));
+        const bool noteRefused = !m_data->planIntoNote(plan, note2, joined, u"Vorspieltermin nennen"_s, text, u"Bogenhaltung"_s, false)
+                                 && stored(u"note"_s, note2) == u"%%Bogenhaltung%%"_s && stored(u"plan"_s, plan) == text;
+        QVERIFY(m_store->update(u"note"_s, note2, { { u"content"_s, u"Bogenhaltung"_s } }));
+        NoteFormat::setPrivateRanges(false);
+        QVERIFY(goneRefused);
+        QVERIFY(planRefused);
+        QVERIFY(noteRefused);
         QVERIFY(m_data->planIntoNote(plan, note2, joined, u"Vorspieltermin nennen"_s, text, u"Bogenhaltung"_s, false));
         QCOMPARE(stored(u"note"_s, note2), joined);
         QCOMPARE(m_data->notes(m).size(), 1);
@@ -982,6 +1005,196 @@ private slots:
         QVERIFY(m_data->setPracticeTaskState(m, etude, u"run"_s, {}));
         QCOMPARE(dueOn(m, u"2026-12-15"_s), (QStringList { menuett, etude }));
         QCOMPARE(dueOn(m, u"2026-12-22"_s), (QStringList { menuett, etude }));
+    }
+
+    void movingPastALessonWhereItWasTakenBack()
+    {
+        // A mark taken back in the preparation of the 15th (discarded afterwards) stays away when
+        // the older one moves past it to the 22nd; one only discarded with that preparation goes
+        // along: the card moved still shows it (review round 2 of PR #30)
+        Clock::pretend(QDate(2026, 12, 8), QTime(9, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString menuett = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { menuett, etude }, QString()));
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-15"_s, { etude }, QString()));   // menuett taken back
+        QVERIFY(m_data->discardPreparation(m, u"2026-12-15"_s, QString()));                    // with the étude
+        Clock::pretend(QDate(2026, 12, 15), QTime(20, 0));
+        QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), u"2026-12-22"_s);
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { etude });
+        QCOMPARE(dueOn(m, u"2026-12-29"_s), QStringList { etude });
+        // The same into a lesson that is prepared already
+        QString mia;
+        const QString n = screenLesson(u"Mia"_s, &mia);
+        const QString cardOfMia = m_practice->cardOf(n);
+        const QString waltz = m_practice->addTask(cardOfMia, mia, u"Walzer"_s);
+        const QString song = m_practice->addTask(cardOfMia, mia, u"Lied"_s);
+        QVERIFY(m_data->savePracticePreparation(n, u"2026-12-08"_s, { waltz, song }, QString()));
+        QVERIFY(m_data->savePracticePreparation(n, u"2026-12-15"_s, { waltz }, QString()));
+        QVERIFY(m_data->savePracticePreparation(n, u"2026-12-22"_s, { waltz }, QString()));
+        QVERIFY(m_data->discardPreparation(n, u"2026-12-15"_s, QString()));
+        QCOMPARE(m_data->postponePreparation(n, u"2026-12-08"_s, QString()), u"2026-12-22"_s);
+        QCOMPARE(dueOn(n, u"2026-12-22"_s), QStringList { waltz });
+    }
+
+    void aMovedMarkStandsInTheLessonsAfter()
+    {
+        // Three prepared lessons with the minuet; the 15th discarded, the 8th moved there: it
+        // stands on the 15th, in the prepared lesson of the 22nd and after (review round 2). Taken
+        // back on the 22nd before, it stays away from there on
+        for (const bool takenBack : { false, true }) {
+            Clock::pretend(QDate(2026, 12, 8), QTime(16, 0));
+            QString lena;
+            const QString m = screenLesson(takenBack ? u"Mia"_s : u"Lena"_s, &lena);
+            const QString card = m_practice->cardOf(m);
+            const QString menuett = m_practice->addTask(card, lena, u"Menuett"_s);
+            const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
+            const QStringList third = takenBack ? QStringList { etude } : QStringList { menuett };
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { menuett }, QString()));
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-15"_s, { menuett }, QString()));
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-22"_s, third, QString()));
+            QVERIFY(m_data->discardPreparation(m, u"2026-12-15"_s, QString()));
+            QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), u"2026-12-15"_s);
+            QCOMPARE(dueOn(m, u"2026-12-15"_s), QStringList { menuett });
+            QCOMPARE(dueOn(m, u"2026-12-22"_s), third);
+            QCOMPARE(dueOn(m, u"2026-12-29"_s), third);
+        }
+    }
+
+    void marksInAnyOrder_data()
+    {
+        QTest::addColumn<int>("seed");
+        const int many = qEnvironmentVariableIntValue("QUPIL_SEEDS");   // more of them by hand
+        for (int seed = 1; seed <= qMax(60, many); ++seed)
+            QTest::addRow("%d", seed) << seed;
+    }
+
+    void marksInAnyOrder()
+    {
+        // Any order of preparing, pausing, holding, discarding and moving (review rounds 1 and 2
+        // each found one that failed). The test keeps its own record: which marks stand on which
+        // lesson day, and on which day one was taken back by hand
+        QFETCH(int, seed);
+        QRandomGenerator dice(seed);
+        const QDate start(2026, 12, 1);
+        Clock::pretend(start, QTime(9, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        QStringList tasks;
+        for (const QString &title : { u"A"_s, u"B"_s, u"C"_s })
+            tasks << m_practice->addTask(card, lena, title);
+        constexpr int kDays = 12;
+        const auto day = [&](int i) { return start.addDays(7 * i).toString(Qt::ISODate); };
+        const auto index = [&](const QString &d) { return int(start.daysTo(QDate::fromString(d, Qt::ISODate)) / 7); };
+        const auto set = [](const QStringList &l) { return QSet<QString>(l.begin(), l.end()); };
+        const auto standing = [&] {
+            QList<QSet<QString>> out;
+            for (int i = 0; i < kDays; ++i)
+                out << set(dueOn(m, day(i)));
+            return out;
+        };
+        QSet<QString> paused;
+        QHash<QString, QSet<int>> takenOn;   // by hand; void where the mark is set again before it
+        QStringList story;
+        int now = 0;
+        for (int step = 0; step < 24; ++step) {
+            const QList<QSet<QString>> before = standing();
+            QList<QSet<QString>> want = before;
+            int uncheckedFrom = kDays, uncheckedTo = kDays;   // days a card left: no lesson there
+            const int d = now + int(dice.bounded(qMin(4, kDays - 2 - now)));
+            const int what = int(dice.bounded(10));
+            if (what < 4) {   // prepare a day, or hold the lesson of today
+                QStringList due;
+                for (const QString &t : std::as_const(tasks))
+                    if (paused.contains(t) ? before.at(d).contains(t) : dice.bounded(2) == 1)
+                        due << t;
+                const bool hold = what == 3 && d == now;
+                story << u"%1 %2: %3"_s.arg(hold ? u"hold"_s : u"prepare"_s, day(d), due.join(u' '));
+                const QStringList base(before.at(d).begin(), before.at(d).end());
+                if (hold) {
+                    if (m_data->savePracticeLesson(lena, m, day(d), marks(due, base), {}, dice.bounded(2) == 1).isEmpty())
+                        continue;
+                } else {
+                    if (!m_data->savePracticePreparation(m, day(d), due, QString(), QString(), base))
+                        continue;
+                }
+                for (const QString &t : std::as_const(tasks)) {
+                    const bool was = before.at(d).contains(t), is = due.contains(t);
+                    if (was == is)
+                        continue;
+                    for (int i = d; i < kDays; ++i) {
+                        is ? void(want[i].insert(t)) : void(want[i].remove(t));
+                        takenOn[t].remove(i);
+                    }
+                    if (!is)
+                        takenOn[t].insert(d);
+                }
+            } else if (what < 6) {   // pause or go on
+                const QString t = tasks.at(int(dice.bounded(int(tasks.size()))));
+                const bool pause = !paused.contains(t);
+                story << (pause ? u"pause "_s : u"run "_s) + t;
+                QVERIFY(m_data->setPracticeTaskState(m, t, pause ? u"pause"_s : u"run"_s, {}));
+                pause ? void(paused.insert(t)) : void(paused.remove(t));
+            } else if (what < 9) {
+                // A card there is: discard or move it
+                const QVariantList cards = m_data->practicePreparations(m);
+                if (cards.isEmpty())
+                    continue;
+                const QString from = cards.at(int(dice.bounded(int(cards.size())))).toMap().value(u"date"_s).toString();
+                const int f = index(from);
+                if (what == 6) {
+                    story << u"discard "_s + from;
+                    QVERIFY(m_data->discardPreparation(m, from, QString()));
+                    for (int i = f; i < kDays; ++i)
+                        want[i] -= before.at(f) - paused;
+                } else {
+                    const QString to = m_data->postponePreparation(m, from, QString());
+                    story << u"move %1 to %2"_s.arg(from, to);
+                    const int t = index(to);
+                    if (to.isEmpty() || t >= kDays)
+                        return;
+                    // What the card shows is on the new day, unless taken back by hand on the way;
+                    // it stands on from there until it was. Nothing else changes
+                    for (const QString &id : before.at(f)) {
+                        bool away = before.at(t).contains(id);
+                        for (int i = f + 1; i <= t && !away; ++i)
+                            away = takenOn[id].contains(i);
+                        for (int i = t; i < kDays && !away; ++i) {
+                            away = i > t && takenOn[id].contains(i);
+                            if (!away)
+                                want[i].insert(id);
+                        }
+                    }
+                    uncheckedFrom = f;
+                    uncheckedTo = t;
+                }
+            } else if (now < kDays - 5) {
+                ++now;
+                story << u"it is "_s + day(now);
+                Clock::pretend(QDate::fromString(day(now), Qt::ISODate), QTime(dice.bounded(2) == 1 ? 9 : 20, 0));
+            }
+            const QList<QSet<QString>> after = standing();
+            for (int i = 0; i < kDays; ++i) {
+                if (i >= uncheckedFrom && i < uncheckedTo)
+                    continue;
+                const auto names = [&](const QSet<QString> &ids) {
+                    QString out;
+                    for (int k = 0; k < tasks.size(); ++k)
+                        if (ids.contains(tasks.at(k)))
+                            out += QChar(u'A' + k);
+                    return out;
+                };
+                if (after.at(i) != want.at(i)) {
+                    QString told = story.join(u'\n');
+                    for (int k = 0; k < tasks.size(); ++k)
+                        told.replace(tasks.at(k), QString(QChar(u'A' + k)));
+                    QFAIL(qPrintable(u"%1\n%2 has %3, expected %4"_s.arg(told, day(i), names(after.at(i)), names(want.at(i)))));
+                }
+            }
+        }
     }
 
     void severalDiscardedOnesOnOneDay()
