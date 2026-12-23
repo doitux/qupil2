@@ -3931,7 +3931,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "theNewestDecisionOfADayOutlastsItsClosing",
-   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+   "expect": "(dueOn(m, day, first))"
   }
  },
  {
