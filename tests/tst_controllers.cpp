@@ -721,6 +721,42 @@ private slots:
         QCOMPARE(messages.last().first().toString(), says);
     }
 
+    void aFolderThatIsThereAgainIsAskedAbout()
+    {
+        // "Replace" found no folder, so the page offers to set one up. Renamed back meanwhile (or
+        // set up by another device): a password for a new folder must not join the old one
+        // unasked, the question comes again (fresh check of round 2)
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        const auto files = cloud.files;
+        const auto folders = cloud.folders;
+        cloud.files.clear();
+        cloud.folders.clear();
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(!device.sync->folderExists());
+        cloud.files = files;
+        cloud.folders = folders;
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(cloud.files, files);
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+        QVERIFY(device.sync->folderExists());
+        QVERIFY(device.sync->needsPassword());
+        QVERIFY(device.asks());
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.folder_there"_s);
+        // Answered now: together, as chosen
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning() && studentsIn(device.live(), u"Woanders"_s) == 1; }));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+    }
+
     void aFailedTakeOverLeavesTheLoadingAlone()
     {
         // OP-76: a take-over that fails meanwhile tidies up its own files only

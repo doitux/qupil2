@@ -1111,6 +1111,52 @@ private slots:
         QCOMPARE(dueOn(o, day.at(3)), QStringList { a });
     }
 
+    void takenBackBesideADiscardedOne()
+    {
+        // On the 15th a discarded preparation and an open one, where a mark of the 1st is taken
+        // back. The card of the 1st moves past them; the open one is discarded or moved on: the
+        // mark does not come back on any day (fresh check of round 2)
+        for (const bool discard : { true, false }) {
+            Clock::pretend(QDate(2026, 12, 1), QTime(9, 0));
+            QString student;
+            const QString m = screenLesson(discard ? u"Lena"_s : u"Mia"_s, &student);
+            const QString card = m_practice->cardOf(m);
+            const QString a = m_practice->addTask(card, student, u"Menuett"_s);
+            const QString b = m_practice->addTask(card, student, u"Etüde"_s);
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { b }, QString()));
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-15"_s, { b }, QString()));
+            QVERIFY(m_data->discardPreparation(m, u"2026-12-15"_s, QString()));
+            QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), u"2026-12-15"_s);
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-01"_s, { a }, QString()));
+            QVERIFY(m_data->savePracticePreparation(m, u"2026-12-15"_s, { b }, QString()));   // a taken back
+            Clock::pretend(QDate(2026, 12, 15), QTime(20, 0));
+            QCOMPARE(m_data->postponePreparation(m, u"2026-12-01"_s, QString()), u"2026-12-22"_s);
+            QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { b });
+            QVERIFY(discard ? m_data->discardPreparation(m, u"2026-12-15"_s, QString())
+                            : m_data->postponePreparation(m, u"2026-12-15"_s, QString()) == u"2026-12-22"_s);
+            for (const QString &day : { u"2026-12-15"_s, u"2026-12-22"_s, u"2026-12-29"_s })
+                QVERIFY2(!dueOn(m, day).contains(a), qPrintable(day));
+        }
+    }
+
+    void discardingBesideAClosedLesson()
+    {
+        // The day's lesson is closed and marked a task; another one prepared on that day (from
+        // another device) is discarded with it: the closed one does not bring it back
+        Clock::pretend(QDate(2026, 12, 15), QTime(16, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString day = u"2026-12-15"_s;
+        QVERIFY(!m_data->savePracticeLesson(lena, m, day, marks({ t }, {}), {}, true).isEmpty());
+        QVERIFY(!m_store->create(u"lesson_entry"_s, { { u"card_id"_s, card }, { u"date"_s, day }, { u"state"_s, 0 },
+                                                      { u"preparation"_s, u"prepared"_s } }).isEmpty());
+        QCOMPARE(dueOn(m, day), QStringList { t });
+        QVERIFY(m_data->discardPreparation(m, day, QString()));
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList());
+    }
+
     void aLessonBetweenKeepsItsMarks()
     {
         // The card of the 8th moves past the lesson of the 15th: there it is still due
@@ -1214,18 +1260,19 @@ private slots:
                     if (paused.contains(t) ? before.at(d).contains(t) : dice.bounded(2) == 1)
                         due << t;
                 const bool hold = what == 3 && d == now;
+                bool done = false;   // refused: nothing may have changed
                 story << u"%1 %2: %3"_s.arg(hold ? u"hold"_s : u"prepare"_s, day(d), due.join(u' '));
                 const QStringList base(before.at(d).begin(), before.at(d).end());
                 if (hold) {
-                    if (m_data->savePracticeLesson(lena, m, day(d), marks(due, base), {}, dice.bounded(2) == 1).isEmpty())
-                        continue;
+                    // A second lesson of the day where the first is closed (OP-59)
+                    const bool again = m_data->practiceLesson(m, day(d)).value(u"closed"_s).toBool();
+                    done = !m_data->savePracticeLesson(lena, m, day(d), marks(due, base), {}, dice.bounded(2) == 1, again ? u"new"_s : QString()).isEmpty();
                 } else {
-                    if (!m_data->savePracticePreparation(m, day(d), due, QString(), QString(), base))
-                        continue;
+                    done = m_data->savePracticePreparation(m, day(d), due, QString(), QString(), base);
                 }
                 for (const QString &t : std::as_const(tasks)) {
                     const bool was = before.at(d).contains(t), is = due.contains(t);
-                    if (was == is)
+                    if (was == is || !done)
                         continue;
                     for (int i = d; i < kDays; ++i) {
                         is ? void(want[i].insert(t)) : void(want[i].remove(t));
@@ -1277,10 +1324,10 @@ private slots:
                     // with it, or stays with the next lesson on the way (a card that joined a
                     // lesson stays, cancelled, where it was)
                     uncheckedFrom = f;
-                    uncheckedTo = t;
                     int keeper = f + 1;
                     while (keeper < t && lessonsOn(keeper).isEmpty())
                         ++keeper;
+                    uncheckedTo = there ? f : keeper;
                     for (const QString &id : std::as_const(tasks)) {
                         if (there || !takenOn[id].value(f).contains(moving))
                             continue;
