@@ -414,8 +414,8 @@ private:
     WifiSync::Identity m_phone;    // a third one
     WifiSync::Identity m_laptop;   // this one
 
-    //! \a phonePort: a third device, in sync with this one until now
-    void pairedWith(quint16 port, quint16 phonePort = 0)
+    //! \a phonePort: a third device, in sync with this one until now, or waiting for an answer too
+    void pairedWith(quint16 port, quint16 phonePort = 0, bool phoneWaits = false)
     {
         QSettings s;
         s.beginGroup(u"wifi"_s);
@@ -429,7 +429,7 @@ private:
         };
         QJsonArray peers { entry(m_ipad, port, true) };
         if (phonePort != 0)
-            peers << entry(m_phone, phonePort, false);
+            peers << entry(m_phone, phonePort, phoneWaits);
         s.setValue(u"peers"_s, QJsonDocument(peers).toJson());
     }
 
@@ -838,23 +838,86 @@ private slots:
         QVERIFY(!device.asks());   // answered for the iPad; the phone's row asks for itself
     }
 
-    void wifiMergeLetsEveryDeviceSync()
+    void wifiMergeCountsForItsDevice()
     {
-        // "Zusammenführen" keeps everything: whoever waited may sync again (as before)
+        // The answer is about the iPad. The phone waits for its own: it may still have what a
+        // replace put away here, and would bring it back unasked (OP-79, fresh check of round 1)
         Device device;
         const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
         QVERIFY(addStudent(other, u"Woanders"_s));
         OtherDevice ipad(other, m_ipad, knowsLaptop());
-        OtherDevice phone(other, m_phone, knowsLaptop());
-        pairedWith(ipad.port, phone.port);
+        const QString old = QDir(device.temp.path()).filePath(u"phone/old.db"_s);
+        QVERIFY(addStudent(old, u"Früher"_s));
+        OtherDevice phone(old, m_phone, knowsLaptop());
+        pairedWith(ipad.port, phone.port, true);
         QVERIFY(device.start(true));
         device.wifi->resolveJoin(m_ipad.id, SyncController::Merge);
-        QVERIFY(!paused(*device.wifi));
-        QVERIFY(!device.wifi->peers().at(1).toMap().value(u"paused"_s).toBool());
         ipad.letGo();
         phone.letGo();
         QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.app->syncRunning(); }, 40000));
+        QVERIFY(!paused(*device.wifi));
+        QVERIFY(device.wifi->peers().at(1).toMap().value(u"paused"_s).toBool());
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Früher"_s), 0);
+    }
+
+    void aWaitingDeviceCanBeDecided()
+    {
+        // Waiting, and at the last try it needed an update: the question can still be answered,
+        // or the device could never sync again. Not known there any more: only pairing helps
+        const auto decidable = [&](const QString &problem) {
+            pairedWith(9);
+            QSettings s;
+            QJsonArray peers = QJsonDocument::fromJson(s.value(u"wifi/peers"_s).toByteArray()).array();
+            QJsonObject o = peers.first().toObject();
+            o.insert(u"problem"_s, problem);
+            peers.replace(0, o);
+            s.setValue(u"wifi/peers"_s, QJsonDocument(peers).toJson());
+            Device device;
+            return device.start(true) && device.wifi->peers().first().toMap().value(u"decidable"_s).toBool();
+        };
+        QVERIFY(decidable(QString()));
+        QVERIFY(decidable(u"version"_s));
+        QVERIFY(!decidable(u"unknown"_s));
+    }
+
+    void theLatestDecisionCounts_data()
+    {
+        QTest::addColumn<bool>("wifiFirst");
+        QTest::newRow("Wi-Fi replaces, then the Nextcloud is to") << true;
+        QTest::newRow("the Nextcloud replaces, then together over Wi-Fi") << false;
+    }
+
+    void theLatestDecisionCounts()
+    {
+        // Two decisions about the same data: the one before does not swap any more, whichever
+        // way of syncing it was about (fresh check of round 1)
+        QFETCH(bool, wifiFirst);
+        FakeCloud cloud;
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        OtherDevice ipad(other, m_ipad, knowsLaptop());
+        signIn(cloud);
+        pairedWith(wifiFirst ? ipad.port : quint16(9));
+        QVERIFY(device.start(true));
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        if (wifiFirst) {
+            device.wifi->resolveJoin(m_ipad.id, SyncController::ReplaceLocal);
+            QVERIFY(waitUntil([&] { return ipad.connected(); }));
+            device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+            QVERIFY(waitUntil([&] { return !device.sync->busy(); }));
+            ipad.letGo();
+        } else {
+            cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
+            device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+            QVERIFY(waitUntil([&] { return cloud.holding(); }));
+            device.wifi->resolveJoin(m_ipad.id, SyncController::Merge);
+            cloud.release();
+        }
+        QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.sync->busy() && !device.app->syncRunning(); }, 40000));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
     }
 
     void wifiReplaceThatFails_data()

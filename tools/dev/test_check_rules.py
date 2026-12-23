@@ -580,6 +580,26 @@ def _(root):
     return replace_repo(root, sync=SYNC_CPP.replace("resetAll()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);", "resetAll()\n{\n    log(\"cancelReplace()\");"))
 
 
+@case("deciding over Wi-Fi leaves a Nextcloud replace running fails", "WifiController::resolveJoin leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n", ""))
+
+
+@case("deciding about the Nextcloud leaves a Wi-Fi replace running fails", "SyncController::setPassword leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", ""))
+
+
+@case("a ticket of the other way of syncing fails", "WifiController::replaceByPeer takes no ticket (beginReplace) before it loads")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("beginReplace(AppController::ReplaceBy::Wifi)", "beginReplace(AppController::ReplaceBy::Nextcloud)"))
+
+
+@case("a decision taken back only sometimes fails", "WifiController::forget changes the decision without cancelReplace(")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("forget(const QString &p)\n{\n    m_app", "forget(const QString &p)\n{\n    if (p == m_last)\n        m_app"))
+
+
 @case("a ticket taken after the loading began fails", "WifiController::replaceByPeer takes no ticket (beginReplace) before it loads")
 def _(root):
     return replace_repo(root, wifi=WIFI_CPP.replace("    t = m_app->beginReplace(AppController::ReplaceBy::Wifi);\n    inWorker<R>(m_app, this, w, d);\n",

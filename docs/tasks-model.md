@@ -162,10 +162,14 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   with the chosen tasks, and a card of its own for chosen tasks without text. The hint "saved,
   not closed" leaves out a lesson only prepared until it has begun. `postponePreparation` and
   `discardPreparation` take the text and the prepared lesson together; a lesson written down or
-  closed is never moved or cancelled by them.
+  closed is never moved or cancelled by them. A preparation that moves takes the marks standing
+  on the new day, also those left by one discarded there (a paused task). Sample data of the
+  version before did not note `prepared`: `AppController::markPreparations` does it once, when
+  they open for the first time (`preparations_marked` in `meta`).
 - **Another lesson on the same day (OP-59).** The id `new` asks for one of its own
   (`practiceLesson`, `savePracticeLesson`); `practiceHistory` numbers the lessons of such a day
-  (`of_day`).
+  (`of_day`). Without an id the day's lesson is the open one, else the one closed last
+  (`lessonOfDay`).
 - **An ended lesson (decision 18.12.2026, A).** `membership.end_date` is the first day without
   the student (active means `end_date > today`). After the end the card is a record through
   that membership: no task edit, state, order, delete, preparation or correction; the lesson
@@ -208,8 +212,8 @@ passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planT
   (a deleted copy of a group note is simply not written: `groupCopies` leaves it out);
 - (test mode only) the row got text "Nur für mich" since the window loaded `loaded`, i.e. its text
   now has a private part that `loaded` did not have (`changedToPrivate`: the same words, as often,
-  and not standing in the public text of `loaded` too; a change of the public part alone does not
-  block, OP-56) – the old text would make it public
+  and not standing in the public text of `loaded` too, whatever the spaces; a change of the public
+  part alone does not block, OP-56) – the old text would make it public
   (S4); or (a note) it has the switch "Nur für mich" now, did not when the window loaded it
   (`loadedPrivate`), and its text differs – the old text would lose what was written with it (S1,
   review round 7);
@@ -270,7 +274,9 @@ with (review rounds 12 and 13):
   (`beginReplace`): nothing in the open data changed meanwhile, here or by a sync with another
   device, and the decision was not taken back (`cancelReplace`, called wherever it changes:
   another choice, a device forgotten, the Nextcloud disconnected or signed into again, a
-  reset; rule `check_replace_decisions`). Otherwise nothing is replaced and the user is told). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
+  reset; rule `check_replace_decisions`). Wi-Fi and the Nextcloud have a ticket of their own
+  (`ReplaceBy`): a decision about one leaves the other's alone. After a Wi-Fi replace every
+  other device waits for its own answer, it may still have the data from before. Otherwise nothing is replaced and the user is told). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
   nothing; the user is told and still asked before joining. "Replace with the other device's
   data" over Wi-Fi works the same way (`WifiSync::loadInto`, `WifiController::replaceByPeer`).
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a

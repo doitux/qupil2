@@ -1023,18 +1023,26 @@ private slots:
         // As the version before left them
         QVERIFY(app->store()->update(u"lesson_entry"_s, old, { { u"preparation"_s, QString() } }));
         QVERIFY(app->store()->update(u"lesson_entry"_s, noted, { { u"preparation"_s, QString() }, { u"note_id"_s, note } }));
+        // Prepared, then ticked in the lesson window without a note: a lesson that was held
+        const QString heldOn = Clock::today().addDays(-7).toString(Qt::ISODate);
+        const QString held = app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
+                                                                       { u"date"_s, heldOn }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
+                                                                       { u"dran"_s, u"[\"%1\"]"_s.arg(task) } });
+        QVERIFY(!app->store()->create(u"task_point"_s, { { u"task_id"_s, task }, { u"text"_s, u"Takt 1"_s }, { u"done_on"_s, heldOn } }).isEmpty());
         QVERIFY(app->database()->setMeta(u"preparations_marked"_s, QString()));
         QCOMPARE(data->practicePreparations(m).size(), 0);
         QVERIFY(again());
         QCOMPARE(preparation(old), u"prepared"_s);
         QCOMPARE(preparation(noted), QString());
+        QCOMPARE(preparation(held), QString());
         QCOMPARE(data->practicePreparations(m).size(), 1);
         // Only once: saved in the lesson window without a note, it stays a lesson written down
         QVERIFY(!data->savePracticeLesson(student, m, later, { { u"tasks"_s, QVariantList() }, { u"due"_s, QStringList { task } },
                                                                { u"baseDue"_s, QStringList { task } } }, {}, false).isEmpty());
         QCOMPARE(preparation(old), QString());
         QVERIFY(again());
-        QCOMPARE(preparation(old), QString());
+        const QString afterwards = preparation(old);
+        QCOMPARE(afterwards, QString());
     }
 
     void incompatibleTestDatabaseIsRejected()

@@ -984,6 +984,44 @@ private slots:
         QCOMPARE(dueOn(m, u"2026-12-22"_s), (QStringList { menuett, etude }));
     }
 
+    void severalDiscardedOnesOnOneDay()
+    {
+        // Two discarded preparations on one day must not disagree about a mark, whichever of them
+        // is the older entry (fresh check of round 1): what was taken back last stays away, what
+        // was left last stays
+        Clock::pretend(QDate(2026, 12, 8), QTime(16, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString menuett = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
+        const QString first = u"2026-12-08"_s, second = u"2026-12-15"_s, third = u"2026-12-22"_s;
+        // The older entry (the 8th) comes to the 15th, where a younger one was discarded and left
+        // the paused étude; running again, everything of the older one is discarded too
+        QVERIFY(m_data->savePracticePreparation(m, first, { menuett }, QString()));
+        QVERIFY(m_data->savePracticePreparation(m, second, { menuett, etude }, QString()));
+        QVERIFY(m_data->setPracticeTaskState(m, etude, u"pause"_s, {}));
+        QVERIFY(m_data->discardPreparation(m, second, QString()));
+        QCOMPARE(m_data->postponePreparation(m, first, QString()), second);
+        QVERIFY(m_data->setPracticeTaskState(m, etude, u"run"_s, {}));
+        QCOMPARE(dueOn(m, second), (QStringList { menuett, etude }));
+        QVERIFY(m_data->discardPreparation(m, second, QString()));
+        QCOMPARE(dueOn(m, second), QStringList());
+        QCOMPARE(dueOn(m, third), QStringList());
+        // The other way round: the older one goes on to a lesson already there, its marks stand
+        QString mia;
+        const QString n = screenLesson(u"Mia"_s, &mia);
+        const QString cardOfMia = m_practice->cardOf(n);
+        const QString waltz = m_practice->addTask(cardOfMia, mia, u"Walzer"_s);
+        QVERIFY(m_data->savePracticePreparation(n, first, { waltz }, QString()));
+        QVERIFY(m_data->savePracticePreparation(n, second, { waltz }, QString()));
+        QVERIFY(m_data->discardPreparation(n, second, QString()));
+        QCOMPARE(m_data->postponePreparation(n, first, QString()), second);
+        QVERIFY(!m_practice->addLesson(cardOfMia, third).isEmpty());
+        QCOMPARE(m_data->postponePreparation(n, second, QString()), third);
+        QCOMPARE(dueOn(n, third), QStringList { waltz });
+    }
+
     void theNewestClosedLessonOfTheDay()
     {
         // Two closed lessons on one day: the day's lesson is the one closed last, whatever the
