@@ -976,8 +976,8 @@ private slots:
         QCOMPARE(device.sync->error(), QString());
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
-        QCOMPARE(messages.count(), 1);
-        QCOMPARE(messages.first().first().toString(), u"sync.folder_kept"_s);
+        QCOMPARE(messages.count(), 1);   // once, also when it took two tries
+        QVERIFY(messages.first().first().toString().startsWith(u"sync.folder_kept"_s));
     }
 
     void aWaitingDeviceSeesTheFolderToo()

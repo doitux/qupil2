@@ -4209,11 +4209,6 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "        if (forNew && setUp.value_or(false)) {",
-    "replace": "        if (false) {"
-   },
-   {
-    "file": "src/app/SyncController.cpp",
     "find": "forNew ? FolderSync::Want::New : FolderSync::Want::Existing;",
     "replace": "forNew ? FolderSync::Want::Either : FolderSync::Want::Existing;"
    }
@@ -4244,7 +4239,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    if (existing && want == Want::New) {",
+    "find": "    if (existing && !broken && want == Want::New) {",
     "replace": "    if (false) {"
    }
   ],
@@ -4499,7 +4494,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    if (entries->contains(u\"changes/\"_s) || entries->contains(u\"devices/\"_s)) {",
+    "find": "    if (broken || entries->contains(u\"changes/\"_s) || entries->contains(u\"devices/\"_s)) {",
     "replace": "    if (false) {"
    }
   ],
@@ -4514,7 +4509,7 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "        if (!r.keptAs.isEmpty())\n            emit message(qtTrId(\"sync.folder_kept\").arg(r.keptAs));\n",
+    "find": "        if (!kept.isEmpty())\n            emit message(kept.trimmed());\n",
     "replace": ""
    }
   ],
@@ -4552,6 +4547,36 @@
    "binary": "tst_practice_history",
    "test": "closedByAClockThatIsBehind",
    "expect": "(dueOn(m, day, here))"
+  }
+ },
+ {
+  "name": "N11 an empty key file is a wrong password for ever",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    return QJsonDocument::fromJson(file).object().isEmpty();",
+    "replace": "    return file.size() < 0;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "'!device.sync->folderExists()' returned"
+  }
+ },
+ {
+  "name": "N11 a failed setup does not say where the old folder is",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            emit message(kept + qtTrId(\"sync.failed\").arg(text));",
+    "replace": "            emit message(qtTrId(\"sync.failed\").arg(text));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "contains(u\"sync.folder_kept\"_s)"
   }
  }
 ]

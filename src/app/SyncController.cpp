@@ -544,10 +544,6 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         Result r;
         const std::optional<bool> setUp = sync.isSetUp();
         r.unknown = !setUp;
-        if (forNew && setUp.value_or(false)) {
-            r.status = FolderSync::Status::AlreadyThere;
-            return r;
-        }
         if ((replace || forNew) && r.unknown) {
             // Not known whether there is a folder: "replace" must not become "merge" (OP-72), nor
             // a new folder joining an old one
@@ -591,8 +587,8 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.replace_unreadable"));
             return;
         }
-        if (!r.keptAs.isEmpty())
-            emit message(qtTrId("sync.folder_kept").arg(r.keptAs));
+        // Said together with what came of it: the screen shows one message at a time
+        const QString kept = r.keptAs.isEmpty() ? QString() : qtTrId("sync.folder_kept").arg(r.keptAs) + u' ';
         if (r.other) {
             m_folderOrigins = r.origins;
             emit folderExistsChanged();   // the page asks now
@@ -604,7 +600,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             m_folderOrigins.clear();   // what was known is about another folder
             saveSettings();
             emit folderExistsChanged();
-            emit message(qtTrId("sync.folder_there"));
+            emit message(kept + qtTrId("sync.folder_there"));
             checkFolder();   // whether it is the same data; else the page asks
             return;
         }
@@ -626,9 +622,11 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (r.key.isEmpty()) {
             const QString text = r.http == 401 ? qtTrId("sync.error.access_denied") : r.error;
             setError(text);
-            emit message(qtTrId("sync.failed").arg(text));
+            emit message(kept + qtTrId("sync.failed").arg(text));
             return;
         }
+        if (!kept.isEmpty())
+            emit message(kept.trimmed());
         if (replace && !r.loaded.complete()) {
             // The folder could not be loaded completely, or holds no data: nothing is replaced,
             // nothing joined, the question stays (loadInto removed what it had loaded)

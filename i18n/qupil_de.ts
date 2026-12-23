@@ -4207,9 +4207,9 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <translation>Im Nextcloud-Ordner liegen inzwischen andere Daten als auf diesem Gerät – es wurde nichts zusammengeführt und nichts hochgeladen. Fragt Qupil nach den Daten, wählen Sie aus, was mit ihnen geschehen soll; geben Sie danach das Passwort des Ordners ein.</translation>
     </message>
     <message id="sync.folder_kept">
-        <source>The Qupil folder in the Nextcloud held data without its key file (“key.json”). It is kept there under the name “%1”; a new folder is used.</source>
+        <source>The Qupil folder in the Nextcloud held data without a usable key file (“key.json”). It is kept there under the name “%1”.</source>
         <extracomment>%1 = name of the old folder</extracomment>
-        <translation>Im Qupil-Ordner der Nextcloud lagen Daten ohne ihre Schlüsseldatei („key.json“). Er bleibt dort unter dem Namen „%1“ erhalten; es wird ein neuer Ordner verwendet.</translation>
+        <translation>Im Qupil-Ordner der Nextcloud lagen Daten ohne brauchbare Schlüsseldatei („key.json“). Er bleibt dort unter dem Namen „%1“ erhalten.</translation>
     </message>
     <message id="sync.folder_there">
         <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>

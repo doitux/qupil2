@@ -298,7 +298,7 @@ with (review rounds 12 and 13):
   there or a new one, also for a device without data of its own. A new one joins none that is there after
   all, its key file is created with `If-None-Match: *` and never written over another one: the
   question comes (`aFolderThatIsThereAgainIsAskedAbout`, `aFolderThatAppearsWhileSettingUp`). A folder with data
-  but without its key file is kept under a new name first, a new key never comes on top of it
+  but without a readable key file (gone, empty) is kept under a new name first, a new key never comes on top of it
   (`aFolderWithoutItsKeyFile`). Where the page
   asks nothing because the folder has the same data (`sharesData`), that is looked at once more before
   joining (`sameDataThatAreNoLongerThere`);
