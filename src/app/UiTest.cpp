@@ -479,6 +479,23 @@ bool UiTest::covered(const Node &node) const
     return false;
 }
 
+bool UiTest::underFloatingButton(const Node &node) const
+{
+    // "+ Stunde" and "Vorbereiten" float over the page: where one is, the tap is its own
+    for (QQuickItem *fab : m_window->findChildren<QQuickItem *>()) {
+        if (!QByteArray(fab->metaObject()->className()).startsWith("Fab_") || !fab->isVisible() || fab == node.item
+            || fab->isAncestorOf(node.item))
+            continue;
+        if (fab->mapRectToScene(QRectF(0, 0, fab->width(), fab->height())).contains(node.rect.center())) {
+            for (QQuickItem *p = node.item; p; p = p->parentItem())
+                if (p->inherits("QQuickPopupItem"))
+                    return false;   // in an editor or menu above the page
+            return true;
+        }
+    }
+    return false;
+}
+
 bool UiTest::scrollIntoView(const Node &node)
 {
     if (!node.item)
@@ -571,6 +588,11 @@ UiTest::Step UiTest::tap(const QString &pattern, const QString &what)
                           return false;
                       if (node.rect.isEmpty())
                           return false;
+                      // Under a floating button (a low window): scrolled away from it first
+                      if (node.item && underFloatingButton(node)) {
+                          scrollIntoView(node);
+                          return false;
+                      }
                       click(node.rect.center());
                       return true;
                   } };
