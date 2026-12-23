@@ -205,6 +205,49 @@ bleibt die Aufgabe ab dem verworfenen Tag weg, wenn sie zwischendurch nie versch
 - **CI (Qt 6.8.3)** auf `a442c78f`: Linux, Windows, Sanitizer, Project rules, Android und TestFlight-Textlänge im Push- und im PR-Lauf grün, **macOS und iOS** je einmal grün und einmal abgebrochen (kein freier
   Mac). Vor dem Merge müssen sie auf dem letzten Commit grün sein.
 
+## 9. Review-Runde 3 (23.12.2026)
+
+ChatGPT meldete 1 Blocker und 2 kleinere Punkte, DeepSeek 1 Blocker und 3 kleinere; alle nachgestellt, alle behoben. Rot `5a06daba` und `76937a65`, Reparatur
+`334f299b` und `07554574`. Beide Reviews halten die neue Speicherung von „dran“ für richtig und raten von weiterem Umbau ab.
+
+| Befund | Einstufung | Reparatur | Test |
+|---|---|---|---|
+| ChatGPT B1: Taucht während des Einrichtens ein Nextcloud-Ordner auf, tritt das Passwort ihm ungefragt bei oder überschreibt seine Schlüsseldatei (echte Daten) | Blocker (nur gleichzeitig; im Zweifel, S5) | `FolderSync::unlock` weiß, wonach gefragt wurde (`Want`); die Schlüsseldatei entsteht nur mit `If-None-Match: *` | `aFolderThatAppearsWhileSettingUp`, `folderSetUpByTwoAtOnce` |
+| ChatGPT W1: Beim Zusammenlegen zweier Karten gilt die alte Liste der einen als Zurücknahme für die andere | Später (Phase 7) | gleich behoben: vorher getrennt gelesen | `linkedCardsKeepTheirMarks` |
+| ChatGPT W2: Der Zufallstest endet grün, wenn Verschieben abgelehnt wird | Später | jedes Verschieben muss gelingen | `marksInAnyOrder` |
+| DeepSeek 1: Eine Karte, die in eine schon abgeschlossene Stunde wandert, verliert verworfene Marken | Blocker | `Practice::handMarks` auch für abgeschlossene | `movingIntoAClosedLesson` |
+| DeepSeek 2: Zwei offene Stunden am Tag; nach dem Abschluss der einen zeigt sie etwas anderes | Später | `Practice::keepShown` | `twoOpenLessonsOfADay` |
+| DeepSeek 3: Verschieben nimmt einer anderen offenen Stunde des Tages die Marke | Später | `settleDay` gleicht beim Verschieben nur verworfene an | `twoOpenLessonsOfADay` |
+| DeepSeek 4: Ein Gerät ohne Daten erfährt nicht, dass es den Ordner gibt; jedes neue Passwort ist „falsch“ | Später | dieselbe Meldung wie bei den anderen | `aWaitingDeviceSeesTheFolderToo` |
+
+**Selbst gefunden (Nachbarstelle):** „Zusammenführen“ mit einem inzwischen entfernten Ordner legte still einen neuen an, mit einem nur einmal getippten Passwort. Jetzt kommt die Meldung
+(`togetherNeedsTheFolderItWasAskedAbout`).
+
+**Frische Gegenprüfung der Reparaturen** (unabhängiger Agent ohne Kenntnis der Arbeit, drei Durchgänge): kein Blocker, acht kleinere Befunde; sieben behoben, jeder Verhaltensfehler mit Test vorher (rot `f348cf7b`,
+`49b10d57`, `7c62356b`; Reparatur `9c0e51bf`, `3e6d3f8e`, `17403de8`):
+
+- Trugen zwei offene Stunden eines Tages gegensätzliche Marken (aus dem Abgleich), kippte der Abschluss der einen, was danach galt: `keepShown` räumt das jetzt auf (`twoOpenLessonsOfADay`).
+- Ging nur die Antwort auf die eigene Schlüsseldatei verloren, galt sie als fremd: sie wird noch einmal gelesen und verglichen (`theAnswerToTheKeyFileGetsLost`).
+- **Echte Daten:** Die Seite fragt nicht, wenn der Ordner dieselben Daten hat. Beginnt ein anderes Gerät danach mit eigenem Bestand neu, führte dessen Passwort beide ungefragt zusammen. Jetzt wird
+  direkt vor dem Beitritt noch einmal verglichen; sind es andere Daten oder ist das nicht lesbar, tritt nichts bei (`sameDataThatAreNoLongerThere`).
+- Was über einen Ordner bekannt war, wird mit ihm vergessen (`anotherFolderIsNotTheSameData`); eine offene Seite erfährt sofort von ersetzten Daten (`aFailedCheckKeepsTheReasonOfThePause`).
+- Zwei Sabotagefälle geschärft, eine Zeile in `docs/tasks-model.md` berichtigt.
+
+**Nicht behoben:** Das Vergessen bei „Ordner ist schon da“ und bei einer neuen Anmeldung hat keinen eigenen Test; der Vergleich direkt vor dem Beitritt sichert beide Wege mit ab.
+**Bewusst so:** Beachtet ein Server `If-None-Match` nicht, bleibt das kleine Zeitfenster von vorher. Bricht „neu beginnen“ nach dem Umbenennen ab, bleibt der alte Ordner unter dem neuen Namen erhalten.
+
+**Abweichungen von Rot vor Grün:** `folderSetUpByTwoAtOnce` braucht die neue Schnittstelle und kam mit der Reparatur. `aWaitingDeviceSeesTheFolderToo` scheiterte im Rot-Commit zuerst aus einem
+falschen Grund (die Störung traf eine andere Anfrage) und wurde im Reparatur-Commit berichtigt.
+
+**Läufe** (App-Code `17403de8`; danach nur Tests und Fallliste bis `4b7c8882`, Bericht, Prüfauftrag):
+- **Sabotage voll:** 297 Fälle, 295 an der benannten Stelle erkannt. **Zwei blieben unbemerkt:** `N8 an older decision of the day …`, weil `keepShown` den Abschluss jetzt ebenfalls absichert; der Test prüft nun
+  auch, was die andere offene Stunde des Tages sofort zeigt. `N10 an open lesson loses its mark …`, weil die Aufgabe schon an einem früheren Tag „dran“ war; der Test hat jetzt auch eine, die es nicht war.
+  Im Nachlauf beide erkannt. Ausgabe: `.qupil-wissen/pruefberichte/2026-12-23-phase-3-sabotage-runde-4.txt`.
+- **`tools/dev/check-all.sh`** (lokal Qt 6.4) auf `4b7c8882`: Regelprüfung streng ok, Gegentests 96 von 96, alle 15 CTest-Programme, 27 UI-Fälle je Handy und Tablet grün (auf dem Handy ein
+  Neustart nach dem bekannten zufälligen Absturz von Qt 6.4 ohne Bildschirm).
+- **CI (Qt 6.8.3):** auf `4b7c8882` Linux, Windows, Sanitizer, Project rules, Android und TestFlight-Textlänge im Push- und im PR-Lauf grün; **iOS** einmal grün, einmal abgebrochen; **macOS in beiden Läufen
+  abgebrochen**, also auf diesem Stand noch ohne Ergebnis. Vor dem Merge müssen beide auf dem letzten Commit grün sein.
+
 ## Offene Punkte
 
 - OP-01 | Stand: erledigt | Nachweis: `hintOpensTheLessonThatIsOpen` (beide Reihenfolgen der Kennungen, zwei offene Stunden), `lessonWindowSavesIntoTheLessonItShowed`, `olderApiClosesTheLessonItNames`, UI `practice-lesson-flow`; Commits `423d596f`, `b83875e9`, `3c59606b`
@@ -244,7 +287,7 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Aufgaben auf der Karte in derselben Form wie die Blöcke einer Notiz, dieselben Zeilen; „Was war dran?“ und das Stundenfenster erweitert statt neu; `finishPlan`, `updateNote`, `postponePlan` wiederverwendet | `qml/editors/PlanFinish.qml`, `qml/editors/NoteEditor.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N9; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`, `e45d2761`, `711806ff`, `1ee6c60e`, `cdf15769`, `9c148d6a`; `tools/dev/sabotage-phase-3.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N10; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`, `e45d2761`, `711806ff`, `1ee6c60e`, `cdf15769`, `9c148d6a`, `5a06daba`, `76937a65`, `f348cf7b`, `49b10d57`, `7c62356b`; `tools/dev/sabotage-phase-3.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #30 nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests; neu: Schein vor dem Laden, `pick()` der Dateiauswahl, `planIntoNote` im Türsteher | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
@@ -258,5 +301,5 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78, OP-82, OP-83 Phase 6; OP-81 Phase 4 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test, Listeneintrag oder Regel; die Reihenfolge der Schülerseite sichert ein UI-Schritt | UI `practice-preparation`; `tools/dev/test_check_rules.py` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `aPlanWithoutACard`, `preparationOfAnotherOrAnEndedLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen und der Runden 1 und 2 mit Test vor der Reparatur und Sabotagefällen N5 bis N9; je Reparatur ein frischer Blick auf vorher, während, nachher und die Nachbarstellen (§7, §8); Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), Runde 2 mit 4 (§8), jetzt Runde 3; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen und der Runden 1 bis 3 mit Test vor der Reparatur und Sabotagefällen N5 bis N10; je Reparatur ein frischer Blick auf vorher, während, nachher und die Nachbarstellen (§7 bis §9); Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), Runde 2 mit 4 (§8), Runde 3 mit 2 (§9), jetzt Runde 4; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
