@@ -3105,6 +3105,7 @@ void UiTest::addCases()
                 << snap(u"practice-second-question"_s)
                 << tap(u"^Weitere Stunde anlegen$"_s) << see(u"^(Stunde abschließen|Abschließen)$"_s)
                 << gone(u"^Diese Stunde ist schon abgeschlossen"_s)
+                << see(u"edit:^(Neue|Weitere) Aufgabe$"_s)
                 << check(u"its note is empty, the mark came along"_s, [this, sheetNamed] {
                        QObject *o = sheetNamed(u"note"_s);
                        QVariant text;
@@ -3143,6 +3144,14 @@ void UiTest::addCases()
                 << check(u"planned for a later day"_s, [this, prepPlan] {
                        return m_data->get(u"plan"_s, *prepPlan).value(u"date"_s).toString() > m_data->today();
                    })
+                // Preparing chooses among the tasks there are; a new one belongs to the lesson or the
+                // card, so none can be marked that has no identity yet (review round 4)
+                << act(u"open the preparation"_s, [flowMembership, prepPlan, sheetNamed] {
+                       if (QObject *o = sheetNamed(u"note"_s))
+                           QMetaObject::invokeMethod(o, "editPlan", Q_ARG(QVariant, *flowMembership), Q_ARG(QVariant, *prepPlan), Q_ARG(QVariant, QVariant()));
+                   })
+                << see(u"^Planung speichern$"_s) << see(u"^Dran: UI-Etüde$"_s) << gone(u"edit:^(Neue|Weitere) Aufgabe$"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Planung speichern$"_s)
                 // Chosen tasks without a word written: a card too; discarded, the mark goes
                 << act(u"only tasks for a later lesson"_s, [this, flowMembership, taskNamed, nextWeek] {
                        for (const QVariant &v : m_data->plans(*flowMembership))

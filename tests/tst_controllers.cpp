@@ -893,6 +893,15 @@ private slots:
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
         if (stillThere) {
             QVERIFY(waitUntil([&] { return studentsIn(device.live(), u"Woanders"_s) == 1; }));
+            // Removed on the server later on: what was known goes with it (review round 4)
+            QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning() && !device.sync->needsPassword(); }));
+            QVERIFY(device.sync->sharesData());
+            cloud.files.clear();
+            cloud.folders.clear();
+            device.sync->syncNow();
+            QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning() && device.sync->needsPassword(); }));
+            QVERIFY(!device.sync->folderExists());
+            QVERIFY(!device.sync->sharesData());
             return;
         }
         QCOMPARE(cloud.files, files);
@@ -905,6 +914,51 @@ private slots:
         // Answered: together
         device.sync->setPassword(kPassword, SyncController::Merge);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && studentsIn(device.live(), u"Woanders"_s) == 1; }));
+    }
+
+    void aFolderWithoutItsKeyFile_data()
+    {
+        QTest::addColumn<bool>("startOver");
+        QTest::newRow("a password for a new folder") << false;
+        QTest::newRow("starting over") << true;
+    }
+
+    void aFolderWithoutItsKeyFile()
+    {
+        // Only key.json was deleted on the server: "replace" finds no folder, and the page offers
+        // to set up a new one. What is still in the old one was encrypted with another key: it is
+        // kept as it is under a new name, never mixed with the new data (review round 4)
+        QFETCH(bool, startOver);
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.files.remove(u"Qupil/key.json"_s);
+        const auto old = cloud.files;
+        QVERIFY(!old.isEmpty());
+        if (!startOver) {
+            device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+            QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+            QVERIFY(!device.sync->folderExists());
+        }
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        device.sync->setPassword(u"Neu 7/8"_s, startOver ? SyncController::StartOver : SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(waitUntil([&] { return !device.sync->needsPassword() && !device.sync->busy() && !device.app->syncRunning(); }));
+        QMap<QString, QByteArray> kept;
+        for (auto it = cloud.files.cbegin(); it != cloud.files.cend(); ++it)
+            if (it.key().startsWith(u"Qupil-"_s))
+                kept.insert(u"Qupil/"_s + it.key().section(u'/', 1), it.value());
+        QCOMPARE(kept, old);
+        QVERIFY(cloud.files.contains(u"Qupil/key.json"_s));
+        for (auto it = old.cbegin(); it != old.cend(); ++it)
+            QVERIFY2(!cloud.files.contains(it.key()), qPrintable(it.key()));
+        QCOMPARE(device.sync->error(), QString());
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.folder_kept"_s);
     }
 
     void aWaitingDeviceSeesTheFolderToo()
