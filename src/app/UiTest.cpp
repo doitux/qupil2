@@ -2976,6 +2976,7 @@ void UiTest::addCases()
                       u"test mode: a preparation with tasks becomes the lesson, a second lesson the same day, marks (OP-58 to 60)"_s);
         auto prepNote = std::make_shared<QString>();
         auto prepPlan = std::make_shared<QString>();
+        auto clockWas = std::make_shared<QDateTime>();
         auto prepCount = std::make_shared<int>(0);   // lessons of today closed by a case before
         const auto lessonsToday = [this, flowMembership] {
             int n = 0;
@@ -3130,7 +3131,30 @@ void UiTest::addCases()
                 << tap(u"^Weitere Aktionen: Planung für "_s, u"open its menu"_s)
                 << tap(u"menuitem:^Planung verwerfen$"_s) << see(u"button:^Abbrechen$"_s) << snap(u"practice-preparation-discard"_s)
                 << tap(u"^Planung verwerfen$"_s, u"yes"_s) << gone(u"^UI-Menuett, noch 2 "_s)
-                << check(u"no mark is left"_s, [dueAt, nextWeek] { return dueAt(nextWeek()).isEmpty(); });
+                << check(u"no mark is left"_s, [dueAt, nextWeek] { return dueAt(nextWeek()).isEmpty(); })
+                // Only the clock goes on, the page stays open: the hint comes with the lesson's
+                // begin (OP-61; review round 1 of PR #30)
+                << act(u"prepared for today, before the lesson"_s, [this, flowMembership, taskNamed, cancelToday, clockWas] {
+                       *clockWas = Qupil::Clock::now();
+                       Qupil::Clock::pretend(Qupil::Clock::today(), QTime(0, 1));
+                       cancelToday(*flowMembership);
+                       m_data->savePracticePreparation(*flowMembership, m_data->today(), { taskNamed(u"UI-Menuett"_s).value(u"id"_s).toString() }, {});
+                   })
+                << see(u"^UI-Menuett, noch 2 "_s) << gone(u"noch nicht abgeschlossen$"_s)
+                << check(u"the lesson begins"_s, [this] {
+                       Qupil::Clock::pretend(Qupil::Clock::today(), QTime(23, 58));
+                       bool found = false;   // the page looks at the clock now and then: here at once
+                       for (QObject *timer : m_window->findChildren<QObject *>(u"lessonClock"_s)) {
+                           timer->setProperty("interval", 50);
+                           found = true;
+                       }
+                       return found;
+                   })
+                << see(u"noch nicht abgeschlossen$"_s)
+                << act(u"the clock as before"_s, [this, flowMembership, cancelToday, clockWas] {
+                       Qupil::Clock::pretend(clockWas->date(), clockWas->time());
+                       cancelToday(*flowMembership);
+                   });
         Case &f = add(u"practice-lesson-flow"_s,
                       u"test mode, phase 3: a lesson through '+ Stunde', its history, a pause, a correction"_s);
         f.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })

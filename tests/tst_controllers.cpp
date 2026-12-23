@@ -411,19 +411,26 @@ private:
     }
 
     WifiSync::Identity m_ipad;     // the other device
+    WifiSync::Identity m_phone;    // a third one
     WifiSync::Identity m_laptop;   // this one
 
-    void pairedWith(quint16 port)
+    //! \a phonePort: a third device, in sync with this one until now
+    void pairedWith(quint16 port, quint16 phonePort = 0)
     {
         QSettings s;
         s.beginGroup(u"wifi"_s);
         s.setValue(u"enabled"_s, true);
         s.setValue(u"id"_s, m_laptop.id);
         s.setValue(u"secret"_s, m_laptop.secretKey.toBase64());
-        s.setValue(u"peers"_s, QJsonDocument(QJsonArray { QJsonObject {
-            { u"id"_s, m_ipad.id }, { u"name"_s, m_ipad.name },
-            { u"key"_s, QString::fromLatin1(m_ipad.publicKey.toBase64()) },
-            { u"host"_s, u"127.0.0.1"_s }, { u"port"_s, port }, { u"paused"_s, true } } }).toJson());
+        const auto entry = [](const WifiSync::Identity &other, quint16 at, bool waits) {
+            return QJsonObject { { u"id"_s, other.id }, { u"name"_s, other.name },
+                                 { u"key"_s, QString::fromLatin1(other.publicKey.toBase64()) },
+                                 { u"host"_s, u"127.0.0.1"_s }, { u"port"_s, at }, { u"paused"_s, waits } };
+        };
+        QJsonArray peers { entry(m_ipad, port, true) };
+        if (phonePort != 0)
+            peers << entry(m_phone, phonePort, false);
+        s.setValue(u"peers"_s, QJsonDocument(peers).toJson());
     }
 
     WifiSync::ServerState knowsLaptop() const
@@ -458,6 +465,7 @@ private slots:
             return WifiSync::Identity { id, name, keys.secretKey, keys.publicKey, u"2.0.0 (test)"_s };
         };
         m_ipad = identity(u"ipad-id"_s, u"iPad"_s);
+        m_phone = identity(u"phone-id"_s, u"iPhone"_s);
         m_laptop = identity(u"laptop-id"_s, u"Laptop"_s);
     }
 
@@ -514,6 +522,58 @@ private slots:
         QVERIFY(device.asks());
         QVERIFY(!device.sync->connected());
         QVERIFY(!QFileInfo::exists(device.work(u"from-folder.db"_s)));
+    }
+
+    void nextcloudReplaceGoesOnBesideWifi_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::newRow("Wi-Fi off") << u"off"_s;
+        QTest::newRow("a device removed") << u"forget"_s;
+    }
+
+    void nextcloudReplaceGoesOnBesideWifi()
+    {
+        // Something decided about Wi-Fi does not take back what was decided about the Nextcloud:
+        // else the password had to be typed again, for nothing (OP-80)
+        QFETCH(QString, what);
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        pairedWith(9);   // nobody answers there
+        QVERIFY(device.start(true));
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.holdNext("GET /remote.php/dav/files/lehrkraft/Qupil/changes");
+        device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        if (what == u"off"_s)
+            device.wifi->setEnabled(false);
+        else
+            device.wifi->forget(m_ipad.id);
+        cloud.release();
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 1);
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 0);
+        QVERIFY(!device.sync->needsPassword());
+    }
+
+    void wifiReplaceGoesOnBesideTheNextcloud()
+    {
+        // … and the other way round: the account removed while the iPad's data load
+        FakeCloud cloud;
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        OtherDevice ipad(other, m_ipad, knowsLaptop());
+        signIn(cloud);
+        pairedWith(ipad.port);
+        QVERIFY(device.start(true));
+        device.wifi->resolveJoin(m_ipad.id, SyncController::ReplaceLocal);
+        QVERIFY(waitUntil([&] { return ipad.connected(); }));
+        device.sync->disconnectNextcloud();
+        ipad.letGo();
+        QVERIFY(waitUntil([&] { return studentsIn(device.live(), u"Woanders"_s) == 1; }));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 0);
+        QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.app->syncRunning(); }, 40000));
     }
 
     void nextcloudDisconnectedWhileJoining()
@@ -751,6 +811,50 @@ private slots:
         QVERIFY(!device.asks());
         QVERIFY(!paused(*device.wifi));
         QVERIFY(waitUntil([&] { return !device.wifi->busy(); }, 40000));
+    }
+
+    void wifiReplaceKeepsAThirdDeviceWaiting()
+    {
+        // Laptop and phone share the data that go; the laptop takes the iPad's. The phone still
+        // has the old ones: it must not bring them back by itself, it is asked about (OP-79)
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        const QString old = QDir(device.temp.path()).filePath(u"phone/old.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        QVERIFY(addStudent(old, u"Hier"_s));
+        OtherDevice ipad(other, m_ipad, knowsLaptop());
+        OtherDevice phone(old, m_phone, knowsLaptop());
+        pairedWith(ipad.port, phone.port);
+        QVERIFY(device.start(true));
+        device.wifi->resolveJoin(m_ipad.id, SyncController::ReplaceLocal);
+        ipad.letGo();
+        phone.letGo();
+        QVERIFY(waitUntil([&] { return studentsIn(device.live(), u"Woanders"_s) == 1; }));
+        QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.app->syncRunning(); }, 40000));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 0);
+        QVERIFY(!phone.connected());
+        QVERIFY(!paused(*device.wifi));
+        QVERIFY(device.wifi->peers().at(1).toMap().value(u"paused"_s).toBool());
+        QVERIFY(!device.asks());   // answered for the iPad; the phone's row asks for itself
+    }
+
+    void wifiMergeLetsEveryDeviceSync()
+    {
+        // "Zusammenführen" keeps everything: whoever waited may sync again (as before)
+        Device device;
+        const QString other = QDir(device.temp.path()).filePath(u"ipad/other.db"_s);
+        QVERIFY(addStudent(other, u"Woanders"_s));
+        OtherDevice ipad(other, m_ipad, knowsLaptop());
+        OtherDevice phone(other, m_phone, knowsLaptop());
+        pairedWith(ipad.port, phone.port);
+        QVERIFY(device.start(true));
+        device.wifi->resolveJoin(m_ipad.id, SyncController::Merge);
+        QVERIFY(!paused(*device.wifi));
+        QVERIFY(!device.wifi->peers().at(1).toMap().value(u"paused"_s).toBool());
+        ipad.letGo();
+        phone.letGo();
+        QVERIFY(waitUntil([&] { return !device.wifi->busy() && !device.app->syncRunning(); }, 40000));
+        QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
     }
 
     void wifiReplaceThatFails_data()

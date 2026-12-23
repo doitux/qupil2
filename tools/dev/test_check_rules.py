@@ -591,6 +591,22 @@ def _(root):
     return replace_repo(root, sync=SYNC_CPP.replace("inWorker<R>", "inWorkerForData<R>"))
 
 
+@case("a return before cancelReplace fails", "WifiController::forget can return before cancelReplace()")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("forget(const QString &p)\n{\n", "forget(const QString &p)\n{\n    if (p.isEmpty())\n        return;\n"))
+
+
+@case("the known first line of setEnabled may return", "")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("setEnabled(bool on)\n{\n", "setEnabled(bool on)\n{\n    if (on == m_enabled)\n        return;\n"))
+
+
+@case("cancelReplace of the other way of syncing fails", "WifiController::forget changes the decision without cancelReplace(")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("forget(const QString &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi)",
+                                                    "forget(const QString &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud)"))
+
+
 @case("switching Wi-Fi off without cancelReplace fails", "WifiController::setEnabled changes the decision without cancelReplace()")
 def _(root):
     return replace_repo(root, wifi=WIFI_CPP.replace("setEnabled(bool on)\n{\n    m_app->cancelReplace();", "setEnabled(bool on)\n{\n    stop();"))

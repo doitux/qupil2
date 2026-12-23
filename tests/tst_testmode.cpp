@@ -124,6 +124,7 @@ private slots:
         FileExport::deferForTests(false);
         failWorkerStartForTests() = false;
         hangWorkerStartForTests() = false;
+        refuseWorkerStartForTests() = false;
         QVERIFY(waitUntil([] { return runningWorkers() == 0; }));
         QCoreApplication::processEvents();   // what they still had to say goes to nobody
     }
@@ -966,6 +967,74 @@ private slots:
         hangWorkerStartForTests() = false;
         QVERIFY(!app->syncRunning());
         QVERIFY(!done);
+    }
+
+    void aThreadThatCannotStartIsToldAtOnce()
+    {
+        // No thread left: the start says so itself, the window does not stand still meanwhile
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        refuseWorkerStartForTests() = true;
+        QElapsedTimer took;
+        took.start();
+        QVERIFY(!inWorker<int>(app.get(), app.get(), [] { return 1; }, [](int) {}));
+        refuseWorkerStartForTests() = false;
+        QVERIFY2(took.elapsed() < 2000, qPrintable(QString::number(took.elapsed())));
+        QVERIFY(!app->syncRunning());
+    }
+
+    void preparationsFromBeforeTheUpdateAreRecognized()
+    {
+        // "Vorbereiten" of the version before (phase 3) wrote the marks, but not that the lesson
+        // is only prepared. Those are taken for preparations once, when the sample data open for
+        // the first time with this version; a lesson saved in the window without a note later on
+        // is not, nor one with a note or a closed one
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        auto data = std::make_unique<DataService>(app->store(), nullptr);
+        const auto ready = [&] { return app->testMode() && !app->busy() && app->database()->isOpen(); };
+        const auto again = [&] {
+            app->setTestMode(false);
+            if (!waitUntil([&] { return !app->testMode() && !app->busy(); }))
+                return false;
+            app->setTestMode(true);
+            return waitUntil(ready);
+        };
+        app->setTestMode(true);
+        QVERIFY(waitUntil(ready));
+        QString student, m;
+        QVERIFY(findDemoStudent(*data, &student, &m));
+        const QString task = data->savePracticeTask(student, m, {}, u"Menuett"_s, {});
+        QVERIFY(!task.isEmpty());
+        const auto preparation = [&](const QString &entry) {
+            return app->store()->get(u"lesson_entry"_s, entry).value(u"preparation"_s).toString();
+        };
+        const QString later = Clock::today().addDays(28).toString(Qt::ISODate);
+        const QString evenLater = Clock::today().addDays(35).toString(Qt::ISODate);
+        QVERIFY(data->savePracticePreparation(m, later, { task }, QString()));
+        QVERIFY(data->savePracticePreparation(m, evenLater, { task }, QString()));
+        const QString old = data->practiceLesson(m, later).value(u"entry_id"_s).toString();
+        const QString noted = data->practiceLesson(m, evenLater).value(u"entry_id"_s).toString();
+        const QString note = data->addNote(m, evenLater, u"Notiz"_s, false);
+        // As the version before left them
+        QVERIFY(app->store()->update(u"lesson_entry"_s, old, { { u"preparation"_s, QString() } }));
+        QVERIFY(app->store()->update(u"lesson_entry"_s, noted, { { u"preparation"_s, QString() }, { u"note_id"_s, note } }));
+        QVERIFY(app->database()->setMeta(u"preparations_marked"_s, QString()));
+        QCOMPARE(data->practicePreparations(m).size(), 0);
+        QVERIFY(again());
+        QCOMPARE(preparation(old), u"prepared"_s);
+        QCOMPARE(preparation(noted), QString());
+        QCOMPARE(data->practicePreparations(m).size(), 1);
+        // Only once: saved in the lesson window without a note, it stays a lesson written down
+        QVERIFY(!data->savePracticeLesson(student, m, later, { { u"tasks"_s, QVariantList() }, { u"due"_s, QStringList { task } },
+                                                               { u"baseDue"_s, QStringList { task } } }, {}, false).isEmpty());
+        QCOMPARE(preparation(old), QString());
+        QVERIFY(again());
+        QCOMPARE(preparation(old), QString());
     }
 
     void incompatibleTestDatabaseIsRejected()

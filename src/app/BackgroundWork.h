@@ -44,6 +44,13 @@ inline bool &hangWorkerStartForTests()
     return hang;
 }
 
+//! For tests: the system gives no thread, start() leaves it as it was
+inline bool &refuseWorkerStartForTests()
+{
+    static bool refuse = false;
+    return refuse;
+}
+
 //! Work that has begun and not ended yet: a test waits for it before the next one starts (OP-69)
 inline std::atomic<int> &runningWorkers()
 {
@@ -78,7 +85,8 @@ inline bool startWorker(std::function<void()> job)
         run = [] { };
     QThread *thread = QThread::create(std::move(run));
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
+    if (!refuseWorkerStartForTests())
+        thread->start();
     // At once, unless there is no thread left or the machine stands still
     if (start->running.tryAcquire(1, hangWorkerStartForTests() ? 50 : 5000))
         return true;

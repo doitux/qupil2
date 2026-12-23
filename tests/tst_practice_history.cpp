@@ -962,6 +962,48 @@ private slots:
         QCOMPARE(m_data->practicePreparations(m).size(), 1);
     }
 
+    void movingKeepsAMarkLeftByTheDiscardedOne()
+    {
+        // The discarded preparation of the 15th left the mark of a paused task (its card did not
+        // show it). Moving the one of the 8th there keeps that mark too, on the day itself and in
+        // the next lesson; what was discarded and is in neither stays away (review round 1, B2)
+        Clock::pretend(QDate(2026, 12, 8), QTime(16, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString menuett = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString etude = m_practice->addTask(card, lena, u"Etüde"_s);
+        const QString scale = m_practice->addTask(card, lena, u"Tonleiter"_s);
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-08"_s, { menuett }, QString()));
+        QVERIFY(m_data->savePracticePreparation(m, u"2026-12-15"_s, { menuett, etude, scale }, QString()));
+        QVERIFY(m_data->setPracticeTaskState(m, etude, u"pause"_s, {}));
+        QVERIFY(m_data->discardPreparation(m, u"2026-12-15"_s, QString()));
+        QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), u"2026-12-15"_s);
+        QVERIFY(m_data->setPracticeTaskState(m, etude, u"run"_s, {}));
+        QCOMPARE(dueOn(m, u"2026-12-15"_s), (QStringList { menuett, etude }));
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), (QStringList { menuett, etude }));
+    }
+
+    void theNewestClosedLessonOfTheDay()
+    {
+        // Two closed lessons on one day: the day's lesson is the one closed last, whatever the
+        // ids say (OP-59; review round 1 of PR #30)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        QVERIFY(!m_practice->addTask(card, lena, u"Menuett"_s).isEmpty());
+        for (const bool backwards : { false, true }) {
+            const QString day = backwards ? u"2026-12-22"_s : u"2026-12-15"_s;
+            QStringList two { m_practice->addLesson(card, day), m_practice->addLesson(card, day) };
+            std::sort(two.begin(), two.end());
+            if (backwards)
+                two.swapItemsAt(0, 1);
+            QVERIFY(!m_practice->closeLesson(two.first(), QDateTime(QDate(2026, 12, 22), QTime(15, 0))).isEmpty());
+            QVERIFY(!m_practice->closeLesson(two.last(), QDateTime(QDate(2026, 12, 22), QTime(16, 0))).isEmpty());
+            QCOMPARE(m_data->practiceLesson(m, day).value(u"entry_id"_s).toString(), two.last());
+        }
+    }
+
     void preparingALessonSavedForLater()
     {
         // Saved for a later day in the lesson window without a note, then prepared: nothing was
@@ -2518,7 +2560,26 @@ private slots:
         const QString both = m_data->addNote(m, u"2026-12-15"_s, twoPlaces, false);
         const bool prepared = m_data->updateNote(both, u"2026-12-15"_s, u"%%Etüde.%% Neu"_s, false, twoPlaces, false);
         const bool alsoPublic = m_data->updateNote(both, u"2026-12-15"_s, twoPlaces, false, twoPlaces, false);
+        // The same with spaces the public text tidies away: between the words, at the edges of
+        // the part, a no-break space (review round 1 of PR #30, B1)
+        QStringList slipped;
+        for (const QString &text : { u"Mutter  krank. %%Mutter  krank.%%"_s, u"Mutter krank.%% Mutter krank. %%"_s,
+                                     u"Mutter\u00A0krank. %%Mutter\u00A0krank.%%"_s, u"Mutter   krank. %%Mutter   krank.%% Ton"_s }) {
+            const QString note = m_data->addNote(m, u"2026-12-15"_s, text, false);
+            const QString part = NoteFormat::privateParts(text).value(0);
+            if (!m_data->updateNote(note, u"2026-12-15"_s, u"%%"_s + part + u"%% Neu"_s, false, text, false))
+                slipped << u"not prepared: "_s + text;
+            else if (m_data->updateNote(note, u"2026-12-15"_s, text, false, text, false))
+                slipped << text;
+        }
+        // An empty range hides nothing: it does not block
+        const QString blank = u"Ton ruhiger. %% %%"_s;
+        const QString hollow = m_data->addNote(m, u"2026-12-15"_s, blank, false);
+        const bool blankSaved = m_data->updateNote(hollow, u"2026-12-15"_s, u"Ton viel ruhiger. %% %%"_s, false, blank, false)
+                                && m_data->updateNote(hollow, u"2026-12-15"_s, u"Ton ruhiger, Bogen."_s, false, blank, false);
         NoteFormat::setPrivateRanges(false);
+        QCOMPARE(slipped, QStringList());
+        QVERIFY(blankSaved);
         QCOMPARE(publicChange, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
         QCOMPARE(madePublic, u"saved: Ton ruhiger, Bogen. %%Mutter krank.%%"_s);
         QCOMPARE(otherPart, u"refused: Ton ruhiger. %%Vater krank.%%"_s);
