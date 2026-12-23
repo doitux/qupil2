@@ -502,11 +502,14 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; int http = 0; FolderSync::Loaded loaded; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; bool there = false; int http = 0; FolderSync::Loaded loaded; };
     // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
     // database, then – only when that is complete – it takes the place of the data. Not when
     // the data are already waiting for the folder's (nothing of this device to keep)
     const bool replace = joinMode == ReplaceLocal && !m_app->awaitingSync();
+    // A password for a new folder: the page asked nothing about the data, there was none. One that
+    // is there after all (renamed back, set up by another device) is not joined unasked
+    const bool forNew = joinMode == Merge && !m_folderExists && !m_app->awaitingSync();
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
@@ -521,14 +524,18 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     // replaces it on the server – dropping the answer after a switch would leave the server
     // changed and the next default ("replace by the folder's") could empty this device's data.
     // So no switch of the data while it runs; it replaces them itself (replaceWithLoadedFromHeldWork)
-    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, loadedPath, deviceName, appVersion] {
+    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, forNew, loadedPath, deviceName, appVersion] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
         const std::optional<bool> setUp = sync.isSetUp();
         r.unknown = !setUp;
-        if (replace && r.unknown) {
-            // Not known whether there is a folder: "replace" must not become "merge" (OP-72)
+        r.there = forNew && setUp.value_or(false);
+        if (r.there)
+            return r;
+        if ((replace || forNew) && r.unknown) {
+            // Not known whether there is a folder: "replace" must not become "merge" (OP-72), nor
+            // a new folder joining an old one
             r.error = sync.error();
             r.http = folder.lastStatus();
             return r;
@@ -554,6 +561,14 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (replace && r.unknown && r.http != 401) {
             setError(qtTrId("sync.replace_unreadable") + unreadable(r.error));
             emit message(qtTrId("sync.replace_unreadable"));
+            return;
+        }
+        if (r.there) {
+            m_folderExists = true;
+            saveSettings();
+            emit folderExistsChanged();
+            emit message(qtTrId("sync.folder_there"));
+            checkFolder();   // whether it is the same data; else the page asks
             return;
         }
         if (replace && r.status == FolderSync::Status::NoPassword) {

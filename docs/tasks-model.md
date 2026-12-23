@@ -155,7 +155,8 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   changed in a lesson: `set` (marked), `taken` (taken back by hand), `dropped` (gone because the
   preparation was discarded). What stands is the sum of all lessons up to it, cancelled ones
   included (`Practice::lessonMarks`, `standing`; written only by `setDue`, `moveLesson` and
-  `handMarks`). The newest decision counts for its lesson and all later ones (`changeMark`).
+  `handMarks`). The newest decision counts for its lesson and all later ones (`changeMark`),
+  also when the lesson is cancelled or moves away from others of its day (`settleDay`).
   Until round 2 of PR #30 each lesson held the whole list (`[…]`): read as the changes to the
   lesson before, written in the new form with the next change on that card.
   A finished task is not shown as due; its mark comes back when "geschafft" is taken back
@@ -167,7 +168,8 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   `discardPreparation` take the text and the prepared lesson together; a lesson written down or
   closed is never moved or cancelled by them. A preparation that moves brings
   what its card shows; not what was taken back by hand on the way, but what was only discarded
-  there with another preparation. It stands on until it is taken back. Lessons in between keep
+  there with another preparation. It stands on until it is taken back, or
+  until a day whose preparation was discarded (what was discarded in between is void). Lessons in between keep
   their marks; on the days the card left, what stood there without it counts. If the new day has
   a lesson already, that one gets the discarded marks (`Practice::handMarks`). Sample data of the
   version before did not note `prepared`: `AppController::markPreparations` does it once, when
@@ -290,7 +292,8 @@ with (review rounds 12 and 13):
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a
   valid but incomplete folder that is loaded as it is (OP-73, phase 6). A check that fails, or a
   folder or key file that is gone meanwhile, ends the replace too: it never sets up a new folder
-  (`FolderSync::unlock(…, create = false)`, OP-72);
+  (`FolderSync::unlock(…, create = false)`, OP-72). The other way round, a password for a new
+  folder joins none that is there after all: the question comes (`aFolderThatIsThereAgainIsAskedAbout`);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;

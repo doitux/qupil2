@@ -2929,7 +2929,7 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "        if (replace && r.unknown) {",
+    "find": "        if ((replace || forNew) && r.unknown) {",
     "replace": "        if (false) {"
    },
    {
@@ -3136,7 +3136,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "marksInAnyOrder",
-   "expect": ", expected "
+   "expect": "marksInAnyOrder("
   }
  },
  {
@@ -3991,7 +3991,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "preparationsFromBeforeTheUpdateAreRecognized",
-   "expect": "(data->practicePreparations(m).size())"
+   "expect": "(preparation(held))"
   }
  },
  {
@@ -4187,6 +4187,51 @@
    "binary": "tst_controllers",
    "test": "replacingNeedsAFolderThatAnswers",
    "expect": "(cloud.folders)"
+  }
+ },
+ {
+  "name": "N9 a mark comes back beside a discarded one",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        const qsizetype changes = l.set.removeIf(gone) +",
+    "replace": "        const qsizetype changes = (l.id.isEmpty() ? l.set.removeIf(gone) : 0) +"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "takenBackBesideADiscardedOne",
+   "expect": "'!dueOn(m, day).contains(a)' returned"
+  }
+ },
+ {
+  "name": "N9 a closed lesson brings a discarded mark back",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        settleDay(lessons, at, true);\n",
+    "replace": "        settleDay(lessons, qMin(at, 0), true);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "discardingBesideAClosedLesson",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N9 a new password joins an old folder",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        r.there = forNew && setUp.value_or(false);",
+    "replace": "        r.there = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatIsThereAgainIsAskedAbout",
+   "expect": "(cloud.files)"
   }
  }
 ]

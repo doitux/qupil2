@@ -4201,6 +4201,10 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
         <translation>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</translation>
     </message>
+    <message id="sync.folder_there">
+        <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please choose what is to happen with the data and enter the password of that folder.</source>
+        <translation>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please choose what is to happen with the data and enter the password of that folder.</translation>
+    </message>
     <message id="sync.replace_gone">
         <source>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</source>
         <translation>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</translation>

@@ -626,6 +626,8 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
     const int from = indexOf(lessons, entryId);
     if (from < 0)
         return false;
+    if (date != lessons.at(from).date)
+        settleDay(lessons, from, false);
     if (date > lessons.at(from).date) {
         // On a later day: what was changed on the way is newer than what this lesson changed. A
         // mark only discarded there with another preparation goes along, one taken back does not
@@ -634,12 +636,15 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
         LessonMarks &moved = lessons[from];
         if (from < to && lessons.at(from + 1).date < date) {
             // Lessons between: for them everything stays as it was, the next one takes it over
+            // – where no lesson of its day says something about the task already
             LessonMarks &next = lessons[from + 1];
+            const int dayEnd = lastUntil(lessons, next.date);
+            const auto open = [&](const QString &id) { return lastChange(lessons, id, from, dayEnd) == LessonMarks::None; };
             for (const QString &id : std::as_const(moved.set))
-                if (next.change(id) == LessonMarks::None)
+                if (open(id))
                     next.set << id;
             for (const QString &id : std::as_const(moved.taken))
-                if (next.change(id) == LessonMarks::None)
+                if (open(id))
                     next.taken << id;
             next.changed = true;
             moved.set.clear();
@@ -660,9 +665,15 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
 bool Practice::cancelLesson(const QString &entryId)
 {
     // A lesson that was closed is not cancelled afterwards
-    return available()
-           && m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty()
-           && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
+    if (!available()
+        || !m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty())
+        return false;
+    QList<LessonMarks> lessons = lessonMarks(m_data->m_store->get(u"lesson_entry"_s, entryId).value(u"card_id"_s).toString());
+    if (const int at = indexOf(lessons, entryId); at >= 0)
+        settleDay(lessons, at, true);
+    m_data->m_store->beginBatch();
+    const bool ok = storeMarks(lessons) && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
+    return m_data->m_store->endBatch(ok) && ok;
 }
 
 bool Practice::handMarks(const QString &entryId, const QString &targetId)
@@ -830,6 +841,23 @@ void Practice::notDiscarded(QList<LessonMarks> &lessons, const QString &date, co
     for (LessonMarks &l : lessons)
         if (l.date >= date && l.dropped.removeIf([&](const QString &id) { return ids.contains(id); }) > 0)
             l.changed = true;
+}
+
+void Practice::settleDay(QList<LessonMarks> &lessons, int at, bool stays)
+{
+    // This lesson leaves its place in the order of its day: cancelled (stays) it comes before
+    // the closed ones, moved it is gone. What it said last about a task still counts there: the
+    // others of the day do not say the opposite any more
+    const LessonMarks here = lessons.at(at);
+    for (int i = 0; i < at; ++i) {
+        LessonMarks &l = lessons[i];
+        if (l.date != here.date)
+            continue;
+        const auto gone = [&](const QString &id) { return here.taken.contains(id) || here.dropped.contains(id); };
+        const auto set = [&](const QString &id) { return here.set.contains(id); };
+        const qsizetype changes = l.set.removeIf(gone) + (stays ? l.taken.removeIf(set) + l.dropped.removeIf(set) : 0);
+        l.changed = l.changed || changes > 0;
+    }
 }
 
 void Practice::changeMark(QList<LessonMarks> &lessons, int at, const QString &id, LessonMarks::Change to)

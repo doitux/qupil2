@@ -1249,6 +1249,7 @@ private slots:
         QStringList story;
         int now = 0;
         for (int step = 0; step < 24; ++step) {
+            Clock::pretend(Clock::today(), Clock::now().time().addSecs(60));   // two closings never at the same time
             const QList<QSet<QString>> before = standing();
             QList<QSet<QString>> want = before;
             int uncheckedFrom = kDays, uncheckedTo = kDays;   // days a card left: no lesson there
