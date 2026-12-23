@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2026-12-22 22:05
 
-**Build 66 gestartet**
+**Build 66 hochgeladen**
 
-- Build 66 (Commit a1f030c): queued, Upload: -, Testtext: -
+- Build 66 (Commit a1f030c): success, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/51216341798
 - Seit Build 65 (Commit 0e4ae7b)
 
