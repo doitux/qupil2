@@ -4478,5 +4478,20 @@
    "test": "sameDataThatAreNoLongerThere",
    "expect": "studentsIn(device.live(), u\"Woanders\"_s) == 1"
   }
+ },
+ {
+  "name": "N10 an open page keeps the answer about the data before",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            emit folderExistsChanged();\n            checkFolder();\n        }\n    });",
+    "replace": "            checkFolder();\n        }\n    });"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedCheckKeepsTheReasonOfThePause",
+   "expect": "(asked.count())"
+  }
  }
 ]

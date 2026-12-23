@@ -106,8 +106,11 @@ SyncController::SyncController(AppController *app, QObject *parent)
         if (!m_replacingData && connected() && !m_key.isEmpty())
             forgetKey(qtTrId("sync.paused_after_replace"));
         // Whether the folder shares the data is another question for other data (OP-65)
-        if (!m_replacingData && connected())
+        // – also on a page that is open, when the folder cannot be asked just now
+        if (!m_replacingData && connected()) {
+            emit folderExistsChanged();
             checkFolder();
+        }
     });
     connect(app, &AppController::busyChanged, this, [this] {
         if (!m_app->busy() && m_syncAgain) {
