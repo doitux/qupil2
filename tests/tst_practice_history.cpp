@@ -1260,6 +1260,10 @@ private slots:
             QCOMPARE(dueOn(m, day, here), QStringList { t });
             QCOMPARE(dueOn(m, day, there), QStringList { t });
         }
+        // A correction has a time of its own and does not move the lesson
+        QVERIFY(m_practice->setTaskTitle(t, u"Menuett in G"_s));
+        QVERIFY(!m_practice->correct(lena, card, now.addSecs(60), {}).isEmpty());
+        QCOMPARE(dueOn(m, day, here), QStringList { t });
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
     }
 

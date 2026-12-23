@@ -93,6 +93,9 @@ public:
     void failNext(const QByteArray &text) { m_failText = text; }
     //! The next request that contains the text is carried out, but its answer gets lost
     void loseAnswer(const QByteArray &text) { m_loseText = text; }
+    //! The answer to the next request that contains the text breaks off: all of it announced,
+    //! nothing of the content sent
+    void cutNext(const QByteArray &text) { m_cutText = text; }
     bool holding() const { return m_held != nullptr; }
     void release()
     {
@@ -201,6 +204,12 @@ private:
                 m_loseText.clear();
             reply(socket, lost ? 504 : 201);
         } else if (verb == "GET") {
+            if (!m_cutText.isEmpty() && path.endsWith(QString::fromUtf8(m_cutText)) && files.contains(path)) {
+                m_cutText.clear();
+                socket->write("HTTP/1.1 200 X\r\nConnection: close\r\nContent-Length: " + QByteArray::number(files.value(path).size()) + "\r\n\r\n");
+                socket->disconnectFromHost();
+                return;
+            }
             files.contains(path) ? reply(socket, 200, files.value(path)) : reply(socket, 404);
         } else if (verb == "DELETE") {
             reply(socket, files.remove(path) ? 204 : 404);
@@ -243,6 +252,7 @@ private:
     }
 
     QByteArray m_loseText;
+    QByteArray m_cutText;
     QTcpServer m_server;
     QHash<QTcpSocket *, QByteArray> m_buffers;
     QByteArray m_holdText, m_failText;
@@ -978,6 +988,28 @@ private slots:
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
         QCOMPARE(messages.count(), 1);   // once, also when it took two tries
         QVERIFY(messages.first().first().toString().startsWith(u"sync.folder_kept"_s));
+    }
+
+    void anAnswerThatBreaksOffIsNoEmptyFile()
+    {
+        // The folder is as it should be, this device just does not know of it; the answer with its
+        // key file breaks off. That is no empty key file: the folder stays where it is
+        // (fresh check of round 4)
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QSettings().setValue(u"sync/folderExists"_s, false);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        const auto files = cloud.files;
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        cloud.cutNext("Qupil/key.json");
+        device.sync->setPassword(u"Neu 7/8"_s, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(cloud.files, files);
+        QVERIFY(device.sync->needsPassword());
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.failed"_s);
     }
 
     void aWaitingDeviceSeesTheFolderToo()
