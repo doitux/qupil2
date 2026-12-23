@@ -4578,5 +4578,35 @@
    "test": "aFolderWithoutItsKeyFile",
    "expect": "contains(u\"sync.folder_kept\"_s)"
   }
+ },
+ {
+  "name": "N11 an answer that breaks off is an empty file",
+  "edits": [
+   {
+    "file": "src/app/WebDavFolder.cpp",
+    "find": "r.status >= 200 && r.status < 300)",
+    "replace": "r.status < 0)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anAnswerThatBreaksOffIsNoEmptyFile",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N11 a correction moves the lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "WHERE deleted = 0 AND kind = 0 AND entry_id = lesson_entry.id) AS closed",
+    "replace": "WHERE deleted = 0 AND entry_id = lesson_entry.id) AS closed"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closedByAClockThatIsBehind",
+   "expect": "(dueOn(m, day, here))"
+  }
  }
 ]

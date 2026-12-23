@@ -717,7 +717,7 @@ QVariantList Practice::lessonRows(const QString &cardId) const
     QVariantList binds;
     const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
     return m_data->rows(u"SELECT * FROM (SELECT id, card_id, date, state, dran, (SELECT MIN(closed_at) FROM lesson_close "
-                        u"WHERE deleted = 0 AND entry_id = lesson_entry.id) AS closed FROM lesson_entry "
+                        u"WHERE deleted = 0 AND kind = 0 AND entry_id = lesson_entry.id) AS closed FROM lesson_entry "
                         u"WHERE deleted = 0 AND "_s + where
                             + u") ORDER BY date, (closed IS NULL AND state <> 2), closed, id"_s,
                         binds);

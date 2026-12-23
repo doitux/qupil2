@@ -591,7 +591,7 @@ QString DataService::lessonOfDay(const QString &card, const QString &date) const
     // several closed ones the one closed last (OP-59)
     const QVariantList found = rows(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND card_id = ? AND date = ? AND state <> 2 "
                                     u"ORDER BY state = 1, (SELECT MIN(closed_at) FROM lesson_close WHERE deleted = 0 "
-                                    u"AND entry_id = lesson_entry.id) DESC, id LIMIT 1"_s,
+                                    u"AND kind = 0 AND entry_id = lesson_entry.id) DESC, id LIMIT 1"_s,
                                     { card, date });
     return found.isEmpty() ? QString() : found.first().toMap().value(u"id"_s).toString();
 }

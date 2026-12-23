@@ -82,6 +82,10 @@ WebDavFolder::Reply WebDavFolder::send(const QByteArray &verb, const QString &pa
     r.body = reply->readAll();
     if (reply->error() != QNetworkReply::NoError && r.status == 0)
         r.error = reply->errorString();
+    // An answer that breaks off is none: half a list or half a file must not pass for the whole
+    // one (fresh check of round 4). What it was about is asked again, or tried again later
+    if (reply->error() != QNetworkReply::NoError && r.status >= 200 && r.status < 300)
+        r = { 0, {}, reply->errorString() };
     reply->deleteLater();
     return r;
 }
