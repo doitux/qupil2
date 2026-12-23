@@ -1181,8 +1181,8 @@ private slots:
 
     void twoOpenLessonsOfADay()
     {
-        // From two devices. Closing or moving one of them changes nothing in what either shows
-        // (review round 3)
+        // From two devices. One that is closed goes on showing what it showed, one that moves takes
+        // nothing from the other; where they say the opposite, the last word counts (review round 3)
         Clock::pretend(QDate(2026, 12, 15), QTime(16, 0));
         QString lena;
         const QString m = screenLesson(u"Lena"_s, &lena);

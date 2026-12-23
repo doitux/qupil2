@@ -863,6 +863,50 @@ private slots:
         QVERIFY(!device.sync->sharesData());
     }
 
+    void sameDataThatAreNoLongerThere_data()
+    {
+        QTest::addColumn<bool>("stillThere");
+        QTest::newRow("another device started over") << false;
+        QTest::newRow("still the same data") << true;
+    }
+
+    void sameDataThatAreNoLongerThere()
+    {
+        // The folder had this device's data, so the page asks only for the password. Another
+        // device starts over with data of its own; its password must not mix the two unasked. The
+        // same data are joined without a question as before (fresh check of round 3)
+        QFETCH(bool, stillThere);
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        const QString mine = u"Qupil/changes/"_s + device.app->database()->deviceId();
+        cloud.folders.insert(mine);
+        QVERIFY(device.app->database()->setMeta(u"ask_before_joining"_s, QString()));
+        QVERIFY(waitUntil([&] { return device.sync->sharesData() && !device.sync->busy(); }));   // the look after the start
+        if (!stillThere)
+            cloud.folders.remove(mine);
+        const auto files = cloud.files;
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        if (stillThere) {
+            QVERIFY(waitUntil([&] { return studentsIn(device.live(), u"Woanders"_s) == 1; }));
+            return;
+        }
+        QCOMPARE(cloud.files, files);
+        QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
+        QVERIFY(device.sync->needsPassword());
+        QVERIFY(device.sync->folderExists());
+        QVERIFY(!device.sync->sharesData());   // so the page asks now
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.folder_other"_s);
+        // Answered: together
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && studentsIn(device.live(), u"Woanders"_s) == 1; }));
+    }
+
     void aWaitingDeviceSeesTheFolderToo()
     {
         // A device that waits for the first data and saw no folder: "choose a password". One is
