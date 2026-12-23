@@ -112,6 +112,8 @@ def class_of(path):
     for name in list(counts):
         if re.fullmatch(r"Q[A-Z]\w*|Qt|std", name):
             del counts[name]   # Qt's classes, not the file's own
+        elif re.search(rf"^[ \t]+(?:struct|class|enum class) {name}\b", text, re.M):
+            del counts[name]   # declared inside the file's class (23.12.2026)
     return max(counts, key=counts.get) if counts else path.stem
 
 

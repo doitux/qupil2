@@ -237,6 +237,29 @@ def _(root):
     return {"base": base, "strict": True}
 
 
+def nested_repo(root, test):
+    """A header whose class has a struct inside that is named more often than the class itself"""
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.h").write_text(
+        "class Practice\n{\n    struct Marks { enum Change { None }; };\n"
+        "    Marks::Change a();\n    Marks::Change b();\n};\n", encoding="utf-8")
+    (root / "tests/tst_x.cpp").write_text(test, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
+    return {"base": base, "strict": True}
+
+
+@case("a struct inside a class is not the file's class", "")
+def _(root):
+    return nested_repo(root, "void t() { Practice p; }\n")
+
+
+@case("a header with a struct inside still needs its class tested", "src/app/Practice.h (Practice)")
+def _(root):
+    return nested_repo(root, "void t() { other(); }\n")
+
+
 # ---------------------------------------------------------------- review round 3: what still got through
 
 
