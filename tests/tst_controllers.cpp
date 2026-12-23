@@ -829,7 +829,6 @@ private slots:
         Device device;
         signIn(cloud);
         QSettings().setValue(u"sync/folderExists"_s, false);
-        cloud.failNext("PROPFIND /remote.php/dav/files/lehrkraft/Qupil ");   // the look at the start
         QVERIFY(device.start());
         QVERIFY(device.app->database()->setMeta(u"awaiting_sync"_s, u"1"_s));
         QVERIFY(waitUntil([&] { return !device.sync->busy(); }));

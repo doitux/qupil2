@@ -248,6 +248,7 @@ private:
     static QStringList discardedOnTheWay(const QList<LessonMarks> &lessons, int from, int to);
     static void notDiscarded(QList<LessonMarks> &lessons, const QString &date, const QStringList &ids);
     static void settleDay(QList<LessonMarks> &lessons, int at, bool stays);
+    static void keepShown(QList<LessonMarks> &lessons, int at);
     static void changeMark(QList<LessonMarks> &lessons, int at, const QString &id, LessonMarks::Change to);
     bool cardHasContent(const QString &cardId) const;
     bool mergeCards(const QString &into, const QString &from);

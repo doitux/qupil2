@@ -678,12 +678,13 @@ bool Practice::cancelLesson(const QString &entryId)
 bool Practice::handMarks(const QString &entryId, const QString &targetId)
 {
     // The preparation goes into a lesson that is there already: its marks stand in it anyway,
-    // but for those discarded on the way with another preparation
+    // but for those discarded on the way with another preparation. Also when it is closed: what
+    // was given in it is in its closing, a mark stands from there on (review round 3)
     const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
     QList<LessonMarks> lessons = lessonMarks(entry.value(u"card_id"_s).toString());
     const int from = indexOf(lessons, entryId);
     const int to = indexOf(lessons, targetId);
-    if (from < 0 || to <= from || lessons.at(to).state != 0)
+    if (from < 0 || to <= from)
         return from >= 0 && to >= 0;   // nothing to hand over
     const QStringList discarded = discardedOnTheWay(lessons, from, to);
     if (discarded.isEmpty())
@@ -846,18 +847,37 @@ void Practice::settleDay(QList<LessonMarks> &lessons, int at, bool stays)
 {
     // This lesson leaves its place in the order of its day: cancelled (stays) it comes before
     // the closed ones, moved it is gone. What it said last about a task still counts there: the
-    // others of the day do not say the opposite any more (a closed one keeps what it showed when
-    // this one only moves)
+    // others of the day do not say the opposite any more. When it only moves, that goes for the
+    // cancelled ones alone: a closed or open one keeps what it shows
     const LessonMarks here = lessons.at(at);
     for (int i = 0; i < at; ++i) {
         LessonMarks &l = lessons[i];
-        if (l.date != here.date || (!stays && l.state == 1))
+        if (l.date != here.date || (!stays && l.state != 2))
             continue;
         const auto gone = [&](const QString &id) { return here.taken.contains(id) || here.dropped.contains(id); };
         const auto set = [&](const QString &id) { return here.set.contains(id); };
         const qsizetype changes = l.set.removeIf(gone) + (stays ? l.taken.removeIf(set) + l.dropped.removeIf(set) : 0);
         l.changed = l.changed || changes > 0;
     }
+}
+
+void Practice::keepShown(QList<LessonMarks> &lessons, int at)
+{
+    // Closed, a lesson comes before the open ones of its day. Where it followed one of them (two
+    // devices), what it showed because of that becomes its own (review round 3)
+    const QStringList shown = standing(lessons, at);
+    LessonMarks &here = lessons[at];
+    QStringList before;
+    for (int i = 0; i < at; ++i)
+        if (lessons.at(i).date != here.date || lessons.at(i).state != 0)
+            before = addChanges(before, lessons.at(i));
+    before = addChanges(before, here);
+    for (const QString &id : shown)
+        if (!before.contains(id))
+            here.set << id, here.changed = true;
+    for (const QString &id : std::as_const(before))
+        if (!shown.contains(id))
+            here.taken << id, here.changed = true;
 }
 
 void Practice::changeMark(QList<LessonMarks> &lessons, int at, const QString &id, LessonMarks::Change to)
@@ -1125,6 +1145,7 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     if (card.isEmpty())
         return {};
     const QString closedAt = at.toUTC().toString(Qt::ISODateWithMs);
+    QList<LessonMarks> lessons = lessonMarks(card);   // in the order before the closing
     QStringList made;
     QList<QPair<QString, QString>> publish;   // point, closing
     store->beginBatch();
@@ -1187,8 +1208,11 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     }
     for (const auto &[pointId, closingId] : std::as_const(publish))
         ok = ok && store->update(u"task_point"_s, pointId, { { u"published_in"_s, closingId } });
-    if (!made.isEmpty() && entry.value(u"state"_s).toInt() != 1)
-        ok = ok && store->update(u"lesson_entry"_s, entryId, { { u"state"_s, 1 } });
+    if (!made.isEmpty() && entry.value(u"state"_s).toInt() != 1) {
+        if (const int here = indexOf(lessons, entryId); here >= 0)
+            keepShown(lessons, here);
+        ok = ok && storeMarks(lessons) && store->update(u"lesson_entry"_s, entryId, { { u"state"_s, 1 } });
+    }
     if (!store->endBatch(ok) || !ok)
         return {};
     return made;

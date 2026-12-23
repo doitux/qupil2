@@ -118,7 +118,7 @@ public:
     */
     //! What the user was asked about (review round 3): only the folder that is there (else
     //! NoPassword), only a new one (else AlreadyThere, nothing opened or overwritten), or
-    //! whichever it is – for a device without data of its own
+    //! whichever it is (tests; the app always knows)
     enum class Want { Existing, New, Either };
     QByteArray unlock(const QString &password, Status *status, Want want = Want::Either);
     /*!

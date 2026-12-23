@@ -156,7 +156,8 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   preparation was discarded). What stands is the sum of all lessons up to it, cancelled ones
   included (`Practice::lessonMarks`, `standing`; written only by `setDue`, `moveLesson` and
   `handMarks`). The newest decision counts for its lesson and all later ones (`changeMark`),
-  also when the lesson is cancelled or moves away from others of its day (`settleDay`).
+  also when the lesson is cancelled or moves away from others of its day (`settleDay`)
+  or is closed before an open one it followed (`keepShown`).
   Until round 2 of PR #30 each lesson held the whole list (`[…]`): read as the changes to the
   lesson before, written in the new form with the next change on that card.
   A finished task is not shown as due; its mark comes back when "geschafft" is taken back
@@ -171,7 +172,7 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   there with another preparation. It stands on until it is taken back, or
   until a day whose preparation was discarded (what was discarded in between is void). Lessons in between keep
   their marks; on the days the card left, what stood there without it counts. If the new day has
-  a lesson already, that one gets the discarded marks (`Practice::handMarks`). Sample data of the
+  a lesson already, that one gets the discarded marks, closed or not (`Practice::handMarks`). Sample data of the
   version before did not note `prepared`: `AppController::markPreparations` does it once, when
   they open for the first time (`preparations_marked` in `meta`), and only for days to come: an
   older one may have been held and saved without a note, it stays a lesson.
@@ -293,7 +294,7 @@ with (review rounds 12 and 13):
   valid but incomplete folder that is loaded as it is (OP-73, phase 6). A check that fails, or a
   folder or key file that is gone meanwhile, ends the replace too: it never sets up a new folder
   (OP-72). `FolderSync::unlock` is told what the page asked about (`Want`): the folder that is
-  there, a new one, or either (only a device without data of its own). A new one joins none that is there after
+  there or a new one, also for a device without data of its own. A new one joins none that is there after
   all, its key file is created with `If-None-Match: *` and never written over another one: the
   question comes (`aFolderThatIsThereAgainIsAskedAbout`, `aFolderThatAppearsWhileSettingUp`);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile

@@ -1318,26 +1318,19 @@ private slots:
     void folderSetUpByTwoAtOnce()
     {
         // The key file of another device appears right after this one looked for it (review round
-        // 3): a device without data opens it with the same password, one that was to set up a new
-        // folder is told; the key file stays as it is
+        // 3): it is told, and the key file stays as it is
         MemoryFolder cloud;
         FolderSync::Status status;
         const QByteArray first = FolderSync(nullptr, &cloud).unlock(u"Bratsche 4/4"_s, &status);
         QVERIFY(!first.isEmpty());
         const QMap<QString, QByteArray> files = cloud.files;
-        cloud.hideOnce = true;
-        const QByteArray second = FolderSync(nullptr, &cloud).unlock(u"Bratsche 4/4"_s, &status);
-        QCOMPARE(second, first);
-        QCOMPARE(status, FolderSync::Status::Ok);
-        cloud.hideOnce = true;
-        QVERIFY(FolderSync(nullptr, &cloud).unlock(u"ganz anders"_s, &status).isEmpty());
-        QCOMPARE(status, FolderSync::Status::WrongPassword);
         for (const bool hidden : { true, false }) {
             cloud.hideOnce = hidden;
             QVERIFY(FolderSync(nullptr, &cloud).unlock(u"Bratsche 4/4"_s, &status, FolderSync::Want::New).isEmpty());
             QCOMPARE(status, FolderSync::Status::AlreadyThere);
         }
         QCOMPARE(cloud.files, files);
+        QCOMPARE(FolderSync(nullptr, &cloud).unlock(u"Bratsche 4/4"_s, &status, FolderSync::Want::Existing), first);
     }
 
     void cloudFaultsDeleteNothing()

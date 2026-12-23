@@ -509,10 +509,8 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const bool replace = joinMode == ReplaceLocal && !m_app->awaitingSync();
     // A password for a new folder: the page asked nothing about the data, there was none. One that
     // is there after all (renamed back, set up by another device) is not joined unasked
-    const bool forNew = joinMode == Merge && !m_folderExists && !m_app->awaitingSync();
-    const FolderSync::Want want = forNew ? FolderSync::Want::New
-        : m_app->awaitingSync()          ? FolderSync::Want::Either   // nothing here that could be mixed
-                                         : FolderSync::Want::Existing;
+    const bool forNew = joinMode == Merge && !m_folderExists;
+    const FolderSync::Want want = forNew ? FolderSync::Want::New : FolderSync::Want::Existing;
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();

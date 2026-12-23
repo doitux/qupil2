@@ -4214,8 +4214,8 @@
    },
    {
     "file": "src/app/SyncController.cpp",
-    "find": "forNew ? FolderSync::Want::New\n",
-    "replace": "forNew ? FolderSync::Want::Either\n"
+    "find": "forNew ? FolderSync::Want::New : FolderSync::Want::Existing;",
+    "replace": "forNew ? FolderSync::Want::Either : FolderSync::Want::Existing;"
    }
   ],
   "unit": {
@@ -4289,29 +4289,14 @@
   "edits": [
    {
     "file": "src/app/SyncController.cpp",
-    "find": "                                         : FolderSync::Want::Existing;",
-    "replace": "                                         : replace ? FolderSync::Want::Existing : FolderSync::Want::Either;"
+    "find": "forNew ? FolderSync::Want::New : FolderSync::Want::Existing;",
+    "replace": "forNew ? FolderSync::Want::New : replace ? FolderSync::Want::Existing : FolderSync::Want::Either;"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "togetherNeedsTheFolderItWasAskedAbout",
    "expect": "'cloud.files.isEmpty() && cloud.folders.isEmpty()' returned"
-  }
- },
- {
-  "name": "N10 a device without data does not open what appeared",
-  "edits": [
-   {
-    "file": "src/core/FolderSync.cpp",
-    "find": "        if (there && want == Want::Either)",
-    "replace": "        if (false)"
-   }
-  ],
-  "unit": {
-   "binary": "tst_core",
-   "test": "folderSetUpByTwoAtOnce",
-   "expect": "(second)"
   }
  },
  {
@@ -4342,6 +4327,81 @@
    "binary": "tst_practice_history",
    "test": "marksInAnyOrder",
    "expect": "marksInAnyOrder("
+  }
+ },
+ {
+  "name": "N10 a closed lesson gets no discarded marks",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (from < 0 || to <= from)\n",
+    "replace": "    if (from < 0 || to <= from || lessons.at(to).state == 1)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingIntoAClosedLesson",
+   "expect": "(dueOn(m, day))"
+  }
+ },
+ {
+  "name": "N10 a closed lesson shows a mark taken back before it",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (!shown.contains(id))\n            here.taken",
+    "replace": "        if (id.isEmpty())\n            here.taken"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, day, second))"
+  }
+ },
+ {
+  "name": "N10 a closed lesson loses a mark it only followed",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (!before.contains(id))\n            here.set",
+    "replace": "        if (id.isEmpty())\n            here.set"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, later, fourth))"
+  }
+ },
+ {
+  "name": "N10 an open lesson loses its mark to one that moves",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "(!stays && l.state != 2))",
+    "replace": "(!stays && l.state == 1))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, last, fifth))"
+  }
+ },
+ {
+  "name": "N10 a waiting device is not told of the folder",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "    const bool forNew = joinMode == Merge && !m_folderExists;\n",
+    "replace": "    const bool forNew = joinMode == Merge && !m_folderExists && !m_app->awaitingSync();\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aWaitingDeviceSeesTheFolderToo",
+   "expect": "'device.sync->folderExists()' returned"
   }
  }
 ]

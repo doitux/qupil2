@@ -311,8 +311,6 @@ QByteArray FolderSync::unlock(const QString &password, Status *status, Want want
     if (!m_remote->create(path(u"key.json"_s), QJsonDocument(info).toJson())) {
         Crypto::wipe(key);
         const bool there = m_remote->lastErrorWasThere();
-        if (there && want == Want::Either)
-            return unlock(password, status, Want::Existing);
         fail(m_remote->lastError());
         if (there)
             *status = Status::AlreadyThere;
