@@ -151,10 +151,13 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   `savePracticeLesson(…, entryId)`, `savePracticePreparation(…, entryId)`,
   `practiceCardInfo().unclosedId`). Without an id, the day's open lesson comes first, then a
   held one; an id of another card or day is refused.
-- **"dran" stands until it is taken back (D-09, OP-60).** `lesson_entry.dran` holds the marks of
-  a lesson as a whole; a lesson without a list has the one of the lesson before it, and a change
-  goes into the later lessons that have a list already (`Practice::dueTasks`, `setDue`: the only
-  places that read and write it). `[]` means "all taken back", an empty field "none written".
+- **"dran" stands until it is taken back (D-09, OP-60).** `lesson_entry.dran` holds only what
+  changed in a lesson: `set` (marked), `taken` (taken back by hand), `dropped` (gone because the
+  preparation was discarded). What stands is the sum of all lessons up to it, cancelled ones
+  included (`Practice::lessonMarks`, `standing`; written only by `setDue`, `moveLesson` and
+  `handMarks`). The newest decision counts for its lesson and all later ones (`changeMark`).
+  Until round 2 of PR #30 each lesson held the whole list (`[…]`): read as the changes to the
+  lesson before, written in the new form with the next change on that card.
   A finished task is not shown as due; its mark comes back when "geschafft" is taken back
   (22.12.2026).
 - **A preparation (OP-58, OP-61).** `lesson_entry.preparation` is `prepared` from "Vorbereiten"
@@ -162,11 +165,14 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   with the chosen tasks, and a card of its own for chosen tasks without text. The hint "saved,
   not closed" leaves out a lesson only prepared until it has begun. `postponePreparation` and
   `discardPreparation` take the text and the prepared lesson together; a lesson written down or
-  closed is never moved or cancelled by them. A preparation that moves takes the marks standing
-  on the new day, also those left by one discarded there (a paused task). Several
-  cancelled ones on one day get the marks of the lesson that leaves it (`Practice::alignCancelled`). Sample data of the
+  closed is never moved or cancelled by them. A preparation that moves brings
+  what its card shows; not what was taken back by hand on the way, but what was only discarded
+  there with another preparation. It stands on until it is taken back. Lessons in between keep
+  their marks; on the days the card left, what stood there without it counts. If the new day has
+  a lesson already, that one gets the discarded marks (`Practice::handMarks`). Sample data of the
   version before did not note `prepared`: `AppController::markPreparations` does it once, when
-  they open for the first time (`preparations_marked` in `meta`).
+  they open for the first time (`preparations_marked` in `meta`), and only for days to come: an
+  older one may have been held and saved without a note, it stays a lesson.
 - **Another lesson on the same day (OP-59).** The id `new` asks for one of its own
   (`practiceLesson`, `savePracticeLesson`); `practiceHistory` numbers the lessons of such a day
   (`of_day`). Without an id the day's lesson is the open one, else the one closed last
@@ -282,8 +288,9 @@ with (review rounds 12 and 13):
   nothing; the user is told and still asked before joining. "Replace with the other device's
   data" over Wi-Fi works the same way (`WifiSync::loadInto`, `WifiController::replaceByPeer`).
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a
-  valid but incomplete folder that is loaded as it is (OP-73, phase 6); a failed check whether
-  the folder exists still merges (OP-72);
+  valid but incomplete folder that is loaded as it is (OP-73, phase 6). A check that fails, or a
+  folder or key file that is gone meanwhile, ends the replace too: it never sets up a new folder
+  (`FolderSync::unlock(…, create = false)`, OP-72);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;

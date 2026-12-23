@@ -33,6 +33,7 @@
 #include <memory>
 #include <tuple>
 
+#include "Clock.h"
 #include "Database.h"
 #include "DemoData.h"
 #include "SystemBars.h"
@@ -324,8 +325,9 @@ bool AppController::openDatabase(QString *error)
     Sample data of the version before: "Vorbereiten" (nothing else) wrote marks ("dran") into the
     lesson, but not that it is only prepared (DataService::onlyPrepared). Done once, when they
     open for the first time with this version: later a lesson with marks and without a note may
-    be one saved in the lesson window (review round 1 of PR #30). A lesson with something ticked
-    or finished on its day was held, also without a note: not touched.
+    be one saved in the lesson window (review round 1 of PR #30). Only lessons still to come: one
+    of today or before may have been held and saved without a note, that version did not tell
+    them apart – it stays a lesson (review round 2).
 */
 void AppController::markPreparations()
 {
@@ -335,9 +337,8 @@ void AppController::markPreparations()
     QStringList entries;
     QSqlQuery q(m_db->connection());
     bool ok = q.exec(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND state = 0 AND COALESCE(dran, '') <> '' "
-                     u"AND COALESCE(note_id, '') = '' AND COALESCE(preparation, '') = '' "
-                     u"AND NOT EXISTS (SELECT 1 FROM practice_task t LEFT JOIN task_point p ON p.task_id = t.id "
-                     u"WHERE t.card_id = lesson_entry.card_id AND lesson_entry.date IN (t.finished, p.done_on))"_s);
+                     u"AND COALESCE(note_id, '') = '' AND COALESCE(preparation, '') = '' AND date > '%1'"_s
+                         .arg(Qupil::Clock::today().toString(Qt::ISODate)));
     while (ok && q.next())
         entries << q.value(0).toString();
     q.finish();

@@ -502,7 +502,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; bool unknown = false; int http = 0; FolderSync::Loaded loaded; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; int http = 0; FolderSync::Loaded loaded; };
     // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
     // database, then – only when that is complete – it takes the place of the data. Not when
     // the data are already waiting for the folder's (nothing of this device to keep)
@@ -526,7 +526,6 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         FolderSync sync(nullptr, &folder);
         Result r;
         const std::optional<bool> setUp = sync.isSetUp();
-        r.existed = setUp.value_or(false);
         r.unknown = !setUp;
         if (replace && r.unknown) {
             // Not known whether there is a folder: "replace" must not become "merge" (OP-72)
@@ -534,10 +533,11 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             r.http = folder.lastStatus();
             return r;
         }
-        r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
+        // To replace, the folder must be there: never set up a new one (review round 2)
+        r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status, !replace);
         r.error = sync.error();
         r.http = folder.lastStatus();
-        if (!r.key.isEmpty() && replace && r.existed)
+        if (!r.key.isEmpty() && replace)
             r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
     }, [this, replace, loadedPath, ticket, generation](const Result &r) {
@@ -556,6 +556,16 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.replace_unreadable"));
             return;
         }
+        if (replace && r.status == FolderSync::Status::NoPassword) {
+            // Removed or renamed since it was seen: nothing replaced, joined or uploaded. The page
+            // now offers to set one up, which is a decision of its own
+            m_folderExists = false;
+            saveSettings();
+            setError(qtTrId("sync.replace_gone"));
+            emit folderExistsChanged();
+            emit message(qtTrId("sync.replace_gone"));
+            return;
+        }
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
             return;
@@ -566,7 +576,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.failed").arg(text));
             return;
         }
-        if (replace && r.existed && !r.loaded.complete()) {
+        if (replace && !r.loaded.complete()) {
             // The folder could not be loaded completely, or holds no data: nothing is replaced,
             // nothing joined, the question stays (loadInto removed what it had loaded)
             const QString text = r.loaded.status == FolderSync::Status::Ok ? qtTrId("sync.replace_empty")
@@ -579,7 +589,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         m_key = r.key;
         m_folderExists = true;
         saveSettings();
-        if (replace && r.existed) {
+        if (replace) {
             m_replacingData = true;
             const AppController::Replaced replaced = m_app->replaceWithLoaded(loadedPath, ticket);
             m_replacingData = false;

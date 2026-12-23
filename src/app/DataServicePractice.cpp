@@ -975,8 +975,11 @@ QString DataService::postponePreparation(const QString &membershipId, const QStr
     // A lesson only prepared goes along; one written down or closed stays where it was. A lesson
     // on the new day has the marks already (they stand until taken back)
     const QString entry = ok ? preparedLesson(card, date) : QString();
-    if (!entry.isEmpty())
-        ok = lessonOfDay(card, target).isEmpty() ? m_practice->moveLesson(entry, target) : m_practice->cancelLesson(entry);
+    if (!entry.isEmpty()) {
+        const QString there = lessonOfDay(card, target);
+        ok = there.isEmpty() ? m_practice->moveLesson(entry, target)
+                             : m_practice->handMarks(entry, there) && m_practice->cancelLesson(entry);
+    }
     return m_store->endBatch(ok) && ok ? target : QString();
 }
 
@@ -996,7 +999,7 @@ bool DataService::discardPreparation(const QString &membershipId, const QString 
         for (const QString &id : m_practice->dueTasks(card, date, entry))
             if (m_practice->task(id).value(u"state"_s).toInt() == Practice::Active)
                 shown << id;
-        ok = m_practice->setDue(entry, {}, shown) && m_practice->cancelLesson(entry);
+        ok = m_practice->setDue(entry, {}, shown, true) && m_practice->cancelLesson(entry);
     }
     return m_store->endBatch(ok) && ok;
 }

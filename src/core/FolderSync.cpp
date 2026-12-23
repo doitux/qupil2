@@ -257,10 +257,10 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
     return out;
 }
 
-QByteArray FolderSync::unlock(const QString &password, Status *status)
+QByteArray FolderSync::unlock(const QString &password, Status *status, bool create)
 {
     *status = Status::Failed;
-    if (!m_remote->makeFolder(m_root)) {
+    if (create && !m_remote->makeFolder(m_root)) {
         fail(m_remote->lastError());
         return {};
     }
@@ -283,6 +283,11 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
     }
     if (!m_remote->lastErrorWasNotFound()) {
         fail(m_remote->lastError());
+        return {};
+    }
+    if (!create) {
+        fail(u"key.json missing"_s);
+        *status = Status::NoPassword;
         return {};
     }
 

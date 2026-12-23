@@ -4202,6 +4202,10 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
         <translation>Die Daten im Nextcloud-Ordner ließen sich nicht lesen – es wurde nichts ersetzt. Bitte noch einmal versuchen.</translation>
     </message>
+    <message id="sync.replace_gone">
+        <source>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</source>
+        <translation>Der Qupil-Ordner in der Nextcloud ist nicht mehr da – es wurde nichts ersetzt und nichts hochgeladen, Ihre Daten bleiben, wie sie sind. Vielleicht wurde er umbenannt oder gelöscht. Wenn Sie jetzt ein Passwort festlegen, legt Qupil einen neuen Ordner mit den Daten dieses Geräts an.</translation>
+    </message>
     <message id="wifi.replace_empty">
         <source>The other device holds no data yet – nothing was replaced, your data stay as they are.</source>
         <translation>Auf dem anderen Gerät liegen noch keine Daten – es wurde nichts ersetzt, Ihre Daten bleiben, wie sie sind.</translation>

@@ -111,7 +111,8 @@ public:
         First device: creates key.json for this password. Other devices: checks
         the password. Returns the key to keep on this device (empty on failure).
     */
-    QByteArray unlock(const QString &password, Status *status);
+    //! \a create: false where only a folder that is there will do ("replace"): NoPassword then
+    QByteArray unlock(const QString &password, Status *status, bool create = true);
     /*!
         Starts over with this device's data: the existing folder is kept under
         a new name (Qupil-2026-10-15-1420) and a new one is set up for this
