@@ -4448,5 +4448,35 @@
    "test": "anotherFolderIsNotTheSameData",
    "expect": "'!device.sync->sharesData()' returned"
   }
+ },
+ {
+  "name": "N10 other data join as if they were the same",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            r.other = origins && !anyKnown(*origins, known);",
+    "replace": "            r.other = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "sameDataThatAreNoLongerThere",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N10 the same data are asked about",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            r.other = origins && !anyKnown(*origins, known);",
+    "replace": "            r.other = origins.has_value();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "sameDataThatAreNoLongerThere",
+   "expect": "studentsIn(device.live(), u\"Woanders\"_s) == 1"
+  }
  }
 ]

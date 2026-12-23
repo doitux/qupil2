@@ -4201,6 +4201,10 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
         <translation>Les données du dossier Nextcloud n’ont pas pu être lues – rien n’a été remplacé. Veuillez réessayer.</translation>
     </message>
+    <message id="sync.folder_other">
+        <source>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. Please choose what is to happen with the data and enter the password of the folder.</source>
+        <translation>Le dossier Nextcloud contient maintenant d’autres données que cet appareil – rien n’a été fusionné ni envoyé. Veuillez choisir ce qu’il faut faire des données et saisir le mot de passe du dossier.</translation>
+    </message>
     <message id="sync.folder_there">
         <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>
         <translation>Il existe finalement déjà un dossier Qupil dans le Nextcloud – rien n’a été fusionné ni envoyé. Veuillez saisir le mot de passe de ce dossier. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire.</translation>

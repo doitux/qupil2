@@ -71,6 +71,7 @@ public:
     bool needsPassword() const { return connected() && m_key.isEmpty(); }
     bool folderExists() const { return m_folderExists; }
     bool sharesData() const;
+    static bool anyKnown(const QStringList &origins, const QStringList &known);
     bool busy() const { return m_busy; }
     bool checking() const { return m_checking; }
     QString lastSync() const { return m_lastSync; }

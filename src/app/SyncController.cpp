@@ -441,9 +441,12 @@ void SyncController::resetAll()
 
 bool SyncController::sharesData() const
 {
-    const QStringList known = m_app->syncHistory();
-    return std::any_of(m_folderOrigins.cbegin(), m_folderOrigins.cend(),
-                       [&known](const QString &origin) { return known.contains(origin); });
+    return anyKnown(m_folderOrigins, m_app->syncHistory());
+}
+
+bool SyncController::anyKnown(const QStringList &origins, const QStringList &known)
+{
+    return std::any_of(origins.cbegin(), origins.cend(), [&known](const QString &origin) { return known.contains(origin); });
 }
 
 void SyncController::checkFolder()
@@ -505,7 +508,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; int http = 0; FolderSync::Loaded loaded; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; bool other = false; QStringList origins; int http = 0; FolderSync::Loaded loaded; };
     // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
     // database, then – only when that is complete – it takes the place of the data. Not when
     // the data are already waiting for the folder's (nothing of this device to keep)
@@ -513,6 +516,10 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     // A password for a new folder: the page asked nothing about the data, there was none. One that
     // is there after all (renamed back, set up by another device) is not joined unasked
     const bool forNew = joinMode == Merge && !m_folderExists;
+    // The same data as here: the page asked nothing about them. Looked at again before joining,
+    // another device may have started over meanwhile
+    const bool unasked = joinMode == Merge && m_folderExists && sharesData();
+    const QStringList known = m_app->syncHistory();
     const FolderSync::Want want = forNew ? FolderSync::Want::New : FolderSync::Want::Existing;
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
@@ -528,7 +535,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     // replaces it on the server – dropping the answer after a switch would leave the server
     // changed and the next default ("replace by the folder's") could empty this device's data.
     // So no switch of the data while it runs; it replaces them itself (replaceWithLoadedFromHeldWork)
-    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, forNew, want, loadedPath, deviceName, appVersion] {
+    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, forNew, want, unasked, known, loadedPath, deviceName, appVersion] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
@@ -550,6 +557,17 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status, want);
         r.error = sync.error();
         r.http = folder.lastStatus();
+        if (!r.key.isEmpty() && unasked) {
+            const std::optional<QStringList> origins = sync.origins();
+            r.origins = origins.value_or(QStringList());
+            r.other = origins && !anyKnown(*origins, known);
+            if (!origins || r.other) {   // not known: not joined either
+                Qupil::Crypto::wipe(r.key);
+                r.key.clear();
+                r.error = sync.error();
+                r.http = folder.lastStatus();
+            }
+        }
         if (!r.key.isEmpty() && replace)
             r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
@@ -567,6 +585,12 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (replace && r.unknown && r.http != 401) {
             setError(qtTrId("sync.replace_unreadable") + unreadable(r.error));
             emit message(qtTrId("sync.replace_unreadable"));
+            return;
+        }
+        if (r.other) {
+            m_folderOrigins = r.origins;
+            emit folderExistsChanged();   // the page asks now
+            emit message(qtTrId("sync.folder_other"));
             return;
         }
         if (r.status == FolderSync::Status::AlreadyThere) {

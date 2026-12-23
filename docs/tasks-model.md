@@ -296,7 +296,9 @@ with (review rounds 12 and 13):
   (OP-72). `FolderSync::unlock` is told what the page asked about (`Want`): the folder that is
   there or a new one, also for a device without data of its own. A new one joins none that is there after
   all, its key file is created with `If-None-Match: *` and never written over another one: the
-  question comes (`aFolderThatIsThereAgainIsAskedAbout`, `aFolderThatAppearsWhileSettingUp`);
+  question comes (`aFolderThatIsThereAgainIsAskedAbout`, `aFolderThatAppearsWhileSettingUp`). Where the page
+  asks nothing because the folder has the same data (`sharesData`), that is looked at once more before
+  joining (`sameDataThatAreNoLongerThere`);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;
