@@ -163,7 +163,8 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   not closed" leaves out a lesson only prepared until it has begun. `postponePreparation` and
   `discardPreparation` take the text and the prepared lesson together; a lesson written down or
   closed is never moved or cancelled by them. A preparation that moves takes the marks standing
-  on the new day, also those left by one discarded there (a paused task). Sample data of the
+  on the new day, also those left by one discarded there (a paused task). Several
+  cancelled ones on one day have the same list (`Practice::cancelLesson`). Sample data of the
   version before did not note `prepared`: `AppController::markPreparations` does it once, when
   they open for the first time (`preparations_marked` in `meta`).
 - **Another lesson on the same day (OP-59).** The id `new` asks for one of its own
@@ -275,8 +276,9 @@ with (review rounds 12 and 13):
   device, and the decision was not taken back (`cancelReplace`, called wherever it changes:
   another choice, a device forgotten, the Nextcloud disconnected or signed into again, a
   reset; rule `check_replace_decisions`). Wi-Fi and the Nextcloud have a ticket of their own
-  (`ReplaceBy`): a decision about one leaves the other's alone. After a Wi-Fi replace every
-  other device waits for its own answer, it may still have the data from before. Otherwise nothing is replaced and the user is told). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
+  (`ReplaceBy`): removing a device or the account takes back only its own, a new answer to how
+  the data go together takes back both. After a Wi-Fi replace every other device waits for its
+  own answer (it may still have the data from before), and "together" with one frees no other. Otherwise nothing is replaced and the user is told). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
   nothing; the user is told and still asked before joining. "Replace with the other device's
   data" over Wi-Fi works the same way (`WifiSync::loadInto`, `WifiController::replaceByPeer`).
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a

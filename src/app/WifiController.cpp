@@ -310,6 +310,7 @@ QVariantList WifiController::peers() const
         out << QVariantMap { { u"id"_s, p.peer.id }, { u"name"_s, p.peer.name },
                              { u"online"_s, m_found.contains(p.peer.id) }, { u"lastSync"_s, p.lastSync },
                              { u"syncing"_s, p.syncing }, { u"paused"_s, p.paused }, { u"problem"_s, p.problem },
+                             { u"decidable"_s, p.paused && !p.syncing && p.problem != u"unknown"_s },
                              { u"app"_s, p.peer.app }, { u"schema"_s, p.peer.schema } };
     }
     return out;
@@ -543,7 +544,9 @@ void WifiController::addPeer(const Wifi::Peer &newPeer, const QString &host, qui
 
 void WifiController::resolveJoin(const QString &peerId, int mode)
 {
-    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // a new decision: a replace still loading must not swap
+    // A new decision about the data: no replace still loading must swap, whichever way it came
+    m_app->cancelReplace(AppController::ReplaceBy::Wifi);
+    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);
     PeerInfo *p = peer(peerId);
     if (!p)
         return;
@@ -648,11 +651,11 @@ void WifiController::finishJoin(const QString &peerId, bool replaced)
 {
     PeerInfo *p = peer(peerId);
     m_app->joinDecided();
-    // Together: that covers the data as they are now, every device that waited may sync.
-    // Replaced by this device's data: another one may still have what was here before and would
-    // bring it back – it is asked about by itself (OP-79)
+    // The answer is about this device. Another one may still have what was here before and would
+    // bring it back unasked: after a replace all the others wait for their own answer, and
+    // "together" with one does not free another one (OP-79)
     for (PeerInfo &other : m_peers)
-        other.paused = replaced && other.peer.id != peerId;
+        other.paused = other.peer.id != peerId && (replaced || other.paused);
     saveSettings();
     emit peersChanged();
     if (p)

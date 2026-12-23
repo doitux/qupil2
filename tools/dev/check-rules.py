@@ -746,6 +746,10 @@ REPLACE_RETURNS = {
     "setEnabled": ["if (on == m_enabled) return;"],
     "fetchUserId": ["if (account != m_accountGeneration) return;"],
 }
+REPLACE_JOINS = {
+    "src/app/SyncController.cpp": ("SyncController", "setPassword"),
+    "src/app/WifiController.cpp": ("WifiController", "resolveJoin"),
+}
 # The functions that load the data to replace with
 REPLACE_STARTS = {
     "src/app/SyncController.cpp": ("SyncController", "setPassword"),
@@ -775,12 +779,29 @@ def check_replace_decisions():
             if not call:
                 fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace({REPLACE_BY[cls]})")
                 continue
+            # Under a condition it is taken back only sometimes; the listed ones have their block
+            ahead = body[:call.start()].rstrip()
+            ahead = re.sub(r"m_app\s*->$", "", ahead).rstrip()
+            depth = ahead.lstrip().removeprefix("{").count("{") - ahead.count("}")
+            if (ahead and ahead[-1] not in "{};") or depth > (1 if name in REPLACE_RETURNS else 0):
+                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace({REPLACE_BY[cls]}) in every case")
+                continue
             # A return before it would pass it over; only the listed ones, where nothing is decided
             before = " ".join(body[:call.start()].split())
             for known in REPLACE_RETURNS.get(name, []):
                 before = before.replace(known, "")
             if re.search(r"\breturn\b", before):
                 fail("Ersetzen", rel, f"{cls}::{name} can return before cancelReplace()")
+    # How the data go together is one question, whichever way they come: the newest answer counts
+    for rel, (cls, name) in REPLACE_JOINS.items():
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        other = "Wifi" if REPLACE_BY[cls] == "Nextcloud" else "Nextcloud"
+        found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
+        for body in [b for n, b in found if n == name] or [""]:
+            if not re.search(r"\bcancelReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % other, body):
+                fail("Ersetzen", rel, f"{cls}::{name} leaves the other way's replace running")
     # The ticket is taken in the GUI thread before the loading starts, and the loading holds the
     # data (inWorker, not inWorkerForData): else a change in between would be swapped away (OP-70, 79)
     for rel, (cls, name) in REPLACE_STARTS.items():

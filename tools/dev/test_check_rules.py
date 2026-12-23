@@ -542,8 +542,8 @@ def _(root):
 SYNC_CPP = ("void SyncController::disconnectNextcloud()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
             "void SyncController::fetchUserId(const QString &a)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
             "void SyncController::resetAll()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
-            "void SyncController::setPassword(int m)\n{\n    t = m_app->beginReplace(AppController::ReplaceBy::Nextcloud);\n    inWorker<R>(m_app, this, w, d);\n}\n")
-WIFI_CPP = ("void WifiController::resolveJoin(const QString &p, int mode)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
+            "void SyncController::setPassword(int m)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n    t = m_app->beginReplace(AppController::ReplaceBy::Nextcloud);\n    inWorker<R>(m_app, this, w, d);\n}\n")
+WIFI_CPP = ("void WifiController::resolveJoin(const QString &p, int mode)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
             "void WifiController::forget(const QString &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
             "void WifiController::setEnabled(bool on)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
             "void WifiController::addPeer(const Peer &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"

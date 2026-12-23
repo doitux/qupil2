@@ -242,7 +242,8 @@ public:
         the decision to replace was taken back (cancelReplace). So no change ends up only in
         the safety copy and no later decision is passed over (pre-check and review round 16).
     */
-    //! The two ways of syncing: a decision about one does not take back a replace by the other
+    //! The two ways of syncing. Removing a device, an account or the way itself takes back only
+    //! its own replace; how the data go together (setPassword, resolveJoin) takes back both
     enum class ReplaceBy { Nextcloud, Wifi };
     struct ReplaceTicket
     {

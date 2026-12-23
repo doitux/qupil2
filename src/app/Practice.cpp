@@ -642,9 +642,25 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
 bool Practice::cancelLesson(const QString &entryId)
 {
     // A lesson that was closed is not cancelled afterwards
-    return available()
-           && m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty()
-           && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
+    if (!available()
+        || !m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty())
+        return false;
+    // Another one cancelled on that day has a list too, from before: from now on it says the
+    // same, else the order of the two would decide which marks stand (round 1 of PR #30)
+    const QVariantMap entry = m_data->m_store->get(u"lesson_entry"_s, entryId);
+    const QString date = entry.value(u"date"_s).toString();
+    const QVariantList lessons = lessonRows(entry.value(u"card_id"_s).toString());
+    const QString marks = toJson(standingMarks(lessons, date, entryId));
+    m_data->m_store->beginBatch();
+    bool ok = updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
+    for (const QVariant &v : lessons) {
+        const QVariantMap l = v.toMap();
+        const QString text = l.value(u"dran"_s).toString();
+        if (l.value(u"id"_s).toString() != entryId && l.value(u"date"_s).toString() == date
+            && l.value(u"state"_s).toInt() == 2 && !text.isEmpty() && text != marks)
+            ok = ok && updateLive(u"lesson_entry"_s, l.value(u"id"_s).toString(), { { u"dran"_s, marks } });
+    }
+    return m_data->m_store->endBatch(ok) && ok;
 }
 
 QVariantMap Practice::lesson(const QString &entryId) const

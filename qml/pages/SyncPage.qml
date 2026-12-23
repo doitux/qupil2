@@ -471,7 +471,7 @@ SubPage {
                 note: Labels.versionLine(modelData, App.schemaVersion)
                 noteWarn: Labels.versionState(modelData, App.schemaVersion) !== ""
                 // Not while it loads for an earlier decision (review round 16)
-                canDecide: modelData.paused && modelData.problem === "" && !modelData.syncing
+                canDecide: modelData.decidable
                 canForget: !modelData.syncing
                 onDecide: Nav.decideJoin(modelData.id, modelData.name)
                 onForget: {

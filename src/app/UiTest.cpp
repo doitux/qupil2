@@ -3174,6 +3174,8 @@ void UiTest::addCases()
                    })
                 << see(u"noch nicht abgeschlossen$"_s)
                 << act(u"the clock as before"_s, [this, flowMembership, cancelToday, clockWas] {
+                       for (QObject *timer : m_window->findChildren<QObject *>(u"lessonClock"_s))
+                           timer->setProperty("interval", 20000);
                        Qupil::Clock::pretend(clockWas->date(), clockWas->time());
                        cancelToday(*flowMembership);
                    });

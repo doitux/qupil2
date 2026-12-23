@@ -3856,7 +3856,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "preparationsFromBeforeTheUpdateAreRecognized",
-   "expect": "(preparation(old))"
+   "expect": "(afterwards)"
   }
  },
  {
@@ -3879,8 +3879,8 @@
   "edits": [
    {
     "file": "src/app/WifiController.cpp",
-    "find": "other.paused = replaced && other.peer.id != peerId;",
-    "replace": "other.paused = false;"
+    "find": "(replaced || other.paused);",
+    "replace": "other.paused;"
    }
   ],
   "unit": {
@@ -3890,18 +3890,18 @@
   }
  },
  {
-  "name": "N7 together lets only one device sync",
+  "name": "N7 together frees another waiting device",
   "edits": [
    {
     "file": "src/app/WifiController.cpp",
-    "find": "other.paused = replaced && other.peer.id != peerId;",
-    "replace": "other.paused = other.peer.id != peerId;"
+    "find": "(replaced || other.paused);",
+    "replace": "replaced;"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
-   "test": "wifiMergeLetsEveryDeviceSync",
-   "expect": "'!device.wifi->peers().at(1)"
+   "test": "wifiMergeCountsForItsDevice",
+   "expect": "'device.wifi->peers().at(1).toMap().value(u\"paused\"_s).toBool()' returned"
   }
  },
  {
@@ -3962,6 +3962,81 @@
    "case": "practice-preparation",
    "size": "390x844",
    "step": "see \"noch nicht abgeschlossen$\""
+  }
+ },
+ {
+  "name": "N8 two discarded ones on a day disagree",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "== 2 && !text.isEmpty() && text != marks)",
+    "replace": "== 2 && text.isNull())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "severalDiscardedOnesOnOneDay",
+   "expect": "(dueOn(m, second))"
+  }
+ },
+ {
+  "name": "N8 an older Wi-Fi replace passes over the Nextcloud decision",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // the newer decision about the data counts\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theLatestDecisionCounts",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N8 an older Nextcloud replace passes over the Wi-Fi decision",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theLatestDecisionCounts",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N8 a waiting device that needed an update stays stuck",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "!p.syncing && p.problem != u\"unknown\"_s }",
+    "replace": "!p.syncing && p.problem.isEmpty() }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aWaitingDeviceCanBeDecided",
+   "expect": "decidable(u\"version\"_s)"
+  }
+ },
+ {
+  "name": "N8 a ticked lesson becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "lesson_entry.date IN (t.finished, p.done_on))",
+    "replace": "lesson_entry.date IN (t.finished))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(held))"
   }
  }
 ]

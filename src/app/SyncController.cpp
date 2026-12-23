@@ -510,6 +510,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
+    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // the newer decision about the data counts
     const AppController::ReplaceTicket ticket = m_app->beginReplace(AppController::ReplaceBy::Nextcloud);
     const quint64 generation = m_accountGeneration;
     setBusy(true);
