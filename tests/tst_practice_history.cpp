@@ -1220,6 +1220,20 @@ private slots:
         QVERIFY(m_practice->moveLesson(sixth, u"2026-12-22"_s));
         QCOMPARE(dueOn(m, last, fifth), QStringList { t });
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList());
+        // … or it is closed: what counted after that day counts still, both ways
+        for (const bool standsAfter : { false, true }) {
+            const QString date = standsAfter ? u"2027-01-12"_s : u"2027-01-05"_s;
+            const QString one = standsAfter ? u"44444444-4444-4444-8444-444444444444"_s : u"55555555-5555-4555-8555-555555555555"_s;
+            const QString two = standsAfter ? u"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"_s : u"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"_s;
+            for (const auto &[id, change] : { std::pair(one, standsAfter ? u"taken"_s : u"set"_s), std::pair(two, standsAfter ? u"set"_s : u"taken"_s) })
+                QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, date }, { u"state"_s, 0 },
+                                                              { u"dran"_s, u"{\"%1\":[\"%2\"]}"_s.arg(change, t) } }), id);
+            const QString next = standsAfter ? u"2027-01-13"_s : u"2027-01-06"_s;
+            const QStringList before = dueOn(m, next);
+            QCOMPARE(before, standsAfter ? QStringList { t } : QStringList());
+            QVERIFY(!m_practice->closeLesson(two, at(date)).isEmpty());
+            QCOMPARE(dueOn(m, next), before);
+        }
     }
 
     void discardingBesideAClosedLesson()

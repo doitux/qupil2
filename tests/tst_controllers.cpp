@@ -91,6 +91,8 @@ public:
     QUrl url() const { return QUrl(u"http://127.0.0.1:%1"_s.arg(m_server.serverPort())); }
     void holdNext(const QByteArray &text) { m_holdText = text; }
     void failNext(const QByteArray &text) { m_failText = text; }
+    //! The next request that contains the text is carried out, but its answer gets lost
+    void loseAnswer(const QByteArray &text) { m_loseText = text; }
     bool holding() const { return m_held != nullptr; }
     void release()
     {
@@ -194,7 +196,10 @@ private:
             reply(socket, 412);   // If-None-Match: * – never over a file that is there
         } else if (verb == "PUT") {
             files.insert(path, body);
-            reply(socket, 201);
+            const bool lost = !m_loseText.isEmpty() && path.endsWith(QString::fromUtf8(m_loseText));
+            if (lost)
+                m_loseText.clear();
+            reply(socket, lost ? 504 : 201);
         } else if (verb == "GET") {
             files.contains(path) ? reply(socket, 200, files.value(path)) : reply(socket, 404);
         } else if (verb == "DELETE") {
@@ -237,6 +242,7 @@ private:
         }
     }
 
+    QByteArray m_loseText;
     QTcpServer m_server;
     QHash<QTcpSocket *, QByteArray> m_buffers;
     QByteArray m_holdText, m_failText;
@@ -774,6 +780,7 @@ private slots:
         QTest::addColumn<bool>("startOver");
         QTest::newRow("after it was looked for") << QByteArray("MKCOL /remote.php/dav/files/lehrkraft/Qupil ") << false;
         QTest::newRow("after its key was looked for") << QByteArray("PUT /remote.php/dav/files/lehrkraft/Qupil/key.json") << false;
+        QTest::newRow("starting over, after the old one was put aside") << QByteArray("MKCOL /remote.php/dav/files/lehrkraft/Qupil ") << true;
         QTest::newRow("starting over, another device was faster") << QByteArray("PUT /remote.php/dav/files/lehrkraft/Qupil/key.json") << true;
     }
 
@@ -818,6 +825,42 @@ private slots:
         QVERIFY(device.asks());
         QCOMPARE(messages.count(), 1);
         QCOMPARE(messages.first().first().toString(), u"sync.folder_there"_s);
+    }
+
+    void theAnswerToTheKeyFileGetsLost()
+    {
+        // The key file was written, the server's answer did not arrive: it is this device's own,
+        // so the folder is set up – not "there is one already" at the next try
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QSettings().setValue(u"sync/folderExists"_s, false);
+        QVERIFY(device.start());
+        cloud.loseAnswer("Qupil/key.json");
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(!device.sync->needsPassword());
+        QVERIFY(waitUntil([&] { return cloud.files.size() > 1; }));   // and the data go up
+    }
+
+    void anotherFolderIsNotTheSameData()
+    {
+        // The folder shared until now is gone and another one there: what was known about the old
+        // one says nothing about it, also when it cannot be looked at just now
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.folders.insert(u"Qupil/changes/"_s + device.app->database()->deviceId());
+        QVERIFY(device.app->database()->setMeta(u"ask_before_joining"_s, QString()));
+        QVERIFY(waitUntil([&] { return device.sync->sharesData() && !device.sync->busy(); }));   // the look after the start
+        cloud.files.clear();
+        cloud.folders.clear();
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QVERIFY(!device.sync->folderExists());
+        QVERIFY(!device.sync->sharesData());
     }
 
     void aWaitingDeviceSeesTheFolderToo()
