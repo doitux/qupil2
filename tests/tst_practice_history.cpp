@@ -1170,6 +1170,21 @@ private slots:
         QCOMPARE(m_data->postponePreparation(m, u"2026-12-08"_s, QString()), u"2026-12-22"_s);
         QCOMPARE(dueOn(m, u"2026-12-15"_s), QStringList { t });
         QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
+        // Two lessons on that day, taken back in the second: the first one still shows it
+        QString mia;
+        Clock::pretend(QDate(2026, 12, 8), QTime(9, 0));
+        const QString n = screenLesson(u"Mia"_s, &mia);
+        const QString w = m_practice->addTask(m_practice->cardOf(n), mia, u"Walzer"_s);
+        QVERIFY(m_data->savePracticePreparation(n, u"2026-12-08"_s, { w }, QString()));
+        Clock::pretend(QDate(2026, 12, 15), QTime(16, 0));
+        const QString first = m_data->savePracticeLesson(mia, n, u"2026-12-15"_s, marks({ w }, { w }), {}, true);
+        Clock::pretend(QDate(2026, 12, 15), QTime(17, 0));
+        const QString second = m_data->savePracticeLesson(mia, n, u"2026-12-15"_s, marks({}, { w }), {}, true, u"new"_s);
+        QVERIFY(!first.isEmpty() && !second.isEmpty() && first != second);
+        QCOMPARE(m_data->postponePreparation(n, u"2026-12-08"_s, QString()), u"2026-12-22"_s);
+        QCOMPARE(dueOn(n, u"2026-12-15"_s, first), QStringList { w });
+        QCOMPARE(dueOn(n, u"2026-12-15"_s, second), QStringList());
+        QCOMPARE(dueOn(n, u"2026-12-22"_s), QStringList());
     }
 
     void marksOfTheVersionBefore()

@@ -740,6 +740,12 @@ private slots:
         QVERIFY(!device.sync->folderExists());
         cloud.files = files;
         cloud.folders = folders;
+        // Not known whether there is one: not joined either
+        cloud.failNext("PROPFIND /remote.php/dav/files/lehrkraft/Qupil ");
+        device.sync->setPassword(kPassword, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(cloud.files, files);
+        QVERIFY(device.asks() && device.sync->needsPassword());
         QSignalSpy messages(device.sync.get(), &SyncController::message);
         device.sync->setPassword(kPassword, SyncController::Merge);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
