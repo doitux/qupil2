@@ -105,6 +105,56 @@ Code-Stand `e209abfa`; danach nur Bericht, Fallliste der Sabotage und Prüfauftr
    die Meldung etwas anderes sagt, als geschah?
 6. **`noteDeviceId` beim Start** (echte Daten): Kann dadurch ein noch benutztes Gerät aus der Geräteliste des Ordners fallen?
 
+## 7. Review-Runde 1 (23.12.2026)
+
+ChatGPT meldete 2 Blocker, DeepSeek 1. Alle Befunde beider Reviews wurden am Code nachgeprüft und stimmen; alle sind behoben. Rot
+`e45d2761`, Reparatur `790481da`.
+
+| Befund | Einstufung | Reparatur | Test |
+|---|---|---|---|
+| ChatGPT B1: doppelte Leerzeichen verdecken, dass ein privater Teil auch öffentlich stand (S4) | Blocker | Vergleich ohne Rücksicht auf Leerzeichen, auch geschützte; ein leerer Bereich blockiert nicht | `aKnownPrivatePartDoesNotBlockAPublicChange` |
+| ChatGPT B2: Verschieben auf einen Tag mit verworfener Vorbereitung verliert „dran“ einer pausierten Aufgabe | Blocker | `Practice::moveLesson` nimmt auch mit, was dort noch steht | `movingKeepsAMarkLeftByTheDiscardedOne` |
+| DeepSeek 1: Vorbereitungen der Version davor werden nicht erkannt | Blocker (Regel Y) | einmal beim ersten Öffnen der Testdaten vermerkt; notierte, abgeschlossene und abgehakte Stunden nicht | `preparationsFromBeforeTheUpdateAreRecognized` |
+| ChatGPT: ein drittes WLAN-Gerät bringt nach dem Ersetzen die alten Daten zurück (Rest von OP-79) | Später | jedes andere Gerät wartet auf seine eigene Antwort | `wifiReplaceKeepsAThirdDeviceWaiting`, `wifiMergeCountsForItsDevice` |
+| DeepSeek 2: eine WLAN-Entscheidung nimmt ein Nextcloud-Ersetzen zurück (Rest von OP-80) | Später | ein Schein je Weg | `nextcloudReplaceGoesOnBesideWifi`, `wifiReplaceGoesOnBesideTheNextcloud` |
+| DeepSeek 3: die Regel übersieht ein `return` davor (Rest von OP-80) | Später | erkannt, ebenso ein Aufruf nur unter einer Bedingung | `tools/dev/test_check_rules.py` |
+| DeepSeek 4: „Diese Stunde ansehen“ öffnet irgendeine von zwei abgeschlossenen | Später | die zuletzt abgeschlossene | `theNewestClosedLessonOfTheDay` |
+| ChatGPT W1: der Hinweis „nicht abgeschlossen“ kommt nicht, solange die Seite offen bleibt | Später | die Seite sieht alle 20 Sekunden nach der Uhr | UI `practice-preparation` |
+| DeepSeek 5: ein Thread, der nicht startet, hält die Oberfläche 5 Sekunden an | Später | Meldung sofort; der Rest unter Windows ist OP-83 | `aThreadThatCannotStartIsToldAtOnce` |
+
+**Falsch im vorigen Bericht:** OP-79 und OP-80 standen als „erledigt“, obwohl je ein bzw. zwei benannte Teile fehlten. Beide
+Punkte sind jetzt Teil für Teil mit den Tests abgeglichen und in der Liste berichtigt.
+
+**Vorprüfung der Reparaturen durch einen frischen Agenten** (Stand `6e3a7f10`): 2 Blocker und 4 kleinere Befunde, alle nachgestellt; rot
+`711806ff`, Reparatur `b30cbcee`:
+- Blocker: Zwei verworfene Vorbereitungen am selben Tag waren sich über „dran“ uneinig, eine zurückgenommene Marke kam wieder (`severalDiscardedOnesOnOneDay`).
+- Blocker, durch die getrennten Scheine entstanden: Ein älteres WLAN-Ersetzen überholte die neuere Entscheidung zur Nextcloud (`theLatestDecisionCounts`).
+  Wer neu entscheidet, wie die Daten zusammenkommen, nimmt jetzt beide Scheine zurück.
+- „Zusammenführen“ mit einem Gerät gab andere wartende ungefragt frei; ein wartendes Gerät, das ein Update brauchte, ließ sich nicht mehr entscheiden
+  (`aWaitingDeviceCanBeDecided`); eine abgehakte Stunde ohne Notiz wurde zur Vorbereitung. Behoben. Die fehlende dritte Antwort ist OP-82.
+
+**Zweiter Blick** auf diese Reparaturen (Stand `b30cbcee`): kein Blocker, 4 kleinere Befunde; rot `2ab9d680`, Reparatur `25252072`: Eine Vorbereitung, die
+weiterwandert, ließ am alten Tag eine zurückgenommene Marke stehen (`aMovedPreparationLeavesNoOldMarkBehind`, jetzt eine Stelle für Absagen und Verschieben:
+`Practice::alignCancelled`); die Regel übersah den zweiten Aufruf unter einer Bedingung, nach einem `return` oder nach Beginn des Ladens; zwei Tests waren
+nicht scharf genug. Der in OP-82 zuerst genannte Umweg half nicht immer und ist berichtigt.
+
+**Bewusst so:** Nach einer wiederhergestellten Sicherung oder einem Ersetzen beantwortet man die Frage je Gerät einmal; vorher galt eine Antwort für alle. Ein
+Punkt, der am Tag einer alten Vorbereitung auf der Aufgabenkarte abgehakt wurde, lässt sie als gehaltene Stunde gelten (nur Testdaten, einmalig, sichere Richtung).
+
+**Selbst gefunden: rote Nachtläufe auf `main`** („UI test (desktop)“ und „iOS test“, seit dem 18.12.2026). Ursache im Test, nicht in der App: In niedrigen
+Fenstern tippte er auf die schwebenden Knöpfe über „Wieder aufnehmen“. Lokal im Fenster 1000 × 660 nachgestellt und behoben. macOS und
+iPhone (Tastatureinstellung, Laufzeit) zeigt erst der nächste Nachtlauf, siehe OP-81 (Phase 4).
+
+**Läufe** (App-Code `25252072`; danach nur Tests und Fallliste `3f3c0eb3`, Bericht, Prüfauftrag):
+- **Sabotage voll:** 269 Fälle, 263 im Gesamtlauf an der benannten Stelle erkannt, keiner unbemerkt. Sechs scheiterten an einem anderen Vergleich als dem
+  benannten: Zwei Fälle erwarteten den Text des Scheins noch ohne Weg, vier trafen zuerst auf die neuen Vergleiche für Leerzeichen, die im Test vor den älteren standen. Erwartung
+  und Reihenfolge berichtigt (`3f3c0eb3`), im Nachlauf mit drei Nachbarfällen 9 von 9 wie benannt erkannt. Ausgabe beider Läufe:
+  `.qupil-wissen/pruefberichte/2026-12-23-phase-3-sabotage.txt`.
+- **`tools/dev/check-all.sh`** (lokal Qt 6.4): Regelprüfung streng ok, Gegentests 94 von 94, alle 15 CTest-Programme, 27 UI-Fälle je Handy und Tablet grün; die vier
+  Aufgabenfälle zusätzlich im niedrigen Fenster 1000 × 660 (Stand `790481da`).
+- **CI (Qt 6.8.3)** auf `25252072`: Linux, Windows, Sanitizer, Project rules, Android und TestFlight-Textlänge im Push- und im PR-Lauf grün. **macOS und iOS sind
+  im PR-Lauf grün**, im Push-Lauf desselben Commits bekamen sie keinen Mac und wurden abgebrochen. Vor dem Merge müssen sie auf dem letzten Commit grün sein.
+
 ## Offene Punkte
 
 - OP-01 | Stand: erledigt | Nachweis: `hintOpensTheLessonThatIsOpen` (beide Reihenfolgen der Kennungen, zwei offene Stunden), `lessonWindowSavesIntoTheLessonItShowed`, `olderApiClosesTheLessonItNames`, UI `practice-lesson-flow`; Commits `423d596f`, `b83875e9`, `3c59606b`
@@ -133,8 +183,8 @@ Code-Stand `e209abfa`; danach nur Bericht, Fallliste der Sabotage und Prüfauftr
 - OP-75 | Stand: erledigt | Nachweis: `replacingNeedsAFolderThatAnswers`, `wifiReplaceThatFails`, `replaceBesideOtherWorkSaysSo`, `nextcloudReplaces` (am Anfang gesagt: offene Fenster schließen sich beim Ersetzen)
 - OP-76 | Stand: erledigt | Nachweis: `aFailedTakeOverLeavesTheLoadingAlone`
 - OP-77 | Stand: erledigt | Nachweis: `replaceRefusedInTheTestMode`, `nextcloudReplaces` (die alte Gerätekennung verlässt den Ordner beim ersten Abgleich)
-- OP-79 | Stand: erledigt | Nachweis: `wifiReplaceThatFails`, `wifiDecidedOtherwiseWhileReplacing`, `wifiReplaces`; Regel „Ersetzen“ in `tools/dev/check-rules.py`
-- OP-80 | Stand: erledigt | Nachweis: `nextcloudDisconnectedWhileReplacing`, `nextcloudDisconnectedWhileJoining`, `folderCheckDoesNotEndTheSetup`, `lateAnswerOfASignInAfterAReset`, `disconnectedWhileSyncing`, `wifiDecidedOtherwiseWhileReplacing`
+- OP-79 | Stand: erledigt | Nachweis: `wifiReplaceKeepsAThirdDeviceWaiting`, `wifiMergeCountsForItsDevice` (Rest, Runde 1), `wifiReplaceThatFails`, `wifiDecidedOtherwiseWhileReplacing`, `wifiReplaces`; Regel „Ersetzen“ in `tools/dev/check-rules.py`
+- OP-80 | Stand: erledigt | Nachweis: `nextcloudReplaceGoesOnBesideWifi`, `wifiReplaceGoesOnBesideTheNextcloud`, `theLatestDecisionCounts` (Rest, Runde 1), `nextcloudDisconnectedWhileReplacing`, `nextcloudDisconnectedWhileJoining`, `folderCheckDoesNotEndTheSetup`, `lateAnswerOfASignInAfterAReset`, `disconnectedWhileSyncing`, `wifiDecidedOtherwiseWhileReplacing`
 
 ## Abgleich mit den Leitlinien
 
@@ -144,7 +194,7 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Aufgaben auf der Karte in derselben Form wie die Blöcke einer Notiz, dieselben Zeilen; „Was war dran?“ und das Stundenfenster erweitert statt neu; `finishPlan`, `updateNote`, `postponePlan` wiederverwendet | `qml/editors/PlanFinish.qml`, `qml/editors/NoteEditor.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N6; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`; `tools/dev/sabotage-phase-3.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotagefälle N1 bis N8; eine Abweichung benannt (§3) | rot `df26f8ab`, `43a2639a`, `38fa83f3`, `97571e89`, `6355ec42`, `e73d073b`, `76379e71`, `e45d2761`, `711806ff`; `tools/dev/sabotage-phase-3.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR #30 nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests; neu: Schein vor dem Laden, `pick()` der Dateiauswahl, `planIntoNote` im Türsteher | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
@@ -155,8 +205,8 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | `A-S4` | Nichts Privates nach außen | Türsteher lehnt jeden neuen privaten Teil ab, auch länger, doppelt oder zugleich öffentlich; Planungstext behält seine Bereiche; „dran“ steht in keinem öffentlichen Stand | `aKnownPrivatePartDoesNotBlockAPublicChange`, `privateRanges` |
 | `A-S5` | Fremde Dateien löschen nichts | Nur lesend laden, dann tauschen, mit Schein; ein leerer, neuerer oder stummer Ordner ersetzt nichts | `replacingNeedsAFolderThatAnswers`, `wifiReplaceThatFails` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78 Phase 6 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78, OP-82, OP-83 Phase 6; OP-81 Phase 4 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test, Listeneintrag oder Regel; die Reihenfolge der Schülerseite sichert ein UI-Schritt | UI `practice-preparation`; `tools/dev/test_check_rules.py` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `aPlanWithoutACard`, `preparationOfAnotherOrAnEndedLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen mit Test vor der Reparatur und Sabotagefällen N5 und N6; Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 dieses PR; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen und der Runde 1 mit Test vor der Reparatur und Sabotagefällen N5 bis N8; je Reparatur ein frischer Blick auf vorher, während, nachher und die Nachbarstellen (§7); Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), jetzt Runde 2; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |

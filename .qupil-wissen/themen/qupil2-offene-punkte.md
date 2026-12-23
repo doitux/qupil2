@@ -1,6 +1,6 @@
 # Qupil 2 – Offene Punkte („später“)
 
-Stand: 22.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in einem Prüfbericht oder Review als
+Stand: 23.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in einem Prüfbericht oder Review als
 „später“ eingestuft wird, steht hier mit Nummer, Herkunft und Zielphase. Vor dem Start einer Phase liest der
 ausführende Agent alle Punkte mit dieser Zielphase und nimmt sie in seine Aufgabenliste auf. Der Prüfbericht der
 Phase nennt jeden davon mit Nummer und Stand (erledigt mit Test, oder verschoben mit Grund – dann entscheidet der
