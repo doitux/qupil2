@@ -4205,13 +4205,18 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <source>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. Please choose what is to happen with the data and enter the password of the folder.</source>
         <translation>La carpeta de Nextcloud contiene ahora otros datos que este dispositivo: no se ha combinado ni subido nada. Elija qué debe ocurrir con los datos e introduzca la contraseña de la carpeta.</translation>
     </message>
+    <message id="sync.folder_kept">
+        <source>The Qupil folder in the Nextcloud held data without its key file (“key.json”). It is kept there under the name “%1”; a new folder is used.</source>
+        <extracomment>%1 = name of the old folder</extracomment>
+        <translation>La carpeta Qupil de Nextcloud contenía datos sin su archivo de clave («key.json»). Se conserva allí con el nombre «%1»; se usa una carpeta nueva.</translation>
+    </message>
     <message id="sync.folder_there">
         <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>
         <translation>Al final sí hay una carpeta de Qupil en Nextcloud: no se ha combinado ni subido nada. Introduzca la contraseña de esa carpeta. Si Qupil pregunta por los datos, elija qué debe ocurrir con ellos.</translation>
     </message>
     <message id="sync.replace_gone">
-        <source>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</source>
-        <translation>La carpeta de Qupil ya no está en Nextcloud: no se ha reemplazado ni subido nada y sus datos siguen igual. Quizá se haya renombrado o eliminado. Si ahora establece una contraseña, Qupil crea una carpeta nueva con los datos de este dispositivo.</translation>
+        <source>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It or its file “key.json” may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</source>
+        <translation>La carpeta de Qupil ya no está en Nextcloud: no se ha reemplazado ni subido nada y sus datos siguen igual. Quizá se haya renombrado o eliminado, la carpeta o su archivo «key.json». Si ahora establece una contraseña, Qupil crea una carpeta nueva con los datos de este dispositivo.</translation>
     </message>
     <message id="wifi.replace_empty">
         <source>The other device holds no data yet – nothing was replaced, your data stay as they are.</source>

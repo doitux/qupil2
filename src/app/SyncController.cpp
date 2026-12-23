@@ -511,7 +511,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; bool other = false; QStringList origins; int http = 0; FolderSync::Loaded loaded; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; bool other = false; QStringList origins; QString keptAs; int http = 0; FolderSync::Loaded loaded; };
     // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
     // database, then – only when that is complete – it takes the place of the data. Not when
     // the data are already waiting for the folder's (nothing of this device to keep)
@@ -560,6 +560,7 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status, want);
         r.error = sync.error();
         r.http = folder.lastStatus();
+        r.keptAs = sync.keptAs();
         if (!r.key.isEmpty() && unasked) {
             const std::optional<QStringList> origins = sync.origins();
             r.origins = origins.value_or(QStringList());
@@ -590,6 +591,8 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
             emit message(qtTrId("sync.replace_unreadable"));
             return;
         }
+        if (!r.keptAs.isEmpty())
+            emit message(qtTrId("sync.folder_kept").arg(r.keptAs));
         if (r.other) {
             m_folderOrigins = r.origins;
             emit folderExistsChanged();   // the page asks now
@@ -750,6 +753,7 @@ void SyncController::syncNow()
         } else if (r.status == FolderSync::Status::NoPassword) {
             // The folder was removed on the server
             m_folderExists = false;
+            m_folderOrigins.clear();
             emit folderExistsChanged();
             forgetKey(qtTrId("sync.folder_missing"));
         } else if (r.status == FolderSync::Status::Outdated) {

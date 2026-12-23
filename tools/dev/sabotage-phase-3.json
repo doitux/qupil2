@@ -4493,5 +4493,50 @@
    "test": "aFailedCheckKeepsTheReasonOfThePause",
    "expect": "(asked.count())"
   }
+ },
+ {
+  "name": "N11 a new key comes on top of old data",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (entries->contains(u\"changes/\"_s) || entries->contains(u\"devices/\"_s)) {",
+    "replace": "    if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "!device.sync->needsPassword()"
+  }
+ },
+ {
+  "name": "N11 nobody is told where the old folder is",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (!r.keptAs.isEmpty())\n            emit message(qtTrId(\"sync.folder_kept\").arg(r.keptAs));\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "(messages.count())"
+  }
+ },
+ {
+  "name": "N11 a folder removed later is still the same data",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            m_folderExists = false;\n            m_folderOrigins.clear();\n            emit folderExistsChanged();",
+    "replace": "            m_folderExists = false;\n            emit folderExistsChanged();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "sameDataThatAreNoLongerThere",
+   "expect": "'!device.sync->sharesData()' returned"
+  }
  }
 ]

@@ -296,6 +296,29 @@ QByteArray FolderSync::unlock(const QString &password, Status *status, Want want
         return {};
     }
 
+    // Data without its key file (deleted on the server): encrypted with a key nobody has any more.
+    // It is kept as it is under a new name; a new key never comes on top of it (review round 4).
+    // The list decides: another device may have set up the folder since the look at the file
+    const auto entries = m_remote->list(m_root);
+    if (!entries) {
+        fail(m_remote->lastError());
+        return {};
+    }
+    if (entries->contains(u"key.json"_s)) {
+        fail(u"key.json is there"_s);
+        *status = Status::AlreadyThere;
+        return {};
+    }
+    if (entries->contains(u"changes/"_s) || entries->contains(u"devices/"_s)) {
+        m_keptAs = moveAside();
+        if (m_keptAs.isEmpty())
+            return {};
+        if (!m_remote->makeFolder(m_root)) {
+            fail(m_remote->lastError());
+            return {};
+        }
+    }
+
     // First device: set up the folder for this password
     const QByteArray salt = Crypto::randomBytes(Crypto::SaltSize);
     const Crypto::KdfParams params;
@@ -326,19 +349,23 @@ QByteArray FolderSync::unlock(const QString &password, Status *status, Want want
     return key;
 }
 
+QString FolderSync::moveAside()
+{
+    const QString aside = m_root + u'-' + QDateTime::currentDateTime().toString(u"yyyy-MM-dd-HHmmss"_s);
+    if (m_remote->move(m_root, aside))
+        return aside;
+    fail(m_remote->lastError());
+    return {};
+}
+
 QByteArray FolderSync::startOver(const QString &password, Status *status)
 {
     *status = Status::Failed;
     const auto setUp = isSetUp();
     if (!setUp)
         return {};
-    if (*setUp) {
-        const QString aside = m_root + u'-' + QDateTime::currentDateTime().toString(u"yyyy-MM-dd-HHmmss"_s);
-        if (!m_remote->move(m_root, aside)) {
-            fail(m_remote->lastError());
-            return {};
-        }
-    }
+    if (*setUp && moveAside().isEmpty())
+        return {};
     return unlock(password, status, Want::New);
 }
 
