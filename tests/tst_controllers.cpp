@@ -1003,9 +1003,12 @@ private slots:
         QVERIFY(device.start());
         cloud.failNext("PROPFIND");
         const int before = cloud.requests;
+        QSignalSpy asked(device.sync.get(), &SyncController::folderExistsChanged);
         emit device.app->dataReplaced();
         QVERIFY(waitUntil([&] { return cloud.requests > before && !device.sync->busy(); }, 3000));
         QCOMPARE(device.sync->error(), u"sync.paused_after_replace"_s);
+        // Whether the folder has the same data is about other data now: an open page asks at once
+        QCOMPARE(asked.count(), 1);
         // The same when no thread starts for the question
         hangWorkerStartForTests() = true;
         emit device.app->dataReplaced();
