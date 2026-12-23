@@ -3920,7 +3920,7 @@
   }
  },
  {
-  "name": "N8 two discarded ones on a day disagree",
+  "name": "N8 an older decision of the day comes back with the closing",
   "edits": [
    {
     "file": "src/app/Practice.cpp",
@@ -3930,8 +3930,8 @@
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "severalDiscardedOnesOnOneDay",
-   "expect": "(dueOn(m, second))"
+   "test": "theNewestDecisionOfADayOutlastsItsClosing",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
   }
  },
  {
@@ -3992,21 +3992,6 @@
    "binary": "tst_testmode",
    "test": "preparationsFromBeforeTheUpdateAreRecognized",
    "expect": "(preparation(held))"
-  }
- },
- {
-  "name": "N8 a moved preparation leaves an old mark",
-  "edits": [
-   {
-    "file": "src/app/Practice.cpp",
-    "find": "(l.date != lessons.at(at).date || l.state == 1))",
-    "replace": "(!l.id.isEmpty()))"
-   }
-  ],
-  "unit": {
-   "binary": "tst_practice_history",
-   "test": "aMovedPreparationLeavesNoOldMarkBehind",
-   "expect": "'!dueOn(m, day).contains(etude)' returned"
   }
  },
  {

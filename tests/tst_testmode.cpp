@@ -1022,7 +1022,8 @@ private slots:
         const QString note = data->addNote(m, evenLater, u"Notiz"_s, false);
         // As the version before left them
         QVERIFY(app->store()->update(u"lesson_entry"_s, old, { { u"preparation"_s, QString() } }));
-        QVERIFY(app->store()->update(u"lesson_entry"_s, noted, { { u"preparation"_s, QString() }, { u"note_id"_s, note } }));
+        QVERIFY(app->store()->update(u"lesson_entry"_s, noted, { { u"preparation"_s, QString() }, { u"note_id"_s, note },
+                                                                         { u"dran"_s, u"[\"%1\"]"_s.arg(task) } }));
         // Today or before, without a note, a tick or a closing: it may have been held and saved
         // (a task added or paused). Not told apart, so left a lesson (review round 2, all three)
         QHash<QString, QString> begun;
