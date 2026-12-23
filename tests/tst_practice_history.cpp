@@ -1239,6 +1239,30 @@ private slots:
         }
     }
 
+    void closedByAClockThatIsBehind()
+    {
+        // The other device's clock is ahead: its lesson of the day was closed "later" than this
+        // one is now. This one showed the mark because of it and goes on showing it (review round 4)
+        Clock::pretend(QDate(2026, 12, 15), QTime(16, 0));
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString card = m_practice->cardOf(m);
+        const QString t = m_practice->addTask(card, lena, u"Menuett"_s);
+        const QString day = u"2026-12-15"_s;
+        const QString here = u"11111111-1111-4111-8111-111111111111"_s;
+        const QString there = u"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"_s;
+        for (const QString &id : { here, there })
+            QCOMPARE(m_store->create(u"lesson_entry"_s, { { u"id"_s, id }, { u"card_id"_s, card }, { u"date"_s, day }, { u"state"_s, 0 } }), id);
+        QVERIFY(m_data->savePracticePreparation(m, day, { t }, QString(), there));
+        const QDateTime now = at(day);
+        for (const auto &[lesson, time] : { std::pair(there, now.addSecs(3600)), std::pair(here, now) }) {
+            QVERIFY(!m_practice->closeLesson(lesson, time).isEmpty());
+            QCOMPARE(dueOn(m, day, here), QStringList { t });
+            QCOMPARE(dueOn(m, day, there), QStringList { t });
+        }
+        QCOMPARE(dueOn(m, u"2026-12-22"_s), QStringList { t });
+    }
+
     void discardingBesideAClosedLesson()
     {
         // The day's lesson is closed and marked a task; another one prepared on that day (from
