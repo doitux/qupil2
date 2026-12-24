@@ -792,6 +792,7 @@ ApplicationWindow {
     }
     Rectangle {
         id: testLabel
+        objectName: "testLabel"   // the UI test does not tap what lies under it
         visible: App.testMode && App.phase === App.Ready
         z: 1000
         anchors.left: parent.left
