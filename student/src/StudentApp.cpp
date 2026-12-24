@@ -28,6 +28,7 @@ namespace {
 
 QString s_dataDir;
 QDate s_today;
+qint64 s_clockOffset = 0;
 
 // A goodbye that cannot be sent (no network, the app closed) is tried again this long
 constexpr int kGoodbyeDays = 30;
@@ -59,7 +60,7 @@ QString stateFile()
 
 qint64 nowMs()
 {
-    return QDateTime::currentMSecsSinceEpoch();
+    return QDateTime::currentMSecsSinceEpoch() + s_clockOffset;
 }
 
 QString newId()
@@ -109,6 +110,11 @@ void StudentApp::setDataDir(const QString &dir)
 void StudentApp::setToday(const QDate &today)
 {
     s_today = today;
+}
+
+void StudentApp::setClockOffset(qint64 ms)
+{
+    s_clockOffset = ms;
 }
 
 QDate StudentApp::today()

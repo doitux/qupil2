@@ -850,7 +850,8 @@ private slots:
         QVERIFY(device.sync->needsPassword());
         QVERIFY(device.asks());
         QCOMPARE(messages.count(), 1);
-        QCOMPARE(messages.first().first().toString(), u"sync.folder_there"_s);
+        // Starting over: also where the old one is now
+        QCOMPARE(messages.first().first().toString(), startOver ? u"sync.folder_put_aside sync.folder_there"_s : u"sync.folder_there"_s);
     }
 
     void theAnswerToTheKeyFileGetsLost()
@@ -994,7 +995,7 @@ private slots:
             QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
             QVERIFY(device.sync->needsPassword());
             QCOMPARE(messages.count(), 1);
-            QVERIFY(messages.first().first().toString().contains(u"sync.folder_kept"_s));
+            QVERIFY(messages.first().first().toString().contains(startOver ? u"sync.folder_put_aside"_s : u"sync.folder_kept"_s));
         }
         device.sync->setPassword(u"Neu 7/8"_s, startOver ? SyncController::StartOver : SyncController::Merge);
         QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
@@ -1011,7 +1012,23 @@ private slots:
         QCOMPARE(studentsIn(device.live(), u"Hier"_s), 1);
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
         QCOMPARE(messages.count(), 1);   // once, also when it took two tries
-        QVERIFY(messages.first().first().toString().startsWith(u"sync.folder_kept"_s));
+        // "Without a usable key file" only where Qupil found it so by itself
+        QVERIFY(messages.first().first().toString().startsWith(startOver && there ? u"sync.folder_put_aside"_s : u"sync.folder_kept"_s));
+    }
+
+    void startingOverSaysWhereTheOldFolderIs()
+    {
+        // The usual case: the folder is fine, the password forgotten (fresh check of phase 4)
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        QSignalSpy messages(device.sync.get(), &SyncController::message);
+        device.sync->setPassword(u"Neu 7/8"_s, SyncController::StartOver);
+        QVERIFY(waitUntil([&] { return !device.sync->needsPassword() && !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(messages.count(), 1);
+        QCOMPARE(messages.first().first().toString(), u"sync.folder_put_aside"_s);
     }
 
     void aNewerKeyFileIsNotBroken()

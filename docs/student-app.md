@@ -121,7 +121,9 @@ header are as in format 1.
 ## What comes back, and which devices have the booklet
 
 A device uploads `fb-<device>-<ms>.qupil` (sealed with the booklet's key, purpose
-"feedback"): `{"device", "written", "feedback", "questions", "since"?, "left"?}`. Every file
+"feedback"): `{"device", "written", "feedback", "answers", "days", "questions", "since"?,
+"left"?}` (`answers` and `days`: format 2, the ones of the last 120 days, so an answer given
+without a connection still arrives after the next lesson). Every file
 holds the device's whole state, so the teacher's Qupil reads the newest file per device and
 deletes the older ones (`Booklet::collect`, `src/shared/BookletInbox`).
 
@@ -217,13 +219,30 @@ name the commit.
 ## The example
 
 `--demo` or "See an example" on the welcome page: an invented booklet (Ms Rau, Jonas,
-viola) with dates around today. Nothing is sent. It is also what Apple's review sees,
+viola) in format 2, so it shows what the task model brings, with dates around today. Nothing
+is sent. It is also what Apple's review sees,
 since a review cannot scan a teacher's code.
+
+## What the student sees (decision 24.12.2026)
+
+- **Format 2:** one list "What's on · n"; with several lessons a section each ("Individual
+  lesson · Tue", "Ensemble · Thu"). Below, folded and never asked about: "Paused · n" and
+  "Done · n". **Format 1** (every real booklet until phase 6): "Tasks from …" as before.
+- **A task:** the open points at once, the done ones folded with their number. "Practised" (not
+  at all, hardly, some, a lot; format 1 without the first) and "Works" as words to tap, again
+  to clear. The next lesson asks anew.
+- **Practice days:** the days after the last lesson, in whole weeks since then, two at most;
+  days to come cannot be tapped. Not there on the day of the lesson, with format 1, or when
+  the teacher switched them off.
+- **Where it looks:** `heft2.qupil`, then `heft.qupil`, then both on the public WebDAV of
+  Nextclouds before 29. Only "not there" goes on to the next place.
 
 ## Tests
 
 | Test | What it checks |
 |---|---|
+| `tst_studentbook` (the teacher's app) | both formats from the task model, what never leaves, a broken chain, answers and days into their round, the bars |
+| `tst_controllers` `theStudentsFolderWithTheTaskModel` (the teacher's app) | the service against a fake Nextcloud: both files, answers taken in once, nothing written when a state cannot be told |
 | `tst_booklet` | link round trip and forms, invalid links, sealing (wrong key, wrong purpose, tampered), file names, URLs |
 | `tst_tasks` `couplingDevices` (the teacher's app) | counts and days of the devices, kept beside the coupling record; the booklet's `uploads` |
 | `tst_teacherside` | links via OCS (read + create; read only; enforced expiry and renewal; wrong login), the QR code (size, quiet zone; `QUPIL_QR_OUT=x.png` saves it for a check with a real reader), the inbox (newest per device, newer answer wins, values cleaned; the devices with `since` and `left`) |
@@ -257,6 +276,11 @@ round: lime tile, plum figures).
 - **Data** (schema 8): `task` (one record per task: title, hints, practise / to-do, the
   lesson it belongs to, `since`, `closed`, the student's answer) and `coupling` (folder,
   link, key, what the student may send, questions). `DataServiceTasks.cpp`, `tst_tasks`.
+- **With the task model** (schema 9, the test mode until phase 6): `DataServiceBooklet.cpp`,
+  `docs/tasks-model.md`. The task card says on which days the student practised since the last
+  lesson; "Übetage zeigen" in the coupling sheet switches the question off (what was marked
+  stays stored and shows again when it is on). In test mode nothing goes to the Nextcloud
+  (`BookletService::available`).
 - **Tasks editor** (`TaskEditor.qml`, variant A): tasks at the top, the private note
   folded below. Enter / Enter on an empty hint / Ctrl+Enter; bar above the keyboard
   (+ Hint, + Task, Private). Open tasks of earlier lessons come along ("open since").

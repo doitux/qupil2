@@ -184,6 +184,8 @@ private slots:
                                                     {{u"2026-11-18"_s, day(true, 1500)}, {u"2026-11-19"_s, day(true, 1600)}}));
         files.insert(u"fb-tablet-1800.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 2, 3, 1800)},
                                                      {{u"2026-11-18"_s, day(false, 1700)}, {u"2026-11-19"_s, day(false, 1100)}}));
+        // A third device, read last, with an older answer: does not count
+        files.insert(u"fb-watch-1300.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 1, 1, 1300)}, {{u"2026-11-19"_s, day(false, 1200)}}));
         // Odd values: out of range, without a round, not a date
         files.insert(u"fb-odd-1900.qupil"_s, file({answer(u"t2"_s, u"r1"_s, 99, -4, 1900), answer(u"t3"_s, QString(), 1, 1, 1900),
                                                    answer(QString(5000, u'x'), u"r1"_s, 1, 1, 1900)},

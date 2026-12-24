@@ -246,6 +246,57 @@ private slots:
         QCOMPARE(tasksOf(card(m_data->practiceBooklet(m_student))).size(), 1);
     }
 
+    void coupledAfterLessonsWithoutTasks()
+    {
+        // "Aufgaben verwenden" was off when the lesson was closed, the student is coupled after
+        // it: the closing holds no tasks. That is no broken chain – the book is empty, not missing
+        // (without a file the app would say "ended by the teacher"; fresh check of phase 4)
+        QVERIFY(m_practice->setTasksEnabled(m_card, false));
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());
+        couple(m_student);
+        QVERIFY(m_data->bookletReady(m_student));
+        const QList<QJsonObject> files = m_data->bookletContents(m_student);
+        QCOMPARE(files.size(), 2);
+        QCOMPARE(files.at(0).value(u"cards"_s).toArray().size(), 0);
+        QCOMPARE(files.at(1).value(u"tasks"_s).toArray().size(), 0);
+        QCOMPARE(files.at(1).value(u"student"_s).toString(), u"Lena"_s);
+    }
+
+    void anOldAppBesideTheNewOne()
+    {
+        // The new app said "not at all", which the old one cannot show: an answer of the old one
+        // about "works" alone does not take it away
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 4, 0, ms(u"2026-11-18"_s)) }, {}));
+        const QString name = m_data->bookletContent(m_student).value(u"tasks"_s).toArray().at(0).toObject().value(u"id"_s).toString();
+        QVERIFY(m_data->applyFeedback(m_student, { { name, QVariantMap { { u"practiced"_s, 0 }, { u"works"_s, 2 }, { u"at"_s, double(ms(u"2026-11-19"_s)) } } } }, {}));
+        QVariantMap now = m_practice->feedback(t, m_student).last().toMap();
+        QCOMPARE(now.value(u"practised"_s).toInt(), 4);
+        QCOMPARE(now.value(u"works"_s).toInt(), 2);
+        // … a level chosen there does
+        QVERIFY(m_data->applyFeedback(m_student, { { name, QVariantMap { { u"practiced"_s, 1 }, { u"works"_s, 2 }, { u"at"_s, double(ms(u"2026-11-20"_s)) } } } }, {}));
+        now = m_practice->feedback(t, m_student).last().toMap();
+        QCOMPARE(now.value(u"practised"_s).toInt(), 1);
+    }
+
+    void theSummaryBeforeTheLesson()
+    {
+        // The pop-up at the start of the lesson: the answers of the running round
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        m_practice->addTask(m_card, m_student, u"Ohne Antwort"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        QCOMPARE(m_data->bookletSummary(m_student), QString());
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 4, 2, ms(u"2026-11-18"_s)) }, {}));
+        const QString text = m_data->bookletSummary(m_student);
+        QVERIFY2(text.startsWith(u"Bourrée: "_s), qPrintable(text));
+        QVERIFY2(!text.contains(u"Ohne Antwort"_s) && !text.contains(u'\n'), qPrintable(text));
+        hold(m_card, u"2026-11-20"_s);
+        QCOMPARE(m_data->bookletSummary(m_student), QString());
+    }
+
     void theBookOfOldStudentApps()
     {
         // An app from before phase 4 reads format 1: the running tasks with the open points as
@@ -358,6 +409,9 @@ private slots:
         // No day, a day to come, one long ago
         QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"morgen"_s, day(true, 3000) }, { u"2026-12-24"_s, day(true, 3000) },
                                                        { u"2020-01-01"_s, day(true, 3000) }, { u"2026-11-17"_s, 5 } }));
+        // Tomorrow is fine (the phone in a time zone ahead), the day after is not
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-21"_s, day(true, 3000) } }));
+        QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-22"_s, day(true, 3000) } }));
         // The teacher switches them off: not asked, not shown, not taken in
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"allow_days"_s, 0 } }));
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);

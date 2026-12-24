@@ -11,7 +11,7 @@
   "unit": {
    "binary": "tst_practice",
    "test": "whatBecamePrivateNoLongerGoesToTheStudent",
-   "expect": ""
+   "expect": "(shown.size())"
   }
  },
  {
@@ -26,7 +26,7 @@
   "unit": {
    "binary": "tst_practice",
    "test": "whatBecamePrivateNoLongerGoesToTheStudent",
-   "expect": ""
+   "expect": "(pointsOf(find(shown, t)).size())"
   }
  },
  {
@@ -41,22 +41,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "aBrokenChainLeavesTheFiles",
-   "expect": ""
-  }
- },
- {
-  "name": "P4 only tasks of the round ask",
-  "edits": [
-   {
-    "file": "src/app/DataServiceBooklet.cpp",
-    "find": "&& t.value(u\"round\"_s).toBool() && !round.isEmpty()",
-    "replace": ""
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatTheStudentGets",
-   "expect": ""
+   "expect": "!m_data->bookletReady(m_student)"
   }
  },
  {
@@ -71,7 +56,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "answersGoToTheirRound",
-   "expect": ""
+   "expect": "value(u\"answers\"_s).toArray().size())"
   }
  },
  {
@@ -86,7 +71,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "nothingPrivateLeaves",
-   "expect": ""
+   "expect": "!json.contains(text)"
   }
  },
  {
@@ -101,7 +86,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": ""
+   "expect": "!m_data->practiceBooklet(m_student).contains(u\"days\"_s)"
   }
  },
  {
@@ -116,7 +101,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": ""
+   "expect": "{ { u\"2026-11-17\"_s, day(true, 4000) } }"
   }
  },
  {
@@ -131,7 +116,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": ""
+   "expect": "{ u\"2026-12-24\"_s, day(true, 3000) }"
   }
  },
  {
@@ -146,7 +131,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": ""
+   "expect": "{ u\"2020-01-01\"_s, day(true, 3000) }"
   }
  },
  {
@@ -161,7 +146,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": ""
+   "expect": "QStringList({ u\"2026-11-18\"_s, u\"2026-11-20\"_s })"
   }
  },
  {
@@ -176,7 +161,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": ""
+   "expect": "QStringList({ u\"2026-11-18\"_s, u\"2026-11-19\"_s, u\"2026-11-20\"_s })"
   }
  },
  {
@@ -191,7 +176,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "theBookOfOldStudentApps",
-   "expect": ""
+   "expect": "nameNow != nameThen"
   }
  },
  {
@@ -206,7 +191,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "theBookOfOldStudentApps",
-   "expect": ""
+   "expect": "(o.value(u\"hints\"_s).toArray())"
   }
  },
  {
@@ -221,7 +206,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "theBookOfOldStudentApps",
-   "expect": ""
+   "expect": "value(u\"feedback\"_s).toObject().value(nameNow)"
   }
  },
  {
@@ -236,7 +221,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "onlyNewAnswersAreReported",
-   "expect": ""
+   "expect": "!m_data->applyFeedback(m_student, old, {})"
   }
  },
  {
@@ -251,7 +236,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "theBookOfOldStudentApps",
-   "expect": ""
+   "expect": "m_data->applyFeedback(m_student, { { nameNow"
   }
  },
  {
@@ -266,7 +251,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "bothFilesOrNone",
-   "expect": ""
+   "expect": "(files.size())"
   }
  },
  {
@@ -281,7 +266,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "theTeacherSeesTheRunningRound",
-   "expect": ""
+   "expect": "(bars())"
   }
  },
  {
@@ -296,7 +281,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "theStudentsFolderWithTheTaskModel",
-   "expect": ""
+   "expect": "(cloud.files.size())"
   }
  },
  {
@@ -311,7 +296,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "theStudentsFolderWithTheTaskModel",
-   "expect": ""
+   "expect": "(arrived.count())"
   }
  },
  {
@@ -326,7 +311,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "theStudentsFolderWithTheTaskModel",
-   "expect": ""
+   "expect": "(book(u\"heft2.qupil\"_s)"
   }
  },
  {
@@ -342,7 +327,7 @@
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxAnswersAndDays",
-   "expect": ""
+   "expect": "(inbox.answers.size())"
   }
  },
  {
@@ -358,7 +343,7 @@
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxAnswersAndDays",
-   "expect": ""
+   "expect": "(of(u\"t1\"_s, u\"r1\"_s)"
   }
  },
  {
@@ -374,7 +359,7 @@
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxAnswersAndDays",
-   "expect": ""
+   "expect": "inbox.days.value(u\"2026-11-19\"_s)"
   }
  },
  {
@@ -390,7 +375,7 @@
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxAnswersAndDays",
-   "expect": ""
+   "expect": "(of(u\"t2\"_s, u\"r1\"_s)"
   }
  },
  {
@@ -406,7 +391,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "newBookBeforeTheOldOne",
-   "expect": ""
+   "expect": "!task(u\"n1\"_s).isEmpty()"
   }
  },
  {
@@ -422,7 +407,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "newBookBeforeTheOldOne",
-   "expect": ""
+   "expect": "!task(u\"t1\"_s).isEmpty()"
   }
  },
  {
@@ -438,7 +423,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "answersBelongToTheirRound",
-   "expect": ""
+   "expect": "(task(u\"n1\"_s).value(u\"practiced\"_s).toInt())"
   }
  },
  {
@@ -454,7 +439,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "answersBelongToTheirRound",
-   "expect": ""
+   "expect": "(task(u\"n1\"_s).value(u\"practiced\"_s).toInt())"
   }
  },
  {
@@ -470,7 +455,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "answersBelongToTheirRound",
-   "expect": ""
+   "expect": "(sent().value(u\"answers\"_s).toArray().size())"
   }
  },
  {
@@ -486,7 +471,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "practiceDaysSinceTheLesson",
-   "expect": ""
+   "expect": "(said.keys())"
   }
  },
  {
@@ -502,7 +487,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "practiceDaysSinceTheLesson",
-   "expect": ""
+   "expect": "days().isEmpty()"
   }
  },
  {
@@ -517,7 +502,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "aFolderWithoutItsKeyFile",
-   "expect": ""
+   "expect": "(the key file is incomplete) '!device.sync->folderExists()'"
   }
  },
  {
@@ -532,7 +517,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "aNewerKeyFileIsNotBroken",
-   "expect": ""
+   "expect": "device.sync->folderExists()"
   }
  },
  {
@@ -547,7 +532,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "aFolderWithoutItsKeyFile",
-   "expect": ""
+   "expect": "(starting over, the key file is empty)"
   }
  },
  {
@@ -562,7 +547,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "aWrittenLessonIsNoPreparation",
-   "expect": ""
+   "expect": "!m_data->discardClearsMarks(m, day)"
   }
  },
  {

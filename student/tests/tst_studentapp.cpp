@@ -23,6 +23,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -407,6 +408,29 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QByteArray saved = file.readAll();
         QVERIFY(saved.contains("\"practised\"") && saved.contains("\"r1\"") && saved.contains("\"r2\""));
+    }
+
+    void aClockPutBackLosesNoAnswer()
+    {
+        // The newest file of a device counts, by the time in its name. The phone was a day ahead,
+        // then its clock is put right: what comes after that is still the newest (fresh check)
+        putBook(taskBooklet());
+        const auto back = qScopeGuard([] { StudentApp::setClockOffset(0); });
+        StudentApp::setClockOffset(24LL * 3600 * 1000);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        m_app->setPracticed(u"n1"_s, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        StudentApp::setClockOffset(0);
+        m_app->setPracticed(u"n1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QCOMPARE(m_cloud->puts, 2);
+        const Booklet::Inbox inbox = Booklet::collect(m_link.key, m_cloud->files());
+        QCOMPARE(answerFor(QJsonObject{{u"answers"_s, inbox.answers}}, u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 3);
+        // Kept over a restart too
+        QFile file(m_dir.filePath(u"student.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(QJsonDocument::fromJson(file.readAll()).object().value(u"lastFile"_s).toDouble() > double(QDateTime::currentMSecsSinceEpoch()));
     }
 
     void practiceDaysSinceTheLesson()

@@ -69,6 +69,11 @@ is confirmed gone (`DataService::linkMayRemain`, D-33). "Entkopplung ausstehend"
   the round of the chosen version counts; rounds of a version not chosen stay in the history
   (with their feedback) but are never the active round (roadmap §5.2).
 
+- **What the student gets** (`Practice::studentState`, OP-57): the current student state without
+  what is private or removed by now. The closings stay as they are.
+- **The bars on the task card**: the answer of the active round only (OP-12), as the student's
+  app shows it; answers of earlier rounds stand in the history.
+
 ## Closing a lesson (the core rule, I-24)
 
 1. The teacher's deliberate state changes are applied first (pause, resume, finish, publish).
@@ -351,6 +356,7 @@ the screen's; where the model checks itself, the row says so.
 | `savePracticePreparation` | yes: day and today | yes: `lessonNotYet` | yes: due tasks of the card, the plan of the student | yes: the due list against the one the window loaded (`loadedDue`); a due task deleted elsewhere (own card and student) is left out | n/a – no text | `aMarkOfAnotherDeviceStays`, `preparationKeepsWhatIsDue`, `preparationSkipsATaskDeletedElsewhere`, `refusedSaveLeavesNoCard`, `endedLessonIsReadOnly` |
 | `postponePreparation` | yes: today, and not to a day from the end on | n/a – a later day only | yes: the student's own plan, the card's own lesson | no – moves what stands there now | n/a – the text moves as it is (`postponePlan`) | `preparationMovesWithItsTasks`, `preparationOfAnotherOrAnEndedLesson` |
 | `discardPreparation` | yes: today; a text left over there can go, nothing else | n/a – removes only | yes: the student's own plan, the card's own lesson | no – discards what the card shows, asked before | n/a – removes only | `preparationMovesWithItsTasks`, `preparationOfAnotherOrAnEndedLesson` |
+| `discardClearsMarks` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `aWrittenLessonIsNoPreparation` |
 | `onlyPrepared` | n/a – reads a row | n/a – reads a row | n/a – reads a row | n/a – reads a row | n/a – reads a row | `theHintWaitsForTheLesson`, `preparationsShowTheChosenTasks` |
 | `completePracticeLesson` | yes: no lesson from the end on | yes: `lessonNotYet` | yes: the membership's student, a lesson of the card and day | n/a – closes as it is | n/a – the closing keeps private parts internal | `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson`, `olderApiClosesTheLessonItNames` |
 | `correctPracticeLesson` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – the newest lesson | yes: the membership's student | no – corrects the newest closing as it is now | yes: candidates leave out private parts | `correctionAndChoiceFromTheScreen`, `endedLessonIsReadOnly`, `noCorrectionWhileVersionsDisagree` |
@@ -389,7 +395,7 @@ the screen's; where the model checks itself, the row says so.
 | `Practice::closeLesson` | yes: students on the lesson's day (`studentsOf`) | yes: `studentsOf` counts `start_date` | yes: the card's students | n/a – closes as it is | yes: private parts only in the internal state | `closingAgainMakesNothing`, `closingCountsOnlyWhoHadTheLesson` |
 | `Practice::correct` | yes: `stillHasLesson` | n/a – the newest lesson | no – through `correctPracticeLesson` | n/a – as it is now | yes: a withdrawn private part goes | `correctionKeepsTheOriginal`, `endedLessonIsReadOnly` |
 | `Practice::choose` | yes: `stillHasLesson` | n/a – a closing that exists | yes: a closing of the student's conflict | n/a – a version as a whole (its states and pause ends, also where both paused, also an open pause of the chosen version; an old closing without an end day says nothing about it, chosen or not; a pause set after the closings stays) | n/a – no text | `choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd`, `choosingAnOldClosingWithoutEndKeepsTheEnd`, `choosingAVersionSettlesTheStatesItDecides`, `choosingAPausedVersionKeepsItsEnd`, `choosingAVersionTakesItsPauseEndAlone`, `choosingAVersionKeepsAPauseSetAfterwards`, `choosingAnOpenPauseClearsTheOtherEnd`, `endedLessonRefusesTheLastWays` |
-| `Practice::recordFeedback` | no – not called in this code yet (model and tests; the student's answers come with phase 4) | n/a – a round | yes: only the task's round and student | n/a – an answer | n/a – the student's own | `feedbackOnlyForTheTasksRoundAndStudent` |
+| `Practice::recordFeedback` | no – an answer to a lesson that was held stays true; reached only through `DataService::applyAnswers` (the student's files) | n/a – a round | yes: only the task's round and student | n/a – an answer | n/a – the student's own | `feedbackOnlyForTheTasksRoundAndStudent`, `answersGoToTheirRound` |
 
 ## Still open
 
