@@ -5,6 +5,7 @@
 
 #include "Booklet.h"
 
+#include <QDate>
 #include <QMap>
 #include <QSet>
 
@@ -55,6 +56,7 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         }
     }
 
+    QMap<QString, QJsonObject> answers;   // task and round -> the newest answer
     QSet<QString> questionIds;
     for (const QJsonValue &q : std::as_const(inbox.questions))
         questionIds.insert(q.toObject().value(u"id"_s).toString());
@@ -90,6 +92,33 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
                 }
             }
         }
+        for (const QJsonValue &v : content->value(u"answers"_s).toArray()) {
+            const QJsonObject theirs = v.toObject();
+            const QString task = theirs.value(u"task"_s).toString();
+            const QString round = theirs.value(u"round"_s).toString();
+            const double at = theirs.value(u"at"_s).toDouble();
+            if (task.isEmpty() || round.isEmpty() || task.size() > 64 || round.size() > 64 || at <= 0)
+                continue;
+            QJsonObject &mine = answers[task + u'\n' + round];
+            if (at <= mine.value(u"at"_s).toDouble())
+                continue;
+            const int practised = theirs.value(u"practised"_s).toInt();
+            mine = QJsonObject{{u"task"_s, task},
+                               {u"round"_s, round},
+                               {u"practised"_s, practised >= 0 && practised <= 4 ? practised : 0},   // 4: not at all
+                               {u"works"_s, std::clamp(theirs.value(u"works"_s).toInt(), 0, 3)},
+                               {u"done"_s, theirs.value(u"done"_s).toBool()},
+                               {u"at"_s, at}};
+        }
+        const QJsonObject days = content->value(u"days"_s).toObject();
+        for (auto it = days.constBegin(); it != days.constEnd(); ++it) {
+            const QJsonObject theirs = it.value().toObject();
+            const double at = theirs.value(u"at"_s).toDouble();
+            if (QDate::fromString(it.key(), Qt::ISODate).toString(Qt::ISODate) != it.key()
+                || at <= inbox.days.value(it.key()).toObject().value(u"at"_s).toDouble())
+                continue;
+            inbox.days.insert(it.key(), QJsonObject{{u"on"_s, theirs.value(u"on"_s).toBool()}, {u"at"_s, at}});
+        }
         for (const QJsonValue &v : content->value(u"questions"_s).toArray()) {
             const QJsonObject q = v.toObject();
             const QString id = q.value(u"id"_s).toString();
@@ -104,6 +133,9 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             inbox.changed = true;
         }
     }
+
+    for (const QJsonObject &answer : std::as_const(answers))
+        inbox.answers.append(answer);
 
     // Questions oldest first
     QList<QJsonValue> list(inbox.questions.begin(), inbox.questions.end());

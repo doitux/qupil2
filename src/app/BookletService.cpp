@@ -311,7 +311,8 @@ void BookletService::publish(const QString &onlyStudentId)
     struct Student
     {
         QString id, folder;
-        QByteArray key, sealed;
+        QByteArray key;
+        QList<std::pair<QString, QByteArray>> files;   // name -> sealed; empty: only look for answers
     };
     QList<Student> students;
     for (const QVariant &v : m_data->couplings()) {
@@ -322,11 +323,14 @@ void BookletService::publish(const QString &onlyStudentId)
         const QString studentId = c.value(u"student_id"_s).toString();
         if (!write && studentId != onlyStudentId)
             continue;
-        const QJsonObject content = m_data->bookletContent(studentId);
-        if (content.isEmpty())
-            continue;
-        students << Student { studentId, c.value(u"folder"_s).toString(), l.key,
-                              Booklet::seal(l.key, Booklet::Purpose::Booklet, content) };
+        Student s { studentId, c.value(u"folder"_s).toString(), l.key, {} };
+        // Nothing to write (a card whose state cannot be told): the files in the folder stay as
+        // they are (OP-10), what the student sent is looked for all the same
+        if (write)
+            for (const QJsonObject &content : m_data->bookletContents(studentId))
+                s.files.append({ Booklet::bookletFileName(content.value(u"format"_s).toInt()),
+                                 Booklet::seal(l.key, Booklet::Purpose::Booklet, content) });
+        students << s;
     }
     if (students.isEmpty())
         return;
@@ -340,12 +344,14 @@ void BookletService::publish(const QString &onlyStudentId)
         bool ok = false;
         bool listed = false;   // the folder could be read: no files means no device
     };
-    if (!inWorker<QList<Answers>>(m_app, this, [account, students, write] {
+    if (!inWorker<QList<Answers>>(m_app, this, [account, students] {
         WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
         QList<Answers> out;
         for (const Student &s : students) {
             Answers a { s.id, s.key, {}, false, false };
-            a.ok = !write || dav.write(s.folder + u'/' + QString::fromLatin1(Booklet::BookletFile), s.sealed);
+            a.ok = true;
+            for (const auto &[name, sealed] : s.files)
+                a.ok = dav.write(s.folder + u'/' + name, sealed) && a.ok;
             if (const auto names = dav.list(s.folder)) {
                 a.listed = true;
                 for (const QString &name : *names) {
@@ -384,7 +390,8 @@ void BookletService::publish(const QString &onlyStudentId)
             const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known);
             if (a.listed)
                 m_data->setCouplingDevices(a.studentId, inbox.devices.toVariantList());
-            if (inbox.changed && m_data->applyFeedback(a.studentId, inbox.feedback.toVariantMap(), inbox.questions.toVariantList()))
+            const bool answered = m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap());
+            if ((inbox.changed && m_data->applyFeedback(a.studentId, inbox.feedback.toVariantMap(), inbox.questions.toVariantList())) || answered)
                 arrived << a.studentId;
             const QString folder = [&] {
                 for (const Student &s : students)

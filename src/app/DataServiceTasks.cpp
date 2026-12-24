@@ -326,8 +326,7 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     if (c.isEmpty())
         return false;
     // The task model: under the names an old student app got (practiceBookletForOldApps())
-    if (m_practice->available())
-        applyAnswers(studentId, answersOfOldApps(studentId, feedback), {});
+    bool stored = m_practice->available() && applyAnswers(studentId, answersOfOldApps(studentId, feedback), {});
     // Only tasks of this student
     QSet<QString> own;
     for (const QVariant &v : rows(u"SELECT t.id FROM task t JOIN membership m ON m.id = t.membership_id "
@@ -345,10 +344,12 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
         ok = ok && m_store->update(u"task"_s, it.key(),
                                    { { u"feedback"_s, QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(theirs))
                                                                              .toJson(QJsonDocument::Compact)) } });
+        stored = true;
     }
+    const QJsonArray known = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
     // Read meanwhile (while the answers were being fetched): stays read
     QSet<QString> read;
-    for (const QJsonValue &v : QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array())
+    for (const QJsonValue &v : known)
         if (v.toObject().value(u"read"_s).toBool())
             read.insert(v.toObject().value(u"id"_s).toString());
     QJsonArray merged = QJsonArray::fromVariantList(questions);
@@ -359,10 +360,12 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
             merged.replace(i, o);
         }
     }
-    const QString q = QString::fromUtf8(QJsonDocument(merged).toJson(QJsonDocument::Compact));
-    if (q != c.value(u"questions"_s).toString())
-        ok = ok && m_store->update(u"coupling"_s, c.value(u"id"_s).toString(), { { u"questions"_s, q } });
-    return m_store->endBatch(ok) && ok;
+    if (merged != known) {
+        ok = ok && m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
+                                   { { u"questions"_s, QString::fromUtf8(QJsonDocument(merged).toJson(QJsonDocument::Compact)) } });
+        stored = true;
+    }
+    return m_store->endBatch(ok) && ok && stored;
 }
 
 QJsonObject DataService::bookletContent(const QString &studentId) const

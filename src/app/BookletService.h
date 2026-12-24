@@ -24,8 +24,9 @@ class QQmlEngine;
     teacher's other devices). The QR code holds all of it.
 
     After each sync and shortly after changes, every coupled student's booklet is written
-    again (heft.qupil, sealed) and the student's answers are collected (fb-*.qupil): into
-    the tasks and the coupling, older answer files deleted. The newest file of each
+    again (heft.qupil, with the task model also heft2.qupil, sealed) and the student's
+    answers are collected (fb-*.qupil): into the tasks and the coupling, older answer files
+    deleted. The newest file of each
     device also says whether the device still has the booklet (DataService::couplingDevices).
 */
 class BookletService : public QObject

@@ -677,8 +677,14 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/FileExport.h src/app/FileExport_none.cpp
         src/app/FileImport.h src/app/FileImport_none.cpp
         src/app/TextShare.h src/app/TextShare_none.cpp
+        src/app/BookletService.h src/app/BookletService.cpp
+        src/shared/Booklet.h src/shared/Booklet.cpp
+        src/shared/BookletInbox.h src/shared/BookletInbox.cpp
+        src/shared/NextcloudShares.h src/shared/NextcloudShares.cpp
+        src/shared/QrCode.h src/shared/QrCode.cpp
+        3rdparty/qrcodegen/qrcodegen.hpp 3rdparty/qrcodegen/qrcodegen.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp)
-    target_include_directories(tst_controllers PRIVATE src/app src/core)
+    target_include_directories(tst_controllers PRIVATE src/app src/core src/shared 3rdparty/qrcodegen)
     target_link_libraries(tst_controllers PRIVATE qupilcore Qt6::Gui Qt6::Network Qt6::Qml Qt6::Test)
     if(WIN32)
         target_link_libraries(tst_controllers PRIVATE shell32)

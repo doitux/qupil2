@@ -154,9 +154,13 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
     return book;
 }
 
-QList<QJsonObject> DataService::bookletContents(const QString &) const
+QList<QJsonObject> DataService::bookletContents(const QString &studentId) const
 {
-    return {};
+    QList<QJsonObject> files;
+    for (const QJsonObject &book : { practiceBooklet(studentId), bookletContent(studentId) })
+        if (!book.isEmpty())
+            files << book;
+    return files;
 }
 
 QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) const

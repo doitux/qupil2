@@ -15,6 +15,7 @@
 #include <QJsonObject>
 #include <QMap>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSemaphore>
 #include <QSet>
 #include <QSettings>
@@ -30,10 +31,15 @@
 
 #include "AppController.h"
 #include "BackgroundWork.h"
+#include "Booklet.h"
+#include "BookletService.h"
+#include "Clock.h"
 #include "Crypto.h"
+#include "DataService.h"
 #include "Database.h"
 #include "Discovery.h"
 #include "FolderSync.h"
+#include "Practice.h"
 #include "Schema.h"
 #include "SocketChannel.h"
 #include "Store.h"
@@ -42,6 +48,16 @@
 #include "WifiController.h"
 
 using namespace Qt::StringLiterals;
+
+namespace Qupil {
+//! Test access to the guarded schema-9 path, exactly as test mode opens it
+class DatabaseTestAccess
+{
+public:
+    static bool openTestMode(Database &db, const QString &path, QString *error) { return db.openInternal(path, 9, true, error); }
+};
+} // namespace Qupil
+
 using namespace Qupil;
 
 namespace {
@@ -1413,6 +1429,80 @@ private slots:
         QCOMPARE(messages.first().first().toString(), u"wifi.error.pair_dropped"_s);
         QVERIFY(device.wifi->peers().isEmpty());
         QVERIFY(!device.wifi->busy());
+    }
+
+    void theStudentsFolderWithTheTaskModel()
+    {
+        // The practice book in the Nextcloud: both files, the answers of the student's app taken
+        // in once, and a card whose state cannot be told leaves the files alone (OP-10)
+        FakeCloud cloud;
+        signIn(cloud);
+        Clock::pretend(QDate(2026, 11, 20), QTime(12, 0));
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openTestMode(db, QDir(device.temp.path()).filePath(u"model.db"_s), &error), qPrintable(error));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        Practice practice(&data);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        const QString lesson = store.create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 }, { u"start_time"_s, u"15:30"_s } });
+        const QString card = practice.ensureCard(store.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student },
+                                                                                 { u"start_date"_s, u"2026-09-01"_s } }));
+        const QString task = practice.addTask(card, student, u"Bourrée"_s);
+        const auto hold = [&](const QString &day) {
+            return practice.closeLesson(practice.addLesson(card, day), QDateTime(QDate::fromString(day, Qt::ISODate), QTime(16, 0))).value(0);
+        };
+        const QString first = hold(u"2026-11-10"_s);
+        const QString round = hold(u"2026-11-17"_s);
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const QString folder = u"Qupil Übeheft/abc"_s;
+        cloud.folders.insert(folder);
+        QVERIFY(!store.create(u"coupling"_s, { { u"student_id"_s, student }, { u"server"_s, cloud.url().toString() }, { u"token"_s, u"tok"_s },
+                                               { u"password"_s, u"pw"_s }, { u"folder"_s, folder }, { u"created"_s, u"2026-11-01"_s },
+                                               { u"key"_s, QString::fromLatin1(key.toBase64()) } }).isEmpty());
+        const auto put = [&](qint64 at, int practised) {
+            const QJsonObject answer { { u"task"_s, task }, { u"round"_s, round }, { u"practised"_s, practised }, { u"works"_s, 2 }, { u"at"_s, double(at) } };
+            cloud.files.insert(folder + u'/' + Booklet::feedbackFileName(u"phone"_s, at),
+                               Booklet::seal(key, Booklet::Purpose::Feedback, { { u"answers"_s, QJsonArray { answer } } }));
+        };
+        const auto book = [&](const QString &name) {
+            return Booklet::open(key, Booklet::Purpose::Booklet, cloud.files.value(folder + u'/' + name)).value_or(QJsonObject());
+        };
+        const qint64 at = QDateTime(QDate(2026, 11, 18), QTime(18, 0)).toMSecsSinceEpoch();
+        put(at, 1);
+        put(at + 1000, 3);
+
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        QSignalSpy arrived(&service, &BookletService::answersArrived);
+        const auto look = [&] {
+            service.publishAll();
+            return waitUntil([&] { return !service.busy(); });
+        };
+        QVERIFY(service.available());
+        QVERIFY(look());
+        QCOMPARE(book(u"heft2.qupil"_s).value(u"format"_s).toInt(), 2);
+        QCOMPARE(book(u"heft.qupil"_s).value(u"format"_s).toInt(), 1);
+        QCOMPARE(arrived.count(), 1);
+        QCOMPARE(practice.feedback(task, student).value(0).toMap().value(u"practised"_s).toInt(), 3);
+        QCOMPARE(cloud.files.size(), 3);   // the older answer file is gone
+        QVERIFY(look());
+        QCOMPARE(arrived.count(), 1);   // nothing new
+        QCOMPARE(book(u"heft2.qupil"_s).value(u"answers"_s).toArray().size(), 1);
+
+        // Closings in a circle: nothing written, the student's next answer still comes in
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(round, first)));
+        const QByteArray two = cloud.files.value(folder + u"/heft2.qupil"_s);
+        const QByteArray one = cloud.files.value(folder + u"/heft.qupil"_s);
+        put(at + 2000, 2);
+        QVERIFY(look());
+        QCOMPARE(cloud.files.value(folder + u"/heft2.qupil"_s), two);
+        QCOMPARE(cloud.files.value(folder + u"/heft.qupil"_s), one);
+        QCOMPARE(cloud.files.size(), 3);
+        QCOMPARE(arrived.count(), 2);
     }
 
 public slots:

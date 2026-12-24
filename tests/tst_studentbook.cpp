@@ -368,12 +368,14 @@ private slots:
         QVERIFY(m_data->bookletContents(m_student).isEmpty());   // not coupled
         couple(m_student);
         m_practice->addTask(m_card, m_student, u"Bourrée"_s);
-        const QString round = hold(m_card, u"2026-11-17"_s);
+        const QString a = hold(m_card, u"2026-11-10"_s);
+        const QString b = hold(m_card, u"2026-11-17"_s);
         const QList<QJsonObject> files = m_data->bookletContents(m_student);
         QCOMPARE(files.size(), 2);
         QCOMPARE(files.at(0).value(u"format"_s).toInt(), 2);   // first: the one new apps read
         QCOMPARE(files.at(1).value(u"format"_s).toInt(), 1);
-        QVERIFY(m_store->update(u"lesson_close"_s, round, { { u"public_state"_s, QString() } }));
+        QSqlQuery q(m_db->connection());   // closings in a circle
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));
         QVERIFY(m_data->bookletContents(m_student).isEmpty());   // OP-10: the files stay as they are
     }
 

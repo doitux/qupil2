@@ -132,8 +132,7 @@ std::optional<QJsonObject> open(const QByteArray &key, Purpose purpose, const QB
 
 QString bookletFileName(int format)
 {
-    Q_UNUSED(format);
-    return QString::fromLatin1(BookletFile);
+    return QString::fromLatin1(format >= 2 ? BookletFile2 : BookletFile);
 }
 
 QString feedbackFileName(const QString &deviceId, qint64 msecsSinceEpoch)
