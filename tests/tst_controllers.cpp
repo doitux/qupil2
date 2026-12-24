@@ -945,14 +945,21 @@ private slots:
     void aFolderWithoutItsKeyFile_data()
     {
         QTest::addColumn<bool>("startOver");
-        QTest::addColumn<bool>("empty");
+        QTest::addColumn<bool>("there");
+        QTest::addColumn<QByteArray>("keyFile");
         QTest::addColumn<bool>("fails");
-        QTest::newRow("a password for a new folder") << false << false << false;
-        QTest::newRow("starting over") << true << false << false;
+        QTest::newRow("a password for a new folder") << false << false << QByteArray() << false;
+        QTest::newRow("starting over") << true << false << QByteArray() << false;
         // An empty key file opens for no password either (fresh check of round 4)
-        QTest::newRow("the key file is empty") << false << true << false;
+        QTest::newRow("the key file is empty") << false << true << QByteArray() << false;
+        // … nor one that lost a part: no password is ever right (OP-85)
+        QTest::newRow("the key file is incomplete") << false << true << QByteArray("{\"v\":1}") << false;
+        QTest::newRow("no salt in the key file") << false << true << QByteArray("{\"v\":1,\"check\":\"QUJD\"}") << false;
+        // "Start over" says too where the old folder is (OP-86)
+        QTest::newRow("starting over, the key file is empty") << true << true << QByteArray() << false;
+        QTest::newRow("starting over, the first try fails") << true << true << QByteArray() << true;
         // Put aside, but the new one could not be set up: the user still learns where it is
-        QTest::newRow("the first try fails") << false << false << true;
+        QTest::newRow("the first try fails") << false << false << QByteArray() << true;
     }
 
     void aFolderWithoutItsKeyFile()
@@ -966,13 +973,14 @@ private slots:
         signIn(cloud);
         QVERIFY(device.start());
         QVERIFY(fillFolder(cloud, device.temp.path()));
-        QFETCH(bool, empty);
+        QFETCH(bool, there);
+        QFETCH(QByteArray, keyFile);
         QFETCH(bool, fails);
         cloud.files.remove(u"Qupil/key.json"_s);
         const auto data = cloud.files;
         QVERIFY(!data.isEmpty());
-        if (empty)
-            cloud.files.insert(u"Qupil/key.json"_s, QByteArray());
+        if (there)
+            cloud.files.insert(u"Qupil/key.json"_s, keyFile);
         const auto old = cloud.files;
         if (!startOver) {
             device.sync->setPassword(kPassword, SyncController::ReplaceLocal);
@@ -982,7 +990,7 @@ private slots:
         QSignalSpy messages(device.sync.get(), &SyncController::message);
         if (fails) {
             cloud.failNext("PUT /remote.php/dav/files/lehrkraft/Qupil/key.json");
-            device.sync->setPassword(u"Neu 7/8"_s, SyncController::Merge);
+            device.sync->setPassword(u"Neu 7/8"_s, startOver ? SyncController::StartOver : SyncController::Merge);
             QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
             QVERIFY(device.sync->needsPassword());
             QCOMPARE(messages.count(), 1);
@@ -1004,6 +1012,24 @@ private slots:
         QCOMPARE(studentsIn(device.live(), u"Woanders"_s), 0);
         QCOMPARE(messages.count(), 1);   // once, also when it took two tries
         QVERIFY(messages.first().first().toString().startsWith(u"sync.folder_kept"_s));
+    }
+
+    void aNewerKeyFileIsNotBroken()
+    {
+        // A key file of a format to come may hold other fields: this Qupil cannot open it, but it
+        // never puts the folder aside for that (OP-85)
+        FakeCloud cloud;
+        Device device;
+        signIn(cloud);
+        QVERIFY(device.start());
+        QVERIFY(fillFolder(cloud, device.temp.path()));
+        cloud.files.insert(u"Qupil/key.json"_s, "{\"v\":2,\"key\":\"other\"}");
+        const auto old = cloud.files;
+        device.sync->setPassword(u"Neu 7/8"_s, SyncController::Merge);
+        QVERIFY(waitUntil([&] { return !device.sync->busy() && !device.app->syncRunning(); }));
+        QCOMPARE(cloud.files, old);
+        QVERIFY(device.sync->folderExists());
+        QVERIFY(device.sync->needsPassword());
     }
 
     void anAnswerThatBreaksOffIsNoEmptyFile()
