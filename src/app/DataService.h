@@ -318,6 +318,25 @@ public:
         students, contact data. Empty when the student is not coupled.
     */
     QJsonObject bookletContent(const QString &studentId) const;
+    /*!
+        The same for the task model of schema 9 (format 2, "Das läuft"): per card the tasks of
+        the published state with their public points, the round answers belong to, the answers of
+        that round and the practice days. Only from Practice::studentState(). Empty when the
+        student is not coupled, on schema 8, or when bookletReady() is false.
+    */
+    QJsonObject practiceBooklet(const QString &studentId) const;
+    //! False while a card's state cannot be told (a broken chain of closings): the files the
+    //! student has stay as they are, never an empty one instead (OP-10)
+    bool bookletReady(const QString &studentId) const;
+    /*!
+        The student's answers in the task model: \a answers ({task, round, practised, works,
+        done, at}) go to their round or nowhere; \a days ({ISO day: {on, at}}): the days the
+        student practised, the newer word per day counts. True when anything new was taken in.
+    */
+    bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days);
+    //! The days marked as practised since the lesson the student's newest round began in:
+    //! { since (ISO day of that lesson, "" none), days (ISO days, oldest first) }
+    Q_INVOKABLE QVariantMap practiceDays(const QString &studentId) const;
     //! For the pop-up at the start of a lesson: what the student answered in the practice book
     //! (open tasks with an answer, unread questions of the last two weeks), one line each; "" if nothing
     QString bookletSummary(const QString &studentId) const;

@@ -1,0 +1,388 @@
+// SPDX-FileCopyrightText: 2006-2026 Felix Hammer
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
+
+// The student's practice book with the task model of schema 9 (roadmap phase 4, D-15): what
+// goes into the student's files and where the answers land. Invented data only.
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "Clock.h"
+#include "DataService.h"
+#include "Database.h"
+#include "Practice.h"
+#include "Store.h"
+
+using namespace Qt::StringLiterals;
+
+namespace Qupil {
+//! Test access to the guarded schema-9 path, exactly as test mode opens it
+class DatabaseTestAccess
+{
+public:
+    static bool openTestMode(Database &db, const QString &path, QString *error) { return db.openInternal(path, 9, true, error); }
+};
+} // namespace Qupil
+
+using namespace Qupil;
+
+class TestStudentBook : public QObject
+{
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+    Database *m_db = nullptr;
+    Store *m_store = nullptr;
+    DataService *m_data = nullptr;
+    Practice *m_practice = nullptr;
+    QString m_student;
+    QString m_card;
+    QString m_membership;
+
+    QString addStudent(const QString &forename)
+    {
+        return m_store->create(u"student"_s, { { u"forename"_s, forename }, { u"surname"_s, u"Beispiel"_s },
+                                               { u"instrument"_s, u"Viola"_s } });
+    }
+    QString addLesson(int kind, int weekday, const QString &title)
+    {
+        return m_store->create(u"lesson"_s, { { u"kind"_s, kind }, { u"weekday"_s, weekday }, { u"start_time"_s, u"15:30"_s },
+                                              { u"end_time"_s, u"16:30"_s }, { u"title"_s, title } });
+    }
+    QString join(const QString &lesson, const QString &student)
+    {
+        return m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student },
+                                                  { u"start_date"_s, u"2026-09-01"_s } });
+    }
+    QString couple(const QString &student, const QVariantMap &more = {})
+    {
+        QVariantMap fields { { u"student_id"_s, student }, { u"server"_s, u"https://cloud.example.org"_s },
+                             { u"share_id"_s, u"7"_s }, { u"token"_s, u"TOKEN"_s }, { u"created"_s, u"2026-11-01"_s } };
+        fields.insert(more);
+        return m_store->create(u"coupling"_s, fields);
+    }
+    static QDateTime at(const QString &day) { return QDateTime(QDate::fromString(day, Qt::ISODate), QTime(16, 0)); }
+    //! Closes the lesson of the day and returns the student's closing (the round)
+    QString hold(const QString &card, const QString &day)
+    {
+        return m_practice->closeLesson(m_practice->addLesson(card, day), at(day)).value(0);
+    }
+    static QJsonObject byId(const QJsonArray &list, const QString &id)
+    {
+        for (const QJsonValue &v : list)
+            if (v.toObject().value(u"id"_s).toString() == id)
+                return v.toObject();
+        return {};
+    }
+    static QJsonObject card(const QJsonObject &book, int i = 0) { return book.value(u"cards"_s).toArray().at(i).toObject(); }
+    static QJsonArray tasksOf(const QJsonObject &card) { return card.value(u"tasks"_s).toArray(); }
+    static QVariantMap answer(const QString &task, const QString &round, int practised, int works, qint64 at, bool done = false)
+    {
+        return { { u"task"_s, task }, { u"round"_s, round }, { u"practised"_s, practised }, { u"works"_s, works },
+                 { u"done"_s, done }, { u"at"_s, double(at) } };
+    }
+    static qint64 ms(const QString &day, int hour = 18) { return QDateTime(QDate::fromString(day, Qt::ISODate), QTime(hour, 0)).toMSecsSinceEpoch(); }
+
+private slots:
+    void init()
+    {
+        delete m_practice;
+        delete m_data;
+        delete m_store;
+        delete m_db;
+        Clock::pretend(QDate(2026, 11, 20), QTime(12, 0));
+        QFile::remove(m_dir.filePath(u"book.db"_s));
+        m_db = new Database;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openTestMode(*m_db, m_dir.filePath(u"book.db"_s), &error), qPrintable(error));
+        m_store = new Store(m_db);
+        m_data = new DataService(m_store, nullptr);
+        m_practice = new Practice(m_data);
+        QVERIFY(m_practice->available());
+        m_student = addStudent(u"Lena"_s);
+        m_membership = join(addLesson(1, 1, u"EU-60-Rau-LenBei"_s), m_student);
+        m_card = m_practice->ensureCard(m_membership);
+    }
+    void cleanupTestCase()
+    {
+        Clock::pretend({});
+        delete m_practice;
+        delete m_data;
+        delete m_store;
+        delete m_db;
+    }
+
+    // ------------------------------------------------------------ what goes to the student
+
+    void whatTheStudentGets()
+    {
+        QVERIFY(m_data->practiceBooklet(m_student).isEmpty());   // not coupled
+        couple(m_student);
+        m_data->setSetting(u"booklet_teacher_name"_s, u"Frau Rau"_s);
+        const QString on = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString slow = m_practice->addPoint(on, u"Takt 17–24 langsam"_s);
+        const QString known = m_practice->addPoint(on, u"Takt 1–16 auswendig"_s);
+        const QString pause = m_practice->addTask(m_card, m_student, u"Tonleiter"_s);
+        const QString finish = m_practice->addTask(m_card, m_student, u"Menuett"_s);
+        const QString todo = m_practice->addTask(m_card, m_student, u"Noten besorgen"_s, Practice::ToDo);
+        hold(m_card, u"2026-11-10"_s);
+        QVERIFY(m_practice->tickPoint(known, u"2026-11-17"_s));
+        QVERIFY(m_practice->setTaskState(pause, Practice::Paused, u"2027-01-15"_s));
+        QVERIFY(m_practice->setTaskState(finish, Practice::Finished));
+        const QString round = hold(m_card, u"2026-11-17"_s);
+
+        const QJsonObject b = m_data->practiceBooklet(m_student);
+        QCOMPARE(b.value(u"format"_s).toInt(), 2);
+        QCOMPARE(b.value(u"teacher"_s).toString(), u"Frau Rau"_s);
+        QCOMPARE(b.value(u"student"_s).toString(), u"Lena"_s);
+        QCOMPARE(b.value(u"next"_s).toArray().size(), 3);
+        QCOMPARE(b.value(u"cards"_s).toArray().size(), 1);
+        const QJsonObject c = card(b);
+        QCOMPARE(c.value(u"id"_s).toString(), m_card);
+        QCOMPARE(c.value(u"round"_s).toString(), round);
+        QCOMPARE(c.value(u"date"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(c.value(u"group"_s).toBool(true), false);
+        QCOMPARE(c.value(u"weekdays"_s).toArray(), QJsonArray { 1 });
+        // In the teacher's order, each with its state
+        const QJsonArray tasks = tasksOf(c);
+        QCOMPARE(tasks.size(), 4);
+        QCOMPARE(tasks.at(0).toObject().value(u"id"_s).toString(), on);
+        const QJsonObject bourree = byId(tasks, on);
+        QCOMPARE(bourree.value(u"title"_s).toString(), u"Bourrée"_s);
+        QCOMPARE(bourree.value(u"kind"_s).toString(), u"practice"_s);
+        QCOMPARE(bourree.value(u"state"_s).toString(), u"active"_s);
+        QCOMPARE(bourree.value(u"answer"_s).toBool(), true);
+        const QJsonArray points = bourree.value(u"points"_s).toArray();
+        QCOMPARE(points.size(), 2);
+        QCOMPARE(byId(points, slow).value(u"text"_s).toString(), u"Takt 17–24 langsam"_s);
+        QCOMPARE(byId(points, slow).value(u"done"_s).toString(), QString());
+        QCOMPARE(byId(points, known).value(u"done"_s).toString(), u"2026-11-17"_s);
+        // Paused and finished ones come along, but ask for no answer (D-15)
+        QCOMPARE(byId(tasks, pause).value(u"state"_s).toString(), u"paused"_s);
+        QCOMPARE(byId(tasks, pause).value(u"until"_s).toString(), u"2027-01-15"_s);
+        QCOMPARE(byId(tasks, pause).value(u"answer"_s).toBool(true), false);
+        QCOMPARE(byId(tasks, finish).value(u"state"_s).toString(), u"done"_s);
+        QCOMPARE(byId(tasks, finish).value(u"answer"_s).toBool(true), false);
+        QCOMPARE(byId(tasks, todo).value(u"kind"_s).toString(), u"todo"_s);
+    }
+
+    void nothingPrivateLeaves()
+    {
+        // S4: what a lesson never gave, what is private, notes, the preparation, other students
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Sarabande"_s);
+        m_practice->addPoint(t, u"Wirkt geheim müde"_s, true);
+        const QString later = m_practice->addPoint(t, u"Erst öffentlich"_s);
+        const QString secret = m_practice->addTask(m_card, m_student, u"Geheimer Wettbewerb"_s);
+        QVERIFY(m_practice->setTaskPrivate(secret, true));
+        m_practice->addTask(m_card, m_student, u"Geplantes Stück"_s, Practice::Practise, Practice::Planned);
+        m_data->addNote(m_membership, u"2026-11-17"_s, u"Geheime Notiz"_s, false);
+        m_store->update(u"student"_s, m_student, { { u"notes"_s, u"Geheim privat"_s }, { u"mother_phone"_s, u"0123456"_s } });
+        const QString other = addStudent(u"Fremdkind"_s);
+        const QString otherCard = m_practice->ensureCard(join(addLesson(1, 2, u"EU-30-Rau-Fremd"_s), other));
+        m_practice->addTask(otherCard, other, u"Fremde Aufgabe"_s);
+        hold(otherCard, u"2026-11-17"_s);
+        hold(m_card, u"2026-11-17"_s);
+        // Written down after the lesson: a draft until the next one (D-05)
+        m_practice->addPoint(t, u"Erst nächste Stunde"_s);
+        QVERIFY(m_practice->setPointPrivate(later, true));
+        for (const QJsonObject &b : { m_data->practiceBooklet(m_student), m_data->bookletContent(m_student) }) {
+            const QByteArray json = QJsonDocument(b).toJson();
+            QVERIFY(json.contains("Sarabande"));
+            for (const char *text : { "eheim", "Erst öffentlich", "Erst nächste", "Geplantes", "Fremd", "0123456", "Rau-", "Beispiel" })
+                QVERIFY2(!json.contains(text), text);
+        }
+    }
+
+    void cardsOfTwoLessons()
+    {
+        // A single lesson and an ensemble: two parts, in the order of the week; a lesson that
+        // ended is not in it any more. The title of a lesson (it holds names) never leaves
+        couple(m_student);
+        const QString group = m_practice->ensureCard(join(addLesson(3, 3, u"GU-60-Rau-JM"_s), m_student));
+        const QString ended = join(addLesson(1, 0, u"EU-30-Rau-LenBei"_s), m_student);
+        const QString endedCard = m_practice->ensureCard(ended);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        m_practice->addTask(group, m_student, u"Kanon"_s);
+        m_practice->addTask(endedCard, m_student, u"Altes"_s);
+        hold(m_card, u"2026-11-17"_s);
+        hold(group, u"2026-11-19"_s);
+        hold(endedCard, u"2026-11-16"_s);
+        QVERIFY(m_store->update(u"membership"_s, ended, { { u"end_date"_s, u"2026-11-18"_s } }));
+        const QJsonObject b = m_data->practiceBooklet(m_student);
+        QCOMPARE(b.value(u"cards"_s).toArray().size(), 2);
+        QCOMPARE(card(b, 0).value(u"id"_s).toString(), m_card);
+        QCOMPARE(card(b, 1).value(u"id"_s).toString(), group);
+        QCOMPARE(card(b, 1).value(u"group"_s).toBool(), true);
+        QCOMPARE(card(b, 1).value(u"weekdays"_s).toArray(), QJsonArray { 3 });
+        QCOMPARE(card(b, 1).value(u"start"_s).toString(), u"15:30"_s);
+        QVERIFY(!QJsonDocument(b).toJson().contains("Altes"));
+    }
+
+    void aBrokenChainLeavesTheFiles()
+    {
+        // OP-10: closings in a circle: nobody can say what counts. No empty file then
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Polka"_s);
+        QVERIFY(m_data->bookletReady(m_student));   // no lesson yet: an empty book is right
+        QCOMPARE(m_data->practiceBooklet(m_student).value(u"cards"_s).toArray().size(), 0);
+        const QString a = hold(m_card, u"2026-11-10"_s);
+        m_practice->addPoint(t, u"Takt 1–8"_s);
+        const QString b = hold(m_card, u"2026-11-17"_s);
+        QVERIFY(m_data->bookletReady(m_student));
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(b, a)));
+        QVERIFY(m_practice->currentState(m_student, m_card).isEmpty());
+        QVERIFY(!m_data->bookletReady(m_student));
+        QVERIFY(m_data->practiceBooklet(m_student).isEmpty());
+        QVERIFY(m_data->bookletContent(m_student).isEmpty());
+        // The teacher chooses: written again
+        QVERIFY(!m_practice->choose(m_student, m_card, b, at(u"2026-11-18"_s)).isEmpty());
+        QVERIFY(m_data->bookletReady(m_student));
+        QCOMPARE(tasksOf(card(m_data->practiceBooklet(m_student))).size(), 1);
+    }
+
+    void theBookOfOldStudentApps()
+    {
+        // An app from before phase 4 reads format 1: the running tasks with the open points as
+        // hints. Each round gives a task a name of its own, so the app starts without an answer
+        // and what it sends says which round it is for
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        m_practice->addPoint(t, u"Langsam"_s);
+        const QString known = m_practice->addPoint(t, u"Auswendig"_s);
+        const QString pause = m_practice->addTask(m_card, m_student, u"Tonleiter"_s);
+        const QString first = hold(m_card, u"2026-11-10"_s);
+        const QString nameThen = m_data->bookletContent(m_student).value(u"tasks"_s).toArray().at(0).toObject().value(u"id"_s).toString();
+        QVERIFY(m_practice->tickPoint(known, u"2026-11-17"_s));
+        QVERIFY(m_practice->setTaskState(pause, Practice::Paused));
+        const QString second = hold(m_card, u"2026-11-17"_s);
+        const QJsonObject b = m_data->bookletContent(m_student);
+        QCOMPARE(b.value(u"format"_s).toInt(), 1);
+        const QJsonArray tasks = b.value(u"tasks"_s).toArray();
+        QCOMPARE(tasks.size(), 1);
+        const QJsonObject o = tasks.at(0).toObject();
+        QCOMPARE(o.value(u"title"_s).toString(), u"Bourrée"_s);
+        QCOMPARE(o.value(u"date"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(o.value(u"hints"_s).toArray(), QJsonArray { u"Langsam"_s });
+        QCOMPARE(o.value(u"kind"_s).toString(), u"practice"_s);
+        const QString nameNow = o.value(u"id"_s).toString();
+        QVERIFY(!nameNow.isEmpty() && nameNow != nameThen);
+        QVERIFY(nameNow.size() <= 64);   // BookletInbox keeps that much of a question's task
+
+        // What the old app sends goes to the round of the name, also a late answer
+        QVERIFY(m_data->applyFeedback(m_student, { { nameNow, QVariantMap { { u"practiced"_s, 3 }, { u"works"_s, 2 }, { u"at"_s, double(ms(u"2026-11-18"_s)) } } },
+                                                   { nameThen, QVariantMap { { u"practiced"_s, 1 }, { u"works"_s, 1 }, { u"at"_s, double(ms(u"2026-11-19"_s)) } } } }, {}));
+        const QVariantList got = m_practice->feedback(t, m_student);
+        QCOMPARE(got.size(), 2);
+        QCOMPARE(got.at(0).toMap().value(u"round"_s).toString(), first);
+        QCOMPARE(got.at(0).toMap().value(u"practised"_s).toInt(), 1);
+        QCOMPARE(got.at(1).toMap().value(u"round"_s).toString(), second);
+        QCOMPARE(got.at(1).toMap().value(u"practised"_s).toInt(), 3);
+        // … and is told to the student's other devices, under the name of this round
+        const QJsonObject echo = m_data->bookletContent(m_student).value(u"feedback"_s).toObject();
+        QCOMPARE(echo.keys(), QStringList { nameNow });
+        QCOMPARE(echo.value(nameNow).toObject().value(u"practiced"_s).toInt(), 3);
+        // "Not at all" is a word the old app does not know: nothing chosen there
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, Practice::NotAtAll, 2, ms(u"2026-11-19"_s)) }, {}));
+        QCOMPARE(m_data->bookletContent(m_student).value(u"feedback"_s).toObject().value(nameNow).toObject().value(u"practiced"_s).toInt(-1), 0);
+    }
+
+    // ------------------------------------------------------------ what comes back
+
+    void answersGoToTheirRound()
+    {
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString first = hold(m_card, u"2026-11-10"_s);
+        const QString second = hold(m_card, u"2026-11-17"_s);
+        const QString other = addStudent(u"Ida"_s);
+        const QString otherCard = m_practice->ensureCard(join(addLesson(1, 2, u"EU-30"_s), other));
+        const QString foreign = m_practice->addTask(otherCard, other, u"Gigue"_s);
+        const QString foreignRound = hold(otherCard, u"2026-11-18"_s);
+
+        // A late answer to the lesson before, after the new one: it counts there
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, first, Practice::Some, 2, ms(u"2026-11-18"_s)) }, {}));
+        QCOMPARE(m_data->practiceBooklet(m_student).value(u"answers"_s).toArray().size(), 0);
+        QCOMPARE(m_practice->feedback(t, m_student).size(), 1);
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, Practice::NotAtAll, 1, ms(u"2026-11-19"_s)) }, {}));
+        const QJsonArray echo = m_data->practiceBooklet(m_student).value(u"answers"_s).toArray();
+        QCOMPARE(echo.size(), 1);
+        QCOMPARE(echo.at(0).toObject().value(u"task"_s).toString(), t);
+        QCOMPARE(echo.at(0).toObject().value(u"round"_s).toString(), second);
+        QCOMPARE(echo.at(0).toObject().value(u"practised"_s).toInt(), int(Practice::NotAtAll));
+        QCOMPARE(qint64(echo.at(0).toObject().value(u"at"_s).toDouble()), ms(u"2026-11-19"_s));
+        // The same again is nothing new (each sync reads the same file)
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, second, Practice::NotAtAll, 1, ms(u"2026-11-19"_s)) }, {}));
+        // Nowhere to put: another student's task or round, a round nobody knows, no round, nonsense
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(foreign, foreignRound, 3, 3, ms(u"2026-11-19"_s)), answer(t, foreignRound, 3, 3, ms(u"2026-11-19"_s)),
+                                                   answer(t, u"unbekannt"_s, 3, 3, ms(u"2026-11-19"_s)), answer(t, {}, 3, 3, ms(u"2026-11-19"_s)),
+                                                   answer(t, second, 9, 3, ms(u"2026-11-20"_s)), QVariant(5) }, {}));
+        QCOMPARE(m_practice->feedback(t, m_student).size(), 2);
+        QCOMPARE(m_practice->feedback(foreign, other).size(), 0);
+        // Not coupled any more: nothing is taken in
+        QVERIFY(m_store->update(u"coupling"_s, m_data->coupling(m_student).value(u"id"_s).toString(), { { u"ended"_s, u"2026-11-20"_s } }));
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, second, 3, 3, ms(u"2026-11-20"_s)) }, {}));
+    }
+
+    void practiceDays()
+    {
+        // Decision 24.12.2026: the student says on which days he practised, since the last lesson
+        const QString coupling = couple(m_student);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        QCOMPARE(m_data->practiceDays(m_student).value(u"since"_s).toString(), QString());
+        hold(m_card, u"2026-11-10"_s);
+        hold(m_card, u"2026-11-17"_s);
+        QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(), true);
+        const auto day = [](bool on, qint64 at) { return QVariantMap { { u"on"_s, on }, { u"at"_s, double(at) } }; };
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-16"_s, day(true, 1000) }, { u"2026-11-18"_s, day(true, 1000) },
+                                                      { u"2026-11-19"_s, day(true, 1000) }, { u"2026-11-20"_s, day(true, 1000) } }));
+        QVariantMap shown = m_data->practiceDays(m_student);
+        QCOMPARE(shown.value(u"since"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(shown.value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-19"_s, u"2026-11-20"_s }));
+        // The other device took one back later, and repeats an older word that does not count
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, day(false, 2000) }, { u"2026-11-18"_s, day(false, 500) } }));
+        shown = m_data->practiceDays(m_student);
+        QCOMPARE(shown.value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-20"_s }));
+        const QJsonObject echo = m_data->practiceBooklet(m_student).value(u"days"_s).toObject();
+        QCOMPARE(echo.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool(true), false);
+        QCOMPARE(echo.value(u"2026-11-18"_s).toObject().value(u"on"_s).toBool(), true);
+        QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, day(false, 2000) } }));   // nothing new
+        // No day, a day to come, one long ago
+        QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"morgen"_s, day(true, 3000) }, { u"2026-12-24"_s, day(true, 3000) },
+                                                       { u"2020-01-01"_s, day(true, 3000) }, { u"2026-11-17"_s, 5 } }));
+        // The teacher switches them off: not asked, not shown, not taken in
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"allow_days"_s, 0 } }));
+        QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);
+        QVERIFY(!m_data->practiceBooklet(m_student).contains(u"days"_s));
+        QCOMPARE(m_data->practiceDays(m_student).value(u"days"_s).toStringList(), QStringList());
+        QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 4000) } }));
+    }
+
+    void withoutTheTaskModel()
+    {
+        // Schema 8 (real data): no format 2, the old book as before
+        delete m_practice;
+        m_practice = nullptr;
+        delete m_data;
+        m_data = nullptr;
+        Database db;
+        QVERIFY(db.open(m_dir.filePath(u"productive.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString s = store.create(u"student"_s, { { u"forename"_s, u"Ida"_s } });
+        QVERIFY(!store.create(u"coupling"_s, { { u"student_id"_s, s }, { u"created"_s, u"2026-11-01"_s } }).isEmpty());
+        QVERIFY(data.practiceBooklet(s).isEmpty());
+        QVERIFY(data.bookletReady(s));
+        QCOMPARE(data.bookletContent(s).value(u"format"_s).toInt(), 1);
+        QVERIFY(!data.applyAnswers(s, { answer(u"t"_s, u"r"_s, 1, 1, 1000) }, { { u"2026-11-18"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } } } }));
+        QVERIFY(data.practiceDays(s).value(u"days"_s).toStringList().isEmpty());
+    }
+};
+
+QTEST_MAIN(TestStudentBook)
+#include "tst_studentbook.moc"

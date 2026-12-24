@@ -454,6 +454,7 @@ qt_add_qml_module(qupil
         src/app/DataService.h
         src/app/DataService.cpp
         src/app/DataServiceTasks.cpp
+        src/app/DataServiceBooklet.cpp
         src/app/DataServicePractice.cpp
         src/app/Practice.h src/app/Practice.cpp
         src/app/BookletService.h
@@ -623,7 +624,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     qt_add_executable(tst_reminders tests/tst_reminders.cpp
         src/app/ReminderAlert.h src/app/ReminderAlert.cpp src/app/AlertSound.h src/app/AlertSound.cpp
         src/app/SystemAlerts.h src/app/SystemAlerts.cpp src/app/SystemAlerts_none.cpp
-        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)
     if(LINUX)
@@ -649,7 +650,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     qt_add_executable(tst_testmode
         tests/tst_testmode.cpp
         src/app/AppController.h src/app/AppController.cpp
-        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/app/FileExport.h src/app/FileExport_none.cpp
         src/app/FileImport.h src/app/FileImport_none.cpp
@@ -671,7 +672,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/WifiController.h src/app/WifiController.cpp
         src/app/Discovery.h src/app/SocketChannel.h
         src/app/WebDavFolder.h src/app/WebDavFolder.cpp
-        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/app/FileExport.h src/app/FileExport_none.cpp
         src/app/FileImport.h src/app/FileImport_none.cpp
@@ -688,7 +689,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
 
     # Practice book: tasks of coupled students, moving on, group copies, feedback
     qt_add_executable(tst_tasks tests/tst_tasks.cpp src/app/DataService.h src/app/DataService.cpp
-        src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
+        src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp
         src/shared/NextcloudShares.h src/shared/NextcloudShares.cpp)
@@ -699,7 +700,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
 
     # The task model of schema 9: the acceptance cases of the concept (docs/tasks-model.md)
     qt_add_executable(tst_practice tests/tst_practice.cpp
-        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)
     target_include_directories(tst_practice PRIVATE src/app src/core)
@@ -707,11 +708,21 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     set_target_properties(tst_practice PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME practice COMMAND tst_practice)
 
+    # Phase 4: the student's practice book with the task model, there and back
+    qt_add_executable(tst_studentbook tests/tst_studentbook.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
+        src/app/TextFormatting.h src/app/TextFormatting.cpp)
+    target_include_directories(tst_studentbook PRIVATE src/app src/core)
+    target_link_libraries(tst_studentbook PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
+    set_target_properties(tst_studentbook PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
+    add_test(NAME studentbook COMMAND tst_studentbook)
+
     # Phase 3: the teacher's history per lesson and the feedback levels
     qt_add_executable(tst_practice_history tests/tst_practice_history.cpp
         src/app/DocumentService.h src/app/DocumentService.cpp src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp
         src/app/FileExport.h src/app/FileExport_none.cpp
-        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)
     target_include_directories(tst_practice_history PRIVATE src/app src/core)
@@ -721,7 +732,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
 
     # Archiving a student: stored, read back, earlier content kept (D-29, I-20, S1)
     qt_add_executable(tst_archive tests/tst_archive.cpp tests/LegacyFixture.h src/app/DocumentService.h src/app/DocumentService.cpp
-        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
+        src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/app/TextFormatting.h src/app/TextFormatting.cpp
         src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp src/app/FileExport.h src/app/FileExport_none.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp)
