@@ -1,0 +1,50 @@
+Sabotage check 2026-12-24 15:38, commit d6f6106e, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 OP-57 a task private since the lesson  (whatBecamePrivateNoLongerGoesToTheStudent) – caught: Compared values are not the same Actual   (shown.size()): 2 Expected (1)           : 1
+caught       P4 OP-57 a point private since the lesson  (whatBecamePrivateNoLongerGoesToTheStudent) – caught: Compared values are not the same Actual   (pointsOf(find(shown, t)).size()): 3 Expected (1)                              : 1
+caught       P4 a broken chain writes nothing  (aBrokenChainLeavesTheFiles) – caught: '!m_data->bookletReady(m_student)' returned FALSE. ()
+caught       P4 answers of the running round only  (answersGoToTheirRound) – caught: Compared values are not the same Actual   (m_data->practiceBooklet(m_student).value(u"answers"_s).toArray().size()): 1 Expected (0)                             
+caught       P4 the kind of lesson, never its name  (nothingPrivateLeaves) – caught: '!json.contains(text)' returned FALSE. (Rau-)
+caught       P4 days only when allowed (out)  (practiceDays) – caught: '!m_data->practiceBooklet(m_student).contains(u"days"_s)' returned FALSE. ()
+caught       P4 days only when allowed (in)  (practiceDays) – caught: '!m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 4000) } })' returned FALSE. ()
+caught       P4 no day to come  (practiceDays) – caught: '!m_data->applyAnswers(m_student, {}, { { u"morgen"_s, day(true, 3000) }, { u"2026-12-24"_s, day(true, 3000) }, { u"2020-01-01"_s, day(true, 3000) }, { u"2026-1
+caught       P4 no day long ago  (practiceDays) – caught: '!m_data->applyAnswers(m_student, {}, { { u"morgen"_s, day(true, 3000) }, { u"2026-12-24"_s, day(true, 3000) }, { u"2020-01-01"_s, day(true, 3000) }, { u"2026-1
+caught       P4 the newer word per day  (practiceDays) – caught: Compared lists have different sizes. Actual   (shown.value(u"days"_s).toStringList()) size: 1 Expected (QStringList({ u"2026-11-18"_s, u"2026-11-20"_s })) size:
+caught       P4 the lesson's day does not count  (practiceDays) – caught: Compared lists have different sizes. Actual   (shown.value(u"days"_s).toStringList()) size: 4 Expected (QStringList({ u"2026-11-18"_s, u"2026-11-19"_s, u"2026-1
+caught       P4 a new name every round  (theBookOfOldStudentApps) – caught: '!nameNow.isEmpty() && nameNow != nameThen' returned FALSE. ()
+caught       P4 old apps get open points only  (theBookOfOldStudentApps) – caught: Compared values are not the same Actual   (o.value(u"hints"_s).toArray()): QJsonArray(["Langsam","Auswendig"]) Expected (QJsonArray { u"Langsam"_s })  : QJsonAr
+caught       P4 not at all for old apps  (theBookOfOldStudentApps) – caught: Compared values are not the same Actual   (m_data->bookletContent(m_student).value(u"feedback"_s).toObject().value(nameNow).toObject().value(u"practiced"_s).toI
+caught       P4 answers arrived only for new ones  (onlyNewAnswersAreReported) – caught: '!m_data->applyFeedback(m_student, old, {})' returned FALSE. ()
+caught       P4 old names find their round  (theBookOfOldStudentApps) – caught: 'm_data->applyFeedback(m_student, { { nameNow, QVariantMap { { u"practiced"_s, 3 }, { u"works"_s, 2 }, { u"at"_s, double(ms(u"2026-11-18"_s)) } } }, { nameThen,
+caught       P4 both files  (bothFilesOrNone) – caught: Compared values are not the same Actual   (files.size()): 1 Expected (2)           : 2
+caught       P4 bars of the running round  (theTeacherSeesTheRunningRound) – caught: Compared values are not the same Actual   (bars()): 3 Expected (0)     : 0
+caught       P4 collecting goes on without writing  (theStudentsFolderWithTheTaskModel) – caught: Compared values are not the same Actual   (cloud.files.size()): 4 Expected (3)                 : 3
+caught       P4 the service takes the answers  (theStudentsFolderWithTheTaskModel) – caught: Compared values are not the same Actual   (arrived.count()): 0 Expected (1)              : 1
+caught       P4 the file of its format  (theStudentsFolderWithTheTaskModel) – caught: Compared values are not the same Actual   (book(u"heft2.qupil"_s).value(u"format"_s).toInt()): 0 Expected (2)                                                : 2
+caught       P4 inbox: one answer per round  (inboxAnswersAndDays) – caught: Compared values are not the same Actual   (inbox.answers.size()): 2 Expected (3)                   : 3
+caught       P4 inbox: the newer answer  (inboxAnswersAndDays) – caught: Compared values are not the same Actual   (of(u"t1"_s, u"r1"_s).value(u"practised"_s).toInt()): 1 Expected (2)                                                 :
+caught       P4 inbox: the newer word per day  (inboxAnswersAndDays) – caught: 'inbox.days.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool()' returned FALSE. ()
+caught       P4 inbox: odd values  (inboxAnswersAndDays) – caught: Compared values are not the same Actual   (of(u"t2"_s, u"r1"_s).value(u"practised"_s).toInt()): 99 Expected (0)                                                 
+caught       P4 app: the new book first  (newBookBeforeTheOldOne) – caught: '!task(u"n1"_s).isEmpty()' returned FALSE. ()
+caught       P4 app: back to the old book  (newBookBeforeTheOldOne) – caught: '!task(u"t1"_s).isEmpty()' returned FALSE. ()
+caught       P4 app: an answer names its round  (answersBelongToTheirRound) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 0 Expected (4)                                          : 4
+caught       P4 app: a clock ahead does not win for ever  (answersBelongToTheirRound) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 2 Expected (3)                                          : 3
+caught       P4 app: not given, not asked  (answersBelongToTheirRound) – caught: Compared values are not the same Actual   (sent().value(u"answers"_s).toArray().size()): 3 Expected (2)                                          : 2
+caught       P4 app: no day to come  (practiceDaysSinceTheLesson) – caught: Compared lists have different sizes. Actual   (said.keys()) size: 3 Expected (QStringList({u"2026-11-18"_s, u"2026-11-19"_s})) size: 2
+caught       P4 app: days only when allowed  (practiceDaysSinceTheLesson) – caught: 'days().isEmpty()' returned FALSE. ()
+caught       P4 OP-85 incomplete key file  (aFolderWithoutItsKeyFile) – caught: key file is incomplete) '!device.sync->folderExists()' returned FALSE. ()
+caught       P4 OP-85 a newer format is not broken  (aNewerKeyFileIsNotBroken) – caught: 'device.sync->folderExists()' returned FALSE. ()
+caught       P4 OP-86 start over names the folder  (aFolderWithoutItsKeyFile) – caught: over, the key file is empty) Compared values are not the same Actual   (messages.count()): 0 Expected (1)               : 1
+caught       P4 OP-87 marks that stay  (aWrittenLessonIsNoPreparation) – caught: '!m_data->discardClearsMarks(m, day)' returned FALSE. ()
+caught       P4 UI the practice days on the card  (UI practice-student-days) – caught at step 9: see "^An 2 Tagen geübt, .* · seit der Stunde am "
+caught       P4 UI the switch on the coupling page  (UI practice-student-days) – caught at step 17: switched off
+caught       P4 OP-89 the window stays on the screen  (UI reminders-many) – caught at step 2: see "^OK$"
+caught       P4 V coupled after lessons without tasks  (coupledAfterLessonsWithoutTasks) – caught: 'm_data->bookletReady(m_student)' returned FALSE. ()
+caught       P4 V an old app keeps not at all  (anOldAppBesideTheNewOne) – caught: Compared values are not the same Actual   (now.value(u"practised"_s).toInt()): 0 Expected (4)                                : 4
+caught       P4 V the summary knows the task model  (theSummaryBeforeTheLesson) – caught: 'text.startsWith(u"Bourrée: "_s)' returned FALSE. ()
+caught       P4 V a phone in a time zone ahead  (practiceDays) – caught: 'm_data->applyAnswers(m_student, {}, { { u"2026-11-21"_s, day(true, 3000) } })' returned FALSE. ()
+caught       P4 V only one day ahead  (practiceDays) – caught: '!m_data->applyAnswers(m_student, {}, { { u"2026-11-22"_s, day(true, 3000) } })' returned FALSE. ()
+caught       P4 V starting over has words of its own  (startingOverSaysWhereTheOldFolderIs) – caught: Compared values are not the same Actual   (messages.first().first().toString()): "sync.folder_kept" Expected (u"sync.folder_put_aside"_s)         : "sync.folder
+caught       P4 V a clock put back  (aClockPutBackLosesNoAnswer) – caught: Compared values are not the same Actual   (answerFor(QJsonObject{{u"answers"_s, inbox.answers}}, u"n1"_s, u"r1"_s).value(u"practised"_s).toInt()): 1 Expected (3
+caught       P4 B days since the card's own lesson  (practiceDaysOfTwoLessons) – caught: Compared lists have different sizes. Actual   (shown(m_membership).value(u"days"_s).toStringList()) size: 1 Expected (QStringList({ u"2026-11-18"_s, u"2026-11-2
+caught       P4 B app: the days of the older lesson too  (practiceDaysSinceTheLesson) – caught: Compared values are not the same Actual   (days().first()): "11-20+" Expected (u"11-18+"_s)   : "11-18+"
+48 of 48 caught; build restored: ok
