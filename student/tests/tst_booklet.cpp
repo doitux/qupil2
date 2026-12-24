@@ -107,6 +107,13 @@ private slots:
         QVERIFY(!Booklet::open(key, Booklet::Purpose::Booklet, QByteArray("short")));
     }
 
+    void fileOfAFormat()
+    {
+        QCOMPARE(Booklet::bookletFileName(1), u"heft.qupil"_s);
+        QCOMPARE(Booklet::bookletFileName(2), u"heft2.qupil"_s);
+        QVERIFY(!Booklet::isFeedbackFileName(Booklet::bookletFileName(2)));
+    }
+
     void feedbackNames()
     {
         const QString name = Booklet::feedbackFileName(u"a1B2c3"_s, 1763600000000);

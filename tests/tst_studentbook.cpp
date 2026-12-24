@@ -363,6 +363,36 @@ private slots:
         QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 4000) } }));
     }
 
+    void bothFilesOrNone()
+    {
+        QVERIFY(m_data->bookletContents(m_student).isEmpty());   // not coupled
+        couple(m_student);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        const QList<QJsonObject> files = m_data->bookletContents(m_student);
+        QCOMPARE(files.size(), 2);
+        QCOMPARE(files.at(0).value(u"format"_s).toInt(), 2);   // first: the one new apps read
+        QCOMPARE(files.at(1).value(u"format"_s).toInt(), 1);
+        QVERIFY(m_store->update(u"lesson_close"_s, round, { { u"public_state"_s, QString() } }));
+        QVERIFY(m_data->bookletContents(m_student).isEmpty());   // OP-10: the files stay as they are
+    }
+
+    void onlyNewAnswersAreReported()
+    {
+        // The same file is read at every look into the folder; "answers arrived" only once
+        couple(m_student);
+        const QString task = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        hold(m_card, u"2026-11-17"_s);
+        const QString name = m_data->bookletContent(m_student).value(u"tasks"_s).toArray().at(0).toObject().value(u"id"_s).toString();
+        const QVariantMap old { { name, QVariantMap { { u"practiced"_s, 2 }, { u"works"_s, 3 }, { u"at"_s, double(ms(u"2026-11-18"_s)) } } } };
+        QVERIFY(m_data->applyFeedback(m_student, old, {}));
+        QVERIFY(!m_data->applyFeedback(m_student, old, {}));
+        QCOMPARE(m_practice->feedback(task, m_student).size(), 1);
+        const QVariantList question { QVariantMap { { u"id"_s, u"q1"_s }, { u"text"_s, u"Wie schnell?"_s }, { u"at"_s, 5.0 } } };
+        QVERIFY(m_data->applyFeedback(m_student, {}, question));
+        QVERIFY(!m_data->applyFeedback(m_student, old, question));
+    }
+
     void withoutTheTaskModel()
     {
         // Schema 8 (real data): no format 2, the old book as before

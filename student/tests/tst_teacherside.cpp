@@ -166,6 +166,52 @@ private slots:
         QCOMPARE(again.questions.size(), 1);
     }
 
+    void inboxAnswersAndDays()
+    {
+        // The task model (format 2): one answer per task and round, one word per day. The newer
+        // one counts between the devices, and answers of two rounds stand side by side
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto answer = [](const QString &task, const QString &round, int practised, int works, double at) {
+            return QJsonObject{{u"task"_s, task}, {u"round"_s, round}, {u"practised"_s, practised}, {u"works"_s, works}, {u"done"_s, false}, {u"at"_s, at}};
+        };
+        const auto day = [](bool on, double at) { return QJsonObject{{u"on"_s, on}, {u"at"_s, at}}; };
+        const auto file = [&key](const QJsonArray &answers, const QJsonObject &days) {
+            return Booklet::seal(key, Booklet::Purpose::Feedback, QJsonObject{{u"answers"_s, answers}, {u"days"_s, days}});
+        };
+        QHash<QString, QByteArray> files;
+        files.insert(u"fb-phone-1000.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 1, 1, 1000)}, {}));
+        files.insert(u"fb-phone-2000.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 3, 2, 1500), answer(u"t1"_s, u"r2"_s, 4, 0, 2000)},
+                                                    {{u"2026-11-18"_s, day(true, 1500)}, {u"2026-11-19"_s, day(true, 1600)}}));
+        files.insert(u"fb-tablet-1800.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 2, 3, 1800)},
+                                                     {{u"2026-11-18"_s, day(false, 1700)}, {u"2026-11-19"_s, day(false, 1100)}}));
+        // Odd values: out of range, without a round, not a date
+        files.insert(u"fb-odd-1900.qupil"_s, file({answer(u"t2"_s, u"r1"_s, 99, -4, 1900), answer(u"t3"_s, QString(), 1, 1, 1900),
+                                                   answer(QString(5000, u'x'), u"r1"_s, 1, 1, 1900)},
+                                                  {{u"soon"_s, day(true, 1900)}, {u"2026-11-17"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 1900.0}, {u"script"_s, u"<b>"_s}}}}));
+        const Booklet::Inbox inbox = Booklet::collect(key, files);
+        const auto of = [&inbox](const QString &task, const QString &round) {
+            QJsonObject found;
+            for (const QJsonValue &v : std::as_const(inbox.answers))
+                if (v.toObject().value(u"task"_s) == task && v.toObject().value(u"round"_s) == round) {
+                    if (!found.isEmpty())
+                        return QJsonObject{{u"twice"_s, true}};
+                    found = v.toObject();
+                }
+            return found;
+        };
+        QCOMPARE(inbox.answers.size(), 3);
+        QCOMPARE(of(u"t1"_s, u"r1"_s).value(u"practised"_s).toInt(), 2);   // the tablet is newer
+        QCOMPARE(of(u"t1"_s, u"r1"_s).value(u"works"_s).toInt(), 3);
+        QCOMPARE(of(u"t1"_s, u"r2"_s).value(u"practised"_s).toInt(), 4);   // "not at all"
+        QCOMPARE(of(u"t2"_s, u"r1"_s).value(u"practised"_s).toInt(), 0);   // unknown: nothing chosen
+        QCOMPARE(of(u"t2"_s, u"r1"_s).value(u"works"_s).toInt(), 0);
+        QCOMPARE(inbox.days.keys(), (QStringList{u"2026-11-17"_s, u"2026-11-18"_s, u"2026-11-19"_s}));
+        QVERIFY(!inbox.days.value(u"2026-11-18"_s).toObject().value(u"on"_s).toBool(true));   // taken back on the tablet
+        QVERIFY(inbox.days.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool());        // the older word loses
+        QVERIFY(!inbox.days.value(u"2026-11-17"_s).toObject().contains(u"script"_s));
+        QCOMPARE(inbox.superseded, QStringList{u"fb-phone-1000.qupil"_s});
+    }
+
     void inboxDevices()
     {
         // Which devices have the booklet: the newest file of each says since when, and

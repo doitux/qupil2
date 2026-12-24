@@ -309,7 +309,7 @@ public:
     bool setCouplingDevices(const QString &studentId, const QVariantList &devices);
     //! The student's answers from the practice book: feedback per task id ({practiced,
     //! works, done, at}, the newer one wins) and questions (they replace the stored ones;
-    //! what is marked as read here stays so)
+    //! what is marked as read here stays so). True only when something new was stored
     bool applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions);
     /*!
         What the student's practice book shows (format 1, docs/student-app.md): the next
@@ -325,6 +325,9 @@ public:
         student is not coupled, on schema 8, or when bookletReady() is false.
     */
     QJsonObject practiceBooklet(const QString &studentId) const;
+    //! What goes into the student's folder, one file per format, the one new student apps read
+    //! first. Empty: nothing is written now
+    QList<QJsonObject> bookletContents(const QString &studentId) const;
     //! False while a card's state cannot be told (a broken chain of closings): the files the
     //! student has stay as they are, never an empty one instead (OP-10)
     bool bookletReady(const QString &studentId) const;

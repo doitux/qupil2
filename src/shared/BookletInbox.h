@@ -22,6 +22,8 @@ namespace Qupil::Booklet {
 struct Inbox
 {
     QJsonObject feedback;       // task id -> {practiced, works, done, at}
+    QJsonArray answers;         // format 2: {task, round, practised, works, done, at}, one per task and round
+    QJsonObject days;           // format 2: ISO day -> {on, at}
     QJsonArray questions;       // {id, text, task, at}, each once, oldest first
     QJsonArray devices;         // {device, at, since?, left?}: one per device that sent anything,
                                 // by device; since/left (ms): when it took the booklet / removed it

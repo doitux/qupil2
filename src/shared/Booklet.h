@@ -34,6 +34,7 @@ constexpr int LinkVersion = 1;
 //! Where the coupling link points (shows the store links when no app is installed)
 inline constexpr char LinkPrefix[] = "https://qupil.de/u#";
 inline constexpr char BookletFile[] = "heft.qupil";
+inline constexpr char BookletFile2[] = "heft2.qupil";   // format 2, beside the other one
 inline constexpr char FeedbackPrefix[] = "fb-";
 inline constexpr char FileSuffix[] = ".qupil";
 
@@ -68,6 +69,9 @@ enum class Purpose { Booklet, Feedback };
 QByteArray seal(const QByteArray &key, Purpose purpose, const QJsonObject &content);
 //! nullopt if the key is wrong, the data was changed or it is not this kind of file
 std::optional<QJsonObject> open(const QByteArray &key, Purpose purpose, const QByteArray &sealed);
+
+//! The file a booklet of this format goes into
+QString bookletFileName(int format);
 
 //! A file name for one upload of feedback ("fb-<device>-<ms since epoch>.qupil")
 QString feedbackFileName(const QString &deviceId, qint64 msecsSinceEpoch);

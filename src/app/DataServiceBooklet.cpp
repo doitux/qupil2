@@ -154,6 +154,11 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
     return book;
 }
 
+QList<QJsonObject> DataService::bookletContents(const QString &) const
+{
+    return {};
+}
+
 QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) const
 {
     // Made from format 2, so both say the same and nothing else can leave

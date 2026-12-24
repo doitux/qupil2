@@ -235,7 +235,8 @@ private slots:
         QVERIFY(m_data->tasksOn(otherMembership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().isEmpty());
         QVERIFY(m_data->coupling(m_student).value(u"questions"_s).toString().contains(u"Wie schnell?"_s));
         // An older answer does not win
-        QVERIFY(m_data->applyFeedback(m_student, { { id, QVariantMap { { u"practiced"_s, 1 }, { u"at"_s, 1000.0 } } } }, {}));
+        QVERIFY(!m_data->applyFeedback(m_student, { { id, QVariantMap { { u"practiced"_s, 1 }, { u"at"_s, 1000.0 } } } },
+                                       QJsonDocument::fromJson(m_data->coupling(m_student).value(u"questions"_s).toString().toUtf8()).toVariant().toList()));
         QCOMPARE(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"practiced"_s).toInt(), 3);
 
         // For the pop-up at the start of the lesson

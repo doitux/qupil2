@@ -2082,6 +2082,15 @@ private slots:
             QVERIFY(!Schema::entity(table, 8));
             QVERIFY(Schema::entity(table, 9));
         }
+        // The student's practice days and the switch for them (decision 24.12.2026)
+        const EntityDef *coupling8 = Schema::entity(u"coupling"_s, 8);
+        const EntityDef *coupling9 = Schema::entity(u"coupling"_s, 9);
+        for (const QString &field : { u"allow_days"_s, u"practice_days"_s }) {
+            QVERIFY2(!v8.contains(field) && v9.contains(field), qPrintable(field));
+            QVERIFY(!coupling8->hasField(field, 8));
+            QVERIFY(coupling9->hasField(field, 9));
+        }
+        QVERIFY(v9.contains(u"allow_days INTEGER NOT NULL DEFAULT 1"_s));
         QVERIFY(!v8.contains(u"card_id TEXT"_s));
         QVERIFY(!v8.contains(u"visibility INTEGER"_s));
         QVERIFY(v9.contains(u"card_id TEXT NOT NULL DEFAULT ''"_s));
