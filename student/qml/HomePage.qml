@@ -20,7 +20,21 @@ Page {
     // Without a name set in the teacher's Qupil: "your teacher"
     readonly property bool teacherNamed: (b.teacher ?? "") !== ""
     readonly property string teacherName: teacherNamed ? b.teacher : qsTrId("s.teacher_fallback")
-    property var openTasks: ({})       // task id -> hints shown
+    property var openTasks: ({})       // task id -> done points shown
+    // The task model: one list "what's on", with several lessons a section each
+    readonly property bool taskBook: (b.format ?? 1) >= 2
+    readonly property int running: (b.groups ?? []).reduce((n, g) => n + g.tasks.length, 0)
+
+    function sectionTitle(group) {
+        if (!taskBook)
+            return qsTrId("s.tasks.from").arg(Fmt.date(group.date, "s.fmt.weekday_short"))
+        if ((b.groups ?? []).length < 2)
+            return qsTrId("s.tasks.running").arg(running)
+        const kind = group.lesson === "ensemble" ? qsTrId("s.lesson.ensemble") : group.lesson === "group" ? qsTrId("s.lesson.group") : qsTrId("s.lesson.single")
+        // 5 January 1970 was a Monday
+        const days = (group.weekdays ?? []).map(d => Fmt.date("1970-01-" + String(5 + d).padStart(2, "0"), "s.fmt.weekday").replace(".", ""))
+        return [kind, days.join(", ")].filter(s => s !== "").join(" · ")
+    }
 
     // ---- top bar
     Rectangle {
@@ -292,7 +306,16 @@ Page {
                 }
             }
 
-            // ---- tasks, newest lesson first
+            // ---- the days practised since the lesson: below "what's on", with several lessons
+            //      (or none) above the sections
+            PracticeDays {
+                visible: days.length > 0 && (page.b.groups ?? []).length !== 1
+                width: parent.width
+                days: page.b.practiceDays ?? []
+                since: page.b.practiceSince ?? ""
+            }
+
+            // ---- tasks: what is on per lesson (old booklets: by date, newest first)
             Repeater {
                 model: page.b.groups ?? []
                 Column {
@@ -303,7 +326,13 @@ Page {
                     topPadding: 8
                     SectionLabel {
                         width: parent.width
-                        text: qsTrId("s.tasks.from").arg(Fmt.date(modelData.date, "s.fmt.weekday_short"))
+                        text: page.sectionTitle(modelData)
+                    }
+                    PracticeDays {
+                        visible: days.length > 0 && (page.b.groups ?? []).length === 1
+                        width: parent.width
+                        days: page.b.practiceDays ?? []
+                        since: page.b.practiceSince ?? ""
                     }
                     Repeater {
                         model: modelData.tasks
@@ -312,8 +341,9 @@ Page {
                             width: column.width
                             task: modelData
                             allowFeedback: page.allowFeedback
+                            fourSteps: page.taskBook
                             open: page.openTasks[modelData.id] === true
-                            onToggleHints: {
+                            onToggleDone: {
                                 const next = Object.assign({}, page.openTasks)
                                 next[modelData.id] = !open
                                 page.openTasks = next
@@ -326,6 +356,46 @@ Page {
                 visible: !(page.b.empty ?? true) && (page.b.groups ?? []).length === 0
                 width: parent.width
                 T { width: parent.width; text: qsTrId("s.tasks.none"); color: Theme.textMuted }
+            }
+
+            // ---- paused and finished: folded, no answers asked
+            FoldCard {
+                objectName: "paused"
+                visible: (page.b.paused ?? []).length > 0
+                width: parent.width
+                title: qsTrId("s.tasks.paused").arg((page.b.paused ?? []).length)
+                Repeater {
+                    model: page.b.paused ?? []
+                    Column {
+                        required property var modelData
+                        width: parent.width
+                        spacing: 2
+                        T { width: parent.width; text: modelData.title; font.weight: Font.Bold }
+                        T {
+                            visible: (modelData.until ?? "") !== ""
+                            width: parent.width
+                            text: qsTrId("s.task.paused_until").arg(Fmt.date(modelData.until, "s.fmt.short"))
+                            color: Theme.textMuted
+                            font.pixelSize: 13
+                        }
+                    }
+                }
+            }
+            FoldCard {
+                objectName: "finished"
+                visible: (page.b.finished ?? []).length > 0
+                width: parent.width
+                title: qsTrId("s.tasks.finished").arg((page.b.finished ?? []).length)
+                Repeater {
+                    model: page.b.finished ?? []
+                    PointRow {
+                        required property var modelData
+                        width: parent.width
+                        done: true
+                        struck: false
+                        text: modelData.title
+                    }
+                }
             }
 
             // ---- what happened to the feedback

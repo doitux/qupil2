@@ -100,6 +100,19 @@ QQuickItem *findItem(QQuickItem *root, const QString &name)
     return nullptr;
 }
 
+//! A visible text with exactly these words
+bool hasText(QQuickItem *root, const QString &text)
+{
+    if (!root || !root->isVisible())
+        return false;
+    if (root->property("text").toString() == text)
+        return true;
+    for (QQuickItem *child : root->childItems())
+        if (hasText(child, text))
+            return true;
+    return false;
+}
+
 } // namespace
 
 class TestStudentApp : public QObject
@@ -455,6 +468,49 @@ private slots:
 
     // ---- interface
 
+    void uiSectionsPerLesson()
+    {
+        // Two lessons with one teacher: a section each, named by kind and weekday, never by the
+        // lesson's own title. An old booklet keeps "Tasks from …" and three steps
+        QQmlApplicationEngine engine;
+        engine.addImportPath(u"qrc:/qt/qml"_s);
+        engine.load(QUrl(u"qrc:/qt/qml/QupilStudent/qml/Main.qml"_s));
+        QQuickWindow *w = window(engine);
+        QVERIFY(w);
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        QJsonObject book = taskBooklet();
+        putBook(book);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(findItem(w->contentItem(), u"task-n1"_s));
+        QVERIFY(hasText(w->contentItem(), u"Das läuft · 3"_s));
+        QVERIFY(findItem(w->contentItem(), u"practiced-n1-4"_s));
+        QVERIFY(!findItem(w->contentItem(), u"practiced-n2"_s));   // not given for practice: not asked
+        QJsonArray cards = book.value(u"cards"_s).toArray();
+        QJsonObject ensemble = cards.at(0).toObject();
+        ensemble.insert(u"id"_s, u"c2"_s);
+        ensemble.insert(u"lesson"_s, u"ensemble"_s);
+        ensemble.insert(u"weekdays"_s, QJsonArray{3});
+        QJsonObject canon = ensemble.value(u"tasks"_s).toArray().at(0).toObject();
+        canon.insert(u"id"_s, u"m1"_s);
+        ensemble.insert(u"tasks"_s, QJsonArray{canon});
+        cards.append(ensemble);
+        book.insert(u"cards"_s, cards);
+        putBook(book);
+        m_app->refresh();
+        QTRY_VERIFY(findItem(w->contentItem(), u"task-m1"_s));
+        const auto weekday = [](int day) { return QLocale().dayName(day, QLocale::ShortFormat).remove(u'.'); };
+        QVERIFY(hasText(w->contentItem(), u"Einzelunterricht · "_s + weekday(2)));
+        QVERIFY(hasText(w->contentItem(), u"Ensemble · "_s + weekday(4)));
+        QVERIFY(!hasText(w->contentItem(), u"Das läuft · 4"_s));
+
+        m_cloud->files().remove(u"heft2.qupil"_s);
+        m_app->refresh();
+        QTRY_VERIFY(findItem(w->contentItem(), u"task-t1"_s));
+        QVERIFY(findItem(w->contentItem(), u"practiced-t1-3"_s));
+        QVERIFY(!findItem(w->contentItem(), u"practiced-t1-4"_s));
+        QVERIFY(!findItem(w->contentItem(), u"practiceDays"_s));
+    }
+
     void uiExampleAndFeedback()
     {
         QQmlApplicationEngine engine;
@@ -470,15 +526,19 @@ private slots:
         QTRY_VERIFY(findItem(w->contentItem(), u"task-demo-1"_s));
         QVERIFY(m_app->current().value(u"demo"_s).toBool());
 
-        // Hints fold open, and stay open while giving feedback (the list is rebuilt then)
-        QVERIFY(!findItem(w->contentItem(), u"hintList-demo-1"_s));
-        QVERIFY(tap(w, u"hints-demo-1"_s));
-        QTRY_VERIFY(findItem(w->contentItem(), u"hintList-demo-1"_s));
+        // Open points stand there at once; the done ones fold open, and stay open while giving
+        // feedback (the list is rebuilt then)
+        QVERIFY(findItem(w->contentItem(), u"openList-demo-1"_s));
+        QVERIFY(!findItem(w->contentItem(), u"doneList-demo-1"_s));
+        QVERIFY(tap(w, u"doneFold-demo-1"_s));
+        QTRY_VERIFY(findItem(w->contentItem(), u"doneList-demo-1"_s));
         QVERIFY(tap(w, u"works-demo-1-3"_s));
         QTRY_COMPARE(task(u"demo-1"_s).value(u"works"_s).toInt(), 3);
-        QVERIFY(findItem(w->contentItem(), u"hintList-demo-1"_s));
+        QVERIFY(findItem(w->contentItem(), u"doneList-demo-1"_s));
 
-        // "Practised: a lot", tap again clears it; "works: so-so"
+        // "Practised: not at all", "a lot", tap again clears it; "works: so-so"
+        QVERIFY(tap(w, u"practiced-demo-1-4"_s));
+        QTRY_COMPARE(task(u"demo-1"_s).value(u"practiced"_s).toInt(), 4);
         QVERIFY(tap(w, u"practiced-demo-1-3"_s));
         QTRY_COMPARE(task(u"demo-1"_s).value(u"practiced"_s).toInt(), 3);
         QVERIFY(tap(w, u"practiced-demo-1-3"_s));
@@ -490,6 +550,27 @@ private slots:
         QVERIFY(!findItem(w->contentItem(), u"practiced-demo-3"_s));
         QVERIFY(tap(w, u"tick-demo-3"_s));
         QTRY_VERIFY(task(u"demo-3"_s).value(u"done"_s).toBool());
+
+        // The days practised: tap on, tap off; a day to come cannot be tapped
+        const QVariantList days = m_app->current().value(u"practiceDays"_s).toList();
+        QCOMPARE(days.size(), 7);
+        const QString first = days.first().toMap().value(u"date"_s).toString();
+        QVERIFY(tap(w, u"day-"_s + first));
+        QTRY_VERIFY(m_app->current().value(u"practiceDays"_s).toList().first().toMap().value(u"on"_s).toBool());
+        QVERIFY(tap(w, u"day-"_s + first));
+        QTRY_VERIFY(!m_app->current().value(u"practiceDays"_s).toList().first().toMap().value(u"on"_s).toBool());
+        QVERIFY(days.last().toMap().value(u"future"_s).toBool());
+        QVERIFY(tap(w, u"day-"_s + days.last().toMap().value(u"date"_s).toString()));
+        QVERIFY(!m_app->current().value(u"practiceDays"_s).toList().last().toMap().value(u"on"_s).toBool());
+
+        // Paused and finished tasks: folded, no answers asked
+        QVERIFY(!findItem(w->contentItem(), u"task-demo-4"_s) && !findItem(w->contentItem(), u"practiced-demo-4"_s));
+        QVERIFY(tap(w, u"paused-head"_s));
+        QVERIFY(tap(w, u"finished-head"_s));
+        QTRY_VERIFY(hasText(w->contentItem(), u"Tonleiter D-Dur, zwei Oktaven"_s) || hasText(w->contentItem(), u"D major scale, two octaves"_s));
+        QVERIFY(hasText(w->contentItem(), u"Menuett G-Dur"_s) || hasText(w->contentItem(), u"Minuet in G major"_s));
+        if (qEnvironmentVariableIsSet("QUPIL_SHOTS"))
+            w->grabWindow().save(qEnvironmentVariable("QUPIL_SHOTS") + u"/example.png"_s);
 
         // The example never uploads
         QTest::qWait(3000);

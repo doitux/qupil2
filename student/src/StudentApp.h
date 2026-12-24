@@ -94,7 +94,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void removeTeacher(const QString &id);
 
-    Q_INVOKABLE void setPracticed(const QString &taskId, int value);   // 0 none, 1 hardly, 2 some, 3 a lot
+    Q_INVOKABLE void setPracticed(const QString &taskId, int value);   // 0 none, 1 hardly, 2 some, 3 a lot, 4 not at all
     Q_INVOKABLE void setWorks(const QString &taskId, int value);       // 0 none, 1 not yet, 2 so-so, 3 well
     Q_INVOKABLE void setDone(const QString &taskId, bool done);
     //! "I practised on this day" (ISO), since the last lesson (current().days)
@@ -132,7 +132,9 @@ private:
         QString error;             // "", "offline", "gone", "key", "newer"
         bool legacy = false;       // Nextcloud before 29: old public WebDAV (found again on each load)
         bool demo = false;
-        QJsonObject feedback;      // taskId -> {practiced, works, done, at}
+        QJsonObject feedback;      // format 1: taskId -> {practiced, works, done, at}
+        QJsonObject answers;       // format 2: answerKey() -> {task, round, practised, works, done, at}
+        QJsonObject days;          // format 2: ISO day -> {on, at}, the days practised
         QJsonArray questions;      // {id, text, task, at}
         qint64 changedAt = 0;      // last local change of feedback or questions
         qint64 sentAt = 0;         // last successful upload (the state of changedAt then)
@@ -148,7 +150,9 @@ private:
     Teacher *find(const QString &id);
     Teacher *currentTeacher();
     const Teacher *currentTeacher() const;
-    void fetch(Teacher &teacher, bool legacy = false);
+    //! The places a booklet can be, in the order they are tried
+    enum Place { NewBook, OldBook, NewBookLegacy, OldBookLegacy };
+    void fetch(Teacher &teacher, Place place = NewBook);
     void upload(Teacher &teacher);
     void scheduleUpload();
     void sendPending();
@@ -157,6 +161,14 @@ private:
     void setBusy(bool on);
     void setScanError(const QString &error);
     QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId) const;
+    //! Format 2: the round the task asks for an answer in; empty: no answer
+    static QString roundOf(const Teacher &teacher, const QString &taskId);
+    static QJsonObject answerFor(const Teacher &teacher, const QString &taskId, const QString &round);
+    static QJsonObject dayFor(const Teacher &teacher, const QString &day);
+    static void dropOldAnswers(Teacher &teacher);
+    static QVariantMap taskForQml(const QJsonObject &task);
+    void addTasks(const Teacher &teacher, QVariantMap &out) const;
+    void addPracticeDays(const Teacher &teacher, QVariantMap &out) const;
     void updateFeedback(const QString &taskId, const QString &field, const QJsonValue &value);
     static QJsonObject demoBooklet();
 

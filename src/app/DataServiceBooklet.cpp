@@ -73,7 +73,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
         QString id;
         QList<int> weekdays;
         QString start;
-        bool group = false;
+        int kind = 1;   // of the lesson: 1 single, 2 group, 3 ensemble
     };
     QList<Card> cards;
     for (const QString &m : memberships) {
@@ -83,7 +83,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
         const QVariantMap lesson = m_store->get(u"lesson"_s, m_store->get(u"membership"_s, m).value(u"lesson_id"_s).toString());
         auto it = std::find_if(cards.begin(), cards.end(), [&id](const Card &known) { return known.id == id; });
         if (it == cards.end())
-            it = cards.insert(cards.end(), Card { id, {}, {}, lesson.value(u"kind"_s, 1).toInt() != 1 });
+            it = cards.insert(cards.end(), Card { id, {}, {}, lesson.value(u"kind"_s, 1).toInt() });
         const int weekday = lesson.value(u"weekday"_s).toInt();
         if (lesson.value(u"irregular"_s).toInt() != 0 || it->weekdays.contains(weekday))
             continue;
@@ -142,7 +142,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
         QJsonArray weekdays;
         for (const int day : card.weekdays)
             weekdays.append(day);
-        cardArray.append(QJsonObject { { u"id"_s, card.id }, { u"group"_s, card.group }, { u"weekdays"_s, weekdays },
+        cardArray.append(QJsonObject { { u"id"_s, card.id }, { u"lesson"_s, card.kind == 3 ? u"ensemble"_s : card.kind == 2 ? u"group"_s : u"single"_s }, { u"weekdays"_s, weekdays },
                                        { u"start"_s, card.start }, { u"round"_s, round },
                                        { u"date"_s, m_store->get(u"lesson_entry"_s, entry).value(u"date"_s).toString() },
                                        { u"tasks"_s, tasks } });
@@ -282,7 +282,8 @@ QVariantMap DataService::practiceDays(const QString &studentId) const
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty() || !m_practice->available() || !daysAllowed(c))
         return {};
-    // Since the newest lesson that began a round, on any of the student's cards
+    // After the newest lesson that began a round, on any of the student's cards (its own day was
+    // practised for it, not after it; the student app asks the same days)
     QString since;
     for (const QString &m : bookletMemberships(studentId)) {
         const QString card = m_practice->cardOf(m);
@@ -293,7 +294,7 @@ QVariantMap DataService::practiceDays(const QString &studentId) const
     QStringList days;
     const QJsonObject known = daysOf(c);
     for (auto it = known.constBegin(); it != known.constEnd(); ++it)
-        if (it.value().toObject().value(u"on"_s).toBool() && !since.isEmpty() && it.key() >= since)
+        if (it.value().toObject().value(u"on"_s).toBool() && !since.isEmpty() && it.key() > since)
             days << it.key();
     days.sort();
     return { { u"since"_s, since }, { u"days"_s, days } };

@@ -31,6 +31,19 @@ QDate s_today;
 
 // A goodbye that cannot be sent (no network, the app closed) is tried again this long
 constexpr int kGoodbyeDays = 30;
+// Answers and practice days are sent again with every upload this long (the teacher's Qupil
+// keeps the days as long, DataServiceBooklet.cpp)
+constexpr int kAnswerDays = 120;
+
+bool isTaskBook(const QJsonObject &booklet)
+{
+    return booklet.value(u"format"_s).toInt() >= 2;
+}
+
+QString answerKey(const QString &task, const QString &round)
+{
+    return task + u'~' + round;
+}
 
 QString dataDir()
 {
@@ -157,6 +170,8 @@ void StudentApp::load()
         t.booklet = t.demo ? demoBooklet() : o.value(u"booklet"_s).toObject();
         t.fetched = QDateTime::fromString(o.value(u"fetched"_s).toString(), Qt::ISODate);
         t.feedback = o.value(u"feedback"_s).toObject();
+        t.answers = o.value(u"answers"_s).toObject();
+        t.days = o.value(u"days"_s).toObject();
         t.questions = o.value(u"questions"_s).toArray();
         t.changedAt = qint64(o.value(u"changedAt"_s).toDouble());
         t.sentAt = qint64(o.value(u"sentAt"_s).toDouble());
@@ -184,6 +199,8 @@ void StudentApp::save() const
         QJsonObject o{{u"demo"_s, t.demo},
                       {u"fetched"_s, t.fetched.toString(Qt::ISODate)},
                       {u"feedback"_s, t.feedback},
+                      {u"answers"_s, t.answers},
+                      {u"days"_s, t.days},
                       {u"questions"_s, t.questions},
                       {u"changedAt"_s, double(t.changedAt)},
                       {u"sentAt"_s, double(t.sentAt)},
@@ -275,6 +292,142 @@ QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskI
     return mine.value(u"at"_s).toDouble() >= theirs.value(u"at"_s).toDouble() ? mine : theirs;
 }
 
+QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
+{
+    for (const QJsonValue &cv : teacher.booklet.value(u"cards"_s).toArray()) {
+        const QJsonObject card = cv.toObject();
+        for (const QJsonValue &tv : card.value(u"tasks"_s).toArray())
+            if (tv.toObject().value(u"id"_s).toString() == taskId)
+                return tv.toObject().value(u"answer"_s).toBool() ? card.value(u"round"_s).toString() : QString();
+    }
+    return {};
+}
+
+QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId, const QString &round)
+{
+    // As in feedbackFor(): the newer one of what this device has and what the teacher sends back
+    QJsonObject answer = teacher.answers.value(answerKey(taskId, round)).toObject();
+    for (const QJsonValue &v : teacher.booklet.value(u"answers"_s).toArray()) {
+        const QJsonObject theirs = v.toObject();
+        if (theirs.value(u"task"_s).toString() == taskId && theirs.value(u"round"_s).toString() == round
+            && theirs.value(u"at"_s).toDouble() > answer.value(u"at"_s).toDouble())
+            answer = theirs;
+    }
+    return answer;
+}
+
+QJsonObject StudentApp::dayFor(const Teacher &teacher, const QString &day)
+{
+    const QJsonObject mine = teacher.days.value(day).toObject();
+    const QJsonObject theirs = teacher.booklet.value(u"days"_s).toObject().value(day).toObject();
+    return theirs.value(u"at"_s).toDouble() > mine.value(u"at"_s).toDouble() ? theirs : mine;
+}
+
+void StudentApp::dropOldAnswers(Teacher &teacher)
+{
+    const double oldest = double(nowMs() - kAnswerDays * 24LL * 3600 * 1000);
+    for (QJsonObject *list : {&teacher.answers, &teacher.days})
+        for (const QString &key : list->keys())
+            if (list->value(key).toObject().value(u"at"_s).toDouble() < oldest)
+                list->remove(key);
+}
+
+//! The parts of a task both formats have in common for the page: the open points stand there at
+//! once, the done ones are folded (decision 24.12.2026)
+QVariantMap StudentApp::taskForQml(const QJsonObject &task)
+{
+    QVariantMap out = task.toVariantMap();
+    QStringList open, done;
+    for (const QJsonValue &v : task.value(u"hints"_s).toArray())
+        open << v.toString();
+    for (const QJsonValue &v : task.value(u"points"_s).toArray()) {
+        const QJsonObject p = v.toObject();
+        (p.value(u"done"_s).toString().isEmpty() ? open : done) << p.value(u"text"_s).toString();
+    }
+    out.remove(u"hints"_s);
+    out.remove(u"points"_s);
+    out.insert(u"open"_s, open);
+    out.insert(u"doneItems"_s, done);
+    return out;
+}
+
+void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
+{
+    const QJsonObject &b = teacher.booklet;
+    QVariantList groups, paused, finished;
+    if (isTaskBook(b)) {
+        // What is on, per lesson; paused and finished tasks of all lessons together below
+        for (const QJsonValue &cv : b.value(u"cards"_s).toArray()) {
+            const QJsonObject card = cv.toObject();
+            const QString round = card.value(u"round"_s).toString();
+            QVariantList running;
+            for (const QJsonValue &tv : card.value(u"tasks"_s).toArray()) {
+                QVariantMap task = taskForQml(tv.toObject());
+                const QString state = task.value(u"state"_s).toString();
+                if (state == u"paused") {
+                    paused.append(task);
+                } else if (state == u"done") {
+                    finished.append(task);
+                } else {
+                    const QJsonObject answer = task.value(u"answer"_s).toBool()
+                                                   ? answerFor(teacher, task.value(u"id"_s).toString(), round) : QJsonObject();
+                    task.insert(u"practiced"_s, answer.value(u"practised"_s).toInt());
+                    task.insert(u"works"_s, answer.value(u"works"_s).toInt());
+                    task.insert(u"done"_s, answer.value(u"done"_s).toBool());
+                    running.append(task);
+                }
+            }
+            if (!running.isEmpty())
+                groups.append(QVariantMap{{u"lesson"_s, card.value(u"lesson"_s).toString()},
+                                          {u"weekdays"_s, card.value(u"weekdays"_s).toArray().toVariantList()},
+                                          {u"tasks"_s, running}});
+        }
+    } else {
+        // Format 1: by lesson, newest first
+        QMap<QString, QVariantList> byDate;
+        for (const QJsonValue &v : b.value(u"tasks"_s).toArray()) {
+            QVariantMap task = taskForQml(v.toObject());
+            const QJsonObject fb = feedbackFor(teacher, task.value(u"id"_s).toString());
+            task.insert(u"answer"_s, true);
+            task.insert(u"practiced"_s, fb.value(u"practiced"_s).toInt());
+            task.insert(u"works"_s, fb.value(u"works"_s).toInt());
+            task.insert(u"done"_s, fb.value(u"done"_s).toBool());
+            byDate[task.value(u"date"_s).toString()].append(task);
+        }
+        for (auto it = byDate.constEnd(); it != byDate.constBegin();) {
+            --it;
+            groups.append(QVariantMap{{u"date"_s, it.key()}, {u"tasks"_s, it.value()}});
+        }
+    }
+    for (const QString &raw : {u"cards"_s, u"answers"_s, u"days"_s, u"tasks"_s})
+        out.remove(raw);
+    out.insert(u"groups"_s, groups);
+    out.insert(u"paused"_s, paused);
+    out.insert(u"finished"_s, finished);
+}
+
+void StudentApp::addPracticeDays(const Teacher &teacher, QVariantMap &out) const
+{
+    // The days after the last lesson, in whole weeks since then, two at most: the student taps
+    // the ones he practised on
+    QVariantList list;
+    QDate lesson;
+    if (isTaskBook(teacher.booklet) && teacher.booklet.value(u"allow"_s).toObject().value(u"days"_s).toBool())
+        for (const QJsonValue &v : teacher.booklet.value(u"cards"_s).toArray())
+            if (const QDate d = QDate::fromString(v.toObject().value(u"date"_s).toString(), Qt::ISODate); d.isValid() && (!lesson.isValid() || d > lesson))
+                lesson = d;
+    if (lesson.isValid() && today() > lesson) {
+        const qint64 weeks = (lesson.daysTo(today()) + 6) / 7;   // begun since the lesson
+        const QDate end = lesson.addDays(weeks * 7);
+        for (QDate d = end.addDays(-7 * std::min<qint64>(weeks, 2) + 1); d <= end; d = d.addDays(1)) {
+            const QString iso = d.toString(Qt::ISODate);
+            list.append(QVariantMap{{u"date"_s, iso}, {u"future"_s, d > today()}, {u"on"_s, d <= today() && dayFor(teacher, iso).value(u"on"_s).toBool()}});
+        }
+    }
+    out.insert(u"practiceDays"_s, list);
+    out.insert(u"practiceSince"_s, lesson.isValid() ? lesson.toString(Qt::ISODate) : QString());
+}
+
 QVariantMap StudentApp::current() const
 {
     const Teacher *t = currentTeacher();
@@ -289,22 +442,8 @@ QVariantMap StudentApp::current() const
     out.insert(u"error"_s, t->error);
     out.insert(u"empty"_s, b.isEmpty());
 
-    // Tasks by lesson, newest first; each with the student's feedback
-    QMap<QString, QVariantList> byDate;
-    for (const QJsonValue &v : b.value(u"tasks"_s).toArray()) {
-        QVariantMap task = v.toObject().toVariantMap();
-        const QJsonObject fb = feedbackFor(*t, task.value(u"id"_s).toString());
-        task.insert(u"practiced"_s, fb.value(u"practiced"_s).toInt());
-        task.insert(u"works"_s, fb.value(u"works"_s).toInt());
-        task.insert(u"done"_s, fb.value(u"done"_s).toBool());
-        byDate[task.value(u"date"_s).toString()].append(task);
-    }
-    QVariantList groups;
-    for (auto it = byDate.constEnd(); it != byDate.constBegin();) {
-        --it;
-        groups.append(QVariantMap{{u"date"_s, it.key()}, {u"tasks"_s, it.value()}});
-    }
-    out.insert(u"groups"_s, groups);
+    addTasks(*t, out);
+    addPracticeDays(*t, out);
 
     // Next lessons as dates (QML formats them in the user's language)
     QVariantList next;
@@ -515,10 +654,13 @@ void StudentApp::refresh()
     sendPending();
 }
 
-void StudentApp::fetch(Teacher &teacher, bool legacy)
+void StudentApp::fetch(Teacher &teacher, Place place)
 {
+    // First the book of the task model, then the old one; both also at the old public WebDAV
+    // (Nextcloud before 29)
     const QString id = teacher.id;
-    const QString file = QString::fromLatin1(Booklet::BookletFile);
+    const bool legacy = place == NewBookLegacy || place == OldBookLegacy;
+    const QString file = Booklet::bookletFileName(place == NewBook || place == NewBookLegacy ? 2 : 1);
     QNetworkRequest request(legacy ? Booklet::legacyFileUrl(teacher.link, file) : Booklet::fileUrl(teacher.link, file));
     request.setRawHeader("Authorization", legacy ? Booklet::legacyAuthorization(teacher.link)
                                                  : Booklet::authorization(teacher.link));
@@ -526,7 +668,7 @@ void StudentApp::fetch(Teacher &teacher, bool legacy)
     request.setTransferTimeout(20000);
     setBusy(true);
     QNetworkReply *reply = m_net->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, legacy] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, place, legacy] {
         reply->deleteLater();
         setBusy(false);
         Teacher *t = find(id);
@@ -534,9 +676,9 @@ void StudentApp::fetch(Teacher &teacher, bool legacy)
             return;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
-            // Nextcloud before 29 has no new public WebDAV: try the old one once
-            if (!legacy && (status == 404 || status == 405 || status == 501)) {
-                fetch(*t, true);
+            // Not here: the next place. (Nextcloud before 29 has no new public WebDAV)
+            if (place != OldBookLegacy && (status == 404 || status == 405 || status == 501)) {
+                fetch(*t, Place(place + 1));
                 return;
             }
             t->error = (status == 404 || status == 401 || status == 403) ? u"gone"_s : u"offline"_s;
@@ -544,7 +686,7 @@ void StudentApp::fetch(Teacher &teacher, bool legacy)
             const auto content = Booklet::open(t->link.key, Booklet::Purpose::Booklet, reply->readAll());
             if (!content) {
                 t->error = u"key"_s;
-            } else if (content->value(u"format"_s).toInt() > Booklet::Format) {
+            } else if (content->value(u"format"_s).toInt() > Booklet::NewestFormat) {
                 t->error = u"newer"_s;
             } else {
                 t->booklet = *content;
@@ -593,9 +735,15 @@ void StudentApp::sendPending()
 void StudentApp::upload(Teacher &teacher)
 {
     const qint64 state = teacher.changedAt;
+    dropOldAnswers(teacher);
+    QJsonArray answers;
+    for (const QJsonValue &v : std::as_const(teacher.answers))
+        answers.append(v);
     QJsonObject content{{u"device"_s, m_deviceId},
                         {u"written"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
                         {u"feedback"_s, teacher.feedback},
+                        {u"answers"_s, answers},
+                        {u"days"_s, teacher.days},
                         {u"questions"_s, teacher.questions}};
     // For the teacher's count of devices: since when the booklet is here, and that it is gone
     if (teacher.since > 0)
@@ -653,6 +801,22 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
     Teacher *t = currentTeacher();
     if (!t || taskId.isEmpty())
         return;
+    if (isTaskBook(t->booklet)) {
+        // The answer belongs to the round on the page; the next lesson asks anew
+        const QString round = roundOf(*t, taskId);
+        if (round.isEmpty())
+            return;
+        QJsonObject entry = answerFor(*t, taskId, round);
+        const double before = entry.value(u"at"_s).toDouble();
+        entry.insert(u"task"_s, taskId);
+        entry.insert(u"round"_s, round);
+        entry.insert(field == u"practiced" ? u"practised"_s : field, value);
+        // After the answer it changes, also when that came from a device whose clock is ahead
+        entry.insert(u"at"_s, std::max(double(nowMs()), before + 1));
+        t->answers.insert(answerKey(taskId, round), entry);
+        touch(*t);
+        return;
+    }
     QJsonObject entry = feedbackFor(*t, taskId);
     entry.insert(field, value);
     entry.insert(u"at"_s, double(nowMs()));
@@ -662,7 +826,9 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
 
 void StudentApp::setPracticed(const QString &taskId, int value)
 {
-    updateFeedback(taskId, u"practiced"_s, std::clamp(value, 0, 3));
+    // 4, "not at all", only where the teacher's Qupil knows it (format 2)
+    const Teacher *t = currentTeacher();
+    updateFeedback(taskId, u"practiced"_s, std::clamp(value, 0, t && isTaskBook(t->booklet) ? 4 : 3));
 }
 
 void StudentApp::setWorks(const QString &taskId, int value)
@@ -675,8 +841,15 @@ void StudentApp::setDone(const QString &taskId, bool done)
     updateFeedback(taskId, u"done"_s, done);
 }
 
-void StudentApp::setPracticeDay(const QString &, bool)
+void StudentApp::setPracticeDay(const QString &day, bool practised)
 {
+    Teacher *t = currentTeacher();
+    const QDate date = QDate::fromString(day, Qt::ISODate);
+    if (!t || !date.isValid() || date > today())
+        return;
+    const double before = dayFor(*t, day).value(u"at"_s).toDouble();
+    t->days.insert(day, QJsonObject{{u"on"_s, practised}, {u"at"_s, std::max(double(nowMs()), before + 1)}});
+    touch(*t);
 }
 
 void StudentApp::askQuestion(const QString &text, const QString &taskId)
@@ -701,37 +874,44 @@ QJsonObject StudentApp::demoBooklet()
     const QDate lastLesson = d.addDays(-((d.dayOfWeek() - 2 + 7) % 7 == 0 ? 7 : (d.dayOfWeek() - 2 + 7) % 7));
     const QDate nextLesson = lastLesson.addDays(7);
     const auto iso = [](const QDate &date) { return date.toString(Qt::ISODate); };
-    const auto task = [&](const QString &id, const QDate &date, const QString &title, const QStringList &hints,
-                          const QString &kind = u"practice"_s, const QDate &since = {}) {
-        QJsonObject o{{u"id"_s, id}, {u"date"_s, iso(date)}, {u"title"_s, title},
-                      {u"hints"_s, QJsonArray::fromStringList(hints)}, {u"kind"_s, kind}};
-        if (since.isValid())
-            o.insert(u"since"_s, iso(since));
-        return o;
-    };
     const bool de = QLocale().language() == QLocale::German;
     const auto t = [de](const char *german, const char *english) {
         return QString::fromUtf8(de ? german : english);
     };
-    QJsonArray tasks{
-        task(u"demo-1"_s, lastLesson, t("Bourrée Takt 17–24 langsam (Metronom 60)", "Bourrée bars 17–24 slowly (metronome 60)"),
-             {t("Rechter Ellenbogen locker, nicht hochziehen", "Right elbow relaxed, do not lift it"),
-              t("Linkes Handgelenk gerade lassen", "Keep the left wrist straight"),
-              t("Finger rund, nicht durchdrücken", "Round fingers, do not press them flat"),
-              t("Auf die Haltung achten: Schultern unten", "Mind your posture: shoulders down")}),
-        task(u"demo-2"_s, lastLesson, t("Lagenwechsel 1.–3. Lage, täglich 5 Min.", "Shifting 1st–3rd position, 5 min a day"),
-             {t("Daumen wandert mit", "The thumb moves along"),
-              t("Erst hörbar gleiten, dann ohne Gleiten", "Slide audibly first, then without sliding")}),
-        task(u"demo-3"_s, lastLesson, t("Noten „Suzuki 3“ besorgen", "Get the music \"Suzuki 3\""), {},
-             u"todo"_s, lastLesson.addDays(-14)),
+    const auto task = [](const QString &id, const QString &title, const QStringList &open, const QStringList &done = {},
+                         const QString &state = u"active"_s, const QString &kind = u"practice"_s) {
+        QJsonArray points;
+        for (const QString &text : open)
+            points.append(QJsonObject{{u"text"_s, text}, {u"done"_s, QString()}});
+        for (const QString &text : done)
+            points.append(QJsonObject{{u"text"_s, text}, {u"done"_s, u"2026-01-01"_s}});
+        return QJsonObject{{u"id"_s, id}, {u"title"_s, title}, {u"kind"_s, kind}, {u"state"_s, state},
+                           {u"answer"_s, state == u"active"}, {u"points"_s, points}};
     };
-    QJsonObject feedback{{u"demo-2"_s, QJsonObject{{u"practiced"_s, 3}, {u"works"_s, 3}, {u"at"_s, 1.0}}}};
+    QJsonObject paused = task(u"demo-4"_s, t("Tonleiter D-Dur, zwei Oktaven", "D major scale, two octaves"), {}, {}, u"paused"_s);
+    paused.insert(u"until"_s, iso(d.addDays(21)));
+    const QString round = u"demo-"_s + iso(lastLesson);   // each week asks anew, like the real book
+    const QJsonArray tasks{
+        task(u"demo-1"_s, u"Bourrée"_s,
+             {t("Takt 17–24 langsam, Metronom 60", "Bars 17–24 slowly, metronome 60"),
+              t("Rechter Ellenbogen locker", "Right elbow relaxed")},
+             {t("Takt 1–16 auswendig", "Bars 1–16 by heart"),
+              t("Linkes Handgelenk gerade", "Left wrist straight"),
+              t("Finger rund", "Round fingers")}),
+        task(u"demo-2"_s, t("Lagenwechsel 1.–3. Lage", "Shifting 1st–3rd position"),
+             {t("Daumen wandert mit", "The thumb moves along")},
+             {t("Erst hörbar gleiten", "Slide audibly first")}),
+        task(u"demo-3"_s, t("Noten „Suzuki 3“ besorgen", "Get the music \"Suzuki 3\""), {}, {}, u"active"_s, u"todo"_s),
+        paused,
+        task(u"demo-5"_s, t("Menuett G-Dur", "Minuet in G major"), {}, {}, u"done"_s),
+        task(u"demo-6"_s, t("Etüde Nr. 3", "Study no. 3"), {}, {}, u"done"_s),
+    };
     return QJsonObject{
-        {u"format"_s, Qupil::Booklet::Format},
+        {u"format"_s, 2},
         {u"teacher"_s, t("Frau Rau", "Ms Rau")},
         {u"student"_s, u"Jonas"_s},
         {u"instrument"_s, t("Viola", "Viola")},
-        {u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}}},
+        {u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, true}}},
         {u"next"_s, QJsonArray{
              QJsonObject{{u"date"_s, iso(nextLesson)}, {u"start"_s, u"15:30"_s}, {u"end"_s, u"16:30"_s},
                          {u"place"_s, t("Musikschule, Raum 6", "Music school, room 6")},
@@ -739,8 +919,9 @@ QJsonObject StudentApp::demoBooklet()
              QJsonObject{{u"date"_s, iso(nextLesson.addDays(7))}, {u"start"_s, u"15:30"_s}, {u"end"_s, u"16:30"_s},
                          {u"place"_s, t("Musikschule, Raum 4", "Music school, room 4")},
                          {u"cancelled"_s, true}, {u"reason"_s, t("Fortbildung", "Training day")}}}},
-        {u"tasks"_s, tasks},
-        {u"feedback"_s, feedback},
+        {u"cards"_s, QJsonArray{QJsonObject{{u"id"_s, u"demo"_s}, {u"lesson"_s, u"single"_s}, {u"weekdays"_s, QJsonArray{1}}, {u"start"_s, u"15:30"_s},
+                                            {u"round"_s, round}, {u"date"_s, iso(lastLesson)}, {u"tasks"_s, tasks}}}},
+        {u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"demo-2"_s}, {u"round"_s, round}, {u"practised"_s, 3}, {u"works"_s, 3}, {u"at"_s, 1.0}}}},
         {u"pieces"_s, QJsonArray{
              QJsonObject{{u"title"_s, u"Bourrée"_s}, {u"composer"_s, u"J. S. Bach"_s},
                          {u"since"_s, iso(d.addMonths(-2))}, {u"ready"_s, true}},

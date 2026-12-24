@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2006-2026 Felix Hammer
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
-// "Practised: a lot · some · hardly" – values 3, 2, 1 from left to right, 0 = nothing chosen
+// "Practised" and below it "not at all · hardly · some · a lot": words to tap, from little to
+// much, over the whole width (in long languages on two lines). 0 = nothing chosen
 import QtQuick
 import QupilStudent
 
-Row {
+Column {
     id: row
     property string label
-    property var choices: []          // texts for 3, 2, 1
+    property var choices: []          // {value, text}
     property int value: 0
     property color selectedColor: Theme.inverse
     property color selectedText: Theme.textOnInverse
@@ -15,27 +16,36 @@ Row {
 
     spacing: 6
     T {
-        width: 58
-        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
         text: row.label
-        font.pixelSize: 12
+        font.pixelSize: 13
         font.weight: Font.Bold
         color: Theme.textMuted
-        wrapMode: Text.NoWrap
-        elide: Text.ElideRight
     }
-    Repeater {
-        model: row.choices
-        Pill {
-            objectName: row.objectName + "-" + choice
-            required property int index
-            required property string modelData
-            readonly property int choice: 3 - index
-            text: modelData
-            selected: row.value === choice
-            selectedColor: row.selectedColor
-            selectedText: row.selectedText
-            onClicked: row.picked(selected ? 0 : choice)
+    Flow {
+        id: flow
+        width: parent.width
+        spacing: 6
+        // What the words leave of the line, the same for each; nothing when they need two lines
+        readonly property real spare: {
+            let used = 0
+            for (let i = 0; i < pills.count; ++i)
+                used += pills.itemAt(i)?.implicitWidth ?? 0
+            return Math.max(0, Math.floor((width - used - spacing * (pills.count - 1)) / Math.max(1, pills.count)))
+        }
+        Repeater {
+            id: pills
+            model: row.choices
+            Pill {
+                objectName: row.objectName + "-" + modelData.value
+                required property var modelData
+                width: implicitWidth + flow.spare
+                text: modelData.text
+                selected: row.value === modelData.value
+                selectedColor: row.selectedColor
+                selectedText: row.selectedText
+                onClicked: row.picked(selected ? 0 : modelData.value)
+            }
         }
     }
 }

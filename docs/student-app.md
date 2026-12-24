@@ -90,7 +90,7 @@ header are as in format 1.
 ```json
 {
   "format": 2, "allow": {"feedback": true, "questions": true, "days": true},
-  "cards": [{"id": "…", "group": false, "weekdays": [1], "start": "15:30",
+  "cards": [{"id": "…", "lesson": "single", "weekdays": [1], "start": "15:30",
              "round": "<closing id>", "date": "2026-11-17",
              "tasks": [{"id": "…", "title": "Bourrée", "kind": "practice", "state": "active",
                         "answer": true,
@@ -101,7 +101,8 @@ header are as in format 1.
 ```
 
 - One entry of `cards` per lesson card with something given, in the order of the week. The
-  title of a lesson never goes out (it holds names): only group or not, weekdays and start.
+  title of a lesson never goes out (it holds names): only `lesson` (`single`, `group`,
+  `ensemble`), weekdays and start.
 - `state`: `active`, `paused` (with `until`, may be empty) or `done`. `answer`: the round gave
   the task, so the app asks "practised / works"; `done` of a point: the day it was ticked.
 - `practised`: 3 much, 2 some, 1 a little, 4 not at all (0 nothing chosen); `works` as before.
