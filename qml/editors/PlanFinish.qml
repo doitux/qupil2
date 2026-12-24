@@ -43,6 +43,8 @@ Sheet {
     //! … from a lesson's tasks (startFromTasks) instead of a note
     property bool fromTasks: false
     property bool forAll: false
+    //! "Stunde daraus machen" (OP-58): what is ticked goes into the lesson window, not into a note
+    property bool forLesson: false
     //! The next lesson: where the rest (or the blocks of the note) is planned
     property string nextDate
     readonly property bool grouped: blocks.some(b => b.more > 0)
@@ -81,10 +83,17 @@ Sheet {
     //! "Edit before saving": the note editor takes over
     //! \a loaded: the plan as this sheet loaded it (the editor compares with it, round 6)
     signal editRequested(string membershipId, string planId, string content, string rest, int restCount, string loaded)
+    //! The lesson window takes over (forLesson)
+    signal lessonRequested(string membershipId, string planId, string content, string rest, int restCount, string loaded)
     //! The same for a coupled student: the tasks editor, with the private part as the note
     signal editTasksRequested(string membershipId, string planId, string covered, string privateText, string rest, string loaded)
 
+    function startForLesson(membership, id) {
+        start(membership, id)
+        forLesson = true
+    }
     function start(membership, id) {
+        forLesson = false
         membershipId = membership
         fromNoteId = ""
         fromTasks = false
@@ -101,6 +110,7 @@ Sheet {
     }
     //! Blocks of the note \a noteId for the next lesson
     function startFromNote(membership, noteId) {
+        forLesson = false
         membershipId = membership
         fromNoteId = noteId
         fromTasks = false
@@ -120,6 +130,7 @@ Sheet {
     //! The same from the tasks of a coupled student's lesson: a task is a block, its hints
     //! are the lines
     function startFromTasks(membership, date) {
+        forLesson = false
         membershipId = membership
         fromNoteId = "tasks"
         fromTasks = true
@@ -216,6 +227,8 @@ Sheet {
         if (done.length === 0)
             return qsTrId("plan.finish.none")
         const date = Data.formatDate(plan.date || "")
+        if (forLesson)
+            return qsTrId("practice.prepare.take_info").arg(next)
         // Coupled with the practice book: tasks, and what is locked into the private note
         if (coupled) {
             const left = indexes(false)
@@ -238,13 +251,15 @@ Sheet {
 
     title: fromNoteId ? qsTrId("plan.from_note.title") : qsTrId("plan.finish.title")
     //! Coupled with the practice book: what was covered becomes tasks, not a note
-    readonly property bool coupled: Data.revision >= 0 && membershipId !== ""
+    readonly property bool coupled: Data.revision >= 0 && membershipId !== "" && !forLesson
                                     && Data.isCoupled(Data.get("membership", membershipId).student_id || "")
-    acceptText: fromNoteId ? qsTrId("plan.from_note.save") : coupled ? qsTrId("plan.finish.tasks") : qsTrId("plan.finish.save")
+    acceptText: forLesson ? qsTrId("practice.prepare.take") : fromNoteId ? qsTrId("plan.from_note.save") : coupled ? qsTrId("plan.finish.tasks") : qsTrId("plan.finish.save")
     canAccept: checkedCount > 0
     onAccepted: {
-        const [done, left] = parts()
-        if (fromNoteId) {
+        const [done, left, count] = parts()
+        if (forLesson) {
+            lessonRequested(membershipId, plan.id, done, left, count, plan.content || "")
+        } else if (fromNoteId) {
             // From a note "Nur für mich": the plan keeps it so (its ranges come along as they are);
             // otherwise the note made from the plan later would be public (S4, own review round 3)
             // Private when it was or is now – a new range, the switch, or gone meanwhile (it may have
@@ -495,7 +510,7 @@ Sheet {
         iconName: "edit"
         // Coupled: the tasks editor, with the new tasks after those the lesson has (nothing
         // is saved before its Save)
-        visible: sheet.fromNoteId === ""
+        visible: sheet.fromNoteId === "" && !sheet.forLesson
         enabled: sheet.checkedCount > 0
         text: qsTrId("plan.finish.edit")
         onClicked: {

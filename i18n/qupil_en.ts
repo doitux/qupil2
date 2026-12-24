@@ -4189,9 +4189,9 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>That did not work just now. Please try again.</source>
         <translation>That did not work just now. Please try again.</translation>
     </message>
-    <message id="sync.dropped">
-        <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
-        <translation>Other data was opened meanwhile – nothing was changed. Please try again.</translation>
+    <message id="wifi.error.pair_dropped">
+        <source>Other data was opened while the devices were pairing, so the pairing does not count for this device. Please pair them once more.</source>
+        <translation>Other data was opened while the devices were pairing, so the pairing does not count for this device. Please pair them once more.</translation>
     </message>
     <message id="sync.replace_empty">
         <source>The Nextcloud folder holds no data yet – nothing was replaced, your data stay as they are. To put them into the folder, choose “Merge with the data from Nextcloud”.</source>
@@ -4200,6 +4200,23 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
     <message id="sync.replace_unreadable">
         <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
         <translation>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</translation>
+    </message>
+    <message id="sync.folder_other">
+        <source>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. If Qupil asks about the data, choose what is to happen with them; then enter the password of the folder.</source>
+        <translation>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. If Qupil asks about the data, choose what is to happen with them; then enter the password of the folder.</translation>
+    </message>
+    <message id="sync.folder_kept">
+        <source>The Qupil folder in the Nextcloud held data without a usable key file (“key.json”). It is kept there under the name “%1”.</source>
+        <extracomment>%1 = name of the old folder</extracomment>
+        <translation>The Qupil folder in the Nextcloud held data without a usable key file (“key.json”). It is kept there under the name “%1”.</translation>
+    </message>
+    <message id="sync.folder_there">
+        <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>
+        <translation>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</translation>
+    </message>
+    <message id="sync.replace_gone">
+        <source>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It or its file “key.json” may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</source>
+        <translation>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It or its file “key.json” may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</translation>
     </message>
     <message id="wifi.replace_empty">
         <source>The other device holds no data yet – nothing was replaced, your data stay as they are.</source>
@@ -4210,8 +4227,12 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <translation>The other device’s data could not be loaded completely – nothing was replaced. Please try again while both devices are in the same Wi-Fi.</translation>
     </message>
     <message id="sync.replace_changed">
-        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</source>
-        <translation>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</translation>
+        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are. If you replace again, what is new here is replaced too.</source>
+        <translation>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are. If you replace again, what is new here is replaced too.</translation>
+    </message>
+    <message id="wifi.error.refused">
+        <source>On the other device it is still open how the data go together. Please decide there first.</source>
+        <translation>On the other device it is still open how the data go together. Please decide there first.</translation>
     </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>
@@ -5605,6 +5626,54 @@ Author: %2</translation>
         <source>Remove: %1 %2</source>
         <extracomment>%1 = New / Done / Paused, %2 = the task&apos;s title</extracomment>
         <translation>Remove: %1 %2</translation>
+    </message>
+    <message id="practice.prepare.make_lesson">
+        <source>Turn into a lesson</source>
+        <extracomment>Button on the card of a preparation: opens the lesson window with it</extracomment>
+        <translation>Turn into a lesson</translation>
+    </message>
+    <message id="practice.prepare.take">
+        <source>Take into the lesson</source>
+        <translation>Take into the lesson</translation>
+    </message>
+    <message id="practice.prepare.take_info">
+        <source>What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.</source>
+        <extracomment>%1 = date of the next lesson</extracomment>
+        <translation>What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.</translation>
+    </message>
+    <message id="practice.prepare.closed">
+        <source>The lesson on that day is finished, the preparation is left over.</source>
+        <translation>The lesson on that day is finished, the preparation is left over.</translation>
+    </message>
+    <message id="practice.prepare.discard.confirm">
+        <source>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</source>
+        <extracomment>%1 = plan.today_at or a date</extracomment>
+        <translation>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</translation>
+    </message>
+    <message id="practice.second.title">
+        <source>There was a lesson today already</source>
+        <translation>There was a lesson today already</translation>
+    </message>
+    <message id="practice.second.text">
+        <source>Today’s lesson is finished. What would you like to do?</source>
+        <translation>Today’s lesson is finished. What would you like to do?</translation>
+    </message>
+    <message id="practice.second.new">
+        <source>Add another lesson</source>
+        <translation>Add another lesson</translation>
+    </message>
+    <message id="practice.second.view">
+        <source>View this lesson</source>
+        <translation>View this lesson</translation>
+    </message>
+    <message id="practice.history.nth">
+        <source>%1 · lesson %2</source>
+        <extracomment>Several lessons on one day: %1 = date, %2 = 1, 2 …</extracomment>
+        <translation>%1 · lesson %2</translation>
+    </message>
+    <message id="sync.replace_loading">
+        <source>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</source>
+        <translation>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</translation>
     </message>
 </context>
 </TS>

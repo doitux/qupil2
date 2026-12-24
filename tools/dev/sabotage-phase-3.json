@@ -4,8 +4,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "u\"ORDER BY state = 1, id LIMIT 1\"_s",
-    "replace": "u\"ORDER BY id LIMIT 1\"_s"
+    "find": "u\"ORDER BY state = 1, (SELECT",
+    "replace": "u\"ORDER BY (SELECT"
    }
   ],
   "unit": {
@@ -19,7 +19,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "info.insert(u\"unclosedId\"_s, open.first().toMap().value(u\"id\"_s).toString());",
+    "find": "info.insert(u\"unclosedId\"_s, e.value(u\"id\"_s).toString());",
     "replace": ""
    }
   ],
@@ -49,8 +49,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "const QString id = entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
-    "replace": "const QString id = lessonOfDay(card, date);"
+    "find": "entryId == kNewLesson ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
+    "replace": "entryId == kNewLesson ? QString() : lessonOfDay(card, date);"
    }
   ],
   "unit": {
@@ -659,8 +659,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)",
-    "replace": "Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)"
+    "find": "savedNote = noteId === \"\" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)",
+    "replace": "const made = noteId === \"\" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)"
    }
   ],
   "ui": {
@@ -1404,8 +1404,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return now != NoteFormat::normalized(loaded) && NoteFormat::hasPrivate(now);",
-    "replace": "return now != NoteFormat::normalized(loaded);"
+    "find": "    return std::any_of(parts.cbegin(), parts.cend(), [&](const QString &part) {\n        const QString words",
+    "replace": "    return true;\n    return std::any_of(parts.cbegin(), parts.cend(), [&](const QString &part) {\n        const QString words"
    }
   ],
   "unit": {
@@ -2386,7 +2386,7 @@
   "unit": {
    "binary": "tst_practice_history",
    "test": "correctionInternalStateHasTheTitleAndStateAsGiven",
-   "expect": "Compared values are not the same"
+   "expect": "(byId(internal, t).value(u\"title\"_s).toString())"
   }
  },
  {
@@ -2461,7 +2461,7 @@
   "unit": {
    "binary": "tst_testmode",
    "test": "persistenceAcrossLeaveAndRestart",
-   "expect": "Compared values are not the same"
+   "expect": "(generationSeen)"
   }
  },
  {
@@ -2559,14 +2559,19 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    if (m_busy || m_syncRunning != ownHolds)\n",
-    "replace": "    if (m_busy || m_syncRunning > ownHolds)\n"
+    "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)\n",
+    "replace": "    if (m_busy || m_testMode || m_syncRunning > ownHolds)\n"
+   },
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "stillHolds && m_finishingHeldWork && replaceWith(1, loaded)",
+    "replace": "stillHolds && replaceWith(1, loaded)"
    }
   ],
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace())' returned FALSE"
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi))' returned FALSE"
   }
  },
  {
@@ -2626,7 +2631,7 @@
   "unit": {
    "binary": "tst_core",
    "test": "replacingLoadsTheFolderFirst",
-   "expect": "Compared lists have different sizes"
+   "expect": "(cloud.files.keys())"
   }
  },
  {
@@ -2649,8 +2654,13 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    if (m_busy || m_syncRunning != ownHolds)\n",
-    "replace": "    if (m_busy || m_syncRunning < ownHolds)\n"
+    "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)\n",
+    "replace": "    if (m_busy || m_testMode || m_syncRunning < ownHolds)\n"
+   },
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "(m_busy || m_syncRunning != 1)",
+    "replace": "(m_busy || m_syncRunning < 1)"
    }
   ],
   "unit": {
@@ -2664,7 +2674,7 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    if (loaded.isEmpty())\n        return false;\n",
+    "find": "    if (loaded.isEmpty())\n        return Replaced::Failed;\n",
     "replace": ""
    }
   ],
@@ -2739,8 +2749,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "        && m_store->versionVector() == ticket.data;\n",
-    "replace": ";\n"
+    "find": "        && m_store->versionVector() == ticket.data && ",
+    "replace": "        && "
    }
   ],
   "unit": {
@@ -2754,8 +2764,8 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "        && m_store->versionVector() == ticket.data;\n",
-    "replace": "        && m_store->versionVector().value(m_db->deviceId()) == ticket.data.value(m_db->deviceId());\n"
+    "find": "        && m_store->versionVector() == ticket.data && ",
+    "replace": "        && m_store->versionVector().value(m_db->deviceId()) == ticket.data.value(m_db->deviceId()) && "
    }
   ],
   "unit": {
@@ -2769,14 +2779,1849 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    ++m_replaceGeneration;\n}\n",
+    "find": "    ++m_replaceGeneration[by];\n}\n",
     "replace": "}\n"
    }
   ],
   "unit": {
    "binary": "tst_testmode",
    "test": "heldWorkSwapsInTheLoadedData",
-   "expect": "refusedAfter([&] { app->cancelReplace(); })"
+   "expect": "refusedAfter([&] { app->cancelReplace(AppController::ReplaceBy::Wifi); })"
+  }
+ },
+ {
+  "name": "N1 a disconnect while joining still joins",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (generation != m_accountGeneration) {\n            // Disconnected meanwhile: nothing was joined, the question stays, no key is kept\n",
+    "replace": "        if (false) {\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudDisconnectedWhileJoining",
+   "expect": "'device.asks()' returned FALSE"
+  }
+ },
+ {
+  "name": "N1 the folder check runs beside the setup",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "    if (m_busy) {\n        m_checkAgain = true;   // not beside a setup or a sync: its end would end their \"busy\"\n        return;\n    }\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "folderCheckDoesNotEndTheSetup",
+   "expect": "busy(); }, 4500)"
+  }
+ },
+ {
+  "name": "N1 a late sign-in answer brings the account back",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (account != m_accountGeneration)\n            return;   // disconnected or reset meanwhile: a late answer brings no account back\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "lateAnswerOfASignInAfterAReset",
+   "expect": "connected(); }, 1500)"
+  }
+ },
+ {
+  "name": "N1 a sync after disconnecting keeps the old account's devices",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            if (!sameAccount) {   // what arrived is in the data and shown, the account is gone\n                m_lastSync.clear();\n                m_devices.clear();\n            }\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "disconnectedWhileSyncing",
+   "expect": "'device.sync->lastSync().isEmpty()' returned FALSE"
+  }
+ },
+ {
+  "name": "N1 Wi-Fi off still swaps",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "        m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // a replace still loading over Wi-Fi must not swap\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiDecidedOtherwiseWhileReplacing",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N1 paired again still swaps",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // paired again: the question is asked anew, the old answer is void\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiDecidedOtherwiseWhileReplacing",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N2 somebody else's hold is enough",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "stillHolds && m_finishingHeldWork && replaceWith(1, loaded)",
+    "replace": "stillHolds && replaceWith(1, loaded)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "replaceOnlyFromTheWorkThatHolds",
+   "expect": "'!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi))' returned FALSE"
+  }
+ },
+ {
+  "name": "N2 the sample data are replaced",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    if (m_busy || m_testMode || m_syncRunning != ownHolds)",
+    "replace": "    if (m_busy || m_syncRunning != ownHolds)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "replaceRefusedInTheTestMode",
+   "expect": "'refused' returned FALSE"
+  }
+ },
+ {
+  "name": "N2 a thread that never runs counts as started",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "    return start->decided.exchange(true);   // given up",
+    "replace": "    return true;   // given up"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "aWorkerThatNeverRunsHoldsNothing",
+   "expect": "'!inWorker<int>"
+  }
+ },
+ {
+  "name": "N2 an unanswered first question is passed over",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if ((replace || forNew) && r.unknown) {",
+    "replace": "        if (false) {"
+   },
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (replace && r.unknown && r.http != 401) {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "replacingNeedsAFolderThatAnswers",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N2 a newer Qupil's folder counts as empty",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        if (out.status == Status::Ok && !out.hasData && store.heldBack() > 0)\n            out.status = Status::Outdated;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "replacingNeedsAFolderThatAnswers",
+   "expect": "\"sync.replace_empty\""
+  }
+ },
+ {
+  "name": "N2 a take-over clears the loading",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    QDir(takeOverFolder()).removeRecursively();\n    QDir(m_dataDir).rmdir(u\"work\"_s);",
+    "replace": "    QDir(QDir(m_dataDir).filePath(u\"work\"_s)).removeRecursively();\n    QDir(m_dataDir).rmdir(u\"work\"_s);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedTakeOverLeavesTheLoadingAlone",
+   "expect": "device.work(u\"from-folder.db\"_s)"
+  }
+ },
+ {
+  "name": "N2 the folder is not asked for replaced data",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            emit folderExistsChanged();\n            checkFolder();\n        }\n    });",
+    "replace": "            emit folderExistsChanged();\n        }\n    });"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "folderCheckedAgainForReplacedData",
+   "expect": "cloud.requests > before"
+  }
+ },
+ {
+  "name": "N2 Wi-Fi: joined although nothing was replaced",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "            return;   // still asked: the decision did not happen\n        }\n        if (replaced",
+    "replace": "        }\n        if (false && replaced"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiReplaceThatFails",
+   "expect": "'device.asks()' returned FALSE"
+  }
+ },
+ {
+  "name": "N3 any private part blocks again",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
+    "replace": "return !part.isNull();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(publicChange)"
+  }
+ },
+ {
+  "name": "N3 a new private part passes the gate",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
+    "replace": "return open.contains(words) && known.removeOne(part);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(otherPart)"
+  }
+ },
+ {
+  "name": "N3 one more part with the same words",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
+    "replace": "return !known.contains(part) || open.contains(words);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(sameTwice)"
+  }
+ },
+ {
+  "name": "N3 words that also stood publicly",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !words.isEmpty() && (!known.removeOne(part) || open.contains(words));",
+    "replace": "return !known.removeOne(part);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "'!alsoPublic' returned"
+  }
+ },
+ {
+  "name": "N3 a tick of closed data counts",
+  "edits": [
+   {
+    "file": "src/app/ReminderAlert.cpp",
+    "find": "    if (dataRun != m_dataRun || m_pending.isEmpty())",
+    "replace": "    if (m_pending.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_reminders",
+   "test": "aTickOfClosedDataDeletesNothing",
+   "expect": "(data.reminders().size())"
+  }
+ },
+ {
+  "name": "N3 data without pop-ups closes uncounted",
+  "edits": [
+   {
+    "file": "src/app/ReminderAlert.cpp",
+    "find": "    ++m_dataRun;   // also when nothing waits: an answer may still be on its way\n    if (m_pending.isEmpty())\n        return;\n",
+    "replace": "    if (m_pending.isEmpty())\n        return;\n    ++m_dataRun;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_reminders",
+   "test": "closingDataWithoutPopUpsCountsToo",
+   "expect": "(data.reminders().size())"
+  }
+ },
+ {
+  "name": "N3 a dropped pairing is told in general words",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "qtTrId(\"wifi.error.pair_dropped\")",
+    "replace": "qtTrId(\"work.no_thread\")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "pairingWhileOtherDataOpens",
+   "expect": "\"wifi.error.pair_dropped\""
+  }
+ },
+ {
+  "name": "N4 a mark ends with its lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    for (int i = 0; i <= until; ++i)\n        marks = addChanges",
+    "replace": "    for (int i = qMax(0, until); i <= until; ++i)\n        marks = addChanges"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkSurvivesLessonClosing",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N4 a mark taken back stays in the next lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (i < at && (l.date",
+    "replace": "        if (i != at && (l.date"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "marksInAnyOrder",
+   "expect": "marksInAnyOrder("
+  }
+ },
+ {
+  "name": "N4 a finished task stays due",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (isLive(t) && t.value(u\"state\"_s).toInt() != Finished) {\n            out",
+    "replace": "if (isLive(t)) {\n            out"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "dueMarkHidesWithTheTick",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N4 the window overwrites marks of another device",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "loadedDue.isValid() ? loadedDue.toStringList() : m_practice->dueTasks(card, date, entry)",
+    "replace": "m_practice->dueTasks(card, date, entry)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aMarkOfAnotherDeviceStays",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N4 a foreign task is marked",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        *ok = *ok && ours.contains(id);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aMarkOfAnotherDeviceStays",
+   "expect": "marks({ b, foreign }"
+  }
+ },
+ {
+  "name": "N4 another lesson lands in the closed one",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (ok && entryId == kNewLesson) {\n    } else if",
+    "replace": "    if (ok && entryId == kNewLesson) {\n        entry = lessonOfDay(card, date);\n    } else if"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aSecondLessonOnTheSameDay",
+   "expect": "second != first"
+  }
+ },
+ {
+  "name": "N4 another lesson shows the closed one",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "entryId == kNewLesson ? QString() : entryId.isEmpty() ? lessonOfDay(card, date) : entryId;",
+    "replace": "entryId.isEmpty() || entryId == kNewLesson ? lessonOfDay(card, date) : entryId;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aSecondLessonOnTheSameDay",
+   "expect": "(fresh.value(u\"entry_id\"_s).toString())"
+  }
+ },
+ {
+  "name": "N4 lessons of a day without number",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "onDay.value(date) > 1 ? n : 0",
+    "replace": "0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aSecondLessonOnTheSameDay",
+   "expect": "(u\"of_day\"_s).toInt()"
+  }
+ },
+ {
+  "name": "N4 the hint comes in the morning",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        if (onlyPrepared(e) && !lessonBegun(membershipId, e.value(u\"date\"_s).toString()))\n            continue;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theHintWaitsForTheLesson",
+   "expect": "(morning)"
+  }
+ },
+ {
+  "name": "N4 the card shows ticked points",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "                if (pv.toMap().value(u\"done_on\"_s).toString().isEmpty())\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationsShowTheChosenTasks",
+   "expect": "(u\"points\"_s).toList().size()"
+  }
+ },
+ {
+  "name": "N4 no way on after the closing",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "closed ? u\"postpone\"_s : date <= today()",
+    "replace": "date <= today()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationsShowTheChosenTasks",
+   "expect": "u\"postpone\"_s"
+  }
+ },
+ {
+  "name": "N4 a saved lesson stays a preparation",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (ok && !prepare && !m_store->get(u\"lesson_entry\"_s, entry).value(u\"preparation\"_s).toString().isEmpty())",
+    "replace": "    if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationsShowTheChosenTasks",
+   "expect": "cards(QTime(16, 0)).isEmpty()"
+  }
+ },
+ {
+  "name": "N4 the plan is used up although the note is gone",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (!gateAllows(u\"note\"_s, noteId, false, loadedNote, loadedPrivate))\n        return false;\n    const QVariantMap note",
+    "replace": "    if (!gateAllows(u\"note\"_s, noteId, false, loadedNote, loadedPrivate))\n        return finishPlan(planId, rest, false, loadedPlan);\n    const QVariantMap note"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationBecomesALesson",
+   "expect": "!take("
+  }
+ },
+ {
+  "name": "N4 the note of another student is written",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (studentOf(note).isEmpty() || studentOf(note) != studentOf(m_store->get(u\"plan\"_s, planId)))\n        return false;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationBecomesALesson",
+   "expect": "again, foreign"
+  }
+ },
+ {
+  "name": "N4 the prepared lesson stays behind",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        ok = there.isEmpty() ? m_practice->moveLesson(entry, target)\n                             : m_practice->handMarks(entry, there) && m_practice->cancelLesson(entry);",
+    "replace": "        ok = !there.isNull() || there.isNull();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationMovesWithItsTasks",
+   "expect": "(u\"unclosed\"_s)"
+  }
+ },
+ {
+  "name": "N4 discarding leaves the marks",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "ok = m_practice->setDue(entry, {}, shown, true) && m_practice->cancelLesson(entry);",
+    "replace": "ok = m_practice->cancelLesson(entry);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationMovesWithItsTasks",
+   "expect": "(dueOn(m, after))"
+  }
+ },
+ {
+  "name": "N4 a plan of another student is moved",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (lessonEnded(membership, today()) || !planOf(planId, membership.value(u\"student_id\"_s).toString())\n        || lessonEnded(membership, nextLessonDate",
+    "replace": "if (lessonEnded(membership, today())\n        || lessonEnded(membership, nextLessonDate"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationOfAnotherOrAnEndedLesson",
+   "expect": "postponePreparation(m, day, foreign)"
+  }
+ },
+ {
+  "name": "N4 a preparation moves beyond the end",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "\n        || lessonEnded(membership, nextLessonDate(membershipId, date)))",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationOfAnotherOrAnEndedLesson",
+   "expect": "postponePreparation(m, day, QString())"
+  }
+ },
+ {
+  "name": "N4 UI the note of the lesson is replaced",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "noteId ? Data.joinedNote(loadedStored, content) : content, Theme",
+    "replace": "content, Theme"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "the note the lesson had, below it what was taken over (question 1 A)"
+  }
+ },
+ {
+  "name": "N4 UI the mark stays with the tick",
+  "edits": [
+   {
+    "file": "qml/idea/IdeaTaskEdit.qml",
+    "find": " && !task.isNew && !task.ticked && ",
+    "replace": " && !task.isNew && "
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "no more \"^Dran: UI-Menuett$\""
+  }
+ },
+ {
+  "name": "N4 UI plus lesson opens the closed one",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "            if (closed !== \"\")",
+    "replace": "            if (false)"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "see \"^Weitere Stunde anlegen$\""
+  }
+ },
+ {
+  "name": "N4 UI another lesson is the closed one",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "(entryAsked === \"new\" ? \"new\" : \"\")",
+    "replace": "\"\""
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "two lessons with a note each, the marks as they were left"
+  }
+ },
+ {
+  "name": "N4 UI the marks of the window are not sent",
+  "edits": [
+   {
+    "file": "qml/components/PracticeAdapter.qml",
+    "find": "return { due: d.tasks.filter(t => t.due && !t.isNew).map(t => t.id),",
+    "replace": "return { due: d.tasks.filter(t => t.baseDue && !t.isNew).map(t => t.id),"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "two lessons with a note each, the marks as they were left"
+  }
+ },
+ {
+  "name": "N4 UI the chosen tasks are missing on the card",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                visible: card.tasks.length > 0\n                Layout.fillWidth: true\n                blocks",
+    "replace": "                visible: false\n                Layout.fillWidth: true\n                blocks"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "see \"^UI-Menuett, noch 2 \""
+  }
+ },
+ {
+  "name": "N5 no way on for a plan without a card",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "|| (!card.isEmpty() && !m_practice->taskManagementActive(student, card)))",
+    "replace": "|| !m_practice->taskManagementActive(student, card))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aPlanWithoutACard",
+   "expect": "card.contains(u\"next\"_s)"
+  }
+ },
+ {
+  "name": "N5 discarding needs a card",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    bool ok = (planId.isEmpty() || deletePlan",
+    "replace": "    bool ok = !card.isEmpty() && (planId.isEmpty() || deletePlan"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aPlanWithoutACard",
+   "expect": "discardPreparation(m, next, plan)"
+  }
+ },
+ {
+  "name": "N5 a moved lesson keeps its old marks",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (date > lessons.at(from).date) {",
+    "replace": "    if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingAnOldPreparationKeepsLaterMarks",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N5 a lesson written down becomes a preparation again",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    // Without what the window loaded: the list as a whole\n",
+    "replace": "    ok = ok && m_store->update(u\"lesson_entry\"_s, entry, { { u\"preparation\"_s, kPrepared } });\n    // Without what the window loaded: the list as a whole\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aWrittenLessonIsNoPreparation",
+   "expect": "(u\"unclosed\"_s)"
+  }
+ },
+ {
+  "name": "N5 discarding takes marks the card does not show",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "            if (m_practice->task(id).value(u\"state\"_s).toInt() == Practice::Active)\n                shown << id;",
+    "replace": "            shown << id;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "discardingKeepsWhatTheCardDoesNotShow",
+   "expect": "(dueOn(m, u\"2099-01-13\"_s))"
+  }
+ },
+ {
+  "name": "N5 the note loses its empty lines",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "if (own.trimmed().isEmpty() || (addsBlocks && !hasGaps))",
+    "replace": "if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "joinedNoteKeepsTheNote",
+   "expect": "joinedNote(u\"A\\n\\nB\"_s, u\"Neu\"_s)"
+  }
+ },
+ {
+  "name": "N5 a replacement beside a sync fails in silence",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": " && !(m_finishingHeldWork && (m_busy || m_syncRunning != 1));",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "replaceBesideOtherWorkSaysSo",
+   "expect": "Replaced::Changed"
+  }
+ },
+ {
+  "name": "N5 a failed folder check covers the pause",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            if (r.http == 401 || m_error.isEmpty())\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedCheckKeepsTheReasonOfThePause",
+   "expect": "(device.sync->error())"
+  }
+ },
+ {
+  "name": "N5 a dropped folder check is not repeated",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (m_key.isEmpty())\n            checkFolder();   // for the data open now",
+    "replace": "        if (false)\n            checkFolder();   // for the data open now"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "folderCheckedAgainAfterAShortTestMode",
+   "expect": "folderExists()"
+  }
+ },
+ {
+  "name": "N5 replacing begins without a word",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        emit message(qtTrId(\"sync.replace_loading\"));",
+    "replace": "        ;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudReplaces",
+   "expect": "(messages.count())"
+  }
+ },
+ {
+  "name": "N5 the device id is not known at the start",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "            noteDeviceId();   // known from the start",
+    "replace": "            // known from the start"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudReplaces",
+   "expect": "!listed(oldId)"
+  }
+ },
+ {
+  "name": "N5 UI the preparation stands below the history",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "            // What is planned for the next lessons (not notes yet), right below the tasks and above\n            // everything that has been (user's decision 22.12.2026: tasks, plan, history, notes)\n            Repeater {\n                model: detail.preparations\n                delegate: PlanCard {\n                    objectName: \"planCard\"\n                    required property var modelData\n                    Layout.fillWidth: true\n                    plan: modelData\n                }\n            }\n            // The history of the card (test mode only, phase 3)\n            PracticeHistoryCard {\n                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed\n                Layout.fillWidth: true\n                entries: detail.practiceHistory || []\n                coupled: !!(detail.practiceInfo || {}).coupled\n                firstName: detail.student.forename || \"\"\n                onCorrectRequested: practiceCorrectionSheet.start()\n            }\n",
+    "replace": "            // The history of the card (test mode only, phase 3)\n            PracticeHistoryCard {\n                visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed\n                Layout.fillWidth: true\n                entries: detail.practiceHistory || []\n                coupled: !!(detail.practiceInfo || {}).coupled\n                firstName: detail.student.forename || \"\"\n                onCorrectRequested: practiceCorrectionSheet.start()\n            }\n            // What is planned for the next lessons (not notes yet), right below the tasks and above\n            // everything that has been (user's decision 22.12.2026: tasks, plan, history, notes)\n            Repeater {\n                model: detail.preparations\n                delegate: PlanCard {\n                    objectName: \"planCard\"\n                    required property var modelData\n                    Layout.fillWidth: true\n                    plan: modelData\n                }\n            }\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "the preparation stands between the tasks and the history"
+  }
+ },
+ {
+  "name": "N6 a discarded preparation takes the marks of a moved one",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (lastChange(lessons, id, from, to) == LessonMarks::Dropped",
+    "replace": "        if (false && lastChange(lessons, id, from, to) == LessonMarks::Dropped"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingAPreparationToADayWithADiscardedOne",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N6 a lesson saved for later never becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    if (ok && date > today() && now.value",
+    "replace": "    if (false && now.value"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparingALessonSavedForLater",
+   "expect": "practicePreparations(m).size()"
+  }
+ },
+ {
+  "name": "N6 a line goes into the block above",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": " || NoteFormat::hasBlocks(NoteFormat::blocks(own));",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "joinedNoteKeepsTheNote",
+   "expect": "joinedNote(block, u\"Neu\"_s)"
+  }
+ },
+ {
+  "name": "N6 a text left over in an ended lesson stays",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "        return !planId.isEmpty() && deletePlan(planId, groupCopies(u\"plan\"_s, planId).size() > 1);",
+    "replace": "        return false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "preparationOfAnotherOrAnEndedLesson",
+   "expect": "discardPreparation(m, day, left)"
+  }
+ },
+ {
+  "name": "N6 no thread covers the pause",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (m_error.isEmpty())\n            setError(qtTrId(\"work.no_thread\"));",
+    "replace": "        setError(qtTrId(\"work.no_thread\"));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedCheckKeepsTheReasonOfThePause",
+   "expect": "(device.sync->error())"
+  }
+ },
+ {
+  "name": "N7 the public text keeps its spaces",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "NoteFormat::publicText(shown).simplified();",
+    "replace": "NoteFormat::publicText(shown);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(slipped)"
+  }
+ },
+ {
+  "name": "N7 the private part keeps its spaces",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "const QString words = part.simplified();",
+    "replace": "const QString words = part;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "(slipped)"
+  }
+ },
+ {
+  "name": "N7 an empty range blocks",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "return !words.isEmpty() && (",
+    "replace": "return ("
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aKnownPrivatePartDoesNotBlockAPublicChange",
+   "expect": "'blankSaved' returned"
+  }
+ },
+ {
+  "name": "N7 any closed lesson of the day",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "AND entry_id = lesson_entry.id) DESC, id LIMIT 1",
+    "replace": "AND entry_id = lesson_entry.id), id LIMIT 1"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theNewestClosedLessonOfTheDay",
+   "expect": "(m_data->practiceLesson(m, day).value(u\"entry_id\"_s).toString())"
+  }
+ },
+ {
+  "name": "N7 older preparations stay unknown",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        markPreparations();\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(old))"
+  }
+ },
+ {
+  "name": "N7 older preparations are looked for at every start",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": " || !m_db->meta(done).isEmpty())\n        return;\n    QStringList entries;",
+    "replace": ")\n        return;\n    QStringList entries;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(afterwards)"
+  }
+ },
+ {
+  "name": "N7 a lesson with a note becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "AND COALESCE(note_id, '') = '' AND",
+    "replace": "AND"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(noted))"
+  }
+ },
+ {
+  "name": "N7 a third device brings the old data back",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "(replaced || other.paused);",
+    "replace": "other.paused;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiReplaceKeepsAThirdDeviceWaiting",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N7 together frees another waiting device",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "(replaced || other.paused);",
+    "replace": "replaced;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiMergeCountsForItsDevice",
+   "expect": "'device.wifi->peers().at(1).toMap().value(u\"paused\"_s).toBool()' returned"
+  }
+ },
+ {
+  "name": "N7 a decision takes back the other way too (Nextcloud)",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "void AppController::cancelReplace(ReplaceBy by)\n{\n",
+    "replace": "void AppController::cancelReplace(ReplaceBy by)\n{\n    ++m_replaceGeneration[by == ReplaceBy::Wifi ? ReplaceBy::Nextcloud : ReplaceBy::Wifi];\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "nextcloudReplaceGoesOnBesideWifi",
+   "expect": "studentsIn(device.live(), u\"Woanders\"_s)"
+  }
+ },
+ {
+  "name": "N7 a decision takes back the other way too (Wi-Fi)",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "void AppController::cancelReplace(ReplaceBy by)\n{\n",
+    "replace": "void AppController::cancelReplace(ReplaceBy by)\n{\n    ++m_replaceGeneration[by == ReplaceBy::Wifi ? ReplaceBy::Nextcloud : ReplaceBy::Wifi];\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "wifiReplaceGoesOnBesideTheNextcloud",
+   "expect": "studentsIn(device.live(), u\"Woanders\"_s)"
+  }
+ },
+ {
+  "name": "N7 a refused thread is waited for",
+  "edits": [
+   {
+    "file": "src/app/BackgroundWork.h",
+    "find": "if (!thread->isRunning() && !thread->isFinished()) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "aThreadThatCannotStartIsToldAtOnce",
+   "expect": "took.elapsed() < 2000"
+  }
+ },
+ {
+  "name": "N7 UI the clock alone brings no hint",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "                ++detail.clockTurns\n",
+    "replace": "                detail.clockTurns = 0\n"
+   }
+  ],
+  "ui": {
+   "case": "practice-preparation",
+   "size": "390x844",
+   "step": "see \"noch nicht abgeschlossen$\""
+  }
+ },
+ {
+  "name": "N8 an older decision of the day comes back with the closing",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "(l.date != lessons.at(at).date || l.state == 1))",
+    "replace": "(!l.id.isEmpty()))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theNewestDecisionOfADayOutlastsItsClosing",
+   "expect": "(dueOn(m, day, first))"
+  }
+ },
+ {
+  "name": "N8 an older Wi-Fi replace passes over the Nextcloud decision",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // the newer decision about the data counts\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theLatestDecisionCounts",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N8 an older Nextcloud replace passes over the Wi-Fi decision",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theLatestDecisionCounts",
+   "expect": "(studentsIn(device.live(), u\"Hier\"_s))"
+  }
+ },
+ {
+  "name": "N8 a waiting device that needed an update stays stuck",
+  "edits": [
+   {
+    "file": "src/app/WifiController.cpp",
+    "find": "!p.syncing && p.problem != u\"unknown\"_s }",
+    "replace": "!p.syncing && p.problem.isEmpty() }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aWaitingDeviceCanBeDecided",
+   "expect": "decidable(u\"version\"_s)"
+  }
+ },
+ {
+  "name": "N8 an older lesson becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "AND date > '%1'",
+    "replace": "AND date <> '%1'"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(preparation(held))"
+  }
+ },
+ {
+  "name": "N9 the lesson of today becomes a preparation",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "AND date > '%1'",
+    "replace": "AND date >= '%1'"
+   }
+  ],
+  "unit": {
+   "binary": "tst_testmode",
+   "test": "preparationsFromBeforeTheUpdateAreRecognized",
+   "expect": "(data->practicePreparations(m).size())"
+  }
+ },
+ {
+  "name": "N9 discarded counts as taken back",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "discarded ? LessonMarks::Dropped : LessonMarks::Taken",
+    "replace": "LessonMarks::Taken"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingPastALessonWhereItWasTakenBack",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N9 taken back counts as discarded",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "discarded ? LessonMarks::Dropped : LessonMarks::Taken",
+    "replace": "LessonMarks::Dropped"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingPastALessonWhereItWasTakenBack",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N9 a discard hides a take-back before it",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "            && std::none_of(lessons",
+    "replace": "            || std::none_of(lessons"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "takenBackOutlastsADiscard",
+   "expect": "(dueOn("
+  }
+ },
+ {
+  "name": "N9 a later discard keeps a moved mark away",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (l.date >= date && l.dropped",
+    "replace": "        if (l.date == date && l.dropped"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "takenBackOutlastsADiscard",
+   "expect": "(dueOn(o, day.at(3)))"
+  }
+ },
+ {
+  "name": "N9 a take-back of a mark set there is not written down",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (set && standing(lessons, at).contains(id))",
+    "replace": "    if (standing(lessons, at).contains(id) == set)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "takenBackOutlastsADiscard",
+   "expect": "(dueOn(m, day.at(2)))"
+  }
+ },
+ {
+  "name": "N9 a lesson there gets no discarded marks",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (discarded.isEmpty())\n        return true;",
+    "replace": "    return true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingPastALessonWhereItWasTakenBack",
+   "expect": "(dueOn(n, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N9 a lesson between loses its mark",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (from < to && lessons.at(from + 1).date < date) {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aLessonBetweenKeepsItsMarks",
+   "expect": "(dueOn(m, u\"2026-12-15\"_s))"
+  }
+ },
+ {
+  "name": "N9 lists of the version before are not read",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (stored.typeId() == QMetaType::QVariantList) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "marksOfTheVersionBefore",
+   "expect": "(all())"
+  }
+ },
+ {
+  "name": "N9 a list of the version before forgets what it took back",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "                if (!list.contains(id))\n                    l.taken << id;",
+    "replace": "                if (list.isEmpty())\n                    l.taken << id;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "marksOfTheVersionBefore",
+   "expect": "(all())"
+  }
+ },
+ {
+  "name": "N9 replace sets up a folder that is gone",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "sync.unlock(password, &r.status, want);",
+    "replace": "sync.unlock(password, &r.status);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "replacingNeedsAFolderThatAnswers",
+   "expect": "(cloud.folders)"
+  }
+ },
+ {
+  "name": "N9 unlock makes the folder though it must not",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (want != Want::Existing && !m_remote->makeFolder(m_root)) {",
+    "replace": "    if (!m_remote->makeFolder(m_root)) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "replacingNeedsAFolderThatAnswers",
+   "expect": "(cloud.folders)"
+  }
+ },
+ {
+  "name": "N9 a mark comes back beside a discarded one",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        const qsizetype changes = l.set.removeIf(gone) +",
+    "replace": "        const qsizetype changes = (l.id.isEmpty() ? l.set.removeIf(gone) : 0) +"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "takenBackBesideADiscardedOne",
+   "expect": "'!dueOn(m, day).contains(a)' returned"
+  }
+ },
+ {
+  "name": "N9 a closed lesson brings a discarded mark back",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        settleDay(lessons, at, true);\n",
+    "replace": "        settleDay(lessons, qMin(at, 0), true);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "discardingBesideAClosedLesson",
+   "expect": "(dueOn(m, u\"2026-12-22\"_s))"
+  }
+ },
+ {
+  "name": "N9 a new password joins an old folder",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "forNew ? FolderSync::Want::New : FolderSync::Want::Existing;",
+    "replace": "forNew ? FolderSync::Want::Either : FolderSync::Want::Existing;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatIsThereAgainIsAskedAbout",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N9 a password for a new folder joins one nobody could look for",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if ((replace || forNew) && r.unknown) {",
+    "replace": "        if (replace && r.unknown) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatIsThereAgainIsAskedAbout",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N10 a new folder opens one that appeared",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (existing && !broken && want == Want::New) {",
+    "replace": "    if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatAppearsWhileSettingUp",
+   "expect": "(there)"
+  }
+ },
+ {
+  "name": "N10 the key file of another device is overwritten",
+  "edits": [
+   {
+    "file": "src/app/WebDavFolder.cpp",
+    "find": "\"application/octet-stream\", -1, {}, true);",
+    "replace": "\"application/octet-stream\", -1, {}, false);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatAppearsWhileSettingUp",
+   "expect": "(there)"
+  }
+ },
+ {
+  "name": "N10 starting over opens the folder of another device",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    return unlock(password, status, Want::New);\n",
+    "replace": "    return unlock(password, status, Want::Either);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderThatAppearsWhileSettingUp",
+   "expect": "(there)"
+  }
+ },
+ {
+  "name": "N10 together sets up a folder that is gone",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "forNew ? FolderSync::Want::New : FolderSync::Want::Existing;",
+    "replace": "forNew ? FolderSync::Want::New : replace ? FolderSync::Want::Existing : FolderSync::Want::Either;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "togetherNeedsTheFolderItWasAskedAbout",
+   "expect": "'cloud.files.isEmpty() && cloud.folders.isEmpty()' returned"
+  }
+ },
+ {
+  "name": "N10 linked cards take each other's marks back",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "bool ok = storeMarks(lessonMarks(into)) && storeMarks(lessonMarks(from));",
+    "replace": "bool ok = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice",
+   "test": "linkedCardsKeepTheirMarks",
+   "expect": "(due(u\"2026-11-12\"_s))"
+  }
+ },
+ {
+  "name": "N10 moving is always refused",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "    return m_store->endBatch(ok) && ok ? target : QString();",
+    "replace": "    return m_store->endBatch(ok) && ok && target.isNull() ? target : QString();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "marksInAnyOrder",
+   "expect": "'!to.isEmpty()' returned"
+  }
+ },
+ {
+  "name": "N10 a closed lesson gets no discarded marks",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (from < 0 || to <= from)\n",
+    "replace": "    if (from < 0 || to <= from || lessons.at(to).state == 1)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "movingIntoAClosedLesson",
+   "expect": "(dueOn(m, day))"
+  }
+ },
+ {
+  "name": "N10 a closed lesson shows a mark taken back before it",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (!shown.contains(id))\n            here.taken",
+    "replace": "        if (id.isEmpty())\n            here.taken"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, day, second))"
+  }
+ },
+ {
+  "name": "N10 a closed lesson loses a mark it only followed",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (!before.contains(id))\n            here.set",
+    "replace": "        if (id.isEmpty())\n            here.set"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, later, fourth))"
+  }
+ },
+ {
+  "name": "N10 an open lesson loses its mark to one that moves",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "(!stays && l.state != 2))",
+    "replace": "(!stays && l.state == 1))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, last, fifth))"
+  }
+ },
+ {
+  "name": "N10 a waiting device is not told of the folder",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "    const bool forNew = joinMode == Merge && !m_folderExists;\n",
+    "replace": "    const bool forNew = joinMode == Merge && !m_folderExists && !m_app->awaitingSync();\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aWaitingDeviceSeesTheFolderToo",
+   "expect": "'device.sync->folderExists()' returned"
+  }
+ },
+ {
+  "name": "N10 closing turns round what counts after the day",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (l.date != here.date || l.state != 0)\n            continue;\n        const qsizetype changes",
+    "replace": "        if (!l.date.isEmpty())\n            continue;\n        const qsizetype changes"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "twoOpenLessonsOfADay",
+   "expect": "(dueOn(m, next))"
+  }
+ },
+ {
+  "name": "N10 a lost answer leaves the own key file behind",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        if (m_remote->read(path(u\"key.json\"_s)) == keyFile) {",
+    "replace": "        if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theAnswerToTheKeyFileGetsLost",
+   "expect": "'!device.sync->needsPassword()' returned"
+  }
+ },
+ {
+  "name": "N10 a folder that is gone is still the same data",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            m_folderOrigins.clear();\n            saveSettings();\n            setError(qtTrId(\"sync.replace_gone\"));",
+    "replace": "            saveSettings();\n            setError(qtTrId(\"sync.replace_gone\"));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anotherFolderIsNotTheSameData",
+   "expect": "'!device.sync->sharesData()' returned"
+  }
+ },
+ {
+  "name": "N10 other data join as if they were the same",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            r.other = origins && !anyKnown(*origins, known);",
+    "replace": "            r.other = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "sameDataThatAreNoLongerThere",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N10 the same data are asked about",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            r.other = origins && !anyKnown(*origins, known);",
+    "replace": "            r.other = origins.has_value();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "sameDataThatAreNoLongerThere",
+   "expect": "studentsIn(device.live(), u\"Woanders\"_s) == 1"
+  }
+ },
+ {
+  "name": "N10 an open page keeps the answer about the data before",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            emit folderExistsChanged();\n            checkFolder();\n        }\n    });",
+    "replace": "            checkFolder();\n        }\n    });"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedCheckKeepsTheReasonOfThePause",
+   "expect": "(asked.count())"
+  }
+ },
+ {
+  "name": "N11 a new key comes on top of old data",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (broken || entries->contains(u\"changes/\"_s) || entries->contains(u\"devices/\"_s)) {",
+    "replace": "    if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "!device.sync->needsPassword()"
+  }
+ },
+ {
+  "name": "N11 nobody is told where the old folder is",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "        if (!kept.isEmpty())\n            emit message(kept.trimmed());\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "(messages.count())"
+  }
+ },
+ {
+  "name": "N11 a folder removed later is still the same data",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            m_folderExists = false;\n            m_folderOrigins.clear();\n            emit folderExistsChanged();",
+    "replace": "            m_folderExists = false;\n            emit folderExistsChanged();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "sameDataThatAreNoLongerThere",
+   "expect": "'!device.sync->sharesData()' returned"
+  }
+ },
+ {
+  "name": "N11 a clock that is behind changes what a closed lesson shows",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "&& closed >= closedAt)",
+    "replace": "&& closed.isEmpty() && !closedAt.isEmpty() && false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closedByAClockThatIsBehind",
+   "expect": "(dueOn(m, day, here))"
+  }
+ },
+ {
+  "name": "N11 an empty key file is a wrong password for ever",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    return QJsonDocument::fromJson(file).object().isEmpty();",
+    "replace": "    return file.size() < 0;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "'!device.sync->folderExists()' returned"
+  }
+ },
+ {
+  "name": "N11 a failed setup does not say where the old folder is",
+  "edits": [
+   {
+    "file": "src/app/SyncController.cpp",
+    "find": "            emit message(kept + qtTrId(\"sync.failed\").arg(text));",
+    "replace": "            emit message(qtTrId(\"sync.failed\").arg(text));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFolderWithoutItsKeyFile",
+   "expect": "contains(u\"sync.folder_kept\"_s)"
+  }
+ },
+ {
+  "name": "N11 an answer that breaks off is an empty file",
+  "edits": [
+   {
+    "file": "src/app/WebDavFolder.cpp",
+    "find": "r.status >= 200 && r.status < 300)",
+    "replace": "r.status < 0)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anAnswerThatBreaksOffIsNoEmptyFile",
+   "expect": "(cloud.files)"
+  }
+ },
+ {
+  "name": "N11 a correction moves the lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "WHERE deleted = 0 AND kind = 0 AND entry_id = lesson_entry.id) AS closed",
+    "replace": "WHERE deleted = 0 AND entry_id = lesson_entry.id) AS closed"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closedByAClockThatIsBehind",
+   "expect": "(dueOn(m, day, here))"
+  }
+ },
+ {
+  "name": "N11 a correction changes which lesson of the day was the last",
+  "edits": [
+   {
+    "file": "src/app/DataServicePractice.cpp",
+    "find": "u\"AND kind = 0 AND entry_id = lesson_entry.id) DESC",
+    "replace": "u\"AND entry_id = lesson_entry.id) DESC"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "closedByAClockThatIsBehind",
+   "expect": "entry_id"
   }
  }
 ]

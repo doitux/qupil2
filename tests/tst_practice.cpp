@@ -1536,6 +1536,35 @@ private slots:
             QVERIFY(!v.toMap().value(u"date"_s).toString().isEmpty());
     }
 
+    void linkedCardsKeepTheirMarks()
+    {
+        // Marks of the version before are whole lists, each about its own card. Linked, the list
+        // of one card must not count as "taken back" for the tasks of the other (review round 3)
+        const QString student = addStudent(u"Ben"_s);
+        const QString monday = join(addLessonRecord(1, 0), student);
+        const QString thursday = join(addLessonRecord(1, 3), student);
+        const QString card = m_practice->ensureCard(monday);
+        const QString otherCard = m_practice->ensureCard(thursday);
+        const QString sonata = m_practice->addTask(card, student, u"Sonate"_s);
+        const QString etude = m_practice->addTask(otherCard, student, u"Etüde"_s);
+        const QString song = m_practice->addTask(otherCard, student, u"Lied"_s);
+        const auto lesson = [&](const QString &on, const QString &day, const QString &marks) {
+            return !m_store->create(u"lesson_entry"_s, { { u"card_id"_s, on }, { u"date"_s, day }, { u"state"_s, 0 }, { u"dran"_s, marks } }).isEmpty();
+        };
+        QVERIFY(lesson(card, u"2026-11-09"_s, u"[\"%1\"]"_s.arg(sonata)));
+        QVERIFY(lesson(otherCard, u"2026-11-12"_s, u"[\"%1\",\"%2\"]"_s.arg(etude, song)));
+        QVERIFY(lesson(card, u"2026-11-16"_s, QString()));
+        QVERIFY(lesson(otherCard, u"2026-11-19"_s, u"{\"taken\":[\"%1\"]}"_s.arg(song)));   // the new form
+        QVERIFY(m_practice->linkLessons(monday, thursday));
+        const auto due = [&](const QString &day) {
+            const QStringList ids = m_practice->dueTasks(card, day);
+            return QSet<QString>(ids.begin(), ids.end());
+        };
+        QCOMPARE(due(u"2026-11-09"_s), (QSet<QString> { sonata }));
+        QCOMPARE(due(u"2026-11-12"_s), (QSet<QString> { sonata, etude, song }));
+        QCOMPARE(due(u"2026-11-20"_s), (QSet<QString> { sonata, etude }));
+    }
+
     void linkedCardsWithHistoryJoinWithoutConflict()
     {
         // Linking two lessons that both have closings already: one card, both histories, no

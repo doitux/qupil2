@@ -420,7 +420,8 @@ public:
     /*!
         The lesson of a card on a day as "+ Stunde" and "Vorbereiten" see it: { entry_id, state
         (0 prepared, 1 held, 2 cancelled; -1 none yet), closed (closed for the student), due (ids
-        of tasks planned for it), note_id, plan_id }.
+        of tasks planned for it), note_id, plan_id, prepared (only prepared, not written down) }. \a entryId "new": another lesson on a day
+        whose lesson is closed (OP-59), with the marks standing then.
     */
     Q_INVOKABLE QVariantMap practiceLesson(const QString &membershipId, const QString &date,
                                            const QString &entryId = QString()) const;
@@ -440,7 +441,30 @@ public:
                                            const QString &entryId = {});
     //! "Vorbereiten": the tasks planned for the lesson on \a date and the plan linked to it
     Q_INVOKABLE bool savePracticePreparation(const QString &membershipId, const QString &date, const QStringList &due,
-                                             const QString &planId, const QString &entryId = QString());
+                                             const QString &planId, const QString &entryId = QString(),
+                                             const QVariant &loadedDue = QVariant());
+    /*!
+        The cards of what is prepared (OP-58): the plans() of the lesson, each with { tasks (the
+        chosen tasks in the shape of blocks(), with id and points: the open ones), entry (the prepared
+        lesson), next ("lesson": today or before, "Stunde daraus machen"; "postpone": the lesson
+        of that day is closed; "": only prepared) }. A preparation with chosen tasks and no text
+        is a card of its own (id empty). Without task management: plans() as they are.
+    */
+    Q_INVOKABLE QVariantList practicePreparations(const QString &membershipId) const;
+    //! Moves a preparation (its text \a planId, may be empty, and the prepared lesson of \a date
+    //! with its marks) to the next lesson; returns the new date, empty on failure
+    Q_INVOKABLE QString postponePreparation(const QString &membershipId, const QString &date, const QString &planId);
+    //! Discards a preparation: its text and the prepared lesson with the marks chosen for it
+    Q_INVOKABLE bool discardPreparation(const QString &membershipId, const QString &date, const QString &planId);
+    //! \a more below the note \a text, as a plan joins another (an empty line between blocks)
+    Q_INVOKABLE QString joinedNote(const QString &text, const QString &more) const;
+    /*!
+        "Stunde daraus machen" for a lesson that has a note (question 1 A, 22.12.2026): \a content
+        (the note with what was taken over below it) becomes the note, \a rest stays planned for
+        the next lesson. Both through the gate, both or neither.
+    */
+    Q_INVOKABLE bool planIntoNote(const QString &planId, const QString &noteId, const QString &content, const QString &rest,
+                                  const QString &loadedPlan, const QString &loadedNote, bool loadedPrivate);
     //! A correction of the newest lesson (A1): only \a additions marked as really given come in
     Q_INVOKABLE QString correctPracticeLesson(const QString &studentId, const QString &membershipId,
                                               const QStringList &additions);
@@ -507,6 +531,18 @@ private:
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first
     QString lessonOfDay(const QString &card, const QString &date) const;
+    //! That day's lesson when it is only prepared (not written down, not closed), else empty
+    QString preparedLesson(const QString &card, const QString &date) const;
+    static bool onlyPrepared(const QVariantMap &entry);
+    //! \a planId is a plan of \a student (or empty)
+    bool planOf(const QString &planId, const QString &student) const;
+    //! The lesson of \a date has begun (without a fixed time: the day is over)
+    bool lessonBegun(const QString &membershipId, const QString &date) const;
+    //! "heute, 14:00" or the date with the lesson's time
+    QString lessonWhen(const QString &membershipId, const QString &date) const;
+    //! The marks of a window without tasks deleted meanwhile; \a ok false with one of another card
+    QStringList dueOf(const QStringList &due, const QString &card, const QString &student, const QSet<QString> &ours,
+                      bool *ok) const;
     //! \a entryId is a lesson (not cancelled) of \a card on \a date
     bool isLessonOf(const QString &entryId, const QString &card, const QString &date) const;
     //! The student no longer has the lesson on \a date (end_date: the first day without)

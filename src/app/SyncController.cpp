@@ -31,6 +31,7 @@ using Qupil::inWorkerForData;
 #include "Database.h"
 #include "FolderSync.h"
 #include "Store.h"
+#include "TakeOver.h"
 #include "WebDavFolder.h"
 
 using namespace Qt::StringLiterals;
@@ -104,6 +105,12 @@ SyncController::SyncController(AppController *app, QObject *parent)
             return;   // a backup put into the sample data: the real data is the same
         if (!m_replacingData && connected() && !m_key.isEmpty())
             forgetKey(qtTrId("sync.paused_after_replace"));
+        // Whether the folder shares the data is another question for other data (OP-65)
+        // – also on a page that is open, when the folder cannot be asked just now
+        if (!m_replacingData && connected()) {
+            emit folderExistsChanged();
+            checkFolder();
+        }
     });
     connect(app, &AppController::busyChanged, this, [this] {
         if (!m_app->busy() && m_syncAgain) {
@@ -211,6 +218,13 @@ void SyncController::setBusy(bool busy)
         return;
     m_busy = busy;
     emit busyChanged();
+    if (!busy && m_checkAgain) {
+        m_checkAgain = false;
+        QTimer::singleShot(0, this, [this] {
+            if (m_key.isEmpty())
+                checkFolder();
+        });
+    }
 }
 
 void SyncController::setError(const QString &error)
@@ -327,7 +341,6 @@ void SyncController::cancelLogin()
 // The WebDAV path uses the user id, which can differ from the login name (e.g. e-mail login)
 void SyncController::fetchUserId(const QString &loginName, const QString &appPassword, const QUrl &server)
 {
-    m_app->cancelReplace();   // another account: a replace still loading must not swap
     QUrl url = server;
     url.setPath(url.path() + u"/ocs/v1.php/cloud/user"_s);
     url.setQuery(u"format=json"_s);
@@ -336,8 +349,13 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
     request.setRawHeader("OCS-APIRequest", "true");
     request.setTransferTimeout(30000);
     QNetworkReply *reply = m_network.get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, loginName, appPassword, server] {
+    const quint64 account = m_accountGeneration;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, loginName, appPassword, server, account] {
         reply->deleteLater();
+        if (account != m_accountGeneration)
+            return;   // disconnected or reset meanwhile: a late answer brings no account back
+        ++m_accountGeneration;
+        m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);   // another account: a replace still loading must not swap
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QString id = o.value(u"ocs"_s).toObject().value(u"data"_s).toObject().value(u"id"_s).toString();
         m_server = server;
@@ -345,15 +363,19 @@ void SyncController::fetchUserId(const QString &loginName, const QString &appPas
         m_userId = id.isEmpty() ? loginName : id;
         m_appPassword = appPassword;
         m_key.clear();
+        m_folderExists = false;    // of the account before; checkFolder() looks
+        m_folderOrigins.clear();
         saveSettings();
         emit accountChanged();
+        emit folderExistsChanged();
         checkFolder();
     });
 }
 
 void SyncController::disconnectNextcloud()
 {
-    m_app->cancelReplace();   // a replace still loading must not swap any more
+    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);   // a replace still loading must not swap any more
+    ++m_accountGeneration;
     cancelLogin();
     Qupil::Crypto::wipe(m_key);
     m_appPassword.clear();
@@ -389,7 +411,8 @@ void SyncController::removeDevice(const QString &id)
 //! Qupil on this device is reset: no account, no server, the device name of a new install
 void SyncController::resetAll()
 {
-    m_app->cancelReplace();
+    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);
+    ++m_accountGeneration;
     cancelLogin();
     m_soon.stop();
     m_pollEndpoint.clear();
@@ -421,16 +444,24 @@ void SyncController::resetAll()
 
 bool SyncController::sharesData() const
 {
-    const QStringList known = m_app->syncHistory();
-    return std::any_of(m_folderOrigins.cbegin(), m_folderOrigins.cend(),
-                       [&known](const QString &origin) { return known.contains(origin); });
+    return anyKnown(m_folderOrigins, m_app->syncHistory());
+}
+
+bool SyncController::anyKnown(const QStringList &origins, const QStringList &known)
+{
+    return std::any_of(origins.cbegin(), origins.cend(), [&known](const QString &origin) { return known.contains(origin); });
 }
 
 void SyncController::checkFolder()
 {
     if (!connected() || m_app->testMode())
         return;
+    if (m_busy) {
+        m_checkAgain = true;   // not beside a setup or a sync: its end would end their "busy"
+        return;
+    }
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
+    const quint64 generation = m_accountGeneration;
     struct Result { std::optional<bool> exists; QStringList origins; QString error; int http = 0; };
     m_checking = true;
     setBusy(true);
@@ -448,21 +479,30 @@ void SyncController::checkFolder()
         r.error = sync.error();
         r.http = folder.lastStatus();
         return r;
-    }, [this](const Result &r) {
+    }, [this, generation](const Result &r) {
         m_checking = false;
         setBusy(false);
+        if (generation != m_accountGeneration)
+            return;   // about the account before
         if (!r.exists) {
-            setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
+            // Never over a reason that stands there (the sync pauses because of other data)
+            if (r.http == 401 || m_error.isEmpty())
+                setError(r.http == 401 ? qtTrId("sync.error.access_denied") : r.error);
             return;
         }
         m_folderExists = *r.exists;
         m_folderOrigins = r.origins;
         saveSettings();
         emit folderExistsChanged();
-    }, stop);
+    }, [this, stop] {
+        stop();
+        if (m_key.isEmpty())
+            checkFolder();   // for the data open now (not in the test mode)
+    });
     if (!started) {
         stop();
-        setError(qtTrId("work.no_thread"));
+        if (m_error.isEmpty())
+            setError(qtTrId("work.no_thread"));
     }
 }
 
@@ -471,34 +511,110 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
     if (!connected() || password.isEmpty() || m_busy || m_app->testMode())
         return;
     const Account account { m_server, m_loginName, m_userId, m_appPassword };
-    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool existed = false; int http = 0; FolderSync::Loaded loaded; };
+    struct Result { QByteArray key; FolderSync::Status status = FolderSync::Status::Failed; QString error; bool unknown = false; bool other = false; QStringList origins; QString keptAs; int http = 0; FolderSync::Loaded loaded; };
     // Replacing by the folder's (review round 15): first the whole folder is loaded into a new
     // database, then – only when that is complete – it takes the place of the data. Not when
     // the data are already waiting for the folder's (nothing of this device to keep)
     const bool replace = joinMode == ReplaceLocal && !m_app->awaitingSync();
+    // A password for a new folder: the page asked nothing about the data, there was none. One that
+    // is there after all (renamed back, set up by another device) is not joined unasked
+    const bool forNew = joinMode == Merge && !m_folderExists;
+    // The same data as here: the page asked nothing about them. Looked at again before joining,
+    // another device may have started over meanwhile
+    const bool unasked = joinMode == Merge && m_folderExists && sharesData();
+    const QStringList known = m_app->syncHistory();
+    const FolderSync::Want want = forNew ? FolderSync::Want::New : FolderSync::Want::Existing;
     const QString loadedPath = QFileInfo(m_app->databasePath()).dir().filePath(u"work/from-folder.db"_s);
     const QString deviceName = m_deviceName;
     const QString appVersion = m_app->versionText();
-    const AppController::ReplaceTicket ticket = m_app->beginReplace();
+    m_app->cancelReplace(AppController::ReplaceBy::Wifi);   // the newer decision about the data counts
+    const AppController::ReplaceTicket ticket = m_app->beginReplace(AppController::ReplaceBy::Nextcloud);
+    const quint64 generation = m_accountGeneration;
     setBusy(true);
     setError(QString());
+    if (replace)
+        emit message(qtTrId("sync.replace_loading"));   // open windows close with the swap (OP-75)
     // Held until it is done (review round 14): unlocking may create the folder, starting over
     // replaces it on the server – dropping the answer after a switch would leave the server
     // changed and the next default ("replace by the folder's") could empty this device's data.
     // So no switch of the data while it runs; it replaces them itself (replaceWithLoadedFromHeldWork)
-    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, loadedPath, deviceName, appVersion] {
+    const bool started = inWorker<Result>(m_app, this, [account, password, joinMode, replace, forNew, want, unasked, known, loadedPath, deviceName, appVersion] {
         WebDavFolder folder(account.server, account.loginName, account.userId, account.password);
         FolderSync sync(nullptr, &folder);
         Result r;
-        r.existed = sync.isSetUp().value_or(false);
-        r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status);
+        const std::optional<bool> setUp = sync.isSetUp();
+        r.unknown = !setUp;
+        if ((replace || forNew) && r.unknown) {
+            // Not known whether there is a folder: "replace" must not become "merge" (OP-72), nor
+            // a new folder joining an old one
+            r.error = sync.error();
+            r.http = folder.lastStatus();
+            return r;
+        }
+        // What the page asked about, and nothing else, also when the folder comes or goes this
+        // moment (review rounds 2 and 3)
+        r.key = joinMode == StartOver ? sync.startOver(password, &r.status) : sync.unlock(password, &r.status, want);
         r.error = sync.error();
         r.http = folder.lastStatus();
-        if (!r.key.isEmpty() && replace && r.existed)
+        r.keptAs = sync.keptAs();
+        if (!r.key.isEmpty() && unasked) {
+            const std::optional<QStringList> origins = sync.origins();
+            r.origins = origins.value_or(QStringList());
+            r.other = origins && !anyKnown(*origins, known);
+            if (!origins || r.other) {   // not known: not joined either
+                Qupil::Crypto::wipe(r.key);
+                r.key.clear();
+                r.error = sync.error();
+                r.http = folder.lastStatus();
+            }
+        }
+        if (!r.key.isEmpty() && replace)
             r.loaded = FolderSync::loadInto(loadedPath, &folder, r.key, deviceName, appVersion);
         return r;
-    }, [this, replace, loadedPath, ticket](const Result &r) {
+    }, [this, replace, loadedPath, ticket, generation](const Result &r) {
         setBusy(false);
+        if (generation != m_accountGeneration) {
+            // Disconnected meanwhile: nothing was joined, the question stays, no key is kept
+            Qupil::TakeOver::removeDatabaseFiles(loadedPath);
+            return;
+        }
+        // The technical reason beside the plain one, for a question to the administrator
+        const auto unreadable = [](const QString &reason) {
+            return reason.isEmpty() ? QString() : u" ("_s + reason + u')';
+        };
+        if (replace && r.unknown && r.http != 401) {
+            setError(qtTrId("sync.replace_unreadable") + unreadable(r.error));
+            emit message(qtTrId("sync.replace_unreadable"));
+            return;
+        }
+        // Said together with what came of it: the screen shows one message at a time
+        const QString kept = r.keptAs.isEmpty() ? QString() : qtTrId("sync.folder_kept").arg(r.keptAs) + u' ';
+        if (r.other) {
+            m_folderOrigins = r.origins;
+            emit folderExistsChanged();   // the page asks now
+            emit message(qtTrId("sync.folder_other"));
+            return;
+        }
+        if (r.status == FolderSync::Status::AlreadyThere) {
+            m_folderExists = true;
+            m_folderOrigins.clear();   // what was known is about another folder
+            saveSettings();
+            emit folderExistsChanged();
+            emit message(kept + qtTrId("sync.folder_there"));
+            checkFolder();   // whether it is the same data; else the page asks
+            return;
+        }
+        if (r.status == FolderSync::Status::NoPassword) {
+            // Removed or renamed since it was seen: nothing replaced, joined or uploaded. The page
+            // now offers to set one up, which is a decision of its own
+            m_folderExists = false;
+            m_folderOrigins.clear();
+            saveSettings();
+            setError(qtTrId("sync.replace_gone"));
+            emit folderExistsChanged();
+            emit message(qtTrId("sync.replace_gone"));
+            return;
+        }
         if (r.status == FolderSync::Status::WrongPassword) {
             emit message(qtTrId("sync.wrong_password"));
             return;
@@ -506,29 +622,33 @@ void SyncController::setPassword(const QString &password, JoinMode joinMode)
         if (r.key.isEmpty()) {
             const QString text = r.http == 401 ? qtTrId("sync.error.access_denied") : r.error;
             setError(text);
-            emit message(qtTrId("sync.failed").arg(text));
+            emit message(kept + qtTrId("sync.failed").arg(text));
             return;
         }
-        if (replace && r.existed && !r.loaded.complete()) {
+        if (!kept.isEmpty())
+            emit message(kept.trimmed());
+        if (replace && !r.loaded.complete()) {
             // The folder could not be loaded completely, or holds no data: nothing is replaced,
             // nothing joined, the question stays (loadInto removed what it had loaded)
             const QString text = r.loaded.status == FolderSync::Status::Ok ? qtTrId("sync.replace_empty")
                 : r.loaded.status == FolderSync::Status::Outdated ? qtTrId("sync.error.newer_version")
                 : qtTrId("sync.replace_unreadable");
-            setError(text);
+            setError(r.loaded.status == FolderSync::Status::Failed ? text + unreadable(r.loaded.error) : text);
             emit message(text);
             return;
         }
         m_key = r.key;
         m_folderExists = true;
         saveSettings();
-        if (replace && r.existed) {
+        if (replace) {
             m_replacingData = true;
-            const bool replaced = m_app->replaceWithLoadedFromHeldWork(loadedPath, ticket);
+            const AppController::Replaced replaced = m_app->replaceWithLoaded(loadedPath, ticket);
             m_replacingData = false;
-            if (!replaced) {
+            if (replaced != AppController::Replaced::Yes) {
                 forgetKey(QString());
-                emit message(qtTrId("sync.replace_changed"));   // changed meanwhile, or failed
+                // Failed: the reason is on the screen already (takeOverFailed)
+                if (replaced == AppController::Replaced::Changed)
+                    emit message(qtTrId("sync.replace_changed"));
                 return;   // still asked before joining next time (the decision did not happen)
             }
         }
@@ -583,9 +703,13 @@ void SyncController::syncNow()
         db.close();
         return r;
     };
-    const auto done = [this](const Result &r) {
+    const quint64 generation = m_accountGeneration;
+    const auto done = [this, generation](const Result &r) {
         setBusy(false);
-        if (r.status == FolderSync::Status::Ok) {
+        const bool sameAccount = generation == m_accountGeneration;
+        if (!sameAccount && r.status != FolderSync::Status::Ok) {
+            // Disconnected meanwhile: an error of the account before is no news any more
+        } else if (r.status == FolderSync::Status::Ok) {
             m_lastSync = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
             if (!r.stats.removedDevices.isEmpty()) {
                 QSettings s;
@@ -598,6 +722,10 @@ void SyncController::syncNow()
             for (const FolderSync::Device &d : r.stats.devices) {
                 m_devices << QVariantMap { { u"id"_s, d.id }, { u"name"_s, d.name }, { u"platform"_s, d.platform },
                                            { u"app"_s, d.app }, { u"lastSync"_s, d.lastSync }, { u"schema"_s, d.schema } };
+            }
+            if (!sameAccount) {   // what arrived is in the data and shown, the account is gone
+                m_lastSync.clear();
+                m_devices.clear();
             }
             m_error.clear();
             saveSettings();
@@ -623,6 +751,7 @@ void SyncController::syncNow()
         } else if (r.status == FolderSync::Status::NoPassword) {
             // The folder was removed on the server
             m_folderExists = false;
+            m_folderOrigins.clear();
             emit folderExistsChanged();
             forgetKey(qtTrId("sync.folder_missing"));
         } else if (r.status == FolderSync::Status::Outdated) {

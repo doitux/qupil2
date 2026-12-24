@@ -51,6 +51,11 @@ Item {
     readonly property var togetherSwitch: student.togetherSwitch || null
     readonly property var notes: { if (Data.revision < 0) return undefined; return currentMembership ? Data.notes(currentMembership) : [] }
     readonly property var plans: { if (Data.revision < 0) return undefined; return currentMembership ? Data.plans(currentMembership) : [] }
+    //! What is prepared: the plans, with task management each with its chosen tasks (OP-58)
+    readonly property var preparations: {
+        if (Data.revision < 0 || clockTurns < 0) return undefined
+        return lessonWithTasks ? Data.practicePreparations(currentMembership) : plans
+    }
     //! Coupled with the practice book app: tasks instead of notes (a card per lesson, the
     //! note of that day as its private line)
     readonly property bool coupled: { if (Data.revision < 0) return undefined; return studentId ? Data.isCoupled(studentId) : false }
@@ -86,10 +91,27 @@ Item {
             return []
         return Data.practiceTasks(currentMembership)
     }
+    //! What only the clock changes while the page stays open: the lesson begins (its hint comes,
+    //! OP-61) or a new day does (the preparation can become the lesson)
+    property int clockTurns: 0
+    property string clockSaw: ""
+    Timer {
+        objectName: "lessonClock"
+        interval: 20000
+        running: detail.practiceOn && detail.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            const sees = Data.today() + " " + (Data.practiceCardInfo(detail.currentMembership).unclosedId || "")
+            if (detail.clockSaw !== "" && detail.clockSaw !== sees)
+                ++detail.clockTurns
+            detail.clockSaw = sees
+        }
+    }
     //! The lesson card's history and what the task card needs (test mode only, schema 9)
     readonly property bool practiceOn: App.testMode && currentMembership !== "" && Data.practiceTasksAvailable()
     readonly property var practiceInfo: {
-        if (Data.revision < 0) return undefined
+        if (Data.revision < 0 || clockTurns < 0) return undefined
         return practiceOn ? Data.practiceCardInfo(currentMembership) : ({})
     }
     readonly property var practiceHistory: {
@@ -1000,7 +1022,7 @@ Item {
         property var plan: ({})
         function ask(p) {
             plan = p
-            text = qsTrId("plan.discard.confirm").arg((p.when || ""))
+            text = qsTrId((p.tasks || []).length > 0 ? "practice.prepare.discard.confirm" : "plan.discard.confirm").arg((p.when || ""))
             open()
         }
         iconName: "trash"
@@ -1008,7 +1030,12 @@ Item {
         title: qsTrId("plan.discard")
         rejectText: qsTrId("common.cancel")
         acceptText: qsTrId("plan.discard")
-        onAccepted: Data.deletePlan(plan.id, (plan.shared || 1) > 1)
+        onAccepted: {
+            if (!detail.lessonWithTasks)
+                Data.deletePlan(plan.id, (plan.shared || 1) > 1)
+            else if (!Data.discardPreparation(detail.currentMembership, plan.date, plan.id || ""))
+                Nav.toast(qsTrId("practice.prepare.failed"))
+        }
     }
 
     AppDialog {
@@ -1329,6 +1356,17 @@ Item {
                         Nav.editLessonOn(detail.currentMembership, day, "")
                 }
             }
+            // What is planned for the next lessons (not notes yet), right below the tasks and above
+            // everything that has been (user's decision 22.12.2026: tasks, plan, history, notes)
+            Repeater {
+                model: detail.preparations
+                delegate: PlanCard {
+                    objectName: "planCard"
+                    required property var modelData
+                    Layout.fillWidth: true
+                    plan: modelData
+                }
+            }
             // The history of the card (test mode only, phase 3)
             PracticeHistoryCard {
                 visible: detail.practiceOn && !!(detail.practiceInfo || {}).managed
@@ -1337,15 +1375,6 @@ Item {
                 coupled: !!(detail.practiceInfo || {}).coupled
                 firstName: detail.student.forename || ""
                 onCorrectRequested: practiceCorrectionSheet.start()
-            }
-            // Plans first: what is planned for the next lessons (not notes yet)
-            Repeater {
-                model: detail.plans
-                delegate: PlanCard {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    plan: modelData
-                }
             }
             // Practice book: one card per lesson with its tasks
             Repeater {
@@ -1368,7 +1397,7 @@ Item {
             EmptyHint {
                 // What is shown counts: tasks and history are hidden when "Aufgaben verwenden" is off (review round 9)
                 readonly property bool practiceShown: detail.practiceOn && !!(detail.practiceInfo || {}).managed
-                visible: detail.notes.length === 0 && detail.plans.length === 0 && detail.taskLessons.length === 0
+                visible: detail.notes.length === 0 && (detail.preparations || []).length === 0 && detail.taskLessons.length === 0
                          && (!practiceShown || ((detail.practiceTasks || []).length === 0 && (detail.practiceHistory || []).length === 0))
                 text: detail.memberships.length === 0 ? qsTrId("student.no_lesson") : qsTrId("notes.empty")
             }
@@ -1877,6 +1906,24 @@ Item {
         id: card
         property var plan: ({})
         readonly property bool shared: (plan.shared || 1) > 1
+        //! With task management (OP-58): the chosen tasks, and what becomes of the preparation
+        readonly property bool practice: plan.next !== undefined
+        readonly property var tasks: plan.tasks || []
+        readonly property string foldKey: plan.id || plan.entry || ""
+        function edit() {
+            if (practice)
+                Nav.editPreparation(detail.currentMembership, plan.id || "", plan.date)
+            else
+                Nav.editPlan(detail.currentMembership, plan.id)
+        }
+        function postpone() {
+            const date = practice ? Data.postponePreparation(detail.currentMembership, plan.date, plan.id || "")
+                                  : Data.postponePlan(plan.id, shared)
+            if (date)
+                Nav.toast(qsTrId("plan.postponed").arg(Data.formatDate(date, true)))
+            else if (practice)
+                Nav.toast(qsTrId("practice.prepare.failed"))
+        }
         implicitHeight: planColumn.implicitHeight + topPadding + bottomPadding
         topPadding: 10
         bottomPadding: 16
@@ -1885,14 +1932,14 @@ Item {
         focusPolicy: Qt.StrongFocus
         hoverEnabled: true
         Accessible.role: Accessible.Button
-        Accessible.name: qsTrId("plan.title_for").arg((plan.when || "")) + ": " + (plan.points || []).join(", ")
-        Accessible.onPressAction: Nav.editPlan(detail.currentMembership, plan.id)
-        Keys.onReturnPressed: Nav.editPlan(detail.currentMembership, plan.id)
-        Keys.onSpacePressed: Nav.editPlan(detail.currentMembership, plan.id)
+        Accessible.name: qsTrId("plan.title_for").arg((plan.when || "")) + ": " + tasks.map(t => t.heading).concat(plan.points || []).join(", ")
+        Accessible.onPressAction: edit()
+        Keys.onReturnPressed: edit()
+        Keys.onSpacePressed: edit()
 
         TapHandler {
             id: cardTap
-            onTapped: Nav.editPlan(detail.currentMembership, card.plan.id)
+            onTapped: card.edit()
         }
 
         // Dashed frame: one rounded rectangle on a canvas, painted again when the card
@@ -1959,6 +2006,7 @@ Item {
                 }
                 IconButton {
                     id: planMore
+                    Accessible.name: qsTrId("common.more_actions") + ": " + qsTrId("plan.title_for").arg(card.plan.when || "")
                     size: 36
                     iconName: "more"
                     text: qsTrId("common.more_actions")
@@ -1967,24 +2015,39 @@ Item {
                     onClicked: planMenu.popup(planMore, planMore.width - planMenu.width, planMore.height)
                 }
             }
+            // The tasks chosen for the lesson ("dran"), each with its open points to unfold
+            BlockList {
+                objectName: "preparationTasks"
+                visible: card.tasks.length > 0
+                Layout.fillWidth: true
+                blocks: card.tasks
+                keyPrefix: card.foldKey + "/tasks"
+            }
+            SectionLabel {
+                visible: card.tasks.length > 0 && (card.plan.blocks || []).length > 0
+                text: qsTrId("common.note")
+            }
             // A long plan shows its first points and "Show more", like a long note
             Foldable {
+                visible: (card.plan.blocks || []).length > 0
                 Layout.fillWidth: true
                 lineHeight: detail.noteLine + 4
                 fadeColor: cardTap.pressed ? Theme.surfaceAlt : Theme.surface
-                expanded: detail.unfolded[card.plan.id] === true
+                expanded: detail.unfolded[card.foldKey] === true
                 // Blocks are short already (one line each)
                 foldedLines: (card.plan.blocks || []).some(b => b.more > 0) ? 1000 : 7
-                onToggled: detail.toggleFold(card.plan.id, card)
+                onToggled: detail.toggleFold(card.foldKey, card)
                 BlockList {
                     width: parent.width
                     blocks: card.plan.blocks || []
-                    keyPrefix: card.plan.id
+                    keyPrefix: card.foldKey
                 }
             }
-            // Once the lesson has begun: what becomes of it
+            // What becomes of it: with tasks the lesson window (from the lesson's day on), or the
+            // next lesson when this one is closed; else, once the lesson has begun, the note
+            readonly property bool offers: card.practice ? card.plan.next !== "" : card.plan.due === true
             Rectangle {
-                visible: card.plan.due === true
+                visible: planColumn.offers
                 Layout.fillWidth: true
                 Layout.rightMargin: 8
                 Layout.topMargin: 4
@@ -1992,20 +2055,31 @@ Item {
                 color: Theme.divider
             }
             Text {
-                visible: card.plan.due === true
+                visible: planColumn.offers && text !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: detail.coupled ? qsTrId("plan.lesson_over_tasks") : qsTrId("plan.lesson_over")
+                text: card.practice ? (card.plan.next === "postpone" ? qsTrId("practice.prepare.closed") : "")
+                                    : detail.coupled ? qsTrId("plan.lesson_over_tasks") : qsTrId("plan.lesson_over")
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 color: Theme.textMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
             }
             ActionButton {
-                visible: card.plan.due === true
+                visible: planColumn.offers
                 kind: "primary"
-                iconName: "file"
-                text: detail.coupled ? qsTrId("plan.make_tasks") : qsTrId("plan.make_note")
-                onClicked: Nav.finishPlan(detail.currentMembership, card.plan.id)
+                iconName: card.practice ? (card.plan.next === "postpone" ? "calendar" : "book") : "file"
+                text: card.practice ? (card.plan.next === "postpone" ? qsTrId("plan.postpone") : qsTrId("practice.prepare.make_lesson"))
+                                    : detail.coupled ? qsTrId("plan.make_tasks") : qsTrId("plan.make_note")
+                onClicked: {
+                    if (!card.practice)
+                        Nav.finishPlan(detail.currentMembership, card.plan.id)
+                    else if (card.plan.next === "postpone")
+                        card.postpone()
+                    else
+                        Nav.lessonFromPreparation(detail.currentMembership, card.plan.id || "", card.plan.date)
+                }
             }
         }
 
@@ -2014,16 +2088,12 @@ Item {
             AppMenuItem {
                 iconName: "edit"
                 text: qsTrId("plan.edit")
-                onTriggered: Nav.editPlan(detail.currentMembership, card.plan.id)
+                onTriggered: card.edit()
             }
             AppMenuItem {
                 iconName: "calendar"
                 text: qsTrId("plan.postpone")
-                onTriggered: {
-                    const date = Data.postponePlan(card.plan.id, card.shared)
-                    if (date)
-                        Nav.toast(qsTrId("plan.postponed").arg(Data.formatDate(date, true)))
-                }
+                onTriggered: card.postpone()
             }
             AppMenuSeparator {}
             AppMenuItem {
@@ -2143,6 +2213,9 @@ Item {
                     wrapMode: Text.Wrap
                     textFormat: Text.RichText
                     text: block.open ? Data.noteHtml(block.modelData.body, Theme.noteMark) : ""
+                    // Read out as well (without the marks of the compact format)
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: block.open ? block.modelData.body.replace(/\*\*|\+\+|==|%%|\\(?=.)/g, "") : ""
                     color: Theme.text
                     font.family: Theme.fontFamily
                     font.pixelSize: 14

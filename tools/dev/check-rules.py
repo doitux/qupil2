@@ -112,6 +112,8 @@ def class_of(path):
     for name in list(counts):
         if re.fullmatch(r"Q[A-Z]\w*|Qt|std", name):
             del counts[name]   # Qt's classes, not the file's own
+        elif re.search(rf"^[ \t]+(?:struct|class|enum class) {name}\b", text, re.M):
+            del counts[name]   # declared inside the file's class (23.12.2026)
     return max(counts, key=counts.get) if counts else path.stem
 
 
@@ -518,9 +520,9 @@ GATE_NOT_NEEDED = {
 }
 # QML calls of gated functions with the number of arguments they need (the last is the loaded
 # text): a call without it would fail only at run time, silently
-# index of the loaded text in each of them
-GATED_LOADED = {"updateNote": 4, "savePlan": 5, "finishPlan": 3, "planToNote": 4, "planToTasks": 5}
-GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6}
+# index of the loaded text (or texts) in each of them
+GATED_LOADED = {"updateNote": 4, "savePlan": 5, "finishPlan": 3, "planToNote": 4, "planToTasks": 5, "planIntoNote": (4, 5)}
+GATED_CALLS = {"updateNote": 6, "savePlan": 6, "finishPlan": 4, "planToNote": 5, "planToTasks": 6, "planIntoNote": 7}
 NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s')
 
 
@@ -657,7 +659,8 @@ def check_gate():
                      f"Data.{m.group(1)} gets the text read now (Data.get) instead of the one the window loaded")
         for m in re.finditer(r"\bData\.(" + "|".join(GATED_CALLS) + r")\s*\(", text):
             args = call_args(text, m.end() - 1)
-            loaded = args[GATED_LOADED[m.group(1)]] if len(args) > GATED_LOADED[m.group(1)] else ""
+            where = GATED_LOADED[m.group(1)]   # planIntoNote: the plan's and the note's loaded text
+            loaded = " ".join(args[i] for i in (where if isinstance(where, tuple) else (where,)) if i < len(args))
             if "Data.get(" in loaded:
                 line = text.count("\n", 0, m.start()) + 1
                 fail("Türsteher", f"{path.relative_to(ROOT).as_posix()}:{line}",
@@ -672,6 +675,18 @@ def check_gate():
 def check_file_dialogs():
     """Every file or folder dialog is an AppFileDialog / AppFolderDialog, opened with pick() (it
     notes which data the file is for; review round 12)."""
+    # The two dialogs themselves: no test can open the system's dialog twice, so the rule reads
+    # that pick() notes the data before it opens, and that a file is only used for those (OP-66)
+    for name, selected in (("AppFileDialog", "selectedFile"), ("AppFolderDialog", "selectedFolder")):
+        for path in sorted((ROOT / "qml").glob(f"**/{name}.qml")):
+            rel = path.relative_to(ROOT).as_posix()
+            text = re.sub(r"\s+", " ", without_comments(path.read_text(encoding="utf-8"), strings=True))
+            if "function pick() { noteAsked() open() }" not in text:
+                fail("Dateiauswahl", rel, f"{name}.pick() must note the data first, then open: noteAsked(), open()")
+            if "function noteAsked() { askedFor = App.dataGeneration }" not in text:
+                fail("Dateiauswahl", rel, f"{name}.noteAsked() must keep App.dataGeneration")
+            if f"onAccepted: askedFor === App.dataGeneration ? chosen({selected}) : dropped()" not in text:
+                fail("Dateiauswahl", rel, f"{name} must hand on a file only for the data it was asked for")
     for path in sorted((ROOT / "qml").glob("**/*.qml")):
         if path.name in ("AppFileDialog.qml", "AppFolderDialog.qml"):
             continue
@@ -725,7 +740,25 @@ def check_worker_threads():
 #: still loading (review round 16): file -> (class, functions)
 REPLACE_DECISIONS = {
     "src/app/SyncController.cpp": ("SyncController", ["disconnectNextcloud", "fetchUserId", "resetAll"]),
-    "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll"]),
+    "src/app/WifiController.cpp": ("WifiController", ["resolveJoin", "forget", "resetAll", "setEnabled", "addPeer"]),
+}
+REPLACE_BY = {"SyncController": "Nextcloud", "WifiController": "Wifi"}
+# Returns that may stand before it: nothing changed yet
+REPLACE_RETURNS = {
+    "setEnabled": ["if (on == m_enabled) return;"],
+    "fetchUserId": ["if (account != m_accountGeneration) return;"],
+}
+REPLACE_JOINS = {
+    "src/app/SyncController.cpp": ("SyncController", "setPassword"),
+    "src/app/WifiController.cpp": ("WifiController", "resolveJoin"),
+}
+REPLACE_GUARDS = {
+    "setPassword": "if (!connected() || password.isEmpty() || m_busy || m_app->testMode()) return;",
+}
+# The functions that load the data to replace with
+REPLACE_STARTS = {
+    "src/app/SyncController.cpp": ("SyncController", "setPassword"),
+    "src/app/WifiController.cpp": ("WifiController", "replaceByPeer"),
 }
 
 
@@ -736,13 +769,62 @@ def check_replace_decisions():
         path = ROOT / rel
         if not path.is_file():
             continue
-        bodies = dict(function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace")), cls))
+        # Without strings: a call named in a message is no call
+        found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
         for name in names:
-            body = bodies.get(name)
-            if body is None:
+            matching = [b for n, b in found if n == name]
+            body = matching[0] if matching else None
+            if len(matching) > 1:
+                fail("Ersetzen", rel, f"{cls}::{name} is defined more than once: the rule cannot tell which one decides")
+            elif body is None:
                 fail("Ersetzen", rel, f"{cls}::{name} not found (it decides about replacing)")
-            elif not re.search(r"\bcancelReplace\s*\(\s*\)", body):
-                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace()")
+                continue
+            # With its own way of syncing: the other one's replace goes on (OP-80)
+            call = re.search(r"\bcancelReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % REPLACE_BY[cls], body)
+            if not call:
+                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace({REPLACE_BY[cls]})")
+                continue
+            # Under a condition it is taken back only sometimes; the listed ones have their block
+            ahead = body[:call.start()].rstrip()
+            ahead = re.sub(r"m_app\s*->$", "", ahead).rstrip()
+            depth = ahead.lstrip().removeprefix("{").count("{") - ahead.count("}")
+            if (ahead and ahead[-1] not in "{};") or depth > (1 if name in REPLACE_RETURNS else 0):
+                fail("Ersetzen", rel, f"{cls}::{name} changes the decision without cancelReplace({REPLACE_BY[cls]}) in every case")
+                continue
+            # A return before it would pass it over; only the listed ones, where nothing is decided
+            before = " ".join(body[:call.start()].split())
+            for known in REPLACE_RETURNS.get(name, []):
+                before = before.replace(known, "")
+            if re.search(r"\breturn\b", before):
+                fail("Ersetzen", rel, f"{cls}::{name} can return before cancelReplace()")
+    # How the data go together is one question, whichever way they come: the newest answer counts
+    for rel, (cls, name) in REPLACE_JOINS.items():
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        other = "Wifi" if REPLACE_BY[cls] == "Nextcloud" else "Nextcloud"
+        found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
+        for body in [b for n, b in found if n == name] or [""]:
+            # Before the loading begins, not under a condition, no return before it but the guard
+            # at the top (nothing is decided there)
+            call = re.search(r"([{};])\s*m_app\s*->\s*cancelReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % other, body)
+            before = body[:call.start(1)] if call else ""
+            guard = REPLACE_GUARDS.get(name, "")
+            if (not call or re.search(r"\breturn\b|\binWorker\s*<", " ".join((before + ";").split()).replace(guard, ""))
+                    or before.lstrip().removeprefix("{").count("{") > before.count("}")):
+                fail("Ersetzen", rel, f"{cls}::{name} leaves the other way's replace running")
+    # The ticket is taken in the GUI thread before the loading starts, and the loading holds the
+    # data (inWorker, not inWorkerForData): else a change in between would be swapped away (OP-70, 79)
+    for rel, (cls, name) in REPLACE_STARTS.items():
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        found = function_bodies(without_comments(path.read_text(encoding="utf-8", errors="replace"), strings=True), cls)
+        for body in [b for n, b in found if n == name] or [""]:
+            ticket = re.search(r"\bbeginReplace\s*\(\s*AppController::ReplaceBy::%s\s*\)" % REPLACE_BY[cls], body)
+            work = re.search(r"\binWorker\s*<", body)
+            if not ticket or not work or work.start() < ticket.start():
+                fail("Ersetzen", rel, f"{cls}::{name} takes no ticket (beginReplace) before it loads in inWorker")
 
 
 def main():

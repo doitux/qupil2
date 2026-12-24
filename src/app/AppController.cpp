@@ -33,6 +33,7 @@
 #include <memory>
 #include <tuple>
 
+#include "Clock.h"
 #include "Database.h"
 #include "DemoData.h"
 #include "SystemBars.h"
@@ -102,6 +103,7 @@ AppController::AppController(const QString &dataDir, QObject *parent)
         QString error;
         if (openDatabase(&error)) {
             m_phase = Ready;
+            noteDeviceId();   // known from the start: replaced later, the old one leaves the folder's list
             QTimer::singleShot(5000, this, &AppController::autoBackupIfDue);
         } else {
             m_startupError = error;
@@ -296,6 +298,7 @@ bool AppController::openDatabase(QString *error)
         NoteFormat::setPrivateRanges(m_testMode);
         // Changes for data this device did not know before the update (e.g. lesson plans)
         m_store->catchUp();
+        markPreparations();
         // What came from a newer Qupil and is not shown here (counted again after an update)
         m_store->recountHeldBack();
         // Compact notes and archives of older versions, then give the space back
@@ -316,6 +319,34 @@ bool AppController::openDatabase(QString *error)
         *error = qtTrId("setup.error.open").arg(*error);
     }
     return false;
+}
+
+/*!
+    Sample data of the version before: "Vorbereiten" (nothing else) wrote marks ("dran") into the
+    lesson, but not that it is only prepared (DataService::onlyPrepared). Done once, when they
+    open for the first time with this version: later a lesson with marks and without a note may
+    be one saved in the lesson window (review round 1 of PR #30). Only lessons still to come: one
+    of today or before may have been held and saved without a note, that version did not tell
+    them apart – it stays a lesson (review round 2).
+*/
+void AppController::markPreparations()
+{
+    const QString done = u"preparations_marked"_s;
+    if (!m_testMode || m_db->schemaVersion() < 9 || !m_db->meta(done).isEmpty())
+        return;
+    QStringList entries;
+    QSqlQuery q(m_db->connection());
+    bool ok = q.exec(u"SELECT id FROM lesson_entry WHERE deleted = 0 AND state = 0 AND COALESCE(dran, '') <> '' "
+                     u"AND COALESCE(note_id, '') = '' AND COALESCE(preparation, '') = '' AND date > '%1'"_s
+                         .arg(Qupil::Clock::today().toString(Qt::ISODate)));
+    while (ok && q.next())
+        entries << q.value(0).toString();
+    q.finish();
+    m_store->beginBatch();
+    for (const QString &id : std::as_const(entries))
+        ok = ok && m_store->update(u"lesson_entry"_s, id, { { u"preparation"_s, u"prepared"_s } });
+    if (m_store->endBatch(ok) && ok)
+        m_db->setMeta(done, u"1"_s);
 }
 
 /*!
@@ -879,13 +910,26 @@ QString AppController::displayFolder(const QUrl &url) const
 
 // ---------------------------------------------------------------------------- take over
 
+// Its own part of the work folder: a take-over cleans up there while the data of another device
+// may be loading beside it (OP-76)
+QString AppController::takeOverFolder() const
+{
+    return QDir(m_dataDir).filePath(u"work/take-over"_s);
+}
+
+void AppController::removeTakeOverFolder()
+{
+    QDir(takeOverFolder()).removeRecursively();
+    QDir(m_dataDir).rmdir(u"work"_s);   // only when nothing else is in it
+}
+
 void AppController::takeOver(const QUrl &source)
 {
     if (m_busy)
         return;
     setBusy(true);
     setProgress(0, u"lookup"_s);
-    const QString workDir = QDir(m_dataDir).filePath(u"work"_s);
+    const QString workDir = takeOverFolder();
     // The demo data needs no copy of its 1.x database
     const QString backupDir = m_demoPending ? QString() : QDir(m_dataDir).filePath(u"backups"_s);
     const QString from = openablePath(source);
@@ -921,7 +965,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         if (m_testPending)
             abandonTestMode();
         setBusy(false);
-        QDir(QDir(m_dataDir).filePath(u"work"_s)).removeRecursively();
+        removeTakeOverFolder();
         QDir(importFolder()).removeRecursively();
         emit takeOverFailed(error);
     };
@@ -953,7 +997,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         QDir().mkpath(QFileInfo(live).absolutePath());
     // All or nothing: the data from before is moved aside, not deleted, until the new data
     // is in place and opens; otherwise it comes back (S1)
-    const QString held = QDir(m_dataDir).filePath(u"work/previous.db"_s);
+    const QString held = QDir(takeOverFolder()).filePath(u"previous.db"_s);
     const QString stamp = timestamp();
     const QString notApplied = QDir(m_dataDir).filePath(u"backups/not-applied-%1.db"_s.arg(stamp));
     const Qupil::TakeOver::Swap swap = Qupil::TakeOver::swapInto(
@@ -972,7 +1016,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
         return;
     }
     removeDatabaseFiles(held);   // the data from before is in the checked safety backup
-    QDir(QDir(m_dataDir).filePath(u"work"_s)).removeRecursively();
+    removeTakeOverFolder();
     QDir(importFolder()).removeRecursively();   // a picked copy (iOS)
 
     if (m_testPending) {
@@ -1211,29 +1255,31 @@ void AppController::endSync()
     }
 }
 
-bool AppController::replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket)
+AppController::Replaced AppController::replaceWithLoaded(const QString &loaded, const ReplaceTicket &ticket)
 {
     if (loaded.isEmpty())
-        return false;
+        return Replaced::Failed;
     // Still the decision and the data it was taken for: otherwise a later choice would be passed
     // over, or a change made meanwhile (here or synced from another device) would end up only
     // in the safety copy
-    const bool stillHolds = ticket.generation == m_replaceGeneration && m_db->isOpen()
-        && m_store->versionVector() == ticket.data;
-    const bool replaced = stillHolds && replaceWith(1, loaded);
+    // … and nothing else at work beside the caller's own hold (a sync with another device began
+    // meanwhile): told like a change, there is no other message for it
+    const bool stillHolds = ticket.generation == m_replaceGeneration.value(ticket.by) && m_db->isOpen()
+        && m_store->versionVector() == ticket.data && !(m_finishingHeldWork && (m_busy || m_syncRunning != 1));
+    const bool replaced = stillHolds && m_finishingHeldWork && replaceWith(1, loaded);
     if (!replaced)
         Qupil::TakeOver::removeDatabaseFiles(loaded);   // a refused or failed swap keeps nothing of it
-    return replaced;
+    return replaced ? Replaced::Yes : stillHolds ? Replaced::Failed : Replaced::Changed;
 }
 
-AppController::ReplaceTicket AppController::beginReplace()
+AppController::ReplaceTicket AppController::beginReplace(ReplaceBy by)
 {
-    return ReplaceTicket { ++m_replaceGeneration, m_db->isOpen() ? m_store->versionVector() : QHash<QString, qint64>() };
+    return ReplaceTicket { by, ++m_replaceGeneration[by], m_db->isOpen() ? m_store->versionVector() : QHash<QString, qint64>() };
 }
 
-void AppController::cancelReplace()
+void AppController::cancelReplace(ReplaceBy by)
 {
-    ++m_replaceGeneration;
+    ++m_replaceGeneration[by];
 }
 
 bool AppController::replaceWithEmpty()
@@ -1243,8 +1289,9 @@ bool AppController::replaceWithEmpty()
 
 bool AppController::replaceWith(int ownHolds, const QString &replacement)
 {
-    // Exactly the holds of the caller: none from outside, its own from held work (round 15)
-    if (m_busy || m_syncRunning != ownHolds)
+    // Exactly the holds of the caller: none from outside, its own from held work (round 15);
+    // never the sample data (OP-77)
+    if (m_busy || m_testMode || m_syncRunning != ownHolds)
         return false;
     if (m_db->holdsData() && !safetyBackup(u"before-sync"_s)) {
         // Without a checked copy the data is not replaced by the folder's (S1)

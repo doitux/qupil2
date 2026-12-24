@@ -40,7 +40,7 @@ class ReminderAlert : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
     /*!
         Reminders to show, one group after the other:
-        { title, subtitle, items: [{ id, text, mode, studentName }] }
+        { title, subtitle, dataRun, items: [{ id, text, mode, studentName }] }
     */
     Q_PROPERTY(QVariantList pending READ pending NOTIFY pendingChanged FINAL)
 
@@ -60,8 +60,9 @@ public:
     Q_INVOKABLE void chooseSound(const QUrl &file);
     Q_INVOKABLE void useDefaultSound();
     Q_INVOKABLE void test();
-    //! The first group was seen; doneIds: student reminders ticked as done (deleted)
-    Q_INVOKABLE void acknowledge(const QStringList &doneIds);
+    //! The first group was seen; dataRun: the group's "dataRun" (which open data it came from);
+    //! doneIds: student reminders ticked as done (deleted)
+    Q_INVOKABLE void acknowledge(int dataRun, const QStringList &doneIds);
 
     //! No pop-ups (screenshot tour)
     void setQuiet(bool quiet) { m_quiet = quiet; }
@@ -97,6 +98,7 @@ private:
     QTimer m_apply;
     QSet<QString> m_seen;   //!< lesson id | date: already looked at
     QVariantList m_pending;
+    int m_dataRun = 0;      //!< counts the data that closed: whose pop-up an answer belongs to
     bool m_started = false;
     bool m_quiet = false;
 };

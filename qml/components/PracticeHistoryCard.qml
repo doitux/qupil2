@@ -107,6 +107,10 @@ Card {
             required property var modelData
             required property int index
             readonly property bool open: card.isOpen(modelData.id, index)
+            // Several lessons on one day are numbered (OP-59)
+            readonly property string day: modelData.of_day > 0
+                ? qsTrId("practice.history.nth").arg(Data.formatDate(modelData.date, true)).arg(modelData.of_day)
+                : Data.formatDate(modelData.date, true)
             readonly property bool showOriginal: !!card.originals[modelData.id]
             readonly property var lines: showOriginal ? modelData.original : modelData.lines
             readonly property bool waiting: index === 0 && card.coupled && modelData.round !== ""
@@ -138,7 +142,7 @@ Card {
                     rightPadding: 0
                     Accessible.role: Accessible.Button
                     Accessible.name: (entry.open ? qsTrId("practice.history.fold") : qsTrId("practice.history.unfold"))
-                                     .arg(Data.formatDate(entry.modelData.date, true))
+                                     .arg(entry.day)
                     Accessible.onPressAction: card.flip(entry.modelData.id, entry.index)
                     onClicked: card.flip(entry.modelData.id, entry.index)
                     Keys.onReturnPressed: card.flip(entry.modelData.id, entry.index)
@@ -160,7 +164,7 @@ Card {
                             color: Theme.icon
                         }
                         Text {
-                            text: Data.formatDate(entry.modelData.date, true)
+                            text: entry.day
                             color: Theme.text
                             font.family: Theme.fontFamily
                             font.pixelSize: 16

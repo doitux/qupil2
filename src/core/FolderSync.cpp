@@ -246,6 +246,9 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
         // Default lists alone (the first device of a folder writes them at once) are no data:
         // replacing a full device by them would empty it – the same measure as "has data here"
         out.hasData = out.status == Status::Ok && !db.isEmpty();
+        // Not empty, only not to be read by this Qupil (OP-75)
+        if (out.status == Status::Ok && !out.hasData && store.heldBack() > 0)
+            out.status = Status::Outdated;
         out.error = sync.error();
         db.close();
     }
@@ -254,15 +257,27 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
     return out;
 }
 
-QByteArray FolderSync::unlock(const QString &password, Status *status)
+//! Empty or no JSON: opens for no password, like one that is gone (fresh check of round 4)
+static bool brokenKeyFile(const QByteArray &file)
+{
+    return QJsonDocument::fromJson(file).object().isEmpty();
+}
+
+QByteArray FolderSync::unlock(const QString &password, Status *status, Want want)
 {
     *status = Status::Failed;
-    if (!m_remote->makeFolder(m_root)) {
+    if (want != Want::Existing && !m_remote->makeFolder(m_root)) {
         fail(m_remote->lastError());
         return {};
     }
     const auto existing = m_remote->read(path(u"key.json"_s));
-    if (existing) {
+    const bool broken = existing && brokenKeyFile(*existing);
+    if (existing && !broken && want == Want::New) {
+        fail(u"key.json is there"_s);
+        *status = Status::AlreadyThere;
+        return {};
+    }
+    if (existing && !broken) {
         const QJsonObject info = QJsonDocument::fromJson(*existing).object();
         const QByteArray salt = QByteArray::fromBase64(info.value(u"salt"_s).toString().toLatin1());
         Crypto::KdfParams params;
@@ -278,9 +293,37 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
         *status = Status::Ok;
         return key;
     }
-    if (!m_remote->lastErrorWasNotFound()) {
+    if (!broken && !m_remote->lastErrorWasNotFound()) {
         fail(m_remote->lastError());
         return {};
+    }
+    if (want == Want::Existing) {
+        fail(u"key.json missing"_s);
+        *status = Status::NoPassword;
+        return {};
+    }
+
+    // Data without its key file (deleted on the server): encrypted with a key nobody has any more.
+    // It is kept as it is under a new name; a new key never comes on top of it (review round 4).
+    // The list decides: another device may have set up the folder since the look at the file
+    const auto entries = m_remote->list(m_root);
+    if (!entries) {
+        fail(m_remote->lastError());
+        return {};
+    }
+    if (!broken && entries->contains(u"key.json"_s)) {
+        fail(u"key.json is there"_s);
+        *status = Status::AlreadyThere;
+        return {};
+    }
+    if (broken || entries->contains(u"changes/"_s) || entries->contains(u"devices/"_s)) {
+        m_keptAs = moveAside();
+        if (m_keptAs.isEmpty())
+            return {};
+        if (!m_remote->makeFolder(m_root)) {
+            fail(m_remote->lastError());
+            return {};
+        }
     }
 
     // First device: set up the folder for this password
@@ -293,13 +336,33 @@ QByteArray FolderSync::unlock(const QString &password, Status *status)
         { u"check"_s, QString::fromLatin1(Crypto::seal(key, kCheckText, kCheckAd).toBase64()) },
         { u"created"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate) },
     };
-    if (!m_remote->write(path(u"key.json"_s), QJsonDocument(info).toJson())) {
-        Crypto::wipe(key);
+    // Never over a key file that appeared meanwhile: what is encrypted with it could not be read
+    // any more
+    const QByteArray keyFile = QJsonDocument(info).toJson();
+    if (!m_remote->create(path(u"key.json"_s), keyFile)) {
+        const bool there = m_remote->lastErrorWasThere();
         fail(m_remote->lastError());
+        // Written, only the answer got lost (or it was sent twice): then the file is this one
+        if (m_remote->read(path(u"key.json"_s)) == keyFile) {
+            *status = Status::Ok;
+            return key;
+        }
+        Crypto::wipe(key);
+        if (there)
+            *status = Status::AlreadyThere;
         return {};
     }
     *status = Status::Ok;
     return key;
+}
+
+QString FolderSync::moveAside()
+{
+    const QString aside = m_root + u'-' + QDateTime::currentDateTime().toString(u"yyyy-MM-dd-HHmmss"_s);
+    if (m_remote->move(m_root, aside))
+        return aside;
+    fail(m_remote->lastError());
+    return {};
 }
 
 QByteArray FolderSync::startOver(const QString &password, Status *status)
@@ -308,14 +371,9 @@ QByteArray FolderSync::startOver(const QString &password, Status *status)
     const auto setUp = isSetUp();
     if (!setUp)
         return {};
-    if (*setUp) {
-        const QString aside = m_root + u'-' + QDateTime::currentDateTime().toString(u"yyyy-MM-dd-HHmmss"_s);
-        if (!m_remote->move(m_root, aside)) {
-            fail(m_remote->lastError());
-            return {};
-        }
-    }
-    return unlock(password, status);
+    if (*setUp && moveAside().isEmpty())
+        return {};
+    return unlock(password, status, Want::New);
 }
 
 FolderSync::Status FolderSync::checkKey(const QByteArray &key)
@@ -326,6 +384,8 @@ FolderSync::Status FolderSync::checkKey(const QByteArray &key)
             return fail(u"key.json missing"_s), Status::NoPassword;
         return fail(m_remote->lastError()), Status::Failed;
     }
+    if (brokenKeyFile(*info))
+        return fail(u"key.json is broken"_s), Status::NoPassword;
     const QJsonObject o = QJsonDocument::fromJson(*info).object();
     const auto check = Crypto::open(key, QByteArray::fromBase64(o.value(u"check"_s).toString().toLatin1()), kCheckAd);
     if (!check || *check != kCheckText)

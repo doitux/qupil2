@@ -32,6 +32,8 @@ ColumnLayout {
     readonly property bool statesLocked: (prepare && !prepareStates) || ticksOnly
     //! An ended lesson (decision 18.12.2026, A): ticks and "geschafft" only, nothing new
     property bool ticksOnly: false
+    //! The real lesson window: "dran" can be set and taken back there too (D-09, OP-60)
+    property bool marksAllowed: false
     property string newTitle
     property string newExtra
     //! Counts up when tasks come, go or change their group
@@ -47,7 +49,7 @@ ColumnLayout {
                 ++n
         return n
     }
-    readonly property int dueCount: count(t => t.phase === "run" && t.due && !t.isNew)
+    readonly property int dueCount: count(t => t.phase === "run" && t.baseDue && !t.isNew)
     readonly property int openCount: count(t => t.phase === "run" && !t.isNew)
     readonly property int newCount: count(t => t.isNew)
     readonly property int pausedCount: count(t => t.phase === "pause")
@@ -70,7 +72,7 @@ ColumnLayout {
                 continue
             const due = dueIds.indexOf(t.id) >= 0
             // base…: what the window loaded, so that saving sends only its own changes (round 3)
-            tasksM.append({ tid: t.id, title: t.title, phase: t.state, ticked: false, due: due, until: t.until,
+            tasksM.append({ tid: t.id, title: t.title, phase: t.state, ticked: false, due: due, baseDue: due, until: t.until,
                             baseTitle: t.title, basePhase: t.state, baseUntil: t.until,
                             open: !asPrepare && due && t.points.some(p => p.priv && !p.done),
                             status: demo.status(s, t),
@@ -103,7 +105,7 @@ ColumnLayout {
         const title = newTitle.trim()
         if (title === "")
             return
-        tasksM.append({ tid: demo.newId(), title: title, phase: "run", ticked: false, due: false, until: "", open: true,
+        tasksM.append({ tid: demo.newId(), title: title, phase: "run", ticked: false, due: false, baseDue: false, until: "", open: true,
                         baseTitle: title, basePhase: "run", baseUntil: "",
                         status: "", fbText: "", isNew: true, pending: "", pendingPriv: false, oldDone: 0 })
         newTitle = ""
@@ -162,7 +164,7 @@ ColumnLayout {
                                   baseText: p.baseText, baseDone: p.baseDone, basePriv: p.basePriv })
             }
             tasks.push({ id: t.tid, title: t.title, ticked: t.ticked, state: t.phase, until: t.until, isNew: t.isNew,
-                         due: t.due, points: points, baseTitle: t.baseTitle, baseState: t.basePhase, baseUntil: t.baseUntil })
+                         due: t.due, baseDue: t.baseDue, points: points, baseTitle: t.baseTitle, baseState: t.basePhase, baseUntil: t.baseUntil })
         }
         const extra = []
         for (let i = 0; i < extraM.count; ++i)
@@ -191,7 +193,8 @@ ColumnLayout {
             model: tasksM
             IdeaTaskEdit {
                 required property var model
-                visible: model.phase === "run" && model.due && !model.isNew
+                // As loaded: a task whose mark is taken back does not jump into the other card
+                visible: model.phase === "run" && model.baseDue && !model.isNew
                 win: list
             }
         }
@@ -220,7 +223,7 @@ ColumnLayout {
             model: tasksM
             IdeaTaskEdit {
                 required property var model
-                visible: model.phase === "run" && !model.isNew && (list.prepare || !model.due)
+                visible: model.phase === "run" && !model.isNew && (list.prepare || !model.baseDue)
                 win: list
             }
         }

@@ -223,6 +223,9 @@ public:
     void beginSync();
     void endSync();
     bool syncRunning() const { return m_syncRunning > 0; }
+    //! inWorker (BackgroundWork.h) only: its done() runs now, still holding the data. So a
+    //! single hold then is the caller's own, not somebody else's (OP-70)
+    void setFinishingHeldWork(bool on) { m_finishingHeldWork = on; }
     int dataGeneration() const { return int(m_dataGeneration); }
     /*!
         Replaces the data on this device with an empty database that waits for
@@ -239,20 +242,32 @@ public:
         the decision to replace was taken back (cancelReplace). So no change ends up only in
         the safety copy and no later decision is passed over (pre-check and review round 16).
     */
+    //! The two ways of syncing. Removing a device, an account or the way itself takes back only
+    //! its own replace; how the data go together (setPassword, resolveJoin) takes back both
+    enum class ReplaceBy { Nextcloud, Wifi };
     struct ReplaceTicket
     {
+        ReplaceBy by = ReplaceBy::Nextcloud;
         quint64 generation = 0;
         QHash<QString, qint64> data;   //!< every device's last change in the open data (VersionVector)
     };
-    bool replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket);
+    //! Changed: the ticket no longer holds, nothing was tried. Failed: tried or not possible,
+    //! the reason went out with takeOverFailed or there is no hold of the caller
+    enum class Replaced { Yes, Changed, Failed };
+    Replaced replaceWithLoaded(const QString &loaded, const ReplaceTicket &ticket);
+    bool replaceWithLoadedFromHeldWork(const QString &loaded, const ReplaceTicket &ticket)
+    {
+        return replaceWithLoaded(loaded, ticket) == Replaced::Yes;
+    }
     //! Before loading what is to replace the data: a ticket the swap checks
-    ReplaceTicket beginReplace();
-    //! A decision about replacing changed (another choice, the device or the account removed):
-    //! a replace that is still loading will not swap
-    void cancelReplace();
+    ReplaceTicket beginReplace(ReplaceBy by);
+    //! A decision about replacing this way changed (another choice, the device or the account
+    //! removed): a replace that is still loading will not swap
+    void cancelReplace(ReplaceBy by);
 private:
     bool replaceWith(int ownHolds, const QString &replacement);
-    quint64 m_replaceGeneration = 0;
+    QHash<ReplaceBy, quint64> m_replaceGeneration;
+    bool m_finishingHeldWork = false;
 public:
     //! Empty data that waits for its first sync (no default lists yet)
     bool awaitingSync() const;
@@ -332,12 +347,15 @@ private:
     //! Counts how often the open data closed (picks asked before that open nothing)
     quint64 m_dataGeneration = 0;
     void finishTakeOver(const Qupil::TakeOver::Outcome &outcome);
+    QString takeOverFolder() const;
+    void removeTakeOverFolder();
     bool startEmpty(bool awaitingSync);
 
     bool openDatabase(QString *error);
     //! Files of data that is there but not open moved to backups/unreadable-…; false if
     //! they cannot be moved (then nothing may replace or delete them)
     bool keepFilesOfClosedData();
+    void markPreparations();
     int upgradeNotes();
     int upgradeArchives();
     bool safetyBackup(const QString &reason);

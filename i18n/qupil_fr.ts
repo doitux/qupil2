@@ -4189,9 +4189,9 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>That did not work just now. Please try again.</source>
         <translation>Cela n’a pas fonctionné pour l’instant. Veuillez réessayer.</translation>
     </message>
-    <message id="sync.dropped">
-        <source>Other data was opened meanwhile – nothing was changed. Please try again.</source>
-        <translation>D’autres données ont été ouvertes entre-temps – rien n’a été modifié. Veuillez réessayer.</translation>
+    <message id="wifi.error.pair_dropped">
+        <source>Other data was opened while the devices were pairing, so the pairing does not count for this device. Please pair them once more.</source>
+        <translation>D’autres données ont été ouvertes pendant l’association, elle ne compte donc pas pour cet appareil. Veuillez associer les appareils encore une fois.</translation>
     </message>
     <message id="sync.replace_empty">
         <source>The Nextcloud folder holds no data yet – nothing was replaced, your data stay as they are. To put them into the folder, choose “Merge with the data from Nextcloud”.</source>
@@ -4200,6 +4200,23 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
     <message id="sync.replace_unreadable">
         <source>The data in the Nextcloud folder could not be read – nothing was replaced. Please try again.</source>
         <translation>Les données du dossier Nextcloud n’ont pas pu être lues – rien n’a été remplacé. Veuillez réessayer.</translation>
+    </message>
+    <message id="sync.folder_other">
+        <source>The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. If Qupil asks about the data, choose what is to happen with them; then enter the password of the folder.</source>
+        <translation>Le dossier Nextcloud contient maintenant d’autres données que cet appareil – rien n’a été fusionné ni envoyé. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire ; saisissez ensuite le mot de passe du dossier.</translation>
+    </message>
+    <message id="sync.folder_kept">
+        <source>The Qupil folder in the Nextcloud held data without a usable key file (“key.json”). It is kept there under the name “%1”.</source>
+        <extracomment>%1 = name of the old folder</extracomment>
+        <translation>Le dossier Qupil du Nextcloud contenait des données sans fichier de clé utilisable (« key.json »). Il y reste conservé sous le nom « %1 ».</translation>
+    </message>
+    <message id="sync.folder_there">
+        <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>
+        <translation>Il existe finalement déjà un dossier Qupil dans le Nextcloud – rien n’a été fusionné ni envoyé. Veuillez saisir le mot de passe de ce dossier. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire.</translation>
+    </message>
+    <message id="sync.replace_gone">
+        <source>The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It or its file “key.json” may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.</source>
+        <translation>Le dossier Qupil n’est plus dans le Nextcloud – rien n’a été remplacé ni envoyé, vos données restent telles quelles. Il a peut-être été renommé ou supprimé, lui ou son fichier « key.json ». Si vous définissez maintenant un mot de passe, Qupil crée un nouveau dossier avec les données de cet appareil.</translation>
     </message>
     <message id="wifi.replace_empty">
         <source>The other device holds no data yet – nothing was replaced, your data stay as they are.</source>
@@ -4210,8 +4227,12 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>Les données de l’autre appareil n’ont pas pu être chargées entièrement – rien n’a été remplacé. Veuillez réessayer lorsque les deux appareils sont sur le même Wi-Fi.</translation>
     </message>
     <message id="sync.replace_changed">
-        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.</source>
-        <translation>Rien n’a été remplacé : pendant le chargement, quelque chose a changé – les données, la décision ou la connexion. Vos données restent telles quelles ; remplacez à nouveau si vous le souhaitez toujours.</translation>
+        <source>Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are. If you replace again, what is new here is replaced too.</source>
+        <translation>Rien n’a été remplacé : pendant le chargement, quelque chose a changé – les données, la décision ou la connexion. Vos données restent telles quelles. Si vous remplacez à nouveau, ce qui est nouveau ici sera remplacé aussi.</translation>
+    </message>
+    <message id="wifi.error.refused">
+        <source>On the other device it is still open how the data go together. Please decide there first.</source>
+        <translation>Sur l’autre appareil, la façon de réunir les données n’est pas encore décidée. Veuillez d’abord décider là-bas.</translation>
     </message>
     <message id="testmode.busy">
         <source>A sync is running just now. Please try again in a moment.</source>
@@ -5605,6 +5626,54 @@ Auteur : %2</translation>
         <source>Remove: %1 %2</source>
         <extracomment>%1 = New / Done / Paused, %2 = the task&apos;s title</extracomment>
         <translation>Retirer : %1 %2</translation>
+    </message>
+    <message id="practice.prepare.make_lesson">
+        <source>Turn into a lesson</source>
+        <extracomment>Button on the card of a preparation: opens the lesson window with it</extracomment>
+        <translation>En faire un cours</translation>
+    </message>
+    <message id="practice.prepare.take">
+        <source>Take into the lesson</source>
+        <translation>Reprendre dans le cours</translation>
+    </message>
+    <message id="practice.prepare.take_info">
+        <source>What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.</source>
+        <extracomment>%1 = date of the next lesson</extracomment>
+        <translation>Ce qui est coché va dans la note du cours, le reste demeure préparé pour le cours suivant (%1). Les devoirs choisis suivent d’eux-mêmes.</translation>
+    </message>
+    <message id="practice.prepare.closed">
+        <source>The lesson on that day is finished, the preparation is left over.</source>
+        <translation>Le cours de ce jour est terminé, la préparation est restée.</translation>
+    </message>
+    <message id="practice.prepare.discard.confirm">
+        <source>The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.</source>
+        <extracomment>%1 = plan.today_at or a date</extracomment>
+        <translation>La préparation pour %1 sera supprimée. Les devoirs choisis restent, ils ne sont simplement plus marqués comme prévus.</translation>
+    </message>
+    <message id="practice.second.title">
+        <source>There was a lesson today already</source>
+        <translation>Il y a déjà eu un cours aujourd’hui</translation>
+    </message>
+    <message id="practice.second.text">
+        <source>Today’s lesson is finished. What would you like to do?</source>
+        <translation>Le cours d’aujourd’hui est terminé. Que souhaitez-vous faire ?</translation>
+    </message>
+    <message id="practice.second.new">
+        <source>Add another lesson</source>
+        <translation>Ajouter un autre cours</translation>
+    </message>
+    <message id="practice.second.view">
+        <source>View this lesson</source>
+        <translation>Voir ce cours</translation>
+    </message>
+    <message id="practice.history.nth">
+        <source>%1 · lesson %2</source>
+        <extracomment>Several lessons on one day: %1 = date, %2 = 1, 2 …</extracomment>
+        <translation>%1 · cours %2</translation>
+    </message>
+    <message id="sync.replace_loading">
+        <source>The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.</source>
+        <translation>Les données sont en cours de chargement. Veuillez ne rien modifier d’ici là : les fenêtres ouvertes se fermeront lors du remplacement.</translation>
     </message>
 </context>
 </TS>

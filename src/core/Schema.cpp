@@ -214,7 +214,8 @@ QList<EntityDef> buildEntities()
     }, { QStringLiteral("task_id") }, 9 };
 
     // A concrete lesson with its own identity (D-06). state: 0 prepared, 1 held, 2 cancelled.
-    // preparation: the private draft; dran: ids of tasks and points planned for it (JSON).
+    // preparation: the private draft; dran: what changed about the
+    // tasks marked for it (JSON, Practice::lessonMarks).
     list << EntityDef{ QStringLiteral("lesson_entry"), {
         text("card_id"), text("date"), integer("state"), text("preparation"), text("dran"), text("note_id"),
         text("plan_id"),

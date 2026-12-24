@@ -28,12 +28,16 @@ public:
     //! nullopt on error or if the file does not exist (see lastErrorWasNotFound)
     virtual std::optional<QByteArray> read(const QString &path) = 0;
     virtual bool write(const QString &path, const QByteArray &data) = 0;
+    //! Writes a file that must not be there yet: the server refuses to write over one, also when
+    //! it appeared this moment (then lastErrorWasThere)
+    virtual bool create(const QString &path, const QByteArray &data) = 0;
     //! Renames a file or folder (the target must not exist)
     virtual bool move(const QString &from, const QString &to) = 0;
     //! Deletes a file; true also when it was not there
     virtual bool remove(const QString &path) = 0;
     virtual QString lastError() const = 0;
     virtual bool lastErrorWasNotFound() const = 0;
+    virtual bool lastErrorWasThere() const = 0;
 };
 
 /*!
@@ -53,6 +57,7 @@ public:
     enum class Status {
         Ok,
         NoPassword,       //!< the folder is set up, the password is needed on this device
+        AlreadyThere,     //!< a new folder was to be set up, but there is one
         WrongPassword,
         Outdated,         //!< another device wrote with a newer version of Qupil
         Failed            //!< network or server problem, see error()
@@ -111,7 +116,14 @@ public:
         First device: creates key.json for this password. Other devices: checks
         the password. Returns the key to keep on this device (empty on failure).
     */
-    QByteArray unlock(const QString &password, Status *status);
+    //! What the user was asked about (review round 3): only the folder that is there (else
+    //! NoPassword), only a new one (else AlreadyThere, nothing opened or overwritten), or
+    //! whichever it is (tests; the app always knows)
+    enum class Want { Existing, New, Either };
+    QByteArray unlock(const QString &password, Status *status, Want want = Want::Either);
+    //! The name under which unlock() or startOver() kept a folder that had data but no key.json
+    //! (deleted on the server): nobody can read it with a new password (review round 4)
+    QString keptAs() const { return m_keptAs; }
     /*!
         Starts over with this device's data: the existing folder is kept under
         a new name (Qupil-2026-10-15-1420) and a new one is set up for this
@@ -142,12 +154,14 @@ public:
 private:
     bool fail(const QString &message);
     QString path(const QString &relative) const;
+    QString moveAside();
     //! Does the key still belong to key.json?
     Status checkKey(const QByteArray &key);
 
     Store *m_store;
     RemoteFolder *m_remote;
     QString m_root;
+    QString m_keptAs;
     QString m_error;
     QString m_app;
     QStringList m_removeDevices;

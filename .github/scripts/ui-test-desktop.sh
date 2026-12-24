@@ -14,6 +14,8 @@ case "$SYSTEM" in
     windows) APP=build/Qupil.exe ;;
     *) APP=build/qupil ;;
 esac
+# Buttons take part in Tab only with macOS's "Keyboard navigation"; the keyboard steps need it
+[ "$SYSTEM" = macos ] && defaults write -g AppleKeyboardUIMode -int 3
 if [ "$SYSTEM" = linux ]; then
     # An X server of its own (the runners have no screen): Qupil as on a Linux desktop
     Xvfb :99 -screen 0 1920x1080x24 > /dev/null 2>&1 &

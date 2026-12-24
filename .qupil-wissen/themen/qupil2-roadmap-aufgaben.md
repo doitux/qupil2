@@ -169,7 +169,7 @@ Ein Vorschlag, der aus dem Experiment und dem Prototyp zusammengeführt ist. Die
 | `membership.card_id` | Termin → Karte. Verbinden (D-07) setzt die Karte; bei zwei Karten mit Aufgaben werden die Aufgaben ohne Kopie auf die verbleibende Karte umgehängt. Die Karte überdauert einen Terminwechsel |
 | `practice_task` | Hauptaufgabe: Karte (`card_id`), Schüler, `group_key`, `own_fields` (individuell geänderte Felder einer Gruppenkopie, damit „für alle“ sie nicht überschreibt), Titel, Art, Zustand, `paused_until`, Position, privat, `piece_id` (D-14), `edited`, `source_task_id` |
 | `task_point` | Punkt: Aufgabe, Text, Position, erledigt am, privat, `published_in` (leer = Entwurf, D-05/D-25) |
-| `lesson_entry` | konkrete Stunde: zufällige ID, Karte, Datum, Vorbereitung (Entwurf), „dran“-Liste, Verweis auf Notiz/Planung |
+| `lesson_entry` | konkrete Stunde: zufällige ID, Karte, Datum, Vorbereitung (Entwurf), Änderungen an „dran“, Verweis auf Notiz/Planung |
 | `lesson_close` | unveränderlicher Abschluss je Schüler: Stunde, Vorgänger, Art (Abschluss / Korrektur / Übernahme bei der Freischaltung / Auswahl bei Konflikt), öffentlicher und interner Stand, `new_round` (nur bei Art Abschluss) |
 | `note.visibility` | normal / „Nur für mich“ für die ganze Notiz (D-35); einzelne Textbereiche „Nur für mich“ als Markierung im Notiztext, ohne eigenes Feld |
 | `student_archive.internal_content`, `format_version` | vollständiges internes Archiv (D-29), als normale versionierte Felder; `content` wird die Standardfassung (D-34) |
@@ -278,7 +278,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 ### Phase 3 – Lehrer-Oberfläche, Einzelunterricht (4–6 Tage), im Testmodus
 - „+ Stunde“ und „Vorbereiten“ mit laufenden Aufgaben, „dran“ und leeren Eingabefeldern (D-16, D-17)
-- Direkt nach dem Merge von PR #29, als eigener PR mit Bildern vorab: „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, D-17 vom 20.12.2026, OP-58) und, im selben PR, eine weitere Stunde am selben Tag über „+ Stunde“ (D-06, OP-59), „dran“ über den Stundenabschluss (D-09, OP-60) und der Hinweis „nicht abgeschlossen“ erst ab Beginn der Stunde (OP-61)
+- Als eigener PR nach PR #29 (PR #30, Bilder am 22.12.2026 bestätigt): „Stunde daraus machen“ auf der Vorbereitungskarte bei Karten mit Aufgaben (Variante C, D-17 vom 20.12.2026, OP-58) und, im selben PR, eine weitere Stunde am selben Tag über „+ Stunde“ (D-06, OP-59), „dran“ über den Stundenabschluss (D-09, OP-60) und der Hinweis „nicht abgeschlossen“ erst ab Beginn der Stunde (OP-61)
 - „Speichern“ und „Stunde abschließen“ getrennt, mit dezentem Hinweis bei vergessenem Abschluss
 - Zustände der Aufgabe: Pausieren „bis etwa“, Wiederaufnehmen, „Pause vorbei“ (D-20); Abschließen einer Aufgabe
 - Unterrichtsverlauf mit kompakter Ansicht, Rückmeldungsbalken je Übephase und Korrektur
@@ -290,7 +290,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Im Testmodus lässt sich der ganze Lehrerablauf am iPad ausprobieren, auch für die Kollegen über den Testmodus-Build. Erstes Ausliefern nach rund 1,5 Wochen ab Start.
 
-**Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29, Entwurf), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. Offen: Prüfrunde mit externem Reviewer. „Nur für mich“ wird mit der Freischaltung in Phase 6 eingeschaltet (Entscheidung 18.12.2026, A).
+**Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. **22.12.2026: gemergt** nach Review-Runde 17 ohne Blocker. Die Nacharbeiten (OP-56, OP-64 bis OP-80) und die vier Wünsche (OP-58 bis OP-61) folgen in PR #30. „Nur für mich“ wird mit der Freischaltung in Phase 6 eingeschaltet (Entscheidung 18.12.2026, A).
 
 ### Phase 4 – Schüler-App „Das läuft“ und Rückmeldung (3–4 Tage)
 - `heft2.qupil`: je Karte die laufenden Aufgaben mit öffentlichen Punkten, Runde und „Geübt/Klappt“; pausierte und abgeschlossene Aufgaben nachrangig (D-15)

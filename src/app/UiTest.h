@@ -180,6 +180,7 @@ private:
     //! lands on what covers it (seen: "OK" of a dialog under the note editor saved the note)
     bool covered(const Node &node) const;
     bool scrollIntoView(const Node &node);
+    bool underFloatingButton(const Node &node) const;
     bool editorOpen() const;
     bool compact() const;
     void resetToToday();

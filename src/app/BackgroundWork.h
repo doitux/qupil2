@@ -20,9 +20,12 @@
 #include <QCoreApplication>
 #include <QMetaObject>
 #include <QPointer>
+#include <QSemaphore>
 #include <QThread>
 
+#include <atomic>
 #include <functional>
+#include <memory>
 
 namespace Qupil {
 
@@ -33,6 +36,28 @@ inline bool &failWorkerStartForTests()
     return fail;
 }
 
+//! Tests only: the next worker threads seem to run, but never do the work (Windows with no
+//! thread left: QThread says "running" and nothing happens)
+inline bool &hangWorkerStartForTests()
+{
+    static bool hang = false;
+    return hang;
+}
+
+//! For tests: the system gives no thread, start() leaves it as it was
+inline bool &refuseWorkerStartForTests()
+{
+    static bool refuse = false;
+    return refuse;
+}
+
+//! Work that has begun and not ended yet: a test waits for it before the next one starts (OP-69)
+inline std::atomic<int> &runningWorkers()
+{
+    static std::atomic<int> count { 0 };
+    return count;
+}
+
 namespace detail {
 
 //! Starts job in a worker thread; false when there is none
@@ -40,14 +65,37 @@ inline bool startWorker(std::function<void()> job)
 {
     if (failWorkerStartForTests())
         return false;
-    QThread *thread = QThread::create(std::move(job));
+    // The thread itself tells that it runs: on Windows a thread that could not be created
+    // still looks as if it did (OP-64)
+    struct Start
+    {
+        std::atomic<bool> decided { false };   // whoever is first: the thread, or giving up on it
+        QSemaphore running;
+    };
+    const auto start = std::make_shared<Start>();
+    std::function<void()> run = [start, job = std::move(job)] {
+        if (start->decided.exchange(true))
+            return;   // too late: the caller has gone on without it
+        ++runningWorkers();
+        start->running.release();
+        job();
+        --runningWorkers();
+    };
+    if (hangWorkerStartForTests())
+        run = [] { };
+    QThread *thread = QThread::create(std::move(run));
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
+    if (!refuseWorkerStartForTests())
+        thread->start();
+    // The system refused it (not on Windows, there it seems to run): told at once, nothing left over
     if (!thread->isRunning() && !thread->isFinished()) {
-        thread->deleteLater();
+        delete thread;
         return false;
     }
-    return true;
+    // At once, unless there is no thread left or the machine stands still
+    if (start->running.tryAcquire(1, hangWorkerStartForTests() ? 50 : 5000))
+        return true;
+    return start->decided.exchange(true);   // given up – or it began this very moment
 }
 
 } // namespace detail
@@ -65,10 +113,14 @@ bool inWorker(AppController *app, QObject *context, Work work, Done done)
         Result result = work();
         // The pointers are looked at in the GUI thread only, where the objects live
         QMetaObject::invokeMethod(QCoreApplication::instance(), [guard, holder, result, done] {
+            if (holder)
+                holder->setFinishingHeldWork(true);
             if (guard)
                 done(result);
-            if (holder)
+            if (holder) {
+                holder->setFinishingHeldWork(false);
                 holder->endSync();
+            }
         }, Qt::QueuedConnection);
     });
     if (!started && holder)

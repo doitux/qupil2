@@ -123,6 +123,10 @@ private slots:
         FileImport::deferForTests(false);
         FileExport::deferForTests(false);
         failWorkerStartForTests() = false;
+        hangWorkerStartForTests() = false;
+        refuseWorkerStartForTests() = false;
+        QVERIFY(waitUntil([] { return runningWorkers() == 0; }));
+        QCoreApplication::processEvents();   // what they still had to say goes to nobody
     }
 
     void initTestCase()
@@ -782,7 +786,7 @@ private slots:
         QVERIFY(makeLoaded(loaded));
 
         // Without a hold: refused, the data stay
-        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace()));
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi)));
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
         QVERIFY(!QFileInfo::exists(loaded));   // nothing left behind
 
@@ -791,7 +795,7 @@ private slots:
         app->beginSync();
         bool besideFinished = false, refusedBesideAnother = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            refusedBesideAnother = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
             besideFinished = true;
         }));
         QVERIFY(waitUntil([&] { return besideFinished; }));
@@ -809,7 +813,7 @@ private slots:
         }
         bool junkFinished = false, junkRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->beginReplace());
+            junkRefused = !app->replaceWithLoadedFromHeldWork(junk, app->beginReplace(AppController::ReplaceBy::Wifi));
             junkFinished = true;
         }));
         QVERIFY(waitUntil([&] { return junkFinished; }));
@@ -821,7 +825,7 @@ private slots:
         // No file named: never an empty database in place of the data (pre-check round 16)
         bool noneFinished = false, noneRefused = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
-            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->beginReplace());
+            noneRefused = !app->replaceWithLoadedFromHeldWork(QString(), app->beginReplace(AppController::ReplaceBy::Wifi));
             noneFinished = true;
         }));
         QVERIFY(waitUntil([&] { return noneFinished; }));
@@ -833,7 +837,7 @@ private slots:
         auto refusedAfter = [&](const std::function<void()> &meanwhile) {
             if (!makeLoaded(loaded))
                 return false;
-            const AppController::ReplaceTicket ticket = app->beginReplace();
+            const AppController::ReplaceTicket ticket = app->beginReplace(AppController::ReplaceBy::Wifi);
             meanwhile();
             bool finished = false, refused = false;
             if (!inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
@@ -865,7 +869,7 @@ private slots:
             QCOMPARE(s.applyRemote({ c }), 1);
         }));
         QCOMPARE(studentsIn(live, u"Woanders"_s), 1);
-        QVERIFY(refusedAfter([&] { app->cancelReplace(); }));
+        QVERIFY(refusedAfter([&] { app->cancelReplace(AppController::ReplaceBy::Wifi); }));
         QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
 
         // From its own hold: the loaded data are the data now, with a safety copy before
@@ -873,7 +877,7 @@ private slots:
         bool finished = false, plainRefused = false, replaced = false;
         QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
             plainRefused = !app->replaceWithEmpty();   // not past the hold from outside
-            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace());
+            replaced = app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
             finished = true;
         }));
         QVERIFY(waitUntil([&] { return finished; }));
@@ -885,6 +889,184 @@ private slots:
         QVERIFY(!QFileInfo::exists(loaded));
         QVERIFY(!QDir(QDir(temp.path()).filePath(u"backups"_s)).entryList({ u"before-sync*"_s }, QDir::Files).isEmpty());
         QVERIFY(!app->syncRunning());
+    }
+
+    void replaceOnlyFromTheWorkThatHolds()
+    {
+        // OP-70: one hold is not enough, it must be the caller's own – here somebody else's
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        const QString live = app->databasePath();
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+        app->beginSync();   // a sync of somebody else
+        QVERIFY(!app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi)));
+        app->endSync();
+        QCOMPARE(studentsIn(live, u"Produktiv"_s), 1);
+    }
+
+    void replaceBesideOtherWorkSaysSo()
+    {
+        // The data are loaded, but another sync holds them just then: nothing is replaced, and
+        // the caller hears that something was going on ("Failed" has a message of its own already)
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+        QSignalSpy told(app.get(), &AppController::takeOverFailed);
+        bool finished = false;
+        AppController::Replaced result = AppController::Replaced::Yes;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            app->beginSync();   // the sync of another device
+            result = app->replaceWithLoaded(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
+            app->endSync();
+            finished = true;
+        }));
+        QVERIFY(waitUntil([&] { return finished; }));
+        QCOMPARE(told.count(), 0);
+        QVERIFY(result == AppController::Replaced::Changed);
+        QCOMPARE(studentsIn(app->databasePath(), u"Produktiv"_s), 1);
+    }
+
+    void replaceRefusedInTheTestMode()
+    {
+        // OP-77: never the sample data, whoever asks
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        QVERIFY(app->setTestMode(true));
+        QVERIFY(waitUntil([&] { return app->testMode() && !app->busy(); }));
+        const QString loaded = QDir(temp.path()).filePath(u"work/from-folder.db"_s);
+        QVERIFY(makeLoaded(loaded));
+        bool finished = false, refused = false;
+        QVERIFY(inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) {
+            refused = !app->replaceWithLoadedFromHeldWork(loaded, app->beginReplace(AppController::ReplaceBy::Wifi));
+            finished = true;
+        }));
+        QVERIFY(waitUntil([&] { return finished; }));
+        QVERIFY(refused);
+        QCOMPARE(studentsIn(app->databasePath(), u"Geladen"_s), 0);
+    }
+
+    void aWorkerThatNeverRunsHoldsNothing()
+    {
+        // OP-64: the thread seems to run, but the work never begins – the data are let go and a
+        // late start does not do the work after all
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        hangWorkerStartForTests() = true;
+        bool done = false;
+        QVERIFY(!inWorker<int>(app.get(), app.get(), [] { return 1; }, [&](int) { done = true; }));
+        hangWorkerStartForTests() = false;
+        QVERIFY(!app->syncRunning());
+        QVERIFY(!done);
+    }
+
+    void aThreadThatCannotStartIsToldAtOnce()
+    {
+        // No thread left: the start says so itself, the window does not stand still meanwhile
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        refuseWorkerStartForTests() = true;
+        QElapsedTimer took;
+        took.start();
+        QVERIFY(!inWorker<int>(app.get(), app.get(), [] { return 1; }, [](int) {}));
+        refuseWorkerStartForTests() = false;
+        QVERIFY2(took.elapsed() < 2000, qPrintable(QString::number(took.elapsed())));
+        QVERIFY(!app->syncRunning());
+    }
+
+    void preparationsFromBeforeTheUpdateAreRecognized()
+    {
+        // "Vorbereiten" of the version before (phase 3) wrote the marks, but not that the lesson
+        // is only prepared. Those are taken for preparations once, when the sample data open for
+        // the first time with this version; a lesson saved in the window without a note later on
+        // is not, nor one with a note or a closed one
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        QVERIFY(makeProductive(temp.path()).ok);
+        auto app = std::make_unique<AppController>(temp.path(), nullptr);
+        auto data = std::make_unique<DataService>(app->store(), nullptr);
+        const auto ready = [&] { return app->testMode() && !app->busy() && app->database()->isOpen(); };
+        const auto again = [&] {
+            app->setTestMode(false);
+            if (!waitUntil([&] { return !app->testMode() && !app->busy(); }))
+                return false;
+            app->setTestMode(true);
+            return waitUntil(ready);
+        };
+        app->setTestMode(true);
+        QVERIFY(waitUntil(ready));
+        QString student, m;
+        QVERIFY(findDemoStudent(*data, &student, &m));
+        const QString task = data->savePracticeTask(student, m, {}, u"Menuett"_s, {});
+        QVERIFY(!task.isEmpty());
+        const auto preparation = [&](const QString &entry) {
+            return app->store()->get(u"lesson_entry"_s, entry).value(u"preparation"_s).toString();
+        };
+        const QString later = Clock::today().addDays(28).toString(Qt::ISODate);
+        const QString evenLater = Clock::today().addDays(35).toString(Qt::ISODate);
+        QVERIFY(data->savePracticePreparation(m, later, { task }, QString()));
+        QVERIFY(data->savePracticePreparation(m, evenLater, { task }, QString()));
+        const QString old = data->practiceLesson(m, later).value(u"entry_id"_s).toString();
+        const QString noted = data->practiceLesson(m, evenLater).value(u"entry_id"_s).toString();
+        const QString note = data->addNote(m, evenLater, u"Notiz"_s, false);
+        // As the version before left them
+        QVERIFY(app->store()->update(u"lesson_entry"_s, old, { { u"preparation"_s, QString() } }));
+        QVERIFY(app->store()->update(u"lesson_entry"_s, noted, { { u"preparation"_s, QString() }, { u"note_id"_s, note },
+                                                                         { u"dran"_s, u"[\"%1\"]"_s.arg(task) } }));
+        // Today or before, without a note, a tick or a closing: it may have been held and saved
+        // (a task added or paused). Not told apart, so left a lesson (review round 2, all three)
+        QHash<QString, QString> begun;
+        for (const int back : { 0, 1, 21 }) {
+            const QString on = Clock::today().addDays(-back).toString(Qt::ISODate);
+            begun.insert(on, app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
+                                                                       { u"date"_s, on }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
+                                                                       { u"dran"_s, u"[\"%1\"]"_s.arg(task) } }));
+        }
+        // Prepared, then ticked in the lesson window without a note: a lesson that was held
+        const QString heldOn = Clock::today().addDays(-7).toString(Qt::ISODate);
+        const QString held = app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
+                                                                       { u"date"_s, heldOn }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
+                                                                       { u"dran"_s, u"[\"%1\"]"_s.arg(task) } });
+        QVERIFY(!app->store()->create(u"task_point"_s, { { u"task_id"_s, task }, { u"text"_s, u"Takt 1"_s }, { u"done_on"_s, heldOn } }).isEmpty());
+        // The same with a task finished there, and no point
+        const QString doneOn = Clock::today().addDays(-14).toString(Qt::ISODate);
+        const QString finished = app->store()->create(u"lesson_entry"_s, { { u"card_id"_s, app->store()->get(u"lesson_entry"_s, old).value(u"card_id"_s) },
+                                                                           { u"date"_s, doneOn }, { u"state"_s, 0 }, { u"preparation"_s, QString() },
+                                                                           { u"dran"_s, u"[\"%1\"]"_s.arg(task) } });
+        const QString scale = data->savePracticeTask(student, m, {}, u"Tonleiter"_s, {});
+        QVERIFY(app->store()->update(u"practice_task"_s, scale, { { u"state"_s, 2 }, { u"finished"_s, doneOn } }));
+        QVERIFY(app->database()->setMeta(u"preparations_marked"_s, QString()));
+        QCOMPARE(data->practicePreparations(m).size(), 0);
+        QVERIFY(again());
+        QCOMPARE(preparation(old), u"prepared"_s);
+        QCOMPARE(preparation(noted), QString());
+        QCOMPARE(preparation(held), QString());
+        QCOMPARE(preparation(finished), QString());
+        QCOMPARE(data->practicePreparations(m).size(), 1);
+        for (const QString &on : begun.keys()) {
+            QVERIFY(data->discardPreparation(m, on, QString()));
+            const QVariantMap row = app->store()->get(u"lesson_entry"_s, begun.value(on));
+            const QStringList kept { row.value(u"preparation"_s).toString(), row.value(u"state"_s).toString(), row.value(u"date"_s).toString() };
+            QCOMPARE(kept, (QStringList { QString(), u"0"_s, on }));
+        }
+        // Only once: saved in the lesson window without a note, it stays a lesson written down
+        QVERIFY(!data->savePracticeLesson(student, m, later, { { u"tasks"_s, QVariantList() }, { u"due"_s, QStringList { task } },
+                                                               { u"baseDue"_s, QStringList { task } } }, {}, false).isEmpty());
+        QCOMPARE(preparation(old), QString());
+        QVERIFY(again());
+        const QString afterwards = preparation(old);
+        QCOMPARE(afterwards, QString());
     }
 
     void incompatibleTestDatabaseIsRejected()

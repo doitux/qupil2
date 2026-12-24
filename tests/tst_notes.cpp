@@ -262,6 +262,13 @@ private slots:
         QCOMPARE(NoteFormat::withoutPrivate(u"**Ton** ruhiger. %%Mutter krank.%% Weiter.\n%%privat%%"_s), u"**Ton** ruhiger. Weiter."_s);
         QVERIFY(NoteFormat::hasPrivate(note));
         QVERIFY(!NoteFormat::hasPrivate(u"**fett** und ==rot=="_s));
+        // The private parts in order: bold inside a range is the same part, a line ends it (OP-56);
+        // a block is read like a note
+        QCOMPARE(NoteFormat::privateParts(note), (QStringList { u"Mutter wirkt überlastet."_s, u"Ganz privat"_s }));
+        QCOMPARE(NoteFormat::privateParts(u"%%a **b** c%% offen %%d%%\n%%e%%"_s), (QStringList { u"a b c"_s, u"d"_s, u"e"_s }));
+        QVERIFY(NoteFormat::privateParts(u"**fett** und ==rot=="_s).isEmpty());
+        const NoteFormat::Block block = NoteFormat::blocks(u"Eltern\n%%Mutter krank%%\nTermin"_s).value(1);
+        QCOMPARE(NoteFormat::privateParts(block.text()), QStringList { u"Mutter krank"_s });
         // Formats inside a private range stay
         QCOMPARE(NoteFormat::fromHtml(NoteFormat::toHtml(u"%%**fett** privat%% offen"_s, {})), u"%%**fett** privat%% offen"_s);
         // A literal "%%" is no mark-up: written with a backslash, read back as it was

@@ -249,7 +249,9 @@ bool Practice::mergeCards(const QString &into, const QString &from)
                                { u"internal_state"_s, toJson(QVariantMap { { u"tasks"_s, internal } }) }, { u"new_round"_s, 0 },
                                { u"closed_at"_s, now }, { u"resolves"_s, toJson(settles) } };
     }
-    bool ok = true;
+    // Marks of the version before are whole lists, each about its own card: read apart, before the
+    // two histories are one (review round 3)
+    bool ok = storeMarks(lessonMarks(into)) && storeMarks(lessonMarks(from));
     // The tasks and the open lessons move over (no copies); held lessons and closings stay
     for (const QVariant &v : m_data->rows(u"SELECT id FROM practice_task WHERE deleted = 0 AND card_id = ?"_s, { from }))
         ok = ok && store->update(u"practice_task"_s, v.toMap().value(u"id"_s).toString(), { { u"card_id"_s, into } });
@@ -607,28 +609,90 @@ QVariantMap Practice::point(const QString &pointId) const
 
 // ------------------------------------------------------------------ lessons and closings
 
-QString Practice::addLesson(const QString &cardId, const QString &date, const QString &preparation, const QStringList &dran)
+QString Practice::addLesson(const QString &cardId, const QString &date, const QString &preparation)
 {
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty() || date.isEmpty())
         return {};
     return m_data->m_store->create(u"lesson_entry"_s, { { u"card_id"_s, card }, { u"date"_s, date }, { u"state"_s, 0 },
-                                                        { u"preparation"_s, preparation },
-                                                        { u"dran"_s, dran.isEmpty() ? QString() : toJson(dran) } });
+                                                        { u"preparation"_s, preparation } });
 }
 
 bool Practice::moveLesson(const QString &entryId, const QString &date)
 {
     // A different date, the same lesson (I-01); its closings are not touched
-    return !date.isEmpty() && updateLive(u"lesson_entry"_s, entryId, { { u"date"_s, date } });
+    const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
+    if (!isLive(entry) || date.isEmpty())
+        return false;
+    QList<LessonMarks> lessons = lessonMarks(entry.value(u"card_id"_s).toString());
+    const int from = indexOf(lessons, entryId);
+    if (from < 0)
+        return false;
+    if (date != lessons.at(from).date)
+        settleDay(lessons, from, false);
+    if (date > lessons.at(from).date) {
+        // On a later day: what was changed on the way is newer than what this lesson changed. A
+        // mark only discarded there with another preparation goes along, one taken back does not
+        const int to = lastUntil(lessons, date);
+        const QStringList discarded = discardedOnTheWay(lessons, from, to);
+        LessonMarks &moved = lessons[from];
+        if (from < to && lessons.at(from + 1).date < date) {
+            // Lessons between: for them everything stays as it was, the next one takes it over
+            LessonMarks &next = lessons[from + 1];
+            for (const QString &id : std::as_const(moved.set))
+                if (next.change(id) == LessonMarks::None)
+                    next.set << id;
+            for (const QString &id : std::as_const(moved.taken))
+                if (next.change(id) == LessonMarks::None)
+                    next.taken << id;
+            next.changed = true;
+            moved.set.clear();
+            moved.taken.clear();
+        } else {
+            moved.set.removeIf([&](const QString &id) { return lastChange(lessons, id, from, to) != LessonMarks::None; });
+            moved.taken.removeIf([&](const QString &id) { return lastChange(lessons, id, from, to) == LessonMarks::Set; });
+        }
+        moved.changed = true;
+        moved.set << discarded;
+        notDiscarded(lessons, date, discarded);
+    }
+    m_data->m_store->beginBatch();
+    const bool ok = storeMarks(lessons) && updateLive(u"lesson_entry"_s, entryId, { { u"date"_s, date } });
+    return m_data->m_store->endBatch(ok) && ok;
 }
 
 bool Practice::cancelLesson(const QString &entryId)
 {
     // A lesson that was closed is not cancelled afterwards
-    return available()
-           && m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty()
-           && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
+    if (!available()
+        || !m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty())
+        return false;
+    QList<LessonMarks> lessons = lessonMarks(m_data->m_store->get(u"lesson_entry"_s, entryId).value(u"card_id"_s).toString());
+    if (const int at = indexOf(lessons, entryId); at >= 0)
+        settleDay(lessons, at, true);
+    m_data->m_store->beginBatch();
+    const bool ok = storeMarks(lessons) && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
+    return m_data->m_store->endBatch(ok) && ok;
+}
+
+bool Practice::handMarks(const QString &entryId, const QString &targetId)
+{
+    // The preparation goes into a lesson that is there already: its marks stand in it anyway,
+    // but for those discarded on the way with another preparation. Also when it is closed: what
+    // was given in it is in its closing, a mark stands from there on (review round 3)
+    const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
+    QList<LessonMarks> lessons = lessonMarks(entry.value(u"card_id"_s).toString());
+    const int from = indexOf(lessons, entryId);
+    const int to = indexOf(lessons, targetId);
+    if (from < 0 || to <= from)
+        return from >= 0 && to >= 0;   // nothing to hand over
+    const QStringList discarded = discardedOnTheWay(lessons, from, to);
+    if (discarded.isEmpty())
+        return true;
+    lessons[to].set << discarded;
+    lessons[to].changed = true;
+    notDiscarded(lessons, lessons.at(to).date, discarded);
+    return storeMarks(lessons);
 }
 
 QVariantMap Practice::lesson(const QString &entryId) const
@@ -641,7 +705,246 @@ QVariantMap Practice::lesson(const QString &entryId) const
              { u"date"_s, row.value(u"date"_s) },
              { u"state"_s, row.value(u"state"_s).toInt() },
              { u"preparation"_s, row.value(u"preparation"_s).toString() },
-             { u"dran"_s, fromJson(row.value(u"dran"_s).toString()).toStringList() } };
+             { u"dran"_s, fromJson(row.value(u"dran"_s).toString()).toMap().value(u"set"_s).toStringList() } };
+}
+
+QVariantList Practice::lessonRows(const QString &cardId) const
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return {};
+    // Cancelled ones too: a mark does not go because a lesson did not take place
+    QVariantList binds;
+    const QString where = inFamily(u"card_id"_s, cardFamily(card), &binds);
+    return m_data->rows(u"SELECT * FROM (SELECT id, card_id, date, state, dran, (SELECT MIN(closed_at) FROM lesson_close "
+                        u"WHERE deleted = 0 AND kind = 0 AND entry_id = lesson_entry.id) AS closed FROM lesson_entry "
+                        u"WHERE deleted = 0 AND "_s + where
+                            + u") ORDER BY date, (closed IS NULL AND state <> 2), closed, id"_s,
+                        binds);
+}
+
+Practice::LessonMarks::Change Practice::LessonMarks::change(const QString &id) const
+{
+    return set.contains(id) ? Set : taken.contains(id) ? Taken : dropped.contains(id) ? Dropped : None;
+}
+
+QList<Practice::LessonMarks> Practice::lessonMarks(const QString &cardId) const
+{
+    // Each lesson says what changed in it: marks set, taken back by hand, or gone because the
+    // preparation was discarded. What stands is the sum of all lessons up to it
+    QList<LessonMarks> out;
+    QStringList before;
+    for (const QVariant &v : lessonRows(cardId)) {
+        const QVariantMap row = v.toMap();
+        LessonMarks l { row.value(u"id"_s).toString(), row.value(u"date"_s).toString(), row.value(u"state"_s).toInt() };
+        const QVariant stored = fromJson(row.value(u"dran"_s).toString());
+        if (stored.typeId() == QMetaType::QVariantList) {
+            // Of the version before: the whole list. Read as the changes to the lesson before
+            const QStringList list = stored.toStringList();
+            for (const QString &id : list)
+                if (!before.contains(id))
+                    l.set << id;
+            for (const QString &id : std::as_const(before))
+                if (!list.contains(id))
+                    l.taken << id;
+            l.changed = true;
+        } else {
+            const QVariantMap changes = stored.toMap();
+            l.set = changes.value(u"set"_s).toStringList();
+            l.taken = changes.value(u"taken"_s).toStringList();
+            l.dropped = changes.value(u"dropped"_s).toStringList();
+        }
+        out << l;
+        before = addChanges(before, l);
+    }
+    return out;
+}
+
+bool Practice::storeMarks(const QList<LessonMarks> &lessons)
+{
+    m_data->m_store->beginBatch();
+    bool ok = true;
+    for (const LessonMarks &l : lessons) {
+        if (!l.changed)
+            continue;
+        QVariantMap changes;
+        if (!l.set.isEmpty())
+            changes.insert(u"set"_s, l.set);
+        if (!l.taken.isEmpty())
+            changes.insert(u"taken"_s, l.taken);
+        if (!l.dropped.isEmpty())
+            changes.insert(u"dropped"_s, l.dropped);
+        ok = ok && updateLive(u"lesson_entry"_s, l.id, { { u"dran"_s, changes.isEmpty() ? QString() : toJson(changes) } });
+    }
+    return m_data->m_store->endBatch(ok) && ok;
+}
+
+QStringList Practice::addChanges(QStringList marks, const LessonMarks &l)
+{
+    marks.removeIf([&](const QString &id) { return l.taken.contains(id) || l.dropped.contains(id); });
+    for (const QString &id : l.set)
+        if (!marks.contains(id))
+            marks << id;
+    return marks;
+}
+
+QStringList Practice::standing(const QList<LessonMarks> &lessons, int until)
+{
+    QStringList marks;
+    for (int i = 0; i <= until; ++i)
+        marks = addChanges(marks, lessons.at(i));
+    return marks;
+}
+
+int Practice::indexOf(const QList<LessonMarks> &lessons, const QString &entryId)
+{
+    for (int i = 0; i < lessons.size(); ++i)
+        if (lessons.at(i).id == entryId)
+            return i;
+    return -1;
+}
+
+int Practice::lastUntil(const QList<LessonMarks> &lessons, const QString &date)
+{
+    int last = -1;
+    for (int i = 0; i < lessons.size(); ++i)
+        if (lessons.at(i).date <= date)
+            last = i;
+    return last;
+}
+
+Practice::LessonMarks::Change Practice::lastChange(const QList<LessonMarks> &lessons, const QString &id, int after, int until)
+{
+    for (int i = until; i > after; --i)
+        if (const LessonMarks::Change c = lessons.at(i).change(id); c != LessonMarks::None)
+            return c;
+    return LessonMarks::None;
+}
+
+QStringList Practice::discardedOnTheWay(const QList<LessonMarks> &lessons, int from, int to)
+{
+    // Taken back by hand anywhere on the way: stays away, whatever was discarded after it
+    QStringList out;
+    for (const QString &id : standing(lessons, from)) {
+        const auto byHand = [&](const LessonMarks &l) { return l.taken.contains(id); };
+        if (lastChange(lessons, id, from, to) == LessonMarks::Dropped
+            && std::none_of(lessons.cbegin() + from + 1, lessons.cbegin() + to + 1, byHand))
+            out << id;
+    }
+    return out;
+}
+
+void Practice::notDiscarded(QList<LessonMarks> &lessons, const QString &date, const QStringList &ids)
+{
+    // They are back from that day on: a preparation discarded there or later says no more that
+    // they are gone (nor may the order of two cancelled lessons on a day decide)
+    for (LessonMarks &l : lessons)
+        if (l.date >= date && l.dropped.removeIf([&](const QString &id) { return ids.contains(id); }) > 0)
+            l.changed = true;
+}
+
+void Practice::settleDay(QList<LessonMarks> &lessons, int at, bool stays)
+{
+    // This lesson leaves its place in the order of its day: cancelled (stays) it comes before
+    // the closed ones, moved it is gone. What it said last about a task still counts there: the
+    // others of the day do not say the opposite any more. When it only moves, that goes for the
+    // cancelled ones alone: a closed or open one keeps what it shows
+    const LessonMarks here = lessons.at(at);
+    for (int i = 0; i < at; ++i) {
+        LessonMarks &l = lessons[i];
+        if (l.date != here.date || (!stays && l.state != 2))
+            continue;
+        const auto gone = [&](const QString &id) { return here.taken.contains(id) || here.dropped.contains(id); };
+        const auto set = [&](const QString &id) { return here.set.contains(id); };
+        const qsizetype changes = l.set.removeIf(gone) + (stays ? l.taken.removeIf(set) + l.dropped.removeIf(set) : 0);
+        l.changed = l.changed || changes > 0;
+    }
+}
+
+void Practice::keepShown(QList<LessonMarks> &lessons, int at)
+{
+    // Closed, a lesson comes before the open ones of its day. Where it followed one of them (two
+    // devices), what it showed because of that becomes its own (review round 3)
+    const QStringList shown = standing(lessons, at);
+    LessonMarks &here = lessons[at];
+    QStringList before;
+    for (int i = 0; i < at; ++i)
+        if (lessons.at(i).date != here.date || lessons.at(i).state != 0)
+            before = addChanges(before, lessons.at(i));
+    before = addChanges(before, here);
+    for (const QString &id : shown)
+        if (!before.contains(id))
+            here.set << id, here.changed = true;
+    for (const QString &id : std::as_const(before))
+        if (!shown.contains(id))
+            here.taken << id, here.changed = true;
+    // … and the open ones that come after it now say no more the opposite: it was the last word
+    for (int i = 0; i < at; ++i) {
+        LessonMarks &l = lessons[i];
+        if (l.date != here.date || l.state != 0)
+            continue;
+        const qsizetype changes = l.set.removeIf([&](const QString &id) { return here.taken.contains(id); })
+            + l.taken.removeIf([&](const QString &id) { return here.set.contains(id); });
+        l.changed = l.changed || changes > 0;
+    }
+}
+
+void Practice::changeMark(QList<LessonMarks> &lessons, int at, const QString &id, LessonMarks::Change to)
+{
+    // The newest decision counts: here, in every later lesson, and in the others of this day
+    // that are not closed (their order can still change)
+    const bool set = to == LessonMarks::Set;
+    for (int i = 0; i < lessons.size(); ++i) {
+        LessonMarks &l = lessons[i];
+        if (i < at && (l.date != lessons.at(at).date || l.state == 1))
+            continue;
+        const qsizetype gone = set ? l.taken.removeAll(id) + l.dropped.removeAll(id) : l.set.removeAll(id);
+        l.changed = l.changed || gone > 0;
+    }
+    // A mark that stands already needs no second one. Taken back is written down in any case: an
+    // older preparation that moves here later must not bring it again
+    if (set && standing(lessons, at).contains(id))
+        return;
+    LessonMarks &here = lessons[at];
+    here.taken.removeAll(id);
+    here.dropped.removeAll(id);
+    (set ? here.set : to == LessonMarks::Taken ? here.taken : here.dropped) << id;
+    here.changed = true;
+}
+
+QStringList Practice::dueTasks(const QString &cardId, const QString &date, const QString &entryId) const
+{
+    QStringList out;
+    QHash<QString, int> place;
+    const QList<LessonMarks> lessons = lessonMarks(cardId);
+    for (const QString &id : standing(lessons, entryId.isEmpty() ? lastUntil(lessons, date) : indexOf(lessons, entryId))) {
+        const QVariantMap t = m_data->m_store->get(u"practice_task"_s, id);
+        if (isLive(t) && t.value(u"state"_s).toInt() != Finished) {
+            out << id;
+            place.insert(id, t.value(u"position"_s).toInt());
+        }
+    }
+    // In the teacher's order, not in that of marking
+    std::stable_sort(out.begin(), out.end(), [&](const QString &a, const QString &b) { return place.value(a) < place.value(b); });
+    return out;
+}
+
+bool Practice::setDue(const QString &entryId, const QStringList &due, const QStringList &base, bool discarded)
+{
+    const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
+    if (!isLive(entry))
+        return false;
+    QList<LessonMarks> lessons = lessonMarks(entry.value(u"card_id"_s).toString());
+    const int at = indexOf(lessons, entryId);
+    if (at < 0)
+        return false;
+    for (const QString &id : base)
+        if (!due.contains(id))
+            changeMark(lessons, at, id, discarded ? LessonMarks::Dropped : LessonMarks::Taken);
+    for (const QString &id : due)
+        if (!base.contains(id))
+            changeMark(lessons, at, id, LessonMarks::Set);
+    return storeMarks(lessons);
 }
 
 QVariantList Practice::closingRows(const QString &studentId, const QString &cardId) const
@@ -850,7 +1153,16 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     const QString card = rootCard(entry.value(u"card_id"_s).toString());
     if (card.isEmpty())
         return {};
-    const QString closedAt = at.toUTC().toString(Qt::ISODateWithMs);
+    QString closedAt = at.toUTC().toString(Qt::ISODateWithMs);
+    // After the lessons of that day that are closed already, also when the clock of the device
+    // that closed them is ahead: their order says what each of them shows (review round 4)
+    for (const QVariant &v : lessonRows(card)) {
+        const QVariantMap row = v.toMap();
+        const QString closed = row.value(u"closed"_s).toString();
+        if (row.value(u"id"_s) != entryId && row.value(u"date"_s) == entry.value(u"date"_s) && closed >= closedAt)
+            closedAt = QDateTime::fromString(closed, Qt::ISODateWithMs).addMSecs(1).toUTC().toString(Qt::ISODateWithMs);
+    }
+    QList<LessonMarks> lessons = lessonMarks(card);   // in the order before the closing
     QStringList made;
     QList<QPair<QString, QString>> publish;   // point, closing
     store->beginBatch();
@@ -913,8 +1225,11 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     }
     for (const auto &[pointId, closingId] : std::as_const(publish))
         ok = ok && store->update(u"task_point"_s, pointId, { { u"published_in"_s, closingId } });
-    if (!made.isEmpty() && entry.value(u"state"_s).toInt() != 1)
-        ok = ok && store->update(u"lesson_entry"_s, entryId, { { u"state"_s, 1 } });
+    if (!made.isEmpty() && entry.value(u"state"_s).toInt() != 1) {
+        if (const int here = indexOf(lessons, entryId); here >= 0)
+            keepShown(lessons, here);
+        ok = ok && storeMarks(lessons) && store->update(u"lesson_entry"_s, entryId, { { u"state"_s, 1 } });
+    }
     if (!store->endBatch(ok) || !ok)
         return {};
     return made;

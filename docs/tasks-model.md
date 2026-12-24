@@ -36,7 +36,7 @@ The acceptance cases become the core tests (`tests/tst_practice.cpp`).
 | `membership.card_id` | text (v9 field) | Lesson → card. Linked lessons share a card. At activation: memberships with the same `shared_key` (schema 6, linked weekdays) get one card, a group lesson's memberships one card, every other membership its own card; card id = UUIDv5 of that key, the same on every device. |
 | `practice_task` | `card_id`, `student_id`, `group_key`, `own_fields`, `title`, `kind`, `state`, `paused_until`, `position`, `private`, `piece_id`, `edited`, `source_task_id`, `created`, `finished` | A main task (D-02). `state`: 0 planned, 1 active, 2 paused, 3 finished (four real states; "card off" is not a state, I-29). `kind`: 0 practise, 1 to-do (a tick). Group tasks are one copy per member with a shared `group_key`; `own_fields` lists fields changed for one member only, so "for all" does not overwrite them. `edited` marks a late change from an old device after the takeover (E1, roadmap §5.1). `source_task_id`: the beta task it was taken over from. |
 | `task_point` | `task_id`, `text`, `position`, `done_on`, `private`, `published_in` | A point (D-03) with its own identity. `done_on`: the day it was ticked ('' = open), each point on its own. `published_in`: the closing that first published it ('' = draft, D-05/D-25). A changed exercise is a new point; the old one stays (I-25). |
-| `lesson_entry` | `card_id`, `date`, `state`, `preparation`, `dran`, `note_id`, `plan_id` | A concrete lesson (D-06) with its own identity, independent of its date (moving keeps it, I-01). `state`: 0 prepared, 1 held, 2 cancelled. `preparation`: the private draft (I-07); `dran`: ids of tasks/points planned for it (not a state change, I-13). Two lessons on the same day stay two entries (I-15). |
+| `lesson_entry` | `card_id`, `date`, `state`, `preparation`, `dran`, `note_id`, `plan_id` | A concrete lesson (D-06) with its own identity, independent of its date (moving keeps it, I-01). `state`: 0 prepared, 1 held, 2 cancelled. `preparation`: the private draft (I-07); `dran`: what changed about "dran" in this lesson, `{set, taken, dropped}` with task ids (not a state change, I-13; see "dran" stands until it is taken back, D-09). Two lessons on the same day stay two entries (I-15). |
 | `lesson_close` | `entry_id`, `card_id`, `student_id`, `predecessor`, `kind`, `public_state`, `internal_state`, `new_round`, `closed_at`, `resolves` | The immutable closing of a lesson for one student (D-10). `kind`: 0 closing, 1 correction, 2 takeover at activation, 3 choice after a conflict, 4 joined (two cards joined, see below). `public_state`: JSON of the tasks and public points as given (order, states, ticks) – the student files come only from this. `internal_state`: the same with private parts, for the history and the archive. `new_round`: 1 only for a closing of a held lesson with active task management that gives at least one task for practice (I-08, I-10; no empty round); the round id is the closing's id. Positions in a state are the order as given (0, 1, 2 …, I-14). `predecessor`: the previous closing of this student on this card ('' for the first). |
 | `task_feedback` | `task_id`, `student_id`, `round`, `practised`, `works`, `done`, `at` | One answer of the student ("Geübt/Klappt", or the tick of a to-do task) for a task in a round (I-12). Each answer is its own immutable record with id = UUIDv5 of task, student, round and `at`, so every device that takes the same answer in has the same record; the newest answer (`at`, then id) of a round counts. Two devices that take in different answers offline end up with the same single answer. `recordFeedback` checks that the task is the student's and the round a closing of this student on the task's card. Transported as before through the feedback file, now with the round. |
 | `note.visibility` | int (v9 field) | 0 normal, 1 "Nur für mich" for the whole note (D-35). Private text ranges are a mark inside the note text, not a field. Existing notes stay normal (I-27). |
@@ -151,6 +151,36 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
   `savePracticeLesson(…, entryId)`, `savePracticePreparation(…, entryId)`,
   `practiceCardInfo().unclosedId`). Without an id, the day's open lesson comes first, then a
   held one; an id of another card or day is refused.
+- **"dran" stands until it is taken back (D-09, OP-60).** `lesson_entry.dran` holds only what
+  changed in a lesson: `set` (marked), `taken` (taken back by hand), `dropped` (gone because the
+  preparation was discarded). What stands is the sum of all lessons up to it, cancelled ones
+  included (`Practice::lessonMarks`, `standing`; written by `storeMarks`
+  only: `setDue`, `moveLesson`, `handMarks`, `cancelLesson`, `closeLesson`, `mergeCards`). The newest decision counts for its lesson and all later ones (`changeMark`),
+  also when the lesson is cancelled or moves away from others of its day (`settleDay`)
+  or is closed before an open one it followed (`keepShown`). A closing always comes after those
+  of its day that are there already, whatever the clocks say (`closeLesson`).
+  Until round 2 of PR #30 each lesson held the whole list (`[…]`): read as the changes to the
+  lesson before, written in the new form with the next change on that card.
+  A finished task is not shown as due; its mark comes back when "geschafft" is taken back
+  (22.12.2026).
+- **A preparation (OP-58, OP-61).** `lesson_entry.preparation` is `prepared` from "Vorbereiten"
+  until the lesson window saves the lesson. `practicePreparations` gives the cards: the plans
+  with the chosen tasks, and a card of its own for chosen tasks without text. The hint "saved,
+  not closed" leaves out a lesson only prepared until it has begun. `postponePreparation` and
+  `discardPreparation` take the text and the prepared lesson together; a lesson written down or
+  closed is never moved or cancelled by them. A preparation that moves brings
+  what its card shows; not what was taken back by hand on the way, but what was only discarded
+  there with another preparation. It stands on until it is taken back, or
+  until a day whose preparation was discarded (what was discarded in between is void). Lessons in between keep
+  their marks; on the days the card left, what stood there without it counts. If the new day has
+  a lesson already, that one gets the discarded marks, closed or not (`Practice::handMarks`). Sample data of the
+  version before did not note `prepared`: `AppController::markPreparations` does it once, when
+  they open for the first time (`preparations_marked` in `meta`), and only for days to come: an
+  older one may have been held and saved without a note, it stays a lesson.
+- **Another lesson on the same day (OP-59).** The id `new` asks for one of its own
+  (`practiceLesson`, `savePracticeLesson`); `practiceHistory` numbers the lessons of such a day
+  (`of_day`). Without an id the day's lesson is the open one, else the one closed last
+  (`lessonOfDay`).
 - **An ended lesson (decision 18.12.2026, A).** `membership.end_date` is the first day without
   the student (active means `end_date > today`). After the end the card is a record through
   that membership: no task edit, state, order, delete, preparation or correction; the lesson
@@ -186,13 +216,15 @@ The screen shows them as small fill bars (decision 18.12.2026): `practisedFill()
 
 Notes and plans follow "the last change wins" (Leitlinien §3) – with one exception at one place,
 `DataService::gateAllows(entity, id, forAll, loaded, loadedPrivate)`. Every save of a note or plan from a window
-passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planToNote`,
+passes it (`updateNote`, `savePlan` for a plan that exists, `finishPlan`, `planToNote`, `planIntoNote`,
 `planToTasks`; the old task editor asks it before its first write). It refuses when:
 
 - the row itself is deleted – a silent "saved" would lose what was typed (S1); on real data as well
   (a deleted copy of a group note is simply not written: `groupCopies` leaves it out);
 - (test mode only) the row got text "Nur für mich" since the window loaded `loaded`, i.e. its text
-  now differs from `loaded` and has a range (`changedToPrivate`) – the old text would make it public
+  now has a private part that `loaded` did not have (`changedToPrivate`: the same words, as often,
+  and not standing in the public text of `loaded` too, whatever the spaces; a change of the public
+  part alone does not block, OP-56) – the old text would make it public
   (S4); or (a note) it has the switch "Nur für mich" now, did not when the window loaded it
   (`loadedPrivate`), and its text differs – the old text would lose what was written with it (S1,
   review round 7);
@@ -253,12 +285,23 @@ with (review rounds 12 and 13):
   (`beginReplace`): nothing in the open data changed meanwhile, here or by a sync with another
   device, and the decision was not taken back (`cancelReplace`, called wherever it changes:
   another choice, a device forgotten, the Nextcloud disconnected or signed into again, a
-  reset; rule `check_replace_decisions`). Otherwise nothing is replaced and the user is told). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
+  reset; rule `check_replace_decisions`). Wi-Fi and the Nextcloud have a ticket of their own
+  (`ReplaceBy`): removing a device or the account takes back only its own, a new answer to how
+  the data go together takes back both. After a Wi-Fi replace every other device waits for its
+  own answer (it may still have the data from before), and "together" with one frees no other. Otherwise nothing is replaced and the user is told). An empty, broken, too new or meanwhile changed folder replaces nothing and joins
   nothing; the user is told and still asked before joining. "Replace with the other device's
   data" over Wi-Fi works the same way (`WifiSync::loadInto`, `WifiController::replaceByPeer`).
   Open: an upload that broke off after some batches, or a missing or renamed batch, leaves a
-  valid but incomplete folder that is loaded as it is (OP-73, phase 6); a failed check whether
-  the folder exists still merges (OP-72);
+  valid but incomplete folder that is loaded as it is (OP-73, phase 6). A check that fails, or a
+  folder or key file that is gone meanwhile, ends the replace too: it never sets up a new folder
+  (OP-72). `FolderSync::unlock` is told what the page asked about (`Want`): the folder that is
+  there or a new one, also for a device without data of its own. A new one joins none that is there after
+  all, its key file is created with `If-None-Match: *` and never written over another one: the
+  question comes (`aFolderThatIsThereAgainIsAskedAbout`, `aFolderThatAppearsWhileSettingUp`). A folder with data
+  but without a readable key file (gone, empty) is kept under a new name first, a new key never comes on top of it
+  (`aFolderWithoutItsKeyFile`). Where the page
+  asks nothing because the folder has the same data (`sharesData`), that is looked at once more before
+  joining (`sameDataThatAreNoLongerThere`);
 - `inWorkerForData` does not hold it and drops its result when the data was switched meanwhile
   (checking the Nextcloud folder, pairing over Wi-Fi: they change nothing on the server); the
   user is told to try again; a folder check dropped by the switch runs again;
@@ -303,8 +346,11 @@ the screen's; where the model checks itself, the row says so.
 | `deletePracticeTask` | yes: `practiceWritable` | n/a – no lesson day | yes: the task's card and student | no – deletes the one task named | n/a – removes only | `staleWindowKeepsWhatChangedElsewhere`, `endedLessonIsReadOnly` |
 | `setPracticeTaskState` | yes: `practiceWritable` | n/a – no lesson day | yes: a task of `tasks(card, student)` | no – the state chosen on the card now | n/a – state only | `taskCardChangesStates`, `endedLessonIsReadOnly` |
 | `setPracticeTasksEnabled` | yes: `lessonEnded` today | n/a – a setting | yes: the membership's own card | no – the switch as set | n/a – a setting | `endedLessonRefusesTheLastWays` |
-| `savePracticeLesson` | yes: no lesson from the end on; `record` mode after it | yes: `lessonNotYet` | yes: tasks of the card and student, points of their task, the note of the student | yes: `baseTitle`, `baseState`, `baseUntil`, `baseText`, `baseDone`, `basePriv`; deleted elsewhere skipped | yes: `priv` only where changed | `staleWindowKeepsWhatChangedElsewhere`, `deletedElsewhereIsSkipped`, `endedLessonIsReadOnly`, `closingCountsOnlyWhoHadTheLesson`, `lessonWindowRefusesAnotherStudentsTask` |
-| `savePracticePreparation` | yes: day and today | yes: `lessonNotYet` | yes: due tasks of the card, the plan of the student | no – the due list the window decided; a due task deleted elsewhere (own card and student) is left out | n/a – no text | `preparationKeepsWhatIsDue`, `preparationSkipsATaskDeletedElsewhere`, `refusedSaveLeavesNoCard`, `endedLessonIsReadOnly` |
+| `savePracticeLesson` | yes: no lesson from the end on; `record` mode after it | yes: `lessonNotYet` | yes: tasks of the card and student, points of their task, the note of the student | yes: `baseTitle`, `baseState`, `baseUntil`, `baseText`, `baseDone`, `basePriv`, `baseDue`; deleted elsewhere skipped | yes: `priv` only where changed | `aMarkOfAnotherDeviceStays`, `dueMarkSurvivesLessonClosing`, `aSecondLessonOnTheSameDay`, `staleWindowKeepsWhatChangedElsewhere`, `deletedElsewhereIsSkipped`, `endedLessonIsReadOnly`, `closingCountsOnlyWhoHadTheLesson`, `lessonWindowRefusesAnotherStudentsTask` |
+| `savePracticePreparation` | yes: day and today | yes: `lessonNotYet` | yes: due tasks of the card, the plan of the student | yes: the due list against the one the window loaded (`loadedDue`); a due task deleted elsewhere (own card and student) is left out | n/a – no text | `aMarkOfAnotherDeviceStays`, `preparationKeepsWhatIsDue`, `preparationSkipsATaskDeletedElsewhere`, `refusedSaveLeavesNoCard`, `endedLessonIsReadOnly` |
+| `postponePreparation` | yes: today, and not to a day from the end on | n/a – a later day only | yes: the student's own plan, the card's own lesson | no – moves what stands there now | n/a – the text moves as it is (`postponePlan`) | `preparationMovesWithItsTasks`, `preparationOfAnotherOrAnEndedLesson` |
+| `discardPreparation` | yes: today; a text left over there can go, nothing else | n/a – removes only | yes: the student's own plan, the card's own lesson | no – discards what the card shows, asked before | n/a – removes only | `preparationMovesWithItsTasks`, `preparationOfAnotherOrAnEndedLesson` |
+| `onlyPrepared` | n/a – reads a row | n/a – reads a row | n/a – reads a row | n/a – reads a row | n/a – reads a row | `theHintWaitsForTheLesson`, `preparationsShowTheChosenTasks` |
 | `completePracticeLesson` | yes: no lesson from the end on | yes: `lessonNotYet` | yes: the membership's student, a lesson of the card and day | n/a – closes as it is | n/a – the closing keeps private parts internal | `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson`, `olderApiClosesTheLessonItNames` |
 | `correctPracticeLesson` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – the newest lesson | yes: the membership's student | no – corrects the newest closing as it is now | yes: candidates leave out private parts | `correctionAndChoiceFromTheScreen`, `endedLessonIsReadOnly`, `noCorrectionWhileVersionsDisagree` |
 | `choosePracticeVersion` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – a closing that exists | yes: the membership's student, a closing of the conflict | n/a – a version is chosen as a whole | n/a – no text | `endedLessonRefusesTheLastWays`, `correctionAndChoiceFromTheScreen` |
@@ -314,6 +360,7 @@ the screen's; where the model checks itself, the row says so.
 | `lessonNotYet` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `closingCountsOnlyWhoHadTheLesson` |
 | `planToTasks` | no – the old task path (schema 8, OP-38) | no – the old task path (OP-38) | no – takes a plan id; the screen passes only plans of the open lesson (`Data.plans(membership)`) | yes: the gate (`gateAllows`) – refused when the plan itself is deleted (a deleted copy is left out), or (test mode) it got a range "Nur für mich" since the sheet loaded it, or (für alle) another copy has such text the sheet does not show; otherwise the last change wins | yes: a block with a private part goes into the private note | `privatePlanNeverBecomesATask`, `planToTasksRefusesAPlanChangedMeanwhile`, `realDataPlanChangedElsewhereStillBecomesTasks`, `privateBlockOfAPlanStaysPrivate` |
 | `updateNote` | n/a – the note may change after the end (decision A) | n/a – a note | no – takes a note id; the screen passes the note it opened | yes: the gate (`gateAllows`) – refused when the note itself is deleted (a deleted copy is left out), or (test mode) it got a range "Nur für mich", or the switch with another text, since the window loaded it, or (für alle) another copy has such text the window does not show; otherwise the last change wins (also an old private window over a note made public elsewhere: the safe direction) | yes: an old text never undoes a range, in no copy | `oldTextDoesNotUndoAPrivateRange`, `gateRefusesARowDeletedMeanwhile`, `gateLooksAtEveryCopy`, `gateKnowsANoteSwitchedPrivate`, `gateKnowsACopyWithTheSwitch`, `forAllSkipsACopyDeletedElsewhere` |
+| `planIntoNote` | n/a – the note may change after the end (decision A) | n/a – a note that exists | yes: the note and the plan of one student | yes: the gate (`gateAllows`) for the plan and for the note, both before anything is written; both are written or neither | yes: the plan's private ranges go into the note as they are; an old text never undoes a range | `preparationBecomesALesson`, `gateRefusesARowDeletedMeanwhile` |
 | `planToNote` | n/a – a plan, not the card | n/a – the plan's day | no – takes a plan id; the screen passes only plans of the open lesson | yes: the gate (`gateAllows`) – refused when the plan itself is deleted (a deleted copy is left out), or (test mode) it got a range "Nur für mich" since the sheet loaded it (passed on to the note editor), or (für alle) another copy has such text; no note is made then | yes: its private ranges go into the note as they are | `planToNoteRefusesAPlanMadePrivateMeanwhile`, `gateRefusesARowDeletedMeanwhile` |
 | `Practice::ensureCard` | no – reading a card makes it; writes nothing else | n/a – no day | yes: the membership's card | n/a – computed id | n/a – no text | `cardsAreTheSameOnEveryDevice` |
 | `Practice::linkLessons` | no – not wired to the screen yet (phase 7) | n/a – no day | yes: own student's lessons only | n/a – joins cards | n/a – no text | `linkedLessonsShareOneCard` |
@@ -334,8 +381,10 @@ the screen's; where the model checks itself, the row says so.
 | `Practice::movePoint` | no – not called by the screen (the sheet writes positions) | n/a – no day | no – not called by the screen | n/a – one step | n/a – order only | `taskSheetKeepsAnOrderChangedElsewhere` |
 | `Practice::removePoint` | no – through `savePracticeTask` | n/a – no day | no – through `savePracticeTask` | n/a – removes | n/a – removes | `deletedElsewhereIsSkipped` |
 | `Practice::addLesson` | no – through the screen functions | no – through the screen functions | no – through the screen functions | n/a – a new one | n/a – no text | `lessonWindowSavesWithoutClosing` |
-| `Practice::moveLesson` | no – not called by the screen | no – not called by the screen | no – not called by the screen | n/a – a day | n/a – no text | `movedAndCancelledLessons` |
-| `Practice::cancelLesson` | no – not called by the screen | n/a – cancels | no – not called by the screen | n/a – cancels | n/a – no text | `movedAndCancelledLessons` |
+| `Practice::setDue` | no – through the screen functions | no – through the screen functions | no – through the screen functions (`dueOf`) | yes: only what differs from the list the window loaded; it counts for the later lessons too | n/a – ids only, never in a public state | `dueMarkSurvivesLessonClosing`, `aMarkOfAnotherDeviceStays` |
+| `Practice::moveLesson` | no – the screen functions check (`postponePreparation`, `discardPreparation`) | no – the screen functions check (`postponePreparation`, `discardPreparation`) | no – the screen functions check (`postponePreparation`, `discardPreparation`) | n/a – a day | n/a – no text | `preparationMovesWithItsTasks`, `movedAndCancelledLessons` |
+| `Practice::handMarks` | no – the screen function checks (`postponePreparation`) | no – the screen function checks (`postponePreparation`) | no – through the screen function; both lessons on one card | n/a – adds only marks discarded on the way, none taken back by hand | n/a – ids only, never in a public state | `movingPastALessonWhereItWasTakenBack` |
+| `Practice::cancelLesson` | no – the screen functions check (`postponePreparation`, `discardPreparation`) | n/a – cancels | no – the screen functions check (`postponePreparation`, `discardPreparation`) | n/a – cancels | n/a – no text | `preparationMovesWithItsTasks`, `movedAndCancelledLessons` |
 | `Practice::closeLesson` | yes: students on the lesson's day (`studentsOf`) | yes: `studentsOf` counts `start_date` | yes: the card's students | n/a – closes as it is | yes: private parts only in the internal state | `closingAgainMakesNothing`, `closingCountsOnlyWhoHadTheLesson` |
 | `Practice::correct` | yes: `stillHasLesson` | n/a – the newest lesson | no – through `correctPracticeLesson` | n/a – as it is now | yes: a withdrawn private part goes | `correctionKeepsTheOriginal`, `endedLessonIsReadOnly` |
 | `Practice::choose` | yes: `stillHasLesson` | n/a – a closing that exists | yes: a closing of the student's conflict | n/a – a version as a whole (its states and pause ends, also where both paused, also an open pause of the chosen version; an old closing without an end day says nothing about it, chosen or not; a pause set after the closings stays) | n/a – no text | `choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd`, `choosingAnOldClosingWithoutEndKeepsTheEnd`, `choosingAVersionSettlesTheStatesItDecides`, `choosingAPausedVersionKeepsItsEnd`, `choosingAVersionTakesItsPauseEndAlone`, `choosingAVersionKeepsAPauseSetAfterwards`, `choosingAnOpenPauseClearsTheOtherEnd`, `endedLessonRefusesTheLastWays` |

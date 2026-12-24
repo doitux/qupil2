@@ -108,11 +108,25 @@ public:
 
     // ------------------------------------------------------------ lessons and closings (D-06, D-10, D-11)
     //! A concrete lesson on a card; prepared until it is held or cancelled
-    QString addLesson(const QString &cardId, const QString &date, const QString &preparation = {},
-                      const QStringList &dran = {});
+    QString addLesson(const QString &cardId, const QString &date, const QString &preparation = {});
     bool moveLesson(const QString &entryId, const QString &date);
     bool cancelLesson(const QString &entryId);
+    //! \a entryId is cancelled because \a targetId takes its place: that one gets the marks
+    //! discarded in between with another preparation
+    bool handMarks(const QString &entryId, const QString &targetId);
     QVariantMap lesson(const QString &entryId) const;
+    /*!
+        "dran" (D-09), read here and nowhere else: the tasks marked for the lesson \a entryId, or
+        (empty) for a new one on \a date. A mark stands until the teacher takes it back, also over
+        a closing: each lesson keeps only what changed in it, the lessons before it the rest. Finished
+        and deleted tasks are not in it; a mark comes back when "geschafft" is taken back
+        (question 3 A, 22.12.2026).
+    */
+    QStringList dueTasks(const QString &cardId, const QString &date, const QString &entryId = {}) const;
+    //! Writes the marks of a lesson: only what differs from \a base (what the window loaded). It
+    //! counts for this lesson and every later one. \a discarded: gone with the preparation, not
+    //! taken back by hand – another preparation that shows the task and moves here brings it
+    bool setDue(const QString &entryId, const QStringList &due, const QStringList &base, bool discarded = false);
     /*!
         Closes a held lesson (I-24): deliberate state changes are already applied; per
         student of the card, with active task management the active, student-visible tasks
@@ -208,6 +222,34 @@ private:
         QStringList alsoSettles;    // other ends with the same content the next closing settles
     };
     Chain chain(const QString &studentId, const QString &cardId) const;
+    //! The card's lessons in their order: by date, on one day the closed ones first
+    QVariantList lessonRows(const QString &cardId) const;
+    //! What changed in one lesson about "dran" (lesson_entry.dran)
+    struct LessonMarks
+    {
+        enum Change { None, Set, Taken, Dropped };
+        QString id;
+        QString date;
+        int state = 0;
+        QStringList set;       // marked here
+        QStringList taken;     // taken back here by hand
+        QStringList dropped;   // gone here because the preparation was discarded
+        bool changed = false;  // to be written
+        Change change(const QString &id) const;
+    };
+    QList<LessonMarks> lessonMarks(const QString &cardId) const;
+    bool storeMarks(const QList<LessonMarks> &lessons);
+    static QStringList addChanges(QStringList marks, const LessonMarks &l);
+    //! The marks standing after the lesson \a until, finished tasks included
+    static QStringList standing(const QList<LessonMarks> &lessons, int until);
+    static int indexOf(const QList<LessonMarks> &lessons, const QString &entryId);
+    static int lastUntil(const QList<LessonMarks> &lessons, const QString &date);
+    static LessonMarks::Change lastChange(const QList<LessonMarks> &lessons, const QString &id, int after, int until);
+    static QStringList discardedOnTheWay(const QList<LessonMarks> &lessons, int from, int to);
+    static void notDiscarded(QList<LessonMarks> &lessons, const QString &date, const QStringList &ids);
+    static void settleDay(QList<LessonMarks> &lessons, int at, bool stays);
+    static void keepShown(QList<LessonMarks> &lessons, int at);
+    static void changeMark(QList<LessonMarks> &lessons, int at, const QString &id, LessonMarks::Change to);
     bool cardHasContent(const QString &cardId) const;
     bool mergeCards(const QString &into, const QString &from);
     QVariantList closingRows(const QString &studentId, const QString &cardId) const;

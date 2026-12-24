@@ -57,7 +57,7 @@ class WifiController : public QObject
     Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY pairingChanged FINAL)
     //! Our IPv4 addresses, for pairing by address when devices do not find each other
     Q_PROPERTY(QStringList addresses READ addresses NOTIFY stateChanged FINAL)
-    //! Paired devices: id, name, online, lastSync, syncing, paused, problem, app and schema
+    //! Paired devices: id, name, online, lastSync, syncing, paused, decidable, problem, app and schema
     //! (its Qupil and database layout; schema 0: not known yet, -1: an older Qupil that does not tell)
     Q_PROPERTY(QVariantList peers READ peers NOTIFY peersChanged FINAL)
     //! Devices nearby that show a pairing code: id, name
@@ -153,7 +153,7 @@ private:
     //! "Replace with the other device's data": load first, then swap (pre-check round 16)
     void replaceByPeer(const QString &peerId);
     //! The join decision is made: every device that waited may sync
-    void finishJoin(const QString &peerId);
+    void finishJoin(const QString &peerId, bool replaced = false);
     void syncAll();
     void accept(qintptr socketDescriptor);
     void applied(const Qupil::WifiSync::Stats &stats);

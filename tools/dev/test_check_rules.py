@@ -237,6 +237,29 @@ def _(root):
     return {"base": base, "strict": True}
 
 
+def nested_repo(root, test):
+    """A header whose class has a struct inside that is named more often than the class itself"""
+    make_repo(root)
+    base = git(root, "rev-parse", "HEAD")
+    (root / "src/app/Practice.h").write_text(
+        "class Practice\n{\n    struct Marks { enum Change { None }; };\n"
+        "    Marks::Change a();\n    Marks::Change b();\n};\n", encoding="utf-8")
+    (root / "tests/tst_x.cpp").write_text(test, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "change")
+    return {"base": base, "strict": True}
+
+
+@case("a struct inside a class is not the file's class", "")
+def _(root):
+    return nested_repo(root, "void t() { Practice p; }\n")
+
+
+@case("a header with a struct inside still needs its class tested", "src/app/Practice.h (Practice)")
+def _(root):
+    return nested_repo(root, "void t() { other(); }\n")
+
+
 # ---------------------------------------------------------------- review round 3: what still got through
 
 
@@ -453,11 +476,29 @@ PICKER_QML = ("import Qupil\nItem {\n    AppFileDialog { id: picker; onChosen: (
               "    AppFolderDialog {\n        id: folders\n    }\n    function go() { picker.pick() }\n}\n")
 
 
-def picker_repo(root, qml):
+def picker_repo(root, qml, change=lambda name, text: text):
     make_repo(root)
     (root / "qml").mkdir()
     (root / "qml/Picker.qml").write_text(qml, encoding="utf-8")
+    for name in ("AppFileDialog", "AppFolderDialog"):   # the real ones
+        text = (HERE.parents[1] / "qml" / f"{name}.qml").read_text(encoding="utf-8")
+        (root / "qml" / f"{name}.qml").write_text(change(name, text), encoding="utf-8")
     return {"extra": ["check_file_dialogs"]}
+
+
+@case("a pick() that opens before it notes the data fails", "AppFileDialog.pick() must note the data first")
+def _(root):
+    return picker_repo(root, PICKER_QML, lambda n, t: t.replace("        noteAsked()\n        open()", "        open()\n        noteAsked()") if n == "AppFileDialog" else t)
+
+
+@case("a folder pick() that notes nothing fails", "AppFolderDialog.pick() must note the data first")
+def _(root):
+    return picker_repo(root, PICKER_QML, lambda n, t: t.replace("        noteAsked()\n        open()", "        open()") if n == "AppFolderDialog" else t)
+
+
+@case("a file handed on for any data fails", "AppFileDialog must hand on a file only for the data it was asked for")
+def _(root):
+    return picker_repo(root, PICKER_QML, lambda n, t: t.replace("askedFor === App.dataGeneration ? chosen(selectedFile) : dropped()", "chosen(selectedFile)"))
 
 
 @case("a file dialog opened with pick() passes", "")
@@ -521,12 +562,16 @@ def _(root):
 
 # ---------------------------------------------------------------- replace decisions (round 16)
 
-SYNC_CPP = ("void SyncController::disconnectNextcloud()\n{\n    m_app->cancelReplace();\n}\n"
-            "void SyncController::fetchUserId(const QString &a)\n{\n    m_app->cancelReplace();\n}\n"
-            "void SyncController::resetAll()\n{\n    m_app->cancelReplace();\n}\n")
-WIFI_CPP = ("void WifiController::resolveJoin(const QString &p, int mode)\n{\n    m_app->cancelReplace();\n}\n"
-            "void WifiController::forget(const QString &p)\n{\n    m_app->cancelReplace();\n}\n"
-            "void WifiController::resetAll()\n{\n    m_app->cancelReplace();\n}\n")
+SYNC_CPP = ("void SyncController::disconnectNextcloud()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
+            "void SyncController::fetchUserId(const QString &a)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
+            "void SyncController::resetAll()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
+            "void SyncController::setPassword(int m)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n    t = m_app->beginReplace(AppController::ReplaceBy::Nextcloud);\n    inWorker<R>(m_app, this, w, d);\n}\n")
+WIFI_CPP = ("void WifiController::resolveJoin(const QString &p, int mode)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\n"
+            "void WifiController::forget(const QString &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
+            "void WifiController::setEnabled(bool on)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
+            "void WifiController::addPeer(const Peer &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
+            "void WifiController::resetAll()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n"
+            "void WifiController::replaceByPeer(int p)\n{\n    t = m_app->beginReplace(AppController::ReplaceBy::Wifi);\n    inWorker<R>(m_app, this, w, d);\n}\n")
 
 
 def replace_repo(root, sync=SYNC_CPP, wifi=WIFI_CPP):
@@ -542,15 +587,92 @@ def _(root):
     return replace_repo(root)
 
 
-@case("forgetting a device without cancelReplace fails", "WifiController::forget changes the decision without cancelReplace()")
+@case("forgetting a device without cancelReplace fails", "WifiController::forget changes the decision without cancelReplace(")
 def _(root):
-    return replace_repo(root, wifi=WIFI_CPP.replace("p)\n{\n    m_app->cancelReplace();", "p)\n{\n    removePeer();"))
+    return replace_repo(root, wifi=WIFI_CPP.replace("p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);", "p)\n{\n    removePeer();"))
 
 
-@case("cancelReplace only in a comment fails", "SyncController::disconnectNextcloud changes the decision without cancelReplace()")
+@case("cancelReplace only in a comment fails", "SyncController::disconnectNextcloud changes the decision without cancelReplace(")
 def _(root):
-    return replace_repo(root, sync=SYNC_CPP.replace("{\n    m_app->cancelReplace();\n}\nvoid SyncController::fetchUserId",
-                                                    "{\n    // m_app->cancelReplace();\n}\nvoid SyncController::fetchUserId"))
+    return replace_repo(root, sync=SYNC_CPP.replace("{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\nvoid SyncController::fetchUserId",
+                                                    "{\n    // m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n}\nvoid SyncController::fetchUserId"))
+
+
+@case("cancelReplace only in a string fails", "SyncController::resetAll changes the decision without cancelReplace(")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("resetAll()\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);", "resetAll()\n{\n    log(\"cancelReplace()\");"))
+
+
+@case("deciding over Wi-Fi leaves a Nextcloud replace running fails", "WifiController::resolveJoin leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n", ""))
+
+
+@case("deciding about the Nextcloud leaves a Wi-Fi replace running fails", "SyncController::setPassword leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", ""))
+
+
+@case("the other way taken back only sometimes fails", "WifiController::resolveJoin leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n", "    if (mode)\n        m_app->cancelReplace(AppController::ReplaceBy::Nextcloud);\n"))
+
+
+@case("the other way taken back after a return fails", "SyncController::setPassword leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", "    if (m == 2)\n        return;\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n"))
+
+
+@case("the other way taken back after the loading began fails", "SyncController::setPassword leaves the other way's replace running")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n", "").replace("    inWorker<R>(m_app, this, w, d);\n", "    inWorker<R>(m_app, this, w, d);\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n"))
+
+
+@case("a ticket of the other way of syncing fails", "WifiController::replaceByPeer takes no ticket (beginReplace) before it loads")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("beginReplace(AppController::ReplaceBy::Wifi)", "beginReplace(AppController::ReplaceBy::Nextcloud)"))
+
+
+@case("a decision taken back only sometimes fails", "WifiController::forget changes the decision without cancelReplace(")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("forget(const QString &p)\n{\n    m_app", "forget(const QString &p)\n{\n    if (p == m_last)\n        m_app"))
+
+
+@case("a ticket taken after the loading began fails", "WifiController::replaceByPeer takes no ticket (beginReplace) before it loads")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("    t = m_app->beginReplace(AppController::ReplaceBy::Wifi);\n    inWorker<R>(m_app, this, w, d);\n",
+                                                    "    inWorker<R>(m_app, this, w, d);\n    t = m_app->beginReplace(AppController::ReplaceBy::Wifi);\n"))
+
+
+@case("loading to replace without holding the data fails", "SyncController::setPassword takes no ticket (beginReplace) before it loads in inWorker")
+def _(root):
+    return replace_repo(root, sync=SYNC_CPP.replace("inWorker<R>", "inWorkerForData<R>"))
+
+
+@case("a return before cancelReplace fails", "WifiController::forget can return before cancelReplace()")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("forget(const QString &p)\n{\n", "forget(const QString &p)\n{\n    if (p.isEmpty())\n        return;\n"))
+
+
+@case("the known first line of setEnabled may return", "")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("setEnabled(bool on)\n{\n", "setEnabled(bool on)\n{\n    if (on == m_enabled)\n        return;\n"))
+
+
+@case("cancelReplace of the other way of syncing fails", "WifiController::forget changes the decision without cancelReplace(")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("forget(const QString &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi)",
+                                                    "forget(const QString &p)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Nextcloud)"))
+
+
+@case("switching Wi-Fi off without cancelReplace fails", "WifiController::setEnabled changes the decision without cancelReplace(")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP.replace("setEnabled(bool on)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);", "setEnabled(bool on)\n{\n    stop();"))
+
+
+@case("a decision function defined twice fails", "WifiController::forget is defined more than once")
+def _(root):
+    return replace_repo(root, wifi=WIFI_CPP + "void WifiController::forget(int row)\n{\n    m_app->cancelReplace(AppController::ReplaceBy::Wifi);\n}\n")
 
 
 @case("a missing decision function fails", "WifiController::resolveJoin not found")

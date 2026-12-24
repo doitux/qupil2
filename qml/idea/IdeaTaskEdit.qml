@@ -128,7 +128,8 @@ ColumnLayout {
         }
         Chip {
             focusPolicy: Qt.TabFocus
-            visible: task.win.prepare
+            // In the lesson as well (OP-60): the mark goes with the tick and comes back without it
+            visible: task.win.prepare || (task.win.marksAllowed && !task.isNew && !task.ticked && !task.win.ticksOnly)
             Layout.alignment: Qt.AlignTop
             kind: "filter"
             text: qsTrId("idea.due")

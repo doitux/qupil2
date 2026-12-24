@@ -1151,6 +1151,16 @@ bool DataService::deleteNote(const QString &id, bool forAll)
 
 // ---------------------------------------------------------------------------- lesson plans
 
+QString DataService::lessonWhen(const QString &membershipId, const QString &date) const
+{
+    // "heute, 14:00" or "Di, 03.11.2026, 14:00": the lesson a plan is for
+    const QVariantMap lesson = m_store->get(u"lesson"_s, m_store->get(u"membership"_s, membershipId).value(u"lesson_id"_s).toString());
+    const QString start = lesson.value(u"irregular"_s).toInt() != 0 ? QString() : lesson.value(u"start_time"_s).toString();
+    //: %1 = time of the lesson
+    return date == todayIso() && !start.isEmpty() ? qtTrId("plan.today_at").arg(start)
+                                                  : formatDate(date, true) + (start.isEmpty() ? QString() : u", "_s + start);
+}
+
 QVariantList DataService::plans(const QString &membershipId) const
 {
     // Each plan with the start of its own lesson (lessons kept together: different days)
@@ -1189,10 +1199,7 @@ QVariantList DataService::plans(const QString &membershipId) const
         p.insert(u"time"_s, start);
         const QDate date = QDate::fromString(p.value(u"date"_s).toString(), Qt::ISODate);
         p.insert(u"today"_s, date == today);
-        // "heute, 14:00" or "Di, 03.11.2026, 14:00": the lesson it is for
-        //: %1 = time of the lesson
-        p.insert(u"when"_s, date == today && !start.isEmpty() ? qtTrId("plan.today_at").arg(start)
-                            : formatDate(p.value(u"date"_s).toString(), true) + (start.isEmpty() ? QString() : u", "_s + start));
+        p.insert(u"when"_s, lessonWhen(p.value(u"membership_id"_s).toString(), p.value(u"date"_s).toString()));
         p.insert(u"due"_s, date.isValid() && (date < today || (date == today && (!startTime.isValid() || now.time() >= startTime))));
         out << p;
     }

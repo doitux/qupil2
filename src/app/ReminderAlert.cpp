@@ -208,7 +208,7 @@ void ReminderAlert::add(const QString &title, const QString &subtitle, const QVa
 {
     if (m_quiet)
         return;
-    m_pending.append(QVariantMap { { u"title"_s, title }, { u"subtitle"_s, subtitle }, { u"items"_s, items } });
+    m_pending.append(QVariantMap { { u"title"_s, title }, { u"subtitle"_s, subtitle }, { u"dataRun"_s, m_dataRun }, { u"items"_s, items } });
     emit pendingChanged();
     const bool sound = std::any_of(items.cbegin(), items.cend(),
                                    [](const QVariant &r) { return r.toMap().value(u"sound"_s).toInt() != 0; });
@@ -221,22 +221,24 @@ void ReminderAlert::showAll()
     const QVariantList items = m_data ? m_data->reminders() : QVariantList();
     if (items.isEmpty())
         return;
-    m_pending.append(QVariantMap { { u"title"_s, heading() }, { u"subtitle"_s, QString() }, { u"items"_s, items } });
+    m_pending.append(QVariantMap { { u"title"_s, heading() }, { u"subtitle"_s, QString() }, { u"dataRun"_s, m_dataRun }, { u"items"_s, items } });
     emit pendingChanged();
 }
 
 void ReminderAlert::forgetPending()
 {
+    ++m_dataRun;   // also when nothing waits: an answer may still be on its way
     if (m_pending.isEmpty())
         return;
     m_pending.clear();
     emit pendingChanged();
 }
 
-void ReminderAlert::acknowledge(const QStringList &doneIds)
+void ReminderAlert::acknowledge(int dataRun, const QStringList &doneIds)
 {
-    // Nothing waits (the data closed meanwhile, forgetPending): ticks of the old data go nowhere
-    if (m_pending.isEmpty())
+    // The data closed meanwhile (forgetPending): ticks of the old data go nowhere, also when the
+    // data open now holds the same reminder and shows it (OP-67)
+    if (dataRun != m_dataRun || m_pending.isEmpty())
         return;
     for (const QString &id : doneIds)
         m_data->remove(u"reminder"_s, id);

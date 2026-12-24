@@ -164,7 +164,8 @@ device_run() {
     for phase in first restart reset; do
         local args=(--ui-test "$data/Documents/ui-test/$phase" --lang de --data-dir "$data/Library/ui-test-data")
         [ $phase != first ] && args+=(--ui-test-phase $phase)
-        run_for 900 xcrun simctl launch --console-pty --terminate-running-process "$udid" $BUNDLE "${args[@]}" \
+        # All cases one after another: over 15 minutes in a simulator since phase 3
+        run_for 1800 xcrun simctl launch --console-pty --terminate-running-process "$udid" $BUNDLE "${args[@]}" \
             > "$dir/ui-test-$phase.log" 2>&1
         if [ -f "$data/Documents/ui-test/$phase/results.md" ]; then
             sed -e '1,/^$/d' "$data/Documents/ui-test/$phase/results.md" >> "$SUMMARY"

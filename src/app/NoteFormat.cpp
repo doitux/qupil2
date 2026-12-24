@@ -499,4 +499,23 @@ bool hasPrivate(const QString &note)
     return false;
 }
 
+QStringList privateParts(const QString &note)
+{
+    QStringList parts;
+    if (isHtml(note))
+        return parts;
+    for (const Line &line : parse(note)) {
+        bool inside = false;   // bold inside a range is a run of its own, but the same part
+        for (const Run &run : line) {
+            if (run.styles & Private) {
+                if (!inside)
+                    parts << QString();
+                parts.last() += run.text;
+            }
+            inside = run.styles & Private;
+        }
+    }
+    return parts;
+}
+
 } // namespace NoteFormat

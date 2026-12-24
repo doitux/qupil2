@@ -2439,10 +2439,10 @@ E("work.no_thread", en="That did not work just now. Please try again.",
   de="Das ging gerade nicht. Bitte noch einmal versuchen.",
   fr="Cela n’a pas fonctionné pour l’instant. Veuillez réessayer.",
   es="Ahora mismo no ha funcionado. Vuelva a intentarlo.")
-E("sync.dropped", en="Other data was opened meanwhile – nothing was changed. Please try again.",
-  de="Inzwischen sind andere Daten geöffnet – es wurde nichts geändert. Bitte noch einmal versuchen.",
-  fr="D’autres données ont été ouvertes entre-temps – rien n’a été modifié. Veuillez réessayer.",
-  es="Mientras tanto se abrieron otros datos: no se ha cambiado nada. Vuelva a intentarlo.")
+E("wifi.error.pair_dropped", en="Other data was opened while the devices were pairing, so the pairing does not count for this device. Please pair them once more.",
+  de="Während des Koppelns wurden andere Daten geöffnet, deshalb gilt das Koppeln auf diesem Gerät nicht. Bitte koppeln Sie die Geräte noch einmal.",
+  fr="D’autres données ont été ouvertes pendant l’association, elle ne compte donc pas pour cet appareil. Veuillez associer les appareils encore une fois.",
+  es="Mientras se vinculaban los dispositivos se abrieron otros datos, así que la vinculación no vale para este dispositivo. Vuelva a vincularlos.")
 E("sync.replace_empty", en="The Nextcloud folder holds no data yet – nothing was replaced, your data stay as they are. To put them into the folder, choose “Merge with the data from Nextcloud”.",
   de="Im Nextcloud-Ordner liegen noch keine Daten – es wurde nichts ersetzt, Ihre Daten bleiben, wie sie sind. Um sie in den Ordner zu bringen, wählen Sie „Mit den Daten aus der Nextcloud zusammenführen“.",
   fr="Le dossier Nextcloud ne contient encore aucune donnée – rien n’a été remplacé, vos données restent telles quelles. Pour les mettre dans le dossier, choisissez « Fusionner avec les données du Nextcloud ».",
@@ -2451,6 +2451,23 @@ E("sync.replace_unreadable", en="The data in the Nextcloud folder could not be r
   de="Die Daten im Nextcloud-Ordner ließen sich nicht lesen – es wurde nichts ersetzt. Bitte noch einmal versuchen.",
   fr="Les données du dossier Nextcloud n’ont pas pu être lues – rien n’a été remplacé. Veuillez réessayer.",
   es="No se pudieron leer los datos de la carpeta de Nextcloud: no se ha reemplazado nada. Vuelva a intentarlo.")
+E("sync.folder_other", en="The Nextcloud folder now holds other data than this device – nothing was joined or uploaded. If Qupil asks about the data, choose what is to happen with them; then enter the password of the folder.",
+  de="Im Nextcloud-Ordner liegen inzwischen andere Daten als auf diesem Gerät – es wurde nichts zusammengeführt und nichts hochgeladen. Fragt Qupil nach den Daten, wählen Sie aus, was mit ihnen geschehen soll; geben Sie danach das Passwort des Ordners ein.",
+  fr="Le dossier Nextcloud contient maintenant d’autres données que cet appareil – rien n’a été fusionné ni envoyé. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire ; saisissez ensuite le mot de passe du dossier.",
+  es="La carpeta de Nextcloud contiene ahora otros datos que este dispositivo: no se ha combinado ni subido nada. Si Qupil pregunta por los datos, elija qué debe ocurrir con ellos; después introduzca la contraseña de la carpeta.")
+E("sync.folder_kept", en="The Qupil folder in the Nextcloud held data without a usable key file (“key.json”). It is kept there under the name “%1”.",
+  de="Im Qupil-Ordner der Nextcloud lagen Daten ohne brauchbare Schlüsseldatei („key.json“). Er bleibt dort unter dem Namen „%1“ erhalten.",
+  fr="Le dossier Qupil du Nextcloud contenait des données sans fichier de clé utilisable (« key.json »). Il y reste conservé sous le nom « %1 ».",
+  es="La carpeta Qupil de Nextcloud contenía datos sin un archivo de clave utilizable («key.json»). Se conserva allí con el nombre «%1».",
+  c="%1 = name of the old folder")
+E("sync.folder_there", en="There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.",
+  de="In der Nextcloud gibt es doch schon einen Qupil-Ordner – es wurde nichts zusammengeführt und nichts hochgeladen. Bitte geben Sie das Passwort dieses Ordners ein. Fragt Qupil nach den Daten, wählen Sie aus, was mit ihnen geschehen soll.",
+  fr="Il existe finalement déjà un dossier Qupil dans le Nextcloud – rien n’a été fusionné ni envoyé. Veuillez saisir le mot de passe de ce dossier. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire.",
+  es="Al final sí hay una carpeta de Qupil en Nextcloud: no se ha combinado ni subido nada. Introduzca la contraseña de esa carpeta. Si Qupil pregunta por los datos, elija qué debe ocurrir con ellos.")
+E("sync.replace_gone", en="The Qupil folder in the Nextcloud is no longer there – nothing was replaced or uploaded, your data stay as they are. It or its file “key.json” may have been renamed or deleted. If you set a password now, Qupil creates a new folder with the data of this device.",
+  de="Der Qupil-Ordner in der Nextcloud ist nicht mehr da – es wurde nichts ersetzt und nichts hochgeladen, Ihre Daten bleiben, wie sie sind. Vielleicht wurde er oder seine Datei „key.json“ umbenannt oder gelöscht. Wenn Sie jetzt ein Passwort festlegen, legt Qupil einen neuen Ordner mit den Daten dieses Geräts an.",
+  fr="Le dossier Qupil n’est plus dans le Nextcloud – rien n’a été remplacé ni envoyé, vos données restent telles quelles. Il a peut-être été renommé ou supprimé, lui ou son fichier « key.json ». Si vous définissez maintenant un mot de passe, Qupil crée un nouveau dossier avec les données de cet appareil.",
+  es="La carpeta de Qupil ya no está en Nextcloud: no se ha reemplazado ni subido nada y sus datos siguen igual. Quizá se haya renombrado o eliminado, la carpeta o su archivo «key.json». Si ahora establece una contraseña, Qupil crea una carpeta nueva con los datos de este dispositivo.")
 E("wifi.replace_empty", en="The other device holds no data yet – nothing was replaced, your data stay as they are.",
   de="Auf dem anderen Gerät liegen noch keine Daten – es wurde nichts ersetzt, Ihre Daten bleiben, wie sie sind.",
   fr="L’autre appareil ne contient encore aucune donnée – rien n’a été remplacé, vos données restent telles quelles.",
@@ -2459,10 +2476,14 @@ E("wifi.replace_failed", en="The other device’s data could not be loaded compl
   de="Die Daten des anderen Geräts ließen sich nicht vollständig laden – es wurde nichts ersetzt. Bitte noch einmal versuchen, wenn beide Geräte im selben WLAN sind.",
   fr="Les données de l’autre appareil n’ont pas pu être chargées entièrement – rien n’a été remplacé. Veuillez réessayer lorsque les deux appareils sont sur le même Wi-Fi.",
   es="No se pudieron cargar por completo los datos del otro dispositivo: no se ha reemplazado nada. Vuelva a intentarlo cuando ambos dispositivos estén en la misma red wifi.")
-E("sync.replace_changed", en="Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are; replace again if you still want to.",
-  de="Es wurde nichts ersetzt: Während des Ladens hat sich etwas geändert – die Daten, die Entscheidung oder die Verbindung. Ihre Daten bleiben, wie sie sind; ersetzen Sie bei Bedarf noch einmal.",
-  fr="Rien n’a été remplacé : pendant le chargement, quelque chose a changé – les données, la décision ou la connexion. Vos données restent telles quelles ; remplacez à nouveau si vous le souhaitez toujours.",
-  es="No se ha reemplazado nada: mientras se cargaban los datos cambió algo (los datos, la decisión o la conexión). Sus datos siguen igual; vuelva a reemplazar si aún lo desea.")
+E("sync.replace_changed", en="Nothing was replaced: while the data were loading, something changed – the data, the decision or the connection. Your data stay as they are. If you replace again, what is new here is replaced too.",
+  de="Es wurde nichts ersetzt: Während des Ladens hat sich etwas geändert – die Daten, die Entscheidung oder die Verbindung. Ihre Daten bleiben, wie sie sind. Ersetzen Sie noch einmal, wird auch das Neue hier ersetzt.",
+  fr="Rien n’a été remplacé : pendant le chargement, quelque chose a changé – les données, la décision ou la connexion. Vos données restent telles quelles. Si vous remplacez à nouveau, ce qui est nouveau ici sera remplacé aussi.",
+  es="No se ha reemplazado nada: mientras se cargaban los datos cambió algo (los datos, la decisión o la conexión). Sus datos siguen igual. Si reemplaza de nuevo, también se reemplazará lo nuevo de aquí.")
+E("wifi.error.refused", en="On the other device it is still open how the data go together. Please decide there first.",
+  de="Auf dem anderen Gerät ist noch offen, wie die Daten zusammenkommen. Bitte entscheiden Sie das zuerst dort.",
+  fr="Sur l’autre appareil, la façon de réunir les données n’est pas encore décidée. Veuillez d’abord décider là-bas.",
+  es="En el otro dispositivo aún no se ha decidido cómo se unen los datos. Decídalo primero allí.")
 E("testmode.busy", en="A sync is running just now. Please try again in a moment.",
   de="Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.",
   fr="Une synchronisation est en cours. Veuillez réessayer dans un instant.",
@@ -3125,3 +3146,29 @@ E("idea.entry.edit.hint", en="A changed text is changed at the task too. What yo
   es="Un texto cambiado cambia también en la tarea. Lo que quite se deshace allí.")
 E("idea.entry.undo.name", en="Remove: %1 %2", de="Entfernen: %1 %2", fr="Retirer : %1 %2", es="Quitar: %1 %2",
   c="%1 = New / Done / Paused, %2 = the task's title")
+E("practice.prepare.make_lesson", en="Turn into a lesson", de="Stunde daraus machen", fr="En faire un cours", es="Convertir en clase",
+  c="Button on the card of a preparation: opens the lesson window with it")
+E("practice.prepare.take", en="Take into the lesson", de="In die Stunde übernehmen", fr="Reprendre dans le cours", es="Pasar a la clase")
+E("practice.prepare.take_info", en="What is ticked goes into the note of the lesson, the rest stays prepared for the next lesson (%1). The chosen tasks come along by themselves.",
+  de="Was angehakt ist, kommt in die Notiz der Stunde, der Rest bleibt für die nächste Stunde vorbereitet (%1). Die ausgewählten Aufgaben kommen von selbst mit.",
+  fr="Ce qui est coché va dans la note du cours, le reste demeure préparé pour le cours suivant (%1). Les devoirs choisis suivent d’eux-mêmes.",
+  es="Lo marcado pasa a la nota de la clase; el resto queda preparado para la próxima clase (%1). Las tareas elegidas se pasan solas.",
+  c="%1 = date of the next lesson")
+E("practice.prepare.closed", en="The lesson on that day is finished, the preparation is left over.", de="Die Stunde an dem Tag ist abgeschlossen, die Vorbereitung ist übrig.",
+  fr="Le cours de ce jour est terminé, la préparation est restée.", es="La clase de ese día está finalizada; la preparación ha quedado pendiente.")
+E("practice.prepare.discard.confirm", en="The preparation for %1 will be deleted. The chosen tasks stay, they are only no longer marked as due.",
+  de="Die Vorbereitung für %1 wird gelöscht. Die ausgewählten Aufgaben bleiben, sie sind nur nicht mehr als „dran“ markiert.",
+  fr="La préparation pour %1 sera supprimée. Les devoirs choisis restent, ils ne sont simplement plus marqués comme prévus.",
+  es="Se eliminará la preparación para %1. Las tareas elegidas se conservan; solo dejan de estar marcadas.", c="%1 = plan.today_at or a date")
+E("practice.second.title", en="There was a lesson today already", de="Heute gab es schon eine Stunde",
+  fr="Il y a déjà eu un cours aujourd’hui", es="Hoy ya hubo una clase")
+E("practice.second.text", en="Today’s lesson is finished. What would you like to do?",
+  de="Die Stunde von heute ist abgeschlossen. Was möchten Sie tun?", fr="Le cours d’aujourd’hui est terminé. Que souhaitez-vous faire ?",
+  es="La clase de hoy está finalizada. ¿Qué desea hacer?")
+E("practice.second.new", en="Add another lesson", de="Weitere Stunde anlegen", fr="Ajouter un autre cours", es="Añadir otra clase")
+E("practice.second.view", en="View this lesson", de="Diese Stunde ansehen", fr="Voir ce cours", es="Ver esta clase")
+E("practice.history.nth", en="%1 · lesson %2", de="%1 · %2. Stunde", fr="%1 · cours %2", es="%1 · clase %2", c="Several lessons on one day: %1 = date, %2 = 1, 2 …")
+E("sync.replace_loading", en="The data are being loaded. Please do not edit anything until then: open windows close when the data are replaced.",
+  de="Die Daten werden geladen. Bitte bearbeiten Sie bis dahin nichts: Beim Ersetzen schließen sich offene Fenster.",
+  fr="Les données sont en cours de chargement. Veuillez ne rien modifier d’ici là : les fenêtres ouvertes se fermeront lors du remplacement.",
+  es="Se están cargando los datos. No edite nada mientras tanto: las ventanas abiertas se cerrarán al reemplazarlos.")

@@ -75,6 +75,11 @@ QtObject {
     signal editPiece(string membershipId, string pieceId)
     //! The plan of a lesson (empty id: the one for the next lesson, new if there is none)
     signal editPlan(string membershipId, string planId)
+    //! "Vorbereiten" for the lesson on \a date (test mode with tasks; \a planId may be empty: only
+    //! chosen tasks)
+    signal editPreparation(string membershipId, string planId, string date)
+    //! "Stunde daraus machen" (OP-58): the lesson window of that day with the preparation
+    signal lessonFromPreparation(string membershipId, string planId, string date)
     //! After the lesson: tick what was covered, the rest stays planned
     signal finishPlan(string membershipId, string planId)
     //! Practice book: the tasks (and the private note) of a coupled student's lesson on \a date

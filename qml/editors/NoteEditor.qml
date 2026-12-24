@@ -39,6 +39,8 @@ Sheet {
     property string loadedPlan
     //! The lesson of that day is already closed: no second closing (I-09)
     property bool lessonClosed: false
+    //! "Vorbereiten" of a lesson that is prepared already: "Verwerfen" also without a text
+    property bool preparedLesson: false
     //! The lesson the window was opened for (two on one day stay two, I-15)
     property string lessonEntry
     property string date
@@ -82,6 +84,8 @@ Sheet {
     //! What the window showed when it was loaded: a new day is chosen only before anything changed
     property string loadedNote
     property string loadedTasks
+    //! The note as it stands in the window, as it would be saved
+    function currentText() { return formatter.markup() }
     function changed() {
         return formatter.markup() !== loadedNote || (withTasks && lessonTasks.snapshot() !== loadedTasks)
     }
@@ -169,6 +173,7 @@ Sheet {
         }
         dayAsked = ""
         withTasks = false
+        preparedLesson = false
         lessonEntry = ""
         if (!notLesson)
             setupTasks(false)
@@ -193,7 +198,9 @@ Sheet {
             return
         const lesson = Data.practiceLesson(membershipId, date, entryAsked)
         lessonClosed = !asPrepare && !!lesson.closed
-        lessonEntry = lesson.entry_id || ""
+        preparedLesson = asPrepare && !!lesson.prepared
+        // "new": another lesson on a day whose lesson is closed (OP-59)
+        lessonEntry = lesson.entry_id || (entryAsked === "new" ? "new" : "")
         // "+ Stunde" again the same day: the lesson's note, not a second one
         if (!asPrepare && noteId === "" && lesson.note_id && Data.get("note", lesson.note_id).id) {
             noteId = lesson.note_id
@@ -225,9 +232,8 @@ Sheet {
         if (plan) {
             // Preparing changes no state (D-27): the server leaves ticks and states alone
             d.prepare = true
-            const due = lessonTasks.draft().tasks.filter(t => t.due && t.state === "run" && !t.isNew).map(t => t.id)
             const entry = Data.savePracticeLesson(studentId, membershipId, date, d, "", false, lessonEntry)
-            if (entry === "" || !Data.savePracticePreparation(membershipId, date, due, savedPlan, entry))
+            if (entry === "" || !Data.savePracticePreparation(membershipId, date, d.due, savedPlan, entry, d.baseDue))
                 Nav.toast(qsTrId("practice.prepare.failed"))
             return
         }
@@ -252,8 +258,9 @@ Sheet {
         noteText.cursorPosition = noteText.length
     }
 
-    //! The plan for a lesson: \a id, or (empty) the one for the next lesson, new if there is none
-    function editPlan(membership, id) {
+    //! The plan for a lesson: \a id, or (empty) the one for \a day (empty: the next lesson), new
+    //! if there is none
+    function editPlan(membership, id, day) {
         notLesson = true
         edit(membership, "")
         notLesson = false
@@ -261,7 +268,7 @@ Sheet {
         const plans = Data.plans(membership)
         let p = id ? plans.find(x => x.id === id) : undefined
         if (!p) {
-            date = Data.nextLessonDate(membership, "")
+            date = day || Data.nextLessonDate(membership, "")
             p = plans.find(x => x.date === date)      // one plan per lesson
         }
         if (p) {
@@ -291,6 +298,27 @@ Sheet {
         copiedText = restCount > 0 ? qsTrId("plan.from", restCount).arg(Data.formatDate(date))
                                    : qsTrId("plan.from_all").arg(Data.formatDate(date))
         noteText.text = Data.noteHtml(content, Theme.noteMark)
+        noteText.cursorPosition = noteText.length
+    }
+
+    /*!
+        "Stunde daraus machen" (OP-58): the lesson window of the preparation's day with what was
+        taken over from its text – below the note the lesson has already (question 1 A,
+        22.12.2026) – and the marks. \a restContent stays planned for the next lesson. Nothing is
+        saved before "Speichern".
+    */
+    function lessonFromPlan(membership, id, content, restContent, restCount, loaded) {
+        const p = Data.plans(membership).find(x => x.id === id) || {}
+        editLesson(membership, p.date || Data.today(), "")
+        if (!withTasks)
+            return
+        fromPlanId = id
+        fromPlanLoaded = loaded
+        rest = restContent
+        copiedFrom = date
+        copiedText = restCount > 0 ? qsTrId("plan.from", restCount).arg(Data.formatDate(date))
+                                   : qsTrId("plan.from_all").arg(Data.formatDate(date))
+        noteText.text = Data.noteHtml(noteId ? Data.joinedNote(loadedStored, content) : content, Theme.noteMark)
         noteText.cursorPosition = noteText.length
     }
 
@@ -369,7 +397,9 @@ Sheet {
                     return
                 }
             } else if (fromPlanId) {
-                savedNote = Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
+                // The lesson has a note already: it and the plan together, or neither (OP-58)
+                savedNote = noteId === "" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
+                          : Data.planIntoNote(fromPlanId, noteId, content, rest, fromPlanLoaded, loadedStored, loadedPrivate) ? noteId : ""
                 if (savedNote === "") {
                     Nav.toast(qsTrId("note.from_plan.failed"))
                     return
@@ -536,7 +566,8 @@ Sheet {
                 font.pixelSize: 13
             }
             ActionButton {
-                visible: !editor.draft
+                // (not over the note the lesson had before: "Leeren" would take that too)
+                visible: !editor.draft && !(editor.fromPlanId !== "" && editor.noteId !== "")
                 kind: "quiet"
                 iconName: "close"
                 text: qsTrId("note.clear")
@@ -639,6 +670,7 @@ Sheet {
         tickAllAllowed: false
         prepareLocks: false
         prepareStates: false
+        marksAllowed: true
     }
 
     ColumnLayout {
@@ -722,13 +754,17 @@ Sheet {
 
     ActionButton {
         focusPolicy: Qt.TabFocus
-        visible: editor.plan ? editor.planId !== "" : editor.noteId !== ""
+        visible: editor.plan ? editor.planId !== "" || editor.preparedLesson : editor.noteId !== ""
         Layout.alignment: Qt.AlignLeft
         kind: "quiet"
         iconName: "trash"
         text: editor.plan ? qsTrId("plan.discard") : qsTrId("note.delete")
         onClicked: {
-            if (editor.plan)
+            // With tasks as on its card: the prepared lesson and its marks go too (OP-58)
+            if (editor.plan && editor.withTasks) {
+                if (!Data.discardPreparation(editor.membershipId, editor.date, editor.planId))
+                    Nav.toast(qsTrId("practice.prepare.failed"))
+            } else if (editor.plan)
                 Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
             else
                 Data.deleteNote(editor.noteId, editor.forAll && editor.groupSize > 1)
