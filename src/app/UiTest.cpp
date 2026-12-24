@@ -1345,6 +1345,8 @@ void UiTest::addRestartPhase()
             << snap(u"restart-draft"_s)
             << tap(u"^Abbrechen$"_s)
             << gone(u"^Notiz speichern$"_s)
+            // Where the reminders came up under the editor (iPhone, iPad), they are in front now
+            << tapIfThere(u"^OK$"_s, 3000, u"close the reminders that were under the editor (if any)"_s)
             << check(u"the draft is gone after cancelling"_s, [this] { return m_app->keptDraft(u"note"_s).isEmpty(); })
             << check(u"the draft was not saved as a note"_s, [this, membership] {
                    return !membership->isEmpty() && !latestNote(*membership).contains(u"Vor dem Neustart"_s);
