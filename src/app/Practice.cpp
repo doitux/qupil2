@@ -1398,6 +1398,11 @@ QVariantMap Practice::currentState(const QString &studentId, const QString &card
     return fromJson(chain(studentId, card).counts.value(u"public_state"_s).toString()).toMap();
 }
 
+QVariantMap Practice::studentState(const QString &studentId, const QString &cardId) const
+{
+    return currentState(studentId, cardId);
+}
+
 QString Practice::activeRound(const QString &studentId, const QString &cardId) const
 {
     const QString card = available() ? rootCard(cardId) : QString();

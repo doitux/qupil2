@@ -147,6 +147,12 @@ public:
     //! The student's current state on the card: the public state of the newest closing
     QVariantMap currentState(const QString &studentId, const QString &cardId) const;
     /*!
+        What may go to the student now: currentState() without the tasks and points that are
+        private or removed since (OP-57). The closings keep them; the student's files are made
+        from this only, never from currentState().
+    */
+    QVariantMap studentState(const QString &studentId, const QString &cardId) const;
+    /*!
         The round the student is in on the card: the id of the newest closing with a new round
         on the way back from the closing that counts (roadmap §5.2). A correction or a choice
         is no round of its own; rounds of a version not chosen stay in the history but are
