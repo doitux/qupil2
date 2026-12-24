@@ -1,6 +1,8 @@
 Neu seit Build 50
 
-Noch nichts, was man in der App sieht.
+• Aufgaben: Die Hinweise einer Aufgabe stehen jetzt gleich da, ohne Tippen. „Geübt“ und „Klappt“ stehen in eigenen Zeilen mit Wörtern zum Antippen, von wenig nach viel. (bitte am Gerät prüfen)
+
+• Das Beispiel (Startseite der App ohne Kopplung) zeigt schon, was später mit der neuen Aufgabenliste kommt: „Das läuft“ mit offenen Punkten, erledigte Punkte zum Aufklappen, „gar nicht“ bei „Geübt“, die Übetage seit der letzten Stunde, darunter Pausiertes und Geschafftes. Mit echter Kopplung bleibt es bis dahin bei den Aufgaben wie bisher. (bitte am Gerät prüfen)
 
 Schon in Build 50 (bitte am Gerät prüfen, falls noch nicht geschehen):
 

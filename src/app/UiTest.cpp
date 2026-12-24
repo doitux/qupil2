@@ -3660,14 +3660,14 @@ void UiTest::addCases()
                    })
                 << key(Qt::Key_Backtab, u"Shift+Tab goes back to the feedback bars"_s)
                 << check(u"the feedback bars take the keyboard focus"_s, [this] {
-                       Node bars;
-                       return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->hasActiveFocus()
-                              && !bars.item->property("words").toBool();
+                       // (the history shows the same answer with bars of its own)
+                       const QQuickItem *bars = m_window->activeFocusItem();
+                       return bars && bars->property("practisedFill").toInt() == 3 && !bars->property("words").toBool();
                    })
                 << key(Qt::Key_Space, u"Space shows the words"_s)
                 << check(u"the words are shown"_s, [this] {
-                       Node bars;
-                       return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->property("words").toBool();
+                       const QQuickItem *bars = m_window->activeFocusItem();
+                       return bars && bars->property("practisedFill").toInt() == 3 && bars->property("words").toBool();
                    });
 
         // Review round 11 (B1): Qupil leaves test mode (on a phone: in the background) while a
