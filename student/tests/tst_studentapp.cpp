@@ -438,6 +438,23 @@ private slots:
         QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 0);
     }
 
+    void aClockPutBackInTheOldBook()
+    {
+        // The same with the old book: the time of an answer never goes back either
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        const auto back = qScopeGuard([] { StudentApp::setClockOffset(0); });
+        StudentApp::setClockOffset(24LL * 3600 * 1000);
+        m_app->setPracticed(u"t1"_s, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        const double first = sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"at"_s).toDouble();
+        QVERIFY(first > 0);
+        StudentApp::setClockOffset(0);
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3, 8000);
+        QVERIFY(sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"at"_s).toDouble() > first);
+    }
+
     void theTeachersWordAtTheSameInstant()
     {
         // Two devices answered in the same millisecond: what the teacher's Qupil made of it is

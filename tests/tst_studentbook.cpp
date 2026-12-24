@@ -254,7 +254,7 @@ private slots:
         m_practice->addTask(m_card, m_student, u"Polka"_s);
         const QString round = hold(m_card, u"2026-11-17"_s);
         QCOMPARE(m_data->bookletContents(m_student).size(), 2);
-        for (const QString &damaged : { u"{\"tasks\":[{"_s, QString(), u"[1]"_s, u"{\"tasks\":5}"_s }) {
+        for (const QString &damaged : { u"{\"tasks\":[{"_s, u""_s, u"[1]"_s, u"{\"tasks\":5}"_s }) {
             QSqlQuery q(m_db->connection());
             q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
             q.addBindValue(damaged);
@@ -405,8 +405,10 @@ private slots:
         // Also when no new day comes that would clean up (review round 1)
         const QString c = couple(m_student);
         m_practice->addTask(m_card, m_student, u"Bourrée"_s);
-        hold(m_card, u"2026-06-02"_s);
-        QVERIFY(m_store->update(u"coupling"_s, c, { { u"practice_days"_s, u"{\"2026-07-01\":{\"on\":true,\"at\":5},\"2026-11-19\":{\"on\":true,\"at\":6}}"_s } }));
+        QVERIFY(!hold(m_card, u"2026-09-08"_s).isEmpty());
+        QVERIFY(m_store->update(u"coupling"_s, c, { { u"practice_days"_s, u"{\"2026-09-10\":{\"on\":true,\"at\":5},\"2026-11-19\":{\"on\":true,\"at\":6}}"_s } }));
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList().size(), 2);
+        Clock::pretend(QDate(2027, 1, 20), QTime(12, 0));
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"days"_s).toObject().keys(), QStringList { u"2026-11-19"_s });
         QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList { u"2026-11-19"_s });
     }
