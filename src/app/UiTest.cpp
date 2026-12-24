@@ -481,9 +481,11 @@ bool UiTest::covered(const Node &node) const
 
 bool UiTest::underFloatingButton(const Node &node) const
 {
-    // "+ Stunde" and "Vorbereiten" float over the page: where one is, the tap is its own
+    // "+ Stunde", "Vorbereiten" and the test mode's label float over the page: where one is, the
+    // tap is its own (the label: a phone-sized window on the Mac is only 653 high, OP-81)
     for (QQuickItem *fab : m_window->findChildren<QQuickItem *>()) {
-        if (!QByteArray(fab->metaObject()->className()).startsWith("Fab_") || !fab->isVisible() || fab == node.item
+        const bool floats = QByteArray(fab->metaObject()->className()).startsWith("Fab_") || fab->objectName() == u"testLabel"_s;
+        if (!floats || !fab->isVisible() || fab == node.item
             || fab->isAncestorOf(node.item))
             continue;
         if (fab->mapRectToScene(QRectF(0, 0, fab->width(), fab->height())).contains(node.rect.center())) {
