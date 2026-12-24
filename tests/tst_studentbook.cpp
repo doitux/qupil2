@@ -364,6 +364,30 @@ private slots:
         QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 4000) } }));
     }
 
+    void theTeacherSeesTheRunningRound()
+    {
+        // OP-12: the bars on the task card belong to the round that runs, not to the newest
+        // answer there is: after a lesson they are empty again, as in the student's app, and
+        // the answer to a version that did not win is not shown
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const auto bars = [&] { return m_data->practiceTasks(m_membership).value(0).toMap().value(u"feedback"_s).toMap().value(u"practised"_s).toInt(); };
+        const QString first = hold(m_card, u"2026-11-10"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, first, 3, 3, ms(u"2026-11-11"_s)) }, {}));
+        QCOMPARE(bars(), 3);
+        const QString second = hold(m_card, u"2026-11-17"_s);
+        QCOMPARE(bars(), 0);
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, 1, 1, ms(u"2026-11-18"_s)) }, {}));
+        QCOMPARE(bars(), 1);
+        // A late answer for the lesson before: into the history, not onto the card
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, first, 2, 2, ms(u"2026-11-19"_s)) }, {}));
+        QCOMPARE(bars(), 1);
+        // The days practised are on the card too
+        QCOMPARE(m_data->practiceCardInfo(m_membership).value(u"practised"_s).toMap().value(u"days"_s).toStringList(), QStringList());
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } } } }));
+        QCOMPARE(m_data->practiceCardInfo(m_membership).value(u"practised"_s).toMap().value(u"days"_s).toStringList(), QStringList { u"2026-11-18"_s });
+    }
+
     void bothFilesOrNone()
     {
         QVERIFY(m_data->bookletContents(m_student).isEmpty());   // not coupled
