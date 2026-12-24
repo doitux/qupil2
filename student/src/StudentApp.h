@@ -97,6 +97,8 @@ public:
     Q_INVOKABLE void setPracticed(const QString &taskId, int value);   // 0 none, 1 hardly, 2 some, 3 a lot
     Q_INVOKABLE void setWorks(const QString &taskId, int value);       // 0 none, 1 not yet, 2 so-so, 3 well
     Q_INVOKABLE void setDone(const QString &taskId, bool done);
+    //! "I practised on this day" (ISO), since the last lesson (current().days)
+    Q_INVOKABLE void setPracticeDay(const QString &day, bool practised);
     Q_INVOKABLE void askQuestion(const QString &text, const QString &taskId = {});
 
     //! Opens the QR code scanner; a coupling code is added like a link (addLink)

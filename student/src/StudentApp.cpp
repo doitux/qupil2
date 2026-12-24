@@ -675,6 +675,10 @@ void StudentApp::setDone(const QString &taskId, bool done)
     updateFeedback(taskId, u"done"_s, done);
 }
 
+void StudentApp::setPracticeDay(const QString &, bool)
+{
+}
+
 void StudentApp::askQuestion(const QString &text, const QString &taskId)
 {
     Teacher *t = currentTeacher();

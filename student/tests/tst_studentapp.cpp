@@ -54,6 +54,40 @@ QJsonObject exampleBooklet(int format = Booklet::Format)
     };
 }
 
+QJsonObject day(bool on, double at)
+{
+    return QJsonObject{{u"on"_s, on}, {u"at"_s, at}};
+}
+
+//! Format 2, "what is on": the lesson of 17.11. (\a round), as DataService::practiceBooklet writes it
+QJsonObject taskBooklet(const QString &round = u"r1"_s, const QString &date = u"2026-11-17"_s)
+{
+    const auto point = [](const QString &text, const QString &done = {}) {
+        return QJsonObject{{u"id"_s, u"p-"_s + text}, {u"text"_s, text}, {u"done"_s, done}};
+    };
+    const auto task = [](const QString &id, const QString &title, const QString &state, bool answer, const QJsonArray &points = {}) {
+        return QJsonObject{{u"id"_s, id}, {u"title"_s, title}, {u"kind"_s, u"practice"_s}, {u"state"_s, state}, {u"answer"_s, answer}, {u"points"_s, points}};
+    };
+    QJsonObject paused = task(u"n4"_s, u"Tonleiter"_s, u"paused"_s, false);
+    paused.insert(u"until"_s, u"2026-12-15"_s);
+    QJsonObject todo = task(u"n3"_s, u"Heft mitbringen"_s, u"active"_s, true);
+    todo.insert(u"kind"_s, u"todo"_s);
+    QJsonObject b = exampleBooklet(2);
+    b.remove(u"tasks"_s);
+    b.remove(u"feedback"_s);
+    b.insert(u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, true}});
+    b.insert(u"cards"_s, QJsonArray{
+        QJsonObject{{u"id"_s, u"c1"_s}, {u"lesson"_s, u"single"_s}, {u"weekdays"_s, QJsonArray{1}}, {u"start"_s, u"15:30"_s},
+                    {u"round"_s, round}, {u"date"_s, date},
+                    {u"tasks"_s, QJsonArray{task(u"n1"_s, u"Polonaise"_s, u"active"_s, true,
+                                                 {point(u"Takt 1–8 langsam"_s), point(u"Auftakt"_s, u"2026-11-10"_s), point(u"Ellenbogen locker"_s)}),
+                                            task(u"n2"_s, u"Erst besprochen"_s, u"active"_s, false), todo, paused,
+                                            task(u"n5"_s, u"Menuett"_s, u"done"_s, false)}}}});
+    b.insert(u"answers"_s, QJsonArray{});
+    b.insert(u"days"_s, QJsonObject{});
+    return b;
+}
+
 QQuickItem *findItem(QQuickItem *root, const QString &name)
 {
     if (!root)
@@ -106,6 +140,28 @@ class TestStudentApp : public QObject
                     return t.toMap();
         return {};
     }
+    void putBook(const QJsonObject &book)
+    {
+        m_cloud->files().insert(Booklet::bookletFileName(book.value(u"format"_s).toInt()),
+                                Booklet::seal(m_link.key, Booklet::Purpose::Booklet, book));
+    }
+    //! The newest file the app sent
+    QJsonObject sent() const
+    {
+        QString newest;
+        for (auto it = m_cloud->files().constBegin(); it != m_cloud->files().constEnd(); ++it)
+            if (Booklet::isFeedbackFileName(it.key()))
+                newest = std::max(newest, it.key());
+        return Booklet::open(m_link.key, Booklet::Purpose::Feedback, m_cloud->files().value(newest)).value_or(QJsonObject());
+    }
+    static QJsonObject answerFor(const QJsonObject &content, const QString &task, const QString &round)
+    {
+        for (const QJsonValue &v : content.value(u"answers"_s).toArray())
+            if (v.toObject().value(u"task"_s) == task && v.toObject().value(u"round"_s) == round)
+                return v.toObject();
+        return {};
+    }
+    static QStringList texts(const QVariant &list) { return list.toStringList(); }
     void removeAll()
     {
         while (!m_app->teachers().isEmpty())
@@ -215,7 +271,7 @@ private slots:
         removeAll();
 
         // A newer format than this app knows
-        m_cloud->files().insert(u"heft.qupil"_s, Booklet::seal(m_link.key, Booklet::Purpose::Booklet, exampleBooklet(Booklet::Format + 1)));
+        m_cloud->files().insert(u"heft.qupil"_s, Booklet::seal(m_link.key, Booklet::Purpose::Booklet, exampleBooklet(Booklet::NewestFormat + 1)));
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
         QTRY_COMPARE(m_app->current().value(u"error"_s).toString(), u"newer"_s);
         removeAll();
@@ -260,6 +316,141 @@ private slots:
         const QByteArray saved = file.readAll();
         QVERIFY(saved.contains("Herr Test"));   // the booklet stays readable offline
         QVERIFY(saved.contains("\"practiced\""));
+    }
+
+    // ---- the task model (format 2)
+
+    void newBookBeforeTheOldOne()
+    {
+        // Both files are in the folder (feasibility case E): this app reads the new one …
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        QVERIFY(task(u"t1"_s).isEmpty());
+        const QVariantMap c = m_app->current();
+        QCOMPARE(c.value(u"format"_s).toInt(), 2);
+        QCOMPARE(c.value(u"groups"_s).toList().size(), 1);
+        QCOMPARE(c.value(u"groups"_s).toList().value(0).toMap().value(u"tasks"_s).toList().size(), 3);   // what is on
+        QCOMPARE(c.value(u"paused"_s).toList().value(0).toMap().value(u"title"_s).toString(), u"Tonleiter"_s);
+        QCOMPARE(c.value(u"finished"_s).toList().value(0).toMap().value(u"title"_s).toString(), u"Menuett"_s);
+        // Open points at once, done ones apart (decision 24.12.2026)
+        QCOMPARE(texts(task(u"n1"_s).value(u"open"_s)), QStringList({u"Takt 1–8 langsam"_s, u"Ellenbogen locker"_s}));
+        QCOMPARE(texts(task(u"n1"_s).value(u"doneItems"_s)), QStringList({u"Auftakt"_s}));
+        // … and goes back to the old one where there is no other
+        m_cloud->files().remove(u"heft2.qupil"_s);
+        m_app->refresh();
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QCOMPARE(texts(task(u"t1"_s).value(u"open"_s)), QStringList({u"Daumen untersetzen"_s}));
+        QCOMPARE(m_app->current().value(u"error"_s).toString(), QString());
+    }
+
+    void newBookOnAnOldNextcloud()
+    {
+        m_cloud->legacyOnly = true;
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+    }
+
+    void answersBelongToTheirRound()
+    {
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        m_app->setPracticed(u"n1"_s, 4);   // not at all
+        m_app->setWorks(u"n1"_s, 2);
+        m_app->setDone(u"n3"_s, true);
+        m_app->setPracticed(u"n2"_s, 3);   // not given for practice: no answer to it
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 4);
+        QCOMPARE(task(u"n2"_s).value(u"practiced"_s).toInt(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QCOMPARE(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 4);
+        QCOMPARE(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"works"_s).toInt(), 2);
+        QVERIFY(answerFor(sent(), u"n3"_s, u"r1"_s).value(u"done"_s).toBool());
+        QCOMPARE(sent().value(u"answers"_s).toArray().size(), 2);
+
+        // The next lesson: the same task asks again, the answer from before keeps its round
+        putBook(taskBooklet(u"r2"_s, u"2026-11-20"_s));
+        m_app->refresh();
+        QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 0);
+        QVERIFY(!task(u"n3"_s).value(u"done"_s).toBool());
+        m_app->setPracticed(u"n1"_s, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, u"r2"_s).value(u"practised"_s).toInt(), 1, 8000);
+        QCOMPARE(answerFor(sent(), u"n1"_s, u"r2"_s).value(u"works"_s).toInt(), 0);
+        QCOMPARE(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 4);
+
+        // The student's other device answered later: the teacher's echo wins, and a tap here
+        // counts after it even when that device's clock is ahead
+        QJsonObject book = taskBooklet(u"r2"_s, u"2026-11-20"_s);
+        book.insert(u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, u"r2"_s}, {u"practised"_s, 2}, {u"works"_s, 3}, {u"at"_s, 4.0e12}}});
+        putBook(book);
+        m_app->refresh();
+        QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 2);
+        m_app->setPracticed(u"n1"_s, 3);
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 3);
+        // Kept over a restart
+        QFile file(m_dir.filePath(u"student.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray saved = file.readAll();
+        QVERIFY(saved.contains("\"practised\"") && saved.contains("\"r1\"") && saved.contains("\"r2\""));
+    }
+
+    void practiceDaysSinceTheLesson()
+    {
+        const auto days = [this] {
+            QStringList out;   // "+" practised, "." not, "?" still to come
+            for (const QVariant &v : m_app->current().value(u"practiceDays"_s).toList()) {
+                const QVariantMap d = v.toMap();
+                out << d.value(u"date"_s).toString().mid(5) + (d.value(u"on"_s).toBool() ? u"+"_s : d.value(u"future"_s).toBool() ? u"?"_s : u"."_s);
+            }
+            return out;
+        };
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        // The week after the lesson of the 17th, today is the 20th
+        QCOMPARE(days(), QStringList({u"11-18."_s, u"11-19."_s, u"11-20."_s, u"11-21?"_s, u"11-22?"_s, u"11-23?"_s, u"11-24?"_s}));
+        QCOMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-17"_s);
+        m_app->setPracticeDay(u"2026-11-18"_s, true);
+        m_app->setPracticeDay(u"2026-11-19"_s, true);
+        m_app->setPracticeDay(u"2026-11-19"_s, false);
+        m_app->setPracticeDay(u"2026-11-21"_s, true);   // to come: not yet
+        QCOMPARE(days().mid(0, 4), QStringList({u"11-18+"_s, u"11-19."_s, u"11-20."_s, u"11-21?"_s}));
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        const QJsonObject said = sent().value(u"days"_s).toObject();
+        QCOMPARE(said.keys(), QStringList({u"2026-11-18"_s, u"2026-11-19"_s}));
+        QVERIFY(said.value(u"2026-11-18"_s).toObject().value(u"on"_s).toBool());
+        QVERIFY(!said.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool(true));
+
+        // From the other device, by the teacher's book
+        QJsonObject book = taskBooklet();
+        book.insert(u"days"_s, QJsonObject{{u"2026-11-20"_s, day(true, 4.0e12)}, {u"2026-11-18"_s, day(false, 1.0)}});
+        putBook(book);
+        m_app->refresh();
+        QTRY_COMPARE(days().mid(0, 3), QStringList({u"11-18+"_s, u"11-19."_s, u"11-20+"_s}));
+
+        // Holidays: the last two weeks at most, in whole weeks since the lesson
+        StudentApp::setToday(QDate(2026, 12, 20));
+        QCOMPARE(days().size(), 14);
+        QCOMPARE(days().first(), u"12-09."_s);
+        QCOMPARE(days().last(), u"12-22?"_s);
+        // On the day of the lesson there is nothing to ask yet
+        StudentApp::setToday(QDate(2026, 11, 17));
+        QVERIFY(days().isEmpty());
+        StudentApp::setToday(QDate(2026, 11, 20));
+
+        // Switched off by the teacher
+        book.insert(u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, false}});
+        book.remove(u"days"_s);
+        putBook(book);
+        m_app->refresh();
+        QTRY_VERIFY(days().isEmpty());
+        // The old book does not know them
+        m_cloud->files().remove(u"heft2.qupil"_s);
+        m_app->refresh();
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QVERIFY(days().isEmpty());
     }
 
     // ---- interface

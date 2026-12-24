@@ -145,7 +145,7 @@ private slots:
         QCOMPARE(c.value(u"id"_s).toString(), m_card);
         QCOMPARE(c.value(u"round"_s).toString(), round);
         QCOMPARE(c.value(u"date"_s).toString(), u"2026-11-17"_s);
-        QCOMPARE(c.value(u"group"_s).toBool(true), false);
+        QCOMPARE(c.value(u"lesson"_s).toString(), u"single"_s);
         QCOMPARE(c.value(u"weekdays"_s).toArray(), QJsonArray { 1 });
         // In the teacher's order, each with its state
         const QJsonArray tasks = tasksOf(c);
@@ -217,7 +217,7 @@ private slots:
         QCOMPARE(b.value(u"cards"_s).toArray().size(), 2);
         QCOMPARE(card(b, 0).value(u"id"_s).toString(), m_card);
         QCOMPARE(card(b, 1).value(u"id"_s).toString(), group);
-        QCOMPARE(card(b, 1).value(u"group"_s).toBool(), true);
+        QCOMPARE(card(b, 1).value(u"lesson"_s).toString(), u"ensemble"_s);
         QCOMPARE(card(b, 1).value(u"weekdays"_s).toArray(), QJsonArray { 3 });
         QCOMPARE(card(b, 1).value(u"start"_s).toString(), u"15:30"_s);
         QVERIFY(!QJsonDocument(b).toJson().contains("Altes"));
@@ -339,10 +339,11 @@ private slots:
         hold(m_card, u"2026-11-17"_s);
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(), true);
         const auto day = [](bool on, qint64 at) { return QVariantMap { { u"on"_s, on }, { u"at"_s, double(at) } }; };
-        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-16"_s, day(true, 1000) }, { u"2026-11-18"_s, day(true, 1000) },
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 1000) }, { u"2026-11-18"_s, day(true, 1000) },
                                                       { u"2026-11-19"_s, day(true, 1000) }, { u"2026-11-20"_s, day(true, 1000) } }));
         QVariantMap shown = m_data->practiceDays(m_student);
         QCOMPARE(shown.value(u"since"_s).toString(), u"2026-11-17"_s);
+        // The day of the lesson itself was practised for it, not after it
         QCOMPARE(shown.value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-19"_s, u"2026-11-20"_s }));
         // The other device took one back later, and repeats an older word that does not count
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, day(false, 2000) }, { u"2026-11-18"_s, day(false, 500) } }));
