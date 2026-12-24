@@ -734,12 +734,13 @@ private slots:
         QTRY_VERIFY(!task(u"n3"_s).value(u"done"_s).toBool());
         settled();
         QCOMPARE(page->property("contentY").toDouble(), scrolled);
+        QVERIFY(!w->activeFocusItem() || w->activeFocusItem()->property("key").toString().isEmpty());   // no ring comes back
         // A field to write in keeps the focus when the page is built anew
         QVERIFY(go(u"doneFold-n1"_s));
         QQuickItem *question = findItem(w->contentItem(), u"questionField"_s);
         QVERIFY(question);
         question->forceActiveFocus();
-        m_app->setWorks(u"n1"_s, 2);
+        m_app->setWorks(u"n1"_s, 3);   // another value: the lists are built anew
         QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
         QTest::qWait(50);
         QVERIFY(question->hasActiveFocus());
