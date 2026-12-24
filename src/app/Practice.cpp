@@ -1400,7 +1400,25 @@ QVariantMap Practice::currentState(const QString &studentId, const QString &card
 
 QVariantMap Practice::studentState(const QString &studentId, const QString &cardId) const
 {
-    return currentState(studentId, cardId);
+    QVariantMap state = currentState(studentId, cardId);
+    // By what holds now: a closing never changes, what is private can
+    const auto open = [this](const QString &entity, const QVariantMap &given) {
+        const QVariantMap now = m_data->m_store->get(entity, given.value(u"id"_s).toString());
+        return isLive(now) && now.value(u"private"_s).toInt() == 0;
+    };
+    QVariantList shown;
+    for (const QVariant &v : state.value(u"tasks"_s).toList()) {
+        QVariantMap task = v.toMap();
+        if (!open(u"practice_task"_s, task))
+            continue;
+        QVariantList points = task.value(u"points"_s).toList();
+        points.removeIf([&open](const QVariant &p) { return !open(u"task_point"_s, p.toMap()); });
+        task.insert(u"points"_s, points);
+        shown << task;
+    }
+    if (state.contains(u"tasks"_s))
+        state.insert(u"tasks"_s, shown);
+    return state;
 }
 
 QString Practice::activeRound(const QString &studentId, const QString &cardId) const
