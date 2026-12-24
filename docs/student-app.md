@@ -79,6 +79,44 @@ share API), `src/shared/QrCode` (teacher: the QR code, `3rdparty/qrcodegen`),
 - `uploads` (since 11/2026): the teacher's Nextcloud takes uploads by link at all. Without
   the field the app goes by `allow` (both are off without uploads).
 
+## The booklet with the task model (format 2, `heft2.qupil`)
+
+Written by a teacher's Qupil with the task model (schema 9; until phase 6 the test mode only)
+**next to** `heft.qupil`. A new student app reads `heft2.qupil` and falls back to `heft.qupil`;
+an old one goes on reading `heft.qupil`, which is made from format 2 then
+(`DataService::practiceBooklet`, `practiceBookletForOldApps`). `next`, `pieces`, `events` and the
+header are as in format 1.
+
+```json
+{
+  "format": 2, "allow": {"feedback": true, "questions": true, "days": true},
+  "cards": [{"id": "…", "group": false, "weekdays": [1], "start": "15:30",
+             "round": "<closing id>", "date": "2026-11-17",
+             "tasks": [{"id": "…", "title": "Bourrée", "kind": "practice", "state": "active",
+                        "answer": true,
+                        "points": [{"id": "…", "text": "Bars 17–24 slowly", "done": ""}]}]}],
+  "answers": [{"task": "…", "round": "…", "practised": 3, "works": 2, "done": false, "at": 1763600000000}],
+  "days": {"2026-11-18": {"on": true, "at": 1763600000000}}
+}
+```
+
+- One entry of `cards` per lesson card with something given, in the order of the week. The
+  title of a lesson never goes out (it holds names): only group or not, weekdays and start.
+- `state`: `active`, `paused` (with `until`, may be empty) or `done`. `answer`: the round gave
+  the task, so the app asks "practised / works"; `done` of a point: the day it was ticked.
+- `practised`: 3 much, 2 some, 1 a little, 4 not at all (0 nothing chosen); `works` as before.
+- `round`: the closing the tasks were given in. Every answer names it, so a late one counts for
+  the lesson it was meant for and never for the next one. Only answers of the current round are
+  echoed.
+- `days`: the days the student marked as practised, the newer word (`at`) per day counts. Only
+  with `allow.days` (`coupling.allow_days`, a switch of the teacher); days older than 120 days
+  are dropped.
+- **Only `Practice::studentState()`** goes in: what a closing gave, without what is private or
+  removed since. A card whose closings are broken (no state can be told): neither file is
+  written, the student keeps the last one (`DataService::bookletReady`).
+- In the format 1 made from it a task is named `<task id>~<start of the round id>`: a new name
+  every round, so an old app starts without an answer and its answers find their round.
+
 ## What comes back, and which devices have the booklet
 
 A device uploads `fb-<device>-<ms>.qupil` (sealed with the booklet's key, purpose

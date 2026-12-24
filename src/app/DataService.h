@@ -538,6 +538,12 @@ signals:
 
 private:
     friend class DocumentService;   // documents read the same data
+    // The practice book: the lessons that count, everything but the tasks (both formats), and
+    // format 1 made from the task model for student apps from before it
+    QStringList bookletMemberships(const QString &studentId) const;
+    QJsonObject bookletFrame(const QVariantMap &coupling, const QStringList &memberships) const;
+    QJsonObject practiceBookletForOldApps(const QString &studentId) const;
+    QVariantList answersOfOldApps(const QString &studentId, const QVariantMap &feedback) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;

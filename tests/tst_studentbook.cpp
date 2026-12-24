@@ -51,7 +51,7 @@ class TestStudentBook : public QObject
     QString addLesson(int kind, int weekday, const QString &title)
     {
         return m_store->create(u"lesson"_s, { { u"kind"_s, kind }, { u"weekday"_s, weekday }, { u"start_time"_s, u"15:30"_s },
-                                              { u"end_time"_s, u"16:30"_s }, { u"title"_s, title } });
+                                              { u"end_time"_s, u"16:30"_s }, { u"name"_s, title } });
     }
     QString join(const QString &lesson, const QString &student)
     {

@@ -140,6 +140,8 @@ QList<EntityDef> buildEntities()
         text("student_id"), text("server"), text("folder"), text("share_id"), text("token"), text("password"),
         text("key"), text("created"), text("ended"), integer("allow_feedback", 1), integer("allow_questions", 1),
         integer("receives", 1), text("questions"), text("written"),
+        // Schema 9: the student may mark the days he practised (JSON {ISO day: {on, at}})
+        since(integer("allow_days", 1), 9), since(text("practice_days"), 9),
     }, { QStringLiteral("student_id") } };
 
     // Activities outside lessons: continuous (weekly, e.g. orchestra) or single (e.g. a recital)
@@ -308,7 +310,9 @@ const QList<AddedField> &addedFields()
                                           { QStringLiteral("membership"), QStringLiteral("card_id"), 9 },
                                           { QStringLiteral("note"), QStringLiteral("visibility"), 9 },
                                           { QStringLiteral("student_archive"), QStringLiteral("internal_content"), 9 },
-                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 } };
+                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 },
+                                          { QStringLiteral("coupling"), QStringLiteral("allow_days"), 9 },
+                                          { QStringLiteral("coupling"), QStringLiteral("practice_days"), 9 } };
     return list;
 }
 

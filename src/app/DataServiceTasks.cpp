@@ -18,6 +18,7 @@
 #include "Database.h"
 #include "Ids.h"
 #include "NoteFormat.h"
+#include "Practice.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
@@ -324,6 +325,9 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return false;
+    // The task model: under the names an old student app got (practiceBookletForOldApps())
+    if (m_practice->available())
+        applyAnswers(studentId, answersOfOldApps(studentId, feedback), {});
     // Only tasks of this student
     QSet<QString> own;
     for (const QVariant &v : rows(u"SELECT t.id FROM task t JOIN membership m ON m.id = t.membership_id "
@@ -366,17 +370,52 @@ QJsonObject DataService::bookletContent(const QString &studentId) const
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return {};
-    const QVariantMap student = m_store->get(u"student"_s, studentId);
-    const QDate today = Qupil::Clock::today();
-    const QString todayIso = today.toString(Qt::ISODate);
-    const QStringList memberships = [&] {
-        QStringList out;
-        for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ? "
-                                      u"AND (end_date = '' OR end_date > ?)"_s, { studentId, todayIso }))
-            out << v.toMap().value(u"id"_s).toString();
-        return out;
-    }();
+    if (m_practice->available())
+        return practiceBookletForOldApps(studentId);
+    const QStringList memberships = bookletMemberships(studentId);
+    QJsonObject booklet = bookletFrame(c, memberships);
 
+    // Open tasks with the answers so far (closed by the teacher: gone from the booklet)
+    QJsonArray taskArray;
+    QJsonObject feedback;
+    QSet<QString> seen;
+    for (const QString &m : memberships) {
+        for (const QVariant &v : tasks(m)) {
+            const QVariantMap t = v.toMap();
+            const QString id = t.value(u"id"_s).toString();
+            const QString closed = t.value(u"closed"_s).toString();
+            if (seen.contains(id) || !closed.isEmpty())
+                continue;
+            seen.insert(id);
+            taskArray.append(QJsonObject { { u"id"_s, id }, { u"date"_s, t.value(u"date"_s).toString() },
+                                           { u"since"_s, t.value(u"since"_s).toString() },
+                                           { u"title"_s, t.value(u"title"_s).toString() },
+                                           { u"hints"_s, QJsonArray::fromStringList(t.value(u"hints"_s).toStringList()) },
+                                           { u"kind"_s, t.value(u"kind"_s).toInt() == 1 ? u"todo"_s : u"practice"_s } });
+            const QVariantMap fb = t.value(u"feedback"_s).toMap();
+            if (!fb.isEmpty())
+                feedback.insert(id, QJsonObject::fromVariantMap(fb));
+        }
+    }
+    booklet.insert(u"tasks"_s, taskArray);
+    booklet.insert(u"feedback"_s, feedback);
+    return booklet;
+}
+
+QStringList DataService::bookletMemberships(const QString &studentId) const
+{
+    QStringList out;
+    for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ? "
+                                  u"AND (end_date = '' OR end_date > ?)"_s,
+                                  { studentId, Qupil::Clock::today().toString(Qt::ISODate) }))
+        out << v.toMap().value(u"id"_s).toString();
+    return out;
+}
+
+QJsonObject DataService::bookletFrame(const QVariantMap &c, const QStringList &memberships) const
+{
+    const QVariantMap student = m_store->get(u"student"_s, c.value(u"student_id"_s).toString());
+    const QString todayIso = Qupil::Clock::today().toString(Qt::ISODate);
     QJsonObject booklet;
     booklet.insert(u"format"_s, 1);
     booklet.insert(u"written"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
@@ -413,31 +452,6 @@ QJsonObject DataService::bookletContent(const QString &studentId) const
         nextArray.append(QJsonObject { { u"date"_s, n.date }, { u"start"_s, n.start }, { u"end"_s, n.end },
                                        { u"place"_s, n.place }, { u"cancelled"_s, false } });
     booklet.insert(u"next"_s, nextArray);
-
-    // Open tasks with the answers so far (closed by the teacher: gone from the booklet)
-    QJsonArray taskArray;
-    QJsonObject feedback;
-    QSet<QString> seen;
-    for (const QString &m : memberships) {
-        for (const QVariant &v : tasks(m)) {
-            const QVariantMap t = v.toMap();
-            const QString id = t.value(u"id"_s).toString();
-            const QString closed = t.value(u"closed"_s).toString();
-            if (seen.contains(id) || !closed.isEmpty())
-                continue;
-            seen.insert(id);
-            taskArray.append(QJsonObject { { u"id"_s, id }, { u"date"_s, t.value(u"date"_s).toString() },
-                                           { u"since"_s, t.value(u"since"_s).toString() },
-                                           { u"title"_s, t.value(u"title"_s).toString() },
-                                           { u"hints"_s, QJsonArray::fromStringList(t.value(u"hints"_s).toStringList()) },
-                                           { u"kind"_s, t.value(u"kind"_s).toInt() == 1 ? u"todo"_s : u"practice"_s } });
-            const QVariantMap fb = t.value(u"feedback"_s).toMap();
-            if (!fb.isEmpty())
-                feedback.insert(id, QJsonObject::fromVariantMap(fb));
-        }
-    }
-    booklet.insert(u"tasks"_s, taskArray);
-    booklet.insert(u"feedback"_s, feedback);
 
     // Pieces in progress or ready for a recital
     QJsonArray pieces;
