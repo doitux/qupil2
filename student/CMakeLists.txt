@@ -97,6 +97,7 @@ qt_add_qml_module(qupilstudentui
         qml/components/FoldCard.qml
         qml/components/PointRow.qml
         qml/components/PracticeDays.qml
+        qml/components/TapArea.qml
         qml/components/TaskCard.qml
         qml/components/AppButton.qml
         qml/components/IconButton.qml

@@ -31,6 +31,25 @@ Name parse(const QString &file)
     return {core.left(dash), core.mid(dash + 1).toLongLong()};
 }
 
+//! The parts of an answer that are said, with its time; empty without a time or with a value nobody
+//! can choose (as "nothing chosen" it would take a good answer away)
+QJsonObject answerParts(const QJsonObject &theirs, const QString &practisedField, int most)
+{
+    const double at = theirs.value(u"at"_s).toDouble();
+    const int practised = theirs.value(practisedField).toInt();
+    const int works = theirs.value(u"works"_s).toInt();
+    if (at <= 0 || practised < 0 || practised > most || works < 0 || works > 3)
+        return {};
+    QJsonObject said{{u"at"_s, at}};
+    if (theirs.contains(practisedField))
+        said.insert(u"practised"_s, practised);
+    if (theirs.contains(u"works"_s))
+        said.insert(u"works"_s, works);
+    if (theirs.contains(u"done"_s))
+        said.insert(u"done"_s, theirs.value(u"done"_s).toBool());
+    return said;
+}
+
 } // namespace
 
 Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known)
@@ -56,7 +75,6 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         }
     }
 
-    QMap<QString, QJsonObject> answers;   // task and round -> the newest answer
     QSet<QString> questionIds;
     for (const QJsonValue &q : std::as_const(inbox.questions))
         questionIds.insert(q.toObject().value(u"id"_s).toString());
@@ -76,15 +94,26 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         const QJsonObject feedback = content->value(u"feedback"_s).toObject();
         for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
             const QJsonObject theirs = it.value().toObject();
+            // A name with a round in it: the task model (OldAppName.h)
+            if (it.key().contains(u'~')) {
+                QJsonObject said = answerParts(theirs, u"practiced"_s, 3);
+                if (!said.isEmpty() && it.key().size() <= 64) {
+                    said.insert(u"name"_s, it.key());
+                    inbox.answers.append(said);
+                }
+                continue;
+            }
             const QJsonObject mine = inbox.feedback.value(it.key()).toObject();
             if (theirs.isEmpty())
                 continue;
             if (mine.isEmpty() || theirs.value(u"at"_s).toDouble() > mine.value(u"at"_s).toDouble()) {
-                // Only the fields the app writes; values in range
+                // Only the fields the app writes; values in range. What it does not mention stays
+                // as it is: a device that never saw the other answer does not take it away
+                const auto of = [&theirs, &mine](const QString &part) { return theirs.contains(part) ? theirs.value(part) : mine.value(part); };
                 QJsonObject clean;
-                clean.insert(u"practiced"_s, std::clamp(theirs.value(u"practiced"_s).toInt(), 0, 3));
-                clean.insert(u"works"_s, std::clamp(theirs.value(u"works"_s).toInt(), 0, 3));
-                clean.insert(u"done"_s, theirs.value(u"done"_s).toBool());
+                clean.insert(u"practiced"_s, std::clamp(of(u"practiced"_s).toInt(), 0, 3));
+                clean.insert(u"works"_s, std::clamp(of(u"works"_s).toInt(), 0, 3));
+                clean.insert(u"done"_s, of(u"done"_s).toBool());
                 clean.insert(u"at"_s, theirs.value(u"at"_s).toDouble());
                 if (clean != mine) {
                     inbox.feedback.insert(it.key(), clean);
@@ -96,19 +125,12 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             const QJsonObject theirs = v.toObject();
             const QString task = theirs.value(u"task"_s).toString();
             const QString round = theirs.value(u"round"_s).toString();
-            const double at = theirs.value(u"at"_s).toDouble();
-            if (task.isEmpty() || round.isEmpty() || task.size() > 64 || round.size() > 64 || at <= 0)
+            QJsonObject said = answerParts(theirs, u"practised"_s, 4);   // 4: not at all
+            if (said.isEmpty() || task.isEmpty() || round.isEmpty() || task.size() > 64 || round.size() > 64)
                 continue;
-            QJsonObject &mine = answers[task + u'\n' + round];
-            if (at <= mine.value(u"at"_s).toDouble())
-                continue;
-            const int practised = theirs.value(u"practised"_s).toInt();
-            mine = QJsonObject{{u"task"_s, task},
-                               {u"round"_s, round},
-                               {u"practised"_s, practised >= 0 && practised <= 4 ? practised : 0},   // 4: not at all
-                               {u"works"_s, std::clamp(theirs.value(u"works"_s).toInt(), 0, 3)},
-                               {u"done"_s, theirs.value(u"done"_s).toBool()},
-                               {u"at"_s, at}};
+            said.insert(u"task"_s, task);
+            said.insert(u"round"_s, round);
+            inbox.answers.append(said);
         }
         const QJsonObject days = content->value(u"days"_s).toObject();
         for (auto it = days.constBegin(); it != days.constEnd(); ++it) {
@@ -133,9 +155,6 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             inbox.changed = true;
         }
     }
-
-    for (const QJsonObject &answer : std::as_const(answers))
-        inbox.answers.append(answer);
 
     // Questions oldest first
     QList<QJsonValue> list(inbox.questions.begin(), inbox.questions.end());

@@ -22,7 +22,9 @@ namespace Qupil::Booklet {
 struct Inbox
 {
     QJsonObject feedback;       // task id -> {practiced, works, done, at}
-    QJsonArray answers;         // format 2: {task, round, practised, works, done, at}, one per task and round
+    // Format 2: {task, round, practised, works, done, at} and, from an old app beside it, {name,
+    // …} – from every device, only the parts it said. Which counts: DataService::applyAnswers
+    QJsonArray answers;
     QJsonObject days;           // format 2: ISO day -> {on, at}
     QJsonArray questions;       // {id, text, task, at}, each once, oldest first
     QJsonArray devices;         // {device, at, since?, left?}: one per device that sent anything,

@@ -15,8 +15,6 @@ Card {
         objectName: card.objectName + "-head"
         width: parent.width
         height: Math.max(titleText.implicitHeight, 22)
-        Accessible.role: Accessible.Button
-        Accessible.name: card.title
         T {
             id: titleText
             width: parent.width - 30
@@ -33,7 +31,7 @@ Card {
             color: Theme.textMuted
             strokeWidth: 2.4
         }
-        MouseArea { anchors.fill: parent; anchors.margins: -12; onClicked: card.open = !card.open }
+        TapArea { anchors.fill: parent; anchors.margins: -12; name: card.title; onClicked: card.open = !card.open }
     }
     Column {
         id: inside

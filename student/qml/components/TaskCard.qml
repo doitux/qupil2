@@ -38,12 +38,13 @@ Card {
             border.width: card.task.done ? 0 : 2
             border.color: Theme.icon
             Icon { anchors.centerIn: parent; width: 16; height: 16; name: "check"; color: "white"; strokeWidth: 2.8; visible: card.task.done ?? false }
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: card.task.title ?? ""
-            Accessible.checked: card.task.done ?? false
-            MouseArea {
+            TapArea {
                 anchors.fill: parent
                 anchors.margins: -10
+                key: tick.objectName
+                role: Accessible.CheckBox
+                name: card.task.title ?? ""
+                checked: card.task.done ?? false
                 enabled: card.task.answer ?? false
                 onClicked: StudentApp.setDone(card.task.id, !card.task.done)
             }
@@ -97,8 +98,6 @@ Card {
         visible: card.donePoints.length > 0
         width: parent.width
         height: foldRow.implicitHeight
-        Accessible.role: Accessible.Button
-        Accessible.name: foldRow.text
         PointRow {
             id: foldRow
             width: parent.width - 26
@@ -115,7 +114,13 @@ Card {
             color: Theme.textMuted
             strokeWidth: 2.4
         }
-        MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: card.toggleDone() }
+        TapArea {
+            anchors.fill: parent
+            anchors.margins: -8
+            key: "doneFold-" + (card.task.id ?? "")
+            name: foldRow.text
+            onClicked: card.toggleDone()
+        }
     }
     Column {
         objectName: "doneList-" + (card.task.id ?? "")

@@ -325,8 +325,20 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return false;
+    bool stored = false;
     // The task model: under the names an old student app got (practiceBookletForOldApps())
-    bool stored = m_practice->available() && applyAnswers(studentId, answersOfOldApps(studentId, feedback), {});
+    QVariantList named;
+    for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
+        if (!it.key().contains(u'~'))
+            continue;
+        QVariantMap a = it.value().toMap();
+        a.insert(u"name"_s, it.key());
+        if (a.contains(u"practiced"_s))
+            a.insert(u"practised"_s, a.take(u"practiced"_s));
+        named << a;
+    }
+    if (!named.isEmpty())
+        stored = applyAnswers(studentId, named, {});
     // Only tasks of this student
     QSet<QString> own;
     for (const QVariant &v : rows(u"SELECT t.id FROM task t JOIN membership m ON m.id = t.membership_id "

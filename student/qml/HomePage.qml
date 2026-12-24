@@ -457,6 +457,9 @@ Page {
                                 wrapMode: TextEdit.Wrap
                                 background: null
                                 onCursorRectangleChanged: if (activeFocus) flick.reveal()
+                                // Tab goes on, it is no letter of a question
+                                Keys.onTabPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+                                Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
                             }
                         }
                         Rectangle {
@@ -467,9 +470,9 @@ Page {
                             width: 48; height: 48; radius: 24
                             color: question.text.trim() === "" ? Theme.border : Theme.accent
                             Icon { anchors.centerIn: parent; name: "send"; width: 20; height: 20; color: "white"; strokeWidth: 2.2 }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: qsTrId("s.question.send")
-                            MouseArea {
+                            TapArea {
+                                name: qsTrId("s.question.send")
+                                ringRadius: 24
                                 anchors.fill: parent
                                 enabled: question.text.trim() !== ""
                                 onClicked: {

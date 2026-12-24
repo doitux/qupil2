@@ -16,6 +16,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonValue>
 #include <QJsonObject>
 #include <QSet>
 #include <QUuid>
@@ -1404,24 +1405,60 @@ bool Practice::stateIsKnown(const QString &studentId, const QString &cardId) con
     if (card.isEmpty())
         return true;
     const Chain c = chain(studentId, card);
-    return c.rows.isEmpty() || !c.counts.isEmpty();
+    if (c.rows.isEmpty())
+        return true;
+    if (c.counts.isEmpty())
+        return false;
+    const QJsonDocument given = QJsonDocument::fromJson(c.counts.value(u"public_state"_s).toString().toUtf8());
+    const QJsonValue tasks = given.object().value(u"tasks"_s);
+    return given.isObject() && (tasks.isUndefined() || tasks.isArray());
+}
+
+QString Practice::lastLesson(const QString &studentId, const QString &cardId) const
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    QString last;
+    for (const QVariant &v : card.isEmpty() ? QVariantList() : closingRows(studentId, card))
+        last = std::max(last, m_data->m_store->get(u"lesson_entry"_s, v.toMap().value(u"entry_id"_s).toString()).value(u"date"_s).toString());
+    return last;
+}
+
+QString Practice::givenSince(const QString &studentId, const QString &taskId) const
+{
+    if (!available())
+        return {};
+    const QString card = rootCard(m_data->m_store->get(u"practice_task"_s, taskId).value(u"card_id"_s).toString());
+    QString first;
+    for (const QVariant &v : card.isEmpty() ? QVariantList() : closingRows(studentId, card)) {
+        const QVariantMap row = v.toMap();
+        const QVariantMap entry = findById(fromJson(row.value(u"public_state"_s).toString()).toMap().value(u"tasks"_s).toList(), taskId);
+        if (entry.isEmpty() || entry.value(u"state"_s).toInt() != Active)
+            continue;
+        const QString day = m_data->m_store->get(u"lesson_entry"_s, row.value(u"entry_id"_s).toString()).value(u"date"_s).toString();
+        if (!day.isEmpty() && (first.isEmpty() || day < first))
+            first = day;
+    }
+    return first;
 }
 
 QVariantMap Practice::studentState(const QString &studentId, const QString &cardId) const
 {
     QVariantMap state = currentState(studentId, cardId);
-    // By what holds now: a closing never changes, what is private can
-    const auto open = [this](const QString &entity, const QVariantMap &given) {
-        const QVariantMap now = m_data->m_store->get(entity, given.value(u"id"_s).toString());
-        return isLive(now) && now.value(u"private"_s).toInt() == 0;
+    // By what holds now: a closing never changes, what is private can. And only what belongs to
+    // this student and this card (or one linked with it), whatever a damaged closing holds (S4)
+    const auto now = [this](const QString &entity, const QVariantMap &given) {
+        const QVariantMap row = m_data->m_store->get(entity, given.value(u"id"_s).toString());
+        return isLive(row) && row.value(u"private"_s).toInt() == 0 ? row : QVariantMap();
     };
+    const QString card = rootCard(cardId);
     QVariantList shown;
     for (const QVariant &v : state.value(u"tasks"_s).toList()) {
         QVariantMap task = v.toMap();
-        if (!open(u"practice_task"_s, task))
+        const QVariantMap row = now(u"practice_task"_s, task);
+        if (row.isEmpty() || row.value(u"student_id"_s).toString() != studentId || rootCard(row.value(u"card_id"_s).toString()) != card)
             continue;
         QVariantList points = task.value(u"points"_s).toList();
-        points.removeIf([&open](const QVariant &p) { return !open(u"task_point"_s, p.toMap()); });
+        points.removeIf([&](const QVariant &p) { return now(u"task_point"_s, p.toMap()).value(u"task_id"_s) != row.value(u"id"_s); });
         task.insert(u"points"_s, points);
         shown << task;
     }
@@ -1657,7 +1694,12 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
     QVariantList rows = m_data->rows(u"SELECT id, round, practised, works, done, at FROM task_feedback "
                                      u"WHERE deleted = 0 AND task_id = ? AND student_id = ? ORDER BY at, round"_s,
                                      { taskId, studentId });
-    // One answer per round: the newest (the same instant: the larger id, the same on every device)
+    // One answer per round: the newest. The same instant: the one that says more (an answer put
+    // together from two devices has the time of the newer one), then the larger id – the same on
+    // every device
+    const auto says = [](const QVariantMap &r) {
+        return int(r.value(u"practised"_s).toInt() != NotChosen) + int(r.value(u"works"_s).toInt() != 0) + int(r.value(u"done"_s).toInt() != 0);
+    };
     QHash<QString, QVariantMap> newest;
     for (const QVariant &v : std::as_const(rows)) {
         const QVariantMap r = v.toMap();
@@ -1665,7 +1707,7 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
         const QVariantMap kept = newest.value(key);
         if (kept.isEmpty() || r.value(u"at"_s).toLongLong() > kept.value(u"at"_s).toLongLong()
             || (r.value(u"at"_s).toLongLong() == kept.value(u"at"_s).toLongLong()
-                && r.value(u"id"_s).toString() > kept.value(u"id"_s).toString()))
+                && std::pair(says(r), r.value(u"id"_s).toString()) > std::pair(says(kept), kept.value(u"id"_s).toString())))
             newest.insert(key, r);
     }
     rows.clear();

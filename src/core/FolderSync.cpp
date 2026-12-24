@@ -264,8 +264,9 @@ static bool brokenKeyFile(const QByteArray &file)
     const QJsonObject info = QJsonDocument::fromJson(file).object();
     if (info.value(u"v"_s).toInt() > 1)
         return false;
-    return QByteArray::fromBase64(info.value(u"salt"_s).toString().toLatin1()).isEmpty()
-           || QByteArray::fromBase64(info.value(u"check"_s).toString().toLatin1()).isEmpty();
+    // The check is sealed: nonce (24) and MAC (16) come before the text
+    return QByteArray::fromBase64(info.value(u"salt"_s).toString().toLatin1()).size() < Crypto::SaltSize
+           || QByteArray::fromBase64(info.value(u"check"_s).toString().toLatin1()).size() <= 24 + 16;
 }
 
 QByteArray FolderSync::unlock(const QString &password, Status *status, Want want)

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "StudentApp.h"
 
+#include "OldAppName.h"
+
 #include "Crypto.h"
 #include "QrScanner.h"
 
@@ -296,7 +298,7 @@ QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskI
         return mine;
     if (mine.isEmpty())
         return theirs;
-    return mine.value(u"at"_s).toDouble() >= theirs.value(u"at"_s).toDouble() ? mine : theirs;
+    return mine.value(u"at"_s).toDouble() > theirs.value(u"at"_s).toDouble() ? mine : theirs;
 }
 
 QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
@@ -312,14 +314,23 @@ QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
 
 QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId, const QString &round)
 {
-    // As in feedbackFor(): the newer one of what this device has and what the teacher sends back
-    QJsonObject answer = teacher.answers.value(answerKey(taskId, round)).toObject();
-    for (const QJsonValue &v : teacher.booklet.value(u"answers"_s).toArray()) {
-        const QJsonObject theirs = v.toObject();
-        if (theirs.value(u"task"_s).toString() == taskId && theirs.value(u"round"_s).toString() == round
-            && theirs.value(u"at"_s).toDouble() > answer.value(u"at"_s).toDouble())
-            answer = theirs;
-    }
+    // Per part the newest word of what this device has – also from before it was updated, under the
+    // name of the old booklet – and what the teacher sends back; at the same instant the teacher's
+    QJsonObject before = teacher.feedback.value(Booklet::oldAppName(taskId, round)).toObject();
+    if (before.contains(u"practiced"_s))
+        before.insert(u"practised"_s, before.take(u"practiced"_s));
+    QList<QJsonObject> said{before, teacher.answers.value(answerKey(taskId, round)).toObject()};
+    for (const QJsonValue &v : teacher.booklet.value(u"answers"_s).toArray())
+        if (v.toObject().value(u"task"_s).toString() == taskId && v.toObject().value(u"round"_s).toString() == round)
+            said.append(v.toObject());
+    std::stable_sort(said.begin(), said.end(), [](const QJsonObject &a, const QJsonObject &b) {
+        return a.value(u"at"_s).toDouble() < b.value(u"at"_s).toDouble();
+    });
+    QJsonObject answer;
+    for (const QJsonObject &a : std::as_const(said))
+        for (const QString &part : {u"practised"_s, u"works"_s, u"done"_s, u"at"_s})
+            if (a.contains(part))
+                answer.insert(part, a.value(part));
     return answer;
 }
 
@@ -327,7 +338,7 @@ QJsonObject StudentApp::dayFor(const Teacher &teacher, const QString &day)
 {
     const QJsonObject mine = teacher.days.value(day).toObject();
     const QJsonObject theirs = teacher.booklet.value(u"days"_s).toObject().value(day).toObject();
-    return theirs.value(u"at"_s).toDouble() > mine.value(u"at"_s).toDouble() ? theirs : mine;
+    return !theirs.isEmpty() && theirs.value(u"at"_s).toDouble() >= mine.value(u"at"_s).toDouble() ? theirs : mine;
 }
 
 void StudentApp::dropOldAnswers(Teacher &teacher)
@@ -370,6 +381,7 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             QVariantList running;
             for (const QJsonValue &tv : card.value(u"tasks"_s).toArray()) {
                 QVariantMap task = taskForQml(tv.toObject());
+                task.insert(u"date"_s, card.value(u"date"_s).toString());   // for "open since"
                 const QString state = task.value(u"state"_s).toString();
                 if (state == u"paused") {
                     paused.append(task);
@@ -423,7 +435,8 @@ void StudentApp::addPracticeDays(const Teacher &teacher, QVariantMap &out) const
     QDate lesson;
     if (isTaskBook(teacher.booklet) && teacher.booklet.value(u"allow"_s).toObject().value(u"days"_s).toBool())
         for (const QJsonValue &v : teacher.booklet.value(u"cards"_s).toArray()) {
-            const QDate d = QDate::fromString(v.toObject().value(u"date"_s).toString(), Qt::ISODate);
+            // The last lesson; one that gave nothing to practise began no round ("date")
+            const QDate d = QDate::fromString(v.toObject().value(v.toObject().contains(u"last"_s) ? u"last"_s : u"date"_s).toString(), Qt::ISODate);
             if (!d.isValid())
                 continue;
             const bool recent = d.daysTo(today()) <= 14;
@@ -837,8 +850,9 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
         return;
     }
     QJsonObject entry = feedbackFor(*t, taskId);
+    const double before = entry.value(u"at"_s).toDouble();
     entry.insert(field, value);
-    entry.insert(u"at"_s, double(nowMs()));
+    entry.insert(u"at"_s, std::max(double(nowMs()), before + 1));
     t->feedback.insert(taskId, entry);
     touch(*t);
 }

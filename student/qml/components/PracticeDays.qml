@@ -38,9 +38,6 @@ Card {
                 radius: 11
                 color: modelData.on ? Theme.accent : area.pressed ? Theme.border : Theme.surfaceAlt
                 opacity: modelData.future ? 0.45 : 1
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: Fmt.date(modelData.date, "s.fmt.long")
-                Accessible.checked: modelData.on
                 T {
                     anchors.centerIn: parent
                     text: Fmt.date(day.modelData.date, "s.fmt.weekday").replace(".", "")
@@ -49,11 +46,15 @@ Card {
                     color: day.modelData.on ? "white" : Theme.textSecondary
                     wrapMode: Text.NoWrap
                 }
-                MouseArea {
+                TapArea {
                     id: area
                     anchors.fill: parent
                     anchors.margins: -3
                     enabled: !day.modelData.future
+                    key: day.objectName
+                    role: Accessible.CheckBox
+                    name: Fmt.date(day.modelData.date, "s.fmt.long")
+                    checked: day.modelData.on
                     onClicked: StudentApp.setPracticeDay(day.modelData.date, !day.modelData.on)
                 }
             }

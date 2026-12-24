@@ -333,11 +333,13 @@ public:
     bool bookletReady(const QString &studentId) const;
     /*!
         The student's answers in the task model: \a answers ({task, round, practised, works,
-        done, at}) go to their round or nowhere; \a days ({ISO day: {on, at}}): the days the
+        done, at}; from old apps {name} instead of task and round) of all devices together. Per
+        part the newest word counts, a missing part says nothing; they go to their round or
+        nowhere. \a days ({ISO day: {on, at}}): the days the
         student practised, the newer word per day counts. True when anything new was taken in.
     */
     bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days);
-    //! The days marked as practised since the lesson the student's newest round began in:
+    //! The days marked as practised since the last lesson of the card:
     //! { since (ISO day of that lesson, "" none), days (ISO days, oldest first) }
     Q_INVOKABLE QVariantMap practiceDays(const QString &studentId, const QString &cardId) const;   // {since, days (ISO), text}
     //! For the pop-up at the start of a lesson: what the student answered in the practice book
@@ -549,7 +551,8 @@ private:
     QStringList bookletMemberships(const QString &studentId) const;
     QJsonObject bookletFrame(const QVariantMap &coupling, const QStringList &memberships) const;
     QJsonObject practiceBookletForOldApps(const QString &studentId) const;
-    QVariantList answersOfOldApps(const QString &studentId, const QVariantMap &feedback) const;
+    //! The task and the round behind a name practiceBookletForOldApps() gave ("" none)
+    QPair<QString, QString> taskAndRound(const QString &studentId, const QString &oldAppName) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;

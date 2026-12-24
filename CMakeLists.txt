@@ -631,7 +631,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     if(LINUX)
         target_sources(tst_reminders PRIVATE src/app/AlertPlayer.h src/app/AlertPlayer.cpp)
     endif()
-    target_include_directories(tst_reminders PRIVATE src/app src/core)
+    target_include_directories(tst_reminders PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_reminders PRIVATE qupilcore Qt6::Gui Qt6::Multimedia Qt6::Qml Qt6::Test)
     set_target_properties(tst_reminders PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME reminders COMMAND tst_reminders)
@@ -641,7 +641,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
     qt_add_executable(tst_notes tests/tst_notes.cpp src/app/NoteFormat.h src/app/NoteFormat.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp
         src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp src/core/TextPack.h src/core/TextPack.cpp)
-    target_include_directories(tst_notes PRIVATE src/app src/core)
+    target_include_directories(tst_notes PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_notes PRIVATE Qt6::Gui Qt6::Test)
     set_target_properties(tst_notes PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME notes COMMAND tst_notes)
@@ -657,7 +657,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/FileImport.h src/app/FileImport_none.cpp
         src/app/TextShare.h src/app/TextShare_none.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp)
-    target_include_directories(tst_testmode PRIVATE src/app src/core)
+    target_include_directories(tst_testmode PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_testmode PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     if(WIN32)
         target_link_libraries(tst_testmode PRIVATE shell32)
@@ -710,7 +710,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)
-    target_include_directories(tst_practice PRIVATE src/app src/core)
+    target_include_directories(tst_practice PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_practice PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     set_target_properties(tst_practice PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME practice COMMAND tst_practice)
@@ -720,7 +720,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)
-    target_include_directories(tst_studentbook PRIVATE src/app src/core)
+    target_include_directories(tst_studentbook PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_studentbook PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     set_target_properties(tst_studentbook PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME studentbook COMMAND tst_studentbook)
@@ -732,7 +732,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/DataService.h src/app/DataService.cpp src/app/DataServiceTasks.cpp src/app/DataServiceBooklet.cpp src/app/DataServicePractice.cpp src/app/Practice.h src/app/Practice.cpp
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/core/LanguageManager.h src/core/LanguageManager.cpp
         src/app/TextFormatting.h src/app/TextFormatting.cpp)
-    target_include_directories(tst_practice_history PRIVATE src/app src/core)
+    target_include_directories(tst_practice_history PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_practice_history PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     set_target_properties(tst_practice_history PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_test(NAME practice_history COMMAND tst_practice_history)
@@ -743,7 +743,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/NoteFormat.h src/app/NoteFormat.cpp src/app/TextFormatting.h src/app/TextFormatting.cpp
         src/app/ArchiveFormat.h src/app/ArchiveFormat.cpp src/app/FileExport.h src/app/FileExport_none.cpp
         src/core/LanguageManager.h src/core/LanguageManager.cpp)
-    target_include_directories(tst_archive PRIVATE src/app src/core)
+    target_include_directories(tst_archive PRIVATE src/app src/core src/shared)
     target_link_libraries(tst_archive PRIVATE qupilcore Qt6::Gui Qt6::Qml Qt6::Test)
     set_target_properties(tst_archive PROPERTIES MACOSX_BUNDLE FALSE WIN32_EXECUTABLE FALSE)
     add_dependencies(tst_archive qupil)   # the .qm files next to it: the archive texts in German

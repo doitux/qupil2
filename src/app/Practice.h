@@ -146,9 +146,15 @@ public:
                     const QStringList &additions = {});
     //! The student's current state on the card: the public state of the newest closing
     QVariantMap currentState(const QString &studentId, const QString &cardId) const;
-    //! False only when there are closings and none of them counts (a circle without a clear state
-    //! before it). True without closings, and when the one that counts gave no tasks
+    //! False when there are closings and none of them counts (a circle without a clear state
+    //! before it), or when what the one that counts gave cannot be read. True without closings,
+    //! and when the one that counts gave no tasks
     bool stateIsKnown(const QString &studentId, const QString &cardId) const;
+    //! The day of the newest lesson held on the card (ISO, "" none). Not the round's: a lesson that
+    //! gave nothing to practise begins none
+    QString lastLesson(const QString &studentId, const QString &cardId) const;
+    //! The day of the first lesson that gave the student the task to work on (ISO, "" none)
+    QString givenSince(const QString &studentId, const QString &taskId) const;
     /*!
         What may go to the student now: currentState() without the tasks and points that are
         private or removed since (OP-57). The closings keep them; the student's files are made
