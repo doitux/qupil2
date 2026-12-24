@@ -385,14 +385,14 @@ private slots:
         // Decision 24.12.2026: the student says on which days he practised, since the last lesson
         const QString coupling = couple(m_student);
         m_practice->addTask(m_card, m_student, u"Bourrée"_s);
-        QCOMPARE(m_data->practiceDays(m_student).value(u"since"_s).toString(), QString());
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"since"_s).toString(), QString());
         hold(m_card, u"2026-11-10"_s);
         hold(m_card, u"2026-11-17"_s);
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(), true);
         const auto day = [](bool on, qint64 at) { return QVariantMap { { u"on"_s, on }, { u"at"_s, double(at) } }; };
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 1000) }, { u"2026-11-18"_s, day(true, 1000) },
                                                       { u"2026-11-19"_s, day(true, 1000) }, { u"2026-11-20"_s, day(true, 1000) } }));
-        QVariantMap shown = m_data->practiceDays(m_student);
+        QVariantMap shown = m_data->practiceDays(m_student, m_card);
         QCOMPARE(shown.value(u"since"_s).toString(), u"2026-11-17"_s);
         // The day of the lesson itself was practised for it, not after it
         QCOMPARE(shown.value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-19"_s, u"2026-11-20"_s }));
@@ -400,7 +400,7 @@ private slots:
         QVERIFY(!shown.value(u"text"_s).toString().contains(u"18"_s));
         // The other device took one back later, and repeats an older word that does not count
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, day(false, 2000) }, { u"2026-11-18"_s, day(false, 500) } }));
-        shown = m_data->practiceDays(m_student);
+        shown = m_data->practiceDays(m_student, m_card);
         QCOMPARE(shown.value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-20"_s }));
         const QJsonObject echo = m_data->practiceBooklet(m_student).value(u"days"_s).toObject();
         QCOMPARE(echo.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool(true), false);
@@ -416,7 +416,7 @@ private slots:
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"allow_days"_s, 0 } }));
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);
         QVERIFY(!m_data->practiceBooklet(m_student).contains(u"days"_s));
-        QCOMPARE(m_data->practiceDays(m_student).value(u"days"_s).toStringList(), QStringList());
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList());
         QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 4000) } }));
     }
 
@@ -442,6 +442,26 @@ private slots:
         QCOMPARE(m_data->practiceCardInfo(m_membership).value(u"practised"_s).toMap().value(u"days"_s).toStringList(), QStringList());
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } } } }));
         QCOMPARE(m_data->practiceCardInfo(m_membership).value(u"practised"_s).toMap().value(u"days"_s).toStringList(), QStringList { u"2026-11-18"_s });
+    }
+
+    void practiceDaysOfTwoLessons()
+    {
+        // Decision 24.12.2026 (B): each lesson counts since its own last one. Tuesday the single
+        // lesson, Thursday the ensemble; the student marks a day once
+        couple(m_student);
+        const QString ensembleMembership = join(addLesson(3, 3, u"GU-60-Rau-JM"_s), m_student);
+        const QString ensemble = m_practice->ensureCard(ensembleMembership);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        m_practice->addTask(ensemble, m_student, u"Kanon, 2. Stimme"_s);
+        hold(m_card, u"2026-11-17"_s);
+        hold(ensemble, u"2026-11-19"_s);
+        const auto on = [] { return QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } }; };
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, on() }, { u"2026-11-20"_s, on() } }));
+        const auto shown = [&](const QString &membership) { return m_data->practiceCardInfo(membership).value(u"practised"_s).toMap(); };
+        QCOMPARE(shown(m_membership).value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-20"_s }));
+        QCOMPARE(shown(m_membership).value(u"since"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(shown(ensembleMembership).value(u"days"_s).toStringList(), QStringList { u"2026-11-20"_s });
+        QCOMPARE(shown(ensembleMembership).value(u"since"_s).toString(), u"2026-11-19"_s);
     }
 
     void bothFilesOrNone()
@@ -493,7 +513,7 @@ private slots:
         QVERIFY(data.bookletReady(s));
         QCOMPARE(data.bookletContent(s).value(u"format"_s).toInt(), 1);
         QVERIFY(!data.applyAnswers(s, { answer(u"t"_s, u"r"_s, 1, 1, 1000) }, { { u"2026-11-18"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } } } }));
-        QVERIFY(data.practiceDays(s).value(u"days"_s).toStringList().isEmpty());
+        QVERIFY(data.practiceDays(s, QString()).value(u"days"_s).toStringList().isEmpty());
     }
 };
 

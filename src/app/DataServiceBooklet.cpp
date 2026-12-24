@@ -277,8 +277,9 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     return m_store->endBatch(ok) && ok && (newDays || count() > before);
 }
 
-QVariantMap DataService::practiceDays(const QString &studentId) const
+QVariantMap DataService::practiceDays(const QString &studentId, const QString &cardId) const
 {
+    Q_UNUSED(cardId);
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty() || !m_practice->available() || !daysAllowed(c))
         return {};

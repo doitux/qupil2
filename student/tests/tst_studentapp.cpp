@@ -477,6 +477,25 @@ private slots:
         QVERIFY(days().isEmpty());
         StudentApp::setToday(QDate(2026, 11, 20));
 
+        // Two lessons (decision 24.12.2026, B): the student can still mark the days before the
+        // younger one, they count for the older one. A lesson of long ago does not pull it back
+        QJsonObject two = book;
+        QJsonArray cards = two.value(u"cards"_s).toArray();
+        QJsonObject ensemble = cards.at(0).toObject();
+        ensemble.insert(u"id"_s, u"c2"_s);
+        ensemble.insert(u"date"_s, u"2026-11-19"_s);
+        cards.append(ensemble);
+        ensemble.insert(u"id"_s, u"c3"_s);
+        ensemble.insert(u"date"_s, u"2026-09-01"_s);
+        cards.append(ensemble);
+        two.insert(u"cards"_s, cards);
+        putBook(two);
+        m_app->refresh();
+        QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 3);
+        QCOMPARE(days().size(), 7);
+        QCOMPARE(days().first(), u"11-18+"_s);
+        QCOMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-17"_s);
+
         // Switched off by the teacher
         book.insert(u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, false}});
         book.remove(u"days"_s);

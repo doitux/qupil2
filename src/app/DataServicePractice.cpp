@@ -473,8 +473,8 @@ QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
         return info;
     const bool coupled = linkMayRemain(student);
     info.insert(u"coupled"_s, coupled);
-    info.insert(u"practised"_s, practiceDays(student));   // {since, days, text}
     const QString card = m_practice->cardOf(membershipId);
+    info.insert(u"practised"_s, practiceDays(student, card));   // {since, days, text}
     if (card.isEmpty()) {
         info.insert(u"managed"_s, true);   // a new card has "Aufgaben verwenden" on (D-36)
         return info;
