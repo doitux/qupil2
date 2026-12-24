@@ -486,8 +486,32 @@ private slots:
         QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
         m_app->setPracticed(u"n1"_s, 2);
         QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 2, 8000);
+        QCOMPARE(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"works"_s).toInt(), 1);
         QCOMPARE(time(u"works"_s), works);
         QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 3);
+    }
+
+    void theOldAppDidNotKnowNotAtAll()
+    {
+        // The tablet said "not at all"; the phone, still the old app, saw nothing chosen there and
+        // sent that along with "works". Updated, it shows what the teacher sees
+        const QString round = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
+        const QString name = Booklet::oldAppName(u"n1"_s, round);
+        QJsonObject old = exampleBooklet();
+        old.insert(u"tasks"_s, QJsonArray{QJsonObject{{u"id"_s, name}, {u"date"_s, u"2026-11-17"_s}, {u"title"_s, u"Polonaise"_s}, {u"kind"_s, u"practice"_s}}});
+        old.insert(u"feedback"_s, QJsonObject{{name, QJsonObject{{u"practiced"_s, 0}, {u"works"_s, 0}, {u"done"_s, false}, {u"at"_s, 1000.0}}}});
+        putBook(old);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(name).isEmpty());
+        m_app->setWorks(name, 2);
+        QJsonObject book = taskBooklet(round);
+        book.insert(u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, round}, {u"practised"_s, 4}, {u"at"_s, 1000.0},
+                                                         {u"times"_s, QJsonObject{{u"practised"_s, 1000.0}}}}});
+        putBook(book);
+        m_app->refresh();
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 4);
+        QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 2);
     }
 
     void theTeachersWordAtTheSameInstant()
@@ -678,6 +702,38 @@ private slots:
         QVERIFY(go(u"finished-head"_s));
         QTest::keyClick(w, Qt::Key_Space);
         QTRY_VERIFY(hasText(w->contentItem(), u"Menuett"_s));
+        // By key at the end of the page, then by finger: the page stays where it is when the lists are
+        // built anew
+        QQuickItem *page = nullptr;
+        for (QQuickItem *at = findItem(w->contentItem(), u"task-n1"_s); at && !page; at = at->parentItem())
+            if (at->property("contentY").isValid())
+                page = at;
+        QVERIFY(page);
+        w->resize(390, 480);
+        QTRY_VERIFY(page->height() < 480);
+        const auto settled = [&] {
+            QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+            QTest::qWait(100);
+        };
+        QVERIFY(go(u"works-n1-2"_s));
+        const double before = page->property("contentY").toDouble();
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_COMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 2);
+        settled();
+        QCOMPARE(page->property("contentY").toDouble(), before);
+        QVERIFY(go(u"day-2026-11-18"_s));
+        const double end = page->property("contentHeight").toDouble() - page->height();
+        QVERIFY(end > 100);
+        page->setProperty("contentY", end);
+        QQuickItem *finger = findItem(w->contentItem(), u"tick-n3"_s);
+        QVERIFY(finger);
+        page->setProperty("contentY", std::clamp(finger->mapToItem(page->property("contentItem").value<QQuickItem *>(), QPointF()).y() - 60, 0.0, end));
+        const double scrolled = page->property("contentY").toDouble();
+        QVERIFY(scrolled > 0);
+        QTest::mouseClick(w, Qt::LeftButton, {}, finger->mapToScene(QPointF(finger->width() / 2, finger->height() / 2)).toPoint());
+        QTRY_VERIFY(!task(u"n3"_s).value(u"done"_s).toBool());
+        settled();
+        QCOMPARE(page->property("contentY").toDouble(), scrolled);
         // A field to write in keeps the focus when the page is built anew
         QVERIFY(go(u"doneFold-n1"_s));
         QQuickItem *question = findItem(w->contentItem(), u"questionField"_s);

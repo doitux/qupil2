@@ -188,7 +188,12 @@ private slots:
         files.insert(u"fb-watch-1300.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 1, 1, 1300)}, {{u"2026-11-19"_s, day(false, 1200)}}));
         // Odd values: out of range, without a round, not a date
         files.insert(u"fb-odd-1900.qupil"_s, file({answer(u"t2"_s, u"r1"_s, 99, -4, 1900), answer(u"t3"_s, QString(), 1, 1, 1900),
-                                                   answer(QString(5000, u'x'), u"r1"_s, 1, 1, 1900)},
+                                                   answer(QString(5000, u'x'), u"r1"_s, 1, 1, 1900),
+                                                   // Not a whole number, a text, a time that no other could ever follow
+                                                   QJsonObject{{u"task"_s, u"t4"_s}, {u"round"_s, u"r1"_s}, {u"practised"_s, 2.5}, {u"at"_s, 1900.0}},
+                                                   QJsonObject{{u"task"_s, u"t5"_s}, {u"round"_s, u"r1"_s}, {u"works"_s, u"well"_s}, {u"at"_s, 1900.0}},
+                                                   QJsonObject{{u"task"_s, u"t6"_s}, {u"round"_s, u"r1"_s}, {u"done"_s, u"yes"_s}, {u"at"_s, 1900.0}},
+                                                   answer(u"t7"_s, u"r1"_s, 1, 1, 1e300)},
                                                   {{u"soon"_s, day(true, 1900)}, {u"2026-11-17"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 1900.0}, {u"script"_s, u"<b>"_s}}}}));
         const Booklet::Inbox inbox = Booklet::collect(key, files);
         QStringList said;
