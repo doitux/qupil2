@@ -384,9 +384,58 @@ private slots:
         QVERIFY(m_practice->recordFeedback(t, m_student, third, 2, 1, true, ms(u"2026-11-20"_s)));
         QVERIFY(m_practice->recordFeedback(t, m_student, third, 0, 1, false, ms(u"2026-11-20"_s)));
         QCOMPARE(now(), u"2 1 1"_s);
+        // Two of the student's devices at the same instant: decided once, not anew at every look
+        const QString fourth = hold(m_card, u"2026-11-20"_s);
+        const QVariantMap one = answer(t, fourth, 1, 3, ms(u"2026-11-21"_s));
+        const QVariantMap two = answer(t, fourth, 2, 0, ms(u"2026-11-21"_s));
+        QVERIFY(m_data->applyAnswers(m_student, { one }, {}));
+        m_data->applyAnswers(m_student, { one, two }, {});
+        const QString decided = now();
+        QVERIFY(!m_data->applyAnswers(m_student, { two, one }, {}));
+        QVERIFY(!m_data->applyAnswers(m_student, { one, two }, {}));
+        QCOMPARE(now(), decided);
         // A value nobody can choose is no answer at all
-        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, third, 99, 2, ms(u"2026-11-20"_s, 20)) }, {}));
-        QCOMPARE(now(), u"2 1 1"_s);
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, fourth, 99, 2, ms(u"2026-11-20"_s, 20)) }, {}));
+        QCOMPARE(now(), decided);
+    }
+
+    void eachPartOfAnAnswerHasItsTime()
+    {
+        // Two devices one after another: the phone says "works" on Wednesday, the tablet on Thursday,
+        // the phone "practised" on Friday – its old "works" is no newer for that (fresh check of round 1)
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        const auto at = [](const QString &day) { return QVariant(double(ms(day))); };
+        const auto says = [&](const QVariantMap &parts, const QVariantMap &times, const QString &newest) {
+            QVariantMap a = parts;
+            a.insert({ { u"task"_s, t }, { u"round"_s, round }, { u"times"_s, times }, { u"at"_s, at(newest) } });
+            return a;
+        };
+        const auto now = [&] {
+            const QVariantMap f = m_practice->feedback(t, m_student).last().toMap();
+            return u"%1 %2 %3"_s.arg(f.value(u"practised"_s).toInt()).arg(f.value(u"works"_s).toInt()).arg(f.value(u"done"_s).toBool() ? 1 : 0);
+        };
+        const QVariantMap phone = says({ { u"practised"_s, 3 }, { u"works"_s, 1 } },
+                                       { { u"practised"_s, at(u"2026-11-20"_s) }, { u"works"_s, at(u"2026-11-18"_s) } }, u"2026-11-20"_s);
+        const QVariantMap tablet = says({ { u"works"_s, 3 } }, { { u"works"_s, at(u"2026-11-19"_s) } }, u"2026-11-19"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { phone }, {}));
+        QCOMPARE(now(), u"3 1 0"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { tablet }, {}));
+        QCOMPARE(now(), u"3 3 0"_s);
+        QVERIFY(!m_data->applyAnswers(m_student, { tablet, phone }, {}));   // the same files again
+        QCOMPARE(now(), u"3 3 0"_s);
+        // The student's other devices learn which word is how old
+        const QJsonObject times = m_data->practiceBooklet(m_student).value(u"answers"_s).toArray().at(0).toObject().value(u"times"_s).toObject();
+        QCOMPARE(times.value(u"works"_s).toDouble(), at(u"2026-11-19"_s).toDouble());
+        QCOMPARE(times.value(u"practised"_s).toDouble(), at(u"2026-11-20"_s).toDouble());
+        // Taken back on the tablet: that is a word too. It stays when only the phone's file can be read
+        const QVariantMap cleared = says({ { u"practised"_s, 0 }, { u"works"_s, 3 } },
+                                         { { u"practised"_s, at(u"2026-11-21"_s) }, { u"works"_s, at(u"2026-11-19"_s) } }, u"2026-11-21"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { phone, cleared }, {}));
+        QCOMPARE(now(), u"0 3 0"_s);
+        QVERIFY(!m_data->applyAnswers(m_student, { phone }, {}));
+        QCOMPARE(now(), u"0 3 0"_s);
     }
 
     void openSinceTheFirstLesson()

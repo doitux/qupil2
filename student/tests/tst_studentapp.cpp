@@ -455,6 +455,37 @@ private slots:
         QVERIFY(sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"at"_s).toDouble() > first);
     }
 
+    void aWordIsSaidOnce()
+    {
+        // "Practised" says nothing new about "works": what this device said before keeps its time, what
+        // came from another device is not sent as its own word (fresh check of round 1)
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        const auto time = [this](const QString &part) {
+            return answerFor(sent(), u"n1"_s, u"r1"_s).value(u"times"_s).toObject().value(part).toDouble();
+        };
+        m_app->setWorks(u"n1"_s, 1);
+        QTRY_VERIFY_WITH_TIMEOUT(time(u"works"_s) > 0, 8000);
+        const double works = time(u"works"_s);
+        QTest::qWait(5);
+        m_app->setPracticed(u"n1"_s, 3);
+        QTRY_VERIFY_WITH_TIMEOUT(time(u"practised"_s) > works, 8000);
+        QCOMPARE(time(u"works"_s), works);
+        // The tablet said "works well" a little later; the teacher's Qupil sends it back
+        QJsonObject book = taskBooklet();
+        book.insert(u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, u"r1"_s}, {u"works"_s, 3}, {u"at"_s, works + 1},
+                                                         {u"times"_s, QJsonObject{{u"works"_s, works + 1}}}}});
+        putBook(book);
+        m_app->refresh();
+        QTRY_COMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 3);
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
+        m_app->setPracticed(u"n1"_s, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 2, 8000);
+        QCOMPARE(time(u"works"_s), works);
+        QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 3);
+    }
+
     void theTeachersWordAtTheSameInstant()
     {
         // Two devices answered in the same millisecond: what the teacher's Qupil made of it is
@@ -623,6 +654,11 @@ private slots:
         QVERIFY(go(u"practiced-n1-4"_s));
         QTest::keyClick(w, Qt::Key_Space);
         QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 4);
+        // Sent: the list is built anew a second time, the focus is still there
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QTest::qWait(50);
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 0);
         QVERIFY(go(u"doneFold-n1"_s));
         QTest::keyClick(w, Qt::Key_Space);
         QTRY_VERIFY(findItem(w->contentItem(), u"doneList-n1"_s));
@@ -635,6 +671,20 @@ private slots:
         QVERIFY(go(u"finished-head"_s));
         QTest::keyClick(w, Qt::Key_Space);
         QTRY_VERIFY(hasText(w->contentItem(), u"Menuett"_s));
+        // A field to write in keeps the focus when the page is built anew
+        QVERIFY(go(u"doneFold-n1"_s));
+        QQuickItem *question = findItem(w->contentItem(), u"questionField"_s);
+        QVERIFY(question);
+        question->forceActiveFocus();
+        m_app->setWorks(u"n1"_s, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QTest::qWait(50);
+        QVERIFY(question->hasActiveFocus());
+        // The top bar and the settings too
+        QVERIFY(go(u"settingsButton"_s));
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_VERIFY(findItem(w->contentItem(), u"versionLine"_s));
+        QVERIFY(go(u"versionLine"_s));
     }
 
     void uiSectionsPerLesson()
