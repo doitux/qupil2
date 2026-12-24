@@ -2465,6 +2465,10 @@ E("sync.folder_kept", en="The Qupil folder in the Nextcloud held data without a 
   fr="Le dossier Qupil du Nextcloud contenait des données sans fichier de clé utilisable (« key.json »). Il y reste conservé sous le nom « %1 ».",
   es="La carpeta Qupil de Nextcloud contenía datos sin un archivo de clave utilizable («key.json»). Se conserva allí con el nombre «%1».",
   c="%1 = name of the old folder")
+E("sync.folder_put_aside", en="The previous Qupil folder is kept in the Nextcloud under the name “%1”.",
+  de="Der bisherige Qupil-Ordner bleibt in der Nextcloud unter dem Namen „%1“ erhalten.",
+  fr="L’ancien dossier Qupil reste conservé dans le Nextcloud sous le nom « %1 ».",
+  es="La carpeta anterior de Qupil se conserva en Nextcloud con el nombre «%1».", c="%1 = name of the old folder")
 E("sync.folder_there", en="There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.",
   de="In der Nextcloud gibt es doch schon einen Qupil-Ordner – es wurde nichts zusammengeführt und nichts hochgeladen. Bitte geben Sie das Passwort dieses Ordners ein. Fragt Qupil nach den Daten, wählen Sie aus, was mit ihnen geschehen soll.",
   fr="Il existe finalement déjà un dossier Qupil dans le Nextcloud – rien n’a été fusionné ni envoyé. Veuillez saisir le mot de passe de ce dossier. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire.",

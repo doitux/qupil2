@@ -4218,6 +4218,11 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <extracomment>%1 = name of the old folder</extracomment>
         <translation>La carpeta Qupil de Nextcloud contenía datos sin un archivo de clave utilizable («key.json»). Se conserva allí con el nombre «%1».</translation>
     </message>
+    <message id="sync.folder_put_aside">
+        <source>The previous Qupil folder is kept in the Nextcloud under the name “%1”.</source>
+        <extracomment>%1 = name of the old folder</extracomment>
+        <translation>La carpeta anterior de Qupil se conserva en Nextcloud con el nombre «%1».</translation>
+    </message>
     <message id="sync.folder_there">
         <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>
         <translation>Al final sí hay una carpeta de Qupil en Nextcloud: no se ha combinado ni subido nada. Introduzca la contraseña de esa carpeta. Si Qupil pregunta por los datos, elija qué debe ocurrir con ellos.</translation>

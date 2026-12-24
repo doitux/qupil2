@@ -185,6 +185,7 @@ private:
     QUrl m_lastUrl;            // a link may be handed over twice (IncomingLinks)
     QElapsedTimer m_lastUrlAt;
     QString m_deviceId;
+    qint64 m_lastFile = 0;     // the time in the name of the newest file sent: the next one is later
     QNetworkAccessManager *m_net = nullptr;
     QTimer m_uploadTimer;
 };

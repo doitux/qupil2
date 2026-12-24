@@ -45,13 +45,9 @@ bool daysAllowed(const QVariantMap &coupling)
 
 bool DataService::bookletReady(const QString &studentId) const
 {
-    for (const QString &m : bookletMemberships(studentId)) {
-        const QString card = m_practice->cardOf(m);
-        // A state that is there holds "tasks", also an empty list
-        if (!card.isEmpty() && !m_practice->closings(studentId, card).isEmpty()
-            && m_practice->currentState(studentId, card).isEmpty())
+    for (const QString &m : bookletMemberships(studentId))
+        if (!m_practice->stateIsKnown(studentId, m_practice->cardOf(m)))
             return false;
-    }
     return true;
 }
 
@@ -216,6 +212,7 @@ QVariantList DataService::answersOfOldApps(const QString &studentId, const QVari
         if (cut < 0)
             continue;
         const QString task = it.key().left(cut);
+        const QVariantMap theirs = it.value().toMap();
         QStringList rounds;
         for (const QVariant &v : m_practice->closings(studentId, m_store->get(u"practice_task"_s, task).value(u"card_id"_s).toString())) {
             const QString round = v.toMap().value(u"id"_s).toString();
@@ -224,11 +221,14 @@ QVariantList DataService::answersOfOldApps(const QString &studentId, const QVari
         }
         if (rounds.size() != 1)
             continue;   // no round of this name, or not certain which
-        QVariantMap answer = it.value().toMap();
-        answer.insert(u"task"_s, task);
-        answer.insert(u"round"_s, rounds.first());
-        answer.insert(u"practised"_s, answer.take(u"practiced"_s));
-        out << answer;
+        // "Not at all" from a new app is "nothing chosen" in an old one: it stays then
+        int practised = theirs.value(u"practiced"_s).toInt();
+        if (practised == Practice::NotChosen)
+            for (const QVariant &v : m_practice->feedback(task, studentId))
+                if (v.toMap().value(u"round"_s).toString() == rounds.first() && v.toMap().value(u"practised"_s).toInt() == Practice::NotAtAll)
+                    practised = Practice::NotAtAll;
+        out << QVariantMap { { u"task"_s, task }, { u"round"_s, rounds.first() }, { u"practised"_s, practised },
+                             { u"works"_s, theirs.value(u"works"_s) }, { u"done"_s, theirs.value(u"done"_s) }, { u"at"_s, theirs.value(u"at"_s) } };
     }
     return out;
 }

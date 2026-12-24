@@ -235,9 +235,9 @@ _sources = {}
 
 
 def sources(kind):
-    """'tests': test files, 'ui': UI test files, 'code': app code (C++ and QML), all without comments."""
+    """'tests': test files of both apps, 'ui': UI test files, 'code': app code (C++ and QML), all without comments."""
     if kind not in _sources:
-        globs = {"tests": [("tests", "*.cpp")], "ui": [("src/app", "UiTest*.cpp")],
+        globs = {"tests": [("tests", "*.cpp"), ("student/tests", "*.cpp")], "ui": [("src/app", "UiTest*.cpp")],
                  "code": [("src", "**/*.cpp"), ("src", "**/*.h"), ("qml", "**/*.qml")]}[kind]
         parts = []
         for folder, pattern in globs:
@@ -250,7 +250,7 @@ def sources(kind):
 
 
 def is_test(name):
-    """A test function defined in tests/ (not just named somewhere)."""
+    """A test function defined in tests/ or student/tests/ (not just named somewhere)."""
     return re.search(rf"\bvoid\s+{re.escape(name)}\s*\(", sources("tests")) is not None
 
 

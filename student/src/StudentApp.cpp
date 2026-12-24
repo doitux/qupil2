@@ -159,6 +159,7 @@ void StudentApp::load()
     m_deviceId = root.value(u"device"_s).toString();
     if (m_deviceId.isEmpty())
         m_deviceId = newId().left(16);
+    m_lastFile = qint64(root.value(u"lastFile"_s).toDouble());
     m_current = root.value(u"current"_s).toInt();
     const auto read = [](const QJsonValue &v) -> std::optional<Teacher> {
         const QJsonObject o = v.toObject();
@@ -229,7 +230,7 @@ void StudentApp::save() const
         teachers.append(write(t));
     for (const Teacher &t : m_leaving)
         leaving.append(write(t));
-    QJsonObject root{{u"device"_s, m_deviceId}, {u"current"_s, m_current}, {u"teachers"_s, teachers}};
+    QJsonObject root{{u"device"_s, m_deviceId}, {u"lastFile"_s, double(m_lastFile)}, {u"current"_s, m_current}, {u"teachers"_s, teachers}};
     if (!leaving.isEmpty())
         root.insert(u"leaving"_s, leaving);
     QDir().mkpath(dataDir());
@@ -757,7 +758,11 @@ void StudentApp::upload(Teacher &teacher)
     const qint64 left = teacher.left;
     if (left > 0)
         content.insert(u"left"_s, double(left));
-    const QString name = Booklet::feedbackFileName(m_deviceId, nowMs());
+    // The teacher's Qupil takes the newest file of a device: later than the last one, also when
+    // the clock was put back meanwhile
+    m_lastFile = std::max(nowMs(), m_lastFile + 1);
+    save();
+    const QString name = Booklet::feedbackFileName(m_deviceId, m_lastFile);
     QNetworkRequest request(teacher.legacy ? Booklet::legacyFileUrl(teacher.link, name) : Booklet::fileUrl(teacher.link, name));
     request.setRawHeader("Authorization", teacher.legacy ? Booklet::legacyAuthorization(teacher.link)
                                                          : Booklet::authorization(teacher.link));

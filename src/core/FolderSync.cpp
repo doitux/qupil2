@@ -380,6 +380,7 @@ QByteArray FolderSync::startOver(const QString &password, Status *status)
         m_keptAs = moveAside();   // told also when the set-up fails after it (OP-86)
         if (m_keptAs.isEmpty())
             return {};
+        m_keptByStartingOver = true;
     }
     return unlock(password, status, Want::New);
 }

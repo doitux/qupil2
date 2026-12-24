@@ -34,8 +34,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "&& m_practice->currentState(studentId, card).isEmpty())",
-    "replace": "&& false)"
+    "find": "if (!m_practice->stateIsKnown(studentId, m_practice->cardOf(m)))",
+    "replace": "if (false)"
    }
   ],
   "unit": {
@@ -525,7 +525,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "        m_keptAs = moveAside();   // told also when the set-up fails after it (OP-86)\n        if (m_keptAs.isEmpty())\n            return {};",
+    "find": "        m_keptAs = moveAside();   // told also when the set-up fails after it (OP-86)\n        if (m_keptAs.isEmpty())\n            return {};\n        m_keptByStartingOver = true;",
     "replace": "        if (moveAside().isEmpty())\n            return {};"
    }
   ],
@@ -593,6 +593,112 @@
    "case": "reminders-many",
    "size": "390x653",
    "step": "OK"
+  }
+ },
+ {
+  "name": "P4 V coupled after lessons without tasks",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "return c.rows.isEmpty() || !c.counts.isEmpty();",
+    "replace": "return c.rows.isEmpty() || !currentState(studentId, card).isEmpty();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAfterLessonsWithoutTasks",
+   "expect": "m_data->bookletReady(m_student)"
+  }
+ },
+ {
+  "name": "P4 V an old app keeps not at all",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "                    practised = Practice::NotAtAll;\n",
+    "replace": "                    practised = Practice::NotChosen;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anOldAppBesideTheNewOne",
+   "expect": "(now.value(u\"practised\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 V the summary knows the task model",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "const QJsonObject book = practiceBooklet(studentId);",
+    "replace": "const QJsonObject book;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theSummaryBeforeTheLesson",
+   "expect": "text.startsWith(u\"Bourrée: \"_s)"
+  }
+ },
+ {
+  "name": "P4 V a phone in a time zone ahead",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "day > today.addDays(1)",
+    "replace": "day > today"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "practiceDays",
+   "expect": "{ u\"2026-11-21\"_s, day(true, 3000) }"
+  }
+ },
+ {
+  "name": "P4 V only one day ahead",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "day > today.addDays(1)",
+    "replace": "day > today.addDays(2)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "practiceDays",
+   "expect": "{ u\"2026-11-22\"_s, day(true, 3000) }"
+  }
+ },
+ {
+  "name": "P4 V starting over has words of its own",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "        m_keptByStartingOver = true;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "startingOverSaysWhereTheOldFolderIs",
+   "expect": "(messages.first().first().toString())"
+  }
+ },
+ {
+  "name": "P4 V a clock put back",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "m_lastFile = std::max(nowMs(), m_lastFile + 1);",
+    "replace": "m_lastFile = nowMs();"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aClockPutBackLosesNoAnswer",
+   "expect": "value(u\"practised\"_s).toInt())"
   }
  }
 ]

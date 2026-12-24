@@ -36,6 +36,8 @@ Popup {
     //! Extra content between text and buttons
     default property alias extra: extraColumn.data
 
+    onAboutToShow: flick.contentY = 0
+
     signal accepted()
     signal rejected()
 

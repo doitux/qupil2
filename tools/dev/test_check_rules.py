@@ -455,6 +455,13 @@ def _(root):
     make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `lessonOnlyInAString` in Commit"))
 
 
+@case("a test of the student app is a test", "")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `studentAnswersByRound` in Commit"))
+    (root / "student" / "tests").mkdir(parents=True)
+    (root / "student" / "tests" / "tst_student.cpp").write_text("void studentAnswersByRound() {}\n", encoding="utf-8")
+
+
 @case("--strict without --base fails", "--strict needs --base")
 def _(root):
     return {"argv": ["--strict"]}

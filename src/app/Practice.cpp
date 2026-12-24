@@ -1398,6 +1398,15 @@ QVariantMap Practice::currentState(const QString &studentId, const QString &card
     return fromJson(chain(studentId, card).counts.value(u"public_state"_s).toString()).toMap();
 }
 
+bool Practice::stateIsKnown(const QString &studentId, const QString &cardId) const
+{
+    const QString card = available() ? rootCard(cardId) : QString();
+    if (card.isEmpty())
+        return true;
+    const Chain c = chain(studentId, card);
+    return c.rows.isEmpty() || !c.counts.isEmpty();
+}
+
 QVariantMap Practice::studentState(const QString &studentId, const QString &cardId) const
 {
     QVariantMap state = currentState(studentId, cardId);

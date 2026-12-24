@@ -496,27 +496,41 @@ QString DataService::bookletSummary(const QString &studentId) const
     if (c.isEmpty())
         return {};
     const auto label = [](const char *prefix, int value) {
-        return qtTrId(QByteArray(prefix + QByteArray::number(std::clamp(value, 1, 3))).constData());
+        return qtTrId(QByteArray(prefix + QByteArray::number(value)).constData());
     };
     QStringList lines;
+    const auto add = [&](const QString &title, bool todo, int practised, int works, bool done) {
+        QStringList parts;
+        if (todo) {
+            if (done)
+                parts << qtTrId("task.feedback.done");
+        } else {
+            if (practised > 0)
+                parts << qtTrId("task.feedback.practiced").arg(label("task.practiced.", std::min(practised, 4)));
+            if (works > 0)
+                parts << qtTrId("task.feedback.works").arg(label("task.works.", std::min(works, 3)));
+        }
+        if (!parts.isEmpty())
+            lines << title + u": "_s + parts.join(u" · "_s);
+    };
     for (const QVariant &v : studentTasks(studentId)) {
         const QVariantMap t = v.toMap();
         const QVariantMap fb = t.value(u"feedback"_s).toMap();
-        if (!t.value(u"closed"_s).toString().isEmpty() || fb.isEmpty())
-            continue;
-        QStringList parts;
-        if (t.value(u"kind"_s).toInt() == 1) {
-            if (fb.value(u"done"_s).toBool())
-                parts << qtTrId("task.feedback.done");
-        } else {
-            if (fb.value(u"practiced"_s).toInt() > 0)
-                parts << qtTrId("task.feedback.practiced").arg(label("task.practiced.", fb.value(u"practiced"_s).toInt()));
-            if (fb.value(u"works"_s).toInt() > 0)
-                parts << qtTrId("task.feedback.works").arg(label("task.works.", fb.value(u"works"_s).toInt()));
-        }
-        if (!parts.isEmpty())
-            lines << t.value(u"title"_s).toString() + u": "_s + parts.join(u" · "_s);
+        if (t.value(u"closed"_s).toString().isEmpty() && !fb.isEmpty())
+            add(t.value(u"title"_s).toString(), t.value(u"kind"_s).toInt() == 1, fb.value(u"practiced"_s).toInt(),
+                fb.value(u"works"_s).toInt(), fb.value(u"done"_s).toBool());
     }
+    // The task model: the answers of the running round, as the student's book has them
+    const QJsonObject book = practiceBooklet(studentId);
+    for (const QJsonValue &cv : book.value(u"cards"_s).toArray())
+        for (const QJsonValue &tv : cv.toObject().value(u"tasks"_s).toArray())
+            for (const QJsonValue &av : book.value(u"answers"_s).toArray()) {
+                const QJsonObject t = tv.toObject();
+                const QJsonObject a = av.toObject();
+                if (a.value(u"task"_s) == t.value(u"id"_s))
+                    add(t.value(u"title"_s).toString(), t.value(u"kind"_s).toString() == u"todo", a.value(u"practised"_s).toInt(),
+                        a.value(u"works"_s).toInt(), a.value(u"done"_s).toBool());
+            }
     const double since = double(Qupil::Clock::now().addDays(-14).toMSecsSinceEpoch());
     for (const QJsonValue &q : QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array()) {
         const QJsonObject o = q.toObject();

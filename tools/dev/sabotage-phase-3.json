@@ -4554,7 +4554,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    return QJsonDocument::fromJson(file).object().isEmpty();",
+    "find": "    return QByteArray::fromBase64(info.value(u\"salt\"_s).toString().toLatin1()).isEmpty()\n           || QByteArray::fromBase64(info.value(u\"check\"_s).toString().toLatin1()).isEmpty();",
     "replace": "    return file.size() < 0;"
    }
   ],
