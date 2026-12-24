@@ -478,6 +478,9 @@ public:
     Q_INVOKABLE QString postponePreparation(const QString &membershipId, const QString &date, const QString &planId);
     //! Discards a preparation: its text and the prepared lesson with the marks chosen for it
     Q_INVOKABLE bool discardPreparation(const QString &membershipId, const QString &date, const QString &planId);
+    //! Whether discarding takes the marks ("dran") away too: only from a lesson not written down
+    //! yet (what the question before it says, OP-87)
+    Q_INVOKABLE bool discardClearsMarks(const QString &membershipId, const QString &date) const;
     //! \a more below the note \a text, as a plan joins another (an empty line between blocks)
     Q_INVOKABLE QString joinedNote(const QString &text, const QString &more) const;
     /*!

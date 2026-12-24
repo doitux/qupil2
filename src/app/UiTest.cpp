@@ -5505,6 +5505,29 @@ void UiTest::addCases()
                 << check(u"the reminder is saved"_s, [this] { return m_data->reminders().size() == m_count + 1; })
                 << see(u"^UI-Test-Erinnerung"_s);
     }
+    // Many reminders at once: the window stays on the screen, its content scrolls and "OK" can be
+    // tapped (OP-89)
+    {
+        Case &c = add(u"reminders-many"_s, u"more reminders at once than the screen holds"_s);
+        c.steps << act(u"fifteen reminders more"_s, [this] {
+                       for (int i = 1; i <= 15; ++i)
+                           m_cleanup << m_data->create(u"reminder"_s, { { u"text"_s, u"UI-Viele Erinnerungen %1"_s.arg(i) }, { u"mode"_s, 0 } });
+                       ReminderAlert::instance()->showAll();
+                   })
+                << see(u"^OK$"_s) << snap(u"reminders-many"_s)
+                << check(u"OK is on the screen"_s, [this] {
+                       Node ok;
+                       return find(u"^OK$"_s, &ok) && ok.item
+                              && QRectF(QPointF(0, 0), QSizeF(m_window->size()))
+                                     .contains(ok.item->mapRectToScene(QRectF(0, 0, ok.item->width(), ok.item->height())));
+                   })
+                << tap(u"^OK$"_s) << gone(u"^OK$"_s)
+                << act(u"remove them again"_s, [this] {
+                       for (const QString &id : std::as_const(m_cleanup))
+                           m_data->remove(u"reminder"_s, id);
+                       m_cleanup.clear();
+                   });
+    }
     // Plan for an ensemble from its lesson view: "Plan for everybody" saves one plan for
     // all its students; the lesson view shows it once ("Planned for … · for everybody")
     {

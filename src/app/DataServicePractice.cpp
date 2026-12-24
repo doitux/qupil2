@@ -1007,6 +1007,11 @@ bool DataService::discardPreparation(const QString &membershipId, const QString 
     return m_store->endBatch(ok) && ok;
 }
 
+bool DataService::discardClearsMarks(const QString &, const QString &) const
+{
+    return true;
+}
+
 QString DataService::joinedNote(const QString &text, const QString &more) const
 {
     // The note stays as it was written. Only plain lines before a block get empty lines between
