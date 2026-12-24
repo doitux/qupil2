@@ -4576,7 +4576,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "aFolderWithoutItsKeyFile",
-   "expect": "contains(u\"sync.folder_kept\"_s)"
+   "expect": "(the first try fails) 'messages.first().first().toString().contains(startOver"
   }
  },
  {
