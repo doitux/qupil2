@@ -727,7 +727,7 @@ private slots:
         page->setProperty("contentY", end);
         QQuickItem *finger = findItem(w->contentItem(), u"tick-n3"_s);
         QVERIFY(finger);
-        page->setProperty("contentY", std::clamp(finger->mapToItem(page->property("contentItem").value<QQuickItem *>(), QPointF()).y() - 60, 0.0, end));
+        page->setProperty("contentY", std::floor(std::clamp(finger->mapToItem(page->property("contentItem").value<QQuickItem *>(), QPointF()).y() - 60, 0.0, end)));
         const double scrolled = page->property("contentY").toDouble();
         QVERIFY(scrolled > 0);
         QTest::mouseClick(w, Qt::LeftButton, {}, finger->mapToScene(QPointF(finger->width() / 2, finger->height() / 2)).toPoint());

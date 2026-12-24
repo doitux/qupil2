@@ -36,6 +36,16 @@ Name parse(const QString &file)
 //! value nobody can choose (as "nothing chosen" it would take a good answer away)
 QJsonObject said(const QJsonObject &theirs, int most)
 {
+    constexpr double farthest = 9007199254740992.0;   // 2^53: after it a number has no "a little later"
+    const auto whole = [&theirs](const QString &part) {
+        const QJsonValue v = theirs.value(part);
+        return v.isUndefined() || (v.isDouble() && v.toDouble() == v.toInt(-1));
+    };
+    if (!whole(u"practised"_s) || !whole(u"works"_s) || (theirs.contains(u"done"_s) && !theirs.value(u"done"_s).isBool()))
+        return {};
+    for (const QString &part : answerParts())
+        if (saidAt(theirs, part) >= farthest)
+            return {};
     const int practised = theirs.value(u"practised"_s).toInt();
     const int works = theirs.value(u"works"_s).toInt();
     if (practised < 0 || practised > most || works < 0 || works > 3)

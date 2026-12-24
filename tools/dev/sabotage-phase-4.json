@@ -973,7 +973,7 @@
   "edits": [
    {
     "file": "student/qml/components/TapArea.qml",
-    "find": "        forceActiveFocus(Qt.TabFocusReason)\n",
+    "find": "            forceActiveFocus(Qt.TabFocusReason)\n",
     "replace": ""
    }
   ],
@@ -1006,13 +1006,13 @@
    {
     "file": "src/shared/AnswerMerge.h",
     "find": "times.isObject() ? times.toObject()",
-    "replace": "times.isArray() ? times.toObject()"
+    "replace": "times.isObject() && times.toObject().value(part).toDouble() > 0 ? answer.value(QStringLiteral(\"at\")).toDouble() : times.isObject() ? times.toObject()"
    }
   ],
   "unit": {
    "binary": "tst_studentbook",
    "test": "eachPartOfAnAnswerHasItsTime",
-   "expect": "m_data->applyAnswers(m_student, { "
+   "expect": "m_data->applyAnswers(m_student, { tablet }"
   }
  },
  {
@@ -1096,8 +1096,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "        times.insert(part, at);\n",
-    "replace": "        for (const QString &p : Booklet::answerParts())\n            if (p == part || entry.contains(p))\n                times.insert(p, at);\n"
+    "find": "        times.insert(part, at);\n        entry.insert(part, value);\n",
+    "replace": "        for (const QString &p : Booklet::answerParts())\n            if (p == part || entry.contains(p))\n                times.insert(p, at);\n        entry.insert(part, value);\n"
    }
   ],
   "unit": {
@@ -1120,7 +1120,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "aWordIsSaidOnce",
-   "expect": "(time(u\"works\"_s))"
+   "expect": "value(u\"works\"_s).toInt()"
   }
  },
  {
@@ -1137,6 +1137,86 @@
    "binary": "tst_studentapp",
    "test": "uiByKeyboard",
    "expect": "question->hasActiveFocus()"
+  }
+ },
+ {
+  "name": "P4 R1 app: an old app and not at all",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "QJsonObject times{{u\"old\"_s, true}};",
+    "replace": "QJsonObject times;"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "theOldAppDidNotKnowNotAtAll",
+   "expect": "value(u\"practiced\"_s).toInt()"
+  }
+ },
+ {
+  "name": "P4 R1 app: the page stays by key",
+  "edits": [
+   {
+    "file": "student/qml/components/TapArea.qml",
+    "find": "            restoring = true\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "uiByKeyboard",
+   "expect": "contentY"
+  }
+ },
+ {
+  "name": "P4 R1 app: the page stays by finger",
+  "edits": [
+   {
+    "file": "student/qml/components/TapArea.qml",
+    "find": "    onPressed: {\n        Fmt.focusKey = \"\"\n",
+    "replace": "    onPressed: {\n"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "uiByKeyboard",
+   "expect": "contentY"
+  }
+ },
+ {
+  "name": "P4 R1 inbox: whole numbers only",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "if (!whole(u\"practised\"_s) || !whole(u\"works\"_s) || ",
+    "replace": "if ("
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxAnswersAndDays",
+   "expect": "Compared lists"
+  }
+ },
+ {
+  "name": "P4 R1 inbox: no time beyond all others",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "if (saidAt(theirs, part) >= farthest)",
+    "replace": "if (saidAt(theirs, part) < 0)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxAnswersAndDays",
+   "expect": "Compared lists"
   }
  }
 ]

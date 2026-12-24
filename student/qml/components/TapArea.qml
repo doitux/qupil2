@@ -27,12 +27,23 @@ MouseArea {
     Accessible.onPressAction: if (enabled) area.clicked(null)
     Accessible.onToggleAction: if (enabled) area.clicked(null)
 
+    property bool restoring: false   // the focus comes back: the page is already where it was
+
     function byKey() { area.clicked(null) }
+    // By finger: the focus of the keys is over, it would pull the page back to where it was
+    onPressed: {
+        Fmt.focusKey = ""
+        const at = Window.activeFocusItem
+        if (at && at.key !== undefined && at.byKey !== undefined)
+            at.focus = false
+    }
     // Reached by Tab below or above the screen: the page follows
     onActiveFocusChanged: {
         if (!activeFocus)
             return
         Fmt.focusKey = key
+        if (restoring)
+            return
         let page = parent
         while (page && page.contentY === undefined)
             page = page.parent
@@ -53,8 +64,11 @@ MouseArea {
         const at = Window.activeFocusItem
         if (at && at.activeFocusOnTab)   // a field to write in, or something else tapped
             Fmt.focusKey = ""
-        else
+        else {
+            restoring = true
             forceActiveFocus(Qt.TabFocusReason)
+            restoring = false
+        }
     }
 
     Rectangle {

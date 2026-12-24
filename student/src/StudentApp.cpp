@@ -320,6 +320,12 @@ QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId,
     QJsonObject before = teacher.feedback.value(Booklet::oldAppName(taskId, round)).toObject();
     if (before.contains(u"practiced"_s))
         before.insert(u"practised"_s, before.take(u"practiced"_s));
+    // As the teacher's Qupil takes it in: an old app does not know "not at all"
+    QJsonObject times{{u"old"_s, true}};
+    for (const QString &part : Booklet::answerParts())
+        if (const double at = Booklet::saidAt(before, part); at > 0)
+            times.insert(part, at);
+    before.insert(u"times"_s, times);
     QList<QJsonObject> said{before, teacher.answers.value(answerKey(taskId, round)).toObject()};
     for (const QJsonValue &v : teacher.booklet.value(u"answers"_s).toArray())
         if (v.toObject().value(u"task"_s).toString() == taskId && v.toObject().value(u"round"_s).toString() == round)

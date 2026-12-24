@@ -1701,10 +1701,12 @@ QHash<QString, QList<QJsonObject>> Practice::storedAnswers(const QString &taskId
     for (const QVariant &v : m_data->rows(u"SELECT round, practised, works, done, at, times FROM task_feedback "
                                           u"WHERE deleted = 0 AND task_id = ? AND student_id = ?"_s, { taskId, studentId })) {
         const QVariantMap r = v.toMap();
-        out[r.value(u"round"_s).toString()] << QJsonObject { { u"practised"_s, r.value(u"practised"_s).toInt() },
-                                                             { u"works"_s, r.value(u"works"_s).toInt() },
-                                                             { u"done"_s, r.value(u"done"_s).toInt() != 0 },
-                                                             { u"times"_s, QJsonObject::fromVariantMap(fromJson(r.value(u"times"_s).toString()).toMap()) } };
+        QJsonObject said { { u"practised"_s, r.value(u"practised"_s).toInt() }, { u"works"_s, r.value(u"works"_s).toInt() },
+                           { u"done"_s, r.value(u"done"_s).toInt() != 0 }, { u"at"_s, r.value(u"at"_s).toDouble() } };
+        const QVariantMap times = fromJson(r.value(u"times"_s).toString()).toMap();
+        if (!times.isEmpty())   // without: all parts at once
+            said.insert(u"times"_s, QJsonObject::fromVariantMap(times));
+        out[r.value(u"round"_s).toString()] << said;
     }
     return out;
 }
