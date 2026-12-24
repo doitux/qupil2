@@ -4554,7 +4554,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    return QByteArray::fromBase64(info.value(u\"salt\"_s).toString().toLatin1()).isEmpty()\n           || QByteArray::fromBase64(info.value(u\"check\"_s).toString().toLatin1()).isEmpty();",
+    "find": "    return QByteArray::fromBase64(info.value(u\"salt\"_s).toString().toLatin1()).size() < Crypto::SaltSize\n           || QByteArray::fromBase64(info.value(u\"check\"_s).toString().toLatin1()).size() <= 24 + 16;",
     "replace": "    return file.size() < 0;"
    }
   ],

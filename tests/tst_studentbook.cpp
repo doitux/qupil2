@@ -378,9 +378,15 @@ private slots:
         // Taken back on purpose: that is said, and counts
         QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, 0, 1, ms(u"2026-11-20"_s)) }, {}));
         QCOMPARE(now(), u"0 1 0"_s);
+        // Two teacher devices stored something at the same instant: the answer that says more counts,
+        // whichever was stored first
+        const QString third = hold(m_card, u"2026-11-19"_s);
+        QVERIFY(m_practice->recordFeedback(t, m_student, third, 2, 1, true, ms(u"2026-11-20"_s)));
+        QVERIFY(m_practice->recordFeedback(t, m_student, third, 0, 1, false, ms(u"2026-11-20"_s)));
+        QCOMPARE(now(), u"2 1 1"_s);
         // A value nobody can choose is no answer at all
-        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, second, 99, 2, ms(u"2026-11-20"_s, 20)) }, {}));
-        QCOMPARE(now(), u"0 1 0"_s);
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, third, 99, 2, ms(u"2026-11-20"_s, 20)) }, {}));
+        QCOMPARE(now(), u"2 1 1"_s);
     }
 
     void openSinceTheFirstLesson()
