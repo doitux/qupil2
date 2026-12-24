@@ -481,9 +481,11 @@ bool UiTest::covered(const Node &node) const
 
 bool UiTest::underFloatingButton(const Node &node) const
 {
-    // "+ Stunde" and "Vorbereiten" float over the page: where one is, the tap is its own
+    // "+ Stunde", "Vorbereiten" and the test mode's label float over the page: where one is, the
+    // tap is its own (the label: a phone-sized window on the Mac is only 653 high, OP-81)
     for (QQuickItem *fab : m_window->findChildren<QQuickItem *>()) {
-        if (!QByteArray(fab->metaObject()->className()).startsWith("Fab_") || !fab->isVisible() || fab == node.item
+        const bool floats = QByteArray(fab->metaObject()->className()).startsWith("Fab_") || fab->objectName() == u"testLabel"_s;
+        if (!floats || !fab->isVisible() || fab == node.item
             || fab->isAncestorOf(node.item))
             continue;
         if (fab->mapRectToScene(QRectF(0, 0, fab->width(), fab->height())).contains(node.rect.center())) {
@@ -1343,6 +1345,8 @@ void UiTest::addRestartPhase()
             << snap(u"restart-draft"_s)
             << tap(u"^Abbrechen$"_s)
             << gone(u"^Notiz speichern$"_s)
+            // Where the reminders came up under the editor (iPhone, iPad), they are in front now
+            << tapIfThere(u"^OK$"_s, 3000, u"close the reminders that were under the editor (if any)"_s)
             << check(u"the draft is gone after cancelling"_s, [this] { return m_app->keptDraft(u"note"_s).isEmpty(); })
             << check(u"the draft was not saved as a note"_s, [this, membership] {
                    return !membership->isEmpty() && !latestNote(*membership).contains(u"Vor dem Neustart"_s);
