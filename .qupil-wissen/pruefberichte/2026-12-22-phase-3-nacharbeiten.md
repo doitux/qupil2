@@ -277,6 +277,22 @@ scheiterte das Einrichten nach dem Umbenennen, ging der neue Name des alten Ordn
   Absturz von Qt 6.4 ohne Bildschirm). Auf `495030c5` lief das geänderte Testprogramm.
 - **CI (Qt 6.8.3)** auf `495030c5`: Linux, Windows, **macOS**, Sanitizer, Project rules, Android und TestFlight-Textlänge im Push- und im PR-Lauf grün; **iOS in beiden Läufen abgebrochen**, zuletzt grün auf dem Stand der Runde 4 (`d933af93`, einmal; macOS dort ebenfalls). Vor dem Merge müssen macOS und iOS auf dem letzten Commit grün sein.
 
+## 11. Review-Runde 5 (24.12.2026)
+
+**Beide Reviewer melden keinen Blocker.** ChatGPT zieht B1 aus Runde 4 zurück, zählt den Sabotagelauf mit 306 von 306 nach und empfiehlt den Merge, sobald iOS auf dem letzten Commit grün ist. DeepSeek bestätigt die
+Reparaturen und ebenfalls, dass es für B1 keinen Bedienweg gibt. Beide haben nicht den ganzen Diff in dieser Runde erneut Zeile für Zeile gelesen und sagen das auch.
+
+Vier kleinere Punkte, am Code nachgeprüft und zutreffend. Nach der Stoppregel (Leitlinien §4.4) werden sie nicht mehr in diesem PR geändert:
+
+| Befund | Einstufung | Wohin |
+|---|---|---|
+| Unvollständige, aber lesbare `key.json` gilt als falsches Passwort (beide Reviewer) | Später | OP-85, Phase 4 |
+| „Neu beginnen“ nennt den neuen Namen des alten Ordners nicht (beide Reviewer) | Später | OP-86, Phase 4 |
+| Rückfrage beim Verwerfen verspricht zu viel, wenn die Stunde schon eine Notiz hat (ChatGPT) | Später | OP-87, Phase 4 |
+| Karte ohne Text gibt ihre Stunde nicht weiter, bei zwei offenen Stunden am Tag (ChatGPT) | Später | OP-88, Phase 6 |
+
+Seit dem geprüften Stand `6a586b28` ändern sich nur dieser Bericht und die Liste der offenen Punkte.
+
 ## Offene Punkte
 
 - OP-01 | Stand: erledigt | Nachweis: `hintOpensTheLessonThatIsOpen` (beide Reihenfolgen der Kennungen, zwei offene Stunden), `lessonWindowSavesIntoTheLessonItShowed`, `olderApiClosesTheLessonItNames`, UI `practice-lesson-flow`; Commits `423d596f`, `b83875e9`, `3c59606b`
@@ -327,8 +343,8 @@ nachgeschlagen; ob er die Aussage trägt, prüft der Reviewer.
 | `A-S4` | Nichts Privates nach außen | Türsteher lehnt jeden neuen privaten Teil ab, auch länger, doppelt oder zugleich öffentlich; Planungstext behält seine Bereiche; „dran“ steht in keinem öffentlichen Stand | `aKnownPrivatePartDoesNotBlockAPublicChange`, `privateRanges` |
 | `A-S5` | Fremde Dateien löschen nichts | Nur lesend laden, dann tauschen, mit Schein; ein leerer, neuerer oder stummer Ordner ersetzt nichts | `replacingNeedsAFolderThatAnswers`, `wifiReplaceThatFails` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78, OP-82, OP-83 Phase 6; OP-81 Phase 4; neu: OP-84 Phase 6 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; OP-53 und OP-54 bleiben auf Entscheidung des Nutzers eigene PRs; OP-57 Phase 4; OP-62, OP-63, OP-73, OP-78, OP-82, OP-83 Phase 6; OP-81 Phase 4; neu: OP-85 bis OP-87 Phase 4, OP-84 und OP-88 Phase 6 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test, Listeneintrag oder Regel; die Reihenfolge der Schülerseite sichert ein UI-Schritt | UI `practice-preparation`; `tools/dev/test_check_rules.py` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `aPlanWithoutACard`, `preparationOfAnotherOrAnEndedLesson` |
 | `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfungen und der Runden 1 bis 4 mit Test vor der Reparatur und Sabotagefällen N5 bis N11; je Reparatur ein frischer Blick auf vorher, während, nachher und die Nachbarstellen (§7 bis §10); Türsteher aus Sicht eines Angreifers geprüft (Abschnitt „Vorprüfung“) | `movingAnOldPreparationKeepsLaterMarks`, `folderCheckedAgainAfterAShortTestMode` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), Runde 2 mit 4 (§8), Runde 3 mit 2 (§9), Runde 4 mit 1 (§10), jetzt Runde 5; Merge erst nach einer Runde ohne Blocker und mit Freigabe des Nutzers; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 3 Blockern (§7), Runde 2 mit 4 (§8), Runde 3 mit 2 (§9), Runde 4 mit 1 (§10), **Runde 5 ohne Blocker (§11)**; der Merge braucht noch die Freigabe des Nutzers und grünes macOS und iOS auf dem letzten Commit; Leitplanke B und Regel Y gelten | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
