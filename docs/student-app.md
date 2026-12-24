@@ -231,7 +231,9 @@ since a review cannot scan a teacher's code.
 - **A task:** the open points at once, the done ones folded with their number. "Practised" (not
   at all, hardly, some, a lot; format 1 without the first) and "Works" as words to tap, again
   to clear. The next lesson asks anew.
-- **Practice days:** the days after the last lesson, in whole weeks since then, two at most;
+- **Practice days:** the days after the last lesson, in whole weeks since then, two at most.
+  With several lessons: after the oldest of their last ones (of the last two weeks), a day is
+  marked once and counts for every lesson after which it lies;
   days to come cannot be tapped. Not there on the day of the lesson, with format 1, or when
   the teacher switched them off.
 - **Where it looks:** `heft2.qupil`, then `heft.qupil`, then both on the public WebDAV of
@@ -278,7 +280,7 @@ round: lime tile, plum figures).
   link, key, what the student may send, questions). `DataServiceTasks.cpp`, `tst_tasks`.
 - **With the task model** (schema 9, the test mode until phase 6): `DataServiceBooklet.cpp`,
   `docs/tasks-model.md`. The task card says on which days the student practised since the last
-  lesson; "Übetage zeigen" in the coupling sheet switches the question off (what was marked
+  lesson of that card (decision 24.12.2026, B); "Übetage zeigen" in the coupling sheet switches the question off (what was marked
   stays stored and shows again when it is on). In test mode nothing goes to the Nextcloud
   (`BookletService::available`).
 - **Tasks editor** (`TaskEditor.qml`, variant A): tasks at the top, the private note

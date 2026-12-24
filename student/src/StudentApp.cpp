@@ -416,13 +416,21 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
 void StudentApp::addPracticeDays(const Teacher &teacher, QVariantMap &out) const
 {
     // The days after the last lesson, in whole weeks since then, two at most: the student taps
-    // the ones he practised on
+    // the ones he practised on. With several lessons after the oldest of their last ones, since
+    // each counts from its own (decision 24.12.2026, B); one of more than two weeks ago counts
+    // only when there is no other
     QVariantList list;
     QDate lesson;
     if (isTaskBook(teacher.booklet) && teacher.booklet.value(u"allow"_s).toObject().value(u"days"_s).toBool())
-        for (const QJsonValue &v : teacher.booklet.value(u"cards"_s).toArray())
-            if (const QDate d = QDate::fromString(v.toObject().value(u"date"_s).toString(), Qt::ISODate); d.isValid() && (!lesson.isValid() || d > lesson))
+        for (const QJsonValue &v : teacher.booklet.value(u"cards"_s).toArray()) {
+            const QDate d = QDate::fromString(v.toObject().value(u"date"_s).toString(), Qt::ISODate);
+            if (!d.isValid())
+                continue;
+            const bool recent = d.daysTo(today()) <= 14;
+            const bool keptRecent = lesson.isValid() && lesson.daysTo(today()) <= 14;
+            if (!lesson.isValid() || (recent && (!keptRecent || d < lesson)) || (!recent && !keptRecent && d > lesson))
                 lesson = d;
+        }
     if (lesson.isValid() && today() > lesson) {
         const qint64 weeks = (lesson.daysTo(today()) + 6) / 7;   // begun since the lesson
         const QDate end = lesson.addDays(weeks * 7);

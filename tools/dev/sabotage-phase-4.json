@@ -587,6 +587,11 @@
     "file": "qml/AppDialog.qml",
     "find": "    height: Math.min(implicitHeight, parent ? parent.height - 48 : implicitHeight)\n",
     "replace": ""
+   },
+   {
+    "file": "qml/AppDialog.qml",
+    "find": "Layout.minimumHeight: Math.min(body.implicitHeight, 60)",
+    "replace": "Layout.minimumHeight: body.implicitHeight"
    }
   ],
   "ui": {
@@ -699,6 +704,37 @@
    "binary": "tst_studentapp",
    "test": "aClockPutBackLosesNoAnswer",
    "expect": "value(u\"practised\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 B days since the card's own lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "const QString round = m_practice->activeRound(studentId, cardId);",
+    "replace": "QString round;\n    for (const QString &m : bookletMemberships(studentId))\n        round = m_practice->activeRound(studentId, m_practice->cardOf(m));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "practiceDaysOfTwoLessons",
+   "expect": "shown("
+  }
+ },
+ {
+  "name": "P4 B app: the days of the older lesson too",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "(!keptRecent || d < lesson)",
+    "replace": "(!keptRecent || d > lesson)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "practiceDaysSinceTheLesson",
+   "expect": "(days().first())"
   }
  }
 ]

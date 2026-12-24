@@ -279,19 +279,14 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
 
 QVariantMap DataService::practiceDays(const QString &studentId, const QString &cardId) const
 {
-    Q_UNUSED(cardId);
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty() || !m_practice->available() || !daysAllowed(c))
         return {};
-    // After the newest lesson that began a round, on any of the student's cards (its own day was
-    // practised for it, not after it; the student app asks the same days)
-    QString since;
-    for (const QString &m : bookletMemberships(studentId)) {
-        const QString card = m_practice->cardOf(m);
-        const QString round = card.isEmpty() ? QString() : m_practice->activeRound(studentId, card);
-        if (!round.isEmpty())
-            since = std::max(since, m_store->get(u"lesson_entry"_s, m_practice->closing(round).value(u"entry_id"_s).toString()).value(u"date"_s).toString());
-    }
+    // After the lesson of the card's running round (decision 24.12.2026, B: each lesson since its
+    // own last one; the day of the lesson was practised for it, not after it)
+    const QString round = m_practice->activeRound(studentId, cardId);
+    const QString since = round.isEmpty() ? QString()
+        : m_store->get(u"lesson_entry"_s, m_practice->closing(round).value(u"entry_id"_s).toString()).value(u"date"_s).toString();
     QStringList days;
     const QJsonObject known = daysOf(c);
     for (auto it = known.constBegin(); it != known.constEnd(); ++it)
