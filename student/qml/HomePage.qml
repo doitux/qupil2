@@ -94,6 +94,7 @@ Page {
                         radius: 10
                         color: index === StudentApp.currentIndex ? Theme.segmentActive : "transparent"
                         T {
+                            id: tabText
                             anchors.centerIn: parent
                             width: parent.width - 12
                             horizontalAlignment: Text.AlignHCenter
@@ -107,7 +108,16 @@ Page {
                                 : modelData.teacher !== "" ? modelData.teacher
                                 : qsTrId("s.settings.unknown_teacher") + " " + (index + 1)
                         }
-                        MouseArea { anchors.fill: parent; onClicked: StudentApp.currentIndex = index }
+                        TapArea {
+                            anchors.fill: parent
+                            ringRadius: 10
+                            key: "teacher-" + index
+                            role: Accessible.PageTab
+                            name: tabText.text
+                            checkable: true
+                            checked: index === StudentApp.currentIndex
+                            onClicked: StudentApp.currentIndex = index
+                        }
                     }
                 }
             }
@@ -157,7 +167,7 @@ Page {
                         color: Theme.surface
                         objectName: "endDemo"
                         T { id: endText; anchors.centerIn: parent; text: qsTrId("s.demo.end"); font.weight: Font.Bold; font.pixelSize: 14; wrapMode: Text.NoWrap }
-                        MouseArea { anchors.fill: parent; onClicked: StudentApp.removeTeacher(page.b.id) }
+                        TapArea { anchors.fill: parent; ringRadius: 17; name: endText.text; onClicked: StudentApp.removeTeacher(page.b.id) }
                     }
                 }
             }

@@ -3,7 +3,8 @@
 //
 // Something to tap that also answers to Tab with space or return, and to a screen reader. It
 // says what it is itself (role, name, checked), the item below it does not.
-// The lists of the page are built anew after every tap: with a key the focus comes back.
+// The lists of the page are built anew after every tap and again when it was sent: with a key the
+// focus comes back to the same place, unless something else has it by now.
 
 import QtQuick
 import QupilStudent
@@ -13,26 +14,25 @@ MouseArea {
     property string key
     property int role: Accessible.Button
     property string name
+    property bool checkable: role === Accessible.CheckBox
     property bool checked: false
     property real ringRadius: 11
 
     activeFocusOnTab: enabled
     Accessible.role: role
     Accessible.name: name
-    Accessible.checkable: role === Accessible.CheckBox
+    Accessible.checkable: checkable
     Accessible.checked: checked
     Accessible.focusable: enabled
     Accessible.onPressAction: if (enabled) area.clicked(null)
     Accessible.onToggleAction: if (enabled) area.clicked(null)
 
-    function byKey() {
-        Fmt.focusKey = key
-        area.clicked(null)
-    }
+    function byKey() { area.clicked(null) }
     // Reached by Tab below or above the screen: the page follows
     onActiveFocusChanged: {
         if (!activeFocus)
             return
+        Fmt.focusKey = key
         let page = parent
         while (page && page.contentY === undefined)
             page = page.parent
@@ -48,10 +48,13 @@ MouseArea {
     Keys.onReturnPressed: byKey()
     Keys.onEnterPressed: byKey()
     Component.onCompleted: {
-        if (key === "" || Fmt.focusKey !== key)
+        if (key === "" || Fmt.focusKey !== key || !visible || !enabled)
             return
-        Fmt.focusKey = ""
-        forceActiveFocus(Qt.TabFocusReason)
+        const at = Window.activeFocusItem
+        if (at && at.activeFocusOnTab)   // a field to write in, or something else tapped
+            Fmt.focusKey = ""
+        else
+            forceActiveFocus(Qt.TabFocusReason)
     }
 
     Rectangle {

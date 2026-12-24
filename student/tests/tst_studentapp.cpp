@@ -430,7 +430,11 @@ private slots:
         m_app->setWorks(u"n1"_s, 2);
         QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
         QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, round).value(u"works"_s).toInt(), 2, 8000);
-        QCOMPARE(answerFor(sent(), u"n1"_s, round).value(u"practised"_s).toInt(), 3);
+        // Both words go, each with its own time: the earlier one under the name it was given
+        const QJsonObject earlier = sent().value(u"feedback"_s).toObject().value(Booklet::oldAppName(u"n1"_s, round)).toObject();
+        QCOMPARE(earlier.value(u"practiced"_s).toInt(), 3);
+        QVERIFY(earlier.value(u"at"_s).toDouble() < answerFor(sent(), u"n1"_s, round).value(u"at"_s).toDouble() + 1);
+        QVERIFY(!answerFor(sent(), u"n1"_s, round).contains(u"practised"_s));
         // The next lesson asks anew
         putBook(taskBooklet(u"0199a0b1-c2d4-7124-9a5b-6c7d8e9f0a1c"_s, u"2026-11-20"_s));
         m_app->refresh();
@@ -498,6 +502,9 @@ private slots:
         QJsonObject theirs = answerFor(sent(), u"n1"_s, u"r1"_s);
         theirs.insert(u"practised"_s, 3);
         theirs.insert(u"works"_s, 2);
+        QJsonObject times = theirs.value(u"times"_s).toObject();
+        times.insert(u"works"_s, times.value(u"practised"_s));
+        theirs.insert(u"times"_s, times);
         QJsonObject book = taskBooklet();
         book.insert(u"answers"_s, QJsonArray{theirs});
         putBook(book);

@@ -33,6 +33,7 @@ Rectangle {
         ringRadius: 20
         key: pill.objectName
         name: pill.text
+        checkable: true
         checked: pill.selected
         onClicked: pill.clicked()
     }

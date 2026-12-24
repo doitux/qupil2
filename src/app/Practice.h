@@ -4,6 +4,9 @@
 #pragma once
 
 #include <QDateTime>
+#include <QHash>
+#include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
@@ -183,10 +186,17 @@ public:
     QString choose(const QString &studentId, const QString &cardId, const QString &closingId, const QDateTime &at);
 
     // ------------------------------------------------------------ feedback (I-12)
-    //! The student's answer for one task in one round (the round is the closing's id)
+    /*!
+        What a device of the student said for one task in one round (the round is the closing's id),
+        kept as it was said. \a times: when each part was said ({ practised, works, done } in ms; a
+        part that is missing there was not said; "old": from an app without "not at all"). Without
+        \a times all three parts were said at \a at. What adds nothing to the answers stored is
+        taken in already (true, nothing stored).
+    */
     bool recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
-                        int works, bool done, qint64 at);
-    //! The answers of a student for a task, one per round, oldest round first
+                        int works, bool done, qint64 at, const QVariantMap &times = {});
+    //! The answers of a student for a task, one per round, oldest round first; per part the newest
+    //! word of all devices (AnswerMerge.h)
     QVariantList feedback(const QString &taskId, const QString &studentId) const;
     //! How many of the three bars "practised" fills: not at all 0 … much 3; -1 nothing chosen
     Q_INVOKABLE static int practisedFill(int practised);
@@ -275,6 +285,9 @@ private:
     QVariantList internalState(const QString &cardId, const QString &studentId) const;
     //! The lines of a lesson: what \a row did against \a base (history)
     QVariantList linesOf(const QVariantMap &row, const QVariantMap &base) const;
+
+    //! What is stored of the student's answers for a task: round -> what the devices said
+    QHash<QString, QList<QJsonObject>> storedAnswers(const QString &taskId, const QString &studentId) const;
 
     DataService *m_data;
 };

@@ -3,6 +3,7 @@
 
 #include "BookletInbox.h"
 
+#include "AnswerMerge.h"
 #include "Booklet.h"
 
 #include <QDate>
@@ -31,23 +32,15 @@ Name parse(const QString &file)
     return {core.left(dash), core.mid(dash + 1).toLongLong()};
 }
 
-//! The parts of an answer that are said, with its time; empty without a time or with a value nobody
-//! can choose (as "nothing chosen" it would take a good answer away)
-QJsonObject answerParts(const QJsonObject &theirs, const QString &practisedField, int most)
+//! The parts of an answer that are said, each with its time; empty when nothing is said or with a
+//! value nobody can choose (as "nothing chosen" it would take a good answer away)
+QJsonObject said(const QJsonObject &theirs, int most)
 {
-    const double at = theirs.value(u"at"_s).toDouble();
-    const int practised = theirs.value(practisedField).toInt();
+    const int practised = theirs.value(u"practised"_s).toInt();
     const int works = theirs.value(u"works"_s).toInt();
-    if (at <= 0 || practised < 0 || practised > most || works < 0 || works > 3)
+    if (practised < 0 || practised > most || works < 0 || works > 3)
         return {};
-    QJsonObject said{{u"at"_s, at}};
-    if (theirs.contains(practisedField))
-        said.insert(u"practised"_s, practised);
-    if (theirs.contains(u"works"_s))
-        said.insert(u"works"_s, works);
-    if (theirs.contains(u"done"_s))
-        said.insert(u"done"_s, theirs.value(u"done"_s).toBool());
-    return said;
+    return mergeAnswers({theirs});
 }
 
 } // namespace
@@ -96,10 +89,13 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             const QJsonObject theirs = it.value().toObject();
             // A name with a round in it: the task model (OldAppName.h)
             if (it.key().contains(u'~')) {
-                QJsonObject said = answerParts(theirs, u"practiced"_s, 3);
-                if (!said.isEmpty() && it.key().size() <= 64) {
-                    said.insert(u"name"_s, it.key());
-                    inbox.answers.append(said);
+                QJsonObject answer = theirs;
+                if (answer.contains(u"practiced"_s))
+                    answer.insert(u"practised"_s, answer.take(u"practiced"_s));
+                answer = said(answer, 3);
+                if (!answer.isEmpty() && it.key().size() <= 64) {
+                    answer.insert(u"name"_s, it.key());
+                    inbox.answers.append(answer);
                 }
                 continue;
             }
@@ -125,12 +121,12 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             const QJsonObject theirs = v.toObject();
             const QString task = theirs.value(u"task"_s).toString();
             const QString round = theirs.value(u"round"_s).toString();
-            QJsonObject said = answerParts(theirs, u"practised"_s, 4);   // 4: not at all
-            if (said.isEmpty() || task.isEmpty() || round.isEmpty() || task.size() > 64 || round.size() > 64)
+            QJsonObject answer = said(theirs, 4);   // 4: not at all
+            if (answer.isEmpty() || task.isEmpty() || round.isEmpty() || task.size() > 64 || round.size() > 64)
                 continue;
-            said.insert(u"task"_s, task);
-            said.insert(u"round"_s, round);
-            inbox.answers.append(said);
+            answer.insert(u"task"_s, task);
+            answer.insert(u"round"_s, round);
+            inbox.answers.append(answer);
         }
         const QJsonObject days = content->value(u"days"_s).toObject();
         for (auto it = days.constBegin(); it != days.constEnd(); ++it) {

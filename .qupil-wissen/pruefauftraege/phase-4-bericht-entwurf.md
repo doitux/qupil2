@@ -30,12 +30,12 @@ gehören zur laufenden Runde und sind nach einer Stunde wieder leer.
   → `practiceBookletForOldApps` (Format 1, aus Format 2 gemacht). Es gibt keinen zweiten Weg vom Modell in eine Schüler-Datei.
 - **Zwei Dateien:** `heft2.qupil` und `heft.qupil` (`DataService::bookletContents`, `BookletService::publish`). Die neue App sucht `heft2`, dann `heft`, dann beide am
   alten öffentlichen WebDAV; nur „nicht da“ führt weiter.
-- **Runde:** Jede Antwort nennt Aufgabe und Runde. `DataService::applyAnswers` gibt sie an `Practice::recordFeedback`, das Fremdes und Falsches ablehnt.
-  Alte Apps bekommen je Runde einen neuen Aufgabennamen (`<Aufgabe>~<Anfang der Runde>`), daran findet ihre Antwort die Runde.
-- **Kaputte Kette (OP-10):** `bookletReady` ist falsch, nichts wird geschrieben; Antworten werden trotzdem geholt.
+- **Runde:** Jede Antwort nennt Aufgabe und Runde. `DataService::applyAnswers` entscheidet an einer Stelle, was gilt (je Teil das neueste Wort; was fehlt, sagt nichts), und gibt es an `Practice::recordFeedback`, das Fremdes und Falsches ablehnt.
+  Alte Apps bekommen je Runde einen neuen Aufgabennamen (`<Aufgabe>~<Runde, 22 Zeichen>`, `src/shared/OldAppName.h`), daran findet ihre Antwort die Runde.
+- **Kaputte Kette oder nicht lesbarer Abschluss (OP-10):** `bookletReady` ist falsch, nichts wird geschrieben; Antworten werden trotzdem geholt.
 - **Schema 9 (nur Testmodus):** `coupling.allow_days` und `coupling.practice_days`. Testdaten einer früheren Version lassen sich nicht mehr öffnen;
   die App sagt es, „Testdaten zurücksetzen“ hilft. Echte Daten bleiben auf Schema 8.
-- **Übetage:** bei der Lehrkraft je Unterricht ab dem Tag nach dessen letzter Stunde (Variante B), je Tag gilt das neuere Wort, 120 Tage aufgehoben.
+- **Übetage:** bei der Lehrkraft je Unterricht ab dem Tag nach dessen letzter gehaltener Stunde (Variante B, `Practice::lastLesson`), auch wenn sie nichts Neues zum Üben gab, je Tag gilt das neuere Wort, 120 Tage aufgehoben.
 
 Format und Regeln: `docs/student-app.md`, `docs/tasks-model.md`.
 
@@ -69,6 +69,34 @@ Stand `0eb87a02`, nur gelesen. 2 Blocker, 1 fehlender Nachweis und 6 Befunde fü
 | Fenster zu Stundenbeginn ohne die neuen Antworten | Später | liest das Heft | `theSummaryBeforeTheLesson` |
 | Rückfrage-Fenster öffnete gerollt; Zeitzone ungeprüft | Später | oben; Test | `practiceDays` |
 | Verbundene Karten und schon gegebene Antworten | Später | Phase 7 | OP-90 |
+
+## Review-Runde 1
+
+ChatGPT und DeepSeek auf `95af9ca7` (Code `d6f6106e`): 4 und 2 Blocker (einer davon gleich), dazu 5 und 2 Punkte für später. Jeder am Code bestätigt, alle repariert. Rote Tests in
+`c28c6c85` und zwei kleinen Commits danach, Reparatur `e274f35c`, Gegenproben „P4 R1 …“ in `tools/dev/sabotage-phase-4.json`.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Antwort von vor dem Update der App war weg (ChatGPT B1) | Blocker | Die neue App findet sie unter dem alten Namen; je Teil gilt das neueste Wort | `anAnswerFromBeforeTheUpdate` |
+| Übetage ab der Runde statt ab der letzten Stunde (B2, DeepSeek 1) | Blocker | `Practice::lastLesson`, im Heft `last` | `aLessonWithoutANewRound`, `practiceDaysSinceTheLesson` |
+| Zentraler Filter prüfte nicht, wem Aufgabe und Punkt gehören (B3, S4) | Blocker | Schüler, Karte und Aufgabe müssen passen | `onlyWhatBelongsToTheStudent` |
+| Nicht lesbarer Abschluss galt als leerer Stand (B4, S5) | Blocker | `Practice::stateIsKnown` liest den Inhalt | `anUnreadableClosingLeavesTheFiles` |
+| Alte App nahm weg, was sie nicht mitschickt (DeepSeek 2) | Blocker | Fehlende Teile sagen nichts, entschieden nur in `applyAnswers` | `whatADeviceDidNotSayStays`, `inboxKeepsWhatWasNotSaid` |
+| Zu kurze Teile in `key.json` (W1, OP-85) | Später | Mindestlängen | `aFolderWithoutItsKeyFile` |
+| Verkürzte Runde im alten Namen (W2) | Später | Ganze Runde in 22 Zeichen | `aNameForEveryRound` |
+| Unmögliche Werte wurden „nichts gewählt“ (W3) | Später | Sie sind keine Antwort | `inboxAnswersAndDays`, `whatADeviceDidNotSayStays` |
+| Tastatur und Vorlesefunktion in der Schüler-App (W4) | Später | `student/qml/components/TapArea.qml` für alles zum Antippen | `uiByKeyboard` |
+| Gleicher Zeitpunkt, verschieden entschieden (W5) | Später | Überall dieselbe Wahl; die App zeigt das Wort der Lehrkraft | `theTeachersWordAtTheSameInstant`, `whatADeviceDidNotSayStays` |
+| „offen seit“ zeigte die Runde (DeepSeek 3) | Später | Erste Stunde mit der Aufgabe | `openSinceTheFirstLesson` |
+| Übetage über 120 Tage blieben ohne neue Tage liegen (DeepSeek 4) | Später | Beim Lesen weggelassen | `daysOfLongAgoAreGone` |
+| Uhr zurückgestellt, bisheriges Heft (ChatGPT, Frage 4) | Hinweis | Zeit einer Antwort geht nie zurück | `aClockPutBackInTheOldBook` |
+
+**Gleiche Ursache:** Runde und letzte Stunde waren eins, und über „was gilt“ entschieden vier Stellen. Beides hat jetzt je eine Stelle. **Gegenprobe des Gegners:** alte neben neuer App,
+Geräte nacheinander in beiden Reihenfolgen, dieselbe Datei bei jedem Nachsehen, bewusst zurückgenommen, gleicher Zeitpunkt.
+
+**Dazu:** `.github/scripts/testflight-collect.py` startet einen Testlauf auf `main` am nächsten Abend neu, wenn er nur mangels freiem Mac fehlte (vorher galt er als gelaufen; Anlass OP-81).
+
+FRISCH
 
 ## 5. Läufe
 

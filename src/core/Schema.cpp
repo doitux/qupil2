@@ -232,11 +232,12 @@ QList<EntityDef> buildEntities()
     }, { QStringLiteral("card_id"), QStringLiteral("student_id"), QStringLiteral("entry_id") }, 9 };
 
     // One answer of the student for one task in one round (I-12); round: the closing's id. Each
-    // answer is a record of its own that never changes (UUIDv5 of task, student, round and time,
-    // so every device that takes it in has the same record); the newest answer of a round counts.
+    // answer is a record of its own that never changes (UUIDv5 of its content, so every device that
+    // takes it in has the same record). times: when each part was said (JSON); per part the newest
+    // word of a round counts (AnswerMerge.h).
     list << EntityDef{ QStringLiteral("task_feedback"), {
         text("task_id"), text("student_id"), text("round"), integer("practised"), integer("works"), integer("done"),
-        integer("at"),
+        integer("at"), text("times"),
     }, { QStringLiteral("task_id") }, 9 };
 
     return list;

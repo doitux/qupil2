@@ -7,6 +7,7 @@
 
 #include <functional>
 
+#include "AnswerMerge.h"
 #include "Clock.h"
 #include "DataService.h"
 #include "Database.h"
@@ -1621,12 +1622,25 @@ QVariantList Practice::closings(const QString &studentId, const QString &cardId)
 // ------------------------------------------------------------------ feedback
 
 bool Practice::recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
-                              int works, bool done, qint64 at)
+                              int works, bool done, qint64 at, const QVariantMap &times)
 {
     if (!available() || round.isEmpty())
         return false;
     if (practised < NotChosen || practised > NotAtAll || works < 0 || works > 3)
         return false;   // outside the scales (Practised; works 0 … 3)
+    // When each part was said; without times all three at once
+    QJsonObject said { { u"practised"_s, practised }, { u"works"_s, works }, { u"done"_s, done }, { u"at"_s, double(at) } };
+    if (!times.isEmpty())
+        said.insert(u"times"_s, QJsonObject::fromVariantMap(times));
+    const QJsonObject mine = Qupil::Booklet::mergeAnswers({ said });
+    if (mine.isEmpty())
+        return false;   // nothing said
+    // The same file is read at every look into the folder: what adds nothing is taken in already
+    QList<QJsonObject> known = storedAnswers(taskId, studentId).value(round);
+    const QJsonObject before = Qupil::Booklet::mergeAnswers(known);
+    known << said;
+    if (!before.isEmpty() && Qupil::Booklet::mergeAnswers(known) == before)
+        return true;
     Store *store = m_data->m_store;
     const QVariantMap t = store->get(u"practice_task"_s, taskId);
     if (!isLive(t) || t.value(u"student_id"_s).toString() != studentId)
@@ -1661,22 +1675,38 @@ bool Practice::recordFeedback(const QString &taskId, const QString &studentId, c
     }
     if (!given)
         return false;
-    // Each answer is a record of its own that never changes, with the same id on every device
-    // that takes it in; the newest answer of a round counts (feedback())
-    // The content is part of the name: the same answer is one record everywhere, two different
-    // answers of the same instant are two records and the larger id decides on every device
+    // Each answer is a record of its own that never changes. Its content is its name: the same
+    // answer is one record on every device that takes it in
+    QJsonObject kept = mine.value(u"times"_s).toObject();
+    if (said.value(u"times"_s).toObject().value(u"old"_s).toBool())
+        kept.insert(u"old"_s, true);
+    const QString text = QString::fromUtf8(QJsonDocument(kept).toJson(QJsonDocument::Compact));
     const QString id = QUuid::createUuidV5(kCardNamespace, u"feedback:%1|%2|%3|%4|%5|%6|%7"_s.arg(taskId, studentId, round)
-                                                               .arg(at)
                                                                .arg(practised)
                                                                .arg(works)
-                                                               .arg(done ? 1 : 0))
+                                                               .arg(done ? 1 : 0)
+                                                               .arg(text))
                            .toString(QUuid::WithoutBraces);
     if (store->exists(u"task_feedback"_s, id))
         return true;   // already taken in
     return !store->create(u"task_feedback"_s, { { u"id"_s, id }, { u"task_id"_s, taskId }, { u"student_id"_s, studentId },
                                                 { u"round"_s, round }, { u"practised"_s, practised }, { u"works"_s, works },
-                                                { u"done"_s, done ? 1 : 0 }, { u"at"_s, at } })
+                                                { u"done"_s, done ? 1 : 0 }, { u"at"_s, qint64(mine.value(u"at"_s).toDouble()) }, { u"times"_s, text } })
                 .isEmpty();
+}
+
+QHash<QString, QList<QJsonObject>> Practice::storedAnswers(const QString &taskId, const QString &studentId) const
+{
+    QHash<QString, QList<QJsonObject>> out;
+    for (const QVariant &v : m_data->rows(u"SELECT round, practised, works, done, at, times FROM task_feedback "
+                                          u"WHERE deleted = 0 AND task_id = ? AND student_id = ?"_s, { taskId, studentId })) {
+        const QVariantMap r = v.toMap();
+        out[r.value(u"round"_s).toString()] << QJsonObject { { u"practised"_s, r.value(u"practised"_s).toInt() },
+                                                             { u"works"_s, r.value(u"works"_s).toInt() },
+                                                             { u"done"_s, r.value(u"done"_s).toInt() != 0 },
+                                                             { u"times"_s, QJsonObject::fromVariantMap(fromJson(r.value(u"times"_s).toString()).toMap()) } };
+    }
+    return out;
 }
 
 QVariantList Practice::feedback(const QString &taskId, const QString &studentId) const
@@ -1691,28 +1721,14 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
     const QVariantList chain = card.isEmpty() ? QVariantList() : closingRows(studentId, rootCard(card));
     for (int i = 0; i < chain.size(); ++i)
         position.insert(chain.at(i).toMap().value(u"id"_s).toString(), chain.size() - i);
-    QVariantList rows = m_data->rows(u"SELECT id, round, practised, works, done, at FROM task_feedback "
-                                     u"WHERE deleted = 0 AND task_id = ? AND student_id = ? ORDER BY at, round"_s,
-                                     { taskId, studentId });
-    // One answer per round: the newest. The same instant: the one that says more (an answer put
-    // together from two devices has the time of the newer one), then the larger id – the same on
-    // every device
-    const auto says = [](const QVariantMap &r) {
-        return int(r.value(u"practised"_s).toInt() != NotChosen) + int(r.value(u"works"_s).toInt() != 0) + int(r.value(u"done"_s).toInt() != 0);
-    };
-    QHash<QString, QVariantMap> newest;
-    for (const QVariant &v : std::as_const(rows)) {
-        const QVariantMap r = v.toMap();
-        const QString key = r.value(u"round"_s).toString();
-        const QVariantMap kept = newest.value(key);
-        if (kept.isEmpty() || r.value(u"at"_s).toLongLong() > kept.value(u"at"_s).toLongLong()
-            || (r.value(u"at"_s).toLongLong() == kept.value(u"at"_s).toLongLong()
-                && std::pair(says(r), r.value(u"id"_s).toString()) > std::pair(says(kept), kept.value(u"id"_s).toString())))
-            newest.insert(key, r);
+    // One answer per round, put together from all that is stored
+    QVariantList rows;
+    const QHash<QString, QList<QJsonObject>> stored = storedAnswers(taskId, studentId);
+    for (auto it = stored.constBegin(); it != stored.constEnd(); ++it) {
+        QVariantMap answer = Qupil::Booklet::mergeAnswers(it.value()).toVariantMap();
+        answer.insert(u"round"_s, it.key());
+        rows << answer;
     }
-    rows.clear();
-    for (const QVariantMap &r : std::as_const(newest))
-        rows << r;
     std::sort(rows.begin(), rows.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap().value(u"round"_s).toString() < b.toMap().value(u"round"_s).toString();
     });
@@ -1725,8 +1741,9 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
         out << QVariantMap { { u"round"_s, r.value(u"round"_s) },
                              { u"practised"_s, r.value(u"practised"_s).toInt() },
                              { u"works"_s, r.value(u"works"_s).toInt() },
-                             { u"done"_s, r.value(u"done"_s).toInt() != 0 },
-                             { u"at"_s, r.value(u"at"_s).toLongLong() } };
+                             { u"done"_s, r.value(u"done"_s).toBool() },
+                             { u"at"_s, qint64(r.value(u"at"_s).toDouble()) },
+                             { u"times"_s, r.value(u"times"_s) } };
     }
     return out;
 }

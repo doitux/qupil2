@@ -46,6 +46,7 @@ set(QUPIL_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 qt_add_library(qupilbooklet STATIC
     ${QUPIL_ROOT}/src/shared/Booklet.h
     ${QUPIL_ROOT}/src/shared/OldAppName.h
+    ${QUPIL_ROOT}/src/shared/AnswerMerge.h
     ${QUPIL_ROOT}/src/shared/Booklet.cpp
     ${QUPIL_ROOT}/src/shared/BookletInbox.h
     ${QUPIL_ROOT}/src/shared/BookletInbox.cpp

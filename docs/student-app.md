@@ -42,8 +42,8 @@ Nextcloud, end-to-end encrypted:
    `/public.php/webdav/`, signed in with token and password).
 5. Feedback and questions go back as `fb-<device>-<ms>.qupil` (associated data
    `qupil-feedback-1`). Each file holds the device's **whole** current feedback, so a lost
-   upload loses nothing. Qupil takes the newest file per device, the newer answer per task
-   (`BookletInbox`), deletes the older files with its own login and echoes the merged
+   upload loses nothing. Qupil takes the newest file per device, the newest word per part of an answer
+   (`BookletInbox`, `src/shared/AnswerMerge.h`), deletes the older files with its own login and echoes the merged
    feedback in the next booklet (the student's other devices see it).
 
 Code: `src/shared/Booklet` (link, sealing, file names), `src/shared/BookletInbox`
@@ -91,11 +91,12 @@ header are as in format 1.
 {
   "format": 2, "allow": {"feedback": true, "questions": true, "days": true},
   "cards": [{"id": "…", "lesson": "single", "weekdays": [1], "start": "15:30",
-             "round": "<closing id>", "date": "2026-11-17",
+             "round": "<closing id>", "date": "2026-11-17", "last": "2026-11-17",
              "tasks": [{"id": "…", "title": "Bourrée", "kind": "practice", "state": "active",
-                        "answer": true,
+                        "answer": true, "since": "2026-11-03",
                         "points": [{"id": "…", "text": "Bars 17–24 slowly", "done": ""}]}]}],
-  "answers": [{"task": "…", "round": "…", "practised": 3, "works": 2, "done": false, "at": 1763600000000}],
+  "answers": [{"task": "…", "round": "…", "practised": 3, "works": 2, "done": false, "at": 1763600000000,
+               "times": {"practised": 1763600000000, "works": 1763500000000, "done": 1763500000000}}],
   "days": {"2026-11-18": {"on": true, "at": 1763600000000}}
 }
 ```
@@ -106,6 +107,17 @@ header are as in format 1.
 - `state`: `active`, `paused` (with `until`, may be empty) or `done`. `answer`: the round gave
   the task, so the app asks "practised / works"; `done` of a point: the day it was ticked.
 - `practised`: 3 much, 2 some, 1 a little, 4 not at all (0 nothing chosen); `works` as before.
+- `date`: the lesson the round began in. `last`: the last lesson held on the card, also one that
+  gave nothing to practise and so began no round; the practice days count since it.
+- `since`: the first lesson the running task was given in ("open since").
+- `times`: when each part of an answer (`practised`, `works`, `done`) was said; `at` is the
+  newest of them. A tap gives only its own part a new time, and a device sends only what it said
+  itself. A part that is missing says nothing; 0 with a time was taken back on purpose. What counts
+  is decided by one function, `Booklet::mergeAnswers()` (`src/shared/AnswerMerge.h`), in the
+  teacher's Qupil and in the student app: per part the newest word of all devices, at the same
+  instant the larger value. An answer with a value nobody can choose is no answer. An app from
+  before format 2 has one time for the whole answer: there the newer answer still brings all its
+  parts along, as until now.
 - `round`: the closing the tasks were given in. Every answer names it, so a late one counts for
   the lesson it was meant for and never for the next one. Only answers of the current round are
   echoed.
@@ -113,10 +125,13 @@ header are as in format 1.
   with `allow.days` (`coupling.allow_days`, a switch of the teacher); days older than 120 days
   are dropped.
 - **Only `Practice::studentState()`** goes in: what a closing gave, without what is private or
-  removed since. A card whose closings are broken (no state can be told): neither file is
-  written, the student keeps the last one (`DataService::bookletReady`).
-- In the format 1 made from it a task is named `<task id>~<start of the round id>`: a new name
-  every round, so an old app starts without an answer and its answers find their round.
+  removed since. Only what belongs to this
+  student, this card and this task. A card whose closings are broken or cannot be read (no state
+  can be told): neither file is written, the student keeps the last one (`DataService::bookletReady`).
+- In the format 1 made from it a task is named `<task id>~<round id, 22 characters>`
+  (`src/shared/OldAppName.h`): a new name every round, so an old app starts without an answer and
+  its answers find their round. A student app that was updated finds its own answer under that
+  name until the teacher's Qupil has sent it back.
 
 ## What comes back, and which devices have the booklet
 
@@ -231,6 +246,9 @@ since a review cannot scan a teacher's code.
 - **A task:** the open points at once, the done ones folded with their number. "Practised" (not
   at all, hardly, some, a lot; format 1 without the first) and "Works" as words to tap, again
   to clear. The next lesson asks anew.
+- **By keyboard and screen reader:** everything to tap is a `TapArea` (Tab, space or return; it
+  says its name, role and state itself). The lists are built anew after every tap, the focus comes
+  back to the same place unless a field has it by now; Tab leaves the question field.
 - **Practice days:** the days after the last lesson, in whole weeks since then, two at most.
   With several lessons: after the oldest of their last ones (of the last two weeks), a day is
   marked once and counts for every lesson after which it lies;
@@ -247,7 +265,7 @@ since a review cannot scan a teacher's code.
 | `tst_controllers` `theStudentsFolderWithTheTaskModel` (the teacher's app) | the service against a fake Nextcloud: both files, answers taken in once, nothing written when a state cannot be told |
 | `tst_booklet` | link round trip and forms, invalid links, sealing (wrong key, wrong purpose, tampered), file names, URLs |
 | `tst_tasks` `couplingDevices` (the teacher's app) | counts and days of the devices, kept beside the coupling record; the booklet's `uploads` |
-| `tst_teacherside` | links via OCS (read + create; read only; enforced expiry and renewal; wrong login), the QR code (size, quiet zone; `QUPIL_QR_OUT=x.png` saves it for a check with a real reader), the inbox (newest per device, newer answer wins, values cleaned; the devices with `since` and `left`) |
+| `tst_teacherside` | links via OCS (read + create; read only; enforced expiry and renewal; wrong login), the QR code (size, quiet zone; `QUPIL_QR_OUT=x.png` saves it for a check with a real reader), the inbox (newest per device, what each device said, values cleaned; the devices with `since` and `left`) |
 | `tst_studentapp` | the app against a fake Nextcloud: coupling, feedback upload and its content, echo from the teacher, wrong key, newer format, ended link, wrong password, old Nextcloud, state kept; the interface by tap: example, hints, feedback, to-do, closing the example, removing a teacher (asks first); a link through the system and from another thread; the scanner (another code, camera refused, closed, the teacher's code); fields in view with the keyboard; texts without "an <name>"; the app makes room for the keyboard itself (the window keeps its size, field and "send" stay above the room all the way, the page ends at its end afterwards); the commit of the build beside the version in the settings, a tap copies both; the pages keep clear of the room the status bar and the home indicator take (iOS), with the page's colour behind the status bar; "this device has the booklet" once and never as "sent", the goodbye on removing (also later, when the cloud was down; not for a link that is gone; not without uploads) |
 | `.github/scripts/student-android-test.sh` (emulator, job "Android emulator") | a link starts the app and adds the teacher; links while the app is running (https, `qupil-student:`, from the background); "Open camera" opens the scanner, "back" closes it; the on-screen keyboard is measured (the emulator is told to show it), the field is above it, "back" takes it away |
 | `.github/scripts/student-ios-test.sh` (simulator, job "iOS simulator") | the app starts; `qupil-student:` starts the app and adds the teacher, also while it runs; the button on the page `qupil.de/u` (served from `student/web`, in Safari) hands its link to the app, and without the app Safari says "the address is invalid" (the control: that is what a device without the app shows); the scanner's sheet opens and closes; the app is told the safe area, and the top and the bottom edge of the screenshots have the page's colour, no black strips (`ios-edges.py`). Safari's page and alerts are not in idb's view: found in screenshots (`ios-find-colour.py`, `ios-find-alert.py`). A crash report goes to the results (`crash/`, with `ios-crash-summary.py`). Universal links: on a device only |

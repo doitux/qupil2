@@ -14,6 +14,7 @@
 #include <algorithm>
 
 #include "Clock.h"
+#include "AnswerMerge.h"
 #include "OldAppName.h"
 #include "Practice.h"
 #include "Store.h"
@@ -222,70 +223,30 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty() || !m_practice->available())
         return false;
-    // What every device said, per task and round. Which of it counts is decided here and nowhere
-    // else: per part (practised, works, done) the newest word. A part that is missing says nothing –
-    // a device that never saw the other answer does not take it away
-    QMap<QPair<QString, QString>, QVariantList> said;
+    const auto count = [this, &studentId] {
+        return rows(u"SELECT COUNT(*) AS n FROM task_feedback WHERE student_id = ?"_s, { studentId }).first().toMap().value(u"n"_s).toInt();
+    };
+    const int before = count();
+    m_store->beginBatch();
+    // Every device's word is kept as it was said, with the time of each part; which of them counts
+    // is decided by mergeAnswers() (AnswerMerge.h), here as in the student's app. A missing part
+    // says nothing: a device that never saw the other answer does not take it away
     for (const QVariant &v : answers) {
         const QVariantMap a = v.toMap();
         const bool old = a.contains(u"name"_s);
-        const QPair<QString, QString> key = old ? taskAndRound(studentId, a.value(u"name"_s).toString())
-                                                : QPair<QString, QString>(a.value(u"task"_s).toString(), a.value(u"round"_s).toString());
-        const int practised = a.value(u"practised"_s).toInt();
-        const int works = a.value(u"works"_s).toInt();
-        if (key.first.isEmpty() || key.second.isEmpty() || a.value(u"at"_s).toDouble() <= 0 || practised < Practice::NotChosen
-            || practised > Practice::NotAtAll || works < 0 || works > 3)
-            continue;   // a value nobody can choose is no answer
-        said[key] << a;
-    }
-    bool newAnswers = false;
-    m_store->beginBatch();
-    for (auto it = said.constBegin(); it != said.constEnd(); ++it) {
-        const auto &[task, round] = it.key();
-        QVariantList list;
-        // What is stored does not know any more what was said and what was missing: only what was
-        // chosen counts as said. Taken back on purpose it comes again in the device's file
-        QVariantMap known;
-        for (const QVariant &v : m_practice->feedback(task, studentId))
-            if (v.toMap().value(u"round"_s).toString() == round)
-                known = v.toMap();
-        if (!known.isEmpty()) {
-            QVariantMap stored { { u"at"_s, known.value(u"at"_s) } };
-            for (const QString &part : { u"practised"_s, u"works"_s, u"done"_s })
-                if (known.value(part).toInt() != 0)
-                    stored.insert(part, known.value(part));
-            list << stored;
-        }
-        list << it.value();
-        std::stable_sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
-            const QVariantMap x = a.toMap();
-            const QVariantMap y = b.toMap();
-            // The same instant on two devices: any order, but the same everywhere
-            const double atX = x.value(u"at"_s).toDouble();
-            const double atY = y.value(u"at"_s).toDouble();
-            return atX != atY ? atX < atY
-                              : std::pair(x.value(u"practised"_s).toInt(), x.value(u"works"_s).toInt()) < std::pair(y.value(u"practised"_s).toInt(), y.value(u"works"_s).toInt());
-        });
-        QVariantMap now;
-        for (const QVariant &v : std::as_const(list)) {
-            const QVariantMap a = v.toMap();
-            for (const QString &part : { u"practised"_s, u"works"_s, u"done"_s }) {
-                // "Not at all" is "nothing chosen" in an old app: its nothing does not take it away
-                const bool unknown = part == u"practised" && a.contains(u"name"_s) && a.value(part).toInt() == Practice::NotChosen
-                                     && now.value(part).toInt() == Practice::NotAtAll;
-                if (a.contains(part) && !unknown)
-                    now.insert(part, a.value(part));
-            }
-            now.insert(u"at"_s, a.value(u"at"_s));
-        }
-        const auto same = [&known, &now](const QString &part) { return known.value(part).toInt() == now.value(part).toInt(); };
-        if (!known.isEmpty() && same(u"practised"_s) && same(u"works"_s) && same(u"done"_s)
-            && known.value(u"at"_s).toLongLong() == qint64(now.value(u"at"_s).toDouble()))
+        const auto &[task, round] = old ? taskAndRound(studentId, a.value(u"name"_s).toString())
+                                        : QPair<QString, QString>(a.value(u"task"_s).toString(), a.value(u"round"_s).toString());
+        QVariantMap times;
+        for (const QString &part : Qupil::Booklet::answerParts())
+            if (const double at = Qupil::Booklet::saidAt(QJsonObject::fromVariantMap(a), part); at > 0)
+                times.insert(part, at);
+        if (times.isEmpty())
             continue;
-        // Refuses what is not of this student or not of this round
-        newAnswers = m_practice->recordFeedback(task, studentId, round, now.value(u"practised"_s).toInt(), now.value(u"works"_s).toInt(),
-                                                now.value(u"done"_s).toBool(), qint64(now.value(u"at"_s).toDouble()))
-                     || newAnswers;
+        if (old)
+            times.insert(u"old"_s, true);
+        // Refuses what is not of this student, not of this round, or a value nobody can choose
+        m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
+                                   a.value(u"done"_s).toBool(), 0, times);
     }
     bool ok = true;
     bool newDays = false;
@@ -308,7 +269,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
                                  { { u"practice_days"_s, QString::fromUtf8(QJsonDocument(known).toJson(QJsonDocument::Compact)) } });
         }
     }
-    return m_store->endBatch(ok) && ok && (newDays || newAnswers);
+    return m_store->endBatch(ok) && ok && (newDays || count() > before);
 }
 
 QVariantMap DataService::practiceDays(const QString &studentId, const QString &cardId) const

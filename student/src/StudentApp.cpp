@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "StudentApp.h"
 
+#include "AnswerMerge.h"
 #include "OldAppName.h"
 
 #include "Crypto.h"
@@ -314,8 +315,8 @@ QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
 
 QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId, const QString &round)
 {
-    // Per part the newest word of what this device has – also from before it was updated, under the
-    // name of the old booklet – and what the teacher sends back; at the same instant the teacher's
+    // Per part the newest word of what this device said – also before it was updated, under the name
+    // of the old booklet – and what the teacher sends back; put together as the teacher's Qupil does
     QJsonObject before = teacher.feedback.value(Booklet::oldAppName(taskId, round)).toObject();
     if (before.contains(u"practiced"_s))
         before.insert(u"practised"_s, before.take(u"practiced"_s));
@@ -323,15 +324,7 @@ QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId,
     for (const QJsonValue &v : teacher.booklet.value(u"answers"_s).toArray())
         if (v.toObject().value(u"task"_s).toString() == taskId && v.toObject().value(u"round"_s).toString() == round)
             said.append(v.toObject());
-    std::stable_sort(said.begin(), said.end(), [](const QJsonObject &a, const QJsonObject &b) {
-        return a.value(u"at"_s).toDouble() < b.value(u"at"_s).toDouble();
-    });
-    QJsonObject answer;
-    for (const QJsonObject &a : std::as_const(said))
-        for (const QString &part : {u"practised"_s, u"works"_s, u"done"_s, u"at"_s})
-            if (a.contains(part))
-                answer.insert(part, a.value(part));
-    return answer;
+    return Booklet::mergeAnswers(said);
 }
 
 QJsonObject StudentApp::dayFor(const Teacher &teacher, const QString &day)
@@ -838,13 +831,19 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
         const QString round = roundOf(*t, taskId);
         if (round.isEmpty())
             return;
-        QJsonObject entry = answerFor(*t, taskId, round);
-        const double before = entry.value(u"at"_s).toDouble();
+        // Only what this device says itself, and only the part that was tapped gets a new time:
+        // the others may be older than what another device said meanwhile
+        const QString part = field == u"practiced" ? u"practised"_s : field;
+        QJsonObject entry = Booklet::mergeAnswers({t->answers.value(answerKey(taskId, round)).toObject()});
+        // After the word it changes, also when that came from a device whose clock is ahead
+        const double at = std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, taskId, round), part) + 1);
+        QJsonObject times = entry.value(u"times"_s).toObject();
+        times.insert(part, at);
+        entry.insert(part, value);
+        entry.insert(u"times"_s, times);
+        entry.insert(u"at"_s, std::max(at, entry.value(u"at"_s).toDouble()));
         entry.insert(u"task"_s, taskId);
         entry.insert(u"round"_s, round);
-        entry.insert(field == u"practiced" ? u"practised"_s : field, value);
-        // After the answer it changes, also when that came from a device whose clock is ahead
-        entry.insert(u"at"_s, std::max(double(nowMs()), before + 1));
         t->answers.insert(answerKey(taskId, round), entry);
         touch(*t);
         return;

@@ -383,8 +383,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "entry.insert(u\"at\"_s, std::max(double(nowMs()), before + 1));\n        t->answers.insert",
-    "replace": "entry.insert(u\"at\"_s, double(nowMs()));\n        t->answers.insert"
+    "find": "std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, taskId, round), part) + 1)",
+    "replace": "double(nowMs())"
    }
   ],
   "unit": {
@@ -571,9 +571,9 @@
   "name": "P4 V an old app keeps not at all",
   "edits": [
    {
-    "file": "src/app/DataServiceBooklet.cpp",
-    "find": "const bool unknown = part ==",
-    "replace": "const bool unknown = false && part =="
+    "file": "src/shared/AnswerMerge.h",
+    "find": "w.old && w.value == 0 && counts.value == notAtAll",
+    "replace": "w.old && w.value == 0 && counts.value == notAtAll + 1"
    }
   ],
   "unit": {
@@ -694,7 +694,7 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "            said.insert(u\"round\"_s, round);\n",
+    "find": "            answer.insert(u\"round\"_s, round);\n",
     "replace": ""
    }
   ],
@@ -710,8 +710,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "practised > most || works < 0 || works > 3",
-    "replace": "practised > 1000 || works < -1000"
+    "find": "if (practised < 0 || practised > most || works < 0 || works > 3)",
+    "replace": "if (practised < 0 && practised > most)"
    }
   ],
   "unit": {
@@ -725,9 +725,9 @@
   "name": "P4 R1 inbox: what was not said",
   "edits": [
    {
-    "file": "src/shared/BookletInbox.cpp",
-    "find": "    if (theirs.contains(practisedField))\n        said",
-    "replace": "    said"
+    "file": "src/shared/AnswerMerge.h",
+    "find": "if (!answer.contains(part))\n        return 0;",
+    "replace": "if (part.isEmpty())\n        return 0;"
    }
   ],
   "unit": {
@@ -751,66 +751,6 @@
    "binary": "tst_teacherside",
    "test": "inboxKeepsWhatWasNotSaid",
    "expect": "value(u\"practiced\"_s).toInt()"
-  }
- },
- {
-  "name": "P4 R1 the newest word counts",
-  "edits": [
-   {
-    "file": "src/app/DataServiceBooklet.cpp",
-    "find": "return atX != atY ? atX < atY",
-    "replace": "return atX != atY ? atX > atY"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatADeviceDidNotSayStays",
-   "expect": "(now())"
-  }
- },
- {
-  "name": "P4 R1 a missing part says nothing",
-  "edits": [
-   {
-    "file": "src/app/DataServiceBooklet.cpp",
-    "find": "if (a.contains(part) && !unknown)",
-    "replace": "if (!unknown)"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatADeviceDidNotSayStays",
-   "expect": "(now())"
-  }
- },
- {
-  "name": "P4 R1 a stored nothing is no word",
-  "edits": [
-   {
-    "file": "src/app/DataServiceBooklet.cpp",
-    "find": "if (known.value(part).toInt() != 0)",
-    "replace": "if (known.contains(part))"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatADeviceDidNotSayStays",
-   "expect": "(now())"
-  }
- },
- {
-  "name": "P4 R1 the same instant: what says more",
-  "edits": [
-   {
-    "file": "src/app/Practice.cpp",
-    "find": "std::pair(says(r), r.value(u\"id\"_s).toString()) > std::pair(says(kept), kept.value(u\"id\"_s).toString())",
-    "replace": "std::pair(0 * says(r), r.value(u\"id\"_s).toString()) > std::pair(0, kept.value(u\"id\"_s).toString())"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatADeviceDidNotSayStays",
-   "expect": "(now())"
   }
  },
  {
@@ -997,22 +937,6 @@
   }
  },
  {
-  "name": "P4 R1 app: the same instant, the teacher's word",
-  "edits": [
-   {
-    "file": "student/src/StudentApp.cpp",
-    "find": "said.append(v.toObject());",
-    "replace": "said.prepend(v.toObject());"
-   }
-  ],
-  "unit": {
-   "app": "student",
-   "binary": "tst_studentapp",
-   "test": "theTeachersWordAtTheSameInstant",
-   "expect": "(task(u\"n1\"_s)"
-  }
- },
- {
   "name": "P4 R1 app: a clock put back, old book",
   "edits": [
    {
@@ -1074,6 +998,145 @@
    "binary": "tst_studentapp",
    "test": "uiByKeyboard",
    "expect": "go("
+  }
+ },
+ {
+  "name": "P4 R1 each part has its time",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "times.isObject() ? times.toObject()",
+    "replace": "times.isArray() ? times.toObject()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "eachPartOfAnAnswerHasItsTime",
+   "expect": "m_data->applyAnswers(m_student, { "
+  }
+ },
+ {
+  "name": "P4 R1 the newest word counts",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "a.at < b.at",
+    "replace": "a.at > b.at"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "eachPartOfAnAnswerHasItsTime",
+   "expect": "m_data->applyAnswers(m_student, { tablet }"
+  }
+ },
+ {
+  "name": "P4 R1 a missing part says nothing",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "if (!answer.contains(part))\n        return 0;",
+    "replace": "if (part.isEmpty())\n        return 0;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatADeviceDidNotSayStays",
+   "expect": "(now())"
+  }
+ },
+ {
+  "name": "P4 R1 the same instant, the same choice",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "a.value < b.value",
+    "replace": "a.value > b.value"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatADeviceDidNotSayStays",
+   "expect": "(now())"
+  }
+ },
+ {
+  "name": "P4 R1 taken back is a word",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "at > 0)\n",
+    "replace": "at > 0 && !(v.isDouble() && v.toInt() == 0))\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "eachPartOfAnAnswerHasItsTime",
+   "expect": "m_data->applyAnswers(m_student, { phone, cleared }"
+  }
+ },
+ {
+  "name": "P4 R1 app: the same instant",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "a.value < b.value",
+    "replace": "a.value > b.value"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "theTeachersWordAtTheSameInstant",
+   "expect": "(task(u\"n1\"_s)"
+  }
+ },
+ {
+  "name": "P4 R1 app: only the tapped part is new",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "        times.insert(part, at);\n",
+    "replace": "        for (const QString &p : Booklet::answerParts())\n            if (p == part || entry.contains(p))\n                times.insert(p, at);\n"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aWordIsSaidOnce",
+   "expect": "(time(u\"works\"_s))"
+  }
+ },
+ {
+  "name": "P4 R1 app: only its own words",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "Booklet::mergeAnswers({t->answers.value(answerKey(taskId, round)).toObject()})",
+    "replace": "answerFor(*t, taskId, round)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aWordIsSaidOnce",
+   "expect": "(time(u\"works\"_s))"
+  }
+ },
+ {
+  "name": "P4 R1 app: a field keeps the focus",
+  "edits": [
+   {
+    "file": "student/qml/components/TapArea.qml",
+    "find": "if (at && at.activeFocusOnTab)",
+    "replace": "if (at && !at)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "uiByKeyboard",
+   "expect": "question->hasActiveFocus()"
   }
  }
 ]

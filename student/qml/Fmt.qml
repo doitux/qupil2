@@ -8,7 +8,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    // Which TapArea was used by key last: gets the focus back when its list is built anew
+    // Which TapArea had the focus last: gets it back when its list is built anew
     property string focusKey: ""
 
     function day(iso) {

@@ -15,9 +15,7 @@ Rectangle {
     height: Theme.touchTarget
     radius: width / 2
     color: area.pressed ? Theme.border : "transparent"
-    Accessible.role: Accessible.Button
-    Accessible.name: label
 
     Icon { anchors.centerIn: parent; name: button.icon; color: button.iconColor; width: 22; height: 22 }
-    MouseArea { id: area; anchors.fill: parent; onClicked: button.clicked() }
+    TapArea { id: area; anchors.fill: parent; ringRadius: button.radius; name: button.label; onClicked: button.clicked() }
 }
