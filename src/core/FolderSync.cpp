@@ -257,10 +257,15 @@ FolderSync::Loaded FolderSync::loadInto(const QString &path, RemoteFolder *remot
     return out;
 }
 
-//! Empty or no JSON: opens for no password, like one that is gone (fresh check of round 4)
+//! Empty, no JSON or without the parts every key file has: opens for no password, like one that
+//! is gone (fresh check of round 4, OP-85). A newer format may hold other parts: not broken
 static bool brokenKeyFile(const QByteArray &file)
 {
-    return QJsonDocument::fromJson(file).object().isEmpty();
+    const QJsonObject info = QJsonDocument::fromJson(file).object();
+    if (info.value(u"v"_s).toInt() > 1)
+        return false;
+    return QByteArray::fromBase64(info.value(u"salt"_s).toString().toLatin1()).isEmpty()
+           || QByteArray::fromBase64(info.value(u"check"_s).toString().toLatin1()).isEmpty();
 }
 
 QByteArray FolderSync::unlock(const QString &password, Status *status, Want want)
@@ -371,8 +376,11 @@ QByteArray FolderSync::startOver(const QString &password, Status *status)
     const auto setUp = isSetUp();
     if (!setUp)
         return {};
-    if (*setUp && moveAside().isEmpty())
-        return {};
+    if (*setUp) {
+        m_keptAs = moveAside();   // told also when the set-up fails after it (OP-86)
+        if (m_keptAs.isEmpty())
+            return {};
+    }
     return unlock(password, status, Want::New);
 }
 

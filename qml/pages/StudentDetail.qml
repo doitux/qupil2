@@ -1022,7 +1022,9 @@ Item {
         property var plan: ({})
         function ask(p) {
             plan = p
-            text = qsTrId((p.tasks || []).length > 0 ? "practice.prepare.discard.confirm" : "plan.discard.confirm").arg((p.when || ""))
+            // Marks of a lesson written down stay (OP-87)
+            const marks = (p.tasks || []).length > 0 && Data.discardClearsMarks(detail.currentMembership, p.date)
+            text = qsTrId(marks ? "practice.prepare.discard.confirm" : "plan.discard.confirm").arg((p.when || ""))
             open()
         }
         iconName: "trash"

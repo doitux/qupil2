@@ -1007,9 +1007,10 @@ bool DataService::discardPreparation(const QString &membershipId, const QString 
     return m_store->endBatch(ok) && ok;
 }
 
-bool DataService::discardClearsMarks(const QString &, const QString &) const
+bool DataService::discardClearsMarks(const QString &membershipId, const QString &date) const
 {
-    return true;
+    return !lessonEnded(m_store->get(u"membership"_s, membershipId), today())
+           && !preparedLesson(m_practice->cardOf(membershipId), date).isEmpty();
 }
 
 QString DataService::joinedNote(const QString &text, const QString &more) const

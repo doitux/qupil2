@@ -42,6 +42,7 @@ Popup {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(parent ? parent.width - 32 : 440, 460)
+    height: Math.min(implicitHeight, parent ? parent.height - 48 : implicitHeight)
     modal: true
     focus: true
     padding: 22
@@ -88,22 +89,43 @@ Popup {
             }
         }
 
-        Text {
-            visible: dialog.text !== ""
+        // Text and content scroll when the screen is too low for them; the buttons stay (OP-89)
+        Flickable {
+            id: flick
+            visible: body.implicitHeight > 0
             Layout.fillWidth: true
-            text: dialog.text
-            wrapMode: Text.Wrap
-            color: Theme.textSecondary
-            font.family: Theme.fontFamily
-            font.pixelSize: 15
-            lineHeight: 1.15
-        }
+            Layout.fillHeight: true
+            Layout.preferredHeight: body.implicitHeight
+            Layout.minimumHeight: Math.min(body.implicitHeight, 60)
+            contentWidth: width
+            contentHeight: body.implicitHeight
+            interactive: contentHeight > height + 1
+            boundsBehavior: Flickable.StopAtBounds
+            clip: interactive
+            ScrollBar.vertical: ScrollBar { policy: flick.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+            ColumnLayout {
+                id: body
+                width: flick.width
+                spacing: 14
 
-        ColumnLayout {
-            id: extraColumn
-            Layout.fillWidth: true
-            spacing: 8
-            visible: children.length > 0
+                Text {
+                    visible: dialog.text !== ""
+                    Layout.fillWidth: true
+                    text: dialog.text
+                    wrapMode: Text.Wrap
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                    lineHeight: 1.15
+                }
+
+                ColumnLayout {
+                    id: extraColumn
+                    Layout.fillWidth: true
+                    spacing: 8
+                    visible: children.length > 0
+                }
+            }
         }
 
         RowLayout {
