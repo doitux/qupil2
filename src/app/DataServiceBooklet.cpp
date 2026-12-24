@@ -297,5 +297,10 @@ QVariantMap DataService::practiceDays(const QString &studentId) const
         if (it.value().toObject().value(u"on"_s).toBool() && !since.isEmpty() && it.key() > since)
             days << it.key();
     days.sort();
-    return { { u"since"_s, since }, { u"days"_s, days } };
+    // Within a week of the lesson the weekdays say it; after that they would repeat
+    QStringList names;
+    const bool near = days.isEmpty() || QDate::fromString(since, Qt::ISODate).daysTo(QDate::fromString(days.last(), Qt::ISODate)) <= 7;
+    for (const QString &day : std::as_const(days))
+        names << (near ? formatDate(day, true).section(u',', 0, 0) : formatDate(day));
+    return { { u"since"_s, since }, { u"days"_s, days }, { u"text"_s, names.join(u", "_s) } };
 }

@@ -1241,6 +1241,14 @@ Bitte ändern Sie die Schüleranzahl um zu speichern!</translation>
         <source>Practised: a lot, some, hardly · Works: well, so-so, not yet</source>
         <translation>Geübt: viel, etwas, kaum · Klappt: gut, geht so, noch nicht</translation>
     </message>
+    <message id="booklet.allow_days">
+        <source>Practice days</source>
+        <translation>Übetage zeigen</translation>
+    </message>
+    <message id="booklet.allow_days_hint">
+        <source>The student taps the days he or she practised on</source>
+        <translation>Der Schüler tippt an, an welchen Tagen er geübt hat</translation>
+    </message>
     <message id="booklet.allow_questions">
         <source>Questions</source>
         <translation>Fragen</translation>
@@ -4864,6 +4872,18 @@ Autor: %2</translation>
         <source>not at all</source>
         <translation>gar nicht</translation>
     </message>
+    <message id="practice.days" numerus="yes">
+        <source>Practised on %n days</source>
+        <translation>
+            <numerusform>An %n Tag geübt</numerusform>
+            <numerusform>An %n Tagen geübt</numerusform>
+        </translation>
+    </message>
+    <message id="practice.days.list">
+        <source>%1 · since the lesson on %2</source>
+        <extracomment>%1 = weekdays, %2 = date</extracomment>
+        <translation>%1 · seit der Stunde am %2</translation>
+    </message>
     <message id="practice.feedback.waiting">
         <source>%1’s feedback on this practice phase is still to come</source>
         <extracomment>%1 = first name</extracomment>
@@ -5261,6 +5281,10 @@ Autor: %2</translation>
         <source>done (%1)</source>
         <extracomment>Folded: the points of a task that are done; %1 = how many</extracomment>
         <translation>erledigt (%1)</translation>
+    </message>
+    <message id="idea.fb.not_at_all">
+        <source>not practised at all</source>
+        <translation>gar nicht geübt</translation>
     </message>
     <message id="idea.fb.little">
         <source>hardly practised</source>

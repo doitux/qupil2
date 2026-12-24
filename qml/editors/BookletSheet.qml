@@ -198,6 +198,14 @@ Sheet {
             checked: (sheet.coupling.allow_feedback || 0) !== 0
             onToggled: Data.update("coupling", sheet.coupling.id, { allow_feedback: checked ? 1 : 0 })
         }
+        // The task model only (schema 9; the test mode until phase 6)
+        SwitchRow {
+            visible: (sheet.coupling.receives || 0) !== 0 && Data.practiceTasksAvailable()
+            text: qsTrId("booklet.allow_days")
+            hint: qsTrId("booklet.allow_days_hint")
+            checked: (sheet.coupling.allow_days || 0) !== 0
+            onToggled: Data.update("coupling", sheet.coupling.id, { allow_days: checked ? 1 : 0 })
+        }
         SwitchRow {
             visible: (sheet.coupling.receives || 0) !== 0
             text: qsTrId("booklet.allow_questions")

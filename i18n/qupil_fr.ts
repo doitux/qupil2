@@ -1240,6 +1240,14 @@
         <source>Practised: a lot, some, hardly · Works: well, so-so, not yet</source>
         <translation>Travaillé : beaucoup, un peu, à peine · Ça marche : bien, moyen, pas encore</translation>
     </message>
+    <message id="booklet.allow_days">
+        <source>Practice days</source>
+        <translation>Jours de travail</translation>
+    </message>
+    <message id="booklet.allow_days_hint">
+        <source>The student taps the days he or she practised on</source>
+        <translation>L’élève indique les jours où il a travaillé</translation>
+    </message>
     <message id="booklet.allow_questions">
         <source>Questions</source>
         <translation>Questions</translation>
@@ -4863,6 +4871,18 @@ Auteur : %2</translation>
         <source>not at all</source>
         <translation>pas du tout</translation>
     </message>
+    <message id="practice.days" numerus="yes">
+        <source>Practised on %n days</source>
+        <translation>
+            <numerusform>A travaillé %n jour</numerusform>
+            <numerusform>A travaillé %n jours</numerusform>
+        </translation>
+    </message>
+    <message id="practice.days.list">
+        <source>%1 · since the lesson on %2</source>
+        <extracomment>%1 = weekdays, %2 = date</extracomment>
+        <translation>%1 · depuis le cours du %2</translation>
+    </message>
     <message id="practice.feedback.waiting">
         <source>%1’s feedback on this practice phase is still to come</source>
         <extracomment>%1 = first name</extracomment>
@@ -5260,6 +5280,10 @@ Auteur : %2</translation>
         <source>done (%1)</source>
         <extracomment>Folded: the points of a task that are done; %1 = how many</extracomment>
         <translation>terminés (%1)</translation>
+    </message>
+    <message id="idea.fb.not_at_all">
+        <source>not practised at all</source>
+        <translation>pas du tout travaillé</translation>
     </message>
     <message id="idea.fb.little">
         <source>hardly practised</source>

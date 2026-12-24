@@ -345,6 +345,8 @@ private slots:
         QCOMPARE(shown.value(u"since"_s).toString(), u"2026-11-17"_s);
         // The day of the lesson itself was practised for it, not after it
         QCOMPARE(shown.value(u"days"_s).toStringList(), QStringList({ u"2026-11-18"_s, u"2026-11-19"_s, u"2026-11-20"_s }));
+        QCOMPARE(shown.value(u"text"_s).toString().count(u','), 2);   // weekdays, no dates
+        QVERIFY(!shown.value(u"text"_s).toString().contains(u"18"_s));
         // The other device took one back later, and repeats an older word that does not count
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, day(false, 2000) }, { u"2026-11-18"_s, day(false, 500) } }));
         shown = m_data->practiceDays(m_student);

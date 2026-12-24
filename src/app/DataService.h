@@ -339,7 +339,7 @@ public:
     bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days);
     //! The days marked as practised since the lesson the student's newest round began in:
     //! { since (ISO day of that lesson, "" none), days (ISO days, oldest first) }
-    Q_INVOKABLE QVariantMap practiceDays(const QString &studentId) const;
+    Q_INVOKABLE QVariantMap practiceDays(const QString &studentId) const;   // {since, days (ISO), text}
     //! For the pop-up at the start of a lesson: what the student answered in the practice book
     //! (open tasks with an answer, unread questions of the last two weeks), one line each; "" if nothing
     QString bookletSummary(const QString &studentId) const;

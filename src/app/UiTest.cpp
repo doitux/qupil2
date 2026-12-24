@@ -3633,13 +3633,18 @@ void UiTest::addCases()
                        const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
                        const QList<QVariantMap> rounds = m_app->store()->select(u"lesson_close"_s, u"student_id = ? AND new_round = 1"_s,
                                                                                { student }, u"closed_at DESC"_s);
-                       if (rounds.isEmpty())
-                           return;
-                       m_app->store()->create(u"task_feedback"_s, { { u"task_id"_s, taskNamed(u"UI-Gigue"_s).value(u"id"_s) },
-                                                                    { u"student_id"_s, student },
-                                                                    { u"round"_s, rounds.first().value(u"id"_s) },
-                                                                    { u"practised"_s, 3 }, { u"works"_s, 3 }, { u"done"_s, 0 },
-                                                                    { u"at"_s, QDateTime::currentMSecsSinceEpoch() } });
+                       // To the round that runs, the one the card shows (OP-12); the last closing
+                       // made here was for an earlier lesson
+                       const QString since = m_data->practiceCardInfo(*flowMembership).value(u"since"_s).toString();
+                       const auto running = std::find_if(rounds.begin(), rounds.end(), [&](const QVariantMap &r) {
+                           return m_data->get(u"lesson_entry"_s, r.value(u"entry_id"_s).toString()).value(u"date"_s).toString() == since;
+                       });
+                       if (running != rounds.end())
+                           m_app->store()->create(u"task_feedback"_s, { { u"task_id"_s, taskNamed(u"UI-Gigue"_s).value(u"id"_s) },
+                                                                        { u"student_id"_s, student },
+                                                                        { u"round"_s, running->value(u"id"_s) },
+                                                                        { u"practised"_s, 3 }, { u"works"_s, 3 }, { u"done"_s, 0 },
+                                                                        { u"at"_s, QDateTime::currentMSecsSinceEpoch() } });
                        for (QObject *o : m_window->findChildren<QObject *>())
                            if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
                                o->setProperty("membershipId", QString());
@@ -3838,6 +3843,46 @@ void UiTest::addCases()
                                  && int(m_app->store()->select(u"student"_s, u"1 = 1"_s, {}, u"id"_s).size()) == *realStudents;
                       })
                    << snap(u"practice-testmode-more"_s);
+
+        // The days the student practised (phase 4): on the task card, and the teacher's switch for
+        // them on the coupling page
+        auto dayMembership = std::make_shared<QString>();
+        auto dayCoupling = std::make_shared<QString>();
+        const auto daysAgo = [](int days) { return Qupil::Clock::today().addDays(-days).toString(Qt::ISODate); };
+        Case &d = add(u"practice-student-days"_s, u"test mode: the student's practice days on the card, the switch on the coupling page"_s);
+        d.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                << act(u"an invented, coupled student with a lesson four days ago and answers since"_s, [this, dayMembership, dayCoupling, daysAgo] {
+                       Qupil::Store *store = m_app->store();
+                       const QString student = store->create(u"student"_s, { { u"forename"_s, u"UI-Nele"_s }, { u"surname"_s, u"Übetest"_s } });
+                       const QString lesson = store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, Qupil::Clock::today().addDays(-4).dayOfWeek() - 1 },
+                                                                           { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s }, { u"active"_s, 1 } });
+                       *dayMembership = store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student }, { u"start_date"_s, daysAgo(60) } });
+                       const QString task = m_data->savePracticeTask(student, *dayMembership, {}, u"UI-Menuett"_s, {});
+                       m_data->savePracticeLesson(student, *dayMembership, daysAgo(4), QVariantMap { { u"tasks"_s, QVariantList() } }, {}, true);
+                       *dayCoupling = store->create(u"coupling"_s, {
+                           { u"student_id"_s, student }, { u"server"_s, u"https://cloud.example.org"_s },
+                           { u"folder"_s, u"Qupil Übeheft/uitest-days"_s }, { u"token"_s, u"UiTestDaysToken"_s },
+                           { u"password"_s, u"Qp-7UiTestPassword"_s }, { u"key"_s, QString::fromLatin1(QByteArray(32, '\x07').toBase64()) },
+                           { u"created"_s, daysAgo(60) } });
+                       const QVariantMap yes { { u"on"_s, true }, { u"at"_s, 1000.0 } };
+                       const QJsonArray cards = m_data->practiceBooklet(student).value(u"cards"_s).toArray();
+                       m_data->applyAnswers(student, { QVariantMap { { u"task"_s, task }, { u"round"_s, cards.at(0).toObject().value(u"round"_s).toString() },
+                                                                     { u"practised"_s, 4 }, { u"works"_s, 2 }, { u"at"_s, double(QDateTime::currentMSecsSinceEpoch()) } } },
+                                            { { daysAgo(3), yes }, { daysAgo(1), yes } });
+                   })
+                << openStudent(u"UI-Nele Übetest"_s)
+                << see(u"^An 2 Tagen geübt, .* · seit der Stunde am "_s)
+                << see(u"^geübt: gar nicht, klappt: geht so$"_s)
+                << snap(u"practice-student-days"_s)
+                << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Qupil Üben"_s)
+                << see(u"^Übetage zeigen$"_s) << snap(u"practice-days-switch"_s)
+                << tap(u"^Übetage zeigen$"_s, u"the teacher switches them off"_s)
+                << check(u"switched off"_s, [this, dayCoupling] {
+                       return m_app->store()->get(u"coupling"_s, *dayCoupling).value(u"allow_days"_s).toInt() == 0;
+                   })
+                << tap(u"^Schließen$"_s) << gone(u"^Übetage zeigen$"_s)
+                << gone(u"^An 2 Tagen geübt"_s) << see(u"^geübt: gar nicht, klappt: geht so$"_s);
 
         // "Nur für mich" for a whole note (D-35, test mode): never in a message
         Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
