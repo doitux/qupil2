@@ -168,8 +168,8 @@ private slots:
 
     void inboxAnswersAndDays()
     {
-        // The task model (format 2): one answer per task and round, one word per day. The newer
-        // one counts between the devices, and answers of two rounds stand side by side
+        // The task model (format 2): what each device said, one word per day. Which of the
+        // answers counts is decided at one place (DataService::applyAnswers)
         const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
         const auto answer = [](const QString &task, const QString &round, int practised, int works, double at) {
             return QJsonObject{{u"task"_s, task}, {u"round"_s, round}, {u"practised"_s, practised}, {u"works"_s, works}, {u"done"_s, false}, {u"at"_s, at}};
@@ -184,34 +184,55 @@ private slots:
                                                     {{u"2026-11-18"_s, day(true, 1500)}, {u"2026-11-19"_s, day(true, 1600)}}));
         files.insert(u"fb-tablet-1800.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 2, 3, 1800)},
                                                      {{u"2026-11-18"_s, day(false, 1700)}, {u"2026-11-19"_s, day(false, 1100)}}));
-        // A third device, read last, with an older answer: does not count
+        // A third device, read last, with an older word about a day: does not count
         files.insert(u"fb-watch-1300.qupil"_s, file({answer(u"t1"_s, u"r1"_s, 1, 1, 1300)}, {{u"2026-11-19"_s, day(false, 1200)}}));
         // Odd values: out of range, without a round, not a date
         files.insert(u"fb-odd-1900.qupil"_s, file({answer(u"t2"_s, u"r1"_s, 99, -4, 1900), answer(u"t3"_s, QString(), 1, 1, 1900),
                                                    answer(QString(5000, u'x'), u"r1"_s, 1, 1, 1900)},
                                                   {{u"soon"_s, day(true, 1900)}, {u"2026-11-17"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 1900.0}, {u"script"_s, u"<b>"_s}}}}));
         const Booklet::Inbox inbox = Booklet::collect(key, files);
-        const auto of = [&inbox](const QString &task, const QString &round) {
-            QJsonObject found;
-            for (const QJsonValue &v : std::as_const(inbox.answers))
-                if (v.toObject().value(u"task"_s) == task && v.toObject().value(u"round"_s) == round) {
-                    if (!found.isEmpty())
-                        return QJsonObject{{u"twice"_s, true}};
-                    found = v.toObject();
-                }
-            return found;
-        };
-        QCOMPARE(inbox.answers.size(), 3);
-        QCOMPARE(of(u"t1"_s, u"r1"_s).value(u"practised"_s).toInt(), 2);   // the tablet is newer
-        QCOMPARE(of(u"t1"_s, u"r1"_s).value(u"works"_s).toInt(), 3);
-        QCOMPARE(of(u"t1"_s, u"r2"_s).value(u"practised"_s).toInt(), 4);   // "not at all"
-        QCOMPARE(of(u"t2"_s, u"r1"_s).value(u"practised"_s).toInt(), 0);   // unknown: nothing chosen
-        QCOMPARE(of(u"t2"_s, u"r1"_s).value(u"works"_s).toInt(), 0);
+        QStringList said;
+        for (const QJsonValue &v : std::as_const(inbox.answers)) {
+            const QJsonObject a = v.toObject();
+            said << u"%1 %2 %3 %4"_s.arg(a.value(u"task"_s).toString(), a.value(u"round"_s).toString())
+                        .arg(a.value(u"practised"_s).toInt()).arg(a.value(u"at"_s).toDouble());
+        }
+        said.sort();
+        // Only the newest file of a device; an answer with a value nobody can choose is no answer
+        // (as "nothing chosen" it would replace a good one)
+        QCOMPARE(said, (QStringList{u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_s}));
         QCOMPARE(inbox.days.keys(), (QStringList{u"2026-11-17"_s, u"2026-11-18"_s, u"2026-11-19"_s}));
         QVERIFY(!inbox.days.value(u"2026-11-18"_s).toObject().value(u"on"_s).toBool(true));   // taken back on the tablet
         QVERIFY(inbox.days.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool());        // the older word loses
         QVERIFY(!inbox.days.value(u"2026-11-17"_s).toObject().contains(u"script"_s));
         QCOMPARE(inbox.superseded, QStringList{u"fb-phone-1000.qupil"_s});
+    }
+
+    void inboxKeepsWhatWasNotSaid()
+    {
+        // What an answer does not hold is not "nothing chosen" (review round 1 of phase 4): a device
+        // that only knows "works" says nothing about "practised"
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        QHash<QString, QByteArray> files;
+        files.insert(u"fb-tablet-2000.qupil"_s, Booklet::seal(key, Booklet::Purpose::Feedback,
+            QJsonObject{{u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"t1"_s}, {u"round"_s, u"r1"_s}, {u"works"_s, 2}, {u"at"_s, 2000.0}}}}}));
+        files.insert(u"fb-old-3000.qupil"_s, Booklet::seal(key, Booklet::Purpose::Feedback,
+            QJsonObject{{u"feedback"_s, QJsonObject{{u"t1~r1"_s, QJsonObject{{u"works"_s, 3}, {u"at"_s, 3000.0}}},
+                                                    {u"t9"_s, QJsonObject{{u"works"_s, 1}, {u"at"_s, 3000.0}}}}}}));
+        const Booklet::Inbox inbox = Booklet::collect(key, files,
+            QJsonObject{{u"feedback"_s, QJsonObject{{u"t9"_s, QJsonObject{{u"practiced"_s, 3}, {u"works"_s, 2}, {u"done"_s, false}, {u"at"_s, 1000.0}}}}}});
+        QCOMPARE(inbox.answers.size(), 2);
+        for (const QJsonValue &v : std::as_const(inbox.answers)) {
+            const QJsonObject a = v.toObject();
+            QVERIFY(!a.contains(u"practised"_s) && !a.contains(u"done"_s));
+            QCOMPARE(a.value(u"works"_s).toInt(), a.contains(u"name"_s) ? 3 : 2);
+            QCOMPARE(a.value(u"name"_s).toString(), a.contains(u"task"_s) ? QString() : u"t1~r1"_s);
+        }
+        // Names with a round belong to the task model only; the tasks of today as before, and
+        // what the newer answer does not mention stays there too
+        QCOMPARE(inbox.feedback.keys(), QStringList{u"t9"_s});
+        QCOMPARE(inbox.feedback.value(u"t9"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(inbox.feedback.value(u"t9"_s).toObject().value(u"works"_s).toInt(), 1);
     }
 
     void inboxDevices()

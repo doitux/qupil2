@@ -956,6 +956,8 @@ private slots:
         // … nor one that lost a part: no password is ever right (OP-85)
         QTest::newRow("the key file is incomplete") << false << true << QByteArray("{\"v\":1}") << false;
         QTest::newRow("no salt in the key file") << false << true << QByteArray("{\"v\":1,\"check\":\"QUJD\"}") << false;
+        // … also when the parts are there but far too short (review round 1 of phase 4)
+        QTest::newRow("the parts of the key file are too short") << false << true << QByteArray("{\"v\":1,\"salt\":\"YQ==\",\"check\":\"YQ==\"}") << false;
         // "Start over" says too where the old folder is (OP-86)
         QTest::newRow("starting over, the key file is empty") << true << true << QByteArray() << false;
         QTest::newRow("starting over, the first try fails") << true << true << QByteArray() << true;

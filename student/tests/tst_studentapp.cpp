@@ -7,6 +7,7 @@
 
 #include "Booklet.h"
 #include "BookletInbox.h"
+#include "OldAppName.h"
 #include "Crypto.h"
 #include "FakeNextcloud.h"
 #include "IncomingLinks.h"
@@ -410,6 +411,53 @@ private slots:
         QVERIFY(saved.contains("\"practised\"") && saved.contains("\"r1\"") && saved.contains("\"r2\""));
     }
 
+    void anAnswerFromBeforeTheUpdate()
+    {
+        // Answered in the old book, updated before the teacher's Qupil had seen it: the answer is
+        // still there, and "works" alone does not take "practised" away (review round 1)
+        const QString round = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
+        QJsonObject old = exampleBooklet();
+        old.insert(u"tasks"_s, QJsonArray{QJsonObject{{u"id"_s, Booklet::oldAppName(u"n1"_s, round)}, {u"date"_s, u"2026-11-17"_s},
+                                                      {u"title"_s, u"Polonaise"_s}, {u"kind"_s, u"practice"_s}}});
+        putBook(old);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(Booklet::oldAppName(u"n1"_s, round)).isEmpty());
+        m_app->setPracticed(Booklet::oldAppName(u"n1"_s, round), 3);
+        putBook(taskBooklet(round));
+        m_app->refresh();
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
+        m_app->setWorks(u"n1"_s, 2);
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
+        QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, round).value(u"works"_s).toInt(), 2, 8000);
+        QCOMPARE(answerFor(sent(), u"n1"_s, round).value(u"practised"_s).toInt(), 3);
+        // The next lesson asks anew
+        putBook(taskBooklet(u"0199a0b1-c2d4-7124-9a5b-6c7d8e9f0a1c"_s, u"2026-11-20"_s));
+        m_app->refresh();
+        QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 0);
+        QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 0);
+    }
+
+    void theTeachersWordAtTheSameInstant()
+    {
+        // Two devices answered in the same millisecond: what the teacher's Qupil made of it is
+        // shown on both (review round 1)
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        m_app->setPracticed(u"n1"_s, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QJsonObject theirs = answerFor(sent(), u"n1"_s, u"r1"_s);
+        theirs.insert(u"practised"_s, 3);
+        theirs.insert(u"works"_s, 2);
+        QJsonObject book = taskBooklet();
+        book.insert(u"answers"_s, QJsonArray{theirs});
+        putBook(book);
+        m_app->refresh();
+        QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 2);
+    }
+
     void aClockPutBackLosesNoAnswer()
     {
         // The newest file of a device counts, by the time in its name. The phone was a day ahead,
@@ -477,6 +525,19 @@ private slots:
         QVERIFY(days().isEmpty());
         StudentApp::setToday(QDate(2026, 11, 20));
 
+        // The last lesson began no round (nothing was given to practise): the days count since it,
+        // not since the round (review round 1)
+        QJsonObject later = book;
+        QJsonArray laterCards = later.value(u"cards"_s).toArray();
+        QJsonObject held = laterCards.at(0).toObject();
+        held.insert(u"last"_s, u"2026-11-19"_s);
+        laterCards.replace(0, held);
+        later.insert(u"cards"_s, laterCards);
+        putBook(later);
+        m_app->refresh();
+        QTRY_COMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-19"_s);
+        QCOMPARE(days().first(), u"11-20+"_s);
+
         // Two lessons (decision 24.12.2026, B): the student can still mark the days before the
         // younger one, they count for the older one. A lesson of long ago does not pull it back
         QJsonObject two = book;
@@ -510,6 +571,54 @@ private slots:
     }
 
     // ---- interface
+
+    void uiByKeyboard()
+    {
+        // Days, folded parts and answers without a finger (review round 1): Tab and space
+        QQmlApplicationEngine engine;
+        engine.addImportPath(u"qrc:/qt/qml"_s);
+        engine.load(QUrl(u"qrc:/qt/qml/QupilStudent/qml/Main.qml"_s));
+        QQuickWindow *w = window(engine);
+        QVERIFY(w);
+        QVERIFY(QTest::qWaitForWindowExposed(w));
+        w->requestActivate();
+        putBook(taskBooklet());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(findItem(w->contentItem(), u"task-n1"_s));
+        const auto go = [w](const QString &name) {   // Tab until the item (or what lies on it) has the focus
+            for (int i = 0; i < 80; ++i) {
+                QTest::keyClick(w, Qt::Key_Tab);
+                for (QQuickItem *at = w->activeFocusItem(); at; at = at->parentItem())
+                    if (at->objectName() == name)
+                        return true;
+            }
+            return false;
+        };
+        const auto on = [this](int i) { return m_app->current().value(u"practiceDays"_s).toList().value(i).toMap().value(u"on"_s).toBool(); };
+        QVERIFY(go(u"day-2026-11-18"_s));
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_VERIFY(on(0));
+        // The list was built anew; the focus is still on the day
+        QTest::qWait(50);
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_VERIFY(!on(0));
+        QVERIFY(!go(u"day-2026-11-21"_s));   // to come: not reachable
+        QVERIFY(go(u"practiced-n1-4"_s));
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_COMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 4);
+        QVERIFY(go(u"doneFold-n1"_s));
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_VERIFY(findItem(w->contentItem(), u"doneList-n1"_s));
+        QVERIFY(go(u"tick-n3"_s));
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_VERIFY(task(u"n3"_s).value(u"done"_s).toBool());
+        QVERIFY(go(u"paused-head"_s));
+        QTest::keyClick(w, Qt::Key_Return);
+        QTRY_VERIFY(hasText(w->contentItem(), u"Tonleiter"_s));
+        QVERIFY(go(u"finished-head"_s));
+        QTest::keyClick(w, Qt::Key_Space);
+        QTRY_VERIFY(hasText(w->contentItem(), u"Menuett"_s));
+    }
 
     void uiSectionsPerLesson()
     {

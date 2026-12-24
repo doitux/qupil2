@@ -460,6 +460,7 @@ qt_add_qml_module(qupil
         src/app/BookletService.h
         src/app/BookletService.cpp
         src/shared/Booklet.h
+        src/shared/OldAppName.h
         src/shared/Booklet.cpp
         src/shared/BookletInbox.h
         src/shared/BookletInbox.cpp
@@ -678,7 +679,7 @@ if(QUPIL_BUILD_TESTS AND NOT ANDROID AND NOT IOS)
         src/app/FileImport.h src/app/FileImport_none.cpp
         src/app/TextShare.h src/app/TextShare_none.cpp
         src/app/BookletService.h src/app/BookletService.cpp
-        src/shared/Booklet.h src/shared/Booklet.cpp
+        src/shared/Booklet.h src/shared/Booklet.cpp src/shared/OldAppName.h
         src/shared/BookletInbox.h src/shared/BookletInbox.cpp
         src/shared/NextcloudShares.h src/shared/NextcloudShares.cpp
         src/shared/QrCode.h src/shared/QrCode.cpp

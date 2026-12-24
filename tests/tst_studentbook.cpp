@@ -246,6 +246,25 @@ private slots:
         QCOMPARE(tasksOf(card(m_data->practiceBooklet(m_student))).size(), 1);
     }
 
+    void anUnreadableClosingLeavesTheFiles()
+    {
+        // The chain is fine, what the closing gave cannot be read: that is no empty book
+        // (review round 1 of phase 4)
+        couple(m_student);
+        m_practice->addTask(m_card, m_student, u"Polka"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        QCOMPARE(m_data->bookletContents(m_student).size(), 2);
+        for (const QString &damaged : { u"{\"tasks\":[{"_s, QString(), u"[1]"_s, u"{\"tasks\":5}"_s }) {
+            QSqlQuery q(m_db->connection());
+            q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
+            q.addBindValue(damaged);
+            q.addBindValue(round);
+            QVERIFY(q.exec());
+            QVERIFY2(!m_data->bookletReady(m_student), qPrintable(damaged));
+            QVERIFY(m_data->bookletContents(m_student).isEmpty());
+        }
+    }
+
     void coupledAfterLessonsWithoutTasks()
     {
         // "Aufgaben verwenden" was off when the lesson was closed, the student is coupled after
@@ -260,6 +279,136 @@ private slots:
         QCOMPARE(files.at(0).value(u"cards"_s).toArray().size(), 0);
         QCOMPARE(files.at(1).value(u"tasks"_s).toArray().size(), 0);
         QCOMPARE(files.at(1).value(u"student"_s).toString(), u"Lena"_s);
+    }
+
+    void aLessonWithoutANewRound()
+    {
+        // The last running task was finished in the lesson: no round begins, but the lesson was
+        // held. The practice days count since it, the round stays the one before (review round 1)
+        couple(m_student);
+        const QString ensembleMembership = join(addLesson(3, 3, u"GU-60-Rau-JM"_s), m_student);
+        const QString ensemble = m_practice->ensureCard(ensembleMembership);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        m_practice->addTask(ensemble, m_student, u"Kanon"_s);
+        const QString round = hold(m_card, u"2026-11-10"_s);
+        hold(ensemble, u"2026-11-12"_s);
+        const auto on = [] { return QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } }; };
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 3, 3, ms(u"2026-11-13"_s)) }, { { u"2026-11-13"_s, on() }, { u"2026-11-18"_s, on() } }));
+        QVERIFY(m_practice->setTaskState(t, Practice::Finished));
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());
+        QCOMPARE(m_practice->activeRound(m_student, m_card), round);
+        const QVariantMap own = m_data->practiceDays(m_student, m_card);
+        QCOMPARE(own.value(u"since"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(own.value(u"days"_s).toStringList(), QStringList { u"2026-11-18"_s });
+        QCOMPARE(m_data->practiceDays(m_student, ensemble).value(u"days"_s).toStringList(), QStringList({ u"2026-11-13"_s, u"2026-11-18"_s }));
+        const QJsonObject c = card(m_data->practiceBooklet(m_student));
+        QCOMPARE(c.value(u"last"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(c.value(u"date"_s).toString(), u"2026-11-10"_s);
+        // An older lesson closed later does not pull it back
+        QVERIFY(!hold(m_card, u"2026-11-14"_s).isEmpty());
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"since"_s).toString(), u"2026-11-17"_s);
+    }
+
+    void onlyWhatBelongsToTheStudent()
+    {
+        // A closing with a task or a point of somebody else in it (damaged data): that stays here,
+        // in both files (S4, review round 1)
+        couple(m_student);
+        const QString own = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        m_practice->addPoint(own, u"Langsam"_s);
+        const QString second = m_practice->ensureCard(join(addLesson(3, 3, u"GU"_s), m_student));
+        const QString elsewhere = m_practice->addTask(second, m_student, u"Kanon"_s);
+        const QString other = addStudent(u"Ida"_s);
+        const QString foreign = m_practice->addTask(m_practice->ensureCard(join(addLesson(1, 2, u"EU-30"_s), other)), other, u"Gigue"_s);
+        const QString foreignPoint = m_practice->addPoint(foreign, u"Nur Ida"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        QVariantMap state = m_practice->currentState(m_student, m_card);
+        QVariantList tasks = state.value(u"tasks"_s).toList();
+        QCOMPARE(tasks.size(), 1);
+        const QVariantMap point { { u"id"_s, foreignPoint }, { u"text"_s, u"Nur Ida"_s }, { u"done_on"_s, QString() } };
+        QVariantMap mine = tasks.first().toMap();
+        mine.insert(u"points"_s, mine.value(u"points"_s).toList() << QVariant(point));
+        QVariantMap strange = mine;
+        strange.insert(u"id"_s, foreign);
+        strange.insert(u"title"_s, u"Gigue"_s);
+        QVariantMap wrongCard = mine;
+        wrongCard.insert(u"id"_s, elsewhere);
+        wrongCard.insert(u"title"_s, u"Kanon"_s);
+        state.insert(u"tasks"_s, QVariantList { mine, strange, wrongCard });
+        QSqlQuery q(m_db->connection());
+        q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
+        q.addBindValue(QString::fromUtf8(QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact)));
+        q.addBindValue(round);
+        QVERIFY(q.exec());
+        const QList<QJsonObject> files = m_data->bookletContents(m_student);
+        QCOMPARE(files.size(), 2);
+        for (const QJsonObject &file : files) {
+            const QString text = QString::fromUtf8(QJsonDocument(file).toJson());
+            QVERIFY(text.contains(u"Bourrée"_s) && text.contains(u"Langsam"_s));
+            QVERIFY2(!text.contains(u"Gigue"_s) && !text.contains(u"Nur Ida"_s) && !text.contains(u"Kanon"_s)
+                     && !text.contains(foreign) && !text.contains(foreignPoint), qPrintable(text));
+        }
+    }
+
+    void whatADeviceDidNotSayStays()
+    {
+        // Review round 1: the new app chose "practised" and ticked, a device without those answers (an
+        // old app, or one that was offline) then answers "works" only
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        const QString name = m_data->bookletContent(m_student).value(u"tasks"_s).toArray().at(0).toObject().value(u"id"_s).toString();
+        const auto now = [&] {
+            const QVariantMap f = m_practice->feedback(t, m_student).last().toMap();
+            return u"%1 %2 %3"_s.arg(f.value(u"practised"_s).toInt()).arg(f.value(u"works"_s).toInt()).arg(f.value(u"done"_s).toBool() ? 1 : 0);
+        };
+        const QVariantMap first = answer(t, round, 2, 3, ms(u"2026-11-18"_s), true);
+        const QVariantMap later { { u"name"_s, name }, { u"works"_s, 1 }, { u"at"_s, double(ms(u"2026-11-19"_s)) } };
+        QVERIFY(m_data->applyAnswers(m_student, { first }, {}));
+        QVERIFY(m_data->applyAnswers(m_student, { later }, {}));
+        QCOMPARE(now(), u"2 1 1"_s);
+        QVERIFY(!m_data->applyAnswers(m_student, { later, first }, {}));   // the same files again
+        // The other way round: the older answer arrives after the newer one
+        const QString second = hold(m_card, u"2026-11-18"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { QVariantMap { { u"task"_s, t }, { u"round"_s, second }, { u"works"_s, 1 }, { u"at"_s, double(ms(u"2026-11-19"_s)) } } }, {}));
+        QCOMPARE(now(), u"0 1 0"_s);
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, 2, 3, ms(u"2026-11-18"_s, 20)),
+                                                  QVariantMap { { u"task"_s, t }, { u"round"_s, second }, { u"works"_s, 1 }, { u"at"_s, double(ms(u"2026-11-19"_s)) } } }, {}));
+        QCOMPARE(now(), u"2 1 0"_s);
+        // Taken back on purpose: that is said, and counts
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, 0, 1, ms(u"2026-11-20"_s)) }, {}));
+        QCOMPARE(now(), u"0 1 0"_s);
+        // A value nobody can choose is no answer at all
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, second, 99, 2, ms(u"2026-11-20"_s, 20)) }, {}));
+        QCOMPARE(now(), u"0 1 0"_s);
+    }
+
+    void openSinceTheFirstLesson()
+    {
+        // I-22: "open since" stays, in both files (review round 1)
+        couple(m_student);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        hold(m_card, u"2026-11-10"_s);
+        m_practice->addTask(m_card, m_student, u"Gigue"_s);
+        hold(m_card, u"2026-11-17"_s);
+        const QJsonArray tasks = tasksOf(card(m_data->practiceBooklet(m_student)));
+        QCOMPARE(tasks.at(0).toObject().value(u"since"_s).toString(), u"2026-11-10"_s);
+        QCOMPARE(tasks.at(1).toObject().value(u"since"_s).toString(), u"2026-11-17"_s);
+        const QJsonArray old = m_data->bookletContent(m_student).value(u"tasks"_s).toArray();
+        QCOMPARE(old.at(0).toObject().value(u"since"_s).toString(), u"2026-11-10"_s);
+        QCOMPARE(old.at(0).toObject().value(u"date"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(old.at(1).toObject().value(u"since"_s).toString(), u"2026-11-17"_s);
+    }
+
+    void daysOfLongAgoAreGone()
+    {
+        // Also when no new day comes that would clean up (review round 1)
+        const QString c = couple(m_student);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        hold(m_card, u"2026-06-02"_s);
+        QVERIFY(m_store->update(u"coupling"_s, c, { { u"practice_days"_s, u"{\"2026-07-01\":{\"on\":true,\"at\":5},\"2026-11-19\":{\"on\":true,\"at\":6}}"_s } }));
+        QCOMPARE(m_data->practiceBooklet(m_student).value(u"days"_s).toObject().keys(), QStringList { u"2026-11-19"_s });
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList { u"2026-11-19"_s });
     }
 
     void anOldAppBesideTheNewOne()

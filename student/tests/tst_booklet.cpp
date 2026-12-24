@@ -5,6 +5,7 @@
 // encryption, file names. Invented values only.
 
 #include "Booklet.h"
+#include "OldAppName.h"
 #include "Crypto.h"
 
 #include <QJsonArray>
@@ -105,6 +106,19 @@ private slots:
         tampered[tampered.size() - 1] = char(tampered.at(tampered.size() - 1) ^ 1);
         QVERIFY(!Booklet::open(key, Booklet::Purpose::Booklet, tampered));
         QVERIFY(!Booklet::open(key, Booklet::Purpose::Booklet, QByteArray("short")));
+    }
+
+    void aNameForEveryRound()
+    {
+        // Two rounds of the same millisecond differ only at their end (review round 1 of phase 4)
+        const QString task = u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s;
+        const QString a = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
+        const QString b = u"0199a0b1-c2d4-7124-9a5b-6c7d8e9f0a1c"_s;
+        QVERIFY(Booklet::oldAppName(task, a) != Booklet::oldAppName(task, b));
+        QCOMPARE(Booklet::oldAppName(task, a), Booklet::oldAppName(task, a));
+        QVERIFY(Booklet::oldAppName(task, a).size() <= 64);
+        QVERIFY(Booklet::oldAppName(task, a).startsWith(task + u'~'));
+        QVERIFY(Booklet::oldAppName(task, u"r1"_s) != Booklet::oldAppName(task, u"r2"_s));
     }
 
     void fileOfAFormat()
