@@ -339,7 +339,8 @@ public:
         part the newest word counts, a missing part says nothing; they go to their round or
         nowhere. \a days ({ISO day: {on, at}}): the days the
         student practised, the newer word per day counts. Every answer is stored, whichever
-        came first; true when what is shown changed. \a kept as with applyFeedback()
+        came first; true when what is shown changed. \a kept as with applyFeedback(), false also
+        when an answer is for a lesson this device has not heard of yet
     */
     bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept = nullptr);
     //! The days marked as practised since the last lesson of the card:

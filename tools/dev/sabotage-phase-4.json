@@ -742,8 +742,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "if (!answer.contains(part) && mine.contains(part))",
-    "replace": "if (!answer.contains(part) && part.isEmpty())"
+    "find": "(complete ? !merged.contains(part) : ",
+    "replace": "(complete ? part.isEmpty() : "
    }
   ],
   "unit": {
@@ -1240,7 +1240,7 @@
    {
     "file": "src/app/DataServiceBooklet.cpp",
     "find": "news = news || m_practice->answer(task, studentId, round) != before;",
-    "replace": "news = news || !before.isEmpty();"
+    "replace": "news = news || !times.isEmpty();"
    }
   ],
   "unit": {
@@ -1302,8 +1302,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "if (answer.isEmpty() || answer.value(u\"at\"_s).toDouble() < mine.value(u\"at\"_s).toDouble())",
-    "replace": "if (answer.isEmpty())"
+    "find": "if (merged.isEmpty() || merged.value(u\"at\"_s).toDouble() < known)",
+    "replace": "if (merged.isEmpty())"
    }
   ],
   "unit": {
@@ -1341,7 +1341,7 @@
   "unit": {
    "binary": "tst_tasks",
    "test": "feedback",
-   "expect": "{ { id, more } }"
+   "expect": "value(u\"done\"_s).toBool()"
   }
  },
  {
@@ -1388,7 +1388,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "withoutTheNewBookForAWhile",
-   "expect": "(task(name).value(u\"works\"_s).toInt())"
+   "expect": "answerFor(sent(), u\"n1\"_s, round).value(u\"works\"_s)"
   }
  },
  {
@@ -1634,6 +1634,68 @@
    "binary": "tst_booklet",
    "test": "aNameForEveryRound",
    "expect": "taskAndRoundOf(Booklet::oldAppName(task, round))"
+  }
+ },
+ {
+  "name": "P4 R2 old book: a file missing just now",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": ": saidAt(merged, part) <= known))",
+    "replace": ": !merged.contains(part)))"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxWithAFileMissing",
+   "expect": "!Booklet::collect(key, without, known, false).changed"
+  }
+ },
+ {
+  "name": "P4 R2 old book: a damaged file is a missing one",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "    complete = complete && inbox.unreadable.isEmpty();\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxWithAFileMissing",
+   "expect": ".changed"
+  }
+ },
+ {
+  "name": "P4 R2 an answer for a lesson not here yet",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "*kept = ok && !waiting;",
+    "replace": "*kept = ok;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anAnswerForALessonNotHereYet",
+   "expect": "'!kept'"
+  }
+ },
+ {
+  "name": "P4 R2 an answer that never fits holds nothing up",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "!taken && m_store->exists(u\"practice_task\"_s, task) && !m_store->exists(u\"lesson_close\"_s, round)",
+    "replace": "!taken"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anAnswerForALessonNotHereYet",
+   "expect": "'kept'"
   }
  }
 ]

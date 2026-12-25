@@ -67,18 +67,22 @@ QJsonObject plainAnswer(const QJsonObject &theirs)
 }
 
 //! What counts of all devices' answers to a task in the book of today, and what the teacher's Qupil
-//! has. It keeps one time only: as long as the files are as new as that, they say every part
-//! themselves; what none of them says stays as it is. Older files change nothing (a device's file
-//! is missing just now)
-QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &mine)
+//! has (\a mine, with one time only). With all files there (\a complete) they say every part
+//! themselves, as long as they are as new as that; what none of them says stays as it is. With one
+//! missing just now a part counts only when it is newer than all that is known, or nobody had said it
+QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &mine, bool complete)
 {
-    QJsonObject answer = toOldApp(mergeAnswers(said));
-    if (answer.isEmpty() || answer.value(u"at"_s).toDouble() < mine.value(u"at"_s).toDouble())
+    const QJsonObject merged = mergeAnswers(said);
+    const double known = mine.value(u"at"_s).toDouble();
+    if (merged.isEmpty() || merged.value(u"at"_s).toDouble() < known)
         return mine;
+    QJsonObject answer = toOldApp(merged);
     answer.remove(u"times"_s);
-    for (const QString &part : {u"practiced"_s, u"works"_s, u"done"_s})
-        if (!answer.contains(part) && mine.contains(part))
-            answer.insert(part, mine.value(part));
+    for (const QString &part : answerParts()) {
+        const QString field = part == u"practised" ? u"practiced"_s : part;
+        if (mine.contains(field) && (complete ? !merged.contains(part) : saidAt(merged, part) <= known))
+            answer.insert(field, mine.value(field));
+    }
     return answer;
 }
 
@@ -186,9 +190,10 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         }
     }
 
+    complete = complete && inbox.unreadable.isEmpty();
     for (auto it = plain.constBegin(); it != plain.constEnd(); ++it) {
         const QJsonObject mine = inbox.feedback.value(it.key()).toObject();
-        const QJsonObject merged = withWhatIsKnown(it.value(), mine);
+        const QJsonObject merged = withWhatIsKnown(it.value(), mine, complete);
         if (merged != mine) {
             inbox.feedback.insert(it.key(), merged);
             inbox.changed = true;

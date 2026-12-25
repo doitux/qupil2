@@ -219,6 +219,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     if (c.isEmpty() || !m_practice->available())
         return false;
     bool news = false;
+    bool waiting = false;   // an answer for a lesson another device of the teacher closed, not here yet
     m_store->beginBatch();
     // Every device's word is kept as it was said, with the time of each part; which of them counts
     // is decided by mergeAnswers() (AnswerMerge.h), here as in the student's app. A missing part
@@ -239,8 +240,9 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
         // Refuses what is not of this student, not of this round, or a value nobody can choose.
         // News is what changes the answer shown; an older word is kept without a message
         const QJsonObject before = m_practice->answer(task, studentId, round);
-        m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
-                                   a.value(u"done"_s).toBool(), 0, times);
+        const bool taken = m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
+                                                       a.value(u"done"_s).toBool(), 0, times);
+        waiting = waiting || (!taken && m_store->exists(u"practice_task"_s, task) && !m_store->exists(u"lesson_close"_s, round));
         news = news || m_practice->answer(task, studentId, round) != before;
     }
     bool ok = true;
@@ -265,7 +267,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     }
     ok = m_store->endBatch(ok) && ok;
     if (kept)
-        *kept = ok;
+        *kept = ok && !waiting;
     return ok && (newDays || news);
 }
 

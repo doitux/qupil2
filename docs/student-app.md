@@ -78,8 +78,11 @@ share API), `src/shared/QrCode` (teacher: the QR code, `3rdparty/qrcodegen`),
 - Only what the teacher marked for the student goes in; private notes never do.
 - `feedback` echoes what the teacher's Qupil has: a field nobody answered can be missing (0). An
   app since phase 4 sends the whole answer as before, plus `times` (when each part was said, see
-  format 2); a teacher's Qupil from before ignores them. `times` never stands in the booklet: an
-  old app would send them back unchanged.
+  format 2); a teacher's Qupil from before ignores them. When a file cannot be fetched just now,
+  only a part newer than all that is stored counts until it can. `times` never stands in the booklet: an
+  old app would send them back unchanged. So this book has two limits that end with format 2: a tap in
+  an app from before phase 4 makes all parts of its answer new, and an answer given offline can
+  stand behind a newer echo until it was sent.
 - `uploads` (since 11/2026): the teacher's Nextcloud takes uploads by link at all. Without
   the field the app goes by `allow` (both are off without uploads).
 
@@ -153,7 +156,8 @@ without a connection still arrives after the next lesson). Every file
 holds the device's whole state. The teacher's Qupil reads all files it can open, stores what they
 say, and then deletes the ones older than the newest readable file of the device
 (`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot be opened replaces
-nothing, and nothing is deleted when it could not be stored. The time in the name never goes back
+nothing, and nothing is deleted when it could not be stored or is for a lesson this device of the
+teacher has not heard of yet. The time in the name never goes back
 (`lastFile`); an app updated from before phase 4 starts after the latest time it noted.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once
