@@ -49,7 +49,9 @@ QJsonObject said(const QJsonObject &theirs, int most)
     const int works = theirs.value(u"works"_s).toInt();
     if (practised < 0 || practised > most || works < 0 || works > 3)
         return {};
-    return mergeAnswers({theirs});
+    QJsonObject own = theirs;
+    own.remove(u"seen"_s);   // says something about others' words only
+    return mergeAnswers({own});
 }
 
 //! An answer in the book of today (format 1, one time for the whole answer): only the fields the
@@ -57,6 +59,7 @@ QJsonObject said(const QJsonObject &theirs, int most)
 QJsonObject plainAnswer(const QJsonObject &theirs)
 {
     QJsonObject answer = fromOldApp(theirs);
+    answer.remove(u"seen"_s);
     for (const QString &part : {u"practised"_s, u"works"_s})
         if (answer.contains(part))
             answer.insert(part, std::clamp(answer.value(part).toInt(), 0, 3));
@@ -78,6 +81,7 @@ QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &m
         return mine;
     QJsonObject answer = toOldApp(merged);
     answer.remove(u"times"_s);
+    answer.remove(u"seen"_s);
     for (const QString &part : answerParts()) {
         const QString field = part == u"practised" ? u"practiced"_s : part;
         if (mine.contains(field) && (complete ? !merged.contains(part) : saidAt(merged, part) <= known))
@@ -105,7 +109,13 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
     // Every file that can be read is read, whatever its name says about its age (a clock can be put
     // back). The newest of them holds the device's whole state: only what is older than that one
     // can go. A newer one that cannot be read replaces nothing
-    QList<QJsonObject> contents;
+    struct Read
+    {
+        QString file;
+        QJsonObject content;
+        qsizetype newest = 0;   // where the device's newest readable file is in the list
+    };
+    QList<Read> contents;
     for (const QMap<qint64, QString> &ofDevice : std::as_const(devices)) {
         QStringList older, damaged;
         QString newest;
@@ -120,13 +130,18 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             older += damaged;
             damaged.clear();
             newest = file;
-            contents.append(*content);
+            contents.append({file, *content});
         }
         inbox.superseded += older;
         inbox.unreadable += damaged;
-        if (newest.isEmpty())
+        if (newest.isEmpty()) {
+            inbox.unread.append(parse(ofDevice.first()).device.left(32));
             continue;
-        const QJsonObject &content = contents.constLast();
+        }
+        for (Read &r : contents)
+            if (parse(r.file).device == parse(newest).device)
+                r.newest = contents.size() - 1;
+        const QJsonObject &content = contents.constLast().content;
         QJsonObject device{{u"device"_s, parse(newest).device.left(32)}, {u"at"_s, double(parse(newest).ms)}};
         if (const double since = content.value(u"since"_s).toDouble(); since > 0)
             device.insert(u"since"_s, since);
@@ -140,7 +155,7 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         questionIds.insert(q.toObject().value(u"id"_s).toString());
 
     QMap<QString, QList<QJsonObject>> plain;   // task of the book of today -> what the devices said
-    for (const QJsonObject &content : std::as_const(contents)) {
+    for (const auto &[file, content, newest] : std::as_const(contents)) {
         const QJsonObject feedback = content.value(u"feedback"_s).toObject();
         for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
             const QJsonObject theirs = it.value().toObject();
@@ -197,6 +212,26 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         if (merged != mine) {
             inbox.feedback.insert(it.key(), merged);
             inbox.changed = true;
+        }
+    }
+
+    // With a file missing, a word that is not taken now may count once that one is there. Usually the
+    // device's newest file says it too; when it does not (the app started anew on the device), the
+    // file that does has to stay. The task model stores every word, so nothing waits there
+    if (!complete) {
+        for (const Read &r : std::as_const(contents)) {
+            const QJsonObject theirs = r.content.value(u"feedback"_s).toObject();
+            const QJsonObject later = contents.at(r.newest).content.value(u"feedback"_s).toObject();
+            for (auto it = theirs.constBegin(); it != theirs.constEnd(); ++it) {
+                if (it.key().contains(u'~'))
+                    continue;
+                const QJsonObject answer = plainAnswer(it.value().toObject());
+                const QJsonObject again = plainAnswer(later.value(it.key()).toObject());
+                const QJsonObject counts = fromOldApp(inbox.feedback.value(it.key()).toObject());
+                for (const QString &part : answerParts())
+                    if (saidAt(answer, part) > saidAt(again, part) && answer.value(part) != counts.value(part))
+                        inbox.superseded.removeAll(r.file);
+            }
         }
     }
 

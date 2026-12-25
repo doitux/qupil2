@@ -307,12 +307,17 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
              { u"leftDate"_s, isoDay(leftAt) }, { u"lastAnswer"_s, isoDay(answer) } };
 }
 
-bool DataService::setCouplingDevices(const QString &studentId, const QVariantList &devices)
+bool DataService::setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread)
 {
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return false;
-    const QString json = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(devices)).toJson(QJsonDocument::Compact));
+    QJsonArray list = QJsonArray::fromVariantList(devices);
+    if (!unread.isEmpty())
+        for (const QJsonValue &v : QJsonDocument::fromJson(m_store->database()->meta(devicesKey(c)).toUtf8()).array())
+            if (unread.contains(v.toObject().value(u"device"_s).toString()))
+                list.append(v);
+    const QString json = QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
     if (m_store->database()->meta(devicesKey(c)) == json)
         return true;
     if (!m_store->database()->setMeta(devicesKey(c), json))
@@ -350,8 +355,12 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     m_store->beginBatch();
     bool ok = true;
     for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
-        if (!own.contains(it.key()))
+        if (!own.contains(it.key())) {
+            // Made on another device of the teacher and not here yet: its file has to wait
+            if (!it.key().contains(u'~') && !m_store->exists(u"task"_s, it.key()) && mayStillCome(it.value().toMap().value(u"at"_s).toDouble()))
+                answersKept = false;
             continue;
+        }
         const QVariantMap theirs = it.value().toMap();
         const QVariantMap mine = feedbackMap(m_store->get(u"task"_s, it.key()).value(u"feedback"_s).toString());
         // Never an older one; as new as the stored one it can say more (a part of another device

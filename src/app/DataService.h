@@ -306,7 +306,8 @@ public:
     //! { connected, left (counts), since, leftDate, lastAnswer (ISO dates, "" unknown) }.
     //! Kept on this device only (each of the teacher's devices reads it from the folder).
     Q_INVOKABLE QVariantMap couplingDevices(const QString &studentId) const;
-    bool setCouplingDevices(const QString &studentId, const QVariantList &devices);
+    //! \a unread: devices whose files cannot be read just now, they stay as they are known
+    bool setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread = {});
     //! The student's answers from the practice book: feedback per task id ({practiced,
     //! works, done, at} as BookletInbox puts it together from all devices; an older one than
     //! the stored never wins) and questions (they replace the stored ones; what is marked as
@@ -340,7 +341,7 @@ public:
         nowhere. \a days ({ISO day: {on, at}}): the days the
         student practised, the newer word per day counts. Every answer is stored, whichever
         came first; true when what is shown changed. \a kept as with applyFeedback(), false also
-        when an answer is for a lesson this device has not heard of yet
+        when an answer is for a task or a lesson this device has not heard of yet
     */
     bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept = nullptr);
     //! The days marked as practised since the last lesson of the card:
@@ -550,6 +551,9 @@ signals:
 
 private:
     friend class DocumentService;   // documents read the same data
+    //! An answer said then for something that is not known here can still find it later (another
+    //! device of the teacher made it); after the days answers are kept, it does not
+    bool mayStillCome(double saidAt) const;
     // The practice book: the lessons that count, everything but the tasks (both formats), and
     // format 1 made from the task model for student apps from before it
     QStringList bookletMemberships(const QString &studentId) const;

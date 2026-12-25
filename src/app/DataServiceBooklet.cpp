@@ -43,6 +43,11 @@ bool daysAllowed(const QVariantMap &coupling)
 
 } // namespace
 
+bool DataService::mayStillCome(double saidAt) const
+{
+    return saidAt > double(Qupil::Clock::now().addDays(-kDaysKept).toMSecsSinceEpoch());
+}
+
 bool DataService::bookletReady(const QString &studentId) const
 {
     for (const QString &m : bookletMemberships(studentId))
@@ -99,9 +104,10 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
     for (const Card &card : std::as_const(cards)) {
         const QVariantList given = m_practice->studentState(studentId, card.id).value(u"tasks"_s).toList();
         // A lesson that gave nothing says when it was: the practice days count since then
-        // (decision 24.12.2026, B), unless the card has no tasks at all
+        // (decision 24.12.2026, B). The student is coupled, so the card has tasks whatever its own
+        // switch says (D-36, I-28)
         const QString last = m_practice->lastLesson(studentId, card.id);
-        if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c) || !m_practice->tasksEnabled(card.id)))
+        if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c)))
             continue;
         const QString round = m_practice->activeRound(studentId, card.id);
         const QString entry = m_practice->closing(round).value(u"entry_id"_s).toString();
@@ -219,7 +225,15 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     if (c.isEmpty() || !m_practice->available())
         return false;
     bool news = false;
-    bool waiting = false;   // an answer for a lesson another device of the teacher closed, not here yet
+    // An answer for a task or a lesson another device of the teacher made, not here yet. What was
+    // removed is still known (its record stays), so that does not wait
+    bool waiting = false;
+    const auto newest = [](const QVariantMap &times) {
+        double at = 0;
+        for (const QVariant &v : times)
+            at = std::max(at, v.typeId() == QMetaType::Bool ? 0 : v.toDouble());
+        return at;
+    };
     m_store->beginBatch();
     // Every device's word is kept as it was said, with the time of each part; which of them counts
     // is decided by mergeAnswers() (AnswerMerge.h), here as in the student's app. A missing part
@@ -242,7 +256,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
         const QJsonObject before = m_practice->answer(task, studentId, round);
         const bool taken = m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
                                                        a.value(u"done"_s).toBool(), 0, times);
-        waiting = waiting || (!taken && m_store->exists(u"practice_task"_s, task) && !m_store->exists(u"lesson_close"_s, round));
+        waiting = waiting || (!taken && mayStillCome(newest(times)) && (!m_store->exists(u"practice_task"_s, task) || !m_store->exists(u"lesson_close"_s, round)));
         news = news || m_practice->answer(task, studentId, round) != before;
     }
     bool ok = true;

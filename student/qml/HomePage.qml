@@ -351,7 +351,7 @@ Page {
                             width: column.width
                             task: modelData
                             allowFeedback: page.allowFeedback
-                            fourSteps: page.taskBook
+                            fourSteps: modelData.fourSteps === true
                             open: page.openTasks[modelData.id] === true
                             onToggleDone: {
                                 const next = Object.assign({}, page.openTasks)

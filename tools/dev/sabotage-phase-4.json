@@ -383,7 +383,7 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, task, round), part) + 1)",
+    "find": "std::max(double(nowMs()), Booklet::latestKnown(answerFor(*t, task, round), part) + 1)",
     "replace": "double(nowMs())"
    }
   ],
@@ -1270,8 +1270,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "            contents.append(*content);\n",
-    "replace": "            if (file == ofDevice.last())\n                contents.append(*content);\n"
+    "find": "            contents.append({file, *content});\n",
+    "replace": "            if (file == ofDevice.last())\n                contents.append({file, *content});\n"
    }
   ],
   "unit": {
@@ -1459,7 +1459,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c) || !m_practice->tasksEnabled(card.id)))",
+    "find": "if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c)))",
     "replace": "if (given.isEmpty())"
    }
   ],
@@ -1474,29 +1474,14 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "last.isEmpty() || !daysAllowed(c) || ",
-    "replace": "last.isEmpty() || "
+    "find": "(last.isEmpty() || !daysAllowed(c)))",
+    "replace": "last.isEmpty())"
    }
   ],
   "unit": {
    "binary": "tst_studentbook",
    "test": "aLessonThatGaveNothing",
    "expect": "(m_data->practiceBooklet(m_student).value(u\"cards\"_s).toArray().size())"
-  }
- },
- {
-  "name": "P4 R2 without tasks on the card no empty lesson",
-  "edits": [
-   {
-    "file": "src/app/DataServiceBooklet.cpp",
-    "find": " || !m_practice->tasksEnabled(card.id)))",
-    "replace": "))"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "coupledAfterLessonsWithoutTasks",
-   "expect": "(files.at(0).value(u\"cards\"_s).toArray().size())"
   }
  },
  {
@@ -1688,14 +1673,213 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "!taken && m_store->exists(u\"practice_task\"_s, task) && !m_store->exists(u\"lesson_close\"_s, round)",
-    "replace": "!taken"
+    "find": "waiting = waiting || (!taken && mayStillCome(newest(times)) && (!m_store->exists(u\"practice_task\"_s, task) || !m_store->exists(u\"lesson_close\"_s, round)));",
+    "replace": "waiting = waiting || (!taken && mayStillCome(newest(times)));"
    }
   ],
   "unit": {
    "binary": "tst_studentbook",
    "test": "anAnswerForALessonNotHereYet",
-   "expect": "'kept'"
+   "expect": "(removed)"
+  }
+ },
+ {
+  "name": "P4 R3 an answer that waits keeps its file",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "                        inbox.superseded.removeAll(r.file);\n",
+    "replace": "                        inbox.changed = inbox.changed || r.file.isEmpty();\n"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxHoldsBackWhatIsNotTaken",
+   "expect": "!waiting.superseded.contains(changed)"
+  }
+ },
+ {
+  "name": "P4 R3 what the newest file says again does not wait",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "saidAt(answer, part) > saidAt(again, part) && ",
+    "replace": "saidAt(again, part) < FarthestTime && "
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxHoldsBackWhatIsNotTaken",
+   "expect": "(Booklet::collect(key, usual"
+  }
+ },
+ {
+  "name": "P4 R3 a task as new as its lesson waits",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "(!m_store->exists(u\"practice_task\"_s, task) || ",
+    "replace": "(m_store->exists(u\"practice_task\"_s, task) && "
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anAnswerForALessonNotHereYet",
+   "expect": "(task and lesson unknown)"
+  }
+ },
+ {
+  "name": "P4 R3 nothing waits for ever",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": " && mayStillCome(newest(times))",
+    "replace": " && newest(times) > 0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anAnswerForALessonNotHereYet",
+   "expect": "(long ago)"
+  }
+ },
+ {
+  "name": "P4 R3 old book: a task not here yet waits",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "                answersKept = false;\n",
+    "replace": "                stored = stored || false;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "!keeps("
+  }
+ },
+ {
+  "name": "P4 R3 old book: what was removed does not wait",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": " && !m_store->exists(u\"task\"_s, it.key())",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "keeps(foreign, now)"
+  }
+ },
+ {
+  "name": "P4 R3 a later word that does not count is told",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "if (latest > counts.at)",
+    "replace": "if (latest < 0)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aWordAfterAnIgnoredOne",
+   "expect": "Qupil::Booklet::latestKnown(echo, u\"practised\"_s) == ahead"
+  }
+ },
+ {
+  "name": "P4 R3 app: a word after an ignored one",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "Booklet::latestKnown(answerFor(*t, task, round), part) + 1)",
+    "replace": "Booklet::saidAt(answerFor(*t, task, round), part) + 1)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aWordAfterAnIgnoredOne",
+   "expect": "> ahead"
+  }
+ },
+ {
+  "name": "P4 R3 the coupling counts more than the switch",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "(last.isEmpty() || !daysAllowed(c)))",
+    "replace": "(last.isEmpty() || !daysAllowed(c) || !m_practice->tasksEnabled(card.id)))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aLessonThatGaveNothing",
+   "expect": "(card(m_data->practiceBooklet(m_student), 0).value(u\"last\"_s).toString())"
+  }
+ },
+ {
+  "name": "P4 R3 S4 a task no lesson gave",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (!ever.contains(row.value(u\"id\"_s).toString()) && (allHere",
+    "replace": "if (ever.contains(QString()) && (allHere"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "nothingPlannedLeaves",
+   "expect": "!text.contains(u\"Gavotte\"_s)"
+  }
+ },
+ {
+  "name": "P4 R3 a lesson that is not here yet hides nothing",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "(allHere || row.value",
+    "replace": "(!closings.isEmpty() || row.value"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aClosingNotHereYet",
+   "expect": "(tasks.size())"
+  }
+ },
+ {
+  "name": "P4 R3 a device not read just now stays",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (unread.contains(v.toObject()",
+    "replace": "if (unread.isEmpty() && unread.contains(v.toObject()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anAnswerWaitsForTheOtherFile",
+   "expect": "(data.couplingDevices(student).value(u\"connected\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 R3 app: four steps in the old book beside the new one",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "return isTaskBook(teacher.booklet) || !Booklet::taskAndRoundOf(taskId).first.isEmpty();",
+    "replace": "return isTaskBook(teacher.booklet);"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "withoutTheNewBookForAWhile",
+   "expect": "u\"fourSteps\"_s"
   }
  }
 ]

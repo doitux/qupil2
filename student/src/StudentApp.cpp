@@ -323,6 +323,12 @@ QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskI
                                   Booklet::fromOldApp(teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject())});
 }
 
+bool StudentApp::knowsNotAtAll(const Teacher &teacher, const QString &taskId)
+{
+    // The new book, or the old one beside it (the name holds a round)
+    return isTaskBook(teacher.booklet) || !Booklet::taskAndRoundOf(taskId).first.isEmpty();
+}
+
 QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
 {
     for (const QJsonValue &cv : teacher.booklet.value(u"cards"_s).toArray()) {
@@ -400,6 +406,7 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             for (const QJsonValue &tv : card.value(u"tasks"_s).toArray()) {
                 QVariantMap task = taskForQml(tv.toObject());
                 task.insert(u"date"_s, card.value(u"date"_s).toString());   // for "open since"
+                task.insert(u"fourSteps"_s, true);
                 const QString state = task.value(u"state"_s).toString();
                 if (state == u"paused") {
                     paused.append(task);
@@ -426,6 +433,7 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             QVariantMap task = taskForQml(v.toObject());
             const QJsonObject fb = feedbackFor(teacher, task.value(u"id"_s).toString());
             task.insert(u"answer"_s, true);
+            task.insert(u"fourSteps"_s, knowsNotAtAll(teacher, task.value(u"id"_s).toString()));
             task.insert(u"practiced"_s, fb.value(u"practised"_s).toInt());
             task.insert(u"works"_s, fb.value(u"works"_s).toInt());
             task.insert(u"done"_s, fb.value(u"done"_s).toBool());
@@ -862,7 +870,7 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
         // the others may be older than what another device said meanwhile
         QJsonObject entry = Booklet::mergeAnswers({t->answers.value(answerKey(task, round)).toObject()});
         // After the word it changes, also when that came from a device whose clock is ahead
-        const double at = std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, task, round), part) + 1);
+        const double at = std::max(double(nowMs()), Booklet::latestKnown(answerFor(*t, task, round), part) + 1);
         QJsonObject times = entry.value(u"times"_s).toObject();
         times.insert(part, at);
         entry.insert(part, value);
@@ -889,9 +897,9 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
 
 void StudentApp::setPracticed(const QString &taskId, int value)
 {
-    // 4, "not at all", only where the teacher's Qupil knows it (format 2)
+    // 4, "not at all", only where the teacher's Qupil knows it (the task model)
     const Teacher *t = currentTeacher();
-    updateFeedback(taskId, u"practiced"_s, std::clamp(value, 0, t && isTaskBook(t->booklet) ? 4 : 3));
+    updateFeedback(taskId, u"practiced"_s, std::clamp(value, 0, t && knowsNotAtAll(*t, taskId) ? 4 : 3));
 }
 
 void StudentApp::setWorks(const QString &taskId, int value)

@@ -42,9 +42,9 @@ Nextcloud, end-to-end encrypted:
    `/public.php/webdav/`, signed in with token and password).
 5. Feedback and questions go back as `fb-<device>-<ms>.qupil` (associated data
    `qupil-feedback-1`). Each file holds the device's **whole** current feedback, so a lost
-   upload loses nothing. Qupil takes the newest file per device, the newest word per part of an answer
-   (`BookletInbox`, `src/shared/AnswerMerge.h`), deletes the older files with its own login and echoes the merged
-   feedback in the next booklet (the student's other devices see it).
+   upload loses nothing. Qupil reads every file it can open and takes the newest word per part of an answer
+   (`BookletInbox`, `src/shared/AnswerMerge.h`), deletes the files a newer one of the device replaces with its own
+   login once everything is stored, and echoes the merged feedback in the next booklet (the student's other devices see it).
 
 Code: `src/shared/Booklet` (link, sealing, file names), `src/shared/BookletInbox`
 (teacher: collecting feedback), `src/shared/NextcloudShares` (teacher: links via the OCS
@@ -125,7 +125,9 @@ header are as in format 1.
   is decided by one function, `Booklet::mergeAnswers()` (`src/shared/AnswerMerge.h`), in the
   teacher's Qupil and in the student app: per part the newest word of all devices, at the same
   instant the larger value. The teacher's Qupil keeps every word, also one that changes nothing
-  now, so the order in which files arrive makes no difference. An answer with a value nobody can choose is no answer. An app from
+  now, so the order in which files arrive makes no difference. `seen` (only where it matters):
+  the time of a later word that does not count just now, an old app's "nothing chosen" beside
+  "not at all"; what the student chooses next gets a time after it. An answer with a value nobody can choose is no answer. An app from
   before format 2 has one time for the whole answer: there the newer answer still brings all its
   parts along, as until now.
 - `round`: the closing the tasks were given in. Every answer names it, so a late one counts for
@@ -137,14 +139,16 @@ header are as in format 1.
   are dropped.
 - **Only `Practice::studentState()`** goes in: what a closing gave, without what is private or
   removed since. Only what belongs to this
-  student, this card and this task, no task that is only planned and no point that is a draft. A
+  student, this card and this task, no task that is only planned or that no lesson gave (the
+  closings' internal states say which), and no point that is a draft. A
   card whose closings are broken or cannot be read (no state can be told; `Practice::stateIsKnown`
   looks at every task and point): neither file is written, the student keeps the last one (`DataService::bookletReady`).
 - In the format 1 made from it a task is named `<task id>~<round id, 22 characters>`
   (`src/shared/OldAppName.h`): a new name every round, so an old app starts without an answer and
   its answers find their round. A student app that was updated finds its own answer under that
   name until the teacher's Qupil has sent it back. `answers` stand in this file too: a new app
-  that finds only this one (the other is missing just now) reads and answers as in format 2, an
+  that finds only this one (the other is missing just now) reads and answers as in format 2, with
+  "not at all", an
   old one does not look at them.
 
 ## What comes back, and which devices have the booklet
@@ -156,8 +160,11 @@ without a connection still arrives after the next lesson). Every file
 holds the device's whole state. The teacher's Qupil reads all files it can open, stores what they
 say, and then deletes the ones older than the newest readable file of the device
 (`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot be opened replaces
-nothing, and nothing is deleted when it could not be stored or is for a lesson this device of the
-teacher has not heard of yet. The time in the name never goes back
+nothing, and nothing is deleted when it could not be stored or is for a task or a lesson this
+device of the teacher has not heard of yet (for 120 days; what was removed does not wait). A device
+that was coupled anew has a newest file without its earlier answers: with a file of another
+device missing, a file with an answer that is not taken in and stands nowhere else stays too. A
+device of which no file can be read just now stays in the list of devices. The time in the name never goes back
 (`lastFile`); an app updated from before phase 4 starts after the latest time it noted.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once

@@ -1464,13 +1464,32 @@ QVariantMap Practice::studentState(const QString &studentId, const QString &card
         const QVariantMap row = m_data->m_store->get(entity, given.value(u"id"_s).toString());
         return isLive(row) && row.value(u"private"_s).toInt() == 0 ? row : QVariantMap();
     };
+    // … and that a lesson of theirs gave: each closing also holds what the tasks were then, the
+    // planned and the private ones marked (internal state). A lesson with resting tasks gave none
     const QString card = rootCard(cardId);
+    QSet<QString> ever;
+    QSet<QString> closings;
+    QSet<QString> before;
+    for (const QVariant &v : card.isEmpty() ? QVariantList() : closingRows(studentId, card)) {
+        const QVariantMap row = v.toMap();
+        closings.insert(row.value(u"id"_s).toString());
+        before.insert(row.value(u"predecessor"_s).toString());
+        const QVariantMap then = fromJson(row.value(u"internal_state"_s).toString()).toMap();
+        for (const QVariant &t : then.value(u"resting"_s).toBool() ? QVariantList() : then.value(u"tasks"_s).toList())
+            if (t.toMap().value(u"state"_s).toInt() != Planned && !t.toMap().value(u"private"_s).toBool())
+                ever.insert(t.toMap().value(u"id"_s).toString());
+    }
+    before.remove(QString());
+    // A closing before these has not arrived yet: it may be the one that gave the task
+    const bool allHere = closings.contains(before);
     QVariantList shown;
     for (const QVariant &v : state.value(u"tasks"_s).toList()) {
         QVariantMap task = v.toMap();
         const QVariantMap row = now(u"practice_task"_s, task);
         if (row.isEmpty() || row.value(u"student_id"_s).toString() != studentId || rootCard(row.value(u"card_id"_s).toString()) != card
             || task.value(u"state"_s).toInt() == Planned)
+            continue;
+        if (!ever.contains(row.value(u"id"_s).toString()) && (allHere || row.value(u"state"_s).toInt() == Planned))
             continue;
         QVariantList points = task.value(u"points"_s).toList();
         points.removeIf([&](const QVariant &p) {
@@ -1760,12 +1779,15 @@ QVariantList Practice::feedback(const QString &taskId, const QString &studentId)
     });
     for (const QVariant &v : std::as_const(rows)) {
         const QVariantMap r = v.toMap();
-        out << QVariantMap { { u"round"_s, r.value(u"round"_s) },
+        QVariantMap answer { { u"round"_s, r.value(u"round"_s) },
                              { u"practised"_s, r.value(u"practised"_s).toInt() },
                              { u"works"_s, r.value(u"works"_s).toInt() },
                              { u"done"_s, r.value(u"done"_s).toBool() },
                              { u"at"_s, qint64(r.value(u"at"_s).toDouble()) },
                              { u"times"_s, r.value(u"times"_s) } };
+        if (r.contains(u"seen"_s))   // a later word that does not count just now (AnswerMerge.h)
+            answer.insert(u"seen"_s, r.value(u"seen"_s));
+        out << answer;
     }
     return out;
 }

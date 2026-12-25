@@ -389,7 +389,7 @@ void BookletService::publish(const QString &onlyStudentId)
             known.insert(u"questions"_s, QJsonDocument::fromJson(m_data->coupling(a.studentId).value(u"questions"_s).toString().toUtf8()).array());
             const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known, a.listed);
             if (a.listed)
-                m_data->setCouplingDevices(a.studentId, inbox.devices.toVariantList());
+                m_data->setCouplingDevices(a.studentId, inbox.devices.toVariantList(), inbox.unread);
             bool kept = true;
             bool feedbackKept = true;
             const bool answered = m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap(), &kept);

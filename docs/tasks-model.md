@@ -71,8 +71,8 @@ is confirmed gone (`DataService::linkMayRemain`, D-33). "Entkopplung ausstehend"
 
 - **What the student gets** (`Practice::studentState`, OP-57): the current student state without
   what is private or removed by now, and only tasks of this student and this card (or one linked
-  with it) with their own points; never a task that is only planned (D-15) or a point that is a draft
-  (D-05). The closings stay as they are. `Practice::stateIsKnown`: a closing that counts and can be
+  with it) with their own points; never a task that is only planned (D-15) or that no closing gave (their
+  internal states), nor a point that is a draft (D-05). The closings stay as they are. `Practice::stateIsKnown`: a closing that counts and can be
   read down to its tasks and points; otherwise nothing is written for the student.
 - **The bars on the task card**: the answer of the active round only (OP-12), as the student's
   app shows it; answers of earlier rounds stand in the history. What the devices say is put

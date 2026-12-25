@@ -165,6 +165,7 @@ private:
     void touch(Teacher &teacher);
     void setBusy(bool on);
     void setScanError(const QString &error);
+    static bool knowsNotAtAll(const Teacher &teacher, const QString &taskId);
     static QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId);
     //! Format 2: the round the task asks for an answer in; empty: no answer
     static QString roundOf(const Teacher &teacher, const QString &taskId);

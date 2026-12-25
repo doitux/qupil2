@@ -388,9 +388,14 @@ private slots:
         QVariantMap after = asRunning;
         after.insert({ { u"id"_s, noted }, { u"title"_s, u"Rondo"_s } });
         state.insert(u"tasks"_s, QVariantList { mine, notYet, asRunning, after });
+        QVariantMap plannedAsRunning = notYet;   // its public state says planned, the internal one does not
+        plannedAsRunning.insert(u"state"_s, int(Practice::Active));
+        // Both states of the closing are damaged, so each guard has to hold by itself
+        const auto json = [](const QVariantMap &m) { return QString::fromUtf8(QJsonDocument::fromVariant(m).toJson(QJsonDocument::Compact)); };
         QSqlQuery q(m_db->connection());
-        q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
-        q.addBindValue(QString::fromUtf8(QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact)));
+        q.prepare(u"UPDATE lesson_close SET public_state = ?, internal_state = ? WHERE id = ?"_s);
+        q.addBindValue(json(state));
+        q.addBindValue(json({ { u"tasks"_s, QVariantList { mine, plannedAsRunning } } }));
         q.addBindValue(round);
         QVERIFY(q.exec());
         QCOMPARE(m_data->bookletContents(m_student).size(), 2);
@@ -424,6 +429,25 @@ private slots:
         QCOMPARE(byId(tasks, forgotten).value(u"state"_s).toString(), u"active"_s);
     }
 
+    void aClosingNotHereYet()
+    {
+        // The lesson that gave the task comes from another device and has not arrived, one after it
+        // (with resting tasks) has: what that one shows stays, nobody can say it was never given
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString given = hold(m_card, u"2026-11-10"_s);
+        QVERIFY(m_practice->setTasksEnabled(m_card, false));
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"DELETE FROM lesson_close WHERE id = '%1'"_s.arg(given)));
+        couple(m_student);
+        const QJsonArray tasks = tasksOf(card(m_data->practiceBooklet(m_student)));
+        QCOMPARE(tasks.size(), 1);
+        QCOMPARE(byId(tasks, t).value(u"title"_s).toString(), u"Bourrée"_s);
+        // Planned by now and no lesson known that gave it: that stays here
+        QVERIFY(m_practice->setTaskState(t, Practice::Planned));
+        QVERIFY(tasksOf(card(m_data->practiceBooklet(m_student))).isEmpty());
+    }
+
     void onlyWhatBelongsToTheStudent()
     {
         // A closing with a task or a point of somebody else in it (damaged data): that stays here,
@@ -452,9 +476,12 @@ private slots:
         wrongCard.insert(u"id"_s, elsewhere);
         wrongCard.insert(u"title"_s, u"Kanon"_s);
         state.insert(u"tasks"_s, QVariantList { mine, strange, wrongCard });
+        // Both states of the closing are damaged, so each guard has to hold by itself
+        const auto json = [](const QVariantMap &m) { return QString::fromUtf8(QJsonDocument::fromVariant(m).toJson(QJsonDocument::Compact)); };
         QSqlQuery q(m_db->connection());
-        q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
-        q.addBindValue(QString::fromUtf8(QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact)));
+        q.prepare(u"UPDATE lesson_close SET public_state = ?, internal_state = ? WHERE id = ?"_s);
+        q.addBindValue(json(state));
+        q.addBindValue(json(state));
         q.addBindValue(round);
         QVERIFY(q.exec());
         const QList<QJsonObject> files = m_data->bookletContents(m_student);

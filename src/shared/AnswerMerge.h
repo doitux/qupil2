@@ -16,6 +16,9 @@
     the time it was said. A part that is missing says nothing; "nothing chosen" (0) with a time is
     a word: taken back on purpose. Without "times" (an old student app) all parts have the time
     "at"; "times.old" marks such an answer.
+
+    "seen" stands only in what was put together: { part: time } where a later word is known than
+    the one that counts (an old app's nothing beside "not at all"). A new word has to come after it.
 */
 namespace Qupil::Booklet {
 
@@ -61,10 +64,12 @@ inline double saidAt(const QJsonObject &answer, const QString &part)
     return times.isObject() ? times.toObject().value(part).toDouble() : answer.value(QStringLiteral("at")).toDouble();
 }
 
-//! The latest time known for \a part: a new word has to come after it
+//! The latest time known for \a part, also of a word that does not count just now ("seen"): a new
+//! word has to come after it, else it is older than one everybody has
 inline double latestKnown(const QJsonObject &answer, const QString &part)
 {
-    return saidAt(answer, part);
+    const double seen = answer.value(QStringLiteral("seen")).toObject().value(part).toDouble();
+    return std::max(saidAt(answer, part), seen < FarthestTime ? seen : 0);
 }
 
 //! Per part the newest word; at the same instant the larger value – the same on every device, in
@@ -80,11 +85,14 @@ inline QJsonObject mergeAnswers(const QList<QJsonObject> &said)
     };
     QJsonObject out;
     QJsonObject times;
+    QJsonObject seen;
     double newest = 0;
     for (const QString &part : answerParts()) {
         const bool isDone = part == QLatin1String("done");
         QList<Word> words;
+        double latest = 0;
         for (const QJsonObject &answer : said) {
+            latest = std::max(latest, latestKnown(answer, part));
             const QJsonValue v = answer.value(part);
             if (const double at = saidAt(answer, part); at > 0)
                 words.append({ at, v.isBool() ? int(v.toBool()) : v.toInt(),
@@ -105,11 +113,15 @@ inline QJsonObject mergeAnswers(const QList<QJsonObject> &said)
             continue;
         out.insert(part, isDone ? QJsonValue(counts.value != 0) : QJsonValue(counts.value));
         times.insert(part, counts.at);
+        if (latest > counts.at)
+            seen.insert(part, latest);
         newest = std::max(newest, counts.at);
     }
     if (out.isEmpty())
         return out;
     out.insert(QStringLiteral("times"), times);
+    if (!seen.isEmpty())
+        out.insert(QStringLiteral("seen"), seen);
     out.insert(QStringLiteral("at"), newest);
     return out;
 }
