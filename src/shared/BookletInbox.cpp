@@ -84,7 +84,7 @@ QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &m
 
 } // namespace
 
-Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known)
+Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known, bool complete)
 {
     Inbox inbox;
     inbox.feedback = known.value(u"feedback"_s).toObject();

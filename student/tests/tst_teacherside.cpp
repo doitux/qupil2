@@ -293,6 +293,35 @@ private slots:
                  u"3 2 0 @2000"_s);
     }
 
+    void inboxWithAFileMissing()
+    {
+        // The book of today keeps one time. A device's file cannot be read just now: an older word
+        // of another one does not come back meanwhile (fresh check of round 2)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto file = [&key](const QJsonObject &answer) { return feedbackFile(key, {{u"t1"_s, answer}}); };
+        const auto phone = [&file](int practised, double at) {
+            return file({{u"practiced"_s, practised}, {u"works"_s, 1}, {u"at"_s, at}, {u"times"_s, QJsonObject{{u"practised"_s, at}, {u"works"_s, 500.0}}}});
+        };
+        const auto words = [](const Booklet::Inbox &inbox) {
+            const QJsonObject a = inbox.feedback.value(u"t1"_s).toObject();
+            return u"%1 %2 @%3"_s.arg(a.value(u"practiced"_s).toInt()).arg(a.value(u"works"_s).toInt()).arg(a.value(u"at"_s).toDouble());
+        };
+        QHash<QString, QByteArray> files{{u"fb-p-2000.qupil"_s, phone(3, 2000)}, {u"fb-t-1000.qupil"_s, file({{u"works"_s, 3}, {u"at"_s, 1000.0}})}};
+        const Booklet::Inbox all = Booklet::collect(key, files);
+        QCOMPARE(words(all), u"3 3 @2000"_s);
+        const QJsonObject known{{u"feedback"_s, all.feedback}};
+        // Not downloaded (the caller says so), or damaged
+        const QHash<QString, QByteArray> without{{u"fb-p-2000.qupil"_s, phone(3, 2000)}};
+        QVERIFY(!Booklet::collect(key, without, known, false).changed);
+        QVERIFY(!Booklet::collect(key, {{u"fb-p-2000.qupil"_s, phone(3, 2000)}, {u"fb-t-1000.qupil"_s, "?"}}, known).changed);
+        // What is newer than all that is known counts at once, only that
+        const QHash<QString, QByteArray> later{{u"fb-p-3000.qupil"_s, phone(1, 3000)}};
+        QCOMPARE(words(Booklet::collect(key, later, known, false)), u"1 3 @3000"_s);
+        // A part nobody had said is taken too
+        const QJsonObject half{{u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"works"_s, 3}, {u"at"_s, 2000.0}}}}}};
+        QCOMPARE(words(Booklet::collect(key, without, half, false)), u"3 3 @2000"_s);
+    }
+
     void inboxDeletesOnlyWhatIsReplaced()
     {
         // The newest file of a device is damaged: the one before still holds the answer. It is

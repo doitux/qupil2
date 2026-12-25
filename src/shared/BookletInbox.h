@@ -37,7 +37,8 @@ struct Inbox
 };
 
 //! \a files: name -> content of the folder's fb-*.qupil files; \a known: the feedback
-//! and questions the teacher's Qupil has so far ({feedback, questions})
-Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known = {});
+//! and questions the teacher's Qupil has so far ({feedback, questions}); \a complete: false when
+//! a file of the folder is missing in \a files (it could not be fetched just now)
+Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known = {}, bool complete = true);
 
 } // namespace Qupil::Booklet

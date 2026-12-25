@@ -588,6 +588,27 @@ private slots:
         }
     }
 
+    void anAnswerForALessonNotHereYet()
+    {
+        // Another device of the teacher closed the lesson, this one has not heard of it: the answer
+        // cannot be stored yet, so no file may go (fresh check of round 2). One for a task that is
+        // gone never will be: that holds nothing up
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        bool kept = false;
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 3, 2, ms(u"2026-11-18"_s)) }, {}, &kept));
+        QVERIFY(kept);
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
+        QVERIFY(!kept);
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(u"gone"_s, round, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
+        QVERIFY(kept);
+        // Not coupled any more: nothing taken in, nothing goes
+        QVERIFY(m_store->update(u"coupling"_s, m_data->coupling(m_student).value(u"id"_s).toString(), { { u"ended"_s, u"2026-11-20"_s } }));
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(t, round, 1, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
+        QVERIFY(!kept);
+    }
+
     void anOlderWordIsNoNews()
     {
         // A late file with an older word: kept, but nothing the teacher has to be told
