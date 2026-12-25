@@ -530,6 +530,13 @@ private slots:
         now = Booklet::collect(key, {{u"fb-phone-20.qupil"_s, files.value(u"fb-phone-20.qupil"_s)}}, {{u"feedback"_s, known}}).feedback.value(u"t1"_s).toObject();
         QCOMPARE(now.value(u"practiced"_s).toInt(), 1);
         QCOMPARE(now.value(u"works"_s).toInt(), 3);
+        // The very answer it took is there: then its parts are as old as that file says
+        const QJsonObject whole{{u"practiced"_s, 1}, {u"works"_s, 2}, {u"at"_s, 200.0}, {u"times"_s, QJsonObject{{u"practised"_s, 50.0}, {u"works"_s, 200.0}}}};
+        const QHash<QString, QByteArray> there{{u"fb-phone-100.qupil"_s, feedbackFile(key, {{u"t1"_s, QJsonObject{{u"practiced"_s, 3}, {u"at"_s, 100.0}}}})},
+                                               {u"fb-tablet-200.qupil"_s, feedbackFile(key, {{u"t1"_s, whole}})}};
+        const QJsonObject taken{{u"t1"_s, QJsonObject{{u"practiced"_s, 1}, {u"works"_s, 2}, {u"done"_s, false}, {u"at"_s, 200.0}}}};
+        now = Booklet::collect(key, there, {{u"feedback"_s, taken}}).feedback.value(u"t1"_s).toObject();
+        QCOMPARE(now.value(u"practiced"_s).toInt(), 3);
     }
 
     void inboxKeepsOneFileForAWord()

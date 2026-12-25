@@ -2111,8 +2111,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "        known.remove(u\"times\"_s);",
-    "replace": "        known.insert(u\"times\"_s, QJsonObject());"
+    "find": "        if (known.value(part).toInt() != 0 || known.value(part).toBool())",
+    "replace": "        if (known.value(part).toInt() > 9)"
    }
   ],
   "unit": {
@@ -2127,15 +2127,15 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "            return theirs.value(u\"times\"_s).toObject();",
-    "replace": "            return {};"
+    "find": "        if (known.value(part).toInt() != 0 || known.value(part).toBool())",
+    "replace": "        if (!known.value(part).isUndefined())"
    }
   ],
   "unit": {
    "app": "student",
    "binary": "tst_teacherside",
-   "test": "inboxOldBookPartByPart",
-   "expect": "{{u\"feedback\"_s, hole}}"
+   "test": "nothingOfAQupilOfBeforeIsNoWord",
+   "expect": "(now.value(u\"works\"_s).toInt())"
   }
  },
  {
@@ -2214,7 +2214,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "twoDevicesFromOneBackup",
-   "expect": "asked >= 2 && asked <= 5"
+   "expect": "(m_cloud->refused)"
   }
  },
  {
@@ -2335,6 +2335,38 @@
    "binary": "tst_studentbook",
    "test": "anOlderWordIsNoNews",
    "expect": "{ old }"
+  }
+ },
+ {
+  "name": "P4 R5 the answer of a Qupil of before is found among the files",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "            return theirs.value(u\"times\"_s).toObject();",
+    "replace": "            break;"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "nothingOfAQupilOfBeforeIsNoWord",
+   "expect": "(now.value(u\"practiced\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 R5 a guessed age is not written down",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "    if (guessed && answer == mine)",
+    "replace": "    if (guessed && answer.isEmpty())"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxHoldsBackWhatIsNotTaken",
+   "expect": "!waiting.changed"
   }
  }
 ]

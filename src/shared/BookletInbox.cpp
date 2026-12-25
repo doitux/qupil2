@@ -77,9 +77,11 @@ const QString kPartTimes = u"partTimes"_s;
 //! When each part of what the teacher's Qupil has (\a mine) was said. A Qupil of before notes none:
 //! it takes the newest file's answer as a whole and writes "nothing" for what is missing there. When
 //! that very answer is among the files (\a said) its times are known, and that it said no more than
-//! that; empty when nobody can tell
-QJsonObject timesOfKnown(const QJsonObject &mine, const QList<QJsonObject> &said)
+//! that. When nobody can tell any more, what was chosen is as old as the whole answer, and "nothing"
+//! is no word: taken back on purpose it stands in that device's file, with its time (\a guessed)
+QJsonObject timesOfKnown(const QJsonObject &mine, const QList<QJsonObject> &said, bool *guessed)
 {
+    *guessed = false;
     if (const QJsonObject noted = mine.value(kPartTimes).toObject(); !noted.isEmpty())
         return noted;
     const QJsonObject known = fromOldApp(mine);
@@ -89,21 +91,22 @@ QJsonObject timesOfKnown(const QJsonObject &mine, const QList<QJsonObject> &said
             && theirs.value(u"works"_s).toInt() == known.value(u"works"_s).toInt()
             && theirs.value(u"done"_s).toBool() == known.value(u"done"_s).toBool())
             return theirs.value(u"times"_s).toObject();
-    return {};
+    *guessed = true;
+    QJsonObject times;
+    for (const QString &part : answerParts())
+        if (known.value(part).toInt() != 0 || known.value(part).toBool())
+            times.insert(part, known.value(u"at"_s).toDouble());
+    return times;
 }
 
 //! What counts of all devices' answers to a task in the book of today and of what the teacher's
 //! Qupil has: per part the newest word. That does not depend on which files are there: one can be
-//! missing just now, or a Qupil of before on another device of the teacher deleted it (round 4).
-//! When nobody can tell how old the known parts are, each is as old as the whole answer
+//! missing just now, or a Qupil of before on another device of the teacher deleted it (round 4)
 QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &mine)
 {
     QJsonObject known = fromOldApp(mine);
-    const QJsonObject times = timesOfKnown(mine, said);
-    if (!times.isEmpty())
-        known.insert(u"times"_s, times);
-    else
-        known.remove(u"times"_s);
+    bool guessed = false;
+    known.insert(u"times"_s, timesOfKnown(mine, said, &guessed));
     known.remove(u"seen"_s);
     const QJsonObject merged = mergeAnswers(said + QList<QJsonObject>{known});
     if (merged.isEmpty())
@@ -114,8 +117,8 @@ QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &m
         if (counts.contains(field))
             answer.insert(field, counts.value(field));
     answer.insert(u"at"_s, std::max(merged.value(u"at"_s).toDouble(), mine.value(u"at"_s).toDouble()));
-    if (answer == mine && times.isEmpty())
-        return mine;   // nothing learned
+    if (guessed && answer == mine)
+        return mine;   // nothing learned: the file that tells may only be missing just now
     answer.insert(kPartTimes, merged.value(u"times"_s));
     return answer;
 }
