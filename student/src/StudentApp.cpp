@@ -535,13 +535,21 @@ QString StudentApp::addLink(const QString &text)
     for (int i = 0; i < m_teachers.size(); ++i)
         if (m_teachers[i].id == id)
             index = i;
-    // Back again before the goodbye went out: nothing to say goodbye for
+    // Back again before the goodbye went out: nothing to say goodbye for. What had not been sent is
+    // still there, else it would be lost without a word
+    Teacher back;
+    for (const Teacher &t : std::as_const(m_leaving))
+        if (t.id == id)
+            back = t;
     m_leaving.removeIf([&id](const Teacher &t) { return t.id == id; });
     if (index < 0) {
-        Teacher t;
+        Teacher t = back;
         t.id = id;
         t.link = *link;
         t.since = nowMs();
+        t.left = 0;
+        t.sending = false;
+        t.said = false;   // a goodbye may have been on its way: "here" is said again
         m_teachers.append(t);
         index = int(m_teachers.size()) - 1;
     } else {

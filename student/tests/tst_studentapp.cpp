@@ -1456,6 +1456,14 @@ private slots:
         QCOMPARE(teachersView().questions.size(), 1);
         QVERIFY(!teachersView().devices.first().toObject().contains(u"left"_s));
 
+        // Taken again while the goodbye is on its way: the teacher hears that it is here after all
+        const int puts = m_cloud->puts;
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, puts + 2, 8000);
+        QVERIFY(!teachersView().devices.first().toObject().contains(u"left"_s));
+        QCOMPARE(teachersView().feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+
         // The teacher ended the coupling meanwhile: nothing to say, nothing kept
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
         QTRY_VERIFY(!task(u"t1"_s).isEmpty());

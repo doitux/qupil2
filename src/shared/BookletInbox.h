@@ -13,9 +13,11 @@ namespace Qupil::Booklet {
 /*!
     What came back from the student app(s) in a student's folder (the teacher's side).
 
-    Every upload of a device holds that device's whole current feedback. All files that can be
-    read are read; the ones older than the newest of those can go afterwards (once everything is
-    stored). A newer one that cannot be read replaces nothing. A device sends its first file
+    Every upload of a device holds all that this app has said since it took the booklet; what was
+    said before it was coupled again is not in it, and two devices can share a name (one set up from
+    the other's backup). All files that can be read are read; the ones older than the newest of those
+    can go afterwards (once everything is stored), except one that alone holds the newest word about
+    something. A newer one that cannot be read replaces nothing. A device sends its first file
     when it takes the booklet ("since") and a last one when the booklet is removed from
     it ("left"): the teacher sees how many devices have it, never whose they are. Between devices
     (phone and tablet) and against what the teacher already has, the newest word wins for each
@@ -31,7 +33,8 @@ struct Inbox
     QJsonArray questions;       // {id, text, task, at}, each once, oldest first
     QJsonArray devices;         // {device, at, since?, left?}: one per device that sent anything,
                                 // by device; since/left (ms): when it took the booklet / removed it
-    QStringList superseded;     // older than the newest readable file of the device: can be deleted
+    QStringList superseded;     // older than the newest readable file of the device, and nothing in
+                                // it that no other file says: can be deleted
     QStringList unread;         // devices of which no file could be read: nothing is known of them now
     QStringList unreadable;     // not ours, damaged, or another key: left alone
     bool changed = false;       // anything new compared with \a known

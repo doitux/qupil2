@@ -1673,7 +1673,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "waiting = waiting || (!taken && mayStillCome(newest(times)) && (!m_store->exists(u\"practice_task\"_s, task) || !m_store->exists(u\"lesson_close\"_s, round)));",
+    "find": "waiting = waiting || (!taken && mayStillCome(newest(times)) && !never(task));",
     "replace": "waiting = waiting || (!taken && mayStillCome(newest(times)));"
    }
   ],
@@ -1688,8 +1688,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "                        inbox.superseded.removeAll(r.file);\n",
-    "replace": "                        inbox.changed = inbox.changed || r.file.isEmpty();\n"
+    "find": "            inbox.superseded.removeAll(r->file);\n",
+    "replace": ""
    }
   ],
   "unit": {
@@ -1704,8 +1704,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "saidAt(answer, part) > saidAt(again, part) && ",
-    "replace": "saidAt(again, part) < FarthestTime && "
+    "find": " && stays.value(key) != newestWord.value(key)",
+    "replace": ""
    }
   ],
   "unit": {
@@ -1720,8 +1720,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "(!m_store->exists(u\"practice_task\"_s, task) || ",
-    "replace": "(m_store->exists(u\"practice_task\"_s, task) && "
+    "find": " && !never(task)",
+    "replace": " && m_store->exists(u\"practice_task\"_s, task) && !never(task)"
    }
   ],
   "unit": {
@@ -1880,6 +1880,162 @@
    "binary": "tst_studentapp",
    "test": "withoutTheNewBookForAWhile",
    "expect": "u\"fourSteps\"_s"
+  }
+ },
+ {
+  "name": "P4 R4 the only file of a word stays, also with all there",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "        if (only) {",
+    "replace": "        if (only && !complete) {"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxKeepsTheOnlyFileOfAWord",
+   "expect": "(look())"
+  }
+ },
+ {
+  "name": "P4 R4 a word already overtaken keeps no file",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "words.value(key) == newestWord.value(key) && ",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxReadsBeforeItDeletes",
+   "expect": "Compared lists"
+  }
+ },
+ {
+  "name": "P4 R4 a file kept counts for the others",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "            take(stays, words);\n        }\n    }\n\n    // Questions",
+    "replace": "        }\n    }\n\n    // Questions"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxKeepsOneFileForAWord",
+   "expect": "(superseded.size())"
+  }
+ },
+ {
+  "name": "P4 R4 an answer to a task of a missing correction waits",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": " && !never(task)",
+    "replace": " && !never(task) && (!m_store->exists(u\"practice_task\"_s, task) || !m_store->exists(u\"lesson_close\"_s, round))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anAnswerForALessonNotHereYet",
+   "expect": "(the correction is missing)"
+  }
+ },
+ {
+  "name": "P4 R4 another student's task holds nothing up",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": " || t.value(u\"student_id\"_s).toString() != studentId);",
+    "replace": ");"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anAnswerForALessonNotHereYet",
+   "expect": "(another student's)"
+  }
+ },
+ {
+  "name": "P4 R4 answers this data cannot store wait",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": " && (m_practice->available() || (answers.isEmpty() && days.isEmpty()));",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "'!kept'"
+  }
+ },
+ {
+  "name": "P4 R4 without answers nothing waits",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "(m_practice->available() || (answers.isEmpty() && days.isEmpty()))",
+    "replace": "m_practice->available()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "'kept'"
+  }
+ },
+ {
+  "name": "P4 R4 taken again: what was not sent is still there",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "        Teacher t = back;\n",
+    "replace": "        Teacher t;\n"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeWaitsForTheCloud",
+   "expect": "value(u\"practiced\"_s).toInt()"
+  }
+ },
+ {
+  "name": "P4 R4 taken again: here is said again",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "        t.said = false;   // a",
+    "replace": "        // a"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeWaitsForTheCloud",
+   "expect": "m_cloud->puts"
+  }
+ },
+ {
+  "name": "P4 R4 taken again: no goodbye any more",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "        t.left = 0;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeWaitsForTheCloud",
+   "expect": "contains(u\"left\"_s)"
   }
  }
 ]

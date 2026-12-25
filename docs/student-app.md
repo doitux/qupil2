@@ -41,9 +41,9 @@ Nextcloud, end-to-end encrypted:
    (`/public.php/dav/files/<token>/heft.qupil`, Nextcloud 29+; older ones: the old
    `/public.php/webdav/`, signed in with token and password).
 5. Feedback and questions go back as `fb-<device>-<ms>.qupil` (associated data
-   `qupil-feedback-1`). Each file holds the device's **whole** current feedback, so a lost
+   `qupil-feedback-1`). Each file holds **all** the device said since it took the booklet, so a lost
    upload loses nothing. Qupil reads every file it can open and takes the newest word per part of an answer
-   (`BookletInbox`, `src/shared/AnswerMerge.h`), deletes the files a newer one of the device replaces with its own
+   (`BookletInbox`, `src/shared/AnswerMerge.h`), deletes the files a newer one of the device replaces (see below) with its own
    login once everything is stored, and echoes the merged feedback in the next booklet (the student's other devices see it).
 
 Code: `src/shared/Booklet` (link, sealing, file names), `src/shared/BookletInbox`
@@ -157,14 +157,16 @@ A device uploads `fb-<device>-<ms>.qupil` (sealed with the booklet's key, purpos
 "feedback"): `{"device", "written", "feedback", "answers", "days", "questions", "since"?,
 "left"?}` (`answers` and `days`: format 2, the ones of the last 120 days, so an answer given
 without a connection still arrives after the next lesson). Every file
-holds the device's whole state. The teacher's Qupil reads all files it can open, stores what they
-say, and then deletes the ones older than the newest readable file of the device
-(`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot be opened replaces
-nothing, and nothing is deleted when it could not be stored or is for a task or a lesson this
-device of the teacher has not heard of yet (for 120 days; what was removed does not wait). A device
-that was coupled anew has a newest file without its earlier answers: with a file of another
-device missing, a file with an answer that is not taken in and stands nowhere else stays too. A
-device of which no file can be read just now stays in the list of devices. The time in the name never goes back
+holds what the device said since it took the booklet. The teacher's Qupil reads all files it can
+open, stores what they say, and then deletes the ones older than the newest readable file of the
+device (`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot be opened replaces
+nothing, and nothing is deleted when it could not be stored or is for a task, a lesson or a
+correction this device of the teacher has not heard of yet (for 120 days; what was removed does not
+wait). A device that was coupled anew has a newest file without its earlier answers, and two devices
+can share a name (one set up from the other's backup). In the book of today only the files say how
+old each part of an answer is; so a file that alone holds the newest word about something stays until
+somebody says something newer (a handful at most, none piles up). Coupled again before the goodbye
+went out, the app still has what it had not sent. A device of which no file can be read just now stays in the list of devices. The time in the name never goes back
 (`lastFile`); an app updated from before phase 4 starts after the latest time it noted.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once

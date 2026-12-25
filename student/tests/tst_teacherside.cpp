@@ -438,6 +438,18 @@ private slots:
         QCOMPARE(files.size(), 2);
     }
 
+    void inboxKeepsOneFileForAWord()
+    {
+        // Two older files say the same newest word: one of them is enough, the later one
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const QByteArray same = feedbackFile(key, {{u"t1"_s, QJsonObject{{u"works"_s, 3}, {u"at"_s, 1000.0}}}});
+        const QHash<QString, QByteArray> files{{u"fb-phone-1000.qupil"_s, same}, {u"fb-phone-1500.qupil"_s, same},
+                                               {u"fb-phone-2000.qupil"_s, feedbackFile(key, {})}};
+        const QStringList superseded = Booklet::collect(key, files).superseded;
+        QCOMPARE(superseded.size(), 1);
+        QCOMPARE(superseded.first(), u"fb-phone-1000.qupil"_s);
+    }
+
     void inboxReadsBeforeItDeletes()
     {
         // The phone's clock was put back: the later upload has the earlier name. It is read before
@@ -452,6 +464,10 @@ private slots:
             {u"questions"_s, QJsonArray{QJsonObject{{u"id"_s, u"q1"_s}, {u"text"_s, u"Wie schnell?"_s}, {u"at"_s, 2000.0}}}}}));
         const Booklet::Inbox inbox = Booklet::collect(key, files);
         QCOMPARE(inbox.superseded, QStringList());   // it alone says what counts for t1
+        // One in between with an older word is not kept beside it
+        files.insert(u"fb-phone-9001.qupil"_s, file({}));
+        QCOMPARE(Booklet::collect(key, files).superseded, QStringList{u"fb-phone-9000.qupil"_s});
+        files.remove(u"fb-phone-9001.qupil"_s);
         files.insert(u"fb-phone-9002.qupil"_s, file({{u"feedback"_s, QJsonObject{{u"t1"_s, entry(3, 1, 9002)}}}}));
         QCOMPARE(Booklet::collect(key, files).superseded, (QStringList{u"fb-phone-2000.qupil"_s, u"fb-phone-9000.qupil"_s}));
         QCOMPARE(inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);

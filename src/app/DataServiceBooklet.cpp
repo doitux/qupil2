@@ -220,14 +220,19 @@ QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) con
 bool DataService::applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept)
 {
     const QVariantMap c = coupling(studentId);
-    if (kept)
-        *kept = !c.isEmpty();
+    if (kept)   // without the task model they cannot be stored here: they wait for a device that can
+        *kept = !c.isEmpty() && (m_practice->available() || (answers.isEmpty() && days.isEmpty()));
     if (c.isEmpty() || !m_practice->available())
         return false;
     bool news = false;
-    // An answer for a task or a lesson another device of the teacher made, not here yet. What was
-    // removed is still known (its record stays), so that does not wait
+    // What is refused can be for a task, a lesson or a correction another device of the teacher
+    // made, not here yet: it waits. Not for a task that was removed (its record stays) or is another
+    // student's – that one never will be taken
     bool waiting = false;
+    const auto never = [&](const QString &task) {
+        const QVariantMap t = m_store->get(u"practice_task"_s, task);
+        return !t.isEmpty() && (t.value(u"deleted"_s).toInt() != 0 || t.value(u"student_id"_s).toString() != studentId);
+    };
     const auto newest = [](const QVariantMap &times) {
         double at = 0;
         for (const QVariant &v : times)
@@ -256,7 +261,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
         const QJsonObject before = m_practice->answer(task, studentId, round);
         const bool taken = m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
                                                        a.value(u"done"_s).toBool(), 0, times);
-        waiting = waiting || (!taken && mayStillCome(newest(times)) && (!m_store->exists(u"practice_task"_s, task) || !m_store->exists(u"lesson_close"_s, round)));
+        waiting = waiting || (!taken && mayStillCome(newest(times)) && !never(task));
         news = news || m_practice->answer(task, studentId, round) != before;
     }
     bool ok = true;
