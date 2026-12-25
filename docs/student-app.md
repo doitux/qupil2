@@ -277,7 +277,7 @@ since a review cannot scan a teacher's code.
   says its name, role and state itself). The lists are built anew after every tap, the focus comes
   back to the same place unless a field has it by now; Tab leaves the question field.
 - **Practice days:** the days after the last lesson, in whole weeks since then, two at most.
-  With several lessons: after the oldest of their last ones (of the last two weeks), a day is
+  With several lessons: after the oldest of their last ones, however long ago, a day is
   marked once and counts for every lesson after which it lies;
   days to come cannot be tapped. Not there on the day of the lesson, with format 1, or when
   the teacher switched them off.

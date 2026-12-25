@@ -678,8 +678,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "(!keptRecent || d < lesson)",
-    "replace": "(!keptRecent || d > lesson)"
+    "find": "(!lesson.isValid() || d < lesson)",
+    "replace": "(!lesson.isValid() || d > lesson)"
    }
   ],
   "unit": {
@@ -2036,6 +2036,22 @@
    "binary": "tst_studentapp",
    "test": "goodbyeWaitsForTheCloud",
    "expect": "contains(u\"left\"_s)"
+  }
+ },
+ {
+  "name": "P4 R4 app: a lesson of long ago counts beside a younger one",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "if (d.isValid() && (!lesson.isValid() || d < lesson))",
+    "replace": "if (d.isValid() && (!lesson.isValid() || lesson.daysTo(today()) > 14 || (d < lesson && d.daysTo(today()) <= 14)))"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "practiceDaysSinceTheLesson",
+   "expect": "2026-11-01"
   }
  }
 ]
