@@ -1,4 +1,4 @@
-Sabotage check 2026-12-25 12:10, commit 178668df, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+Sabotage check 2026-12-25 16:29, commit 4998a8fa, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
 caught       P4 OP-57 a task private since the lesson  (whatBecamePrivateNoLongerGoesToTheStudent) – caught: Compared values are not the same Actual   (shown.size()): 2 Expected (1)           : 1
 caught       P4 OP-57 a point private since the lesson  (whatBecamePrivateNoLongerGoesToTheStudent) – caught: Compared values are not the same Actual   (pointsOf(find(shown, t)).size()): 3 Expected (1)                              : 1
 caught       P4 a broken chain writes nothing  (aBrokenChainLeavesTheFiles) – caught: '!m_data->bookletReady(m_student)' returned FALSE. ()
@@ -65,12 +65,12 @@ caught       P4 R1 app: the space key  (uiByKeyboard) – caught: 'on(0)' return
 caught       P4 R1 app: the focus comes back  (uiByKeyboard) – caught: '!on(0)' returned FALSE. ()
 caught       P4 R1 app: Tab leaves the question  (uiByKeyboard) – caught: 'go(u"practiced-n1-4"_s)' returned FALSE. ()
 caught       P4 R1 each part has its time  (eachPartOfAnAnswerHasItsTime) – caught: 'm_data->applyAnswers(m_student, { phone }, {})' returned FALSE. ()
-caught       P4 R1 the newest word counts  (eachPartOfAnAnswerHasItsTime) – caught: 'm_data->applyAnswers(m_student, { tablet }, {})' returned FALSE. ()
+caught       P4 R1 the newest word counts  (eachPartOfAnAnswerHasItsTime) – caught: Compared values are not the same Actual   (now())     : "3 1 0" Expected (u"3 3 0"_s): "3 3 0"
 caught       P4 R1 a missing part says nothing  (whatADeviceDidNotSayStays) – caught: Compared values are not the same Actual   (now())     : "0 1 0" Expected (u"2 1 1"_s): "2 1 1"
 caught       P4 R1 the same instant, the same choice  (whatADeviceDidNotSayStays) – caught: Compared values are not the same Actual   (now())     : "0 1 0" Expected (u"2 1 1"_s): "2 1 1"
 caught       P4 R1 taken back is a word  (eachPartOfAnAnswerHasItsTime) – caught: 'm_data->applyAnswers(m_student, { phone, cleared }, {})' returned FALSE. ()
 caught       P4 R1 app: the same instant  (theTeachersWordAtTheSameInstant) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 1 Expected (3)                                          : 3
-caught       P4 R1 app: only the tapped part is new  (aWordIsSaidOnce) – caught: Compared doubles are not the same (fuzzy compare) Actual   (time(u"works"_s)): 1.79819778394e+12 Expected (works)           : 1.79819778124e+12
+caught       P4 R1 app: only the tapped part is new  (aWordIsSaidOnce) – caught: Compared doubles are not the same (fuzzy compare) Actual   (time(u"works"_s)): 1.7982131224e+12 Expected (works)           : 1.79821311997e+12
 caught       P4 R1 app: only its own words  (aWordIsSaidOnce) – caught: Compared values are not the same Actual   (answerFor(sent(), u"n1"_s, u"r1"_s).value(u"works"_s).toInt()): 3 Expected (1)                                       
 caught       P4 R1 app: a field keeps the focus  (uiByKeyboard) – caught: 'question->hasActiveFocus()' returned FALSE. ()
 caught       P4 R1 app: an old app and not at all  (theOldAppDidNotKnowNotAtAll) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 0 Expected (4)                                          : 4
@@ -78,10 +78,10 @@ caught       P4 R1 app: the page stays by key  (uiByKeyboard) – caught: Compar
 caught       P4 R1 app: a finger ends the focus of the keys  (uiByKeyboard) – caught: '!w->activeFocusItem() || w->activeFocusItem()->property("key").toString().isEmpty()' returned FALSE. ()
 caught       P4 R1 inbox: whole numbers only  (inboxAnswersAndDays) – caught: Compared lists have different sizes. Actual   (said) size: 7 Expected ((QStringList{u"t1 r1 1 1000"_s, u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, 
 caught       P4 R1 inbox: no time beyond all others  (inboxAnswersAndDays) – caught: Compared lists have different sizes. Actual   (said) size: 6 Expected ((QStringList{u"t1 r1 1 1000"_s, u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, 
-caught       P4 R2 every answer is stored  (everyOrderOfTheAnswersIsTheSame) – caught: 'shown(t) == expected.at(c)' returned FALSE. (case 0, order 0 2 1: 2 0 0)
+caught       P4 R2 every answer is stored  (everyOrderOfTheAnswersIsTheSame) – caught: Compared values are not the same Actual   (stored(t))        : 2 Expected (int(order.size())): 3
 caught       P4 R2 an older word is no news  (anOlderWordIsNoNews) – caught: '!m_data->applyAnswers(m_student, { answer(t, round, 1, 1, ms(u"2026-11-18"_s)) }, {})' returned FALSE. ()
-caught       P4 R2 a damaged newer file replaces nothing  (inboxDeletesOnlyWhatIsReplaced) – caught: Compared lists have different sizes. Actual   (inbox.superseded) size: 2 Expected (QStringList{u"fb-phone-1000.qupil"_s}) size: 1
-caught       P4 R2 the answer before a damaged file is read  (inboxReadsBeforeItDeletes) – caught: Compared values are not the same Actual   (inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt()): 1 Expected (3)                              
+caught       P4 R2 a damaged newer file replaces nothing  (inboxDeletesOnlyWhatIsReplaced) – caught: Compared lists have different sizes. Actual   (Booklet::collect(key, again).superseded) size: 2 Expected (QStringList{u"fb-phone-1000.qupil"_s}) size: 1
+caught       P4 R2 the answer before a damaged file is read  (inboxReadsBeforeItDeletes) – caught: Compared lists have different sizes. Actual   (inbox.superseded) size: 1 Expected (QStringList()) size: 0
 caught       P4 R2 damaged files go with a good one  (inboxDeletesOnlyWhatIsReplaced) – caught: Compared values are not the same Actual   (inbox.superseded.size()): 2 Expected (4)                      : 4
 caught       P4 R2 old book: older files change nothing  (inboxOldBookPartByPart) – caught: '!without.changed' returned FALSE. ()
 caught       P4 R2 old book: no times in the booklet  (inboxOldBookPartByPart) – caught: '!inbox.feedback.value(u"t1"_s).toObject().contains(u"times"_s)' returned FALSE. ()
@@ -91,11 +91,10 @@ caught       P4 R2 app: the old book beside the new one, shown  (withoutTheNewBo
 caught       P4 R2 app: the old book beside the new one, answered  (withoutTheNewBookForAWhile) – caught: Compared values are not the same Actual   (answerFor(sent(), u"n1"_s, round).value(u"works"_s).toInt()): 0 Expected (2)                                         
 caught       P4 R2 the old book says how old each word is  (theBookOfOldStudentApps) – caught: Compared values are not the same Actual   (m_data->bookletContent(m_student).value(u"answers"_s)) : QJsonValue(undefined) Expected (m_data->practiceBooklet(m_st
 caught       P4 R2 app: when each part was said, old book  (eachPartInTheBookOfToday) – caught: 'times.value(u"practised"_s).toDouble() == at' returned FALSE. ()
-caught       P4 R2 app: the first file after an update  (updatedAfterTheClockWasPutBack) – caught: Compared lists differ at index 0. Actual   (inbox.superseded): "fb-phone0123-1798197952945.qupil" Expected (QStringList{Booklet::feedbackFileName(u"phone0123"_s
-caught       P4 R2 app: a right clock names the file  (updatedAfterTheClockWasPutBack) – caught: 'last >= double(now) && last < double(now) + 30000' returned FALSE. (55001)
+caught       P4 R2 app: the first file after an update  (updatedAfterTheClockWasPutBack) – caught: Compared lists have different sizes. Actual   (inbox.superseded) size: 0 Expected (QStringList{Booklet::feedbackFileName(u"phone0123"_s, qint64(ahead) + 1500)})
+WRONG FAILURE P4 R2 app: a right clock names the file  (updatedAfterTheClockWasPutBack) – WRONG FAILURE: FAIL!  : TestStudentApp::updatedAfterTheClockWasPutBack() Compared values are not the same Actual   (m_cloud->puts): 1 Expected (2)            : 2
 caught       P4 R2 a lesson that gave nothing  (aLessonThatGaveNothing) – caught: Compared values are not the same Actual   (b.value(u"cards"_s).toArray().size()): 1 Expected (2)                                   : 2
 caught       P4 R2 without the question no empty lesson  (aLessonThatGaveNothing) – caught: Compared values are not the same Actual   (m_data->practiceBooklet(m_student).value(u"cards"_s).toArray().size()): 2 Expected (1)                               
-caught       P4 R2 without tasks on the card no empty lesson  (coupledAfterLessonsWithoutTasks) – caught: Compared values are not the same Actual   (files.at(0).value(u"cards"_s).toArray().size()): 1 Expected (0)                                             : 0
 caught       P4 R2 a closing with a task without a name  (anUnreadableClosingLeavesTheFiles) – caught: '!m_data->bookletReady(m_student)' returned FALSE. ({"tasks":[{"id":"","title":"Polka","state":1}]})
 caught       P4 R2 a closing with parts nobody can read  (anUnreadableClosingLeavesTheFiles) – caught: '!m_data->bookletReady(m_student)' returned FALSE. ({"tasks":[5]})
 caught       P4 R2 S4 a planned task  (nothingPlannedLeaves) – caught: '!text.contains(u"Gigue"_s)' returned FALSE. (planned)
@@ -108,5 +107,36 @@ caught       P4 R2 the name back to the round  (aNameForEveryRound) – caught: 
 caught       P4 R2 old book: a file missing just now  (inboxWithAFileMissing) – caught: '!Booklet::collect(key, without, known, false).changed' returned FALSE. ()
 caught       P4 R2 old book: a damaged file is a missing one  (inboxWithAFileMissing) – caught: '!Booklet::collect(key, {{u"fb-p-2000.qupil"_s, phone(3, 2000)}, {u"fb-t-1000.qupil"_s, "?"}}, known).changed' returned FALSE. ()
 caught       P4 R2 an answer for a lesson not here yet  (anAnswerForALessonNotHereYet) – caught: '!kept' returned FALSE. ()
-caught       P4 R2 an answer that never fits holds nothing up  (anAnswerForALessonNotHereYet) – caught: 'kept' returned FALSE. ()
-110 of 110 caught; build restored: ok
+caught       P4 R2 an answer that never fits holds nothing up  (anAnswerForALessonNotHereYet) – caught: 'kept' returned FALSE. (removed)
+caught       P4 R3 an answer that waits keeps its file  (inboxHoldsBackWhatIsNotTaken) – caught: '!waiting.superseded.contains(changed)' returned FALSE. ()
+caught       P4 R3 what the newest file says again does not wait  (inboxKeepsOneFileForAWord) – caught: Compared values are not the same Actual   (superseded.size()): 0 Expected (1)                : 1
+caught       P4 R3 a task as new as its lesson waits  (anAnswerForALessonNotHereYet) – caught: '!kept' returned FALSE. (task and lesson unknown)
+caught       P4 R3 nothing waits for ever  (anAnswerForALessonNotHereYet) – caught: 'kept' returned FALSE. (long ago)
+caught       P4 R3 old book: a task not here yet waits  (feedback) – caught: '!keeps(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, now)' returned FALSE. ()
+caught       P4 R3 old book: what was removed does not wait  (feedback) – caught: 'keeps(foreign, now)' returned FALSE. ()
+caught       P4 R3 a later word that does not count is told  (aWordAfterAnIgnoredOne) – caught: 'Qupil::Booklet::latestKnown(echo, u"practised"_s) == ahead' returned FALSE. ()
+caught       P4 R3 app: a word after an ignored one  (aWordAfterAnIgnoredOne) – caught: 'own.value(u"times"_s).toObject().value(u"practised"_s).toDouble() > ahead' returned FALSE. ()
+caught       P4 R3 the coupling counts more than the switch  (aLessonThatGaveNothing) – caught: Compared values are not the same Actual   (card(m_data->practiceBooklet(m_student), 0).value(u"last"_s).toString()): "2026-11-19" Expected (u"2026-11-17"_s)    
+caught       P4 R3 S4 a task no lesson gave  (nothingPlannedLeaves) – caught: '!text.contains(u"Gavotte"_s)' returned FALSE. (planned, said to be running)
+caught       P4 R3 a lesson that is not here yet hides nothing  (aClosingNotHereYet) – caught: Compared values are not the same Actual   (tasks.size()): 0 Expected (1)           : 1
+caught       P4 R3 a device not read just now stays  (anAnswerWaitsForTheOtherFile) – caught: Compared values are not the same Actual   (data.couplingDevices(student).value(u"connected"_s).toInt()): 1 Expected (2)                                         
+caught       P4 R3 app: four steps in the old book beside the new one  (withoutTheNewBookForAWhile) – caught: 'task(name).value(u"fourSteps"_s).toBool()' returned FALSE. ()
+caught       P4 R4 the only file of a word stays, also with all there  (inboxKeepsTheOnlyFileOfAWord) – caught: again) Compared values are not the same Actual   (look())  : "3 1" Expected (u"3 3"_s): "3 3"
+caught       P4 R4 a word already overtaken keeps no file  (inboxReadsBeforeItDeletes) – caught: Compared lists have different sizes. Actual   (Booklet::collect(key, files).superseded) size: 0 Expected (QStringList{u"fb-phone-9000.qupil"_s}) size: 1
+caught       P4 R4 a file kept counts for the others  (inboxKeepsOneFileForAWord) – caught: Compared values are not the same Actual   (superseded.size()): 0 Expected (1)                : 1
+caught       P4 R4 an answer to a task of a missing correction waits  (anAnswerForALessonNotHereYet) – caught: '!kept' returned FALSE. (the correction is missing)
+caught       P4 R4 another student's task holds nothing up  (anAnswerForALessonNotHereYet) – caught: 'kept' returned FALSE. (another student's)
+caught       P4 R4 answers this data cannot store wait  (feedback) – caught: '!kept' returned FALSE. ()
+caught       P4 R4 without answers nothing waits  (feedback) – caught: 'kept' returned FALSE. ()
+caught       P4 R4 taken again: what was not sent is still there  (goodbyeWaitsForTheCloud) – caught: Compared values are not the same Actual   (task(u"t1"_s).value(u"practiced"_s).toInt()): 0 Expected (3)                                          : 3
+caught       P4 R4 taken again: here is said again  (goodbyeWaitsForTheCloud) – caught: Compared values are not the same Actual   (m_cloud->puts): 4 Expected (puts + 2)     : 5
+caught       P4 R4 taken again: no goodbye any more  (goodbyeWaitsForTheCloud) – caught: Compared values are not the same Actual   (m_app->current().value(u"sendState"_s).toString()): "pending" Expected (u"sent"_s)                                   
+caught       P4 R4 app: a lesson of long ago counts beside a younger one  (practiceDaysSinceTheLesson) – caught: Compared values are not the same Actual   (m_app->current().value(u"practiceSince"_s).toString()): "2026-11-19" Expected (u"2026-11-01"_s)                      
+caught       P4 R4 app: a dormant lesson takes no day away  (practiceDaysSinceTheLesson) – caught: Compared values are not the same Actual   (m_app->current().value(u"practiceSince"_s).toString()): "2026-10-21" Expected (u"2026-10-31"_s)                      
+caught       P4 R4 removed twice without a connection  (goodbyeWaitsForTheCloud) – caught: Compared values are not the same Actual   (m_app->pendingGoodbyes()): 0 Expected (1)                       : 1
+caught       P4 R4 the answer to an upload from before says nothing  (goodbyeWaitsForTheCloud) – caught: '!teachersView().devices.first().toObject().contains(u"left"_s)' returned FALSE. ()
+135 of 136 caught; build restored: ok
+
+Sabotage check 2026-12-25 17:05, commit cd9b3976, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 R2 app: a right clock names the file  (updatedAfterTheClockWasPutBack) – caught: 'last >= double(now) && last < double(now) + 30000' returned FALSE. (55001)
+1 of 1 caught; build restored: ok

@@ -173,9 +173,18 @@ Rot `08721b59`, grün `11f30f55`:
 
 ## 5. Läufe
 
-Stand der Runde 4: Code-Commit `a6ecf46e`. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 von 79 und 306 von 306, Runde 3: `7f9572bb` mit 110 von 110 und 306 von 306.)
+Stand der Runde 4: Code-Commit `cd9b3976`; am Programm selbst hat sich seit `a6ecf46e` nichts geändert, nur zwei Tests und Erwartungen der Sabotageliste. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91`
+mit 79 von 79 und 306 von 306, Runde 3: `7f9572bb` mit 110 von 110 und 306 von 306.)
 
-Die vollen Läufe dieser Runde laufen noch; ihr Ergebnis steht hier, bevor der Prüfauftrag hinausgeht.
+- **Lokal:** `tools/dev/check-all.sh` auf `a6ecf46e` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App auf `cd9b3976`
+  (`tools/dev/student-test.sh`): `tst_booklet` 14, `tst_teacherside` 20, `tst_studentapp` 37, alle grün.
+- **Sabotage Phase 4:** alle 136 erkannt, in zwei Läufen: 135 von 136 auf `4998a8fa`, der letzte auf `cd9b3976` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`). Der Lauf davor
+  zeigte eine Lücke: „Eine beschädigte neuere Datei ersetzt nichts“ fiel nicht mehr auf, weil die neue Regel denselben Fall mit abdeckte; `inboxDeletesOnlyWhatIsReplaced` prüft jetzt auch eine gute
+  Datei ohne Antwort. Der eine Fall auf `4998a8fa` war ein Test, der manchmal scheiterte (`updatedAfterTheClockWasPutBack` startete die App neu, während ein Upload noch lief); er wartet jetzt, 40
+  Wiederholungen grün.
+- **Sabotage Phase 3:** 306 von 306 erkannt, auf `d6ca6a89` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `21c3e45e` alles grün: Desktop (Linux, Windows, macOS, Sanitizer), Android und iOS der Lehrer-App, Schüler-App unter Linux, im Android-Emulator und im iPhone-Simulator samt iOS-Archiv. Von zwei
+  Läufen unter macOS fiel einer mangels freiem Mac aus. Vor dem Merge muss der letzte Commit grün sein.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
