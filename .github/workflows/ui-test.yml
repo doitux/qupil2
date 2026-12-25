@@ -118,6 +118,7 @@ jobs:
       # The screens that look different from the last run (ImageMagick)
       - name: Compare with the run before
         run: |
+          sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq imagemagick > /dev/null
           git clone -q --depth 1 --branch ui-test-desktop "https://github.com/${GITHUB_REPOSITORY}.git" previous 2> /dev/null || true
           bash .github/scripts/visual-diff.sh previous results
