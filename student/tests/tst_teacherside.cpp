@@ -512,6 +512,26 @@ private slots:
         QCOMPARE(words(Booklet::collect(key, files, {{u"feedback"_s, inbox.feedback}})), u"2 3 @400"_s);
     }
 
+    void nothingOfAQupilOfBeforeIsNoWord()
+    {
+        // A Qupil of before writes "nothing" for every part a file does not hold. The file it read is
+        // gone by now, so nobody can see that any more: still it takes no answer away (fresh check
+        // after round 4). What it wrote as chosen counts as said with the answer
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const QHash<QString, QByteArray> files{
+            {u"fb-phone-20.qupil"_s, feedbackFile(key, {{u"t1"_s, QJsonObject{{u"practiced"_s, 2}, {u"works"_s, 3}, {u"done"_s, true}, {u"at"_s, 20.0},
+                {u"times"_s, QJsonObject{{u"practised"_s, 20.0}, {u"works"_s, 10.0}, {u"done"_s, 10.0}}}}}})},
+            {u"fb-tablet-35.qupil"_s, feedbackFile(key, {{u"t1"_s, QJsonObject{{u"practiced"_s, 2}, {u"at"_s, 35.0}}}})}};
+        const QJsonObject known{{u"t1"_s, QJsonObject{{u"practiced"_s, 1}, {u"works"_s, 0}, {u"done"_s, false}, {u"at"_s, 30.0}}}};
+        QJsonObject now = Booklet::collect(key, files, {{u"feedback"_s, known}}).feedback.value(u"t1"_s).toObject();
+        QCOMPARE(now.value(u"practiced"_s).toInt(), 2);
+        QCOMPARE(now.value(u"works"_s).toInt(), 3);
+        QVERIFY(now.value(u"done"_s).toBool());
+        now = Booklet::collect(key, {{u"fb-phone-20.qupil"_s, files.value(u"fb-phone-20.qupil"_s)}}, {{u"feedback"_s, known}}).feedback.value(u"t1"_s).toObject();
+        QCOMPARE(now.value(u"practiced"_s).toInt(), 1);
+        QCOMPARE(now.value(u"works"_s).toInt(), 3);
+    }
+
     void inboxKeepsOneFileForAWord()
     {
         // Two older files say the same newest word: one of them is enough, the later one
