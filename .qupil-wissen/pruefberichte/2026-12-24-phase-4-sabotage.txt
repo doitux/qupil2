@@ -1,4 +1,4 @@
-Sabotage check 2026-12-24 15:38, commit d6f6106e, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+Sabotage check 2026-12-24 22:52, commit e65b0c91, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
 caught       P4 OP-57 a task private since the lesson  (whatBecamePrivateNoLongerGoesToTheStudent) – caught: Compared values are not the same Actual   (shown.size()): 2 Expected (1)           : 1
 caught       P4 OP-57 a point private since the lesson  (whatBecamePrivateNoLongerGoesToTheStudent) – caught: Compared values are not the same Actual   (pointsOf(find(shown, t)).size()): 3 Expected (1)                              : 1
 caught       P4 a broken chain writes nothing  (aBrokenChainLeavesTheFiles) – caught: '!m_data->bookletReady(m_student)' returned FALSE. ()
@@ -20,10 +20,7 @@ caught       P4 bars of the running round  (theTeacherSeesTheRunningRound) – c
 caught       P4 collecting goes on without writing  (theStudentsFolderWithTheTaskModel) – caught: Compared values are not the same Actual   (cloud.files.size()): 4 Expected (3)                 : 3
 caught       P4 the service takes the answers  (theStudentsFolderWithTheTaskModel) – caught: Compared values are not the same Actual   (arrived.count()): 0 Expected (1)              : 1
 caught       P4 the file of its format  (theStudentsFolderWithTheTaskModel) – caught: Compared values are not the same Actual   (book(u"heft2.qupil"_s).value(u"format"_s).toInt()): 0 Expected (2)                                                : 2
-caught       P4 inbox: one answer per round  (inboxAnswersAndDays) – caught: Compared values are not the same Actual   (inbox.answers.size()): 2 Expected (3)                   : 3
-caught       P4 inbox: the newer answer  (inboxAnswersAndDays) – caught: Compared values are not the same Actual   (of(u"t1"_s, u"r1"_s).value(u"practised"_s).toInt()): 1 Expected (2)                                                 :
 caught       P4 inbox: the newer word per day  (inboxAnswersAndDays) – caught: 'inbox.days.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool()' returned FALSE. ()
-caught       P4 inbox: odd values  (inboxAnswersAndDays) – caught: Compared values are not the same Actual   (of(u"t2"_s, u"r1"_s).value(u"practised"_s).toInt()): 99 Expected (0)                                                 
 caught       P4 app: the new book first  (newBookBeforeTheOldOne) – caught: '!task(u"n1"_s).isEmpty()' returned FALSE. ()
 caught       P4 app: back to the old book  (newBookBeforeTheOldOne) – caught: '!task(u"t1"_s).isEmpty()' returned FALSE. ()
 caught       P4 app: an answer names its round  (answersBelongToTheirRound) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 0 Expected (4)                                          : 4
@@ -47,4 +44,38 @@ caught       P4 V starting over has words of its own  (startingOverSaysWhereTheO
 caught       P4 V a clock put back  (aClockPutBackLosesNoAnswer) – caught: Compared values are not the same Actual   (answerFor(QJsonObject{{u"answers"_s, inbox.answers}}, u"n1"_s, u"r1"_s).value(u"practised"_s).toInt()): 1 Expected (3
 caught       P4 B days since the card's own lesson  (practiceDaysOfTwoLessons) – caught: Compared lists have different sizes. Actual   (shown(m_membership).value(u"days"_s).toStringList()) size: 1 Expected (QStringList({ u"2026-11-18"_s, u"2026-11-2
 caught       P4 B app: the days of the older lesson too  (practiceDaysSinceTheLesson) – caught: Compared values are not the same Actual   (days().first()): "11-20+" Expected (u"11-18+"_s)   : "11-18+"
-48 of 48 caught; build restored: ok
+caught       P4 inbox: an answer names its round  (inboxAnswersAndDays) – caught: Compared lists differ at index 0. Actual   (said): "t1  1 1300" Expected ((QStringList{u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_
+caught       P4 inbox: odd values  (inboxAnswersAndDays) – caught: Compared lists have different sizes. Actual   (said) size: 5 Expected ((QStringList{u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_s})
+caught       P4 R1 inbox: what was not said  (inboxKeepsWhatWasNotSaid) – caught: '!a.contains(u"practised"_s) && !a.contains(u"done"_s)' returned FALSE. ()
+caught       P4 R1 inbox: what was not said, old book  (inboxKeepsWhatWasNotSaid) – caught: Compared values are not the same Actual   (inbox.feedback.value(u"t9"_s).toObject().value(u"practiced"_s).toInt()): 0 Expected (3)                              
+caught       P4 R1 app: an answer from before the update  (anAnswerFromBeforeTheUpdate) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 0 Expected (3)                                          : 3
+caught       P4 R1 days since a lesson without a round  (aLessonWithoutANewRound) – caught: Compared values are not the same Actual   (own.value(u"since"_s).toString()): "2026-11-10" Expected (u"2026-11-17"_s)                 : "2026-11-17"
+caught       P4 R1 app: days since a lesson without a round  (practiceDaysSinceTheLesson) – caught: Compared values are not the same Actual   (m_app->current().value(u"practiceSince"_s).toString()): "2026-11-17" Expected (u"2026-11-19"_s)                      
+caught       P4 R1 S4 a task of somebody else  (onlyWhatBelongsToTheStudent) – caught: '!text.contains(u"Gigue"_s) && !text.contains(u"Nur Ida"_s) && !text.contains(u"Kanon"_s) && !text.contains(foreign) && !text.contains(foreignPoint)' returned F
+caught       P4 R1 S4 a task of another card  (onlyWhatBelongsToTheStudent) – caught: '!text.contains(u"Gigue"_s) && !text.contains(u"Nur Ida"_s) && !text.contains(u"Kanon"_s) && !text.contains(foreign) && !text.contains(foreignPoint)' returned F
+caught       P4 R1 S4 a point of another task  (onlyWhatBelongsToTheStudent) – caught: '!text.contains(u"Gigue"_s) && !text.contains(u"Nur Ida"_s) && !text.contains(u"Kanon"_s) && !text.contains(foreign) && !text.contains(foreignPoint)' returned F
+caught       P4 R1 a closing nobody can read  (anUnreadableClosingLeavesTheFiles) – caught: '!m_data->bookletReady(m_student)' returned FALSE. ({"tasks":[{)
+caught       P4 R1 OP-85 parts too short  (aFolderWithoutItsKeyFile) – caught: parts of the key file are too short) '!device.sync->folderExists()' returned FALSE. ()
+caught       P4 R1 the whole round in the old name  (aNameForEveryRound) – caught: 'Booklet::oldAppName(task, a) != Booklet::oldAppName(task, b)' returned FALSE. ()
+caught       P4 R1 open since the first lesson  (openSinceTheFirstLesson) – caught: Compared values are not the same Actual   (tasks.at(0).toObject().value(u"since"_s).toString()): "2026-11-17" Expected (u"2026-11-10"_s)                        
+caught       P4 R1 open since, old book  (openSinceTheFirstLesson) – caught: Compared values are not the same Actual   (old.at(0).toObject().value(u"since"_s).toString()): "2026-11-17" Expected (u"2026-11-10"_s)                          
+caught       P4 R1 days of long ago  (daysOfLongAgoAreGone) – caught: Compared lists have different sizes. Actual   (m_data->practiceBooklet(m_student).value(u"days"_s).toObject().keys()) size: 2 Expected (QStringList { u"2026-11-
+caught       P4 R1 app: a clock put back, old book  (aClockPutBackInTheOldBook) – caught: 'sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"at"_s).toDouble() > first' returned FALSE. ()
+caught       P4 R1 app: the space key  (uiByKeyboard) – caught: 'on(0)' returned FALSE. ()
+caught       P4 R1 app: the focus comes back  (uiByKeyboard) – caught: '!on(0)' returned FALSE. ()
+caught       P4 R1 app: Tab leaves the question  (uiByKeyboard) – caught: 'go(u"practiced-n1-4"_s)' returned FALSE. ()
+caught       P4 R1 each part has its time  (eachPartOfAnAnswerHasItsTime) – caught: 'm_data->applyAnswers(m_student, { phone }, {})' returned FALSE. ()
+caught       P4 R1 the newest word counts  (eachPartOfAnAnswerHasItsTime) – caught: 'm_data->applyAnswers(m_student, { tablet }, {})' returned FALSE. ()
+caught       P4 R1 a missing part says nothing  (whatADeviceDidNotSayStays) – caught: Compared values are not the same Actual   (now())     : "0 1 0" Expected (u"2 1 1"_s): "2 1 1"
+caught       P4 R1 the same instant, the same choice  (whatADeviceDidNotSayStays) – caught: Compared values are not the same Actual   (now())     : "0 1 0" Expected (u"2 1 1"_s): "2 1 1"
+caught       P4 R1 taken back is a word  (eachPartOfAnAnswerHasItsTime) – caught: 'm_data->applyAnswers(m_student, { phone, cleared }, {})' returned FALSE. ()
+caught       P4 R1 app: the same instant  (theTeachersWordAtTheSameInstant) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 1 Expected (3)                                          : 3
+caught       P4 R1 app: only the tapped part is new  (aWordIsSaidOnce) – caught: Compared doubles are not the same (fuzzy compare) Actual   (time(u"works"_s)): 1.79814984219e+12 Expected (works)           : 1.79814983948e+12
+caught       P4 R1 app: only its own words  (aWordIsSaidOnce) – caught: Compared values are not the same Actual   (answerFor(sent(), u"n1"_s, u"r1"_s).value(u"works"_s).toInt()): 3 Expected (1)                                       
+caught       P4 R1 app: a field keeps the focus  (uiByKeyboard) – caught: 'question->hasActiveFocus()' returned FALSE. ()
+caught       P4 R1 app: an old app and not at all  (theOldAppDidNotKnowNotAtAll) – caught: Compared values are not the same Actual   (task(u"n1"_s).value(u"practiced"_s).toInt()): 0 Expected (4)                                          : 4
+caught       P4 R1 app: the page stays by key  (uiByKeyboard) – caught: Compared doubles are not the same (fuzzy compare) Actual   (page->property("contentY").toDouble()): 2 Expected (before)                               : 220.68
+caught       P4 R1 app: a finger ends the focus of the keys  (uiByKeyboard) – caught: '!w->activeFocusItem() || w->activeFocusItem()->property("key").toString().isEmpty()' returned FALSE. ()
+caught       P4 R1 inbox: whole numbers only  (inboxAnswersAndDays) – caught: Compared lists have different sizes. Actual   (said) size: 6 Expected ((QStringList{u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_s})
+caught       P4 R1 inbox: no time beyond all others  (inboxAnswersAndDays) – caught: Compared lists have different sizes. Actual   (said) size: 5 Expected ((QStringList{u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_s})
+79 of 79 caught; build restored: ok

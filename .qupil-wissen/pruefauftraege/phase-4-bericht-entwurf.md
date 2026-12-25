@@ -112,15 +112,14 @@ Zusammenführen mit 20.000 zufälligen Folgen in einem eigenen Modell nachgespie
 
 ## 5. Läufe
 
-Code-Commit `d6f6106e`, danach nur ein erwarteter Text in `tools/dev/sabotage-phase-3.json` (`1405f501`).
+Stand der Runde 2: Code-Commit `e65b0c91`. (Runde 1: `d6f6106e`, Phase 4 48 von 48, Phase 3 306 Fälle.)
 
-- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 97 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800), Bilder der neuen
-  Fälle angesehen. Schüler-App (`tools/dev/student-test.sh`): `tst_booklet` 13, `tst_teacherside` 11, `tst_studentapp` 27, alle grün.
-- **Sabotage Phase 4:** 48 von 48 erkannt (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
-- **Sabotage Phase 3:** alle 306 Fälle auf demselben Stand, 304 im Gesamtlauf wie benannt (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`), zwei im Nachlauf:
-  „R3 UI deletion refused with its reason“ scheiterte im Gesamtlauf an einem früheren Schritt und im Nachlauf am benannten; bei „N11 a failed setup does not say where the old
-  folder is“ war der erwartete Text nach der Änderung am Test veraltet. Keiner blieb unbemerkt.
-- **CI:** Linux, Windows, Sanitizer, Regeln, Android, Übersetzungen und TestFlight-Textlänge grün auf `d6f6106e`. macOS, iOS und der iPhone-Simulator der Schüler-App liefen bei der Übergabe noch (GitHub hatte zuerst keinen Mac frei); vor dem Merge müssen sie grün sein.
+- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 97 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App
+  (`tools/dev/student-test.sh`): `tst_booklet` 14, `tst_teacherside` 12, `tst_studentapp` 33, alle grün; Bild des Beispiels angesehen.
+- **Sabotage Phase 4:** 79 von 79 erkannt (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
+- **Sabotage Phase 3:** 306 von 306 erkannt (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `e65b0c91` alle Prüfungen mindestens einmal grün, auch macOS, iOS, der iOS-Upload-Bau, der iPhone-Simulator und der Android-Emulator der Schüler-App. Je ein zweiter Lauf von macOS und iOS wurde
+  abgebrochen, weil GitHub keinen Mac frei hatte. Vor dem Merge müssen auf dem letzten Commit beide Läufe grün sein.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
@@ -141,18 +140,18 @@ die Nextcloud (`BookletService::available`).
 
 ## Offene Punkte
 
-- OP-10 | Stand: erledigt | Nachweis: `aBrokenChainLeavesTheFiles`, `coupledAfterLessonsWithoutTasks`, `bothFilesOrNone`, `theStudentsFolderWithTheTaskModel`
-- OP-11 | Stand: erledigt | Nachweis: `newBookBeforeTheOldOne`, `newBookOnAnOldNextcloud`, `theBookOfOldStudentApps`
+- OP-10 | Stand: erledigt | Nachweis: `anUnreadableClosingLeavesTheFiles`, `aBrokenChainLeavesTheFiles`, `coupledAfterLessonsWithoutTasks`, `bothFilesOrNone`, `theStudentsFolderWithTheTaskModel`
+- OP-11 | Stand: erledigt | Nachweis: `anAnswerFromBeforeTheUpdate`, `newBookBeforeTheOldOne`, `newBookOnAnOldNextcloud`, `theBookOfOldStudentApps`
 - OP-12 | Stand: erledigt | Nachweis: `theTeacherSeesTheRunningRound`
-- OP-13 | Stand: erledigt | Nachweis: `answersBelongToTheirRound`, `uiSectionsPerLesson`, UI `idea-demo`
-- OP-57 | Stand: erledigt | Nachweis: `whatBecamePrivateNoLongerGoesToTheStudent`, `nothingPrivateLeaves`
+- OP-13 | Stand: erledigt | Nachweis: `aWordIsSaidOnce`, `answersBelongToTheirRound`, `uiSectionsPerLesson`, UI `idea-demo`
+- OP-57 | Stand: erledigt | Nachweis: `onlyWhatBelongsToTheStudent`, `whatBecamePrivateNoLongerGoesToTheStudent`, `nothingPrivateLeaves`
 - OP-85 | Stand: erledigt | Nachweis: `aFolderWithoutItsKeyFile`, `aNewerKeyFileIsNotBroken`
 - OP-86 | Stand: erledigt | Nachweis: `startingOverSaysWhereTheOldFolderIs`, `aFolderWithoutItsKeyFile`
 - OP-87 | Stand: erledigt | Nachweis: `aWrittenLessonIsNoPreparation`
 - OP-89 | Stand: erledigt | Nachweis: UI `reminders-many`
 
 **Noch offen, Ziel Phase 4:** OP-81 (Nachtläufe auf `main`). Der Nachweis sind zwei grüne Nachtläufe nach dem Merge von PR #31; auf Wunsch des Nutzers
-vorgezogen, sie liefen bei der Übergabe noch. Vor dem Merge dieses PR nachsehen.
+am 24.12. vorgezogen: Linux und Windows grün, macOS und der iPhone-Simulator ohne freien Mac abgebrochen. Vor dem Merge dieses PR müssen beide grün sein.
 
 ## Abgleich mit den Leitlinien
 
@@ -161,19 +160,19 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Format 1 aus Format 2 gemacht, gemeinsamer Rahmen `bookletFrame`; `src/shared/BookletInbox.cpp`, `BookletService`, `recordFeedback` und die Karten der Schüler-App erweitert statt neu | `src/app/DataServiceBooklet.cpp`, `student/qml/components/TaskCard.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`; `tools/dev/sabotage-phase-4.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`; `tools/dev/sabotage-phase-4.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests, in jedem Commit | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
 | `A-UI` | Oberflächentest je neuer Funktion | Übetage und Schalter bei der Lehrkraft, viele Erinnerungen; in der Schüler-App Beispiel, Abschnitte, Übetage, Klappen | UI `practice-student-days`, `reminders-many`; `uiExampleAndFeedback`, `uiSectionsPerLesson` |
-| `A-S1` | Kein Datensatz verloren | Antworten werden nur ergänzt, nie überschrieben; ein nicht lesbarer Stand schreibt nichts; „neu beginnen“ behält den Ordner und nennt ihn | `answersGoToTheirRound`, `aBrokenChainLeavesTheFiles`, `startingOverSaysWhereTheOldFolderIs` |
+| `A-S1` | Kein Datensatz verloren | Antworten werden nur ergänzt, nie überschrieben, je Teil mit eigener Zeit; ein nicht lesbarer Stand schreibt nichts; „neu beginnen“ behält den Ordner und nennt ihn | `answersGoToTheirRound`, `aBrokenChainLeavesTheFiles`, `startingOverSaysWhereTheOldFolderIs` |
 | `A-S2` | Schemaänderungen ergänzend | Zwei Felder nur in Schema 9 (Testmodus); Schema 8 unverändert | `v8SchemaHasNoV9Columns` |
 | `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse werden nur gelesen; der Filter für den Schüler ändert sie nicht | `whatBecamePrivateNoLongerGoesToTheStudent` |
-| `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat ist; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `cardsOfTwoLessons` |
+| `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `cardsOfTwoLessons` |
 | `A-S5` | Fremde Dateien löschen nichts | Fremder Schlüssel und unsinnige Werte bleiben liegen oder zählen nicht; eine neuere Schlüsseldatei gilt nicht als kaputt | `inboxAnswersAndDays`, `aNewerKeyFileIsNotBroken` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `answersGoToTheirRound`, `practiceDaysSinceTheLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung mit Test vor der Reparatur und Sabotagefällen „P4 V“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 steht aus; Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runde 1 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, alle repariert (Abschnitt „Review-Runde 1“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
