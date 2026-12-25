@@ -194,7 +194,8 @@ private slots:
                                                    QJsonObject{{u"task"_s, u"t5"_s}, {u"round"_s, u"r1"_s}, {u"works"_s, u"well"_s}, {u"at"_s, 1900.0}},
                                                    QJsonObject{{u"task"_s, u"t6"_s}, {u"round"_s, u"r1"_s}, {u"done"_s, u"yes"_s}, {u"at"_s, 1900.0}},
                                                    answer(u"t7"_s, u"r1"_s, 1, 1, 1e300)},
-                                                  {{u"soon"_s, day(true, 1900)}, {u"2026-11-17"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 1900.0}, {u"script"_s, u"<b>"_s}}}}));
+                                                  {{u"soon"_s, day(true, 1900)}, {u"2026-11-19"_s, day(false, 1e300)}, {u"2026-11-16"_s, QJsonObject{{u"on"_s, u"yes"_s}, {u"at"_s, 1900.0}}},
+                                                   {u"2026-11-17"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 1900.0}, {u"script"_s, u"<b>"_s}}}}));
         const Booklet::Inbox inbox = Booklet::collect(key, files);
         QStringList said;
         for (const QJsonValue &v : std::as_const(inbox.answers)) {
@@ -203,9 +204,9 @@ private slots:
                         .arg(a.value(u"practised"_s).toInt()).arg(a.value(u"at"_s).toDouble());
         }
         said.sort();
-        // Only the newest file of a device; an answer with a value nobody can choose is no answer
-        // (as "nothing chosen" it would replace a good one)
-        QCOMPARE(said, (QStringList{u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_s}));
+        // Every file that can be read, also the one that goes afterwards; an answer with a value nobody
+        // can choose is no answer (as "nothing chosen" it would replace a good one)
+        QCOMPARE(said, (QStringList{u"t1 r1 1 1000"_s, u"t1 r1 1 1300"_s, u"t1 r1 2 1800"_s, u"t1 r1 3 1500"_s, u"t1 r2 4 2000"_s}));
         QCOMPARE(inbox.days.keys(), (QStringList{u"2026-11-17"_s, u"2026-11-18"_s, u"2026-11-19"_s}));
         QVERIFY(!inbox.days.value(u"2026-11-18"_s).toObject().value(u"on"_s).toBool(true));   // taken back on the tablet
         QVERIFY(inbox.days.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool());        // the older word loses
@@ -238,6 +239,107 @@ private slots:
         QCOMPARE(inbox.feedback.keys(), QStringList{u"t9"_s});
         QCOMPARE(inbox.feedback.value(u"t9"_s).toObject().value(u"practiced"_s).toInt(), 3);
         QCOMPARE(inbox.feedback.value(u"t9"_s).toObject().value(u"works"_s).toInt(), 1);
+    }
+
+    void inboxOldBookPartByPart()
+    {
+        // The book of today: the phone said "practised", the tablet later "works", neither knew of
+        // the other. Both count, whichever file is read first or came first (review round 2). A 0
+        // that was sent takes back
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto file = [&key](const QJsonObject &answer) { return feedbackFile(key, {{u"t1"_s, answer}}); };
+        const QByteArray phone = file({{u"practiced"_s, 3}, {u"at"_s, 1000.0}});
+        const QByteArray tablet = file({{u"works"_s, 2}, {u"at"_s, 2000.0}});
+        const auto words = [](const Booklet::Inbox &inbox) {
+            const QJsonObject a = inbox.feedback.value(u"t1"_s).toObject();
+            return u"%1 %2 %3 @%4"_s.arg(a.value(u"practiced"_s).toInt()).arg(a.value(u"works"_s).toInt()).arg(a.value(u"done"_s).toBool() ? 1 : 0)
+                .arg(a.value(u"at"_s).toDouble());
+        };
+        // Both at once, under names in both orders
+        for (const auto &[a, b] : {std::pair(u"a"_s, u"b"_s), std::pair(u"b"_s, u"a"_s)}) {
+            const QHash<QString, QByteArray> files{{u"fb-%1-1000.qupil"_s.arg(a), phone}, {u"fb-%1-2000.qupil"_s.arg(b), tablet}};
+            const Booklet::Inbox inbox = Booklet::collect(key, files);
+            QCOMPARE(words(inbox), u"3 2 0 @2000"_s);
+            // Read once more: nothing new
+            QVERIFY(!Booklet::collect(key, files, QJsonObject{{u"feedback"_s, inbox.feedback}}).changed);
+        }
+        // One after the other, the newer one first and the other way round
+        for (const bool newerFirst : {true, false}) {
+            QHash<QString, QByteArray> files;
+            files.insert(newerFirst ? u"fb-t-2000.qupil"_s : u"fb-p-1000.qupil"_s, newerFirst ? tablet : phone);
+            const Booklet::Inbox first = Booklet::collect(key, files);
+            files.insert(newerFirst ? u"fb-p-1000.qupil"_s : u"fb-t-2000.qupil"_s, newerFirst ? phone : tablet);
+            const Booklet::Inbox second = Booklet::collect(key, files, QJsonObject{{u"feedback"_s, first.feedback}});
+            QVERIFY(second.changed);
+            QCOMPARE(words(second), u"3 2 0 @2000"_s);
+            // The tablet's file cannot be read once: what is known stays
+            const Booklet::Inbox without = Booklet::collect(key, {{u"fb-p-1000.qupil"_s, phone}}, QJsonObject{{u"feedback"_s, second.feedback}});
+            QVERIFY(!without.changed);
+            QCOMPARE(words(without), u"3 2 0 @2000"_s);
+            // Taken back on the tablet, sent as 0
+            files.insert(u"fb-t-3000.qupil"_s, file({{u"practiced"_s, 0}, {u"works"_s, 2}, {u"at"_s, 3000.0}}));
+            QCOMPARE(words(Booklet::collect(key, files, QJsonObject{{u"feedback"_s, second.feedback}})), u"0 2 0 @3000"_s);
+        }
+        // An app of now says when each part was said: the tapped one is new, the other is not
+        QHash<QString, QByteArray> files{{u"fb-t-2000.qupil"_s, tablet}};
+        files.insert(u"fb-p-3000.qupil"_s, file({{u"practiced"_s, 1}, {u"works"_s, 1}, {u"at"_s, 3000.0},
+                                                 {u"times"_s, QJsonObject{{u"practised"_s, 3000.0}, {u"works"_s, 1500.0}}}}));
+        const Booklet::Inbox inbox = Booklet::collect(key, files);
+        QCOMPARE(words(inbox), u"1 2 0 @3000"_s);
+        QVERIFY(!inbox.feedback.value(u"t1"_s).toObject().contains(u"times"_s));   // stored and sent back as always
+        // What Qupil put together before with a hole (0 for what nobody said) is made good
+        const QJsonObject hole{{u"t1"_s, QJsonObject{{u"practiced"_s, 0}, {u"works"_s, 2}, {u"done"_s, false}, {u"at"_s, 2000.0}}}};
+        QCOMPARE(words(Booklet::collect(key, {{u"fb-p-1000.qupil"_s, phone}, {u"fb-t-2000.qupil"_s, tablet}}, QJsonObject{{u"feedback"_s, hole}})),
+                 u"3 2 0 @2000"_s);
+    }
+
+    void inboxDeletesOnlyWhatIsReplaced()
+    {
+        // The newest file of a device is damaged: the one before still holds the answer. It is
+        // read, and stays until a good one replaces it (review round 2, both reviewers)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto said = [](const Booklet::Inbox &inbox) { return inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(-1); };
+        QHash<QString, QByteArray> files;
+        files.insert(u"fb-phone-1000.qupil"_s, feedbackFile(key, {{u"t1"_s, entry(1, 1, 1000)}}));
+        files.insert(u"fb-phone-2000.qupil"_s, feedbackFile(key, {{u"t1"_s, entry(2, 1, 2000)}}));
+        files.insert(u"fb-phone-3000.qupil"_s, feedbackFile(key, {{u"t1"_s, entry(3, 1, 3000)}}).chopped(5));
+        files.insert(u"fb-phone-4000.qupil"_s, QByteArray());
+        Booklet::Inbox inbox = Booklet::collect(key, files);
+        QCOMPARE(said(inbox), 2);
+        QCOMPARE(inbox.superseded, QStringList{u"fb-phone-1000.qupil"_s});
+        QCOMPARE(inbox.unreadable, (QStringList{u"fb-phone-3000.qupil"_s, u"fb-phone-4000.qupil"_s}));
+        QCOMPARE(inbox.devices.size(), 1);
+        QCOMPARE(inbox.devices.at(0).toObject().value(u"at"_s).toDouble(), 2000.0);
+        // None readable: nothing goes, no device
+        inbox = Booklet::collect(Crypto::randomBytes(Crypto::KeySize), files);
+        QVERIFY(inbox.superseded.isEmpty() && inbox.devices.isEmpty());
+        QCOMPARE(inbox.unreadable.size(), 4);
+        // A good one again: all before it can go, the damaged ones too
+        files.insert(u"fb-phone-5000.qupil"_s, feedbackFile(key, {{u"t1"_s, entry(0, 1, 5000)}}));
+        inbox = Booklet::collect(key, files);
+        QCOMPARE(said(inbox), 0);
+        QCOMPARE(inbox.superseded.size(), 4);
+        QVERIFY(inbox.unreadable.isEmpty());
+    }
+
+    void inboxReadsBeforeItDeletes()
+    {
+        // The phone's clock was put back: the later upload has the earlier name. It is read before
+        // it goes, whatever the names say (review round 2)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto file = [&key](const QJsonObject &content) { return Booklet::seal(key, Booklet::Purpose::Feedback, content); };
+        QHash<QString, QByteArray> files;
+        files.insert(u"fb-phone-9000.qupil"_s, file({{u"feedback"_s, QJsonObject{{u"t1"_s, entry(1, 1, 9000)}}}}));
+        files.insert(u"fb-phone-2000.qupil"_s, file({{u"feedback"_s, QJsonObject{{u"t1"_s, entry(3, 1, 9001)}}},
+            {u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, u"r1"_s}, {u"works"_s, 2}, {u"at"_s, 9001.0}}}},
+            {u"days"_s, QJsonObject{{u"2026-11-18"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 9001.0}}}}},
+            {u"questions"_s, QJsonArray{QJsonObject{{u"id"_s, u"q1"_s}, {u"text"_s, u"Wie schnell?"_s}, {u"at"_s, 2000.0}}}}}));
+        const Booklet::Inbox inbox = Booklet::collect(key, files);
+        QCOMPARE(inbox.superseded, QStringList{u"fb-phone-2000.qupil"_s});
+        QCOMPARE(inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(inbox.answers.size(), 1);
+        QCOMPARE(inbox.days.keys(), QStringList{u"2026-11-18"_s});
+        QCOMPARE(inbox.questions.size(), 1);
     }
 
     void inboxDevices()

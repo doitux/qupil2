@@ -69,6 +69,8 @@ public:
     static QDate today();
     //! The device's clock moved by this much (tests)
     static void setClockOffset(qint64 ms);
+    //! For tests: as after a new start, with the state on disk
+    void restart();
 
     QVariantList teachers() const;
     int currentIndex() const { return m_current; }

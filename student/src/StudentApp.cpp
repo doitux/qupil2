@@ -151,6 +151,15 @@ void StudentApp::copyVersion() const
         clipboard->setText(u"Qupil Practice "_s + versionText());
 }
 
+void StudentApp::restart()
+{
+    m_uploadTimer.stop();
+    m_teachers.clear();
+    m_leaving.clear();
+    load();
+    emit changed();
+}
+
 // ---------------------------------------------------------------------------- state on disk
 
 void StudentApp::load()

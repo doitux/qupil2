@@ -176,6 +176,30 @@ class TestStudentApp : public QObject
                 return v.toObject();
         return {};
     }
+    //! The app started with what an app from before phase 4 left on the disk (\a more: its fields)
+    void updatedFrom(const QJsonObject &book, const QJsonObject &feedback, const QJsonObject &more = {})
+    {
+        QJsonObject teacher{{u"demo"_s, false}, {u"link"_s, Booklet::encodeLink(m_link)}, {u"booklet"_s, book}, {u"feedback"_s, feedback},
+                            {u"questions"_s, QJsonArray{}}, {u"said"_s, true}};
+        for (auto it = more.constBegin(); it != more.constEnd(); ++it)
+            teacher.insert(it.key(), it.value());
+        QFile file(m_dir.filePath(u"student.json"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QJsonDocument(QJsonObject{{u"device"_s, u"phone0123"_s}, {u"current"_s, 0}, {u"teachers"_s, QJsonArray{teacher}}}).toJson());
+        file.close();
+        m_app->restart();
+        QCOMPARE(m_app->teachers().size(), 1);
+    }
+    //! The format 1 a teacher's Qupil with the task model writes beside the new one
+    static QJsonObject oldBook(const QString &round, const QJsonObject &echo = {})
+    {
+        QJsonObject old = exampleBooklet();
+        const QString name = Booklet::oldAppName(u"n1"_s, round);
+        old.insert(u"tasks"_s, QJsonArray{QJsonObject{{u"id"_s, name}, {u"date"_s, u"2026-11-17"_s}, {u"title"_s, u"Polonaise"_s}, {u"kind"_s, u"practice"_s}}});
+        if (!echo.isEmpty())
+            old.insert(u"feedback"_s, QJsonObject{{name, echo}});
+        return old;
+    }
     static QStringList texts(const QVariant &list) { return list.toStringList(); }
     void removeAll()
     {
@@ -416,13 +440,10 @@ private slots:
         // Answered in the old book, updated before the teacher's Qupil had seen it: the answer is
         // still there, and "works" alone does not take "practised" away (review round 1)
         const QString round = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
-        QJsonObject old = exampleBooklet();
-        old.insert(u"tasks"_s, QJsonArray{QJsonObject{{u"id"_s, Booklet::oldAppName(u"n1"_s, round)}, {u"date"_s, u"2026-11-17"_s},
-                                                      {u"title"_s, u"Polonaise"_s}, {u"kind"_s, u"practice"_s}}});
-        putBook(old);
-        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
-        QTRY_VERIFY(!task(Booklet::oldAppName(u"n1"_s, round)).isEmpty());
-        m_app->setPracticed(Booklet::oldAppName(u"n1"_s, round), 3);
+        const QString name = Booklet::oldAppName(u"n1"_s, round);
+        putBook(oldBook(round));
+        updatedFrom(oldBook(round), QJsonObject{{name, QJsonObject{{u"practiced"_s, 3}, {u"at"_s, double(QDateTime::currentMSecsSinceEpoch() - 1000)}}}});
+        QCOMPARE(task(name).value(u"practiced"_s).toInt(), 3);
         putBook(taskBooklet(round));
         m_app->refresh();
         QTRY_VERIFY(!task(u"n1"_s).isEmpty());
@@ -497,13 +518,9 @@ private slots:
         // sent that along with "works". Updated, it shows what the teacher sees
         const QString round = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
         const QString name = Booklet::oldAppName(u"n1"_s, round);
-        QJsonObject old = exampleBooklet();
-        old.insert(u"tasks"_s, QJsonArray{QJsonObject{{u"id"_s, name}, {u"date"_s, u"2026-11-17"_s}, {u"title"_s, u"Polonaise"_s}, {u"kind"_s, u"practice"_s}}});
-        old.insert(u"feedback"_s, QJsonObject{{name, QJsonObject{{u"practiced"_s, 0}, {u"works"_s, 0}, {u"done"_s, false}, {u"at"_s, 1000.0}}}});
-        putBook(old);
-        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
-        QTRY_VERIFY(!task(name).isEmpty());
-        m_app->setWorks(name, 2);
+        const double now = double(QDateTime::currentMSecsSinceEpoch());
+        updatedFrom(oldBook(round, {{u"practiced"_s, 0}, {u"works"_s, 0}, {u"done"_s, false}, {u"at"_s, 1000.0}}),
+                    QJsonObject{{name, QJsonObject{{u"practiced"_s, 0}, {u"works"_s, 2}, {u"done"_s, false}, {u"at"_s, now}}}});
         QJsonObject book = taskBooklet(round);
         book.insert(u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, round}, {u"practised"_s, 4}, {u"at"_s, 1000.0},
                                                          {u"times"_s, QJsonObject{{u"practised"_s, 1000.0}}}}});
@@ -512,6 +529,101 @@ private slots:
         QTRY_VERIFY(!task(u"n1"_s).isEmpty());
         QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 4);
         QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 2);
+    }
+
+    void withoutTheNewBookForAWhile()
+    {
+        // The new book is missing for a moment, the old one of the same lesson still has an older
+        // answer: this app knows better, shows its own one and sends only what is tapped (review round 2)
+        const QString round = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
+        const QString name = Booklet::oldAppName(u"n1"_s, round);
+        putBook(taskBooklet(round));
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        m_app->setPracticed(u"n1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        const QJsonObject own = answerFor(sent(), u"n1"_s, round);
+        const double at = own.value(u"at"_s).toDouble();
+        m_cloud->files().remove(u"heft2.qupil"_s);
+        // The echo there: an older "practised", its one time is of a later "works" of the tablet
+        QJsonObject old = oldBook(round, {{u"practiced"_s, 1}, {u"works"_s, 1}, {u"done"_s, false}, {u"at"_s, at + 1}});
+        old.insert(u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, round}, {u"practised"_s, 1}, {u"works"_s, 1}, {u"at"_s, at + 1},
+                                                        {u"times"_s, QJsonObject{{u"practised"_s, at - 5000}, {u"works"_s, at + 1}}}}});
+        putBook(old);
+        m_app->refresh();
+        QTRY_VERIFY(!task(name).isEmpty());
+        QCOMPARE(task(name).value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(task(name).value(u"works"_s).toInt(), 1);
+        m_app->setWorks(name, 2);
+        QCOMPARE(task(name).value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(task(name).value(u"works"_s).toInt(), 2);
+        QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, round).value(u"works"_s).toInt(), 2, 8000);
+        const QJsonObject times = answerFor(sent(), u"n1"_s, round).value(u"times"_s).toObject();
+        QVERIFY(times.value(u"practised"_s).toDouble() == at);   // not said anew
+        QVERIFY(times.value(u"works"_s).toDouble() > at + 1);
+        QVERIFY(!sent().value(u"feedback"_s).toObject().contains(name));
+        // The new book is back: both words are there
+        putBook(taskBooklet(round));
+        m_app->refresh();
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 2);
+    }
+
+    void eachPartInTheBookOfToday()
+    {
+        // Real data still have the old book. The phone said "practised", the teacher sends back
+        // what the tablet said about "works": both show, and a tap says which part is new
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        const auto entry = [this] { return sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject(); };
+        const double at = entry().value(u"at"_s).toDouble();
+        QJsonObject book = exampleBooklet();
+        book.insert(u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"works"_s, 1}, {u"at"_s, at + 1}}}});
+        putBook(book);
+        m_app->refresh();
+        QTRY_COMPARE(task(u"t1"_s).value(u"works"_s).toInt(), 1);
+        QCOMPARE(task(u"t1"_s).value(u"practiced"_s).toInt(), 3);
+        m_app->setDone(u"t1"_s, true);
+        QTRY_VERIFY_WITH_TIMEOUT(entry().value(u"done"_s).toBool(), 8000);
+        // All of it, as a teacher's Qupil of before reads it (one time, the newest) …
+        QCOMPARE(entry().value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(entry().value(u"works"_s).toInt(), 1);
+        QVERIFY(entry().value(u"at"_s).toDouble() > at + 1);
+        // … and when each part was said, for one of now
+        const QJsonObject times = entry().value(u"times"_s).toObject();
+        QVERIFY(times.value(u"practised"_s).toDouble() == at);
+        QVERIFY(times.value(u"works"_s).toDouble() == at + 1);
+        QVERIFY(times.value(u"done"_s).toDouble() == entry().value(u"at"_s).toDouble());
+    }
+
+    void updatedAfterTheClockWasPutBack()
+    {
+        // An app from before phase 4 sent an answer while the clock was a day ahead; then the clock was
+        // put right and the app updated. Its next file is still the newest one (review round 2)
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const double ahead = double(now + 24LL * 3600 * 1000);
+        const QJsonObject was{{u"t1"_s, QJsonObject{{u"practiced"_s, 1}, {u"at"_s, ahead}}}};
+        m_cloud->files().insert(Booklet::feedbackFileName(u"phone0123"_s, qint64(ahead) + 1500),
+                                Booklet::seal(m_link.key, Booklet::Purpose::Feedback, QJsonObject{{u"feedback"_s, was}}));
+        updatedFrom(exampleBooklet(), was, {{u"changedAt"_s, ahead}, {u"sentState"_s, ahead}, {u"sentAt"_s, ahead + 1600}});
+        QCOMPARE(task(u"t1"_s).value(u"practiced"_s).toInt(), 1);
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
+        const Booklet::Inbox inbox = Booklet::collect(m_link.key, m_cloud->files());
+        QCOMPARE(inbox.superseded, QStringList{Booklet::feedbackFileName(u"phone0123"_s, qint64(ahead) + 1500)});
+        QCOMPARE(inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        // With a clock that was right all the time the name is just the time
+        const double before = double(now - 5000);
+        updatedFrom(exampleBooklet(), {}, {{u"changedAt"_s, before}, {u"sentState"_s, before}, {u"sentAt"_s, before}});
+        QFile file(m_dir.filePath(u"student.json"_s));
+        m_app->setPracticed(u"t1"_s, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 2, 8000);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const double last = QJsonDocument::fromJson(file.readAll()).object().value(u"lastFile"_s).toDouble();
+        QVERIFY2(last >= double(now) && last < double(now) + 60000, qPrintable(QString::number(last - double(now))));
     }
 
     void theTeachersWordAtTheSameInstant()
@@ -587,9 +699,10 @@ private slots:
         QVERIFY(said.value(u"2026-11-18"_s).toObject().value(u"on"_s).toBool());
         QVERIFY(!said.value(u"2026-11-19"_s).toObject().value(u"on"_s).toBool(true));
 
-        // From the other device, by the teacher's book
+        // From the other device, by the teacher's book; an odd word is none
         QJsonObject book = taskBooklet();
-        book.insert(u"days"_s, QJsonObject{{u"2026-11-20"_s, day(true, 4.0e12)}, {u"2026-11-18"_s, day(false, 1.0)}});
+        book.insert(u"days"_s, QJsonObject{{u"2026-11-20"_s, day(true, 4.0e12)}, {u"2026-11-18"_s, day(false, 1.0)},
+                                           {u"2026-11-19"_s, day(true, 1e300)}});
         putBook(book);
         m_app->refresh();
         QTRY_COMPARE(days().mid(0, 3), QStringList({u"11-18+"_s, u"11-19."_s, u"11-20+"_s}));

@@ -239,6 +239,14 @@ private slots:
                                        QJsonDocument::fromJson(m_data->coupling(m_student).value(u"questions"_s).toString().toUtf8()).toVariant().toList()));
         QCOMPARE(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"practiced"_s).toInt(), 3);
 
+        // A part another device had said earlier is found later: the same newest time, more in it
+        // (review round 2 of phase 4); the same once more is nothing new
+        QVariantMap more = answer;
+        more.insert(u"done"_s, true);
+        QVERIFY(m_data->applyFeedback(m_student, { { id, more } }, {}));
+        QVERIFY(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"done"_s).toBool());
+        QVERIFY(!m_data->applyFeedback(m_student, { { id, more } }, {}));
+
         // For the pop-up at the start of the lesson
         const QString summary = m_data->bookletSummary(m_student);
         QVERIFY(summary.contains(u"Tonleiter"_s));

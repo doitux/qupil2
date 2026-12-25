@@ -1537,6 +1537,17 @@ private slots:
         QCOMPARE(arrived.count(), 1);   // nothing new
         QCOMPARE(book(u"heft2.qupil"_s).value(u"answers"_s).toArray().size(), 1);
 
+        // The newest file is damaged: the answer before it counts and stays there (S5, review round 2)
+        put(at + 1500, 1);
+        const QString good = folder + u'/' + Booklet::feedbackFileName(u"phone"_s, at + 1500);
+        const QString damaged = folder + u'/' + Booklet::feedbackFileName(u"phone"_s, at + 1700);
+        cloud.files.insert(damaged, cloud.files.value(good).chopped(3));
+        QVERIFY(look());
+        QVERIFY(cloud.files.contains(good) && cloud.files.contains(damaged));
+        QCOMPARE(cloud.files.size(), 4);
+        QCOMPARE(practice.feedback(task, student).value(0).toMap().value(u"practised"_s).toInt(), 1);
+        QCOMPARE(arrived.count(), 2);
+
         // Closings in a circle: nothing written, the student's next answer still comes in
         QSqlQuery q(db.connection());
         QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(round, first)));
@@ -1546,8 +1557,8 @@ private slots:
         QVERIFY(look());
         QCOMPARE(cloud.files.value(folder + u"/heft2.qupil"_s), two);
         QCOMPARE(cloud.files.value(folder + u"/heft.qupil"_s), one);
-        QCOMPARE(cloud.files.size(), 3);
-        QCOMPARE(arrived.count(), 2);
+        QCOMPARE(cloud.files.size(), 3);   // a good file again: the damaged one is gone too
+        QCOMPARE(arrived.count(), 3);
     }
 
 public slots:
