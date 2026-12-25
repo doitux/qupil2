@@ -171,20 +171,33 @@ Rot `08721b59`, grün `11f30f55`:
 `goodbyeWaitsForTheCloud`). Wartende Antworten halten alle Dateien auf: OP-93. Löschen zwei Geräte der Lehrkraft in denselben Sekunden, bleibt eine Lücke (`docs/student-app.md`).
 **Dritter Blick:** kein Blocker, kein Fehler; ein Hinweis zur Überschrift der Übetage (OP-94).
 
+## Review-Runde 4
+
+ChatGPT und DeepSeek auf `179f9b3a` (Code `cd9b3976`): 3 und 2 Blocker, einer davon gleich, zusammen 4; dazu je 2 Punkte für später, einer gleich, zusammen 3. Jeder am Code bestätigt, alle
+repariert. Rot `1478db40`, grün `0ec807f4`, Gegenproben „P4 R5 …“ in `tools/dev/sabotage-phase-4.json`.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Bisheriges Heft: Fehlt die maßgebliche Datei (von einem älteren Qupil gelöscht oder gerade beschädigt), fiel eine richtig gespeicherte Antwort auf eine ältere zurück (ChatGPT B1, echte Daten) | Blocker | Qupil merkt sich zu jeder Antwort selbst, wann jeder Teil gesagt wurde (`partTimes` in `task.feedback`, ohne Schemaänderung, geht nicht zum Schüler); welche Dateien da sind, entscheidet nichts mehr. Beschädigte ältere Dateien warten 120 Tage | `whatIsKnownKeepsItsAge`, `anAnswerWaitsForTheOtherFile`, `inboxDeletesOnlyWhatIsReplaced` |
+| Zwei Geräte aus derselben Sicherung wählten denselben Dateinamen; der Abschied ging samt Ungesendetem verloren (ChatGPT B2) | Blocker | Ein vergebener Name (403) ist kein Ende der Kopplung: späterer Name, dreimal sofort, dann beim nächsten Aktualisieren | `twoDevicesFromOneBackup` |
+| Nie gegebene, pausierte oder fertige Aufgabe ging bei beschädigtem öffentlichem Stand hinaus (ChatGPT B3, DeepSeek 2, S4) | Blocker | Gegeben ist, was ein Abschluss intern als laufend nennt; aus ruhenden Stunden Kopiertes ist gekennzeichnet. Eine Stelle: `Practice::givenTasks` | `pausedBeforeItWasGiven`, `givenStaysGiven`, `nothingPlannedLeaves` |
+| Nicht lesbarer interner Stand gab ein leeres Heft (DeepSeek 1, durch die Reparatur der Runde 3) | Blocker | `Practice::stateIsKnown`: Dann bleibt das Heft, außer ein anderer Abschluss nennt die Aufgabe | `anUnreadableClosingLeavesTheFiles` |
+| Dateien häufen sich nach oftem Neukoppeln (ChatGPT W1, DeepSeek 4) | Später | Worte von vor mehr als 120 Tagen halten keine Datei; gespeichert sind sie | `oldWordsKeepNoFile` |
+| „Neue Antworten“ nur wegen `seen` (ChatGPT W2) | Später | Neu ist nur, was die Lehrkraft anders sieht | `anOlderWordIsNoNews`, `feedback` |
+| „Letzte Rückmeldung“ ohne Antworten des Aufgabenmodells (DeepSeek 3) | Später | Beide Quellen zählen | `anOlderWordIsNoNews` |
+
+**Gleiche Ursache:** Etwas wurde aus dem abgeleitet, was gerade da ist, statt es festzuhalten: das Alter eines Worts aus den Dateien, das Ende der Kopplung aus einer Ablehnung, „gegeben“ aus
+„nicht geplant“. **Gegenprobe des Gegners:** Datei gelöscht, beschädigt, von einem älteren Qupil überschrieben; jeder Zustand einer Aufgabe vor der ersten Stunde; jeder Abschluss einzeln beschädigt.
+
+**Gegenprüfung durch einen frischen Agenten nach der Reparatur** (nur gelesen, eigenes Modell): 1 Blocker, 1 Punkt für später. Ein älteres Qupil schreibt „nichts“ für jeden Teil, den eine Datei nicht
+nennt; war die Datei weg, verdrängte es ein richtiges Wort. Rot `3c5be380`, grün `e098b7ee` (`nothingOfAQupilOfBeforeIsNoWord`). **Zweiter Blick:** kein Blocker. Im Modell (10.000 Folgen je Fall) mit
+nur neuen Lehrer-Qupil 0 falsche Teile, neben einem älteren 18 bis 19 statt 3.633 bis 3.648 im Normalfall. Was neben einem älteren Qupil bleibt, steht in `docs/student-app.md`.
+
 ## 5. Läufe
 
-Stand der Runde 4: Code-Commit `cd9b3976`; am Programm selbst hat sich seit `a6ecf46e` nichts geändert, nur zwei Tests und Erwartungen der Sabotageliste. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91`
-mit 79 von 79 und 306 von 306, Runde 3: `7f9572bb` mit 110 von 110 und 306 von 306.)
+Stand der Runde 5: Code-Commit `e098b7ee`. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306, Runde 4: `cd9b3976` mit 136 und 306 erkannten Gegenproben, jeweils alle.)
 
-- **Lokal:** `tools/dev/check-all.sh` auf `a6ecf46e` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App auf `cd9b3976`
-  (`tools/dev/student-test.sh`): `tst_booklet` 14, `tst_teacherside` 20, `tst_studentapp` 37, alle grün.
-- **Sabotage Phase 4:** alle 136 erkannt, in zwei Läufen: 135 von 136 auf `4998a8fa`, der letzte auf `cd9b3976` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`). Der Lauf davor
-  zeigte eine Lücke: „Eine beschädigte neuere Datei ersetzt nichts“ fiel nicht mehr auf, weil die neue Regel denselben Fall mit abdeckte; `inboxDeletesOnlyWhatIsReplaced` prüft jetzt auch eine gute
-  Datei ohne Antwort. Der eine Fall auf `4998a8fa` war ein Test, der manchmal scheiterte (`updatedAfterTheClockWasPutBack` startete die App neu, während ein Upload noch lief); er wartet jetzt, 40
-  Wiederholungen grün.
-- **Sabotage Phase 3:** 306 von 306 erkannt, auf `d6ca6a89` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
-- **CI:** auf `21c3e45e` alles grün: Desktop (Linux, Windows, macOS, Sanitizer), Android und iOS der Lehrer-App, Schüler-App unter Linux, im Android-Emulator und im iPhone-Simulator samt iOS-Archiv. Von zwei
-  Läufen unter macOS fiel einer mangels freiem Mac aus. Vor dem Merge muss der letzte Commit grün sein.
+Die vollen Läufe dieser Runde laufen noch; ihr Ergebnis steht hier, bevor der Prüfauftrag hinausgeht.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
@@ -201,6 +214,7 @@ die Nextcloud (`BookletService::available`).
 
 - Liegt die Stunde länger zurück, zeigt die App zwei Wochenzeilen: die laufende Woche und die davor (Wochen ab dem Tag der Stunde), also 8 bis 14 Tage rückwärts; die Lehrkraft sieht alle gemeldeten Tage.
 - Schüler-Apps von vor Format 2 kennen nur eine Zeit für die ganze Antwort. Dort bringt die neuere Antwort wie bisher alle Teile mit, bis die App aktualisiert ist.
+- Neben einem älteren Qupil der Lehrkraft bleiben im bisherigen Heft seltene Fälle, in denen ein Teil zu jung eingeschätzt wird oder Zurückgenommenes wieder erscheint; sie enden mit der Aktualisierung.
 - Das bisherige Heft (echte Daten bis Phase 6) trägt eine Zeit je Antwort: Eine offline gegebene Antwort kann bis zum Senden hinter einem neueren Heft verschwinden, wie auf `main`.
 - Das Beispiel in der Schüler-App zeigt schon Format 2, echte Schüler sehen es ab Phase 6. Steht im Testtext.
 
@@ -209,15 +223,15 @@ die Nextcloud (`BookletService::available`).
 - OP-10 | Stand: erledigt | Nachweis: `anUnreadableClosingLeavesTheFiles`, `aBrokenChainLeavesTheFiles`, `coupledAfterLessonsWithoutTasks`, `bothFilesOrNone`, `theStudentsFolderWithTheTaskModel`
 - OP-11 | Stand: erledigt | Nachweis: `withoutTheNewBookForAWhile`, `goodbyeWaitsForTheCloud`, `anAnswerFromBeforeTheUpdate`, `newBookBeforeTheOldOne`, `newBookOnAnOldNextcloud`, `theBookOfOldStudentApps`
 - OP-12 | Stand: erledigt | Nachweis: `theTeacherSeesTheRunningRound`
-- OP-13 | Stand: erledigt | Nachweis: `everyOrderOfTheAnswersIsTheSame`, `aWordIsSaidOnce`, `answersBelongToTheirRound`, `uiSectionsPerLesson`, UI `idea-demo`
-- OP-57 | Stand: erledigt | Nachweis: `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `givenStaysGiven`, `whatBecamePrivateNoLongerGoesToTheStudent`, `nothingPrivateLeaves`
+- OP-13 | Stand: erledigt | Nachweis: `everyOrderOfTheAnswersIsTheSame`, `whatIsKnownKeepsItsAge`, `aWordIsSaidOnce`, `answersBelongToTheirRound`, `uiSectionsPerLesson`, UI `idea-demo`
+- OP-57 | Stand: erledigt | Nachweis: `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `pausedBeforeItWasGiven`, `givenStaysGiven`, `whatBecamePrivateNoLongerGoesToTheStudent`, `nothingPrivateLeaves`
 - OP-85 | Stand: erledigt | Nachweis: `aFolderWithoutItsKeyFile`, `aNewerKeyFileIsNotBroken`
 - OP-86 | Stand: erledigt | Nachweis: `startingOverSaysWhereTheOldFolderIs`, `aFolderWithoutItsKeyFile`
 - OP-87 | Stand: erledigt | Nachweis: `aWrittenLessonIsNoPreparation`
 - OP-89 | Stand: erledigt | Nachweis: UI `reminders-many`
 
-**Noch offen, Ziel Phase 4:** OP-81 (Nachtläufe auf `main`). Der Nachweis sind zwei grüne Nachtläufe nach dem Merge von PR #31; auf Wunsch des Nutzers
-am 24.12. vorgezogen: Linux und Windows grün, macOS und der iPhone-Simulator ohne freien Mac abgebrochen. Vor dem Merge dieses PR müssen beide grün sein.
+**Noch offen, Ziel Phase 4:** OP-81 (Nachtläufe auf `main`). Am 25.12. auf Wunsch des Nutzers neu gestartet: Oberflächentest unter Linux, Windows und macOS grün (Lauf 51630724347; rot ist dort nur der
+Hilfsjob für den Bildvergleich wegen einer veralteten Paketliste, mit `e1525c7d` behoben); der iPhone-Simulator (Lauf 51630727529) läuft noch. Vor dem Merge dieses PR müssen die Tests beider grün sein.
 
 ## Abgleich mit den Leitlinien
 
@@ -226,19 +240,19 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Format 1 aus Format 2 gemacht, gemeinsamer Rahmen `bookletFrame`; `src/shared/BookletInbox.cpp`, `BookletService`, `recordFeedback` und die Karten der Schüler-App erweitert statt neu | `src/app/DataServiceBooklet.cpp`, `student/qml/components/TaskCard.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`; `tools/dev/sabotage-phase-4.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`; `tools/dev/sabotage-phase-4.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests, in jedem Commit | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
 | `A-UI` | Oberflächentest je neuer Funktion | Übetage und Schalter bei der Lehrkraft, viele Erinnerungen; in der Schüler-App Beispiel, Abschnitte, Übetage, Klappen | UI `practice-student-days`, `reminders-many`; `uiExampleAndFeedback`, `uiSectionsPerLesson` |
-| `A-S1` | Kein Datensatz verloren | Antworten werden nur ergänzt, nie überschrieben, je Teil mit eigener Zeit; Dateien des Schülers gehen erst, wenn alles gespeichert ist und nichts nur in ihnen steht; ein nicht lesbarer Stand schreibt nichts; „neu beginnen“ behält den Ordner und nennt ihn | `everyOrderOfTheAnswersIsTheSame`, `inboxDeletesOnlyWhatIsReplaced`, `inboxKeepsTheOnlyFileOfAWord`, `answersGoToTheirRound`, `aBrokenChainLeavesTheFiles`, `startingOverSaysWhereTheOldFolderIs` |
-| `A-S2` | Schemaänderungen ergänzend | Drei Felder nur in Schema 9 (Testmodus); Schema 8 unverändert | `v8SchemaHasNoV9Columns` |
+| `A-S1` | Kein Datensatz verloren | Antworten werden nur ergänzt, nie überschrieben, je Teil mit eigener Zeit; Dateien des Schülers gehen erst, wenn alles gespeichert ist und nichts nur in ihnen steht; ein nicht lesbarer Stand schreibt nichts; „neu beginnen“ behält den Ordner und nennt ihn | `everyOrderOfTheAnswersIsTheSame`, `inboxDeletesOnlyWhatIsReplaced`, `inboxKeepsTheOnlyFileOfAWord`, `whatIsKnownKeepsItsAge`, `answersGoToTheirRound`, `aBrokenChainLeavesTheFiles`, `startingOverSaysWhereTheOldFolderIs` |
+| `A-S2` | Schemaänderungen ergänzend | Drei Felder nur in Schema 9 (Testmodus); Schema 8 unverändert. Im Textfeld `task.feedback` steht zusätzlich `partTimes`; ein älteres Qupil liest es nicht und kommt damit zurecht | `v8SchemaHasNoV9Columns`, `feedback`, `nothingOfAQupilOfBeforeIsNoWord` |
 | `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse werden nur gelesen; der Filter für den Schüler ändert sie nicht | `whatBecamePrivateNoLongerGoesToTheStudent` |
-| `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat, geplant oder Entwurf ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `cardsOfTwoLessons` |
+| `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat, geplant oder Entwurf ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `pausedBeforeItWasGiven`, `cardsOfTwoLessons` |
 | `A-S5` | Fremde Dateien löschen nichts | Fremder Schlüssel und unsinnige Werte bleiben liegen oder zählen nicht; eine beschädigte Datei ersetzt keine gute; eine neuere Schlüsseldatei gilt nicht als kaputt | `inboxDeletesOnlyWhatIsReplaced`, `inboxAnswersAndDays`, `aNewerKeyFileIsNotBroken` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
 | `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-94 (Phase 6) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `answersGoToTheirRound`, `practiceDaysSinceTheLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 3 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R4“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 3“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 4 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R5“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 4“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
