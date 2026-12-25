@@ -195,9 +195,16 @@ nur neuen Lehrer-Qupil 0 falsche Teile, neben einem älteren 18 bis 19 statt 3.6
 
 ## 5. Läufe
 
-Stand der Runde 5: Code-Commit `e098b7ee`. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306, Runde 4: `cd9b3976` mit 136 und 306 erkannten Gegenproben, jeweils alle.)
+Stand der Runde 5: Code-Commit `e098b7ee`; danach nur Doku, ein Schritt in `ui-test.yml`, zwei Fälle der Sabotageliste und Prüfunterlagen. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306,
+Runde 3: `7f9572bb` mit 110 und 306, Runde 4: `cd9b3976` mit 136 und 306 erkannten Gegenproben, jeweils alle.)
 
-Die vollen Läufe dieser Runde laufen noch; ihr Ergebnis steht hier, bevor der Prüfauftrag hinausgeht.
+- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
+  `tst_booklet` 14, `tst_teacherside` 24, `tst_studentapp` 38, alle grün.
+- **Sabotage Phase 4:** alle 153 erkannt, in zwei Läufen: 151 von 153 auf `a2863482`, die beiden übrigen auf `4e744d20` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`). Bei beiden lag es
+  an der Liste: eine erwartete Fehlerstelle hatte sich verschoben, ein Fall benutzte einen Parameter, den es nicht mehr gibt.
+- **Sabotage Phase 3:** 306 von 306 erkannt, auf `999f9e17` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `4e744d20` Desktop (Linux, Windows, macOS, Sanitizer), Android und iOS der Lehrer-App grün; auf `3b0e4fd6` Schüler-App unter Linux und im Android-Emulator grün. Ohne freien Mac abgebrochen:
+  je ein doppelter Lauf unter macOS und iOS und beide iOS-Jobs der Schüler-App (zuletzt grün auf `21c3e45e`). Vor dem Merge müssen sie auf dem letzten Stand der Schüler-App grün sein.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
