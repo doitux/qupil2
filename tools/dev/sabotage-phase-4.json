@@ -1262,7 +1262,7 @@
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxDeletesOnlyWhatIsReplaced",
-   "expect": "(inbox.superseded)"
+   "expect": "(Booklet::collect(key, again).superseded)"
   }
  },
  {
