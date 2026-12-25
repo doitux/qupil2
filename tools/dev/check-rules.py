@@ -361,6 +361,12 @@ def check_open_points():
     state and evidence in that phase's newest report, so none is overlooked."""
     points = open_points()
     reports = phase_reports()
+    # A point a report or a review request names must stand in the list, else the phase it was put
+    # off to never sees it (review round 2 of phase 4: OP-90 stood in the report only)
+    for folder in ("pruefberichte", "pruefauftraege"):
+        for doc in sorted((KNOWLEDGE / folder).glob("*.md")):
+            for point in sorted(set(re.findall(r"\bOP-\d{2,}\b", doc.read_text(encoding="utf-8"))) - set(points)):
+                fail("offene-punkte", doc.name, f"{point} is named here, but not in {OPEN_POINTS}")
     for point, (phase, state) in sorted(points.items()):
         if state == "erledigt" and phase not in reports:
             fail("offene-punkte", OPEN_POINTS, f"{point} is done, but phase {phase} has no report")

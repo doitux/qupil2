@@ -5,6 +5,7 @@
 // coupling, loading, feedback going back, errors, the example, settings.
 // Invented data only.
 
+#include "AnswerMerge.h"
 #include "Booklet.h"
 #include "BookletInbox.h"
 #include "OldAppName.h"
@@ -665,7 +666,12 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
         QCOMPARE(m_cloud->puts, 2);
         const Booklet::Inbox inbox = Booklet::collect(m_link.key, m_cloud->files());
-        QCOMPARE(answerFor(QJsonObject{{u"answers"_s, inbox.answers}}, u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 3);
+        QList<QJsonObject> said;
+        for (const QJsonValue &v : std::as_const(inbox.answers))
+            said << v.toObject();
+        QCOMPARE(Booklet::mergeAnswers(said).value(u"practised"_s).toInt(), 3);
+        QCOMPARE(inbox.superseded.size(), 1);
+        QVERIFY(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"practised"_s).toInt() == 3);   // the newest name has the newest state
         // Kept over a restart too
         QFile file(m_dir.filePath(u"student.json"_s));
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -746,6 +752,16 @@ private slots:
         m_app->refresh();
         QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 3);
         QCOMPARE(days().size(), 7);
+        QCOMPARE(days().first(), u"11-18+"_s);
+        QCOMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-17"_s);
+        // The older one gave nothing to do: no section, but its days can still be marked (review round 2)
+        QJsonObject nothing = cards.at(0).toObject();
+        nothing.insert(u"tasks"_s, QJsonArray{});
+        cards.replace(0, nothing);
+        two.insert(u"cards"_s, cards);
+        putBook(two);
+        m_app->refresh();
+        QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 2);
         QCOMPARE(days().first(), u"11-18+"_s);
         QCOMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-17"_s);
 

@@ -308,9 +308,11 @@ public:
     Q_INVOKABLE QVariantMap couplingDevices(const QString &studentId) const;
     bool setCouplingDevices(const QString &studentId, const QVariantList &devices);
     //! The student's answers from the practice book: feedback per task id ({practiced,
-    //! works, done, at}, the newer one wins) and questions (they replace the stored ones;
-    //! what is marked as read here stays so). True only when something new was stored
-    bool applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions);
+    //! works, done, at} as BookletInbox puts it together from all devices; an older one than
+    //! the stored never wins) and questions (they replace the stored ones; what is marked as
+    //! read here stays so). True only when something new was stored; \a kept: false when it
+    //! could not be stored – then no file it came in may be deleted
+    bool applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions, bool *kept = nullptr);
     /*!
         What the student's practice book shows (format 1, docs/student-app.md): the next
         lessons, open tasks with the student's answers,
@@ -336,9 +338,10 @@ public:
         done, at}; from old apps {name} instead of task and round) of all devices together. Per
         part the newest word counts, a missing part says nothing; they go to their round or
         nowhere. \a days ({ISO day: {on, at}}): the days the
-        student practised, the newer word per day counts. True when anything new was taken in.
+        student practised, the newer word per day counts. Every answer is stored, whichever
+        came first; true when what is shown changed. \a kept as with applyFeedback()
     */
-    bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days);
+    bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept = nullptr);
     //! The days marked as practised since the last lesson of the card:
     //! { since (ISO day of that lesson, "" none), days (ISO days, oldest first) }
     Q_INVOKABLE QVariantMap practiceDays(const QString &studentId, const QString &cardId) const;   // {since, days (ISO), text}
@@ -551,8 +554,6 @@ private:
     QStringList bookletMemberships(const QString &studentId) const;
     QJsonObject bookletFrame(const QVariantMap &coupling, const QStringList &memberships) const;
     QJsonObject practiceBookletForOldApps(const QString &studentId) const;
-    //! The task and the round behind a name practiceBookletForOldApps() gave ("" none)
-    QPair<QString, QString> taskAndRound(const QString &studentId, const QString &oldAppName) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;

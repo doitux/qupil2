@@ -150,6 +150,7 @@ private:
     };
 
     void load();
+    qint64 lastFileOfAnOlderApp() const;
     void save() const;
     Teacher *find(const QString &id);
     Teacher *currentTeacher();
@@ -164,7 +165,7 @@ private:
     void touch(Teacher &teacher);
     void setBusy(bool on);
     void setScanError(const QString &error);
-    QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId) const;
+    static QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId);
     //! Format 2: the round the task asks for an answer in; empty: no answer
     static QString roundOf(const Teacher &teacher, const QString &taskId);
     static QJsonObject answerFor(const Teacher &teacher, const QString &taskId, const QString &round);

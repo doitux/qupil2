@@ -63,7 +63,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
     allow.insert(u"days"_s, daysAllowed(c));
     book.insert(u"allow"_s, allow);
 
-    // The cards with something given, in the order of the week
+    // The cards with something given or a lesson held, in the order of the week
     struct Card
     {
         QString id;
@@ -98,7 +98,10 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
     QJsonArray answers;
     for (const Card &card : std::as_const(cards)) {
         const QVariantList given = m_practice->studentState(studentId, card.id).value(u"tasks"_s).toList();
-        if (given.isEmpty())
+        // A lesson that gave nothing says when it was: the practice days count since then
+        // (decision 24.12.2026, B), unless the card has no tasks at all
+        const QString last = m_practice->lastLesson(studentId, card.id);
+        if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c) || !m_practice->tasksEnabled(card.id)))
             continue;
         const QString round = m_practice->activeRound(studentId, card.id);
         const QString entry = m_practice->closing(round).value(u"entry_id"_s).toString();
@@ -142,7 +145,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
         cardArray.append(QJsonObject { { u"id"_s, card.id }, { u"lesson"_s, card.kind == 3 ? u"ensemble"_s : card.kind == 2 ? u"group"_s : u"single"_s }, { u"weekdays"_s, weekdays },
                                        { u"start"_s, card.start }, { u"round"_s, round },
                                        { u"date"_s, m_store->get(u"lesson_entry"_s, entry).value(u"date"_s).toString() },
-                                       { u"last"_s, m_practice->lastLesson(studentId, card.id) },
+                                       { u"last"_s, last },
                                        { u"tasks"_s, tasks } });
     }
     book.insert(u"cards"_s, cardArray);
@@ -194,9 +197,11 @@ QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) con
                         QJsonObject { { u"practiced"_s, practised > Practice::Much ? 0 : practised },   // "not at all" is new
                                       { u"works"_s, a.value(u"works"_s) }, { u"done"_s, a.value(u"done"_s) }, { u"at"_s, a.value(u"at"_s) } });
     }
+    // "answers" stay in it: an old app does not look at them, a new one that finds only this file
+    // reads there how old each word is (StudentApp::answerFor)
     QJsonObject old = book;
     old.insert(u"format"_s, 1);
-    for (const QString &key : { u"cards"_s, u"answers"_s, u"days"_s })
+    for (const QString &key : { u"cards"_s, u"days"_s })
         old.remove(key);
     QJsonObject allow = old.value(u"allow"_s).toObject();
     allow.remove(u"days"_s);
@@ -206,27 +211,14 @@ QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) con
     return old;
 }
 
-QPair<QString, QString> DataService::taskAndRound(const QString &studentId, const QString &oldAppName) const
-{
-    const QString task = oldAppName.section(u'~', 0, 0);
-    QString round;
-    for (const QVariant &v : m_practice->closings(studentId, m_store->get(u"practice_task"_s, task).value(u"card_id"_s).toString())) {
-        const QString id = v.toMap().value(u"id"_s).toString();
-        if (Qupil::Booklet::oldAppName(task, id) == oldAppName)
-            round = id;
-    }
-    return { task, round };
-}
-
-bool DataService::applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days)
+bool DataService::applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept)
 {
     const QVariantMap c = coupling(studentId);
+    if (kept)
+        *kept = !c.isEmpty();
     if (c.isEmpty() || !m_practice->available())
         return false;
-    const auto count = [this, &studentId] {
-        return rows(u"SELECT COUNT(*) AS n FROM task_feedback WHERE student_id = ?"_s, { studentId }).first().toMap().value(u"n"_s).toInt();
-    };
-    const int before = count();
+    bool news = false;
     m_store->beginBatch();
     // Every device's word is kept as it was said, with the time of each part; which of them counts
     // is decided by mergeAnswers() (AnswerMerge.h), here as in the student's app. A missing part
@@ -234,8 +226,8 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     for (const QVariant &v : answers) {
         const QVariantMap a = v.toMap();
         const bool old = a.contains(u"name"_s);
-        const auto &[task, round] = old ? taskAndRound(studentId, a.value(u"name"_s).toString())
-                                        : QPair<QString, QString>(a.value(u"task"_s).toString(), a.value(u"round"_s).toString());
+        const auto [task, round] = old ? Qupil::Booklet::taskAndRoundOf(a.value(u"name"_s).toString())
+                                       : std::pair(a.value(u"task"_s).toString(), a.value(u"round"_s).toString());
         QVariantMap times;
         for (const QString &part : Qupil::Booklet::answerParts())
             if (const double at = Qupil::Booklet::saidAt(QJsonObject::fromVariantMap(a), part); at > 0)
@@ -244,9 +236,12 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
             continue;
         if (old)
             times.insert(u"old"_s, true);
-        // Refuses what is not of this student, not of this round, or a value nobody can choose
+        // Refuses what is not of this student, not of this round, or a value nobody can choose.
+        // News is what changes the answer shown; an older word is kept without a message
+        const QJsonObject before = m_practice->answer(task, studentId, round);
         m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
                                    a.value(u"done"_s).toBool(), 0, times);
+        news = news || m_practice->answer(task, studentId, round) != before;
     }
     bool ok = true;
     bool newDays = false;
@@ -255,13 +250,12 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
         QJsonObject known = daysOf(c);
         for (auto it = days.constBegin(); it != days.constEnd(); ++it) {
             const QDate day = QDate::fromString(it.key(), Qt::ISODate);
-            const QVariantMap theirs = it.value().toMap();
-            const double at = theirs.value(u"at"_s).toDouble();
+            const QJsonObject theirs = Qupil::Booklet::wordOfADay(QJsonObject::fromVariantMap(it.value().toMap()));
             // A day further: the student's phone may be in another time zone
-            if (!day.isValid() || day > today.addDays(1) || day < today.addDays(-kDaysKept) || at <= 0
-                || at <= known.value(it.key()).toObject().value(u"at"_s).toDouble())
+            if (theirs.isEmpty() || !day.isValid() || day > today.addDays(1) || day < today.addDays(-kDaysKept)
+                || theirs.value(u"at"_s).toDouble() <= known.value(it.key()).toObject().value(u"at"_s).toDouble())
                 continue;
-            known.insert(it.key(), QJsonObject { { u"on"_s, theirs.value(u"on"_s).toBool() }, { u"at"_s, at } });
+            known.insert(it.key(), theirs);
             newDays = true;
         }
         if (newDays) {
@@ -269,7 +263,10 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
                                  { { u"practice_days"_s, QString::fromUtf8(QJsonDocument(known).toJson(QJsonDocument::Compact)) } });
         }
     }
-    return m_store->endBatch(ok) && ok && (newDays || count() > before);
+    ok = m_store->endBatch(ok) && ok;
+    if (kept)
+        *kept = ok;
+    return ok && (newDays || news);
 }
 
 QVariantMap DataService::practiceDays(const QString &studentId, const QString &cardId) const

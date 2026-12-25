@@ -14,6 +14,7 @@
 
 #include <algorithm>
 
+#include "AnswerMerge.h"
 #include "Clock.h"
 #include "Database.h"
 #include "Ids.h"
@@ -320,9 +321,12 @@ bool DataService::setCouplingDevices(const QString &studentId, const QVariantLis
     return true;
 }
 
-bool DataService::applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions)
+bool DataService::applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions,
+                                bool *kept)
 {
     const QVariantMap c = coupling(studentId);
+    if (kept)
+        *kept = !c.isEmpty();
     if (c.isEmpty())
         return false;
     bool stored = false;
@@ -331,14 +335,13 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
         if (!it.key().contains(u'~'))
             continue;
-        QVariantMap a = it.value().toMap();
+        QVariantMap a = Qupil::Booklet::fromOldApp(QJsonObject::fromVariantMap(it.value().toMap())).toVariantMap();
         a.insert(u"name"_s, it.key());
-        if (a.contains(u"practiced"_s))
-            a.insert(u"practised"_s, a.take(u"practiced"_s));
         named << a;
     }
+    bool answersKept = true;
     if (!named.isEmpty())
-        stored = applyAnswers(studentId, named, {});
+        stored = applyAnswers(studentId, named, {}, &answersKept);
     // Only tasks of this student
     QSet<QString> own;
     for (const QVariant &v : rows(u"SELECT t.id FROM task t JOIN membership m ON m.id = t.membership_id "
@@ -351,7 +354,10 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
             continue;
         const QVariantMap theirs = it.value().toMap();
         const QVariantMap mine = feedbackMap(m_store->get(u"task"_s, it.key()).value(u"feedback"_s).toString());
-        if (!mine.isEmpty() && theirs.value(u"at"_s).toDouble() <= mine.value(u"at"_s).toDouble())
+        // Never an older one; as new as the stored one it can say more (a part of another device
+        // that was read later)
+        if (!mine.isEmpty() && (theirs.value(u"at"_s).toDouble() < mine.value(u"at"_s).toDouble()
+                                || QJsonObject::fromVariantMap(theirs) == QJsonObject::fromVariantMap(mine)))
             continue;
         ok = ok && m_store->update(u"task"_s, it.key(),
                                    { { u"feedback"_s, QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(theirs))
@@ -377,7 +383,10 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
                                    { { u"questions"_s, QString::fromUtf8(QJsonDocument(merged).toJson(QJsonDocument::Compact)) } });
         stored = true;
     }
-    return m_store->endBatch(ok) && ok && stored;
+    ok = m_store->endBatch(ok) && ok;
+    if (kept)
+        *kept = ok && answersKept;
+    return ok && stored;
 }
 
 QJsonObject DataService::bookletContent(const QString &studentId) const

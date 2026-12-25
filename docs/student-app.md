@@ -76,6 +76,10 @@ share API), `src/shared/QrCode` (teacher: the QR code, `3rdparty/qrcodegen`),
   ("ask for a new code"); an ended link shows "ended by your teacher", the last state
   stays readable.
 - Only what the teacher marked for the student goes in; private notes never do.
+- `feedback` echoes what the teacher's Qupil has: a field nobody answered can be missing (0). An
+  app since phase 4 sends the whole answer as before, plus `times` (when each part was said, see
+  format 2); a teacher's Qupil from before ignores them. `times` never stands in the booklet: an
+  old app would send them back unchanged.
 - `uploads` (since 11/2026): the teacher's Nextcloud takes uploads by link at all. Without
   the field the app goes by `allow` (both are off without uploads).
 
@@ -101,7 +105,9 @@ header are as in format 1.
 }
 ```
 
-- One entry of `cards` per lesson card with something given, in the order of the week. The
+- One entry of `cards` per lesson card with something given, in the order of the week; with
+  `allow.days` also one whose lessons gave nothing (`tasks` empty), so the app knows since when
+  its practice days count. It makes no section on the page. The
   title of a lesson never goes out (it holds names): only `lesson` (`single`, `group`,
   `ensemble`), weekdays and start.
 - `state`: `active`, `paused` (with `until`, may be empty) or `done`. `answer`: the round gave
@@ -115,23 +121,28 @@ header are as in format 1.
   itself. A part that is missing says nothing; 0 with a time was taken back on purpose. What counts
   is decided by one function, `Booklet::mergeAnswers()` (`src/shared/AnswerMerge.h`), in the
   teacher's Qupil and in the student app: per part the newest word of all devices, at the same
-  instant the larger value. An answer with a value nobody can choose is no answer. An app from
+  instant the larger value. The teacher's Qupil keeps every word, also one that changes nothing
+  now, so the order in which files arrive makes no difference. An answer with a value nobody can choose is no answer. An app from
   before format 2 has one time for the whole answer: there the newer answer still brings all its
   parts along, as until now.
 - `round`: the closing the tasks were given in. Every answer names it, so a late one counts for
   the lesson it was meant for and never for the next one. Only answers of the current round are
   echoed.
-- `days`: the days the student marked as practised, the newer word (`at`) per day counts. Only
+- `days`: the days the student marked as practised, the newer word (`at`) per day counts (yes or
+  no with a time, anything else is no word: `Booklet::wordOfADay`). Only
   with `allow.days` (`coupling.allow_days`, a switch of the teacher); days older than 120 days
   are dropped.
 - **Only `Practice::studentState()`** goes in: what a closing gave, without what is private or
   removed since. Only what belongs to this
-  student, this card and this task. A card whose closings are broken or cannot be read (no state
-  can be told): neither file is written, the student keeps the last one (`DataService::bookletReady`).
+  student, this card and this task, no task that is only planned and no point that is a draft. A
+  card whose closings are broken or cannot be read (no state can be told; `Practice::stateIsKnown`
+  looks at every task and point): neither file is written, the student keeps the last one (`DataService::bookletReady`).
 - In the format 1 made from it a task is named `<task id>~<round id, 22 characters>`
   (`src/shared/OldAppName.h`): a new name every round, so an old app starts without an answer and
   its answers find their round. A student app that was updated finds its own answer under that
-  name until the teacher's Qupil has sent it back.
+  name until the teacher's Qupil has sent it back. `answers` stand in this file too: a new app
+  that finds only this one (the other is missing just now) reads and answers as in format 2, an
+  old one does not look at them.
 
 ## What comes back, and which devices have the booklet
 
@@ -139,8 +150,11 @@ A device uploads `fb-<device>-<ms>.qupil` (sealed with the booklet's key, purpos
 "feedback"): `{"device", "written", "feedback", "answers", "days", "questions", "since"?,
 "left"?}` (`answers` and `days`: format 2, the ones of the last 120 days, so an answer given
 without a connection still arrives after the next lesson). Every file
-holds the device's whole state, so the teacher's Qupil reads the newest file per device and
-deletes the older ones (`Booklet::collect`, `src/shared/BookletInbox`).
+holds the device's whole state. The teacher's Qupil reads all files it can open, stores what they
+say, and then deletes the ones older than the newest readable file of the device
+(`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot be opened replaces
+nothing, and nothing is deleted when it could not be stored. The time in the name never goes back
+(`lastFile`); an app updated from before phase 4 starts after the latest time it noted.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once
   (`since`: when the booklet was taken; empty feedback). Nothing of it shows as "sent" to

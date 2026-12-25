@@ -390,9 +390,13 @@ void BookletService::publish(const QString &onlyStudentId)
             const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known);
             if (a.listed)
                 m_data->setCouplingDevices(a.studentId, inbox.devices.toVariantList());
-            const bool answered = m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap());
-            if ((inbox.changed && m_data->applyFeedback(a.studentId, inbox.feedback.toVariantMap(), inbox.questions.toVariantList())) || answered)
+            bool kept = true;
+            bool feedbackKept = true;
+            const bool answered = m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap(), &kept);
+            if ((inbox.changed && m_data->applyFeedback(a.studentId, inbox.feedback.toVariantMap(), inbox.questions.toVariantList(), &feedbackKept)) || answered)
                 arrived << a.studentId;
+            if (!kept || !feedbackKept)
+                continue;   // not stored here: its files stay, the next look tries again
             const QString folder = [&] {
                 for (const Student &s : students)
                     if (s.id == a.studentId)

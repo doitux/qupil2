@@ -24,6 +24,34 @@ inline QList<QString> answerParts()
     return { QStringLiteral("practised"), QStringLiteral("works"), QStringLiteral("done") };
 }
 
+//! 2^53, in ms: from there on a number has no "a little later" any more, no word could follow
+inline constexpr double FarthestTime = 9007199254740992.0;
+
+//! An answer in the words of format 1 ("practiced") and back
+inline QJsonObject fromOldApp(QJsonObject answer)
+{
+    if (answer.contains(QStringLiteral("practiced")))
+        answer.insert(QStringLiteral("practised"), answer.take(QStringLiteral("practiced")));
+    return answer;
+}
+inline QJsonObject toOldApp(QJsonObject answer)
+{
+    if (answer.contains(QStringLiteral("practised")))
+        answer.insert(QStringLiteral("practiced"), answer.take(QStringLiteral("practised")));
+    return answer;
+}
+
+//! What was said about a day, { on, at }; empty when that is no yes or no, or has no time a later
+//! word can follow (as "not practised" it would take a good word away)
+inline QJsonObject wordOfADay(const QJsonObject &said)
+{
+    const QJsonValue on = said.value(QStringLiteral("on"));
+    const double at = said.value(QStringLiteral("at")).toDouble();
+    if (!on.isBool() || !(at > 0 && at < FarthestTime))
+        return {};
+    return { { QStringLiteral("on"), on }, { QStringLiteral("at"), at } };
+}
+
 //! When \a part was said in \a answer; 0: not at all
 inline double saidAt(const QJsonObject &answer, const QString &part)
 {

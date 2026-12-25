@@ -210,6 +210,20 @@ void StudentApp::load()
             m_leaving.append(*t);
     if (m_current >= m_teachers.size())
         m_current = 0;
+    if (!root.contains(u"lastFile"_s))
+        m_lastFile = lastFileOfAnOlderApp();
+}
+
+qint64 StudentApp::lastFileOfAnOlderApp() const
+{
+    // An app from before phase 4 did not note the time in the name of its last file. When the
+    // clock was ahead then and is right now, everything else it noted is later than now: the
+    // next file gets a name after that (the upload took a moment, hence the minute)
+    qint64 last = 0;
+    for (const QList<Teacher> *list : {&m_teachers, &m_leaving})
+        for (const Teacher &t : *list)
+            last = std::max({last, t.changedAt, t.sentAt, t.sentState, t.since, t.left, t.fetched.isValid() ? t.fetched.toMSecsSinceEpoch() : 0});
+    return last > nowMs() ? last + 60000 : 0;
 }
 
 void StudentApp::save() const
@@ -298,17 +312,15 @@ void StudentApp::setCurrentIndex(int index)
     emit changed();
 }
 
-QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskId) const
+QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskId)
 {
-    // The teacher's Qupil sends back what it received (also from the student's other devices);
-    // whatever is newer wins
-    const QJsonObject mine = teacher.feedback.value(taskId).toObject();
-    const QJsonObject theirs = teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject();
-    if (theirs.isEmpty())
-        return mine;
-    if (mine.isEmpty())
-        return theirs;
-    return mine.value(u"at"_s).toDouble() > theirs.value(u"at"_s).toDouble() ? mine : theirs;
+    // In the old book beside a new one the name holds the round: the same answer as there
+    if (const auto [task, round] = Booklet::taskAndRoundOf(taskId); !task.isEmpty())
+        return answerFor(teacher, task, round);
+    // The book of today: the teacher's Qupil sends back what it received (also from the student's
+    // other devices); per part whatever is newer wins
+    return Booklet::mergeAnswers({Booklet::fromOldApp(teacher.feedback.value(taskId).toObject()),
+                                  Booklet::fromOldApp(teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject())});
 }
 
 QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
@@ -326,9 +338,7 @@ QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId,
 {
     // Per part the newest word of what this device said – also before it was updated, under the name
     // of the old booklet – and what the teacher sends back; put together as the teacher's Qupil does
-    QJsonObject before = teacher.feedback.value(Booklet::oldAppName(taskId, round)).toObject();
-    if (before.contains(u"practiced"_s))
-        before.insert(u"practised"_s, before.take(u"practiced"_s));
+    QJsonObject before = Booklet::fromOldApp(teacher.feedback.value(Booklet::oldAppName(taskId, round)).toObject());
     // As the teacher's Qupil takes it in: an old app does not know "not at all"
     QJsonObject times{{u"old"_s, true}};
     for (const QString &part : Booklet::answerParts())
@@ -345,7 +355,7 @@ QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId,
 QJsonObject StudentApp::dayFor(const Teacher &teacher, const QString &day)
 {
     const QJsonObject mine = teacher.days.value(day).toObject();
-    const QJsonObject theirs = teacher.booklet.value(u"days"_s).toObject().value(day).toObject();
+    const QJsonObject theirs = Booklet::wordOfADay(teacher.booklet.value(u"days"_s).toObject().value(day).toObject());
     return !theirs.isEmpty() && theirs.value(u"at"_s).toDouble() >= mine.value(u"at"_s).toDouble() ? theirs : mine;
 }
 
@@ -416,7 +426,7 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             QVariantMap task = taskForQml(v.toObject());
             const QJsonObject fb = feedbackFor(teacher, task.value(u"id"_s).toString());
             task.insert(u"answer"_s, true);
-            task.insert(u"practiced"_s, fb.value(u"practiced"_s).toInt());
+            task.insert(u"practiced"_s, fb.value(u"practised"_s).toInt());
             task.insert(u"works"_s, fb.value(u"works"_s).toInt());
             task.insert(u"done"_s, fb.value(u"done"_s).toBool());
             byDate[task.value(u"date"_s).toString()].append(task);
@@ -841,33 +851,39 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
     Teacher *t = currentTeacher();
     if (!t || taskId.isEmpty())
         return;
-    if (isTaskBook(t->booklet)) {
-        // The answer belongs to the round on the page; the next lesson asks anew
-        const QString round = roundOf(*t, taskId);
-        if (round.isEmpty())
-            return;
+    const QString part = field == u"practiced" ? u"practised"_s : field;
+    // The answer belongs to the round on the page; the next lesson asks anew. In the old book
+    // beside a new one (that is missing just now) the name says which round
+    const auto [task, round] = isTaskBook(t->booklet) ? std::pair(taskId, roundOf(*t, taskId)) : Booklet::taskAndRoundOf(taskId);
+    if (isTaskBook(t->booklet) && round.isEmpty())
+        return;
+    if (!round.isEmpty()) {
         // Only what this device says itself, and only the part that was tapped gets a new time:
         // the others may be older than what another device said meanwhile
-        const QString part = field == u"practiced" ? u"practised"_s : field;
-        QJsonObject entry = Booklet::mergeAnswers({t->answers.value(answerKey(taskId, round)).toObject()});
+        QJsonObject entry = Booklet::mergeAnswers({t->answers.value(answerKey(task, round)).toObject()});
         // After the word it changes, also when that came from a device whose clock is ahead
-        const double at = std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, taskId, round), part) + 1);
+        const double at = std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, task, round), part) + 1);
         QJsonObject times = entry.value(u"times"_s).toObject();
         times.insert(part, at);
         entry.insert(part, value);
         entry.insert(u"times"_s, times);
         entry.insert(u"at"_s, std::max(at, entry.value(u"at"_s).toDouble()));
-        entry.insert(u"task"_s, taskId);
+        entry.insert(u"task"_s, task);
         entry.insert(u"round"_s, round);
-        t->answers.insert(answerKey(taskId, round), entry);
+        t->answers.insert(answerKey(task, round), entry);
         touch(*t);
         return;
     }
+    // The book of today: the whole answer as it is now, for a teacher's Qupil that knows one time
+    // for all of it (the newest), and when each part was said for one that knows better
     QJsonObject entry = feedbackFor(*t, taskId);
-    const double before = entry.value(u"at"_s).toDouble();
-    entry.insert(field, value);
-    entry.insert(u"at"_s, std::max(double(nowMs()), before + 1));
-    t->feedback.insert(taskId, entry);
+    const double at = std::max(double(nowMs()), entry.value(u"at"_s).toDouble() + 1);
+    QJsonObject times = entry.value(u"times"_s).toObject();
+    times.insert(part, at);
+    entry.insert(part, value);
+    entry.insert(u"times"_s, times);
+    entry.insert(u"at"_s, at);
+    t->feedback.insert(taskId, Booklet::toOldApp(entry));
     touch(*t);
 }
 

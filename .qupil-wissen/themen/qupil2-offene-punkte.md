@@ -1,12 +1,13 @@
 # Qupil 2 – Offene Punkte („später“)
 
-Stand: 23.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in einem Prüfbericht oder Review als
+Stand: 25.12.2026. **Verbindlich nach Leitlinien §4.7:** Jeder Punkt, der in einem Prüfbericht oder Review als
 „später“ eingestuft wird, steht hier mit Nummer, Herkunft und Zielphase. Vor dem Start einer Phase liest der
 ausführende Agent alle Punkte mit dieser Zielphase und nimmt sie in seine Aufgabenliste auf. Der Prüfbericht der
 Phase nennt jeden davon mit Nummer und Stand (erledigt mit Test, oder verschoben mit Grund – dann entscheidet der
 Nutzer). Die Regelprüfung (`tools/dev/check-rules.py`) schlägt fehl, wenn ein Punkt einer Phase im Abschnitt
 „## Offene Punkte“ des neuesten Berichts dieser Phase fehlt, dort ohne Nachweis (erledigt) oder ohne Entscheidung
-des Nutzers (verschoben) steht, oder wenn eine Zeile hier vom Format abweicht (Leitlinien §4.7).
+des Nutzers (verschoben) steht, wenn eine Zeile hier vom Format abweicht oder wenn ein Bericht oder Prüfauftrag
+eine Nummer nennt, die hier fehlt (Leitlinien §4.7).
 
 Format je Zeile: `- OP-NN | Ziel: Phase N | Stand: offen/erledigt/verschoben | Punkt (Herkunft)`.
 Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar ist, wann und wie.
@@ -84,6 +85,7 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-87 | Ziel: Phase 4 | Stand: offen | Beim Verwerfen einer Planung, deren Stunde schon eine Notiz hat, sagt die Rückfrage, die Aufgaben seien nicht mehr „dran“. Die Marken bleiben aber, und das ist richtig so (`aWrittenLessonIsNoPreparation`). Nur der Text ist anzupassen (`discardPlan` in `qml/pages/StudentDetail.qml`), nicht das Verhalten. Test: Planung mit Text und Marke, Stunde speichern, Planung verwerfen, Text der Rückfrage (Runde 5 von PR #30, ChatGPT).
 - OP-88 | Ziel: Phase 6 | Stand: offen | Die Karte einer Vorbereitung ohne Text kennt ihre Stunde, ihre Aktionen geben aber nur das Datum weiter (`postponePreparation`, `discardPreparation`, `editPreparation`). Bei zwei offenen Stunden am selben Tag, möglich erst durch den Abgleich der Phase 6, trifft es dann die falsche. Test: eine Stunde mit Notiz und eine nur vorbereitete am selben Tag; Bearbeiten, Schieben und Verwerfen treffen die der Karte (Runde 5 von PR #30, ChatGPT).
 - OP-89 | Ziel: Phase 4 | Stand: offen | Viele Erinnerungen auf einmal: Das Fenster „Erinnerung“ wird höher als ein Handybildschirm (393 × 759, alle Beispiel-Erinnerungen zugleich), der Inhalt rollt nicht und „OK“ liegt außerhalb (`reminderDialog` in `qml/Main.qml`, `AppDialog`). Test: UI-Fall mit so vielen Erinnerungen, „OK“ sichtbar und antippbar (selbst gefunden am 24.12.2026).
+- OP-91 | Ziel: Phase 6 | Stand: offen | `coupling.practice_days` ist ein Feld mit allen Übetagen. Gleichen sich zwei Geräte der Lehrkraft ab, gewinnt das Feld als Ganzes: Ein Tag, den nur das andere Gerät gelesen hatte, fehlt, bis die Dateien des Schülers wieder gelesen werden (jedes Nachsehen liest alle). Vor dem Abgleich des Schemas 9 muss je Tag das neueste Wort gelten. Test: zwei Datenbanken mit verschiedenen Tagen und einem zurückgenommenen, über den Abgleich von `Store` zusammengeführt, beide gleich ohne erneutes Lesen (Review-Runde 2 von Phase 4, ChatGPT W1).
 - OP-78 | Ziel: Phase 6 | Stand: offen | Ältere Grenzen beim Tausch (vor Runde 15 schon so): nach `Swap::Held` bleibt „Ready“ mit geschlossener Datenbank; nach einem Abbruch mitten im Tausch holt der Start `work/before-sync.db` nicht zurück; Kopplungslisten in `meta` gehen bei jedem Ersetzen verloren; beim Einrichten der Nextcloud wird der Schlüssel vor dem Tausch gespeichert (Abbruch genau dazwischen: der nächste Abgleich führt zusammen statt zu ersetzen, ohne Verlust). Test je Fall (Vorprüfung vor Runde 16).
 
 ## Phase 7 (Gruppen, Karten)
@@ -94,6 +96,7 @@ Erledigte Punkte bleiben stehen (mit Commit oder Test), damit nachvollziehbar is
 - OP-43 | Ziel: Phase 7 | Stand: offen | `linkLessons`: übrige Grenzen des Unterrichtsbereichs (D-07) (Bericht Phase 2 §8, ChatGPT).
 - OP-44 | Ziel: Phase 7 | Stand: offen | „Nur für mich“ in Gruppennotizen: alle Kopien gemeinsam (Review Phase 3).
 - OP-45 | Ziel: Phase 7 | Stand: offen | Verlauf: doppelte Einträge bei inhaltsgleichen Enden einer beitretenden Karte (Review Phase 3).
+- OP-90 | Ziel: Phase 7 | Stand: offen | Verbundene Karten: Nach dem Verbinden stehen Aufgaben der zweiten Karte mit `round: true` im gemeinsamen Stand. Das Heft fragt sie unter der Runde der ersten Karte, die schon gegebene Antwort verschwindet aus Heft und Aufgabenkarte (sie bleibt gespeichert und im Verlauf). Heute nicht erreichbar (`linkLessons` ist nicht angeschlossen). Test: zwei Karten mit Antwort verbinden, das Echo im Heft prüfen (Vorprüfung Phase 4).
 
 ## Phase 8 (Mehr Nutzer)
 

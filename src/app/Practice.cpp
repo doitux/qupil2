@@ -1308,7 +1308,7 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
     for (const QVariant &v : tasks(card, studentId)) {
         const QVariantMap t = v.toMap();
         const QString tid = t.value(u"id"_s).toString();
-        if (givenTasks.contains(tid) || !chosen.contains(tid) || t.value(u"private"_s).toBool()
+        if (givenTasks.contains(tid) || !chosen.contains(tid) || t.value(u"private"_s).toBool() || t.value(u"state"_s).toInt() == Planned
             || t.value(u"student_id"_s).toString() != studentId || !family.contains(t.value(u"card_id"_s).toString()))
             continue;
         // Given as running work in that lesson: finished or paused since waits for the next
@@ -1410,9 +1410,21 @@ bool Practice::stateIsKnown(const QString &studentId, const QString &cardId) con
         return true;
     if (c.counts.isEmpty())
         return false;
+    // What stateEntry() writes: a list of tasks, each with its points. Anything else in it is no
+    // state somebody gave; a task that is private or gone by now still is one (review round 2)
+    const auto each = [](const QJsonValue &list, const auto &fine) {
+        if (list.isUndefined())
+            return true;
+        const QJsonArray items = list.toArray();
+        return list.isArray() && std::all_of(items.begin(), items.end(), [&fine](const QJsonValue &v) {
+            return !v.toObject().value(u"id"_s).toString().isEmpty() && fine(v.toObject());
+        });
+    };
     const QJsonDocument given = QJsonDocument::fromJson(c.counts.value(u"public_state"_s).toString().toUtf8());
-    const QJsonValue tasks = given.object().value(u"tasks"_s);
-    return given.isObject() && (tasks.isUndefined() || tasks.isArray());
+    return given.isObject() && each(given.object().value(u"tasks"_s), [&each](const QJsonObject &task) {
+        return task.value(u"title"_s).isString() && task.value(u"state"_s).isDouble()
+               && each(task.value(u"points"_s), [](const QJsonObject &point) { return point.value(u"text"_s).isString(); });
+    });
 }
 
 QString Practice::lastLesson(const QString &studentId, const QString &cardId) const
@@ -1446,7 +1458,8 @@ QVariantMap Practice::studentState(const QString &studentId, const QString &card
 {
     QVariantMap state = currentState(studentId, cardId);
     // By what holds now: a closing never changes, what is private can. And only what belongs to
-    // this student and this card (or one linked with it), whatever a damaged closing holds (S4)
+    // this student and this card (or one linked with it) and was given: no task that was only
+    // planned (D-15), no point that is a draft (D-05), whatever a damaged closing holds (S4)
     const auto now = [this](const QString &entity, const QVariantMap &given) {
         const QVariantMap row = m_data->m_store->get(entity, given.value(u"id"_s).toString());
         return isLive(row) && row.value(u"private"_s).toInt() == 0 ? row : QVariantMap();
@@ -1456,10 +1469,14 @@ QVariantMap Practice::studentState(const QString &studentId, const QString &card
     for (const QVariant &v : state.value(u"tasks"_s).toList()) {
         QVariantMap task = v.toMap();
         const QVariantMap row = now(u"practice_task"_s, task);
-        if (row.isEmpty() || row.value(u"student_id"_s).toString() != studentId || rootCard(row.value(u"card_id"_s).toString()) != card)
+        if (row.isEmpty() || row.value(u"student_id"_s).toString() != studentId || rootCard(row.value(u"card_id"_s).toString()) != card
+            || task.value(u"state"_s).toInt() == Planned)
             continue;
         QVariantList points = task.value(u"points"_s).toList();
-        points.removeIf([&](const QVariant &p) { return now(u"task_point"_s, p.toMap()).value(u"task_id"_s) != row.value(u"id"_s); });
+        points.removeIf([&](const QVariant &p) {
+            const QVariantMap point = now(u"task_point"_s, p.toMap());
+            return point.value(u"task_id"_s) != row.value(u"id"_s) || point.value(u"published_in"_s).toString().isEmpty();
+        });
         task.insert(u"points"_s, points);
         shown << task;
     }
@@ -1635,13 +1652,25 @@ bool Practice::recordFeedback(const QString &taskId, const QString &studentId, c
     const QJsonObject mine = Qupil::Booklet::mergeAnswers({ said });
     if (mine.isEmpty())
         return false;   // nothing said
-    // The same file is read at every look into the folder: what adds nothing is taken in already
-    QList<QJsonObject> known = storedAnswers(taskId, studentId).value(round);
-    const QJsonObject before = Qupil::Booklet::mergeAnswers(known);
-    known << said;
-    if (!before.isEmpty() && Qupil::Booklet::mergeAnswers(known) == before)
-        return true;
+    // Each answer is a record of its own that never changes. Its content is its name: the same
+    // answer is one record, however often its file is read and on whichever device. Every other one
+    // is kept, also when it changes nothing now: with one that comes later it can (review round 2)
+    QJsonObject keptTimes = mine.value(u"times"_s).toObject();
+    if (said.value(u"times"_s).toObject().value(u"old"_s).toBool())
+        keptTimes.insert(u"old"_s, true);
+    const QString text = QString::fromUtf8(QJsonDocument(keptTimes).toJson(QJsonDocument::Compact));
+    const int saidPractised = mine.value(u"practised"_s).toInt();
+    const int saidWorks = mine.value(u"works"_s).toInt();
+    const int saidDone = mine.value(u"done"_s).toBool() ? 1 : 0;
+    const QString id = QUuid::createUuidV5(kCardNamespace, u"feedback:%1|%2|%3|%4|%5|%6|%7"_s.arg(taskId, studentId, round)
+                                                               .arg(saidPractised)
+                                                               .arg(saidWorks)
+                                                               .arg(saidDone)
+                                                               .arg(text))
+                           .toString(QUuid::WithoutBraces);
     Store *store = m_data->m_store;
+    if (store->exists(u"task_feedback"_s, id))
+        return true;   // already taken in
     const QVariantMap t = store->get(u"practice_task"_s, taskId);
     if (!isLive(t) || t.value(u"student_id"_s).toString() != studentId)
         return false;   // not this student's task
@@ -1675,24 +1704,15 @@ bool Practice::recordFeedback(const QString &taskId, const QString &studentId, c
     }
     if (!given)
         return false;
-    // Each answer is a record of its own that never changes. Its content is its name: the same
-    // answer is one record on every device that takes it in
-    QJsonObject kept = mine.value(u"times"_s).toObject();
-    if (said.value(u"times"_s).toObject().value(u"old"_s).toBool())
-        kept.insert(u"old"_s, true);
-    const QString text = QString::fromUtf8(QJsonDocument(kept).toJson(QJsonDocument::Compact));
-    const QString id = QUuid::createUuidV5(kCardNamespace, u"feedback:%1|%2|%3|%4|%5|%6|%7"_s.arg(taskId, studentId, round)
-                                                               .arg(practised)
-                                                               .arg(works)
-                                                               .arg(done ? 1 : 0)
-                                                               .arg(text))
-                           .toString(QUuid::WithoutBraces);
-    if (store->exists(u"task_feedback"_s, id))
-        return true;   // already taken in
     return !store->create(u"task_feedback"_s, { { u"id"_s, id }, { u"task_id"_s, taskId }, { u"student_id"_s, studentId },
-                                                { u"round"_s, round }, { u"practised"_s, practised }, { u"works"_s, works },
-                                                { u"done"_s, done ? 1 : 0 }, { u"at"_s, qint64(mine.value(u"at"_s).toDouble()) }, { u"times"_s, text } })
+                                                { u"round"_s, round }, { u"practised"_s, saidPractised }, { u"works"_s, saidWorks },
+                                                { u"done"_s, saidDone }, { u"at"_s, qint64(mine.value(u"at"_s).toDouble()) }, { u"times"_s, text } })
                 .isEmpty();
+}
+
+QJsonObject Practice::answer(const QString &taskId, const QString &studentId, const QString &round) const
+{
+    return available() ? Qupil::Booklet::mergeAnswers(storedAnswers(taskId, studentId).value(round)) : QJsonObject();
 }
 
 QHash<QString, QList<QJsonObject>> Practice::storedAnswers(const QString &taskId, const QString &studentId) const

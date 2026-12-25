@@ -119,6 +119,11 @@ private slots:
         QVERIFY(Booklet::oldAppName(task, a).size() <= 64);
         QVERIFY(Booklet::oldAppName(task, a).startsWith(task + u'~'));
         QVERIFY(Booklet::oldAppName(task, u"r1"_s) != Booklet::oldAppName(task, u"r2"_s));
+        // And back; a task of the book of today has no round
+        for (const QString &round : {a, b, u"r1"_s})
+            QCOMPARE(Booklet::taskAndRoundOf(Booklet::oldAppName(task, round)), std::pair(task, round));
+        QCOMPARE(Booklet::taskAndRoundOf(task), (std::pair<QString, QString>()));
+        QCOMPARE(Booklet::taskAndRoundOf(u"~x"_s), (std::pair<QString, QString>()));
     }
 
     void fileOfAFormat()

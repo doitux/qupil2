@@ -190,11 +190,13 @@ public:
         What a device of the student said for one task in one round (the round is the closing's id),
         kept as it was said. \a times: when each part was said ({ practised, works, done } in ms; a
         part that is missing there was not said; "old": from an app without "not at all"). Without
-        \a times all three parts were said at \a at. What adds nothing to the answers stored is
-        taken in already (true, nothing stored).
+        \a times all three parts were said at \a at. Every answer is kept, also one that changes
+        nothing now; the same one again is taken in already (true, nothing stored).
     */
     bool recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
                         int works, bool done, qint64 at, const QVariantMap &times = {});
+    //! What counts of all that was said for a task in a round (mergeAnswers()); empty: nothing
+    QJsonObject answer(const QString &taskId, const QString &studentId, const QString &round) const;
     //! The answers of a student for a task, one per round, oldest round first; per part the newest
     //! word of all devices (AnswerMerge.h)
     QVariantList feedback(const QString &taskId, const QString &studentId) const;
