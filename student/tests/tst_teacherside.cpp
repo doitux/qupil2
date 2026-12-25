@@ -351,6 +351,13 @@ private slots:
         QCOMPARE(said(inbox), 0);
         QCOMPARE(inbox.superseded.size(), 4);
         QVERIFY(inbox.unreadable.isEmpty());
+        // Coupled again and nothing said yet, then a damaged one: the newest good one is the only
+        // sign of the device being here again, it stays although it holds no answer
+        const QHash<QString, QByteArray> again{
+            {u"fb-phone-1000.qupil"_s, Booklet::seal(key, Booklet::Purpose::Feedback, QJsonObject{{u"left"_s, 900.0}})},
+            {u"fb-phone-2000.qupil"_s, Booklet::seal(key, Booklet::Purpose::Feedback, QJsonObject{{u"since"_s, 1900.0}})},
+            {u"fb-phone-3000.qupil"_s, "?"}};
+        QCOMPARE(Booklet::collect(key, again).superseded, QStringList{u"fb-phone-1000.qupil"_s});
     }
 
     void inboxHoldsBackWhatIsNotTaken()

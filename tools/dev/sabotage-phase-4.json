@@ -1027,7 +1027,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "eachPartOfAnAnswerHasItsTime",
-   "expect": "m_data->applyAnswers(m_student, { tablet }"
+   "expect": "(now())"
   }
  },
  {
@@ -1231,7 +1231,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "everyOrderOfTheAnswersIsTheSame",
-   "expect": "shown(t) == expected.at(c)"
+   "expect": "(stored(t))"
   }
  },
  {
