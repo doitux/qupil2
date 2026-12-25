@@ -230,8 +230,9 @@ die Nextcloud (`BookletService::available`).
 - OP-87 | Stand: erledigt | Nachweis: `aWrittenLessonIsNoPreparation`
 - OP-89 | Stand: erledigt | Nachweis: UI `reminders-many`
 
-**Noch offen, Ziel Phase 4:** OP-81 (Nachtläufe auf `main`). Am 25.12. auf Wunsch des Nutzers neu gestartet: Oberflächentest unter Linux, Windows und macOS grün (Lauf 51630724347; rot ist dort nur der
-Hilfsjob für den Bildvergleich wegen einer veralteten Paketliste, mit `e1525c7d` behoben); der iPhone-Simulator (Lauf 51630727529) läuft noch. Vor dem Merge dieses PR müssen die Tests beider grün sein.
+**OP-81 (Testläufe auf `main`):** Auf Wunsch des Nutzers am 25.12. neu gestartet, beide auf `76bb3820`: Oberflächentest unter Linux, Windows und macOS grün (Lauf 51630724347; rot ist dort nur der
+Hilfsjob für den Bildvergleich wegen einer veralteten Paketliste, mit `e1525c7d` behoben), iPhone-Simulator grün (Lauf 51630727529). Damit ist der Nachweis da; in der Liste werden alle Punkte der
+Phase „erledigt“, sobald eine Runde ohne Blocker vorliegt.
 
 ## Abgleich mit den Leitlinien
 
