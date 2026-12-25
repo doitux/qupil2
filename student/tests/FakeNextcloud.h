@@ -47,6 +47,7 @@ public:
     QString teacherPassword = QStringLiteral("app-password-for-tests");
 
     int puts = 0;
+    int refused = 0;                // uploads answered with 403
     int gets = 0;
 
 private:

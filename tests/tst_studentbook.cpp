@@ -283,6 +283,28 @@ private slots:
             QVERIFY2(m_data->bookletReady(m_student), qPrintable(fine));
             QCOMPARE(m_data->bookletContents(m_student).size(), 2);
         }
+        // Neither does the internal state, which says what the lesson gave: when it cannot be read,
+        // nobody can say that this task was not given (review round 4)
+        const auto inside = [&](const QString &closing, const QString &state) {
+            QSqlQuery q(m_db->connection());
+            q.prepare(u"UPDATE lesson_close SET internal_state = ? WHERE id = ?"_s);
+            q.addBindValue(state);
+            q.addBindValue(closing);
+            return q.exec();
+        };
+        const QString goodInside = m_store->get(u"lesson_close"_s, round).value(u"internal_state"_s).toString();
+        for (const QString &damaged : { u""_s, u"{"_s, u"[]"_s, u"{\"tasks\":5}"_s, u"{\"tasks\":[{}]}"_s, u"{\"tasks\":[{\"id\":\"a\",\"state\":\"on\"}]}"_s }) {
+            QVERIFY(inside(round, damaged));
+            QVERIFY2(!m_data->bookletReady(m_student), qPrintable(u"internal "_s + damaged));
+            QVERIFY(m_data->bookletContents(m_student).isEmpty());
+        }
+        // Another lesson says it gave the task: the damaged one holds nothing up
+        QVERIFY(inside(round, goodInside));
+        QVERIFY(!hold(m_card, u"2026-11-18"_s).isEmpty());
+        QVERIFY(inside(round, u"{"_s));
+        QVERIFY(m_data->bookletReady(m_student));
+        QCOMPARE(tasksOf(card(m_data->practiceBooklet(m_student))).size(), 1);
+        QVERIFY(inside(round, goodInside));
         QVERIFY(m_practice->setTaskPrivate(m_practice->currentState(m_student, m_card).value(u"tasks"_s).toList().first().toMap().value(u"id"_s).toString(), true));
         QVERIFY(m_data->bookletReady(m_student));
     }
@@ -406,6 +428,48 @@ private slots:
             QVERIFY2(!text.contains(u"Gigue"_s), "planned");
             QVERIFY2(!text.contains(u"Gavotte"_s), "planned, said to be running");
             QVERIFY2(!text.contains(u"Rondo"_s), "noted after the lesson");
+        }
+    }
+
+    void pausedBeforeItWasGiven()
+    {
+        // Paused or finished before any lesson gave it: the closing knows it inside, the student
+        // never got it. Only the public state is damaged and claims it (S4, review round 4). The
+        // same for a task of a lesson with resting tasks that a correction copied
+        const QString resting = m_practice->addTask(m_card, m_student, u"Rondo"_s);
+        const QString later = m_practice->addTask(m_card, m_student, u"Ländler"_s, Practice::Practise, Practice::Planned);
+        QVERIFY(m_practice->setTasksEnabled(m_card, false));
+        QVERIFY(!hold(m_card, u"2026-11-10"_s).isEmpty());
+        couple(m_student);
+        QVERIFY(m_practice->setTaskState(later, Practice::Active));
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-11"_s), { later }).isEmpty());
+        const QString paused = m_practice->addTask(m_card, m_student, u"Gigue"_s);
+        const QString finished = m_practice->addTask(m_card, m_student, u"Gavotte"_s);
+        QVERIFY(m_practice->setTaskState(paused, Practice::Paused));
+        QVERIFY(m_practice->setTaskState(finished, Practice::Finished));
+        QVERIFY(m_practice->setTaskState(resting, Practice::Paused));
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        QVariantMap state = m_practice->currentState(m_student, m_card);
+        QVariantList tasks = state.value(u"tasks"_s).toList();
+        QCOMPARE(tasks.size(), 1);
+        for (const auto &[id, title] : { std::pair(paused, u"Gigue"_s), std::pair(finished, u"Gavotte"_s), std::pair(resting, u"Rondo"_s) }) {
+            QVariantMap claimed = tasks.first().toMap();
+            claimed.insert({ { u"id"_s, id }, { u"title"_s, title }, { u"points"_s, QVariantList() } });
+            tasks << claimed;
+        }
+        state.insert(u"tasks"_s, tasks);
+        QSqlQuery q(m_db->connection());
+        q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
+        q.addBindValue(QString::fromUtf8(QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact)));
+        q.addBindValue(round);
+        QVERIFY(q.exec());
+        QCOMPARE(m_data->bookletContents(m_student).size(), 2);
+        for (const QJsonObject &file : m_data->bookletContents(m_student)) {
+            const QString text = QString::fromUtf8(QJsonDocument(file).toJson());
+            QVERIFY(text.contains(u"Ländler"_s));
+            QVERIFY2(!text.contains(u"Gigue"_s), "paused");
+            QVERIFY2(!text.contains(u"Gavotte"_s), "finished");
+            QVERIFY2(!text.contains(u"Rondo"_s), "resting");
         }
     }
 
@@ -730,6 +794,17 @@ private slots:
         QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 3, 2, ms(u"2026-11-19"_s)) }, {}));
         QVERIFY(!m_data->applyAnswers(m_student, { answer(t, round, 1, 1, ms(u"2026-11-18"_s)) }, {}));
         QCOMPARE(m_practice->feedback(t, m_student).value(0).toMap().value(u"practised"_s).toInt(), 3);
+        // The coupling's page knows the day of the last answer (review round 4)
+        QCOMPARE(m_data->couplingDevices(m_student).value(u"lastAnswer"_s).toString(), u"2026-11-19"_s);
+        // An old app's "nothing chosen" beside "not at all" only moves the time the next word has to
+        // come after: the student's app hears of it, the teacher has no news (review round 4)
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 4, 2, ms(u"2026-11-20"_s)) }, {}));
+        const double ignored = double(ms(u"2026-11-21"_s));
+        const QVariantMap old { { u"name"_s, Qupil::Booklet::oldAppName(t, round) }, { u"practised"_s, 0 }, { u"at"_s, ignored } };
+        QVERIFY(!m_data->applyAnswers(m_student, { old }, {}));
+        const QJsonObject echo = m_data->practiceBooklet(m_student).value(u"answers"_s).toArray().at(0).toObject();
+        QCOMPARE(echo.value(u"practised"_s).toInt(), 4);
+        QVERIFY(Qupil::Booklet::latestKnown(echo, u"practised"_s) == ignored);
     }
 
     void oddDaysAreNoWord()

@@ -1534,6 +1534,65 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(m_app->pendingGoodbyes(), 0, 8000);
     }
 
+    void twoDevicesFromOneBackup()
+    {
+        // A second device set up from the backup of the first has its name, and while the clock is
+        // behind the time of the last file both choose the same name for the next one. The link may
+        // not replace a file (403): that is no end of the coupling (review round 4)
+        const double ahead = double(QDateTime::currentMSecsSinceEpoch() + 3600 * 1000);
+        updatedFrom(exampleBooklet(), {}, {});
+        QFile state(m_dir.filePath(u"student.json"_s));
+        const auto backup = [&] {
+            QVERIFY(state.open(QIODevice::ReadOnly));
+            QJsonObject root = QJsonDocument::fromJson(state.readAll()).object();
+            state.close();
+            root.insert(u"device"_s, u"phone0123"_s);
+            root.insert(u"lastFile"_s, ahead);
+            QVERIFY(state.open(QIODevice::WriteOnly));
+            state.write(QJsonDocument(root).toJson());
+            state.close();
+            m_app->restart();
+        };
+        m_app->setPracticed(u"t1"_s, 0);   // (written once)
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        m_cloud->files().removeIf([](const auto &it) { return it.key().startsWith(u"fb-"_s); });
+        backup();
+        const QByteArray saved = [&] { state.open(QIODevice::ReadOnly); const QByteArray all = state.readAll(); state.close(); return all; }();
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QCOMPARE(m_cloud->files().keys().filter(u"fb-"_s), QStringList{Booklet::feedbackFileName(u"phone0123"_s, qint64(ahead) + 1)});
+
+        // The other device: a question, then the teacher is removed before it was sent
+        const auto other = [&] {
+            QVERIFY(state.open(QIODevice::WriteOnly));
+            state.write(saved);
+            state.close();
+            m_app->restart();
+        };
+        other();
+        m_app->askQuestion(u"Welcher Fingersatz?"_s, u"t1"_s);
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->pendingGoodbyes(), 0, 15000);
+        QCOMPARE(teachersView().questions.size(), 1);
+        QCOMPARE(teachersView().feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+
+        // An answer on it goes out by itself too
+        other();
+        m_app->setWorks(u"t1"_s, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 15000);
+        QCOMPARE(teachersView().feedback.value(u"t1"_s).toObject().value(u"works"_s).toInt(), 2);
+
+        // A folder that takes no uploads any more: tried a few times, not for ever
+        m_cloud->links.first().permissions = 1;
+        m_app->setWorks(u"t1"_s, 3);
+        QTest::qWait(12000);
+        const int asked = m_cloud->refused;
+        QVERIFY2(asked >= 2 && asked <= 5, qPrintable(QString::number(asked)));
+        QTest::qWait(4000);
+        QCOMPARE(m_cloud->refused, asked);
+        m_cloud->links.first().permissions = 5;
+    }
+
     void noUploadsNoHello()
     {
         // The teacher's Nextcloud takes no uploads by link: the app does not try

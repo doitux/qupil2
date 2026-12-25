@@ -144,10 +144,11 @@ void FakeNextcloud::handle(QTcpSocket *socket)
     if (method == "PUT") {
         if (!ajax)                                  // CSRF check of Nextcloud
             return reply(socket, 412);
-        if (!(link.permissions & 4))                // no "create"
+        if (!(link.permissions & 4)                 // no "create"
+            || (folder.contains(name) && !(link.permissions & 2))) {   // no "update"
+            ++refused;
             return reply(socket, 403);
-        if (folder.contains(name) && !(link.permissions & 2))   // no "update"
-            return reply(socket, 403);
+        }
         ++puts;
         folder.insert(name, body);
         if (slowPuts > 0)

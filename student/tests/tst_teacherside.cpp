@@ -445,6 +445,62 @@ private slots:
         QCOMPARE(files.size(), 2);
     }
 
+    void whatIsKnownKeepsItsAge_data()
+    {
+        QTest::addColumn<bool>("deleted");
+        QTest::newRow("deleted by a Qupil of before") << true;
+        QTest::newRow("damaged for a while") << false;
+    }
+
+    void whatIsKnownKeepsItsAge()
+    {
+        // The file that alone says "a lot" is gone: a Qupil of before on the teacher's other device
+        // deleted it, or it cannot be opened just now. All files that are there can be read, still
+        // they are not all there was: what is known and newer than their word stays (review round 4)
+        QFETCH(bool, deleted);
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto file = [&key](const QJsonObject &answer) {
+            return feedbackFile(key, answer.isEmpty() ? QJsonObject{} : QJsonObject{{u"t1"_s, answer}});
+        };
+        const QString only = u"fb-phone-100.qupil"_s;
+        const QString tablet = u"fb-tablet-200.qupil"_s;
+        const auto words = [](const Booklet::Inbox &inbox) {
+            const QJsonObject a = inbox.feedback.value(u"t1"_s).toObject();
+            return u"%1 %2 @%3"_s.arg(a.value(u"practiced"_s).toInt()).arg(a.value(u"works"_s).toInt()).arg(a.value(u"at"_s).toDouble());
+        };
+        QHash<QString, QByteArray> files{{only, file({{u"practiced"_s, 3}, {u"at"_s, 100.0}})},
+                                         {tablet, file({{u"practiced"_s, 1}, {u"works"_s, 2}, {u"at"_s, 200.0},
+                                                        {u"times"_s, QJsonObject{{u"practised"_s, 50.0}, {u"works"_s, 200.0}}}})},
+                                         {u"fb-phone-300.qupil"_s, file({})}};
+        Booklet::Inbox inbox = Booklet::collect(key, files);
+        QCOMPARE(words(inbox), u"3 2 @200"_s);
+        QVERIFY(!inbox.superseded.contains(only));
+        QJsonObject known{{u"feedback"_s, inbox.feedback}};
+        if (deleted)
+            files.remove(only);
+        else
+            files.insert(only, "?");
+        inbox = Booklet::collect(key, files, known);
+        QCOMPARE(words(inbox), u"3 2 @200"_s);
+        QVERIFY(!inbox.changed);
+        QVERIFY(!inbox.superseded.contains(only));   // never read: nobody knows what it says
+        // Stored by a Qupil that did not note how old each part is: as old as the whole answer, when
+        // no file says the same
+        QJsonObject plain = inbox.feedback.value(u"t1"_s).toObject();
+        for (const QString &k : plain.keys())
+            if (k != u"practiced" && k != u"works" && k != u"done" && k != u"at")
+                plain.remove(k);
+        known = {{u"feedback"_s, QJsonObject{{u"t1"_s, plain}}}};
+        QCOMPARE(words(Booklet::collect(key, files, known)), u"3 2 @200"_s);
+        // A newer word counts, only for what it says; the rest keeps its age
+        files.insert(u"fb-tablet-400.qupil"_s, file({{u"practiced"_s, 1}, {u"works"_s, 3}, {u"at"_s, 400.0},
+                                                     {u"times"_s, QJsonObject{{u"practised"_s, 50.0}, {u"works"_s, 400.0}}}}));
+        inbox = Booklet::collect(key, files, known);
+        QCOMPARE(words(inbox), u"3 3 @400"_s);
+        files.insert(u"fb-phone-500.qupil"_s, file({{u"practiced"_s, 2}, {u"at"_s, 210.0}}));
+        QCOMPARE(words(Booklet::collect(key, files, {{u"feedback"_s, inbox.feedback}})), u"2 3 @400"_s);
+    }
+
     void inboxKeepsOneFileForAWord()
     {
         // Two older files say the same newest word: one of them is enough, the later one
