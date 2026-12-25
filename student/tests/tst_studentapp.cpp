@@ -765,20 +765,17 @@ private slots:
         QCOMPARE(days().first(), u"11-20+"_s);
 
         // Two lessons (decision 24.12.2026, B): the student can still mark the days before the
-        // younger one, they count for the older one. A lesson of long ago does not pull it back
+        // younger one, they count for the older one
         QJsonObject two = book;
         QJsonArray cards = two.value(u"cards"_s).toArray();
         QJsonObject ensemble = cards.at(0).toObject();
         ensemble.insert(u"id"_s, u"c2"_s);
         ensemble.insert(u"date"_s, u"2026-11-19"_s);
         cards.append(ensemble);
-        ensemble.insert(u"id"_s, u"c3"_s);
-        ensemble.insert(u"date"_s, u"2026-09-01"_s);
-        cards.append(ensemble);
         two.insert(u"cards"_s, cards);
         putBook(two);
         m_app->refresh();
-        QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 3);
+        QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 2);
         QCOMPARE(days().size(), 7);
         QCOMPARE(days().first(), u"11-18+"_s);
         QCOMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-17"_s);
@@ -789,9 +786,32 @@ private slots:
         two.insert(u"cards"_s, cards);
         putBook(two);
         m_app->refresh();
-        QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 2);
+        QTRY_COMPARE(m_app->current().value(u"groups"_s).toList().size(), 1);
         QCOMPARE(days().first(), u"11-18+"_s);
         QCOMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-17"_s);
+
+        // The older one is more than two weeks ago: its days are asked for as if it were the only
+        // one, the younger one does not take them away (review round 3)
+        const auto lessons = [&](const QString &first, const QString &second) {
+            for (const auto &[i, date] : {std::pair(0, first), std::pair(1, second)}) {
+                QJsonObject c = cards.at(i).toObject();
+                c.insert(u"last"_s, date);
+                cards.replace(i, c);
+            }
+            two.insert(u"cards"_s, cards);
+            putBook(two);
+            m_app->refresh();
+        };
+        lessons(u"2026-11-01"_s, u"2026-11-19"_s);
+        QTRY_COMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-11-01"_s);
+        QCOMPARE(days().size(), 14);
+        QCOMPARE(days().first(), u"11-09."_s);
+        QCOMPARE(days().last(), u"11-22?"_s);
+        m_app->setPracticeDay(u"2026-11-10"_s, true);
+        QCOMPARE(days().at(1), u"11-10+"_s);
+        lessons(u"2026-10-31"_s, u"2026-10-21"_s);
+        QTRY_COMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-10-21"_s);
+        QCOMPARE(days().size(), 14);
 
         // Switched off by the teacher
         book.insert(u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, false}});
