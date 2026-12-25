@@ -339,9 +339,11 @@ private slots:
         QCOMPARE(inbox.unreadable, (QStringList{u"fb-phone-3000.qupil"_s, u"fb-phone-4000.qupil"_s}));
         QCOMPARE(inbox.devices.size(), 1);
         QCOMPARE(inbox.devices.at(0).toObject().value(u"at"_s).toDouble(), 2000.0);
-        // None readable: nothing goes, no device
+        QVERIFY(inbox.unread.isEmpty());
+        // None readable: nothing goes, nothing is known of the device
         inbox = Booklet::collect(Crypto::randomBytes(Crypto::KeySize), files);
         QVERIFY(inbox.superseded.isEmpty() && inbox.devices.isEmpty());
+        QCOMPARE(inbox.unread, QStringList{u"phone"_s});
         QCOMPARE(inbox.unreadable.size(), 4);
         // A good one again: all before it can go, the damaged ones too
         files.insert(u"fb-phone-5000.qupil"_s, feedbackFile(key, {{u"t1"_s, entry(0, 1, 5000)}}));
@@ -349,6 +351,41 @@ private slots:
         QCOMPARE(said(inbox), 0);
         QCOMPARE(inbox.superseded.size(), 4);
         QVERIFY(inbox.unreadable.isEmpty());
+    }
+
+    void inboxHoldsBackWhatIsNotTaken()
+    {
+        // The phone changed "practised" offline, sent it, was then taken off the teacher and coupled
+        // again: its newest file knows nothing of that answer any more. Just now the tablet's file
+        // cannot be fetched, so the answer has to wait – and its file with it (review round 3)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto file = [&key](const QJsonObject &answer) {
+            return feedbackFile(key, answer.isEmpty() ? QJsonObject{} : QJsonObject{{u"t1"_s, answer}});
+        };
+        const QString changed = u"fb-phone-2100.qupil"_s;
+        const QString first = u"fb-phone-1000.qupil"_s;
+        QHash<QString, QByteArray> files{{first, file({{u"practiced"_s, 1}, {u"at"_s, 1000.0}})},
+                                         {changed, file({{u"practiced"_s, 3}, {u"at"_s, 2000.0}})},
+                                         {u"fb-phone-4000.qupil"_s, file({})}};
+        const QJsonObject known{{u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"practiced"_s, 1}, {u"works"_s, 2}, {u"at"_s, 3000.0}}}}}};
+        const Booklet::Inbox waiting = Booklet::collect(key, files, known, false);
+        QVERIFY(!waiting.changed);
+        QVERIFY(!waiting.superseded.contains(changed));
+        QCOMPARE(waiting.superseded, QStringList{first});   // the same is known
+        // A damaged file of the tablet is the same case
+        QHash<QString, QByteArray> damaged = files;
+        damaged.insert(u"fb-tablet-3000.qupil"_s, "?");
+        QVERIFY(!Booklet::collect(key, damaged, known).superseded.contains(changed));
+        // It is there again: taken, now the files can go
+        files.insert(u"fb-tablet-3000.qupil"_s, file({{u"works"_s, 2}, {u"at"_s, 3000.0}}));
+        const Booklet::Inbox all = Booklet::collect(key, files, known);
+        QVERIFY(all.changed);
+        QCOMPARE(all.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(all.superseded, (QStringList{first, changed}));
+        // The usual case: the device's newest file still says it, the older one is not needed
+        const QHash<QString, QByteArray> usual{{changed, file({{u"practiced"_s, 3}, {u"at"_s, 2000.0}})},
+                                               {u"fb-phone-2500.qupil"_s, file({{u"practiced"_s, 3}, {u"done"_s, true}, {u"at"_s, 2400.0}})}};
+        QCOMPARE(Booklet::collect(key, usual, known, false).superseded, QStringList{changed});
     }
 
     void inboxReadsBeforeItDeletes()

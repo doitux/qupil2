@@ -32,6 +32,7 @@ struct Inbox
     QJsonArray devices;         // {device, at, since?, left?}: one per device that sent anything,
                                 // by device; since/left (ms): when it took the booklet / removed it
     QStringList superseded;     // older than the newest readable file of the device: can be deleted
+    QStringList unread;         // devices of which no file could be read: nothing is known of them now
     QStringList unreadable;     // not ours, damaged, or another key: left alone
     bool changed = false;       // anything new compared with \a known
 };

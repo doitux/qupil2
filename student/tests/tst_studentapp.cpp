@@ -563,6 +563,11 @@ private slots:
         QVERIFY(times.value(u"practised"_s).toDouble() == at);   // not said anew
         QVERIFY(times.value(u"works"_s).toDouble() > at + 1);
         QVERIFY(!sent().value(u"feedback"_s).toObject().contains(name));
+        // "Not at all" is known here too, only an old teacher's Qupil does not know it (review round 3)
+        QVERIFY(task(name).value(u"fourSteps"_s).toBool());
+        m_app->setPracticed(name, 4);
+        QCOMPARE(task(name).value(u"practiced"_s).toInt(), 4);
+        m_app->setPracticed(name, 3);
         // The new book is back: both words are there
         putBook(taskBooklet(round));
         m_app->refresh();
@@ -625,6 +630,29 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         const double last = QJsonDocument::fromJson(file.readAll()).object().value(u"lastFile"_s).toDouble();
         QVERIFY2(last >= double(now) && last < double(now) + 30000, qPrintable(QString::number(last - double(now))));
+    }
+
+    void aWordAfterAnIgnoredOne()
+    {
+        // The teacher's Qupil knows of a later word that counts for nothing just now (an old app's
+        // "nothing chosen" beside "not at all"). What is tapped now comes after it (review round 3)
+        const double ahead = double(QDateTime::currentMSecsSinceEpoch() + 24LL * 3600 * 1000);
+        QJsonObject book = taskBooklet();
+        book.insert(u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"n1"_s}, {u"round"_s, u"r1"_s}, {u"practised"_s, 4}, {u"at"_s, 1000.0},
+                                                         {u"times"_s, QJsonObject{{u"practised"_s, 1000.0}}}, {u"seen"_s, QJsonObject{{u"practised"_s, ahead}}}}});
+        putBook(book);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n1"_s).isEmpty());
+        QCOMPARE(task(u"n1"_s).value(u"practiced"_s).toInt(), 4);
+        m_app->setPracticed(u"n1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(answerFor(sent(), u"n1"_s, u"r1"_s).value(u"practised"_s).toInt(), 3, 8000);
+        const QJsonObject own = answerFor(sent(), u"n1"_s, u"r1"_s);
+        QVERIFY(own.value(u"times"_s).toObject().value(u"practised"_s).toDouble() > ahead);
+        QVERIFY(!own.contains(u"seen"_s));   // only what this device said
+        // As the teacher's Qupil puts it together
+        const QJsonObject ignored{{u"practised"_s, 0}, {u"times"_s, QJsonObject{{u"practised"_s, ahead}, {u"old"_s, true}}}};
+        const QJsonObject before{{u"practised"_s, 4}, {u"at"_s, 1000.0}};
+        QCOMPARE(Booklet::mergeAnswers({before, own, ignored}).value(u"practised"_s).toInt(), 3);
     }
 
     void theTeachersWordAtTheSameInstant()
@@ -920,6 +948,11 @@ private slots:
         QTRY_VERIFY(findItem(w->contentItem(), u"task-t1"_s));
         QVERIFY(findItem(w->contentItem(), u"practiced-t1-3"_s));
         QVERIFY(!findItem(w->contentItem(), u"practiced-t1-4"_s));
+        // The old book beside a new one: the same four steps as there (review round 3)
+        const QString round = u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s;
+        putBook(oldBook(round));
+        m_app->refresh();
+        QTRY_VERIFY(findItem(w->contentItem(), u"practiced-%1-4"_s.arg(Booklet::oldAppName(u"n1"_s, round))));
         QVERIFY(!findItem(w->contentItem(), u"practiceDays"_s));
     }
 

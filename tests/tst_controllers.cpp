@@ -1574,6 +1574,75 @@ private slots:
         QCOMPARE(arrived.count(), 4);
     }
 
+    void anAnswerWaitsForTheOtherFile()
+    {
+        // The book of today, real data's way (schema 8), with a Nextcloud: the phone's late answer
+        // cannot be weighed while the tablet's file cannot be fetched. Nothing may delete it
+        // meanwhile, although the phone's newest file does not hold it any more (review round 3)
+        FakeCloud cloud;
+        signIn(cloud);
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QVERIFY(db.open(QDir(device.temp.path()).filePath(u"today.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        const QString lesson = store.create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 }, { u"start_time"_s, u"15:30"_s } });
+        const QString membership = store.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student }, { u"start_date"_s, u"2026-09-01"_s } });
+        QVERIFY(data.saveTasks(membership, u"2026-11-17"_s, { QVariantMap { { u"title"_s, u"Tonleiter"_s } } }, false));
+        const QString task = data.tasksOn(membership, u"2026-11-17"_s).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(!task.isEmpty());
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const QString folder = u"Qupil Übeheft/abc"_s;
+        cloud.folders.insert(folder);
+        QVERIFY(!store.create(u"coupling"_s, { { u"student_id"_s, student }, { u"server"_s, cloud.url().toString() }, { u"token"_s, u"tok"_s },
+                                               { u"password"_s, u"pw"_s }, { u"folder"_s, folder }, { u"created"_s, u"2026-11-01"_s },
+                                               { u"key"_s, QString::fromLatin1(key.toBase64()) } }).isEmpty());
+        const auto put = [&](const QString &name, qint64 ms, const QJsonObject &answer) {
+            const QString path = folder + u'/' + Booklet::feedbackFileName(name, ms);
+            cloud.files.insert(path, Booklet::seal(key, Booklet::Purpose::Feedback,
+                                                   { { u"feedback"_s, answer.isEmpty() ? QJsonObject {} : QJsonObject { { task, answer } } } }));
+            return path;
+        };
+        const auto words = [&] {
+            const QVariantMap f = data.tasksOn(membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap();
+            return u"%1 %2"_s.arg(f.value(u"practiced"_s).toInt()).arg(f.value(u"works"_s).toInt());
+        };
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        const auto look = [&] {
+            service.publishAll();
+            return waitUntil([&] { return !service.busy(); });
+        };
+        QVERIFY(service.available());
+        put(u"phone"_s, 1000, { { u"practiced"_s, 1 }, { u"at"_s, 1000.0 } });
+        put(u"tablet"_s, 3000, { { u"works"_s, 2 }, { u"at"_s, 3000.0 } });
+        QVERIFY(look());
+        QCOMPARE(words(), u"1 2"_s);
+        QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
+        // Offline at 2000, sent later; then the teacher removed on the phone and coupled again
+        const QString late = put(u"phone"_s, 4000, { { u"practiced"_s, 3 }, { u"at"_s, 2000.0 } });
+        put(u"phone"_s, 5000, {});
+        cloud.failNext("fb-tablet");
+        QVERIFY(look());
+        QCOMPARE(words(), u"1 2"_s);
+        QVERIFY2(cloud.files.contains(late), "deleted before it was taken in");
+        QVERIFY(look());
+        QCOMPARE(words(), u"3 2"_s);
+        QVERIFY(!cloud.files.contains(late));
+
+        // The tablet's file cannot be opened for a while: the tablet is still there (review round 3)
+        const QString tablet = folder + u'/' + Booklet::feedbackFileName(u"tablet"_s, 3000);
+        const QByteArray good = cloud.files.value(tablet);
+        cloud.files.insert(tablet, good.chopped(2));
+        QVERIFY(look());
+        QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
+        cloud.files.insert(tablet, good);
+        QVERIFY(look());
+        QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
+        QCOMPARE(words(), u"3 2"_s);
+    }
+
 public slots:
     void ignoreUrl(const QUrl &) { }
 };

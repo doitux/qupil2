@@ -247,6 +247,23 @@ private slots:
         QVERIFY(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"done"_s).toBool());
         QVERIFY(!m_data->applyFeedback(m_student, { { id, more } }, {}));
 
+        // An answer for a task another device of the teacher just made: not stored yet, its file has
+        // to stay. For one that was removed, of another student, or of long ago nothing waits
+        const auto keeps = [this](const QString &task, double at) {
+            bool kept = false;
+            m_data->applyFeedback(m_student, { { task, QVariantMap { { u"practiced"_s, 1 }, { u"at"_s, at } } } },
+                                  QJsonDocument::fromJson(m_data->coupling(m_student).value(u"questions"_s).toString().toUtf8()).toVariant().toList(), &kept);
+            return kept;
+        };
+        const double now = double(Qupil::Clock::now().toMSecsSinceEpoch());
+        QVERIFY(!keeps(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, now));
+        QVERIFY(keeps(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, now - 121.0 * 24 * 3600 * 1000));
+        QVERIFY(keeps(foreign, now));
+        QVERIFY(m_data->saveTasks(m_membership, u"2026-11-16"_s, { task(u"Weg"_s) }, false));
+        const QString removed = m_data->tasksOn(m_membership, u"2026-11-16"_s).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(!removed.isEmpty() && m_data->deleteTask(removed, false));
+        QVERIFY(keeps(removed, now));
+
         // For the pop-up at the start of the lesson
         const QString summary = m_data->bookletSummary(m_student);
         QVERIFY(summary.contains(u"Tonleiter"_s));

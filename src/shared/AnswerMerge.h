@@ -61,6 +61,12 @@ inline double saidAt(const QJsonObject &answer, const QString &part)
     return times.isObject() ? times.toObject().value(part).toDouble() : answer.value(QStringLiteral("at")).toDouble();
 }
 
+//! The latest time known for \a part: a new word has to come after it
+inline double latestKnown(const QJsonObject &answer, const QString &part)
+{
+    return saidAt(answer, part);
+}
+
 //! Per part the newest word; at the same instant the larger value – the same on every device, in
 //! whatever order the answers come
 inline QJsonObject mergeAnswers(const QList<QJsonObject> &said)

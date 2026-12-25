@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <numeric>
 
+#include "AnswerMerge.h"
 #include "Clock.h"
 #include "DataService.h"
 #include "Database.h"
@@ -297,7 +298,7 @@ private slots:
         QVERIFY(m_data->bookletReady(m_student));
         const QList<QJsonObject> files = m_data->bookletContents(m_student);
         QCOMPARE(files.size(), 2);
-        QCOMPARE(files.at(0).value(u"cards"_s).toArray().size(), 0);
+        QVERIFY(tasksOf(card(files.at(0))).isEmpty());
         QCOMPARE(files.at(1).value(u"tasks"_s).toArray().size(), 0);
         QCOMPARE(files.at(1).value(u"student"_s).toString(), u"Lena"_s);
     }
@@ -350,6 +351,11 @@ private slots:
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } } } }));
         QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList { u"2026-11-18"_s });
         QVERIFY(m_data->practiceDays(m_student, ensemble).value(u"days"_s).toStringList().isEmpty());
+        // "Aufgaben verwenden" was off before the student was coupled: the coupling counts more
+        // (D-36, I-28), the lesson held since then belongs to it (review round 3)
+        QVERIFY(m_practice->setTasksEnabled(m_card, false));
+        QVERIFY(m_practice->taskManagementActive(m_student, m_card));
+        QCOMPARE(card(m_data->practiceBooklet(m_student), 0).value(u"last"_s).toString(), u"2026-11-17"_s);
         // Where the question for the days is off, the lesson has nothing to say
         QVERIFY(m_store->update(u"coupling"_s, m_data->coupling(m_student).value(u"id"_s).toString(), { { u"allow_days"_s, 0 } }));
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"cards"_s).toArray().size(), 1);
@@ -365,6 +371,10 @@ private slots:
         const QString round = hold(m_card, u"2026-11-17"_s);
         const QString draft = m_practice->addPoint(t, u"Entwurf"_s);
         const QString planned = m_practice->addTask(m_card, m_student, u"Gigue"_s, Practice::Practise, Practice::Planned);
+        // Neither is one the lesson did not give, whatever the damaged closing says of its state
+        // (review round 3): planned, and one noted as running after the lesson
+        const QString claimed = m_practice->addTask(m_card, m_student, u"Gavotte"_s, Practice::Practise, Practice::Planned);
+        const QString noted = m_practice->addTask(m_card, m_student, u"Rondo"_s);
         // A correction does not give what is only planned either
         QVERIFY(m_practice->correct(m_student, m_card, at(u"2026-11-18"_s), { planned }).isEmpty());
         QVariantMap state = m_practice->currentState(m_student, m_card);
@@ -373,7 +383,11 @@ private slots:
                                      << QVariant(QVariantMap { { u"id"_s, draft }, { u"text"_s, u"Entwurf"_s }, { u"done_on"_s, QString() } }));
         QVariantMap notYet = mine;
         notYet.insert({ { u"id"_s, planned }, { u"title"_s, u"Gigue"_s }, { u"state"_s, int(Practice::Planned) }, { u"points"_s, QVariantList() } });
-        state.insert(u"tasks"_s, QVariantList { mine, notYet });
+        QVariantMap asRunning = mine;
+        asRunning.insert({ { u"id"_s, claimed }, { u"title"_s, u"Gavotte"_s }, { u"points"_s, QVariantList() } });
+        QVariantMap after = asRunning;
+        after.insert({ { u"id"_s, noted }, { u"title"_s, u"Rondo"_s } });
+        state.insert(u"tasks"_s, QVariantList { mine, notYet, asRunning, after });
         QSqlQuery q(m_db->connection());
         q.prepare(u"UPDATE lesson_close SET public_state = ? WHERE id = ?"_s);
         q.addBindValue(QString::fromUtf8(QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact)));
@@ -385,7 +399,29 @@ private slots:
             QVERIFY(text.contains(u"Bourrée"_s) && text.contains(u"Langsam"_s));
             QVERIFY2(!text.contains(u"Entwurf"_s), "draft");
             QVERIFY2(!text.contains(u"Gigue"_s), "planned");
+            QVERIFY2(!text.contains(u"Gavotte"_s), "planned, said to be running");
+            QVERIFY2(!text.contains(u"Rondo"_s), "noted after the lesson");
         }
+    }
+
+    void givenStaysGiven()
+    {
+        // What a lesson gave stays with the student until the next one, also when the teacher puts
+        // it back to "planned" meanwhile, after a correction, and after a lesson with resting tasks
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString forgotten = m_practice->addTask(m_card, m_student, u"Gigue"_s, Practice::Practise, Practice::Planned);
+        hold(m_card, u"2026-11-10"_s);
+        QVERIFY(m_practice->setTaskState(forgotten, Practice::Active));
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-11"_s), { forgotten }).isEmpty());
+        QVERIFY(m_practice->setTasksEnabled(m_card, false));
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());   // not coupled yet: resting
+        QVERIFY(m_practice->setTaskState(t, Practice::Planned));
+        QVERIFY(m_practice->setTaskState(forgotten, Practice::Planned));
+        couple(m_student);
+        const QJsonArray tasks = tasksOf(card(m_data->practiceBooklet(m_student)));
+        QCOMPARE(tasks.size(), 2);
+        QCOMPARE(byId(tasks, t).value(u"title"_s).toString(), u"Bourrée"_s);
+        QCOMPARE(byId(tasks, forgotten).value(u"state"_s).toString(), u"active"_s);
     }
 
     void onlyWhatBelongsToTheStudent()
@@ -591,8 +627,9 @@ private slots:
     void anAnswerForALessonNotHereYet()
     {
         // Another device of the teacher closed the lesson, this one has not heard of it: the answer
-        // cannot be stored yet, so no file may go (fresh check of round 2). One for a task that is
-        // gone never will be: that holds nothing up
+        // cannot be stored yet, so no file may go (fresh check of round 2) – also when the task is
+        // as new as the lesson (review round 3). One for a task that was removed never will be, nor
+        // one of long ago: they hold nothing up
         couple(m_student);
         const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
         const QString round = hold(m_card, u"2026-11-17"_s);
@@ -601,12 +638,45 @@ private slots:
         QVERIFY(kept);
         QVERIFY(!m_data->applyAnswers(m_student, { answer(t, u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
         QVERIFY(!kept);
-        QVERIFY(!m_data->applyAnswers(m_student, { answer(u"gone"_s, round, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
-        QVERIFY(kept);
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s, 3, 2,
+                                                          ms(u"2026-11-19"_s)) }, {}, &kept));
+        QVERIFY2(!kept, "task and lesson unknown");
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, u"0199a0b1-c2d4-7123-8a5b-6c7d8e9f0a1b"_s, 3, 2,
+                                                          ms(u"2026-07-01"_s)) }, {}, &kept));
+        QVERIFY2(kept, "long ago");
+        const QString gone = m_practice->addTask(m_card, m_student, u"Menuett"_s);
+        QVERIFY(m_practice->removeTask(gone));
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(gone, round, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
+        QVERIFY2(kept, "removed");
         // Not coupled any more: nothing taken in, nothing goes
         QVERIFY(m_store->update(u"coupling"_s, m_data->coupling(m_student).value(u"id"_s).toString(), { { u"ended"_s, u"2026-11-20"_s } }));
         QVERIFY(!m_data->applyAnswers(m_student, { answer(t, round, 1, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
         QVERIFY(!kept);
+    }
+
+    void aWordAfterAnIgnoredOne()
+    {
+        // An old app whose clock is ahead sent its "nothing chosen" along: "not at all" stays. The
+        // student's app has to know that time, else what the student chooses now is older than it
+        // and disappears (review round 3)
+        couple(m_student);
+        const QString t = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        const double ahead = double(ms(u"2026-11-21"_s));
+        QVERIFY(m_data->applyAnswers(m_student, { answer(t, round, 4, 1, ms(u"2026-11-18"_s)) }, {}));
+        const QVariantMap old { { u"name"_s, Qupil::Booklet::oldAppName(t, round) }, { u"practised"_s, 0 }, { u"works"_s, 2 }, { u"at"_s, ahead } };
+        QVERIFY(m_data->applyAnswers(m_student, { old }, {}));
+        for (const QJsonObject &file : m_data->bookletContents(m_student)) {
+            const QJsonObject echo = file.value(u"answers"_s).toArray().at(0).toObject();
+            QCOMPARE(echo.value(u"practised"_s).toInt(), 4);
+            QCOMPARE(echo.value(u"times"_s).toObject().value(u"practised"_s).toDouble(), double(ms(u"2026-11-18"_s)));   // when it was said
+            QVERIFY(Qupil::Booklet::latestKnown(echo, u"practised"_s) == ahead);
+            QVERIFY(Qupil::Booklet::latestKnown(echo, u"works"_s) == ahead);
+        }
+        // Said after that: it stays, in whatever order the two come in
+        QVariantMap now { { u"task"_s, t }, { u"round"_s, round }, { u"practised"_s, 3 }, { u"at"_s, ahead + 1 } };
+        QVERIFY(m_data->applyAnswers(m_student, { now, old }, {}));
+        QCOMPARE(m_practice->feedback(t, m_student).value(0).toMap().value(u"practised"_s).toInt(), 3);
     }
 
     void anOlderWordIsNoNews()
