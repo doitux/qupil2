@@ -86,7 +86,7 @@ share API), `src/shared/QrCode` (teacher: the QR code, `3rdparty/qrcodegen`),
   it (a teacher's Qupil from before) the app sends a part it did not say itself without a time: that says
   nothing to a Qupil of now. Two limits remain beside older versions: a tap in an app from before phase 4
   makes all parts of its answer new, and an answer given offline can stand behind the echo of a Qupil
-  from before until it was sent.
+  from before until it was sent (and is lost when another part is tapped before that).
 - `uploads` (since 11/2026): the teacher's Nextcloud takes uploads by link at all. Without
   the field the app goes by `allow` (both are off without uploads).
 
