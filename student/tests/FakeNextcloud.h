@@ -39,6 +39,7 @@ public:
     bool legacyOnly = false;        // Nextcloud before 29
     bool shareGone = false;         // every link answers 404
     bool down = false;              // the cloud is not reachable right now: 503
+    int slowPuts = 0;               // ms until an upload is answered (it is stored at once)
     bool uploadAllowed = true;      // "Allow public uploads"
     bool expiryEnforced = false;
     int expiryDays = 7;

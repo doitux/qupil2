@@ -810,8 +810,16 @@ private slots:
         m_app->setPracticeDay(u"2026-11-10"_s, true);
         QCOMPARE(days().at(1), u"11-10+"_s);
         lessons(u"2026-10-31"_s, u"2026-10-21"_s);
-        QTRY_COMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-10-21"_s);
+        QTRY_COMPARE(m_app->current().value(u"practiceSince"_s).toString(), u"2026-10-31"_s);
         QCOMPARE(days().size(), 14);
+        // Whatever weekday the older one was on, it takes nothing away from the younger one: ten
+        // days ago, two months ago (fresh check of round 3)
+        for (int i = 0; i < 7; ++i) {
+            const QString older = QDate(2026, 9, 20).addDays(i).toString(Qt::ISODate);
+            lessons(older, u"2026-11-10"_s);
+            QTRY_COMPARE(m_app->current().value(u"cards"_s).toList().value(0).toMap().value(u"last"_s).toString(), older);
+            QVERIFY2(days().contains(u"11-11."_s) && days().contains(u"11-20."_s) && days().size() == 14, qPrintable(older + u' ' + days().join(u' ')));
+        }
 
         // Switched off by the teacher
         book.insert(u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, false}});
@@ -1477,12 +1485,42 @@ private slots:
         QVERIFY(!teachersView().devices.first().toObject().contains(u"left"_s));
 
         // Taken again while the goodbye is on its way: the teacher hears that it is here after all
-        const int puts = m_cloud->puts;
+        int puts = m_cloud->puts;
         m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
         QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, puts + 2, 8000);
         QVERIFY(!teachersView().devices.first().toObject().contains(u"left"_s));
         QCOMPARE(teachersView().feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+
+        // Without a connection all the time, taken again and removed a second time: the booklet has
+        // not come back yet, what was not sent is kept all the same (fresh check of round 3)
+        m_cloud->down = true;
+        m_app->setPracticed(u"t1"_s, 2);
+        for (int i = 0; i < 2; ++i) {
+            m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+            QCOMPARE(m_app->pendingGoodbyes(), 1);
+            QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        }
+        QTest::qWait(500);
+        m_cloud->down = false;
+        m_app->refresh();
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QCOMPARE(task(u"t1"_s).value(u"practiced"_s).toInt(), 2);
+        QTRY_COMPARE_WITH_TIMEOUT(teachersView().feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 2, 8000);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+
+        // An upload is still on its way while the teacher is removed and taken again: its answer is
+        // not the "here" of the new one
+        m_cloud->slowPuts = 1200;
+        puts = m_cloud->puts;
+        m_app->setPracticed(u"t1"_s, 1);
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, puts + 1, 8000);
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, puts + 2, 8000);   // the goodbye
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTest::qWait(1300);
+        m_cloud->slowPuts = 0;
+        QTRY_VERIFY_WITH_TIMEOUT(!teachersView().devices.first().toObject().contains(u"left"_s), 8000);
 
         // The teacher ended the coupling meanwhile: nothing to say, nothing kept
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());

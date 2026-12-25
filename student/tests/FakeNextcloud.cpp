@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QRandomGenerator>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -149,7 +150,11 @@ void FakeNextcloud::handle(QTcpSocket *socket)
             return reply(socket, 403);
         ++puts;
         folder.insert(name, body);
-        return reply(socket, 201);
+        if (slowPuts > 0)
+            QTimer::singleShot(slowPuts, socket, [socket] { reply(socket, 201); });
+        else
+            reply(socket, 201);
+        return;
     }
     if (method == "DELETE") {
         if (!(link.permissions & 8))
