@@ -148,6 +148,10 @@ that count: a version not chosen is not in it, a join brings the history of the 
 (its `resolves`), and while a conflict is open it ends at the last undisputed lesson. Since
 phase 3 the internal state also carries `paused_until` per task and `"resting": true` when
 the lesson was held with resting task management (I-10); older closings simply lack both.
+A correction or a joined closing that goes on from such a state marks the tasks it copied the same
+way, until a correction gives them. What a lesson gave is read from there in one place
+(`Practice::givenTasks`): running, not private, not resting. A state that cannot be read there keeps
+the student's files as they are, unless another closing says it gave the task.
 
 Feedback levels: "Geübt" is 0 nothing chosen, 1 a little, 2 some, 3 much (what old student
 apps send) and 4 not at all (`Practice::NotAtAll`, decision 17.12.2026); "Klappt" 0 nothing

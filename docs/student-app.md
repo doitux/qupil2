@@ -163,12 +163,20 @@ device (`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot
 nothing, and nothing is deleted when it could not be stored or is for a task, a lesson or a
 correction this device of the teacher has not heard of yet (for 120 days; what was removed does not
 wait). A device that was coupled anew has a newest file without its earlier answers, and two devices
-can share a name (one set up from the other's backup). In the book of today only the files say how
-old each part of an answer is; so a file that alone holds the newest word about something stays until
-somebody says something newer (a handful at most, none piles up; two devices of the teacher deleting
-in the same seconds are the one gap left). Coupled again before the goodbye went out, the app still
+can share a name (one set up from the other's backup). In the book of today Qupil notes beside an
+answer when each part was said (`partTimes` in `task.feedback`; not sent to the student, a Qupil of
+before does not look at it and writes answers without it). So what is known keeps its age whichever
+files are there: one can be missing just now, or a Qupil of before on the teacher's other device
+deleted it. Without that note an answer is as old as its one time says, unless the very answer is
+among the files. The field syncs as a whole, so for as long as answers can wait (120 days) a file
+that alone holds the newest word about something also stays until somebody says something newer, and
+so does a damaged one before a good one. Two devices of the teacher deleting in the same seconds are
+the one gap left. Coupled again before the goodbye went out, the app still
 has what it had not sent. A device of which no file can be read just now stays in the list of devices. The time in the name never goes back
-(`lastFile`); an app updated from before phase 4 starts after the latest time it noted.
+(`lastFile`); an app updated from before phase 4 starts after the latest time it noted. Two devices
+from one backup can choose the same name; the link may not replace a file, so the cloud says 403. The
+app tries again with a later name (three times at once, then with the next refresh or change), a
+goodbye waits as without a connection.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once
   (`since`: when the booklet was taken; empty feedback). Nothing of it shows as "sent" to

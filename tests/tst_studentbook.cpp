@@ -443,6 +443,7 @@ private slots:
         couple(m_student);
         QVERIFY(m_practice->setTaskState(later, Practice::Active));
         QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-11"_s), { later }).isEmpty());
+        QCOMPARE(tasksOf(card(m_data->practiceBooklet(m_student))).size(), 1);   // the correction gave that one
         const QString paused = m_practice->addTask(m_card, m_student, u"Gigue"_s);
         const QString finished = m_practice->addTask(m_card, m_student, u"Gavotte"_s);
         QVERIFY(m_practice->setTaskState(paused, Practice::Paused));

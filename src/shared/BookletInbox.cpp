@@ -69,31 +69,60 @@ QJsonObject plainAnswer(const QJsonObject &theirs)
     return mergeAnswers({answer});
 }
 
-//! What counts of all devices' answers to a task in the book of today, and what the teacher's Qupil
-//! has (\a mine, with one time only). With all files there (\a complete) they say every part
-//! themselves (collect() lets no file go that alone says a part), as long as they are as new as
-//! that; what none of them says stays as it is. With one missing just now a part counts only when it
-//! is newer than all that is known, or nobody had said it
-QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &mine, bool complete)
+//! Beside the four fields of an answer in the book of today (one time for all of it) Qupil notes when
+//! each part was said. A name of its own: a student app of before copies what the booklet holds into
+//! its next answer, a Qupil of before writes the four fields anew without it – so it is never stale
+const QString kPartTimes = u"partTimes"_s;
+
+//! When each part of what the teacher's Qupil has (\a mine) was said. A Qupil of before notes none:
+//! it takes the newest file's answer as a whole and writes "nothing" for what is missing there. When
+//! that very answer is among the files (\a said) its times are known, and that it said no more than
+//! that; empty when nobody can tell
+QJsonObject timesOfKnown(const QJsonObject &mine, const QList<QJsonObject> &said)
 {
-    const QJsonObject merged = mergeAnswers(said);
-    const double known = mine.value(u"at"_s).toDouble();
-    if (merged.isEmpty() || merged.value(u"at"_s).toDouble() < known)
+    if (const QJsonObject noted = mine.value(kPartTimes).toObject(); !noted.isEmpty())
+        return noted;
+    const QJsonObject known = fromOldApp(mine);
+    for (const QJsonObject &theirs : said)
+        if (theirs.value(u"at"_s).toDouble() == known.value(u"at"_s).toDouble()
+            && theirs.value(u"practised"_s).toInt() == known.value(u"practised"_s).toInt()
+            && theirs.value(u"works"_s).toInt() == known.value(u"works"_s).toInt()
+            && theirs.value(u"done"_s).toBool() == known.value(u"done"_s).toBool())
+            return theirs.value(u"times"_s).toObject();
+    return {};
+}
+
+//! What counts of all devices' answers to a task in the book of today and of what the teacher's
+//! Qupil has: per part the newest word. That does not depend on which files are there: one can be
+//! missing just now, or a Qupil of before on another device of the teacher deleted it (round 4).
+//! When nobody can tell how old the known parts are, each is as old as the whole answer
+QJsonObject withWhatIsKnown(const QList<QJsonObject> &said, const QJsonObject &mine)
+{
+    QJsonObject known = fromOldApp(mine);
+    const QJsonObject times = timesOfKnown(mine, said);
+    if (!times.isEmpty())
+        known.insert(u"times"_s, times);
+    else
+        known.remove(u"times"_s);
+    known.remove(u"seen"_s);
+    const QJsonObject merged = mergeAnswers(said + QList<QJsonObject>{known});
+    if (merged.isEmpty())
         return mine;
-    QJsonObject answer = toOldApp(merged);
-    answer.remove(u"times"_s);
-    answer.remove(u"seen"_s);
-    for (const QString &part : answerParts()) {
-        const QString field = part == u"practised" ? u"practiced"_s : part;
-        if (mine.contains(field) && (complete ? !merged.contains(part) : saidAt(merged, part) <= known))
-            answer.insert(field, mine.value(field));
-    }
+    QJsonObject answer = mine;   // what nobody said stays as it is
+    const QJsonObject counts = toOldApp(merged);
+    for (const QString &field : {u"practiced"_s, u"works"_s, u"done"_s})
+        if (counts.contains(field))
+            answer.insert(field, counts.value(field));
+    answer.insert(u"at"_s, std::max(merged.value(u"at"_s).toDouble(), mine.value(u"at"_s).toDouble()));
+    if (answer == mine && times.isEmpty())
+        return mine;   // nothing learned
+    answer.insert(kPartTimes, merged.value(u"times"_s));
     return answer;
 }
 
 } // namespace
 
-Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known, bool complete)
+Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, const QJsonObject &known, double oldest)
 {
     Inbox inbox;
     inbox.feedback = known.value(u"feedback"_s).toObject();
@@ -127,7 +156,9 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             }
             if (!newest.isEmpty())
                 older.append(newest);
-            older += damaged;
+            // Damaged ones before it: perhaps only for a while, and nobody knows what they say
+            for (const QString &one : std::as_const(damaged))
+                (double(parse(one).ms) < oldest ? older : inbox.unreadable).append(one);
             damaged.clear();
             newest = file;
             contents.append({file, *content});
@@ -202,23 +233,23 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         }
     }
 
-    complete = complete && inbox.unreadable.isEmpty();
     for (auto it = plain.constBegin(); it != plain.constEnd(); ++it) {
         const QJsonObject mine = inbox.feedback.value(it.key()).toObject();
-        const QJsonObject merged = withWhatIsKnown(it.value(), mine, complete);
+        const QJsonObject merged = withWhatIsKnown(it.value(), mine);
         if (merged != mine) {
             inbox.feedback.insert(it.key(), merged);
             inbox.changed = true;
         }
     }
 
-    // The book of today keeps one time for a whole answer: how old each part is stands only in the
-    // files. So of every part the newest word stays readable in one of them. Usually the device's
-    // newest file says it too; when it does not (the app started anew on the device, or two devices
-    // share a name after one was set up from the other's backup), the older file has to stay until
+    // What is stored is one field: two devices of the teacher that took in different files at once
+    // keep the one or the other, and a Qupil of before notes no times. So of every part the newest
+    // word also stays readable in one of the files, as long as answers can wait (\a oldest). Usually
+    // the device's newest file says it; when it does not (the app started anew on the device, or two
+    // devices share a name after one was set up from the other's backup), the older file stays until
     // somebody says something newer. The task model stores every word, so nothing waits there
     using Word = std::pair<double, int>;   // at the same instant the larger value counts (mergeAnswers)
-    const auto wordsOf = [](const QJsonObject &content) {
+    const auto wordsOf = [oldest](const QJsonObject &content) {
         QHash<QString, Word> words;
         const QJsonObject feedback = content.value(u"feedback"_s).toObject();
         for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
@@ -226,7 +257,7 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
                 continue;
             const QJsonObject answer = plainAnswer(it.value().toObject());
             for (const QString &part : answerParts())
-                if (const double at = saidAt(answer, part); at > 0)
+                if (const double at = saidAt(answer, part); at > 0 && at >= oldest)
                     words.insert(part + u'|' + it.key(), {at, answer.value(part).toVariant().toInt()});
         }
         return words;

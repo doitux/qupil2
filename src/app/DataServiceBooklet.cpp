@@ -45,7 +45,12 @@ bool daysAllowed(const QVariantMap &coupling)
 
 bool DataService::mayStillCome(double saidAt) const
 {
-    return saidAt > double(Qupil::Clock::now().addDays(-kDaysKept).toMSecsSinceEpoch());
+    return saidAt > answersWaitSince();
+}
+
+double DataService::answersWaitSince() const
+{
+    return double(Qupil::Clock::now().addDays(-kDaysKept).toMSecsSinceEpoch());
 }
 
 bool DataService::bookletReady(const QString &studentId) const
@@ -239,6 +244,12 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
             at = std::max(at, v.typeId() == QMetaType::Bool ? 0 : v.toDouble());
         return at;
     };
+    // What the teacher sees; that a word was said again, or one that does not count, is no news
+    const auto chosen = [&](const QString &task, const QString &round) {
+        const QJsonObject a = m_practice->answer(task, studentId, round);
+        return QJsonObject { { u"practised"_s, a.value(u"practised"_s).toInt() }, { u"works"_s, a.value(u"works"_s).toInt() },
+                             { u"done"_s, a.value(u"done"_s).toBool() } };
+    };
     m_store->beginBatch();
     // Every device's word is kept as it was said, with the time of each part; which of them counts
     // is decided by mergeAnswers() (AnswerMerge.h), here as in the student's app. A missing part
@@ -258,11 +269,11 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
             times.insert(u"old"_s, true);
         // Refuses what is not of this student, not of this round, or a value nobody can choose.
         // News is what changes the answer shown; an older word is kept without a message
-        const QJsonObject before = m_practice->answer(task, studentId, round);
+        const QJsonObject before = chosen(task, round);
         const bool taken = m_practice->recordFeedback(task, studentId, round, a.value(u"practised"_s).toInt(), a.value(u"works"_s).toInt(),
                                                        a.value(u"done"_s).toBool(), 0, times);
         waiting = waiting || (!taken && mayStillCome(newest(times)) && !never(task));
-        news = news || m_practice->answer(task, studentId, round) != before;
+        news = news || chosen(task, round) != before;
     }
     bool ok = true;
     bool newDays = false;

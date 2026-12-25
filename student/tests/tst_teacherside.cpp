@@ -312,14 +312,14 @@ private slots:
         const QJsonObject known{{u"feedback"_s, all.feedback}};
         // Not downloaded (the caller says so), or damaged
         const QHash<QString, QByteArray> without{{u"fb-p-2000.qupil"_s, phone(3, 2000)}};
-        QVERIFY(!Booklet::collect(key, without, known, false).changed);
+        QVERIFY(!Booklet::collect(key, without, known).changed);
         QVERIFY(!Booklet::collect(key, {{u"fb-p-2000.qupil"_s, phone(3, 2000)}, {u"fb-t-1000.qupil"_s, "?"}}, known).changed);
         // What is newer than all that is known counts at once, only that
         const QHash<QString, QByteArray> later{{u"fb-p-3000.qupil"_s, phone(1, 3000)}};
-        QCOMPARE(words(Booklet::collect(key, later, known, false)), u"1 3 @3000"_s);
+        QCOMPARE(words(Booklet::collect(key, later, known)), u"1 3 @3000"_s);
         // A part nobody had said is taken too
         const QJsonObject half{{u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"works"_s, 3}, {u"at"_s, 2000.0}}}}}};
-        QCOMPARE(words(Booklet::collect(key, without, half, false)), u"3 3 @2000"_s);
+        QCOMPARE(words(Booklet::collect(key, without, half)), u"3 3 @2000"_s);
     }
 
     void inboxDeletesOnlyWhatIsReplaced()
@@ -345,10 +345,14 @@ private slots:
         QVERIFY(inbox.superseded.isEmpty() && inbox.devices.isEmpty());
         QCOMPARE(inbox.unread, QStringList{u"phone"_s});
         QCOMPARE(inbox.unreadable.size(), 4);
-        // A good one again: all before it can go, the damaged ones too
+        // A good one again: what could be read before it can go. The damaged ones, perhaps only for a
+        // while, wait as long as answers do (review round 4)
         files.insert(u"fb-phone-5000.qupil"_s, feedbackFile(key, {{u"t1"_s, entry(0, 1, 5000)}}));
         inbox = Booklet::collect(key, files);
         QCOMPARE(said(inbox), 0);
+        QCOMPARE(inbox.superseded, (QStringList{u"fb-phone-1000.qupil"_s, u"fb-phone-2000.qupil"_s}));
+        QCOMPARE(inbox.unreadable.size(), 2);
+        inbox = Booklet::collect(key, files, {}, 4500);
         QCOMPARE(inbox.superseded.size(), 4);
         QVERIFY(inbox.unreadable.isEmpty());
         // Coupled again and nothing said yet, then a damaged one: the newest good one is the only
@@ -374,8 +378,9 @@ private slots:
         QHash<QString, QByteArray> files{{first, file({{u"practiced"_s, 1}, {u"at"_s, 1000.0}})},
                                          {changed, file({{u"practiced"_s, 3}, {u"at"_s, 2000.0}})},
                                          {u"fb-phone-4000.qupil"_s, file({})}};
+        // (stored by a Qupil of before: nobody can tell how old each part is)
         const QJsonObject known{{u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"practiced"_s, 1}, {u"works"_s, 2}, {u"at"_s, 3000.0}}}}}};
-        const Booklet::Inbox waiting = Booklet::collect(key, files, known, false);
+        const Booklet::Inbox waiting = Booklet::collect(key, files, known);
         QVERIFY(!waiting.changed);
         QVERIFY(!waiting.superseded.contains(changed));
         QCOMPARE(waiting.superseded, QStringList{first});   // the same is known
@@ -383,9 +388,15 @@ private slots:
         QHash<QString, QByteArray> damaged = files;
         damaged.insert(u"fb-tablet-3000.qupil"_s, "?");
         QVERIFY(!Booklet::collect(key, damaged, known).superseded.contains(changed));
-        // It is there again: taken. The file stays while it is the only one that says so
+        // Stored by this one, before the phone's change came in: that is newer, whether the tablet's
+        // file is there or not. Its own stays while it is the only one that says so
+        const Booklet::Inbox before = Booklet::collect(key, {{first, files.value(first)}, {u"fb-tablet-3000.qupil"_s, file({{u"works"_s, 2}, {u"at"_s, 3000.0}})}});
+        const Booklet::Inbox missing = Booklet::collect(key, files, {{u"feedback"_s, before.feedback}});
+        QCOMPARE(missing.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(missing.feedback.value(u"t1"_s).toObject().value(u"works"_s).toInt(), 2);
+        QCOMPARE(missing.superseded, QStringList{first});
         files.insert(u"fb-tablet-3000.qupil"_s, file({{u"works"_s, 2}, {u"at"_s, 3000.0}}));
-        const Booklet::Inbox all = Booklet::collect(key, files, known);
+        const Booklet::Inbox all = Booklet::collect(key, files, {{u"feedback"_s, before.feedback}});
         QVERIFY(all.changed);
         QCOMPARE(all.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
         QCOMPARE(all.superseded, QStringList{first});
@@ -395,7 +406,7 @@ private slots:
         // The usual case: the device's newest file still says it, the older one is not needed
         const QHash<QString, QByteArray> usual{{changed, file({{u"practiced"_s, 3}, {u"at"_s, 2000.0}})},
                                                {u"fb-phone-2500.qupil"_s, file({{u"practiced"_s, 3}, {u"done"_s, true}, {u"at"_s, 2400.0}})}};
-        QCOMPARE(Booklet::collect(key, usual, known, false).superseded, QStringList{changed});
+        QCOMPARE(Booklet::collect(key, usual, known).superseded, QStringList{changed});
     }
 
     void inboxKeepsTheOnlyFileOfAWord_data()
@@ -511,6 +522,32 @@ private slots:
         const QStringList superseded = Booklet::collect(key, files).superseded;
         QCOMPARE(superseded.size(), 1);
         QCOMPARE(superseded.first(), u"fb-phone-1000.qupil"_s);
+    }
+
+    void oldWordsKeepNoFile()
+    {
+        // Coupled again and again, each time after an answer to another task: every file alone says
+        // something. After the days answers can wait it is stored long since and the file goes; what
+        // it said stays (review round 4)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        QHash<QString, QByteArray> files;
+        for (int i = 1; i <= 5; ++i)
+            files.insert(u"fb-phone-%1.qupil"_s.arg(i * 1000), feedbackFile(key, {{u"t%1"_s.arg(i), QJsonObject{{u"works"_s, 3}, {u"at"_s, i * 1000.0}}}}));
+        files.insert(u"fb-phone-6000.qupil"_s, feedbackFile(key, {}));
+        QJsonObject known;
+        const auto look = [&](double oldest) {
+            const Booklet::Inbox inbox = Booklet::collect(key, files, known, oldest);
+            known = {{u"feedback"_s, inbox.feedback}};
+            for (const QString &gone : inbox.superseded)
+                files.remove(gone);
+            return inbox.feedback.size();
+        };
+        QCOMPARE(look(0), 5);
+        QCOMPARE(files.size(), 6);
+        QCOMPARE(look(3000), 5);
+        QCOMPARE(files.size(), 4);   // said at 3000 or later, and the newest file
+        QCOMPARE(look(7000), 5);
+        QCOMPARE(files.keys(), QStringList{u"fb-phone-6000.qupil"_s});
     }
 
     void inboxReadsBeforeItDeletes()

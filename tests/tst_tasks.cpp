@@ -246,6 +246,14 @@ private slots:
         QVERIFY(m_data->applyFeedback(m_student, { { id, more } }, {}));
         QVERIFY(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"done"_s).toBool());
         QVERIFY(!m_data->applyFeedback(m_student, { { id, more } }, {}));
+        // How old each part is, noted for the first time: stored, no news, and not for the student
+        more.insert(u"partTimes"_s, QVariantMap { { u"works"_s, 1500.0 }, { u"done"_s, 2000.0 } });
+        QVERIFY(!m_data->applyFeedback(m_student, { { id, more } }, {}));
+        const QVariantMap noted = m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap();
+        QCOMPARE(noted.value(u"partTimes"_s).toMap().value(u"works"_s).toDouble(), 1500.0);
+        const QJsonObject sentBack = m_data->bookletContent(m_student).value(u"feedback"_s).toObject().value(id).toObject();
+        QCOMPARE(sentBack.value(u"works"_s).toInt(), 2);
+        QVERIFY(!sentBack.contains(u"partTimes"_s));
 
         // An answer for a task another device of the teacher just made: not stored yet, its file has
         // to stay. For one that was removed, of another student, or of long ago nothing waits

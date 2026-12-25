@@ -742,8 +742,13 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "(complete ? !merged.contains(part) : ",
-    "replace": "(complete ? part.isEmpty() : "
+    "find": "QJsonObject answer = mine;   // what",
+    "replace": "QJsonObject answer;   // what"
+   },
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "said + QList<QJsonObject>{known}",
+    "replace": "said"
    }
   ],
   "unit": {
@@ -850,8 +855,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "return given.isObject() && each(",
-    "replace": "return !given.isObject() || each("
+    "find": "if (!state.isObject() || !each(",
+    "replace": "if (state.isObject() && !each("
    }
   ],
   "unit": {
@@ -1239,7 +1244,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "news = news || m_practice->answer(task, studentId, round) != before;",
+    "find": "news = news || chosen(task, round) != before;",
     "replace": "news = news || !times.isEmpty();"
    }
   ],
@@ -1286,8 +1291,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "            older += damaged;\n",
-    "replace": ""
+    "find": "(double(parse(one).ms) < oldest ? older : inbox.unreadable).append(one);",
+    "replace": "inbox.unreadable.append(one);"
    }
   ],
   "unit": {
@@ -1302,8 +1307,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "if (merged.isEmpty() || merged.value(u\"at\"_s).toDouble() < known)",
-    "replace": "if (merged.isEmpty())"
+    "find": "said + QList<QJsonObject>{known}",
+    "replace": "said"
    }
   ],
   "unit": {
@@ -1317,16 +1322,15 @@
   "name": "P4 R2 old book: no times in the booklet",
   "edits": [
    {
-    "file": "src/shared/BookletInbox.cpp",
-    "find": "    answer.remove(u\"times\"_s);\n",
-    "replace": ""
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            fb.remove(u\"partTimes\"_s);",
+    "replace": "            "
    }
   ],
   "unit": {
-   "app": "student",
-   "binary": "tst_teacherside",
-   "test": "inboxOldBookPartByPart",
-   "expect": "contains(u\"times\"_s)"
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "!sentBack.contains(u\"partTimes\"_s)"
   }
  },
  {
@@ -1626,15 +1630,15 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": ": saidAt(merged, part) <= known))",
-    "replace": ": !merged.contains(part)))"
+    "find": "!noted.isEmpty())",
+    "replace": "noted.size() > 9)"
    }
   ],
   "unit": {
    "app": "student",
    "binary": "tst_teacherside",
-   "test": "inboxWithAFileMissing",
-   "expect": "!Booklet::collect(key, without, known, false).changed"
+   "test": "inboxHoldsBackWhatIsNotTaken",
+   "expect": "missing.feedback"
   }
  },
  {
@@ -1642,15 +1646,15 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "    complete = complete && inbox.unreadable.isEmpty();\n",
-    "replace": ""
+    "find": "(double(parse(one).ms) < oldest ? older",
+    "replace": "(parse(one).ms >= 0 ? older"
    }
   ],
   "unit": {
    "app": "student",
    "binary": "tst_teacherside",
-   "test": "inboxWithAFileMissing",
-   "expect": ".changed"
+   "test": "whatIsKnownKeepsItsAge",
+   "expect": "!inbox.superseded.contains(only)"
   }
  },
  {
@@ -1826,8 +1830,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "if (!ever.contains(row.value(u\"id\"_s).toString()) && (allHere",
-    "replace": "if (ever.contains(QString()) && (allHere"
+    "find": "if (!given.tasks.contains(row.value(u\"id\"_s).toString()) && (given.allHere",
+    "replace": "if (given.tasks.contains(QString()) && (given.allHere"
    }
   ],
   "unit": {
@@ -1841,8 +1845,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "(allHere || row.value",
-    "replace": "(!closings.isEmpty() || row.value"
+    "find": "(given.allHere || row.value",
+    "replace": "(given.readable || row.value"
    }
   ],
   "unit": {
@@ -2100,6 +2104,237 @@
    "binary": "tst_studentapp",
    "test": "goodbyeWaitsForTheCloud",
    "expect": "contains(u\"left\"_s)"
+  }
+ },
+ {
+  "name": "P4 R5 an answer of unknown age is as old as the whole",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "        known.remove(u\"times\"_s);",
+    "replace": "        known.insert(u\"times\"_s, QJsonObject());"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "whatIsKnownKeepsItsAge",
+   "expect": "(words(Booklet::collect(key, files, known)))"
+  }
+ },
+ {
+  "name": "P4 R5 a hole a Qupil of before wrote is no word",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "            return theirs.value(u\"times\"_s).toObject();",
+    "replace": "            return {};"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxOldBookPartByPart",
+   "expect": "{{u\"feedback\"_s, hole}}"
+  }
+ },
+ {
+  "name": "P4 R5 words of long ago keep no file",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "at > 0 && at >= oldest",
+    "replace": "at > 0"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "oldWordsKeepNoFile",
+   "expect": "(files.size())"
+  }
+ },
+ {
+  "name": "P4 R5 the age of a part is no news",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            stored = stored || theirs.value(field) != mine.value(field);",
+    "replace": "            stored = stored || !field.isEmpty();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "!m_data->applyFeedback(m_student, { { id, more } }"
+  }
+ },
+ {
+  "name": "P4 R5 a taken file name: the next one at once",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "} else if (status == 403) {",
+    "replace": "} else if (status == 402) {"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "twoDevicesFromOneBackup",
+   "expect": "pendingGoodbyes()"
+  }
+ },
+ {
+  "name": "P4 R5 a taken file name is no end of the coupling",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "if (sent || status == 401 || status == 404) {",
+    "replace": "if (sent || status == 401 || status == 403 || status == 404) {"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "twoDevicesFromOneBackup",
+   "expect": "questions.size()"
+  }
+ },
+ {
+  "name": "P4 R5 no uploads allowed: not tried for ever",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "++m_refused <= 3",
+    "replace": "++m_refused <= 300"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "twoDevicesFromOneBackup",
+   "expect": "asked >= 2 && asked <= 5"
+  }
+ },
+ {
+  "name": "P4 R5 an internal state nobody can read",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "return given.readable || std::all_of(",
+    "replace": "return given.allHere || std::all_of("
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "(internal "
+  }
+ },
+ {
+  "name": "P4 R5 a task without a state inside",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "given.readable = given.readable && !id.isEmpty() && task.value(u\"state\"_s).isDouble();",
+    "replace": "given.readable = given.readable && task.size() >= 0;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "(internal {\"tasks\":[{}]})"
+  }
+ },
+ {
+  "name": "P4 R5 another lesson says it gave the task",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "return given.readable || std::all_of(",
+    "replace": "return given.readable && std::all_of("
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "'m_data->bookletReady(m_student)' returned FALSE"
+  }
+ },
+ {
+  "name": "P4 R5 S4 paused before any lesson gave it",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "task.value(u\"state\"_s).toInt() == Active)",
+    "replace": "task.value(u\"state\"_s).toInt() != Planned)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "pausedBeforeItWasGiven",
+   "expect": "(paused)"
+  }
+ },
+ {
+  "name": "P4 R5 S4 resting tasks a correction copied",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "!task.value(u\"resting\"_s).toBool() && ",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "pausedBeforeItWasGiven",
+   "expect": "(resting)"
+  }
+ },
+ {
+  "name": "P4 R5 what a correction gives rests no more",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        base.remove(u\"resting\"_s);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "pausedBeforeItWasGiven",
+   "expect": "practiceBooklet(m_student))).size()"
+  }
+ },
+ {
+  "name": "P4 R5 the day of the last answer",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (m_practice->available())   // the task model's answers",
+    "replace": "if (m_practice->available() && answer > 0)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anOlderWordIsNoNews",
+   "expect": "lastAnswer"
+  }
+ },
+ {
+  "name": "P4 R5 a word that does not count is no news",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "        return QJsonObject { { u\"practised\"_s, a.value(u\"practised\"_s).toInt() },",
+    "replace": "        return QJsonObject { { u\"seen\"_s, a.value(u\"seen\"_s) }, { u\"practised\"_s, a.value(u\"practised\"_s).toInt() },"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anOlderWordIsNoNews",
+   "expect": "{ old }"
   }
  }
 ]

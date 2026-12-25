@@ -2094,8 +2094,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "        base.insert(u\"private\"_s, false);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
-    "replace": "        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
+    "find": "        base.insert(u\"private\"_s, false);\n        base.remove(u\"resting\"_s);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
+    "replace": "        base.remove(u\"resting\"_s);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
    }
   ],
   "unit": {

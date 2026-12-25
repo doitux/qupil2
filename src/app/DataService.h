@@ -554,6 +554,8 @@ private:
     //! An answer said then for something that is not known here can still find it later (another
     //! device of the teacher made it); after the days answers are kept, it does not
     bool mayStillCome(double saidAt) const;
+    friend class BookletService;
+    double answersWaitSince() const;   // that long (ms)
     // The practice book: the lessons that count, everything but the tasks (both formats), and
     // format 1 made from the task model for student apps from before it
     QStringList bookletMemberships(const QString &studentId) const;

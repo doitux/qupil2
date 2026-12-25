@@ -19,6 +19,7 @@
 #include <QNetworkRequest>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QRandomGenerator>
 #include <QThread>
 #include <QUuid>
 
@@ -833,10 +834,22 @@ void StudentApp::upload(Teacher &teacher)
     connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, since, left] {
         reply->deleteLater();
         setBusy(false);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool sent = reply->error() == QNetworkReply::NoError;
+        if (sent) {
+            m_refused = 0;
+        } else if (status == 403) {
+            // The link may add files but not replace one. So there is one of this name already: from
+            // a device set up from this one's backup, which has the same name and the same last time.
+            // Or the folder takes no uploads any more. A few tries at once with a name further on,
+            // then with the next refresh or change; it is no end of the coupling (review round 4)
+            m_lastFile += QRandomGenerator::global()->bounded(1, 1000);
+            if (++m_refused <= 3)
+                scheduleUpload();
+        }
         if (left > 0) {
             // The goodbye: said once, or the link is gone anyway (the teacher ended it)
-            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            if (reply->error() == QNetworkReply::NoError || status == 401 || status == 403 || status == 404) {
+            if (sent || status == 401 || status == 404) {
                 if (m_leaving.removeIf([&](const Teacher &t) { return t.id == id && t.left == left; }) > 0)
                     save();
             }
@@ -849,7 +862,7 @@ void StudentApp::upload(Teacher &teacher)
         if (!t || t->since != since)
             return;   // removed, or taken again meanwhile: that one says for itself that it is here
         t->sending = false;
-        if (reply->error() == QNetworkReply::NoError) {
+        if (sent) {
             t->said = true;
             if (state > t->sentState) {   // feedback or questions went, not only "I am here"
                 t->sentState = state;

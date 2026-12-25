@@ -303,6 +303,9 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
         answer = std::max(answer, v.toMap().value(u"feedback"_s).toMap().value(u"at"_s).toDouble());
     for (const QVariant &v : questions(studentId))
         answer = std::max(answer, v.toMap().value(u"at"_s).toDouble());
+    if (m_practice->available())   // the task model's answers
+        for (const QVariant &v : rows(u"SELECT MAX(at) AS last FROM task_feedback WHERE deleted = 0 AND student_id = ?"_s, { studentId }))
+            answer = std::max(answer, v.toMap().value(u"last"_s).toDouble());
     return { { u"connected"_s, connected }, { u"left"_s, left }, { u"since"_s, isoDay(since) },
              { u"leftDate"_s, isoDay(leftAt) }, { u"lastAnswer"_s, isoDay(answer) } };
 }
@@ -371,7 +374,9 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
         ok = ok && m_store->update(u"task"_s, it.key(),
                                    { { u"feedback"_s, QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(theirs))
                                                                              .toJson(QJsonDocument::Compact)) } });
-        stored = true;
+        // How old each part is, noted for the first time, is no news for the teacher
+        for (const QString &field : { u"practiced"_s, u"works"_s, u"done"_s, u"at"_s })
+            stored = stored || theirs.value(field) != mine.value(field);
     }
     const QJsonArray known = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
     // Read meanwhile (while the answers were being fetched): stays read
@@ -425,7 +430,8 @@ QJsonObject DataService::bookletContent(const QString &studentId) const
                                            { u"title"_s, t.value(u"title"_s).toString() },
                                            { u"hints"_s, QJsonArray::fromStringList(t.value(u"hints"_s).toStringList()) },
                                            { u"kind"_s, t.value(u"kind"_s).toInt() == 1 ? u"todo"_s : u"practice"_s } });
-            const QVariantMap fb = t.value(u"feedback"_s).toMap();
+            QVariantMap fb = t.value(u"feedback"_s).toMap();
+            fb.remove(u"partTimes"_s);   // Qupil's own note (BookletInbox.cpp)
             if (!fb.isEmpty())
                 feedback.insert(id, QJsonObject::fromVariantMap(fb));
         }

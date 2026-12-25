@@ -1584,6 +1584,7 @@ private slots:
 
         // A folder that takes no uploads any more: tried a few times, not for ever
         m_cloud->links.first().permissions = 1;
+        m_cloud->refused = 0;
         m_app->setWorks(u"t1"_s, 3);
         QTest::qWait(12000);
         const int asked = m_cloud->refused;

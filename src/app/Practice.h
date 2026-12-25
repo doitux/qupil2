@@ -249,6 +249,14 @@ private:
         QStringList alsoSettles;    // other ends with the same content the next closing settles
     };
     Chain chain(const QString &studentId, const QString &cardId) const;
+    //! What the student's closings on the card say about which tasks a lesson gave
+    struct Given
+    {
+        QSet<QString> tasks;      // running, not private, in the internal state of a closing that gave tasks
+        bool readable = true;     // every internal state could be read
+        bool allHere = true;      // no closing before these is missing
+    };
+    Given givenTasks(const QString &studentId, const QString &card) const;
     //! The card's lessons in their order: by date, on one day the closed ones first
     QVariantList lessonRows(const QString &cardId) const;
     //! What changed in one lesson about "dran" (lesson_entry.dran)

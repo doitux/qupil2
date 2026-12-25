@@ -1599,8 +1599,17 @@ private slots:
         QVERIFY(!store.create(u"coupling"_s, { { u"student_id"_s, student }, { u"server"_s, cloud.url().toString() }, { u"token"_s, u"tok"_s },
                                                { u"password"_s, u"pw"_s }, { u"folder"_s, folder }, { u"created"_s, u"2026-11-01"_s },
                                                { u"key"_s, QString::fromLatin1(key.toBase64()) } }).isEmpty());
-        const auto put = [&](const QString &name, qint64 ms, const QJsonObject &answer) {
-            const QString path = folder + u'/' + Booklet::feedbackFileName(name, ms);
+        // (times count from yesterday: what was said long ago keeps no file)
+        const qint64 start = Clock::now().addDays(-1).toMSecsSinceEpoch();
+        const auto put = [&](const QString &name, qint64 ms, QJsonObject answer) {
+            const QString path = folder + u'/' + Booklet::feedbackFileName(name, start + ms);
+            if (!answer.isEmpty())
+                answer.insert(u"at"_s, answer.value(u"at"_s).toDouble() + double(start));
+            if (QJsonObject times = answer.value(u"times"_s).toObject(); !times.isEmpty()) {
+                for (const QString &part : times.keys())
+                    times.insert(part, times.value(part).toDouble() + double(start));
+                answer.insert(u"times"_s, times);
+            }
             cloud.files.insert(path, Booklet::seal(key, Booklet::Purpose::Feedback,
                                                    { { u"feedback"_s, answer.isEmpty() ? QJsonObject {} : QJsonObject { { task, answer } } } }));
             return path;
@@ -1625,17 +1634,31 @@ private slots:
         put(u"phone"_s, 5000, {});
         cloud.failNext("fb-tablet");
         QVERIFY(look());
-        QCOMPARE(words(), u"1 2"_s);
-        QVERIFY2(cloud.files.contains(late), "deleted before it was taken in");
+        // Newer than what the phone said before, that is known without the tablet's file too
+        QCOMPARE(words(), u"3 2"_s);
+        QVERIFY2(cloud.files.contains(late), "deleted while a file was missing");
         QVERIFY(look());
         QCOMPARE(words(), u"3 2"_s);
         // Taken in, and the only file that says how old it is: it stays (fresh check of round 3)
         QVERIFY(look());
         QVERIFY(cloud.files.contains(late));
         QCOMPARE(words(), u"3 2"_s);
+        // A Qupil of before on the teacher's other device deletes it, and the tablet's next file
+        // repeats an older word: what is stored knows its age (review round 4)
+        const QByteArray kept = cloud.files.take(late);
+        QSignalSpy arrived(&service, &BookletService::answersArrived);
+        const QString again = put(u"tablet"_s, 3500, { { u"practiced"_s, 1 }, { u"works"_s, 2 }, { u"at"_s, 3000.0 },
+                                                       { u"times"_s, QJsonObject { { u"practised"_s, 500.0 }, { u"works"_s, 3000.0 } } } });
+        QVERIFY(look());
+        QCOMPARE(words(), u"3 2"_s);
+        QCOMPARE(arrived.size(), 0);
+        QVERIFY(!data.bookletContent(student).value(u"feedback"_s).toObject().value(task).toObject().contains(u"partTimes"_s));
+        cloud.files.insert(late, kept);
+        cloud.files.remove(again);
+        put(u"tablet"_s, 3000, { { u"works"_s, 2 }, { u"at"_s, 3000.0 } });
 
         // The tablet's file cannot be opened for a while: the tablet is still there (review round 3)
-        const QString tablet = folder + u'/' + Booklet::feedbackFileName(u"tablet"_s, 3000);
+        const QString tablet = folder + u'/' + Booklet::feedbackFileName(u"tablet"_s, start + 3000);
         const QByteArray good = cloud.files.value(tablet);
         cloud.files.insert(tablet, good.chopped(2));
         QVERIFY(look());
