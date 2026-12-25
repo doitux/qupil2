@@ -1,0 +1,42 @@
+objc[11166]: Class LACUISecureTextField is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/LocalAuthenticationCoreUI (0x186feb638) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/Frameworks/LocalAuthenticationEmbeddedUI.framework/LocalAuthenticationEmbeddedUI (0x1830a0738). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[11166]: Class AKAlertImageURLProvider is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKit.framework/AuthKit (0x12547ec30) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKitUI.framework/AuthKitUI (0x186ed7090). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[11166]: Class AKBiometricRatchetUtility is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKit.framework/AuthKit (0x125480aa8) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKitUI.framework/AuthKitUI (0x186ed7108). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+stale focus object 0x0 , doing manual update
+stale focus object 0x600001869fa0 , doing manual update
+ui test: restart-draft
+2026-12-25 17:50:19.428 Qupil[11166:490500] void * _Nullable NSMapGet(NSMapTable * _Nonnull, const void * _Nullable): map table argument is NULL
+qml: Draft: note editor opened again
+stale focus object 0x6000018105c0 , doing manual update
+stale focus object 0x6000019f61e0 , doing manual update
+objc[11166]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1bf801328) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1bf789398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+stale focus object 0x6000021a2ca0 , doing manual update
+stale focus object 0x600001869b40 , doing manual update
+Draft note: removed
+stale focus object 0x6000018105c0 , doing manual update
+stale focus object 0x6000021ff2c0 , doing manual update
+stale focus object 0x600001869b40 , doing manual update
+stale focus object 0x600001869fa0 , doing manual update
+stale focus object 0x6000021b9420 , doing manual update
+stale focus object 0x600002179dc0 , doing manual update
+stale focus object 0x60000217d5e0 , doing manual update
+stale focus object 0x600002176e60 , doing manual update
+stale focus object 0x600002177800 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x6000021a6ca0 , doing manual update
+stale focus object 0x6000021b9420 , doing manual update
+stale focus object 0x6000021017a0 , doing manual update
+stale focus object 0x600002169b20 , doing manual update
+stale focus object 0x600002120620 , doing manual update
+stale focus object 0x600002120c40 , doing manual update
+stale focus object 0x600001823520 , doing manual update
+stale focus object 0x600002134620 , doing manual update
+stale focus object 0x600001869b40 , doing manual update
+stale focus object 0x600002120c40 , doing manual update
+stale focus object 0x600002134620 , doing manual update
+stale focus object 0x600002134000 , doing manual update
+stale focus object 0x600001869b40 , doing manual update
+stale focus object 0x600002120c40 , doing manual update
+ui test: restart-draft passed
+ui test: 1 of 1 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/54927F58-C033-43D9-B729-C51A55BD4AE9/data/Containers/Data/Application/FB2AD49C-F061-4DB8-9BC9-45A3F7D711A0/Documents/draft/back)
+de.qupil.app: 11166

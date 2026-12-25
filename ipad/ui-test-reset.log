@@ -1,0 +1,37 @@
+stale focus object 0x0 , doing manual update
+stale focus object 0x60000239ff20 , doing manual update
+ui test: start
+stale focus object 0x6000023a7080 , doing manual update
+stale focus object 0x60000239f100 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: start passed
+ui test: reset
+stale focus object 0x60000239ff20 , doing manual update
+stale focus object 0x600001a44460 , doing manual update
+stale focus object 0x600001aa7800 , doing manual update
+stale focus object 0x600001aa90a0 , doing manual update
+stale focus object 0x600001aaae60 , doing manual update
+stale focus object 0x600001ab2220 , doing manual update
+stale focus object 0x60000225c5c0 , doing manual update
+stale focus object 0x600001ab2f40 , doing manual update
+stale focus object 0x60000239f100 , doing manual update
+stale focus object 0x600001ab2220 , doing manual update
+Reset: Qupil on this device is as newly installed
+stale focus object 0x600001a123e0 , doing manual update
+stale focus object 0x600001acc7e0 , doing manual update
+stale focus object 0x600001a123e0 , doing manual update
+stale focus object 0x600001acc7e0 , doing manual update
+Device id changed: the old one leaves the device list at the next sync
+stale focus object 0x600001ac24c0 , doing manual update
+ui test: reset passed
+ui test: update-hint
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: update-hint passed
+ui test: 3 of 3 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/54927F58-C033-43D9-B729-C51A55BD4AE9/data/Containers/Data/Application/FB2AD49C-F061-4DB8-9BC9-45A3F7D711A0/Documents/ui-test/reset)
+de.qupil.app: 6546

@@ -1,0 +1,38 @@
+stale focus object 0x0 , doing manual update
+ui test: start
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x6000034900a0 , doing manual update
+stale focus object 0x6000034af580 , doing manual update
+stale focus object 0x600000d2db20 , doing manual update
+stale focus object 0x6000034944e0 , doing manual update
+ui test: start passed
+ui test: reset
+stale focus object 0x6000034900a0 , doing manual update
+stale focus object 0x600000d58b60 , doing manual update
+stale focus object 0x600000dac460 , doing manual update
+stale focus object 0x600000daea00 , doing manual update
+stale focus object 0x600000da01c0 , doing manual update
+stale focus object 0x600000db9b20 , doing manual update
+stale focus object 0x60000355c860 , doing manual update
+stale focus object 0x600000dba840 , doing manual update
+stale focus object 0x6000034944e0 , doing manual update
+stale focus object 0x600000db9b20 , doing manual update
+Reset: Qupil on this device is as newly installed
+stale focus object 0x600000d09a40 , doing manual update
+stale focus object 0x600000dca680 , doing manual update
+stale focus object 0x600000d09a40 , doing manual update
+stale focus object 0x600000dca680 , doing manual update
+Device id changed: the old one leaves the device list at the next sync
+stale focus object 0x600000dc8380 , doing manual update
+ui test: reset passed
+ui test: update-hint
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+ui test: update-hint passed
+ui test: 3 of 3 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Data/Application/AB4EE36C-1307-470D-9D55-B5BDF606062C/Documents/ui-test/reset)
+de.qupil.app: 96563

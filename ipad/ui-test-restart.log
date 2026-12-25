@@ -1,0 +1,37 @@
+stale focus object 0x0 , doing manual update
+stale focus object 0x600000dcc760 , doing manual update
+ui test: restart-draft
+qml: Draft: note editor opened again
+stale focus object 0x600000dc2420 , doing manual update
+stale focus object 0x600000da9780 , doing manual update
+stale focus object 0x600003432300 , doing manual update
+stale focus object 0x600000dcc4e0 , doing manual update
+Draft note: removed
+stale focus object 0x600000dc2420 , doing manual update
+stale focus object 0x600003452840 , doing manual update
+stale focus object 0x600000dcc4e0 , doing manual update
+stale focus object 0x600000dcc760 , doing manual update
+stale focus object 0x6000034d2a00 , doing manual update
+stale focus object 0x6000034c9180 , doing manual update
+stale focus object 0x6000034cbb80 , doing manual update
+stale focus object 0x6000034f0000 , doing manual update
+stale focus object 0x6000034f0c40 , doing manual update
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+stale focus object 0x6000034d2300 , doing manual update
+stale focus object 0x6000034d2a00 , doing manual update
+stale focus object 0x6000034f8620 , doing manual update
+stale focus object 0x6000034fd420 , doing manual update
+stale focus object 0x6000034fee60 , doing manual update
+stale focus object 0x6000034f31e0 , doing manual update
+stale focus object 0x600000c60ee0 , doing manual update
+stale focus object 0x60000341d500 , doing manual update
+stale focus object 0x600000dcc4e0 , doing manual update
+stale focus object 0x6000034f31e0 , doing manual update
+stale focus object 0x60000341d500 , doing manual update
+stale focus object 0x60000341d180 , doing manual update
+stale focus object 0x600000dcc4e0 , doing manual update
+stale focus object 0x6000034f31e0 , doing manual update
+ui test: restart-draft passed
+ui test: 1 of 1 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/54927F58-C033-43D9-B729-C51A55BD4AE9/data/Containers/Data/Application/FB2AD49C-F061-4DB8-9BC9-45A3F7D711A0/Documents/ui-test/restart)
+de.qupil.app: 4378
