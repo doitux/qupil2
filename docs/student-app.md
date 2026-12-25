@@ -169,7 +169,8 @@ before does not look at it and writes answers without it). So what is known keep
 files are there: one can be missing just now, or a Qupil of before on the teacher's other device
 deleted it. Without that note the very answer is looked for among the files; when it is not there, what
 was chosen is as old as the answer's one time says (a guess that can be too young), and "nothing" is no
-word, since a Qupil of before writes it for every part a file does not hold. The field syncs as a whole, so for as long as answers can wait (120 days) a file
+word, since a Qupil of before writes it for every part a file does not hold (so what was taken back can
+show again when that device's file is gone). Both end when every device of the teacher is updated. The field syncs as a whole, so for as long as answers can wait (120 days) a file
 that alone holds the newest word about something also stays until somebody says something newer, and
 so does a damaged one before a good one. Two devices of the teacher deleting in the same seconds are
 the one gap left. Coupled again before the goodbye went out, the app still
