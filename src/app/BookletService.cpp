@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QPointer>
 #include <QThread>
+#include <utility>
 
 #include "AppController.h"
 #include "Booklet.h"
@@ -32,6 +33,7 @@ BookletService *s_instance = nullptr;
 //! Where the students' folders are, next to the sync folder "Qupil" (not in it)
 const QString kRoot = u"Qupil Übeheft"_s;
 constexpr int kSoonMs = 20 * 1000;
+constexpr int kNextMs = 2000;   // a round right after another one, or after a sync
 
 //! Random text from an alphabet without look-alikes
 QString randomText(int length)
@@ -84,11 +86,13 @@ BookletService::BookletService(AppController *app, DataService *data, SyncContro
     // After each sync: what the other devices changed goes into the booklets too
     connect(m_sync, &SyncController::statusChanged, this, [this] {
         if (!m_sync->busy() && m_sync->error().isEmpty())
-            m_soon.start(2000);
+            m_soon.start(kNextMs);
     });
     // Tasks changed here: written again shortly after (several changes in a row once)
     connect(m_data, &DataService::changed, this, [this] {
-        if (!m_publishing && available())
+        if (m_publishing)
+            m_again = true;
+        else if (available())
             m_soon.start(kSoonMs);
     });
 }
@@ -304,9 +308,14 @@ void BookletService::lookFor(const QString &studentId)
 
 void BookletService::publish(const QString &onlyStudentId)
 {
-    if (!available() || m_running.contains(u"publish"_s))
+    if (!available())
         return;
     const bool write = onlyStudentId.isEmpty();
+    if (m_running.contains(u"publish"_s)) {
+        if (write)
+            m_soon.start(kNextMs);   // what changed since that one began has to go out too
+        return;
+    }
     // Everything from the database in the GUI thread; only the network in the worker
     struct Student
     {
@@ -370,7 +379,7 @@ void BookletService::publish(const QString &onlyStudentId)
     }, [this, account, students](const QList<Answers> &all) {
         QStringList arrived;
         QStringList toDelete;
-        m_publishing = true;   // the answers change data: no new round for that
+        m_publishing = true;
         for (const Answers &a : all) {
             if (a.files.isEmpty()) {
                 if (a.listed)
@@ -407,6 +416,11 @@ void BookletService::publish(const QString &onlyStudentId)
                 toDelete << folder + u'/' + file;
         }
         m_publishing = false;
+        // What came in goes into the booklets at once, also what is no news for the teacher: the
+        // student's other devices have to know it before they say the next word (review round 5).
+        // The round after that finds nothing new and ends it
+        if (std::exchange(m_again, false))
+            m_soon.start(kNextMs);
         if (!arrived.isEmpty())
             emit answersArrived(arrived);
         if (toDelete.isEmpty()) {

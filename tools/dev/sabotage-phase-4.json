@@ -647,7 +647,7 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "m_lastFile = std::max(nowMs(), m_lastFile + 1);",
+    "find": "m_lastFile = std::max({nowMs(), m_lastFile + 1, lastFileOfAnOlderApp()});",
     "replace": "m_lastFile = nowMs();"
    }
   ],
@@ -1323,8 +1323,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "            fb.remove(u\"partTimes\"_s);",
-    "replace": "            "
+    "find": "if (const QVariantMap ages = fb.take(u\"partTimes\"_s).toMap(); !ages.isEmpty())",
+    "replace": "if (const QVariantMap ages = fb.value(u\"partTimes\"_s).toMap(); !ages.isEmpty())"
    }
   ],
   "unit": {
@@ -2206,8 +2206,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "++m_refused <= 3",
-    "replace": "++m_refused <= 300"
+    "find": "if (tries(1) <= 3)",
+    "replace": "if (tries(1) <= 300)"
    }
   ],
   "unit": {
@@ -2237,8 +2237,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "given.readable = given.readable && !id.isEmpty() && task.value(u\"state\"_s).isDouble();",
-    "replace": "given.readable = given.readable && task.size() >= 0;"
+    "find": "!id.isEmpty() && task.value(u\"state\"_s).isDouble()",
+    "replace": "task.size() >= 0"
    }
   ],
   "unit": {
@@ -2367,6 +2367,162 @@
    "binary": "tst_teacherside",
    "test": "inboxHoldsBackWhatIsNotTaken",
    "expect": "!waiting.changed"
+  }
+ },
+ {
+  "name": "P4 R6 the age of the parts goes back to the student",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "                feedbackTimes.insert(id, QJsonObject::fromVariantMap(ages));",
+    "replace": "                feedbackTimes = {};"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "(ages.value(u\"works\"_s).toDouble())"
+  }
+ },
+ {
+  "name": "P4 R6 app: a repeated part keeps the age it was told",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "        echo.insert(u\"times\"_s, times);",
+    "replace": "        echo.insert(u\"times\"_s, QJsonValue());"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aRepeatedWordKeepsItsAge",
+   "expect": "age.toDouble() == part(500)"
+  }
+ },
+ {
+  "name": "P4 R6 app: a part of unknown age is not said",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "                times.remove(p);",
+    "replace": "                times.insert(p, times.value(p));"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aRepeatedWordKeepsItsAge",
+   "expect": "age.isUndefined()"
+  }
+ },
+ {
+  "name": "P4 R6 app: its own word is as old as it was",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "            if (own.contains(p) && own.value(p) == entry.value(p))",
+    "replace": "            if (own.contains(p) && own.isEmpty())"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aRepeatedWordKeepsItsAge",
+   "expect": "age.toDouble() == part(500)"
+  }
+ },
+ {
+  "name": "P4 R6 what came in is in the book soon",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "        if (std::exchange(m_again, false))",
+    "replace": "        if (std::exchange(m_again, false) && !m_soon.isSingleShot())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theStudentsFolderWithTheTaskModel",
+   "expect": ".size() == 2 && !service.busy()"
+  }
+ },
+ {
+  "name": "P4 R6 app: tries for each teacher",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "                    if (one.id == id && one.left == left)",
+    "replace": "                    if (one.left == left)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "refusedByOneTeacherOnly",
+   "expect": "sendState"
+  }
+ },
+ {
+  "name": "P4 R6 app: the clock put right after the update",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "m_lastFile + 1, lastFileOfAnOlderApp()});",
+    "replace": "m_lastFile + 1});"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "theClockIsPutBackLater",
+   "expect": "names.first() >"
+  }
+ },
+ {
+  "name": "P4 R6 app: two lessons of one kind on one day",
+  "edits": [
+   {
+    "file": "student/qml/HomePage.qml",
+    "find": "groups.filter(g => lessonName(g) === name).length > 1",
+    "replace": "groups.filter(g => lessonName(g) === name).length > 9"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "uiSectionsPerLesson",
+   "expect": "15:00"
+  }
+ },
+ {
+  "name": "P4 R6 resting that is no yes or no",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "given.readable = given.readable && yesOrNo(state.value(u\"resting\"_s));",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "\"resting\":\"yes\""
+  }
+ },
+ {
+  "name": "P4 R6 private that is no yes or no",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": " && yesOrNo(task.value(u\"private\"_s));",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "\"private\":\"0\""
   }
  }
 ]

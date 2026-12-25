@@ -28,8 +28,14 @@ Page {
     function sectionTitle(group) {
         if (!taskBook)
             return qsTrId("s.tasks.from").arg(Fmt.date(group.date, "s.fmt.weekday_short"))
-        if ((b.groups ?? []).length < 2)
+        const groups = b.groups ?? []
+        if (groups.length < 2)
             return qsTrId("s.tasks.running").arg(running)
+        // Two of one kind on one day: the time tells them apart, never the lesson's own title
+        const name = lessonName(group)
+        return groups.filter(g => lessonName(g) === name).length > 1 && group.start ? name + " · " + group.start : name
+    }
+    function lessonName(group) {
         const kind = group.lesson === "ensemble" ? qsTrId("s.lesson.ensemble") : group.lesson === "group" ? qsTrId("s.lesson.group") : qsTrId("s.lesson.single")
         // 5 January 1970 was a Monday
         const days = (group.weekdays ?? []).map(d => Fmt.date("1970-01-" + String(5 + d).padStart(2, "0"), "s.fmt.weekday").replace(".", ""))

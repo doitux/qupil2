@@ -1453,6 +1453,8 @@ bool Practice::stateIsKnown(const QString &studentId, const QString &cardId) con
 
 Practice::Given Practice::givenTasks(const QString &studentId, const QString &card) const
 {
+    // Written only when it is so, or as true and false; anything else says neither (review round 5)
+    const auto yesOrNo = [](const QJsonValue &v) { return v.isUndefined() || v.isBool(); };
     Given given;
     QSet<QString> closings;
     QSet<QString> before;
@@ -1463,10 +1465,12 @@ Practice::Given Practice::givenTasks(const QString &studentId, const QString &ca
         const QJsonObject state = QJsonDocument::fromJson(row.value(u"internal_state"_s).toString().toUtf8()).object();
         given.readable = given.readable && state.value(u"tasks"_s).isArray();
         const bool resting = state.value(u"resting"_s).toBool();   // a lesson with resting tasks gave none
+        given.readable = given.readable && yesOrNo(state.value(u"resting"_s));
         for (const QJsonValue &t : state.value(u"tasks"_s).toArray()) {
             const QJsonObject task = t.toObject();
             const QString id = task.value(u"id"_s).toString();
-            given.readable = given.readable && !id.isEmpty() && task.value(u"state"_s).isDouble();
+            given.readable = given.readable && !id.isEmpty() && task.value(u"state"_s).isDouble()
+                             && yesOrNo(task.value(u"resting"_s)) && yesOrNo(task.value(u"private"_s));
             // What is given for the first time is running then. Paused, finished or planned is only
             // what the teacher noted; the lesson that gave it says so itself (review round 4)
             if (!resting && !task.value(u"resting"_s).toBool() && !task.value(u"private"_s).toBool() && task.value(u"state"_s).toInt() == Active)

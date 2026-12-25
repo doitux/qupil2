@@ -80,5 +80,6 @@ private:
     SyncController *m_sync;
     QSet<QString> m_running;
     QTimer m_soon;
-    bool m_publishing = false;
+    bool m_publishing = false;   // the students' answers are being stored
+    bool m_again = false;        // … and changed something
 };

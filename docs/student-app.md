@@ -78,11 +78,15 @@ share API), `src/shared/QrCode` (teacher: the QR code, `3rdparty/qrcodegen`),
 - Only what the teacher marked for the student goes in; private notes never do.
 - `feedback` echoes what the teacher's Qupil has: a field nobody answered can be missing (0). An
   app since phase 4 sends the whole answer as before, plus `times` (when each part was said, see
-  format 2); a teacher's Qupil from before ignores them. When a file cannot be fetched just now,
-  only a part newer than all that is stored counts until it can. `times` never stands in the booklet: an
-  old app would send them back unchanged. So this book has two limits that end with format 2: a tap in
-  an app from before phase 4 makes all parts of its answer new, and an answer given offline can
-  stand behind a newer echo until it was sent.
+  format 2); a teacher's Qupil from before ignores them. `times` never stands in `feedback`: an old app
+  would send them back unchanged.
+- `feedbackTimes` (since phase 4): `{task: {part: ms}}`, when each part of what `feedback` echoes was
+  said. Beside the answers, so an old app does not see it. The app needs it twice: to show the newest
+  word of its own and the others', and to repeat a part that was not tapped with the age it has. Without
+  it (a teacher's Qupil from before) the app sends a part it did not say itself without a time: that says
+  nothing to a Qupil of now. Two limits remain beside older versions: a tap in an app from before phase 4
+  makes all parts of its answer new, and an answer given offline can stand behind the echo of a Qupil
+  from before until it was sent.
 - `uploads` (since 11/2026): the teacher's Nextcloud takes uploads by link at all. Without
   the field the app goes by `allow` (both are off without uploads).
 
@@ -279,7 +283,7 @@ since a review cannot scan a teacher's code.
 ## What the student sees (decision 24.12.2026)
 
 - **Format 2:** one list "What's on · n"; with several lessons a section each ("Individual
-  lesson · Tue", "Ensemble · Thu"). Below, folded and never asked about: "Paused · n" and
+  lesson · Tue", "Ensemble · Thu"); two of one kind on one day get their time as well. Below, folded and never asked about: "Paused · n" and
   "Done · n". **Format 1** (every real booklet until phase 6): "Tasks from …" as before.
 - **A task:** the open points at once, the done ones folded with their number. "Practised" (not
   at all, hardly, some, a lot; format 1 without the first) and "Works" as words to tap, again
@@ -364,7 +368,8 @@ round: lime tile, plum figures).
   read (`Data.markQuestionsRead(student, question)`, `read` in the coupling's
   `questions`; kept when the answers are fetched again). The pop-up at the start of the
   lesson shows unread ones of the last two weeks.
-- **Booklets**: written after each sync and shortly after changes; answers collected
+- **Booklets**: written after each sync, shortly after changes and right after answers came in (the
+  student's other devices have to know them before the next word); answers collected
   and shown at the tasks and in the pop-up at the start of the lesson.
 - **Plans** of a coupled student: written in the tasks editor (tasks and hints, saved as
   plan blocks: heading bold, hints as lines). After the lesson "Turn into tasks": covered

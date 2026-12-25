@@ -416,6 +416,7 @@ QJsonObject DataService::bookletContent(const QString &studentId) const
     // Open tasks with the answers so far (closed by the teacher: gone from the booklet)
     QJsonArray taskArray;
     QJsonObject feedback;
+    QJsonObject feedbackTimes;
     QSet<QString> seen;
     for (const QString &m : memberships) {
         for (const QVariant &v : tasks(m)) {
@@ -431,13 +432,18 @@ QJsonObject DataService::bookletContent(const QString &studentId) const
                                            { u"hints"_s, QJsonArray::fromStringList(t.value(u"hints"_s).toStringList()) },
                                            { u"kind"_s, t.value(u"kind"_s).toInt() == 1 ? u"todo"_s : u"practice"_s } });
             QVariantMap fb = t.value(u"feedback"_s).toMap();
-            fb.remove(u"partTimes"_s);   // Qupil's own note (BookletInbox.cpp)
+            // How old each part is goes beside the answer: an app of before copies all that is in the
+            // answer into its next one, with the times of then (review round 5)
+            if (const QVariantMap ages = fb.take(u"partTimes"_s).toMap(); !ages.isEmpty())
+                feedbackTimes.insert(id, QJsonObject::fromVariantMap(ages));
             if (!fb.isEmpty())
                 feedback.insert(id, QJsonObject::fromVariantMap(fb));
         }
     }
     booklet.insert(u"tasks"_s, taskArray);
     booklet.insert(u"feedback"_s, feedback);
+    if (!feedbackTimes.isEmpty())
+        booklet.insert(u"feedbackTimes"_s, feedbackTimes);
     return booklet;
 }
 

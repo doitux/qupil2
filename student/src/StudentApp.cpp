@@ -211,15 +211,14 @@ void StudentApp::load()
             m_leaving.append(*t);
     if (m_current >= m_teachers.size())
         m_current = 0;
-    if (!root.contains(u"lastFile"_s))
-        m_lastFile = lastFileOfAnOlderApp();
 }
 
 qint64 StudentApp::lastFileOfAnOlderApp() const
 {
     // An app from before phase 4 did not note the time in the name of its last file. When the
     // clock was ahead then and is right now, everything else it noted is later than now: the
-    // next file gets a name after that (the upload took a moment, hence the minute)
+    // next file gets a name after that (the upload took a moment, hence the minute). Asked before
+    // every upload: the clock can be put right long after the update (review round 5)
     qint64 last = 0;
     for (const QList<Teacher> *list : {&m_teachers, &m_leaving})
         for (const Teacher &t : *list)
@@ -319,9 +318,17 @@ QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskI
     if (const auto [task, round] = Booklet::taskAndRoundOf(taskId); !task.isEmpty())
         return answerFor(teacher, task, round);
     // The book of today: the teacher's Qupil sends back what it received (also from the student's
-    // other devices); per part whatever is newer wins
-    return Booklet::mergeAnswers({Booklet::fromOldApp(teacher.feedback.value(taskId).toObject()),
-                                  Booklet::fromOldApp(teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject())});
+    // other devices); per part whatever is newer wins. How old each part is stands beside it; from a
+    // teacher's Qupil of before it does not, then all are as old as the whole
+    QJsonObject echo = Booklet::fromOldApp(teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject());
+    if (const QJsonObject times = echoTimes(teacher, taskId); !times.isEmpty())
+        echo.insert(u"times"_s, times);
+    return Booklet::mergeAnswers({Booklet::fromOldApp(teacher.feedback.value(taskId).toObject()), echo});
+}
+
+QJsonObject StudentApp::echoTimes(const Teacher &teacher, const QString &taskId)
+{
+    return teacher.booklet.value(u"feedbackTimes"_s).toObject().value(taskId).toObject();
 }
 
 bool StudentApp::knowsNotAtAll(const Teacher &teacher, const QString &taskId)
@@ -425,6 +432,7 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             if (!running.isEmpty())
                 groups.append(QVariantMap{{u"lesson"_s, card.value(u"lesson"_s).toString()},
                                           {u"weekdays"_s, card.value(u"weekdays"_s).toArray().toVariantList()},
+                                          {u"start"_s, card.value(u"start"_s).toString()},
                                           {u"tasks"_s, running}});
         }
     } else {
@@ -445,7 +453,7 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             groups.append(QVariantMap{{u"date"_s, it.key()}, {u"tasks"_s, it.value()}});
         }
     }
-    for (const QString &raw : {u"cards"_s, u"answers"_s, u"days"_s, u"tasks"_s})
+    for (const QString &raw : {u"cards"_s, u"answers"_s, u"days"_s, u"tasks"_s, u"feedbackTimes"_s})
         out.remove(raw);
     out.insert(u"groups"_s, groups);
     out.insert(u"paused"_s, paused);
@@ -550,6 +558,7 @@ QString StudentApp::addLink(const QString &text)
         t.since = std::max(nowMs(), back.since + 1);
         t.left = 0;
         t.sending = false;
+        t.refused = 0;
         t.said = false;   // a goodbye may have been on its way: "here" is said again
         m_teachers.append(t);
         index = int(m_teachers.size()) - 1;
@@ -596,6 +605,7 @@ void StudentApp::removeTeacher(const QString &id)
                 gone.left = nowMs();
                 gone.booklet = {};
                 gone.sending = false;   // (an upload on its way belongs to the entry that is removed)
+                gone.refused = 0;
                 m_leaving.append(gone);
             }
             m_teachers.removeAt(i);
@@ -818,7 +828,7 @@ void StudentApp::upload(Teacher &teacher)
         content.insert(u"left"_s, double(left));
     // The teacher's Qupil takes the newest file of a device: later than the last one, also when
     // the clock was put back meanwhile
-    m_lastFile = std::max(nowMs(), m_lastFile + 1);
+    m_lastFile = std::max({nowMs(), m_lastFile + 1, lastFileOfAnOlderApp()});
     save();
     const QString name = Booklet::feedbackFileName(m_deviceId, m_lastFile);
     QNetworkRequest request(teacher.legacy ? Booklet::legacyFileUrl(teacher.link, name) : Booklet::fileUrl(teacher.link, name));
@@ -836,15 +846,23 @@ void StudentApp::upload(Teacher &teacher)
         setBusy(false);
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool sent = reply->error() == QNetworkReply::NoError;
+        // Refused one after another, for this teacher (0: not refused)
+        const auto tries = [&](int more) {
+            for (QList<Teacher> *list : {&m_teachers, &m_leaving})
+                for (Teacher &one : *list)
+                    if (one.id == id && one.left == left)
+                        return one.refused = more > 0 ? one.refused + more : 0;
+            return 0;
+        };
         if (sent) {
-            m_refused = 0;
+            tries(0);
         } else if (status == 403) {
             // The link may add files but not replace one. So there is one of this name already: from
             // a device set up from this one's backup, which has the same name and the same last time.
             // Or the folder takes no uploads any more. A few tries at once with a name further on,
             // then with the next refresh or change; it is no end of the coupling (review round 4)
             m_lastFile += QRandomGenerator::global()->bounded(1, 1000);
-            if (++m_refused <= 3)
+            if (tries(1) <= 3)
                 scheduleUpload();
         }
         if (left > 0) {
@@ -910,6 +928,17 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
     QJsonObject entry = feedbackFor(*t, taskId);
     const double at = std::max(double(nowMs()), entry.value(u"at"_s).toDouble() + 1);
     QJsonObject times = entry.value(u"times"_s).toObject();
+    if (echoTimes(*t, taskId).isEmpty() && t->booklet.value(u"feedback"_s).toObject().contains(taskId)) {
+        // Nobody told how old the parts sent back are. The time of the whole is too young for all
+        // but one of them, and would take away what another device said in between: a part this
+        // device said itself is as old as that, any other one has no time – it is not said here
+        const QJsonObject own = Booklet::mergeAnswers({Booklet::fromOldApp(t->feedback.value(taskId).toObject())});
+        for (const QString &p : Booklet::answerParts())
+            if (own.contains(p) && own.value(p) == entry.value(p))
+                times.insert(p, Booklet::saidAt(own, p));
+            else
+                times.remove(p);
+    }
     times.insert(part, at);
     entry.insert(part, value);
     entry.insert(u"times"_s, times);

@@ -147,6 +147,7 @@ private:
         bool said = false;         // the teacher was told that this device has the booklet
         qint64 left = 0;           // removed from this device: only the goodbye is still to send
         bool sending = false;      // an upload is on its way (not kept)
+        int refused = 0;           // uploads refused one after another, 403 (not kept)
     };
 
     void load();
@@ -167,6 +168,8 @@ private:
     void setScanError(const QString &error);
     static bool knowsNotAtAll(const Teacher &teacher, const QString &taskId);
     static QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId);
+    //! The book of today: when each part of the answer the teacher sent back was said; empty: not told
+    static QJsonObject echoTimes(const Teacher &teacher, const QString &taskId);
     //! Format 2: the round the task asks for an answer in; empty: no answer
     static QString roundOf(const Teacher &teacher, const QString &taskId);
     static QJsonObject answerFor(const Teacher &teacher, const QString &taskId, const QString &round);
@@ -190,7 +193,6 @@ private:
     QElapsedTimer m_lastUrlAt;
     QString m_deviceId;
     qint64 m_lastFile = 0;     // the time in the name of the newest file sent: the next one is later
-    int m_refused = 0;         // uploads refused one after another (403)
     QNetworkAccessManager *m_net = nullptr;
     QTimer m_uploadTimer;
 };
