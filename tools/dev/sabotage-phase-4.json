@@ -1892,14 +1892,14 @@
    {
     "file": "src/shared/BookletInbox.cpp",
     "find": "        if (only) {",
-    "replace": "        if (only && !complete) {"
+    "replace": "        if (only && !inbox.unreadable.isEmpty()) {"
    }
   ],
   "unit": {
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxKeepsTheOnlyFileOfAWord",
-   "expect": "(look())"
+   "expect": "files.contains(only)"
   }
  },
  {
