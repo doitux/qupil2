@@ -19,8 +19,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "now(u\"task_point\"_s, p.toMap()).value(u\"task_id\"_s) != row.value(u\"id\"_s)",
-    "replace": "m_data->m_store->get(u\"task_point\"_s, p.toMap().value(u\"id\"_s).toString()).value(u\"task_id\"_s) != row.value(u\"id\"_s)"
+    "find": "const QVariantMap point = now(u\"task_point\"_s, p.toMap());",
+    "replace": "const QVariantMap point = m_data->m_store->get(u\"task_point\"_s, p.toMap().value(u\"id\"_s).toString());"
    }
   ],
   "unit": {
@@ -124,8 +124,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "|| day < today.addDays(-kDaysKept) ",
-    "replace": ""
+    "find": " || day < today.addDays(-kDaysKept)\n",
+    "replace": "\n"
    }
   ],
   "unit": {
@@ -139,8 +139,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "                || at <= known.value(it.key()).toObject().value(u\"at\"_s).toDouble())",
-    "replace": "                )"
+    "find": "\n                || theirs.value(u\"at\"_s).toDouble() <= known.value(it.key()).toObject().value(u\"at\"_s).toDouble())",
+    "replace": ")"
    }
   ],
   "unit": {
@@ -214,8 +214,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "return m_store->endBatch(ok) && ok && stored;",
-    "replace": "return m_store->endBatch(ok) && ok;"
+    "find": "return ok && stored;",
+    "replace": "return ok;"
    }
   ],
   "unit": {
@@ -229,7 +229,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "stored = applyAnswers(studentId, named, {});",
+    "find": "stored = applyAnswers(studentId, named, {}, &answersKept);",
     "replace": "stored = false;"
    }
   ],
@@ -289,7 +289,7 @@
   "edits": [
    {
     "file": "src/app/BookletService.cpp",
-    "find": "m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap())",
+    "find": "m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap(), &kept)",
     "replace": "false"
    }
   ],
@@ -319,8 +319,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "                || at <= inbox.days.value(it.key()).toObject().value(u\"at\"_s).toDouble())",
-    "replace": "                )"
+    "find": "\n                || theirs.value(u\"at\"_s).toDouble() <= inbox.days.value(it.key()).toObject().value(u\"at\"_s).toDouble())",
+    "replace": ")"
    }
   ],
   "unit": {
@@ -367,8 +367,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "t->answers.insert(answerKey(taskId, round), entry);",
-    "replace": "t->answers.insert(taskId, entry);"
+    "find": "t->answers.insert(answerKey(task, round), entry);",
+    "replace": "t->answers.insert(task, entry);"
    }
   ],
   "unit": {
@@ -383,7 +383,7 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, taskId, round), part) + 1)",
+    "find": "std::max(double(nowMs()), Booklet::saidAt(answerFor(*t, task, round), part) + 1)",
     "replace": "double(nowMs())"
    }
   ],
@@ -557,8 +557,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "return given.isObject() && (tasks.isUndefined() || tasks.isArray());",
-    "replace": "return given.isObject() && !tasks.toArray().isEmpty();"
+    "find": "        if (list.isUndefined())\n            return true;\n",
+    "replace": ""
    }
   ],
   "unit": {
@@ -742,8 +742,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "return theirs.contains(part) ? theirs.value(part) : mine.value(part);",
-    "replace": "return mine.isEmpty() ? QJsonValue() : theirs.value(part);"
+    "find": "if (!answer.contains(part) && mine.contains(part))",
+    "replace": "if (!answer.contains(part) && part.isEmpty())"
    }
   ],
   "unit": {
@@ -805,8 +805,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "if (row.isEmpty() || row.value(u\"student_id\"_s).toString() != studentId || rootCard(row.value(u\"card_id\"_s).toString()) != card)",
-    "replace": "if (row.isEmpty())"
+    "find": "if (row.isEmpty() || row.value(u\"student_id\"_s).toString() != studentId || rootCard(row.value(u\"card_id\"_s).toString()) != card\n",
+    "replace": "if (row.isEmpty()\n"
    }
   ],
   "unit": {
@@ -820,8 +820,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": " || rootCard(row.value(u\"card_id\"_s).toString()) != card)",
-    "replace": " || card.isEmpty())"
+    "find": "studentId || rootCard(row.value(u\"card_id\"_s).toString()) != card\n            || task",
+    "replace": "studentId\n            || task"
    }
   ],
   "unit": {
@@ -835,8 +835,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "now(u\"task_point\"_s, p.toMap()).value(u\"task_id\"_s) != row.value(u\"id\"_s)",
-    "replace": "now(u\"task_point\"_s, p.toMap()).isEmpty()"
+    "find": "return point.value(u\"task_id\"_s) != row.value(u\"id\"_s) || point",
+    "replace": "return point"
    }
   ],
   "unit": {
@@ -850,8 +850,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "return given.isObject() && (tasks.isUndefined() || tasks.isArray());",
-    "replace": "return true;"
+    "find": "return given.isObject() && each(",
+    "replace": "return !given.isObject() || each("
    }
   ],
   "unit": {
@@ -941,8 +941,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "entry.insert(u\"at\"_s, std::max(double(nowMs()), before + 1));\n    t->feedback.insert",
-    "replace": "entry.insert(u\"at\"_s, double(nowMs()));\n    t->feedback.insert"
+    "find": "const double at = std::max(double(nowMs()), entry.value(u\"at\"_s).toDouble() + 1);",
+    "replace": "const double at = double(nowMs());"
    }
   ],
   "unit": {
@@ -1112,8 +1112,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "Booklet::mergeAnswers({t->answers.value(answerKey(taskId, round)).toObject()})",
-    "replace": "answerFor(*t, taskId, round)"
+    "find": "Booklet::mergeAnswers({t->answers.value(answerKey(task, round)).toObject()})",
+    "replace": "answerFor(*t, task, round)"
    }
   ],
   "unit": {
@@ -1208,8 +1208,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "if (saidAt(theirs, part) >= farthest)",
-    "replace": "if (saidAt(theirs, part) < 0)"
+    "find": "        if (saidAt(theirs, part) >= FarthestTime)",
+    "replace": "        if (saidAt(theirs, part) < 0)"
    }
   ],
   "unit": {
@@ -1217,6 +1217,423 @@
    "binary": "tst_teacherside",
    "test": "inboxAnswersAndDays",
    "expect": "Compared lists"
+  }
+ },
+ {
+  "name": "P4 R2 every answer is stored",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    if (store->exists(u\"task_feedback\"_s, id))\n        return true;   // already taken in\n",
+    "replace": "    QList<QJsonObject> all = storedAnswers(taskId, studentId).value(round);\n    const QJsonObject then = Qupil::Booklet::mergeAnswers(all);\n    all << said;\n    if (store->exists(u\"task_feedback\"_s, id) || (!then.isEmpty() && Qupil::Booklet::mergeAnswers(all) == then))\n        return true;   // already taken in\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "everyOrderOfTheAnswersIsTheSame",
+   "expect": "shown(t) == expected.at(c)"
+  }
+ },
+ {
+  "name": "P4 R2 an older word is no news",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "news = news || m_practice->answer(task, studentId, round) != before;",
+    "replace": "news = news || !before.isEmpty();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anOlderWordIsNoNews",
+   "expect": "!m_data->applyAnswers("
+  }
+ },
+ {
+  "name": "P4 R2 a damaged newer file replaces nothing",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "        inbox.superseded += older;\n",
+    "replace": "        if (!damaged.isEmpty() && !newest.isEmpty())\n            older.append(newest);\n        inbox.superseded += older;\n"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxDeletesOnlyWhatIsReplaced",
+   "expect": "(inbox.superseded)"
+  }
+ },
+ {
+  "name": "P4 R2 the answer before a damaged file is read",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "            contents.append(*content);\n",
+    "replace": "            if (file == ofDevice.last())\n                contents.append(*content);\n"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxReadsBeforeItDeletes",
+   "expect": "value(u\"practiced\"_s).toInt()"
+  }
+ },
+ {
+  "name": "P4 R2 damaged files go with a good one",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "            older += damaged;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxDeletesOnlyWhatIsReplaced",
+   "expect": "(inbox.superseded.size())"
+  }
+ },
+ {
+  "name": "P4 R2 old book: older files change nothing",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "if (answer.isEmpty() || answer.value(u\"at\"_s).toDouble() < mine.value(u\"at\"_s).toDouble())",
+    "replace": "if (answer.isEmpty())"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxOldBookPartByPart",
+   "expect": "!without.changed"
+  }
+ },
+ {
+  "name": "P4 R2 old book: no times in the booklet",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "    answer.remove(u\"times\"_s);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxOldBookPartByPart",
+   "expect": "contains(u\"times\"_s)"
+  }
+ },
+ {
+  "name": "P4 R2 old book: a part read later",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "theirs.value(u\"at\"_s).toDouble() < mine.value(u\"at\"_s).toDouble()",
+    "replace": "theirs.value(u\"at\"_s).toDouble() <= mine.value(u\"at\"_s).toDouble()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "{ { id, more } }"
+  }
+ },
+ {
+  "name": "P4 R2 what is not stored keeps its file",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "if (!kept || !feedbackKept)",
+    "replace": "if (!kept && !feedbackKept)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theStudentsFolderWithTheTaskModel",
+   "expect": "'cloud.files.contains(good)'"
+  }
+ },
+ {
+  "name": "P4 R2 app: the old book beside the new one, shown",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "!task.isEmpty())\n        return answerFor(teacher, task, round);",
+    "replace": "task.size() > 1000)\n        return answerFor(teacher, task, round);"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "withoutTheNewBookForAWhile",
+   "expect": "(task(name).value(u\"practiced\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 R2 app: the old book beside the new one, answered",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": ": Booklet::taskAndRoundOf(taskId);\n    if (isTaskBook",
+    "replace": ": std::pair<QString, QString>();\n    if (isTaskBook"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "withoutTheNewBookForAWhile",
+   "expect": "(task(name).value(u\"works\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 R2 the old book says how old each word is",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "{ u\"cards\"_s, u\"days\"_s })",
+    "replace": "{ u\"cards\"_s, u\"answers\"_s, u\"days\"_s })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theBookOfOldStudentApps",
+   "expect": "value(u\"answers\"_s)"
+  }
+ },
+ {
+  "name": "P4 R2 app: when each part was said, old book",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "    entry.insert(u\"times\"_s, times);\n    entry.insert(u\"at\"_s, at);\n    t->feedback",
+    "replace": "    entry.remove(u\"times\"_s);\n    entry.insert(u\"at\"_s, at);\n    t->feedback"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "eachPartInTheBookOfToday",
+   "expect": "times.value(u\"practised\"_s).toDouble() == at"
+  }
+ },
+ {
+  "name": "P4 R2 app: the first file after an update",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "return last > nowMs() ? last + 60000 : 0;",
+    "replace": "return 0;"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "updatedAfterTheClockWasPutBack",
+   "expect": "(inbox.superseded)"
+  }
+ },
+ {
+  "name": "P4 R2 app: a right clock names the file",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "return last > nowMs() ? last + 60000 : 0;",
+    "replace": "return last + 60000;"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "updatedAfterTheClockWasPutBack",
+   "expect": "last >= double(now)"
+  }
+ },
+ {
+  "name": "P4 R2 a lesson that gave nothing",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c) || !m_practice->tasksEnabled(card.id)))",
+    "replace": "if (given.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aLessonThatGaveNothing",
+   "expect": "(b.value(u\"cards\"_s).toArray().size())"
+  }
+ },
+ {
+  "name": "P4 R2 without the question no empty lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "last.isEmpty() || !daysAllowed(c) || ",
+    "replace": "last.isEmpty() || "
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aLessonThatGaveNothing",
+   "expect": "(m_data->practiceBooklet(m_student).value(u\"cards\"_s).toArray().size())"
+  }
+ },
+ {
+  "name": "P4 R2 without tasks on the card no empty lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": " || !m_practice->tasksEnabled(card.id)))",
+    "replace": "))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAfterLessonsWithoutTasks",
+   "expect": "(files.at(0).value(u\"cards\"_s).toArray().size())"
+  }
+ },
+ {
+  "name": "P4 R2 a closing with a task without a name",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "return !v.toObject().value(u\"id\"_s).toString().isEmpty() && fine(v.toObject());",
+    "replace": "return fine(v.toObject());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "!m_data->bookletReady(m_student)"
+  }
+ },
+ {
+  "name": "P4 R2 a closing with parts nobody can read",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": ".toString().isEmpty() && fine(v.toObject());",
+    "replace": ".toString().isEmpty() || !fine(v.toObject());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "!m_data->bookletReady(m_student)"
+  }
+ },
+ {
+  "name": "P4 R2 S4 a planned task",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "\n            || task.value(u\"state\"_s).toInt() == Planned)",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "nothingPlannedLeaves",
+   "expect": "!text.contains(u\"Gigue\"_s)"
+  }
+ },
+ {
+  "name": "P4 R2 S4 a draft",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": " || point.value(u\"published_in\"_s).toString().isEmpty();",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "nothingPlannedLeaves",
+   "expect": "!text.contains(u\"Entwurf\"_s)"
+  }
+ },
+ {
+  "name": "P4 R2 a correction gives no planned task",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "toBool() || t.value(u\"state\"_s).toInt() == Planned\n",
+    "replace": "toBool()\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "nothingPlannedLeaves",
+   "expect": "m_practice->correct("
+  }
+ },
+ {
+  "name": "P4 R2 a day needs yes or no",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "!on.isBool() || ",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "oddDaysAreNoWord",
+   "expect": "!say(on, 2000.0)"
+  }
+ },
+ {
+  "name": "P4 R2 a day needs a time",
+  "edits": [
+   {
+    "file": "src/shared/AnswerMerge.h",
+    "find": "at > 0 && at < FarthestTime",
+    "replace": "at > 0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "oddDaysAreNoWord",
+   "expect": "!say(false, at)"
+  }
+ },
+ {
+  "name": "P4 R2 app: an odd day from the teacher",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "Booklet::wordOfADay(teacher.booklet.value(u\"days\"_s).toObject().value(day).toObject())",
+    "replace": "teacher.booklet.value(u\"days\"_s).toObject().value(day).toObject()"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "practiceDaysSinceTheLesson",
+   "expect": "(days().mid(0, 3))"
+  }
+ },
+ {
+  "name": "P4 R2 the name back to the round",
+  "edits": [
+   {
+    "file": "src/shared/OldAppName.h",
+    "find": "id.isNull() ? round : id.toString(QUuid::WithoutBraces)",
+    "replace": "round"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_booklet",
+   "test": "aNameForEveryRound",
+   "expect": "taskAndRoundOf(Booklet::oldAppName(task, round))"
   }
  }
 ]

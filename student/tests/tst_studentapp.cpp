@@ -624,7 +624,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 2, 8000);
         QVERIFY(file.open(QIODevice::ReadOnly));
         const double last = QJsonDocument::fromJson(file.readAll()).object().value(u"lastFile"_s).toDouble();
-        QVERIFY2(last >= double(now) && last < double(now) + 60000, qPrintable(QString::number(last - double(now))));
+        QVERIFY2(last >= double(now) && last < double(now) + 30000, qPrintable(QString::number(last - double(now))));
     }
 
     void theTeachersWordAtTheSameInstant()

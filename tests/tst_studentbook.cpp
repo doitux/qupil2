@@ -398,8 +398,10 @@ private slots:
         const QString second = m_practice->ensureCard(join(addLesson(3, 3, u"GU"_s), m_student));
         const QString elsewhere = m_practice->addTask(second, m_student, u"Kanon"_s);
         const QString other = addStudent(u"Ida"_s);
-        const QString foreign = m_practice->addTask(m_practice->ensureCard(join(addLesson(1, 2, u"EU-30"_s), other)), other, u"Gigue"_s);
+        const QString idasCard = m_practice->ensureCard(join(addLesson(1, 2, u"EU-30"_s), other));
+        const QString foreign = m_practice->addTask(idasCard, other, u"Gigue"_s);
         const QString foreignPoint = m_practice->addPoint(foreign, u"Nur Ida"_s);
+        hold(idasCard, u"2026-11-16"_s);   // given there, so no draft
         const QString round = hold(m_card, u"2026-11-17"_s);
         QVariantMap state = m_practice->currentState(m_student, m_card);
         QVariantList tasks = state.value(u"tasks"_s).toList();
@@ -723,6 +725,9 @@ private slots:
         const QJsonObject echo = m_data->bookletContent(m_student).value(u"feedback"_s).toObject();
         QCOMPARE(echo.keys(), QStringList { nameNow });
         QCOMPARE(echo.value(nameNow).toObject().value(u"practiced"_s).toInt(), 3);
+        // A new app that finds only this file reads there how old each word is (review round 2)
+        QCOMPARE(m_data->bookletContent(m_student).value(u"answers"_s), m_data->practiceBooklet(m_student).value(u"answers"_s));
+        QCOMPARE(m_data->bookletContent(m_student).value(u"answers"_s).toArray().size(), 1);
         // "Not at all" is a word the old app does not know: nothing chosen there
         QVERIFY(m_data->applyAnswers(m_student, { answer(t, second, Practice::NotAtAll, 2, ms(u"2026-11-19"_s)) }, {}));
         QCOMPARE(m_data->bookletContent(m_student).value(u"feedback"_s).toObject().value(nameNow).toObject().value(u"practiced"_s).toInt(-1), 0);
