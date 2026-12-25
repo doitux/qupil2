@@ -263,6 +263,14 @@ private slots:
         const QString removed = m_data->tasksOn(m_membership, u"2026-11-16"_s).value(0).toMap().value(u"id"_s).toString();
         QVERIFY(!removed.isEmpty() && m_data->deleteTask(removed, false));
         QVERIFY(keeps(removed, now));
+        // Answers of the new book, which this data cannot store (schema 8): not taken in, so their
+        // files stay for the device that can. With none there, nothing is held up
+        bool kept = true;
+        const QVariantList later { QVariantMap { { u"task"_s, id }, { u"round"_s, u"r1"_s }, { u"works"_s, 2 }, { u"at"_s, now } } };
+        QVERIFY(!m_data->applyAnswers(m_student, later, {}, &kept));
+        QVERIFY(!kept);
+        QVERIFY(!m_data->applyAnswers(m_student, {}, {}, &kept));
+        QVERIFY(kept);
 
         // For the pop-up at the start of the lesson
         const QString summary = m_data->bookletSummary(m_student);

@@ -1629,7 +1629,10 @@ private slots:
         QVERIFY2(cloud.files.contains(late), "deleted before it was taken in");
         QVERIFY(look());
         QCOMPARE(words(), u"3 2"_s);
-        QVERIFY(!cloud.files.contains(late));
+        // Taken in, and the only file that says how old it is: it stays (fresh check of round 3)
+        QVERIFY(look());
+        QVERIFY(cloud.files.contains(late));
+        QCOMPARE(words(), u"3 2"_s);
 
         // The tablet's file cannot be opened for a while: the tablet is still there (review round 3)
         const QString tablet = folder + u'/' + Booklet::feedbackFileName(u"tablet"_s, 3000);
@@ -1641,6 +1644,17 @@ private slots:
         QVERIFY(look());
         QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
         QCOMPARE(words(), u"3 2"_s);
+
+        // The tablet coupled again too: nothing changes by that. A newer word ends the waiting
+        put(u"tablet"_s, 6000, {});
+        QVERIFY(look());
+        QVERIFY(look());
+        QCOMPARE(words(), u"3 2"_s);
+        put(u"tablet"_s, 7000, { { u"practiced"_s, 2 }, { u"works"_s, 1 }, { u"at"_s, 7000.0 } });
+        QVERIFY(look());
+        QCOMPARE(words(), u"2 1"_s);
+        QVERIFY(!cloud.files.contains(late));
+        QCOMPARE(cloud.files.keys().filter(u"fb-"_s).size(), 2);   // one per device
     }
 
 public slots:

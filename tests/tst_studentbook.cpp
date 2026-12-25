@@ -675,6 +675,21 @@ private slots:
         QVERIFY(m_practice->removeTask(gone));
         QVERIFY(!m_data->applyAnswers(m_student, { answer(gone, round, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
         QVERIFY2(kept, "removed");
+        // A forgotten task another device of the teacher added to the round by a correction, which
+        // is not here yet: the task and the lesson are. It waits, and is taken once that came
+        const QString forgotten = m_practice->addTask(m_card, m_student, u"Gavotte"_s);
+        const QVariantList late { answer(forgotten, round, 2, 1, ms(u"2026-11-19"_s)) };
+        QVERIFY(!m_data->applyAnswers(m_student, late, {}, &kept));
+        QVERIFY2(!kept, "the correction is missing");
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-17"_s), { forgotten }).isEmpty());
+        QVERIFY(m_data->applyAnswers(m_student, late, {}, &kept));
+        QVERIFY(kept);
+        // Another student's task never will be this one's
+        const QString other = m_store->create(u"student"_s, { { u"forename"_s, u"Jonas"_s } });
+        const QString theirs = m_practice->addTask(m_practice->ensureCard(join(addLesson(3, 3, u"GU-60-Rau-JM"_s), other)), other, u"Etüde"_s);
+        QVERIFY(!theirs.isEmpty());
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(theirs, round, 3, 2, ms(u"2026-11-19"_s)) }, {}, &kept));
+        QVERIFY2(kept, "another student's");
         // Not coupled any more: nothing taken in, nothing goes
         QVERIFY(m_store->update(u"coupling"_s, m_data->coupling(m_student).value(u"id"_s).toString(), { { u"ended"_s, u"2026-11-20"_s } }));
         QVERIFY(!m_data->applyAnswers(m_student, { answer(t, round, 1, 2, ms(u"2026-11-19"_s)) }, {}, &kept));

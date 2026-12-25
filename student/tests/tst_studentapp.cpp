@@ -1435,6 +1435,27 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(m_app->pendingGoodbyes(), 0, 8000);
         QVERIFY(teachersView().devices.first().toObject().contains(u"left"_s));
 
+        // Answered without a connection, removed and taken again before anything went out: the
+        // answer and the question are still there, and go out (fresh check of round 3)
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"none"_s, 8000);
+        m_cloud->down = true;
+        m_app->setPracticed(u"t1"_s, 3);
+        m_app->askQuestion(u"Welcher Fingersatz?"_s, u"t1"_s);
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTest::qWait(1500);
+        QCOMPARE(m_app->pendingGoodbyes(), 1);
+        m_cloud->down = false;
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QCOMPARE(m_app->pendingGoodbyes(), 0);
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QCOMPARE(task(u"t1"_s).value(u"practiced"_s).toInt(), 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QCOMPARE(teachersView().feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(teachersView().questions.size(), 1);
+        QVERIFY(!teachersView().devices.first().toObject().contains(u"left"_s));
+
         // The teacher ended the coupling meanwhile: nothing to say, nothing kept
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
         QTRY_VERIFY(!task(u"t1"_s).isEmpty());
