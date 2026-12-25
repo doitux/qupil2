@@ -2044,7 +2044,7 @@
    {
     "file": "student/src/StudentApp.cpp",
     "find": "if (!d.isValid() || d >= today())",
-    "replace": "if (!d.isValid() || d >= today() || (lesson.isValid() && d.daysTo(today()) > 14))"
+    "replace": "if (!d.isValid() || d >= today() || (d.daysTo(today()) > 14 && teacher.booklet.value(u\"cards\"_s).toArray().size() > 1))"
    }
   ],
   "unit": {

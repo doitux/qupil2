@@ -820,7 +820,7 @@ private slots:
             QTest::qWait(5);
             lessons(older, u"2026-11-10"_s);
             QTRY_VERIFY(m_app->current().value(u"updated"_s) != before);
-            QVERIFY2(days().contains(u"11-11."_s) && days().contains(u"11-20."_s) && days().size() == 14, qPrintable(older + u' ' + days().join(u' ')));
+            QVERIFY2(days().contains(u"11-11."_s) && days().contains(u"11-20+"_s) && days().size() == 14, qPrintable(older + u' ' + days().join(u' ')));
         }
 
         // Switched off by the teacher
