@@ -621,6 +621,8 @@ private slots:
         const Booklet::Inbox inbox = Booklet::collect(m_link.key, m_cloud->files());
         QCOMPARE(inbox.superseded, QStringList{Booklet::feedbackFileName(u"phone0123"_s, qint64(ahead) + 1500)});
         QCOMPARE(inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        // (a real start of the app has no answer of the last run on its way)
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
         // With a clock that was right all the time the name is just the time
         const double before = double(now - 5000);
         updatedFrom(exampleBooklet(), {}, {{u"changedAt"_s, before}, {u"sentState"_s, before}, {u"sentAt"_s, before}});
