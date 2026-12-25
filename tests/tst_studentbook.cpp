@@ -293,7 +293,10 @@ private slots:
             return q.exec();
         };
         const QString goodInside = m_store->get(u"lesson_close"_s, round).value(u"internal_state"_s).toString();
-        for (const QString &damaged : { u""_s, u"{"_s, u"[]"_s, u"{\"tasks\":5}"_s, u"{\"tasks\":[{}]}"_s, u"{\"tasks\":[{\"id\":\"a\",\"state\":\"on\"}]}"_s }) {
+        for (const QString &damaged : { u""_s, u"{"_s, u"[]"_s, u"{\"tasks\":5}"_s, u"{\"tasks\":[{}]}"_s, u"{\"tasks\":[{\"id\":\"a\",\"state\":\"on\"}]}"_s,
+                                        // what says that a task was not given is no yes or no (review round 5)
+                                        u"{\"tasks\":[{\"id\":\"a\",\"state\":1}],\"resting\":\"yes\"}"_s, u"{\"tasks\":[{\"id\":\"a\",\"state\":1,\"private\":\"0\"}]}"_s,
+                                        u"{\"tasks\":[{\"id\":\"a\",\"state\":1,\"resting\":[]}]}"_s }) {
             QVERIFY(inside(round, damaged));
             QVERIFY2(!m_data->bookletReady(m_student), qPrintable(u"internal "_s + damaged));
             QVERIFY(m_data->bookletContents(m_student).isEmpty());

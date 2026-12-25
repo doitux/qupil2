@@ -588,6 +588,7 @@ private slots:
         const double at = entry().value(u"at"_s).toDouble();
         QJsonObject book = exampleBooklet();
         book.insert(u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"works"_s, 1}, {u"at"_s, at + 1}}}});
+        book.insert(u"feedbackTimes"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"works"_s, at + 1}}}});
         putBook(book);
         m_app->refresh();
         QTRY_COMPARE(task(u"t1"_s).value(u"works"_s).toInt(), 1);
@@ -603,6 +604,123 @@ private slots:
         QVERIFY(times.value(u"practised"_s).toDouble() == at);
         QVERIFY(times.value(u"works"_s).toDouble() == at + 1);
         QVERIFY(times.value(u"done"_s).toDouble() == entry().value(u"at"_s).toDouble());
+    }
+
+    void aRepeatedWordKeepsItsAge()
+    {
+        // The whole way round with the book of today (review round 5): the phone said "a little" and
+        // "so-so", the tablet "much" in between, not sent yet. The teacher sends the phone's answer
+        // back; there "Works" is tapped again. What was not tapped is as old as before, so the
+        // tablet's word counts when it comes in
+        const double now = double(QDateTime::currentMSecsSinceEpoch());
+        const auto part = [&](double ago) { return now - ago * 1000; };
+        const QJsonObject said{{u"practiced"_s, 1}, {u"works"_s, 2}, {u"at"_s, part(300)},
+                               {u"times"_s, QJsonObject{{u"practised"_s, part(500)}, {u"works"_s, part(300)}}}};
+        const auto teacher = [](const QHash<QString, QByteArray> &files, const QByteArray &key) {
+            return Booklet::collect(key, files).feedback.value(u"t1"_s).toObject();
+        };
+        const QByteArray phone = Booklet::seal(m_link.key, Booklet::Purpose::Feedback, {{u"feedback"_s, QJsonObject{{u"t1"_s, said}}}});
+        const QByteArray tablet = Booklet::seal(m_link.key, Booklet::Purpose::Feedback,
+                                                {{u"feedback"_s, QJsonObject{{u"t1"_s, QJsonObject{{u"practiced"_s, 3}, {u"at"_s, part(400)}}}}}});
+        const QJsonObject stored = teacher({{Booklet::feedbackFileName(u"phone0123"_s, qint64(part(299))), phone}}, m_link.key);
+        QJsonObject echo = stored;
+        const QJsonObject times = echo.take(u"partTimes"_s).toObject();
+        QCOMPARE(times.size(), 2);
+        // Another device of the student, and the phone itself after the app was set up again: neither
+        // said it itself
+        for (const bool toldTheTimes : {true, false}) {
+            QJsonObject book = exampleBooklet();
+            book.insert(u"feedback"_s, QJsonObject{{u"t1"_s, echo}});
+            if (toldTheTimes)
+                book.insert(u"feedbackTimes"_s, QJsonObject{{u"t1"_s, times}});
+            putBook(book);
+            for (const bool own : {true, false}) {
+                m_cloud->files().removeIf([](const auto &it) { return it.key().startsWith(u"fb-"_s); });
+                updatedFrom(book, own ? QJsonObject{{u"t1"_s, said}} : QJsonObject{});
+                QCOMPARE(task(u"t1"_s).value(u"practiced"_s).toInt(), 1);
+                m_app->setWorks(u"t1"_s, 3);
+                QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+                const QJsonObject entry = sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject();
+                QCOMPARE(entry.value(u"practiced"_s).toInt(), 1);   // for a teacher's Qupil of before
+                const QJsonValue age = entry.value(u"times"_s).toObject().value(u"practised"_s);
+                if (toldTheTimes || own)
+                    QVERIFY(age.toDouble() == part(500));
+                else
+                    QVERIFY(age.isUndefined());   // nobody told how old it is: not said here
+                QHash<QString, QByteArray> files = m_cloud->files();
+                files.insert(Booklet::feedbackFileName(u"tablet01"_s, qint64(part(1))), tablet);
+                const QJsonObject after = teacher(files, m_link.key);
+                QCOMPARE(after.value(u"practiced"_s).toInt(), 3);
+                QCOMPARE(after.value(u"works"_s).toInt(), 3);
+            }
+        }
+        // An answer given here and not sent yet does not stand behind an older one any more
+        QJsonObject book = exampleBooklet();
+        book.insert(u"feedback"_s, QJsonObject{{u"t1"_s, echo}});
+        book.insert(u"feedbackTimes"_s, QJsonObject{{u"t1"_s, times}});
+        updatedFrom(book, QJsonObject{{u"t1"_s, QJsonObject{{u"practiced"_s, 3}, {u"at"_s, part(400)}}}});
+        QCOMPARE(task(u"t1"_s).value(u"practiced"_s).toInt(), 3);
+        QCOMPARE(task(u"t1"_s).value(u"works"_s).toInt(), 2);
+    }
+
+    void theClockIsPutBackLater()
+    {
+        // Updated and opened while the clock was still ahead: the state is written once, then the
+        // clock is put right. The next file is later than the last one all the same (review round 5)
+        const double ahead = double(QDateTime::currentMSecsSinceEpoch() + 24LL * 3600 * 1000);
+        updatedFrom(exampleBooklet(), {}, {{u"changedAt"_s, ahead}, {u"sentState"_s, ahead}, {u"sentAt"_s, ahead + 1600}});
+        QFile state(m_dir.filePath(u"student.json"_s));
+        QVERIFY(state.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(state.readAll()).object();
+        state.close();
+        root.insert(u"lastFile"_s, 0);
+        QVERIFY(state.open(QIODevice::WriteOnly));
+        state.write(QJsonDocument(root).toJson());
+        state.close();
+        m_app->restart();
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        const QStringList names = m_cloud->files().keys().filter(u"fb-"_s);
+        QCOMPARE(names.size(), 1);
+        QVERIFY2(names.first() > Booklet::feedbackFileName(u"phone0123"_s, qint64(ahead) + 1500), qPrintable(names.first()));
+    }
+
+    void refusedByOneTeacherOnly()
+    {
+        // Two teachers: the folder of one takes no uploads any more, the other's refuses one name
+        // (from a device of the same backup). Each has its own tries (review round 5)
+        const QString other = u"/other"_s;
+        const auto asBefore = qScopeGuard([this] {
+            for (FakeNextcloud::Link &l : m_cloud->links)
+                l.permissions = 5;
+        });
+        m_cloud->links.insert(u"othertoken"_s, {u"9"_s, other, u"other-password"_s, 5, {}});
+        m_cloud->folders[other].insert(u"heft.qupil"_s, Booklet::seal(m_link.key, Booklet::Purpose::Booklet, exampleBooklet()));
+        Booklet::Link second = m_link;
+        second.token = u"othertoken"_s;
+        second.password = u"other-password"_s;
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(second)), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 2, 8000);
+        for (auto it = m_cloud->links.begin(); it != m_cloud->links.end(); ++it)
+            if (it.key() != u"othertoken")
+                it->permissions = 1;
+        m_app->setCurrentIndex(0);
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_VERIFY_WITH_TIMEOUT(m_cloud->refused >= 4, 15000);
+        QTest::qWait(3500);
+        const int before = m_cloud->refused;
+        m_app->setCurrentIndex(1);
+        m_cloud->links[u"othertoken"_s].permissions = 1;
+        m_app->setPracticed(u"t1"_s, 2);
+        QTRY_VERIFY_WITH_TIMEOUT(m_cloud->refused >= before + 2, 8000);   // both once
+        m_cloud->links[u"othertoken"_s].permissions = 5;
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QTest::qWait(3500);
+        const int after = m_cloud->refused;
+        QTest::qWait(3500);
+        QCOMPARE(m_cloud->refused, after);   // the first one is not tried for ever
     }
 
     void updatedAfterTheClockWasPutBack()
@@ -974,6 +1092,20 @@ private slots:
         QVERIFY(hasText(w->contentItem(), u"Einzelunterricht · "_s + weekday(2)));
         QVERIFY(hasText(w->contentItem(), u"Ensemble · "_s + weekday(4)));
         QVERIFY(!hasText(w->contentItem(), u"Das läuft · 4"_s));
+        // Two of the same kind on the same day: the time tells them apart, still no title of the
+        // lesson (review round 5)
+        QJsonObject same = cards.at(1).toObject();
+        same.insert(u"lesson"_s, cards.at(0).toObject().value(u"lesson"_s));
+        same.insert(u"weekdays"_s, cards.at(0).toObject().value(u"weekdays"_s));
+        same.insert(u"start"_s, u"17:00"_s);
+        QJsonObject early = cards.at(0).toObject();
+        early.insert(u"start"_s, u"15:00"_s);
+        QJsonObject alike = book;
+        alike.insert(u"cards"_s, QJsonArray{early, same});
+        putBook(alike);
+        m_app->refresh();
+        QTRY_VERIFY(hasText(w->contentItem(), u"Einzelunterricht · "_s + weekday(2) + u" · 15:00"_s));
+        QVERIFY(hasText(w->contentItem(), u"Einzelunterricht · "_s + weekday(2) + u" · 17:00"_s));
 
         m_cloud->files().remove(u"heft2.qupil"_s);
         m_app->refresh();

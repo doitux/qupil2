@@ -254,6 +254,10 @@ private slots:
         const QJsonObject sentBack = m_data->bookletContent(m_student).value(u"feedback"_s).toObject().value(id).toObject();
         QCOMPARE(sentBack.value(u"works"_s).toInt(), 2);
         QVERIFY(!sentBack.contains(u"partTimes"_s));
+        QCOMPARE(sentBack.size(), 4);   // the answer as always: an app of before copies it into its next one
+        // Beside it, for the app of now (review round 5)
+        const QJsonObject ages = m_data->bookletContent(m_student).value(u"feedbackTimes"_s).toObject().value(id).toObject();
+        QCOMPARE(ages.value(u"works"_s).toDouble(), 1500.0);
 
         // An answer for a task another device of the teacher just made: not stored yet, its file has
         // to stay. For one that was removed, of another student, or of long ago nothing waits

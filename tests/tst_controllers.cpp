@@ -34,6 +34,7 @@
 #include "Booklet.h"
 #include "BookletService.h"
 #include "Clock.h"
+#include "OldAppName.h"
 #include "Crypto.h"
 #include "DataService.h"
 #include "Database.h"
@@ -1497,6 +1498,7 @@ private slots:
         const QString card = practice.ensureCard(store.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student },
                                                                                  { u"start_date"_s, u"2026-09-01"_s } }));
         const QString task = practice.addTask(card, student, u"Bourrée"_s);
+        const QString second = practice.addTask(card, student, u"Gigue"_s);
         const auto hold = [&](const QString &day) {
             return practice.closeLesson(practice.addLesson(card, day), QDateTime(QDate::fromString(day, Qt::ISODate), QTime(16, 0))).value(0);
         };
@@ -1536,6 +1538,35 @@ private slots:
         QVERIFY(look());
         QCOMPARE(arrived.count(), 1);   // nothing new
         QCOMPARE(book(u"heft2.qupil"_s).value(u"answers"_s).toArray().size(), 1);
+
+        // What came in is in the student's book soon, also when it is no news for the teacher: an old
+        // app's "nothing chosen" with its clock ahead beside "not at all". Without being asked again,
+        // else what the student taps meanwhile is older than it (review round 5)
+        cloud.files.insert(folder + u'/' + Booklet::feedbackFileName(u"phone"_s, at + 1100), Booklet::seal(key, Booklet::Purpose::Feedback,
+            { { u"answers"_s, QJsonArray { QJsonObject { { u"task"_s, second }, { u"round"_s, round }, { u"practised"_s, 4 }, { u"at"_s, double(at) } } } } }));
+        QVERIFY(look());
+        QVERIFY(waitUntil([&] { return book(u"heft2.qupil"_s).value(u"answers"_s).toArray().size() == 2 && !service.busy(); }));
+        const double ahead = double(at) + 5.0 * 24 * 3600 * 1000;
+        const QString old = folder + u'/' + Booklet::feedbackFileName(u"tablet"_s, qint64(ahead));
+        cloud.files.insert(old, Booklet::seal(key, Booklet::Purpose::Feedback,
+            { { u"feedback"_s, QJsonObject { { Booklet::oldAppName(second, round), QJsonObject { { u"practiced"_s, 0 }, { u"at"_s, ahead } } } } } }));
+        const int news = arrived.count();
+        QVERIFY(look());
+        QCOMPARE(arrived.count(), news);
+        const auto seen = [&] {
+            for (const QJsonValue &v : book(u"heft2.qupil"_s).value(u"answers"_s).toArray())
+                if (v.toObject().value(u"task"_s).toString() == second)
+                    return v.toObject().value(u"seen"_s).toObject().value(u"practised"_s).toDouble();
+            return 0.0;
+        };
+        QVERIFY(waitUntil([&] { return seen() == ahead; }));
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
+        // … and then it is quiet: nothing came in, nothing is written again
+        const QByteArray written = cloud.files.value(folder + u"/heft2.qupil"_s);
+        QTest::qWait(3500);
+        QCOMPARE(cloud.files.value(folder + u"/heft2.qupil"_s), written);
+        cloud.files.remove(old);
+        arrived.removeLast();
 
         // The newest file is damaged: the answer before it counts and stays there (S5, review round 2)
         put(at + 1500, 1);
