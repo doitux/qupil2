@@ -165,8 +165,9 @@ correction this device of the teacher has not heard of yet (for 120 days; what w
 wait). A device that was coupled anew has a newest file without its earlier answers, and two devices
 can share a name (one set up from the other's backup). In the book of today only the files say how
 old each part of an answer is; so a file that alone holds the newest word about something stays until
-somebody says something newer (a handful at most, none piles up). Coupled again before the goodbye
-went out, the app still has what it had not sent. A device of which no file can be read just now stays in the list of devices. The time in the name never goes back
+somebody says something newer (a handful at most, none piles up; two devices of the teacher deleting
+in the same seconds are the one gap left). Coupled again before the goodbye went out, the app still
+has what it had not sent. A device of which no file can be read just now stays in the list of devices. The time in the name never goes back
 (`lastFile`); an app updated from before phase 4 starts after the latest time it noted.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once
@@ -277,7 +278,7 @@ since a review cannot scan a teacher's code.
   says its name, role and state itself). The lists are built anew after every tap, the focus comes
   back to the same place unless a field has it by now; Tab leaves the question field.
 - **Practice days:** the days after the last lesson, in whole weeks since then, two at most.
-  With several lessons: after the oldest of their last ones, however long ago, a day is
+  With several lessons: each has its days like that, asked for are all from the earliest on, a day is
   marked once and counts for every lesson after which it lies;
   days to come cannot be tapped. Not there on the day of the lesson, with format 1, or when
   the teacher switched them off.

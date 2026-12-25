@@ -678,8 +678,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "(!lesson.isValid() || d < lesson)",
-    "replace": "(!lesson.isValid() || d > lesson)"
+    "find": "begins < first ||",
+    "replace": "begins > first ||"
    }
   ],
   "unit": {
@@ -1278,7 +1278,7 @@
    "app": "student",
    "binary": "tst_teacherside",
    "test": "inboxReadsBeforeItDeletes",
-   "expect": "value(u\"practiced\"_s).toInt()"
+   "expect": "(QStringList())"
   }
  },
  {
@@ -1711,8 +1711,8 @@
   "unit": {
    "app": "student",
    "binary": "tst_teacherside",
-   "test": "inboxHoldsBackWhatIsNotTaken",
-   "expect": "(Booklet::collect(key, usual"
+   "test": "inboxKeepsOneFileForAWord",
+   "expect": "(superseded.size())"
   }
  },
  {
@@ -2035,7 +2035,7 @@
    "app": "student",
    "binary": "tst_studentapp",
    "test": "goodbyeWaitsForTheCloud",
-   "expect": "contains(u\"left\"_s)"
+   "expect": "sendState"
   }
  },
  {
@@ -2043,15 +2043,63 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "if (d.isValid() && (!lesson.isValid() || d < lesson))",
-    "replace": "if (d.isValid() && (!lesson.isValid() || lesson.daysTo(today()) > 14 || (d < lesson && d.daysTo(today()) <= 14)))"
+    "find": "if (!d.isValid() || d >= today())",
+    "replace": "if (!d.isValid() || d >= today() || (lesson.isValid() && d.daysTo(today()) > 14))"
    }
   ],
   "unit": {
    "app": "student",
    "binary": "tst_studentapp",
    "test": "practiceDaysSinceTheLesson",
-   "expect": "2026-11-01"
+   "expect": "practiceSince"
+  }
+ },
+ {
+  "name": "P4 R4 app: a dormant lesson takes no day away",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "if (!first.isValid() || begins < first || (begins == first && d > lesson)) {",
+    "replace": "if (!first.isValid() || d < lesson) {"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "practiceDaysSinceTheLesson",
+   "expect": "practiceSince"
+  }
+ },
+ {
+  "name": "P4 R4 removed twice without a connection",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": " || (!m_teachers[i].demo && m_teachers[i].changedAt > m_teachers[i].sentState)",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeWaitsForTheCloud",
+   "expect": "pendingGoodbyes()"
+  }
+ },
+ {
+  "name": "P4 R4 the answer to an upload from before says nothing",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": " || t->since != since)",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeWaitsForTheCloud",
+   "expect": "contains(u\"left\"_s)"
   }
  }
 ]

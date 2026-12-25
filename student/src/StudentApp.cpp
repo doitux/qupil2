@@ -454,21 +454,26 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
 void StudentApp::addPracticeDays(const Teacher &teacher, QVariantMap &out) const
 {
     // The days after the last lesson, in whole weeks since then, two at most: the student taps
-    // the ones he practised on. With several lessons after the oldest of their last ones, since
-    // each counts from its own (decision 24.12.2026, B), however long ago that one was
+    // the ones he practised on. With several lessons each counts from its own (decision 24.12.2026,
+    // B): what is asked begins with the earliest of their days, still in whole weeks
     QVariantList list;
-    QDate lesson;
+    QDate lesson, first;
     if (isTaskBook(teacher.booklet) && teacher.booklet.value(u"allow"_s).toObject().value(u"days"_s).toBool())
         for (const QJsonValue &v : teacher.booklet.value(u"cards"_s).toArray()) {
             // The last lesson; one that gave nothing to practise began no round ("date")
             const QDate d = QDate::fromString(v.toObject().value(v.toObject().contains(u"last"_s) ? u"last"_s : u"date"_s).toString(), Qt::ISODate);
-            if (d.isValid() && (!lesson.isValid() || d < lesson))
+            if (!d.isValid() || d >= today())
+                continue;
+            const qint64 weeks = (d.daysTo(today()) + 6) / 7;   // begun since the lesson
+            const QDate begins = d.addDays(7 * std::max<qint64>(weeks - 2, 0) + 1);
+            if (!first.isValid() || begins < first || (begins == first && d > lesson)) {
+                first = begins;
                 lesson = d;
+            }
         }
-    if (lesson.isValid() && today() > lesson) {
-        const qint64 weeks = (lesson.daysTo(today()) + 6) / 7;   // begun since the lesson
-        const QDate end = lesson.addDays(weeks * 7);
-        for (QDate d = end.addDays(-7 * std::min<qint64>(weeks, 2) + 1); d <= end; d = d.addDays(1)) {
+    if (first.isValid()) {
+        const qint64 weeks = first.daysTo(today()) / 7 + 1;
+        for (QDate d = first; d < first.addDays(7 * weeks); d = d.addDays(1)) {
             const QString iso = d.toString(Qt::ISODate);
             list.append(QVariantMap{{u"date"_s, iso}, {u"future"_s, d > today()}, {u"on"_s, d <= today() && dayFor(teacher, iso).value(u"on"_s).toBool()}});
         }
@@ -541,7 +546,7 @@ QString StudentApp::addLink(const QString &text)
         Teacher t = back;
         t.id = id;
         t.link = *link;
-        t.since = nowMs();
+        t.since = std::max(nowMs(), back.since + 1);
         t.left = 0;
         t.sending = false;
         t.said = false;   // a goodbye may have been on its way: "here" is said again
@@ -583,8 +588,9 @@ void StudentApp::removeTeacher(const QString &id)
         if (m_teachers[i].id == id) {
             // The teacher's Qupil shows how many devices have the booklet: this one says
             // that it is gone here (with what it sent so far, the newest file of a device
-            // is the one that counts). Without a connection it is said later.
-            if (canUpload(m_teachers[i])) {
+            // is the one that counts). Without a connection it is said later. Also when the
+            // booklet is not here (taken again a moment ago) and something was not sent yet.
+            if (canUpload(m_teachers[i]) || (!m_teachers[i].demo && m_teachers[i].changedAt > m_teachers[i].sentState)) {
                 Teacher gone = m_teachers[i];
                 gone.left = nowMs();
                 gone.booklet = {};
@@ -805,6 +811,7 @@ void StudentApp::upload(Teacher &teacher)
     // For the teacher's count of devices: since when the booklet is here, and that it is gone
     if (teacher.since > 0)
         content.insert(u"since"_s, double(teacher.since));
+    const qint64 since = teacher.since;
     const qint64 left = teacher.left;
     if (left > 0)
         content.insert(u"left"_s, double(left));
@@ -823,7 +830,7 @@ void StudentApp::upload(Teacher &teacher)
     teacher.sending = true;
     setBusy(true);
     QNetworkReply *reply = m_net->put(request, Booklet::seal(teacher.link.key, Booklet::Purpose::Feedback, content));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, left] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, since, left] {
         reply->deleteLater();
         setBusy(false);
         if (left > 0) {
@@ -839,8 +846,8 @@ void StudentApp::upload(Teacher &teacher)
             return;
         }
         Teacher *t = find(id);
-        if (!t)
-            return;
+        if (!t || t->since != since)
+            return;   // removed, or taken again meanwhile: that one says for itself that it is here
         t->sending = false;
         if (reply->error() == QNetworkReply::NoError) {
             t->said = true;
