@@ -360,19 +360,22 @@
     "tests/tst_core.cpp",
     "tests/tst_notes.cpp"
   ],
-  "result": "started",
+  "result": "uploaded",
   "build": {
     "number": 67,
     "run_id": 51699941819,
     "sha": "76bb3820da4cd15affce2f86628c10c1265f9947",
     "url": "https://github.com/doitux/qupil2/actions/runs/51699941819",
     "created": "2026-12-25T01:13:31Z",
-    "status": "in_progress",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "rerun": false,
+    "upload": "success",
+    "whats_new": "success"
   },
-  "written": "2026-12-25T02:13:42+01:00",
-  "headline": "Build 67 gestartet",
+  "written": "2026-12-25T02:25:49+01:00",
+  "headline": "Build 67 hochgeladen",
   "student": {
     "since": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
     "since_build": 61,
