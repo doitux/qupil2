@@ -1548,6 +1548,19 @@ private slots:
         QCOMPARE(practice.feedback(task, student).value(0).toMap().value(u"practised"_s).toInt(), 1);
         QCOMPARE(arrived.count(), 2);
 
+        // The answer cannot be stored here: no file goes, the next look tries again (S5)
+        cloud.files.remove(damaged);
+        put(at + 1800, 4);
+        QSqlQuery full(db.connection());
+        QVERIFY(full.exec(u"CREATE TRIGGER full BEFORE INSERT ON task_feedback BEGIN SELECT RAISE(ABORT, 'full'); END"_s));
+        QVERIFY(look());
+        QVERIFY(cloud.files.contains(good));
+        QCOMPARE(arrived.count(), 2);
+        QVERIFY(full.exec(u"DROP TRIGGER full"_s));
+        QVERIFY(look());
+        QVERIFY(!cloud.files.contains(good));
+        QCOMPARE(arrived.count(), 3);
+
         // Closings in a circle: nothing written, the student's next answer still comes in
         QSqlQuery q(db.connection());
         QVERIFY(q.exec(u"UPDATE lesson_close SET predecessor = '%1' WHERE id = '%2'"_s.arg(round, first)));
@@ -1558,7 +1571,7 @@ private slots:
         QCOMPARE(cloud.files.value(folder + u"/heft2.qupil"_s), two);
         QCOMPARE(cloud.files.value(folder + u"/heft.qupil"_s), one);
         QCOMPARE(cloud.files.size(), 3);   // a good file again: the damaged one is gone too
-        QCOMPARE(arrived.count(), 3);
+        QCOMPARE(arrived.count(), 4);
     }
 
 public slots:
