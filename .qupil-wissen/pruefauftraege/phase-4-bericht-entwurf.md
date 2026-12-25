@@ -137,16 +137,45 @@ zwei Geräte der Lehrkraft, verstellte Uhr, fehlende Dateien): kein Blocker, kei
 zwei repariert (rot `6469abe4`, grün `7f9572bb`: `inboxWithAFileMissing`, `anAnswerForALessonNotHereYet`), zwei sind Grenzen des bisherigen Hefts mit nur einer Zeit
 (Abschnitt „Bewusst akzeptiert“ und `docs/student-app.md`).
 
+## Review-Runde 3
+
+ChatGPT und DeepSeek auf `17fb4fbb` (Code `7f9572bb`): 4 und 2 Blocker, dazu 2 Punkte für später; „gar nicht“ im alten Heft meldeten beide, einmal als „Später“, einmal als Blocker. Jeder am Code
+bestätigt, alle repariert. Rot `401252f7` und `c4ae8641`, grün `2e1edaaa` und `88708532`, Gegenproben „P4 R3 …“ und „P4 R4 …“ in `tools/dev/sabotage-phase-4.json`.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Zurückgestellte Antwort beim Aufräumen gelöscht (ChatGPT B1, echte Daten) | Blocker | Die einzige Datei mit dem neuesten Wort zu einem Teil bleibt; Antworten zu noch unbekannten Aufgaben und Stunden warten 120 Tage, Gelöschtes nicht | `anAnswerWaitsForTheOtherFile`, `inboxHoldsBackWhatIsNotTaken`, `anAnswerForALessonNotHereYet` |
+| Neue Wahl nach „gar nicht“ verschwand, wenn die Uhr einer alten App vorgeht (B2) | Blocker | Die Zeit des nicht zählenden Worts geht mit (`seen`), die nächste Wahl kommt danach | `aWordAfterAnIgnoredOne` |
+| Bei gekoppelten Schülern entschied der Schalter der Karte statt der Kopplung (B3, D-36) | Blocker | Die Kopplung zählt | `aLessonThatGaveNothing` |
+| Geplante Aufgabe ging hinaus, wenn ein beschädigter Abschluss sie „aktiv“ nennt (B4, S4) | Blocker | Hinaus geht nur, was ein Abschluss nach seinem internen Stand gegeben hat | `nothingPlannedLeaves`, `givenStaysGiven`, `aClosingNotHereYet` |
+| Übetage: eine ältere Stunde von vor mehr als zwei Wochen zählte neben einer jüngeren nicht (DeepSeek 2) | Blocker | Die App fragt immer ab der älteren, höchstens zwei Wochen | `practiceDaysSinceTheLesson` |
+| „Gar nicht“ fehlte im alten Heft neben dem neuen (DeepSeek 1, ChatGPT W2) | Blocker / Später | Vier Stufen je Aufgabe, sobald ihr Name eine Runde trägt | `withoutTheNewBookForAWhile`, `uiSectionsPerLesson` |
+| Geräteliste leer, wenn eine Datei gerade nicht lesbar ist (W1) | Später | Das Gerät bleibt stehen | `anAnswerWaitsForTheOtherFile` |
+
+**Gleiche Ursache:** Annahmen, die fast immer stimmen: „die neueste Datei hält den ganzen Stand“, „der Schalter der Karte entscheidet“, „eine alte Stunde ist nicht wichtig“. **Gegenprobe des
+Gegners:** Heft auf demselben Gerät entfernt und neu gekoppelt, fehlende Datei, Kopplung nach „Aus“, beide Stände eines Abschlusses beschädigt, zwei Unterrichte mit jedem Abstand.
+
+**Gegenprüfung durch einen frischen Agenten nach der Reparatur** (nur gelesen, eigenes Modell mit je 20.000 Folgen), Auftrag: falsche Annahmen suchen. 1 Blocker im Zweifel, 6 Punkte für später.
+Rot `08721b59`, grün `11f30f55`:
+
+| Befund | Einstufung | Erledigt | Nachweis |
+|---|---|---|---|
+| Bisheriges Heft: Auch wenn alle Dateien da sind, ging ein Wort verloren, wenn sein Gerät neu gekoppelt wurde oder zwei Geräte gleich heißen (iPhone aus der Sicherung eingerichtet); auf `main` häufiger | Blocker | Eine Regel statt des Sonderfalls: Das neueste Wort zu jedem Teil bleibt in einer Datei lesbar | `inboxKeepsTheOnlyFileOfAWord`, `inboxKeepsOneFileForAWord`, `anAnswerWaitsForTheOtherFile` |
+| Antwort zu einer Aufgabe, deren Korrektur noch fehlt, wartete nicht | Später | Jede abgelehnte Antwort wartet, außer zu Gelöschtem oder Fremdem | `anAnswerForALessonNotHereYet` |
+| Nicht Gesendetes ging verloren, wenn die Lehrkraft vor dem Senden entfernt und neu gekoppelt wurde (wie auf `main`) | Später | Der wartende Eintrag wird wieder übernommen | `goodbyeWaitsForTheCloud` |
+| Antworten im neuen Format ohne Aufgabenmodell galten als gespeichert | Später | Sie warten | `feedback` |
+| Übernahme ohne internen Stand; verbundene Karten; Rechenzeit bei 200 Stunden | Später | In der Liste | OP-84, OP-90, OP-92 |
+
+**Zweiter Blick auf diese Reparatur** (kein Blocker, 5 Punkte für später; rot `24702c02`, grün `c8a40a87` und `a6ecf46e`): Ein ruhender Unterricht konnte einem jüngeren Übetage wegnehmen
+(`practiceDaysSinceTheLesson`, alle sieben Wochentage); zweimal ohne Netz entfernt verlor Ungesendetes; ein Upload von vor dem Neukoppeln galt als „ich habe das Heft“ des neuen Eintrags (beide
+`goodbyeWaitsForTheCloud`). Wartende Antworten halten alle Dateien auf: OP-93. Löschen zwei Geräte der Lehrkraft in denselben Sekunden, bleibt eine Lücke (`docs/student-app.md`).
+**Dritter Blick:** kein Blocker, kein Fehler; ein Hinweis zur Überschrift der Übetage (OP-94).
+
 ## 5. Läufe
 
-Stand der Runde 3: Code-Commit `7f9572bb`. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 von 79 und 306 von 306.)
+Stand der Runde 4: Code-Commit `a6ecf46e`. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 von 79 und 306 von 306, Runde 3: `7f9572bb` mit 110 von 110 und 306 von 306.)
 
-- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App
-  (`tools/dev/student-test.sh`): `tst_booklet` 14, `tst_teacherside` 16, `tst_studentapp` 36, alle grün.
-- **Sabotage Phase 4:** 110 von 110 erkannt, auf `178668df` (gegenüber `7f9572bb` nur zwei erwartete Fehlerstellen in der Liste angepasst; `.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
-- **Sabotage Phase 3:** 306 von 306 erkannt, auf `7f9572bb` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
-- **CI:** auf `7f9572bb` Desktop (Linux, Windows, macOS, Sanitizer) in beiden Läufen grün, Android und iOS der Lehrer-App grün, Schüler-App unter Linux und im Android-Emulator grün. Ohne freien
-  Mac abgebrochen: ein zweiter Lauf von iOS und beide iOS-Jobs der Schüler-App (zuletzt grün auf `e65b0c91`). Vor dem Merge müssen sie auf dem letzten Commit grün sein.
+Die vollen Läufe dieser Runde laufen noch; ihr Ergebnis steht hier, bevor der Prüfauftrag hinausgeht.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
@@ -157,11 +186,11 @@ die Nextcloud (`BookletService::available`).
 2. S4: Gibt es einen Weg, auf dem Privates, ein Unterrichtstitel oder Daten eines anderen Schülers in `heft.qupil` oder `heft2.qupil` kommen?
 3. Kann eine Antwort in einer falschen Runde landen oder verloren gehen, auch wenn Dateien in anderer Reihenfolge, nur einmal oder gar nicht lesbar ankommen?
 4. Verhält sich das bisherige Heft auf echten Daten irgendwo anders als auf `main`?
-5. Sind die Übetage bei zwei Unterrichten richtig? Bei der Lehrkraft zählen sie je Unterricht ab dessen letzter Stunde (Entscheidung B vom 24.12.2026), die App fragt ab der älteren.
+5. Sind die Übetage bei zwei Unterrichten richtig? Bei der Lehrkraft zählen sie je Unterricht ab dessen letzter Stunde (Entscheidung B vom 24.12.2026), die App fragt ab der älteren, auch wenn die mehr als zwei Wochen zurückliegt.
 
 ## Bewusst akzeptiert
 
-- Nach mehr als zwei Wochen ohne Stunde fragt die App nur nach den letzten zwei Wochen; die Lehrkraft sieht alle gemeldeten Tage.
+- Liegt die Stunde länger zurück, zeigt die App zwei Wochenzeilen: die laufende Woche und die davor (Wochen ab dem Tag der Stunde), also 8 bis 14 Tage rückwärts; die Lehrkraft sieht alle gemeldeten Tage.
 - Schüler-Apps von vor Format 2 kennen nur eine Zeit für die ganze Antwort. Dort bringt die neuere Antwort wie bisher alle Teile mit, bis die App aktualisiert ist.
 - Das bisherige Heft (echte Daten bis Phase 6) trägt eine Zeit je Antwort: Eine offline gegebene Antwort kann bis zum Senden hinter einem neueren Heft verschwinden, wie auf `main`.
 - Das Beispiel in der Schüler-App zeigt schon Format 2, echte Schüler sehen es ab Phase 6. Steht im Testtext.
@@ -169,10 +198,10 @@ die Nextcloud (`BookletService::available`).
 ## Offene Punkte
 
 - OP-10 | Stand: erledigt | Nachweis: `anUnreadableClosingLeavesTheFiles`, `aBrokenChainLeavesTheFiles`, `coupledAfterLessonsWithoutTasks`, `bothFilesOrNone`, `theStudentsFolderWithTheTaskModel`
-- OP-11 | Stand: erledigt | Nachweis: `withoutTheNewBookForAWhile`, `anAnswerFromBeforeTheUpdate`, `newBookBeforeTheOldOne`, `newBookOnAnOldNextcloud`, `theBookOfOldStudentApps`
+- OP-11 | Stand: erledigt | Nachweis: `withoutTheNewBookForAWhile`, `goodbyeWaitsForTheCloud`, `anAnswerFromBeforeTheUpdate`, `newBookBeforeTheOldOne`, `newBookOnAnOldNextcloud`, `theBookOfOldStudentApps`
 - OP-12 | Stand: erledigt | Nachweis: `theTeacherSeesTheRunningRound`
 - OP-13 | Stand: erledigt | Nachweis: `everyOrderOfTheAnswersIsTheSame`, `aWordIsSaidOnce`, `answersBelongToTheirRound`, `uiSectionsPerLesson`, UI `idea-demo`
-- OP-57 | Stand: erledigt | Nachweis: `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `whatBecamePrivateNoLongerGoesToTheStudent`, `nothingPrivateLeaves`
+- OP-57 | Stand: erledigt | Nachweis: `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `givenStaysGiven`, `whatBecamePrivateNoLongerGoesToTheStudent`, `nothingPrivateLeaves`
 - OP-85 | Stand: erledigt | Nachweis: `aFolderWithoutItsKeyFile`, `aNewerKeyFileIsNotBroken`
 - OP-86 | Stand: erledigt | Nachweis: `startingOverSaysWhereTheOldFolderIs`, `aFolderWithoutItsKeyFile`
 - OP-87 | Stand: erledigt | Nachweis: `aWrittenLessonIsNoPreparation`
@@ -188,19 +217,19 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Format 1 aus Format 2 gemacht, gemeinsamer Rahmen `bookletFrame`; `src/shared/BookletInbox.cpp`, `BookletService`, `recordFeedback` und die Karten der Schüler-App erweitert statt neu | `src/app/DataServiceBooklet.cpp`, `student/qml/components/TaskCard.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`; `tools/dev/sabotage-phase-4.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`; `tools/dev/sabotage-phase-4.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests, in jedem Commit | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
 | `A-UI` | Oberflächentest je neuer Funktion | Übetage und Schalter bei der Lehrkraft, viele Erinnerungen; in der Schüler-App Beispiel, Abschnitte, Übetage, Klappen | UI `practice-student-days`, `reminders-many`; `uiExampleAndFeedback`, `uiSectionsPerLesson` |
-| `A-S1` | Kein Datensatz verloren | Antworten werden nur ergänzt, nie überschrieben, je Teil mit eigener Zeit; Dateien des Schülers gehen erst, wenn alles gespeichert ist; ein nicht lesbarer Stand schreibt nichts; „neu beginnen“ behält den Ordner und nennt ihn | `everyOrderOfTheAnswersIsTheSame`, `inboxDeletesOnlyWhatIsReplaced`, `answersGoToTheirRound`, `aBrokenChainLeavesTheFiles`, `startingOverSaysWhereTheOldFolderIs` |
+| `A-S1` | Kein Datensatz verloren | Antworten werden nur ergänzt, nie überschrieben, je Teil mit eigener Zeit; Dateien des Schülers gehen erst, wenn alles gespeichert ist und nichts nur in ihnen steht; ein nicht lesbarer Stand schreibt nichts; „neu beginnen“ behält den Ordner und nennt ihn | `everyOrderOfTheAnswersIsTheSame`, `inboxDeletesOnlyWhatIsReplaced`, `inboxKeepsTheOnlyFileOfAWord`, `answersGoToTheirRound`, `aBrokenChainLeavesTheFiles`, `startingOverSaysWhereTheOldFolderIs` |
 | `A-S2` | Schemaänderungen ergänzend | Drei Felder nur in Schema 9 (Testmodus); Schema 8 unverändert | `v8SchemaHasNoV9Columns` |
 | `A-S3` | Abgeschlossene Stunden unverändert | Abschlüsse werden nur gelesen; der Filter für den Schüler ändert sie nicht | `whatBecamePrivateNoLongerGoesToTheStudent` |
 | `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat, geplant oder Entwurf ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `cardsOfTwoLessons` |
 | `A-S5` | Fremde Dateien löschen nichts | Fremder Schlüssel und unsinnige Werte bleiben liegen oder zählen nicht; eine beschädigte Datei ersetzt keine gute; eine neuere Schlüsseldatei gilt nicht als kaputt | `inboxDeletesOnlyWhatIsReplaced`, `inboxAnswersAndDays`, `aNewerKeyFileIsNotBroken` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 (Phase 6) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-94 (Phase 6) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `answersGoToTheirRound`, `practiceDaysSinceTheLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 und 2 mit Test vor der Reparatur und Sabotagefällen „P4 V“, „P4 R1“ und „P4 R2“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, alle repariert (Abschnitte „Review-Runde 1“ und „Review-Runde 2“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 3 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R4“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 3“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
