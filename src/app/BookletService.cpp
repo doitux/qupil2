@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QPointer>
 #include <QThread>
+#include <utility>
 
 #include "AppController.h"
 #include "Booklet.h"
@@ -32,6 +33,7 @@ BookletService *s_instance = nullptr;
 //! Where the students' folders are, next to the sync folder "Qupil" (not in it)
 const QString kRoot = u"Qupil Übeheft"_s;
 constexpr int kSoonMs = 20 * 1000;
+constexpr int kNextMs = 2000;   // a round right after another one, or after a sync
 
 //! Random text from an alphabet without look-alikes
 QString randomText(int length)
@@ -84,11 +86,13 @@ BookletService::BookletService(AppController *app, DataService *data, SyncContro
     // After each sync: what the other devices changed goes into the booklets too
     connect(m_sync, &SyncController::statusChanged, this, [this] {
         if (!m_sync->busy() && m_sync->error().isEmpty())
-            m_soon.start(2000);
+            m_soon.start(kNextMs);
     });
     // Tasks changed here: written again shortly after (several changes in a row once)
     connect(m_data, &DataService::changed, this, [this] {
-        if (!m_publishing && available())
+        if (m_publishing)
+            m_again = true;
+        else if (available())
             m_soon.start(kSoonMs);
     });
 }
@@ -195,20 +199,13 @@ void BookletService::endCoupling(const QString &studentId)
     }
     // confirmed: the link no longer works (asked the link itself), so its share id is
     // cleared; until then the student is not deleted (DataService::linkMayRemain, D-33)
-    const auto markEnded = [this](const QVariantMap &c, bool confirmed) {
-        QVariantMap fields;
-        if (c.value(u"ended"_s).toString().isEmpty())
-            fields.insert(u"ended"_s, Clock::today().toString(Qt::ISODate));
-        if (confirmed)
-            fields.insert(u"share_id"_s, QString());
-        if (!fields.isEmpty())
-            m_data->update(u"coupling"_s, c.value(u"id"_s).toString(), fields);
-    };
     if (!available()) {
         // Without the Nextcloud the link cannot go: ended here, not confirmed
+        QStringList all;
         for (const QVariant &v : open)
-            markEnded(v.toMap(), false);
-        emit ended(studentId, u"no-nextcloud"_s);
+            all << v.toMap().value(u"id"_s).toString();
+        const bool kept = m_data->endCouplings(studentId, all, false);
+        emit ended(studentId, kept ? u"no-nextcloud"_s : u"save"_s);
         return;
     }
     const QString job = u"end:"_s + studentId;
@@ -242,7 +239,7 @@ void BookletService::endCoupling(const QString &studentId)
             states << state;
         }
         return states;
-    }, [this, studentId, job, open, markEnded, data, dataNow](const QList<State> &states) {
+    }, [this, studentId, job, open, data, dataNow](const QList<State> &states) {
         setRunning(job, false);
         if (dataNow() != data) {
             emit ended(studentId, u"offline"_s);   // tried again with the data that is open now
@@ -250,18 +247,20 @@ void BookletService::endCoupling(const QString &studentId)
         }
         bool unknown = false;
         bool works = false;
+        QStringList gone;
         for (qsizetype i = 0; i < open.size(); ++i) {
             const State state = i < states.size() ? states.at(i) : State::Unknown;
             if (state == State::Gone)
-                markEnded(open.at(i).toMap(), true);
+                gone << open.at(i).toMap().value(u"id"_s).toString();
             else if (state == State::Works)
                 works = true;   // an active coupling stays active, as before
             else
                 unknown = true;
         }
+        const bool kept = gone.isEmpty() || m_data->endCouplings(studentId, gone, true);
         // Not reachable: try again later; still working: removable only from the account
         // or the Nextcloud it was made on
-        emit ended(studentId, unknown ? u"offline"_s : works ? u"link-works"_s : QString());
+        emit ended(studentId, !kept ? u"save"_s : unknown ? u"offline"_s : works ? u"link-works"_s : QString());
     })) {
         setRunning(job, false);   // no worker thread: tried again later
         emit ended(studentId, u"offline"_s);
@@ -304,14 +303,20 @@ void BookletService::lookFor(const QString &studentId)
 
 void BookletService::publish(const QString &onlyStudentId)
 {
-    if (!available() || m_running.contains(u"publish"_s))
+    if (!available())
         return;
     const bool write = onlyStudentId.isEmpty();
+    if (m_running.contains(u"publish"_s)) {
+        if (write)
+            m_soon.start(kNextMs);   // what changed since that one began has to go out too
+        return;
+    }
     // Everything from the database in the GUI thread; only the network in the worker
     struct Student
     {
-        QString id, folder;
-        QByteArray key, sealed;
+        QString id, folder, coupling;   // one entry per coupling: a student can have two of them
+        QByteArray key;
+        QList<std::pair<QString, QByteArray>> files;   // name -> sealed; empty: only look for answers
     };
     QList<Student> students;
     for (const QVariant &v : m_data->couplings()) {
@@ -322,11 +327,14 @@ void BookletService::publish(const QString &onlyStudentId)
         const QString studentId = c.value(u"student_id"_s).toString();
         if (!write && studentId != onlyStudentId)
             continue;
-        const QJsonObject content = m_data->bookletContent(studentId);
-        if (content.isEmpty())
-            continue;
-        students << Student { studentId, c.value(u"folder"_s).toString(), l.key,
-                              Booklet::seal(l.key, Booklet::Purpose::Booklet, content) };
+        Student s { studentId, c.value(u"folder"_s).toString(), c.value(u"id"_s).toString(), l.key, {} };
+        // Nothing to write (a card whose state cannot be told): the files in the folder stay as
+        // they are (OP-10), what the student sent is looked for all the same
+        if (write)
+            for (const QJsonObject &content : m_data->bookletContents(studentId, s.coupling))
+                s.files.append({ Booklet::bookletFileName(content.value(u"format"_s).toInt()),
+                                 Booklet::seal(l.key, Booklet::Purpose::Booklet, content) });
+        students << s;
     }
     if (students.isEmpty())
         return;
@@ -334,18 +342,20 @@ void BookletService::publish(const QString &onlyStudentId)
     const SyncController::AccountInfo account = m_sync->account();
     struct Answers
     {
-        QString studentId;
+        QString studentId, folder, coupling;
         QByteArray key;
         QHash<QString, QByteArray> files;
         bool ok = false;
         bool listed = false;   // the folder could be read: no files means no device
     };
-    if (!inWorker<QList<Answers>>(m_app, this, [account, students, write] {
+    if (!inWorker<QList<Answers>>(m_app, this, [account, students] {
         WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
         QList<Answers> out;
         for (const Student &s : students) {
-            Answers a { s.id, s.key, {}, false, false };
-            a.ok = !write || dav.write(s.folder + u'/' + QString::fromLatin1(Booklet::BookletFile), s.sealed);
+            Answers a { s.id, s.folder, s.coupling, s.key, {}, false, false };
+            a.ok = true;
+            for (const auto &[name, sealed] : s.files)
+                a.ok = dav.write(s.folder + u'/' + name, sealed) && a.ok;
             if (const auto names = dav.list(s.folder)) {
                 a.listed = true;
                 for (const QString &name : *names) {
@@ -361,14 +371,20 @@ void BookletService::publish(const QString &onlyStudentId)
             out << a;
         }
         return out;
-    }, [this, account, students](const QList<Answers> &all) {
+    }, [this, account](const QList<Answers> &all) {
         QStringList arrived;
         QStringList toDelete;
-        m_publishing = true;   // the answers change data: no new round for that
+        m_publishing = true;
+        // Which devices have the booklet is of no use in it: no other round for that
+        const auto setDevices = [this](const Answers &a, const QVariantList &devices, const QStringList &unread) {
+            const bool again = m_again;
+            m_data->setCouplingDevices(a.studentId, devices, unread, a.coupling);
+            m_again = again;
+        };
         for (const Answers &a : all) {
             if (a.files.isEmpty()) {
                 if (a.listed)
-                    m_data->setCouplingDevices(a.studentId, {});
+                    setDevices(a, {}, {});
                 continue;
             }
             // What this teacher's Qupil has so far, so only newer answers count
@@ -380,22 +396,26 @@ void BookletService::publish(const QString &onlyStudentId)
                     feedback.insert(t.value(u"id"_s).toString(), QJsonObject::fromVariantMap(t.value(u"feedback"_s).toMap()));
             }
             known.insert(u"feedback"_s, feedback);
-            known.insert(u"questions"_s, QJsonDocument::fromJson(m_data->coupling(a.studentId).value(u"questions"_s).toString().toUtf8()).array());
-            const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known);
+            known.insert(u"questions"_s, m_data->storedQuestions(a.studentId));
+            const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known, m_data->answersWaitSince());
             if (a.listed)
-                m_data->setCouplingDevices(a.studentId, inbox.devices.toVariantList());
-            if (inbox.changed && m_data->applyFeedback(a.studentId, inbox.feedback.toVariantMap(), inbox.questions.toVariantList()))
+                setDevices(a, inbox.devices.toVariantList(), inbox.unread);
+            bool kept = true;
+            bool feedbackKept = true;
+            const bool answered = m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap(), &kept);
+            if ((inbox.changed && m_data->applyFeedback(a.studentId, inbox.feedback.toVariantMap(), inbox.questions.toVariantList(), &feedbackKept)) || answered)
                 arrived << a.studentId;
-            const QString folder = [&] {
-                for (const Student &s : students)
-                    if (s.id == a.studentId)
-                        return s.folder;
-                return QString();
-            }();
+            if (!kept || !feedbackKept)
+                continue;   // not stored here: its files stay, the next look tries again
             for (const QString &file : inbox.superseded)
-                toDelete << folder + u'/' + file;
+                toDelete << a.folder + u'/' + file;
         }
         m_publishing = false;
+        // What came in goes into the booklets at once, also what is no news for the teacher: the
+        // student's other devices have to know it before they say the next word (review round 5).
+        // The round after that finds nothing new and ends it
+        if (std::exchange(m_again, false))
+            m_soon.start(kNextMs);
         if (!arrived.isEmpty())
             emit answersArrived(arrived);
         if (toDelete.isEmpty()) {

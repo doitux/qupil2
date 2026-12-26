@@ -678,6 +678,11 @@ E("booklet.allow_feedback_hint", en="Practised: a lot, some, hardly · Works: we
   de="Geübt: viel, etwas, kaum · Klappt: gut, geht so, noch nicht",
   fr="Travaillé : beaucoup, un peu, à peine · Ça marche : bien, moyen, pas encore",
   es="Practicado: mucho, algo, poco · Sale: bien, más o menos, aún no")
+E("booklet.allow_days", en="Practice days", de="Übetage zeigen", fr="Jours de travail", es="Días de práctica")
+E("booklet.allow_days_hint", en="The student taps the days he or she practised on",
+  de="Der Schüler tippt an, an welchen Tagen er geübt hat",
+  fr="L’élève indique les jours où il a travaillé",
+  es="El alumno marca los días en que ha practicado")
 E("booklet.allow_questions", en="Questions", de="Fragen", fr="Questions", es="Preguntas")
 E("booklet.questions", en="Questions from Qupil Practice", de="Fragen aus Qupil Üben",
   fr="Questions de Qupil Practice", es="Preguntas de Qupil Practice")
@@ -697,6 +702,10 @@ E("booklet.error.access", en="The Nextcloud refused access. Connect it again und
   de="Die Nextcloud hat den Zugriff verweigert. Verbinden Sie sie unter Mehr › Einstellungen › Synchronisation neu.",
   fr="Le Nextcloud a refusé l’accès. Reconnectez-le sous Plus › Paramètres › Synchronisation.",
   es="El Nextcloud rechazó el acceso. Vuelva a conectarlo en Más › Ajustes › Sincronización.")
+E("booklet.error.save", en="That could not be saved. Please try again.",
+  de="Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+  fr="L’enregistrement a échoué. Veuillez réessayer.",
+  es="No se pudo guardar. Inténtelo de nuevo.")
 E("booklet.error.offline", en="No connection to the Nextcloud. Try again later.",
   de="Keine Verbindung zur Nextcloud. Versuchen Sie es später noch einmal.",
   fr="Pas de connexion au Nextcloud. Réessayez plus tard.", es="Sin conexión con el Nextcloud. Inténtelo más tarde.")
@@ -2460,6 +2469,10 @@ E("sync.folder_kept", en="The Qupil folder in the Nextcloud held data without a 
   fr="Le dossier Qupil du Nextcloud contenait des données sans fichier de clé utilisable (« key.json »). Il y reste conservé sous le nom « %1 ».",
   es="La carpeta Qupil de Nextcloud contenía datos sin un archivo de clave utilizable («key.json»). Se conserva allí con el nombre «%1».",
   c="%1 = name of the old folder")
+E("sync.folder_put_aside", en="The previous Qupil folder is kept in the Nextcloud under the name “%1”.",
+  de="Der bisherige Qupil-Ordner bleibt in der Nextcloud unter dem Namen „%1“ erhalten.",
+  fr="L’ancien dossier Qupil reste conservé dans le Nextcloud sous le nom « %1 ».",
+  es="La carpeta anterior de Qupil se conserva en Nextcloud con el nombre «%1».", c="%1 = name of the old folder")
 E("sync.folder_there", en="There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.",
   de="In der Nextcloud gibt es doch schon einen Qupil-Ordner – es wurde nichts zusammengeführt und nichts hochgeladen. Bitte geben Sie das Passwort dieses Ordners ein. Fragt Qupil nach den Daten, wählen Sie aus, was mit ihnen geschehen soll.",
   fr="Il existe finalement déjà un dossier Qupil dans le Nextcloud – rien n’a été fusionné ni envoyé. Veuillez saisir le mot de passe de ce dossier. Si Qupil pose une question sur les données, choisissez ce qu’il faut en faire.",
@@ -2830,6 +2843,11 @@ E("practice.fb.works", en="works: %1", de="klappt: %1", fr="ça marche : %1", es
 E("practice.fb.practised.short", en="practised", de="geübt", fr="travaillé", es="practicado")
 E("practice.fb.works.short", en="works", de="klappt", fr="ça marche", es="sale")
 E("task.practiced.4", en="not at all", de="gar nicht", fr="pas du tout", es="nada")
+E("practice.days", src="Practised on %n days", en=["Practised on %n day", "Practised on %n days"],
+  de=["An %n Tag geübt", "An %n Tagen geübt"], fr=["A travaillé %n jour", "A travaillé %n jours"],
+  es=["Ha practicado %n día", "Ha practicado %n días"])
+E("practice.days.list", en="%1 · since the lesson on %2", de="%1 · seit der Stunde am %2",
+  fr="%1 · depuis le cours du %2", es="%1 · desde la clase del %2", c="%1 = weekdays, %2 = date")
 E("practice.feedback.waiting", en="%1’s feedback on this practice phase is still to come",
   de="%1s Rückmeldung zu dieser Übephase steht noch aus", fr="Le retour de %1 sur cette phase d’exercice est encore attendu",
   es="La respuesta de %1 sobre esta fase de práctica aún no ha llegado", c="%1 = first name")
@@ -3017,6 +3035,7 @@ E("idea.points_new", src="%n new point(s)", en=["%n new point", "%n new points"]
   fr=["%n nouveau point", "%n nouveaux points"], es=["%n punto nuevo", "%n puntos nuevos"])
 E("idea.points.done", en="done (%1)", de="erledigt (%1)", fr="terminés (%1)", es="hechos (%1)",
   c="Folded: the points of a task that are done; %1 = how many")
+E("idea.fb.not_at_all", en="not practised at all", de="gar nicht geübt", fr="pas du tout travaillé", es="nada practicado")
 E("idea.fb.little", en="hardly practised", de="kaum geübt", fr="peu travaillé", es="poco practicado")
 E("idea.fb.some", en="practised some", de="etwas geübt", fr="un peu travaillé", es="algo practicado")
 E("idea.fb.much", en="practised a lot", de="viel geübt", fr="beaucoup travaillé", es="muy practicado")

@@ -959,19 +959,16 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
         internal += u"<h3>"_s + esc(qtTrId("archive.doc.open_plans")) + u"</h3>"_s
                     + table({ qtTrId("common.date"), qtTrId("plan.label") }, plans, false);
     QList<QStringList> questions;
-    for (const QVariant &c : m_data->rows(u"SELECT questions FROM coupling WHERE deleted = 0 AND student_id = ? "
-                                          u"ORDER BY created, id"_s, { studentId })) {
-        const QJsonArray stored = QJsonDocument::fromJson(c.toMap().value(u"questions"_s).toString().toUtf8()).array();
-        for (const QJsonValue &q : stored) {
-            const QJsonObject o = q.toObject();
-            const QString text = o.value(u"text"_s).toString().trimmed();
-            if (text.isEmpty())
-                continue;
-            const double at = o.value(u"at"_s).toDouble();
-            questions << QStringList { at > 0 ? m_data->formatDate(QDateTime::fromMSecsSinceEpoch(qint64(at)).date().toString(Qt::ISODate))
-                                              : QString(),
-                                       text, o.value(u"read"_s).toBool() ? qtTrId("common.yes") : qtTrId("common.no") };
-        }
+    // Each question once, whichever couplings have it (also ended ones)
+    for (const QJsonValue &q : m_data->storedQuestions(studentId, true)) {
+        const QJsonObject o = q.toObject();
+        const QString text = o.value(u"text"_s).toString().trimmed();
+        if (text.isEmpty())
+            continue;
+        const double at = o.value(u"at"_s).toDouble();
+        questions << QStringList { at > 0 ? m_data->formatDate(QDateTime::fromMSecsSinceEpoch(qint64(at)).date().toString(Qt::ISODate))
+                                          : QString(),
+                                   text, o.value(u"read"_s).toBool() ? qtTrId("common.yes") : qtTrId("common.no") };
     }
     if (!questions.isEmpty())
         internal += u"<h3>"_s + esc(qtTrId("booklet.questions")) + u"</h3>"_s

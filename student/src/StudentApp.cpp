@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "StudentApp.h"
 
+#include "AnswerMerge.h"
+#include "OldAppName.h"
+
 #include "Crypto.h"
 #include "QrScanner.h"
 
@@ -16,6 +19,7 @@
 #include <QNetworkRequest>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QRandomGenerator>
 #include <QThread>
 #include <QUuid>
 
@@ -28,9 +32,23 @@ namespace {
 
 QString s_dataDir;
 QDate s_today;
+qint64 s_clockOffset = 0;
 
 // A goodbye that cannot be sent (no network, the app closed) is tried again this long
 constexpr int kGoodbyeDays = 30;
+// Answers and practice days are sent again with every upload this long (the teacher's Qupil
+// keeps the days as long, DataServiceBooklet.cpp)
+constexpr int kAnswerDays = 120;
+
+bool isTaskBook(const QJsonObject &booklet)
+{
+    return booklet.value(u"format"_s).toInt() >= 2;
+}
+
+QString answerKey(const QString &task, const QString &round)
+{
+    return task + u'~' + round;
+}
 
 QString dataDir()
 {
@@ -46,7 +64,7 @@ QString stateFile()
 
 qint64 nowMs()
 {
-    return QDateTime::currentMSecsSinceEpoch();
+    return QDateTime::currentMSecsSinceEpoch() + s_clockOffset;
 }
 
 QString newId()
@@ -98,6 +116,11 @@ void StudentApp::setToday(const QDate &today)
     s_today = today;
 }
 
+void StudentApp::setClockOffset(qint64 ms)
+{
+    s_clockOffset = ms;
+}
+
 QDate StudentApp::today()
 {
     return s_today.isValid() ? s_today : QDate::currentDate();
@@ -129,6 +152,15 @@ void StudentApp::copyVersion() const
         clipboard->setText(u"Qupil Practice "_s + versionText());
 }
 
+void StudentApp::restart()
+{
+    m_uploadTimer.stop();
+    m_teachers.clear();
+    m_leaving.clear();
+    load();
+    emit changed();
+}
+
 // ---------------------------------------------------------------------------- state on disk
 
 void StudentApp::load()
@@ -140,6 +172,7 @@ void StudentApp::load()
     m_deviceId = root.value(u"device"_s).toString();
     if (m_deviceId.isEmpty())
         m_deviceId = newId().left(16);
+    m_lastFile = qint64(root.value(u"lastFile"_s).toDouble());
     m_current = root.value(u"current"_s).toInt();
     const auto read = [](const QJsonValue &v) -> std::optional<Teacher> {
         const QJsonObject o = v.toObject();
@@ -157,6 +190,8 @@ void StudentApp::load()
         t.booklet = t.demo ? demoBooklet() : o.value(u"booklet"_s).toObject();
         t.fetched = QDateTime::fromString(o.value(u"fetched"_s).toString(), Qt::ISODate);
         t.feedback = o.value(u"feedback"_s).toObject();
+        t.answers = o.value(u"answers"_s).toObject();
+        t.days = o.value(u"days"_s).toObject();
         t.questions = o.value(u"questions"_s).toArray();
         t.changedAt = qint64(o.value(u"changedAt"_s).toDouble());
         t.sentAt = qint64(o.value(u"sentAt"_s).toDouble());
@@ -178,12 +213,27 @@ void StudentApp::load()
         m_current = 0;
 }
 
+qint64 StudentApp::lastFileOfAnOlderApp() const
+{
+    // An app from before phase 4 did not note the time in the name of its last file. When the
+    // clock was ahead then and is right now, everything else it noted is later than now: the
+    // next file gets a name after that (the upload took a moment, hence the minute). Asked before
+    // every upload: the clock can be put right long after the update (review round 5)
+    qint64 last = 0;
+    for (const QList<Teacher> *list : {&m_teachers, &m_leaving})
+        for (const Teacher &t : *list)
+            last = std::max({last, t.changedAt, t.sentAt, t.sentState, t.since, t.left, t.fetched.isValid() ? t.fetched.toMSecsSinceEpoch() : 0});
+    return last > nowMs() ? last + 60000 : 0;
+}
+
 void StudentApp::save() const
 {
     const auto write = [](const Teacher &t) {
         QJsonObject o{{u"demo"_s, t.demo},
                       {u"fetched"_s, t.fetched.toString(Qt::ISODate)},
                       {u"feedback"_s, t.feedback},
+                      {u"answers"_s, t.answers},
+                      {u"days"_s, t.days},
                       {u"questions"_s, t.questions},
                       {u"changedAt"_s, double(t.changedAt)},
                       {u"sentAt"_s, double(t.sentAt)},
@@ -206,7 +256,7 @@ void StudentApp::save() const
         teachers.append(write(t));
     for (const Teacher &t : m_leaving)
         leaving.append(write(t));
-    QJsonObject root{{u"device"_s, m_deviceId}, {u"current"_s, m_current}, {u"teachers"_s, teachers}};
+    QJsonObject root{{u"device"_s, m_deviceId}, {u"lastFile"_s, double(m_lastFile)}, {u"current"_s, m_current}, {u"teachers"_s, teachers}};
     if (!leaving.isEmpty())
         root.insert(u"leaving"_s, leaving);
     QDir().mkpath(dataDir());
@@ -262,17 +312,186 @@ void StudentApp::setCurrentIndex(int index)
     emit changed();
 }
 
-QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskId) const
+QJsonObject StudentApp::feedbackFor(const Teacher &teacher, const QString &taskId)
 {
-    // The teacher's Qupil sends back what it received (also from the student's other devices);
-    // whatever is newer wins
-    const QJsonObject mine = teacher.feedback.value(taskId).toObject();
-    const QJsonObject theirs = teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject();
-    if (theirs.isEmpty())
-        return mine;
-    if (mine.isEmpty())
-        return theirs;
-    return mine.value(u"at"_s).toDouble() >= theirs.value(u"at"_s).toDouble() ? mine : theirs;
+    // In the old book beside a new one the name holds the round: the same answer as there
+    if (const auto [task, round] = Booklet::taskAndRoundOf(taskId); !task.isEmpty())
+        return answerFor(teacher, task, round);
+    // The book of today: the teacher's Qupil sends back what it received (also from the student's
+    // other devices); per part whatever is newer wins. How old each part is stands beside it; from a
+    // teacher's Qupil of before it does not, then all are as old as the whole
+    QJsonObject echo = Booklet::fromOldApp(teacher.booklet.value(u"feedback"_s).toObject().value(taskId).toObject());
+    if (const QJsonObject times = echoTimes(teacher, taskId); !times.isEmpty())
+        echo.insert(u"times"_s, times);
+    return Booklet::mergeAnswers({Booklet::fromOldApp(teacher.feedback.value(taskId).toObject()), echo});
+}
+
+QJsonObject StudentApp::echoTimes(const Teacher &teacher, const QString &taskId)
+{
+    return teacher.booklet.value(u"feedbackTimes"_s).toObject().value(taskId).toObject();
+}
+
+bool StudentApp::knowsNotAtAll(const Teacher &teacher, const QString &taskId)
+{
+    // The new book, or the old one beside it (the name holds a round)
+    return isTaskBook(teacher.booklet) || !Booklet::taskAndRoundOf(taskId).first.isEmpty();
+}
+
+QString StudentApp::roundOf(const Teacher &teacher, const QString &taskId)
+{
+    for (const QJsonValue &cv : teacher.booklet.value(u"cards"_s).toArray()) {
+        const QJsonObject card = cv.toObject();
+        for (const QJsonValue &tv : card.value(u"tasks"_s).toArray())
+            if (tv.toObject().value(u"id"_s).toString() == taskId)
+                return tv.toObject().value(u"answer"_s).toBool() ? card.value(u"round"_s).toString() : QString();
+    }
+    return {};
+}
+
+QJsonObject StudentApp::answerFor(const Teacher &teacher, const QString &taskId, const QString &round)
+{
+    // Per part the newest word of what this device said – also before it was updated, under the name
+    // of the old booklet – and what the teacher sends back; put together as the teacher's Qupil does
+    QJsonObject before = Booklet::fromOldApp(teacher.feedback.value(Booklet::oldAppName(taskId, round)).toObject());
+    // As the teacher's Qupil takes it in: an old app does not know "not at all"
+    QJsonObject times{{u"old"_s, true}};
+    for (const QString &part : Booklet::answerParts())
+        if (const double at = Booklet::saidAt(before, part); at > 0)
+            times.insert(part, at);
+    before.insert(u"times"_s, times);
+    QList<QJsonObject> said{before, teacher.answers.value(answerKey(taskId, round)).toObject()};
+    for (const QJsonValue &v : teacher.booklet.value(u"answers"_s).toArray())
+        if (v.toObject().value(u"task"_s).toString() == taskId && v.toObject().value(u"round"_s).toString() == round)
+            said.append(v.toObject());
+    return Booklet::mergeAnswers(said);
+}
+
+QJsonObject StudentApp::dayFor(const Teacher &teacher, const QString &day)
+{
+    const QJsonObject mine = teacher.days.value(day).toObject();
+    const QJsonObject theirs = Booklet::wordOfADay(teacher.booklet.value(u"days"_s).toObject().value(day).toObject());
+    return !theirs.isEmpty() && theirs.value(u"at"_s).toDouble() >= mine.value(u"at"_s).toDouble() ? theirs : mine;
+}
+
+void StudentApp::dropOldAnswers(Teacher &teacher)
+{
+    const double oldest = double(nowMs() - kAnswerDays * 24LL * 3600 * 1000);
+    for (QJsonObject *list : {&teacher.answers, &teacher.days})
+        for (const QString &key : list->keys())
+            if (list->value(key).toObject().value(u"at"_s).toDouble() < oldest)
+                list->remove(key);
+}
+
+//! The parts of a task both formats have in common for the page: the open points stand there at
+//! once, the done ones are folded (decision 24.12.2026)
+QVariantMap StudentApp::taskForQml(const QJsonObject &task)
+{
+    QVariantMap out = task.toVariantMap();
+    QStringList open, done;
+    for (const QJsonValue &v : task.value(u"hints"_s).toArray())
+        open << v.toString();
+    for (const QJsonValue &v : task.value(u"points"_s).toArray()) {
+        const QJsonObject p = v.toObject();
+        (p.value(u"done"_s).toString().isEmpty() ? open : done) << p.value(u"text"_s).toString();
+    }
+    out.remove(u"hints"_s);
+    out.remove(u"points"_s);
+    out.insert(u"open"_s, open);
+    out.insert(u"doneItems"_s, done);
+    return out;
+}
+
+void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
+{
+    const QJsonObject &b = teacher.booklet;
+    QVariantList groups, paused, finished;
+    if (isTaskBook(b)) {
+        // What is on, per lesson; paused and finished tasks of all lessons together below
+        for (const QJsonValue &cv : b.value(u"cards"_s).toArray()) {
+            const QJsonObject card = cv.toObject();
+            const QString round = card.value(u"round"_s).toString();
+            QVariantList running;
+            for (const QJsonValue &tv : card.value(u"tasks"_s).toArray()) {
+                QVariantMap task = taskForQml(tv.toObject());
+                const QString state = task.value(u"state"_s).toString();
+                // For "open since": the lesson of the round; what no round asks about was added to the last one
+                const bool added = state == u"active" && !task.value(u"answer"_s).toBool() && card.contains(u"last"_s);
+                task.insert(u"date"_s, card.value(added ? u"last"_s : u"date"_s).toString());
+                task.insert(u"fourSteps"_s, true);
+                if (state == u"paused") {
+                    paused.append(task);
+                } else if (state == u"done") {
+                    finished.append(task);
+                } else {
+                    const QJsonObject answer = task.value(u"answer"_s).toBool()
+                                                   ? answerFor(teacher, task.value(u"id"_s).toString(), round) : QJsonObject();
+                    task.insert(u"practiced"_s, answer.value(u"practised"_s).toInt());
+                    task.insert(u"works"_s, answer.value(u"works"_s).toInt());
+                    task.insert(u"done"_s, answer.value(u"done"_s).toBool());
+                    running.append(task);
+                }
+            }
+            if (!running.isEmpty())
+                groups.append(QVariantMap{{u"lesson"_s, card.value(u"lesson"_s).toString()},
+                                          {u"weekdays"_s, card.value(u"weekdays"_s).toArray().toVariantList()},
+                                          {u"start"_s, card.value(u"start"_s).toString()},
+                                          {u"tasks"_s, running}});
+        }
+    } else {
+        // Format 1: by lesson, newest first
+        QMap<QString, QVariantList> byDate;
+        for (const QJsonValue &v : b.value(u"tasks"_s).toArray()) {
+            QVariantMap task = taskForQml(v.toObject());
+            const QJsonObject fb = feedbackFor(teacher, task.value(u"id"_s).toString());
+            // (false: a task no round asks about, DataService::practiceBookletForOldApps)
+            task.insert(u"answer"_s, v.toObject().value(u"answer"_s).toBool(true));
+            task.insert(u"fourSteps"_s, knowsNotAtAll(teacher, task.value(u"id"_s).toString()));
+            task.insert(u"practiced"_s, fb.value(u"practised"_s).toInt());
+            task.insert(u"works"_s, fb.value(u"works"_s).toInt());
+            task.insert(u"done"_s, fb.value(u"done"_s).toBool());
+            byDate[task.value(u"date"_s).toString()].append(task);
+        }
+        for (auto it = byDate.constEnd(); it != byDate.constBegin();) {
+            --it;
+            groups.append(QVariantMap{{u"date"_s, it.key()}, {u"tasks"_s, it.value()}});
+        }
+    }
+    for (const QString &raw : {u"cards"_s, u"answers"_s, u"days"_s, u"tasks"_s, u"feedbackTimes"_s})
+        out.remove(raw);
+    out.insert(u"groups"_s, groups);
+    out.insert(u"paused"_s, paused);
+    out.insert(u"finished"_s, finished);
+}
+
+void StudentApp::addPracticeDays(const Teacher &teacher, QVariantMap &out) const
+{
+    // The days after the last lesson, in whole weeks since then, two at most: the student taps
+    // the ones he practised on. With several lessons each counts from its own (decision 24.12.2026,
+    // B): what is asked begins with the earliest of their days, still in whole weeks
+    QVariantList list;
+    QDate lesson, first;
+    if (isTaskBook(teacher.booklet) && teacher.booklet.value(u"allow"_s).toObject().value(u"days"_s).toBool())
+        for (const QJsonValue &v : teacher.booklet.value(u"cards"_s).toArray()) {
+            // The last lesson; one that gave nothing to practise began no round ("date")
+            const QDate d = QDate::fromString(v.toObject().value(v.toObject().contains(u"last"_s) ? u"last"_s : u"date"_s).toString(), Qt::ISODate);
+            if (!d.isValid() || d >= today())
+                continue;
+            const qint64 weeks = (d.daysTo(today()) + 6) / 7;   // begun since the lesson
+            const QDate begins = d.addDays(7 * std::max<qint64>(weeks - 2, 0) + 1);
+            if (!first.isValid() || begins < first || (begins == first && d > lesson)) {
+                first = begins;
+                lesson = d;
+            }
+        }
+    if (first.isValid()) {
+        const qint64 weeks = first.daysTo(today()) / 7 + 1;
+        for (QDate d = first; d < first.addDays(7 * weeks); d = d.addDays(1)) {
+            const QString iso = d.toString(Qt::ISODate);
+            list.append(QVariantMap{{u"date"_s, iso}, {u"future"_s, d > today()}, {u"on"_s, d <= today() && dayFor(teacher, iso).value(u"on"_s).toBool()}});
+        }
+    }
+    out.insert(u"practiceDays"_s, list);
+    out.insert(u"practiceSince"_s, lesson.isValid() ? lesson.toString(Qt::ISODate) : QString());
 }
 
 QVariantMap StudentApp::current() const
@@ -289,22 +508,8 @@ QVariantMap StudentApp::current() const
     out.insert(u"error"_s, t->error);
     out.insert(u"empty"_s, b.isEmpty());
 
-    // Tasks by lesson, newest first; each with the student's feedback
-    QMap<QString, QVariantList> byDate;
-    for (const QJsonValue &v : b.value(u"tasks"_s).toArray()) {
-        QVariantMap task = v.toObject().toVariantMap();
-        const QJsonObject fb = feedbackFor(*t, task.value(u"id"_s).toString());
-        task.insert(u"practiced"_s, fb.value(u"practiced"_s).toInt());
-        task.insert(u"works"_s, fb.value(u"works"_s).toInt());
-        task.insert(u"done"_s, fb.value(u"done"_s).toBool());
-        byDate[task.value(u"date"_s).toString()].append(task);
-    }
-    QVariantList groups;
-    for (auto it = byDate.constEnd(); it != byDate.constBegin();) {
-        --it;
-        groups.append(QVariantMap{{u"date"_s, it.key()}, {u"tasks"_s, it.value()}});
-    }
-    out.insert(u"groups"_s, groups);
+    addTasks(*t, out);
+    addPracticeDays(*t, out);
 
     // Next lessons as dates (QML formats them in the user's language)
     QVariantList next;
@@ -342,13 +547,22 @@ QString StudentApp::addLink(const QString &text)
     for (int i = 0; i < m_teachers.size(); ++i)
         if (m_teachers[i].id == id)
             index = i;
-    // Back again before the goodbye went out: nothing to say goodbye for
+    // Back again before the goodbye went out: nothing to say goodbye for. What had not been sent is
+    // still there, else it would be lost without a word
+    Teacher back;
+    for (const Teacher &t : std::as_const(m_leaving))
+        if (t.id == id)
+            back = t;
     m_leaving.removeIf([&id](const Teacher &t) { return t.id == id; });
     if (index < 0) {
-        Teacher t;
+        Teacher t = back;
         t.id = id;
         t.link = *link;
-        t.since = nowMs();
+        t.since = std::max(nowMs(), back.since + 1);
+        t.left = 0;
+        t.sending = false;
+        t.refused = 0;
+        t.said = false;   // a goodbye may have been on its way: "here" is said again
         m_teachers.append(t);
         index = int(m_teachers.size()) - 1;
     } else {
@@ -387,12 +601,14 @@ void StudentApp::removeTeacher(const QString &id)
         if (m_teachers[i].id == id) {
             // The teacher's Qupil shows how many devices have the booklet: this one says
             // that it is gone here (with what it sent so far, the newest file of a device
-            // is the one that counts). Without a connection it is said later.
-            if (canUpload(m_teachers[i])) {
+            // is the one that counts). Without a connection it is said later. Also when the
+            // booklet is not here (taken again a moment ago) and something was not sent yet.
+            if (canUpload(m_teachers[i]) || (!m_teachers[i].demo && m_teachers[i].changedAt > m_teachers[i].sentState)) {
                 Teacher gone = m_teachers[i];
                 gone.left = nowMs();
                 gone.booklet = {};
                 gone.sending = false;   // (an upload on its way belongs to the entry that is removed)
+                gone.refused = 0;
                 m_leaving.append(gone);
             }
             m_teachers.removeAt(i);
@@ -515,10 +731,13 @@ void StudentApp::refresh()
     sendPending();
 }
 
-void StudentApp::fetch(Teacher &teacher, bool legacy)
+void StudentApp::fetch(Teacher &teacher, Place place)
 {
+    // First the book of the task model, then the old one; both also at the old public WebDAV
+    // (Nextcloud before 29)
     const QString id = teacher.id;
-    const QString file = QString::fromLatin1(Booklet::BookletFile);
+    const bool legacy = place == NewBookLegacy || place == OldBookLegacy;
+    const QString file = Booklet::bookletFileName(place == NewBook || place == NewBookLegacy ? 2 : 1);
     QNetworkRequest request(legacy ? Booklet::legacyFileUrl(teacher.link, file) : Booklet::fileUrl(teacher.link, file));
     request.setRawHeader("Authorization", legacy ? Booklet::legacyAuthorization(teacher.link)
                                                  : Booklet::authorization(teacher.link));
@@ -526,7 +745,7 @@ void StudentApp::fetch(Teacher &teacher, bool legacy)
     request.setTransferTimeout(20000);
     setBusy(true);
     QNetworkReply *reply = m_net->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, legacy] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, place, legacy] {
         reply->deleteLater();
         setBusy(false);
         Teacher *t = find(id);
@@ -534,9 +753,9 @@ void StudentApp::fetch(Teacher &teacher, bool legacy)
             return;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
-            // Nextcloud before 29 has no new public WebDAV: try the old one once
-            if (!legacy && (status == 404 || status == 405 || status == 501)) {
-                fetch(*t, true);
+            // Not here: the next place. (Nextcloud before 29 has no new public WebDAV)
+            if (place != OldBookLegacy && (status == 404 || status == 405 || status == 501)) {
+                fetch(*t, Place(place + 1));
                 return;
             }
             t->error = (status == 404 || status == 401 || status == 403) ? u"gone"_s : u"offline"_s;
@@ -544,7 +763,7 @@ void StudentApp::fetch(Teacher &teacher, bool legacy)
             const auto content = Booklet::open(t->link.key, Booklet::Purpose::Booklet, reply->readAll());
             if (!content) {
                 t->error = u"key"_s;
-            } else if (content->value(u"format"_s).toInt() > Booklet::Format) {
+            } else if (content->value(u"format"_s).toInt() > Booklet::NewestFormat) {
                 t->error = u"newer"_s;
             } else {
                 t->booklet = *content;
@@ -593,17 +812,28 @@ void StudentApp::sendPending()
 void StudentApp::upload(Teacher &teacher)
 {
     const qint64 state = teacher.changedAt;
+    dropOldAnswers(teacher);
+    QJsonArray answers;
+    for (const QJsonValue &v : std::as_const(teacher.answers))
+        answers.append(v);
     QJsonObject content{{u"device"_s, m_deviceId},
                         {u"written"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
                         {u"feedback"_s, teacher.feedback},
+                        {u"answers"_s, answers},
+                        {u"days"_s, teacher.days},
                         {u"questions"_s, teacher.questions}};
     // For the teacher's count of devices: since when the booklet is here, and that it is gone
     if (teacher.since > 0)
         content.insert(u"since"_s, double(teacher.since));
+    const qint64 since = teacher.since;
     const qint64 left = teacher.left;
     if (left > 0)
         content.insert(u"left"_s, double(left));
-    const QString name = Booklet::feedbackFileName(m_deviceId, nowMs());
+    // The teacher's Qupil takes the newest file of a device: later than the last one, also when
+    // the clock was put back meanwhile
+    m_lastFile = std::max({nowMs(), m_lastFile + 1, lastFileOfAnOlderApp()});
+    save();
+    const QString name = Booklet::feedbackFileName(m_deviceId, m_lastFile);
     QNetworkRequest request(teacher.legacy ? Booklet::legacyFileUrl(teacher.link, name) : Booklet::fileUrl(teacher.link, name));
     request.setRawHeader("Authorization", teacher.legacy ? Booklet::legacyAuthorization(teacher.link)
                                                          : Booklet::authorization(teacher.link));
@@ -614,13 +844,33 @@ void StudentApp::upload(Teacher &teacher)
     teacher.sending = true;
     setBusy(true);
     QNetworkReply *reply = m_net->put(request, Booklet::seal(teacher.link.key, Booklet::Purpose::Feedback, content));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, left] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, since, left] {
         reply->deleteLater();
         setBusy(false);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool sent = reply->error() == QNetworkReply::NoError;
+        // Refused one after another, for this teacher (0: not refused)
+        const auto tries = [&](int more) {
+            for (QList<Teacher> *list : {&m_teachers, &m_leaving})
+                for (Teacher &one : *list)
+                    if (one.id == id && one.left == left && one.since == since)
+                        return one.refused = more > 0 ? one.refused + more : 0;
+            return 0;
+        };
+        if (sent) {
+            tries(0);
+        } else if (status == 403) {
+            // The link may add files but not replace one. So there is one of this name already: from
+            // a device set up from this one's backup, which has the same name and the same last time.
+            // Or the folder takes no uploads any more. A few tries at once with a name further on,
+            // then with the next refresh or change; it is no end of the coupling (review round 4)
+            m_lastFile += QRandomGenerator::global()->bounded(1, 1000);
+            if (const int refused = tries(1); refused > 0 && refused <= 3)
+                scheduleUpload();   // (0: the entry is gone or was taken again, that one has its own)
+        }
         if (left > 0) {
             // The goodbye: said once, or the link is gone anyway (the teacher ended it)
-            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            if (reply->error() == QNetworkReply::NoError || status == 401 || status == 403 || status == 404) {
+            if (sent || status == 401 || status == 404) {
                 if (m_leaving.removeIf([&](const Teacher &t) { return t.id == id && t.left == left; }) > 0)
                     save();
             }
@@ -630,10 +880,10 @@ void StudentApp::upload(Teacher &teacher)
             return;
         }
         Teacher *t = find(id);
-        if (!t)
-            return;
+        if (!t || t->since != since)
+            return;   // removed, or taken again meanwhile: that one says for itself that it is here
         t->sending = false;
-        if (reply->error() == QNetworkReply::NoError) {
+        if (sent) {
             t->said = true;
             if (state > t->sentState) {   // feedback or questions went, not only "I am here"
                 t->sentState = state;
@@ -653,16 +903,58 @@ void StudentApp::updateFeedback(const QString &taskId, const QString &field, con
     Teacher *t = currentTeacher();
     if (!t || taskId.isEmpty())
         return;
+    const QString part = field == u"practiced" ? u"practised"_s : field;
+    // The answer belongs to the round on the page; the next lesson asks anew. In the old book
+    // beside a new one (that is missing just now) the name says which round
+    const auto [task, round] = isTaskBook(t->booklet) ? std::pair(taskId, roundOf(*t, taskId)) : Booklet::taskAndRoundOf(taskId);
+    if (isTaskBook(t->booklet) && round.isEmpty())
+        return;
+    if (!round.isEmpty()) {
+        // Only what this device says itself, and only the part that was tapped gets a new time:
+        // the others may be older than what another device said meanwhile
+        QJsonObject entry = Booklet::mergeAnswers({t->answers.value(answerKey(task, round)).toObject()});
+        // After the word it changes, also when that came from a device whose clock is ahead
+        const double at = std::max(double(nowMs()), Booklet::latestKnown(answerFor(*t, task, round), part) + 1);
+        QJsonObject times = entry.value(u"times"_s).toObject();
+        times.insert(part, at);
+        entry.insert(part, value);
+        entry.insert(u"times"_s, times);
+        entry.insert(u"at"_s, std::max(at, entry.value(u"at"_s).toDouble()));
+        entry.insert(u"task"_s, task);
+        entry.insert(u"round"_s, round);
+        t->answers.insert(answerKey(task, round), entry);
+        touch(*t);
+        return;
+    }
+    // The book of today: the whole answer as it is now, for a teacher's Qupil that knows one time
+    // for all of it (the newest), and when each part was said for one that knows better
     QJsonObject entry = feedbackFor(*t, taskId);
-    entry.insert(field, value);
-    entry.insert(u"at"_s, double(nowMs()));
-    t->feedback.insert(taskId, entry);
+    const double at = std::max(double(nowMs()), entry.value(u"at"_s).toDouble() + 1);
+    QJsonObject times = entry.value(u"times"_s).toObject();
+    if (echoTimes(*t, taskId).isEmpty() && t->booklet.value(u"feedback"_s).toObject().contains(taskId)) {
+        // Nobody told how old the parts sent back are. The time of the whole is too young for all
+        // but one of them, and would take away what another device said in between: a part this
+        // device said itself is as old as that, any other one has no time – it is not said here
+        const QJsonObject own = Booklet::mergeAnswers({Booklet::fromOldApp(t->feedback.value(taskId).toObject())});
+        for (const QString &p : Booklet::answerParts())
+            if (own.contains(p) && own.value(p) == entry.value(p))
+                times.insert(p, Booklet::saidAt(own, p));
+            else
+                times.remove(p);
+    }
+    times.insert(part, at);
+    entry.insert(part, value);
+    entry.insert(u"times"_s, times);
+    entry.insert(u"at"_s, at);
+    t->feedback.insert(taskId, Booklet::toOldApp(entry));
     touch(*t);
 }
 
 void StudentApp::setPracticed(const QString &taskId, int value)
 {
-    updateFeedback(taskId, u"practiced"_s, std::clamp(value, 0, 3));
+    // 4, "not at all", only where the teacher's Qupil knows it (the task model)
+    const Teacher *t = currentTeacher();
+    updateFeedback(taskId, u"practiced"_s, std::clamp(value, 0, t && knowsNotAtAll(*t, taskId) ? 4 : 3));
 }
 
 void StudentApp::setWorks(const QString &taskId, int value)
@@ -673,6 +965,17 @@ void StudentApp::setWorks(const QString &taskId, int value)
 void StudentApp::setDone(const QString &taskId, bool done)
 {
     updateFeedback(taskId, u"done"_s, done);
+}
+
+void StudentApp::setPracticeDay(const QString &day, bool practised)
+{
+    Teacher *t = currentTeacher();
+    const QDate date = QDate::fromString(day, Qt::ISODate);
+    if (!t || !date.isValid() || date > today())
+        return;
+    const double before = dayFor(*t, day).value(u"at"_s).toDouble();
+    t->days.insert(day, QJsonObject{{u"on"_s, practised}, {u"at"_s, std::max(double(nowMs()), before + 1)}});
+    touch(*t);
 }
 
 void StudentApp::askQuestion(const QString &text, const QString &taskId)
@@ -697,37 +1000,44 @@ QJsonObject StudentApp::demoBooklet()
     const QDate lastLesson = d.addDays(-((d.dayOfWeek() - 2 + 7) % 7 == 0 ? 7 : (d.dayOfWeek() - 2 + 7) % 7));
     const QDate nextLesson = lastLesson.addDays(7);
     const auto iso = [](const QDate &date) { return date.toString(Qt::ISODate); };
-    const auto task = [&](const QString &id, const QDate &date, const QString &title, const QStringList &hints,
-                          const QString &kind = u"practice"_s, const QDate &since = {}) {
-        QJsonObject o{{u"id"_s, id}, {u"date"_s, iso(date)}, {u"title"_s, title},
-                      {u"hints"_s, QJsonArray::fromStringList(hints)}, {u"kind"_s, kind}};
-        if (since.isValid())
-            o.insert(u"since"_s, iso(since));
-        return o;
-    };
     const bool de = QLocale().language() == QLocale::German;
     const auto t = [de](const char *german, const char *english) {
         return QString::fromUtf8(de ? german : english);
     };
-    QJsonArray tasks{
-        task(u"demo-1"_s, lastLesson, t("Bourrée Takt 17–24 langsam (Metronom 60)", "Bourrée bars 17–24 slowly (metronome 60)"),
-             {t("Rechter Ellenbogen locker, nicht hochziehen", "Right elbow relaxed, do not lift it"),
-              t("Linkes Handgelenk gerade lassen", "Keep the left wrist straight"),
-              t("Finger rund, nicht durchdrücken", "Round fingers, do not press them flat"),
-              t("Auf die Haltung achten: Schultern unten", "Mind your posture: shoulders down")}),
-        task(u"demo-2"_s, lastLesson, t("Lagenwechsel 1.–3. Lage, täglich 5 Min.", "Shifting 1st–3rd position, 5 min a day"),
-             {t("Daumen wandert mit", "The thumb moves along"),
-              t("Erst hörbar gleiten, dann ohne Gleiten", "Slide audibly first, then without sliding")}),
-        task(u"demo-3"_s, lastLesson, t("Noten „Suzuki 3“ besorgen", "Get the music \"Suzuki 3\""), {},
-             u"todo"_s, lastLesson.addDays(-14)),
+    const auto task = [](const QString &id, const QString &title, const QStringList &open, const QStringList &done = {},
+                         const QString &state = u"active"_s, const QString &kind = u"practice"_s) {
+        QJsonArray points;
+        for (const QString &text : open)
+            points.append(QJsonObject{{u"text"_s, text}, {u"done"_s, QString()}});
+        for (const QString &text : done)
+            points.append(QJsonObject{{u"text"_s, text}, {u"done"_s, u"2026-01-01"_s}});
+        return QJsonObject{{u"id"_s, id}, {u"title"_s, title}, {u"kind"_s, kind}, {u"state"_s, state},
+                           {u"answer"_s, state == u"active"}, {u"points"_s, points}};
     };
-    QJsonObject feedback{{u"demo-2"_s, QJsonObject{{u"practiced"_s, 3}, {u"works"_s, 3}, {u"at"_s, 1.0}}}};
+    QJsonObject paused = task(u"demo-4"_s, t("Tonleiter D-Dur, zwei Oktaven", "D major scale, two octaves"), {}, {}, u"paused"_s);
+    paused.insert(u"until"_s, iso(d.addDays(21)));
+    const QString round = u"demo-"_s + iso(lastLesson);   // each week asks anew, like the real book
+    const QJsonArray tasks{
+        task(u"demo-1"_s, u"Bourrée"_s,
+             {t("Takt 17–24 langsam, Metronom 60", "Bars 17–24 slowly, metronome 60"),
+              t("Rechter Ellenbogen locker", "Right elbow relaxed")},
+             {t("Takt 1–16 auswendig", "Bars 1–16 by heart"),
+              t("Linkes Handgelenk gerade", "Left wrist straight"),
+              t("Finger rund", "Round fingers")}),
+        task(u"demo-2"_s, t("Lagenwechsel 1.–3. Lage", "Shifting 1st–3rd position"),
+             {t("Daumen wandert mit", "The thumb moves along")},
+             {t("Erst hörbar gleiten", "Slide audibly first")}),
+        task(u"demo-3"_s, t("Noten „Suzuki 3“ besorgen", "Get the music \"Suzuki 3\""), {}, {}, u"active"_s, u"todo"_s),
+        paused,
+        task(u"demo-5"_s, t("Menuett G-Dur", "Minuet in G major"), {}, {}, u"done"_s),
+        task(u"demo-6"_s, t("Etüde Nr. 3", "Study no. 3"), {}, {}, u"done"_s),
+    };
     return QJsonObject{
-        {u"format"_s, Qupil::Booklet::Format},
+        {u"format"_s, 2},
         {u"teacher"_s, t("Frau Rau", "Ms Rau")},
         {u"student"_s, u"Jonas"_s},
         {u"instrument"_s, t("Viola", "Viola")},
-        {u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}}},
+        {u"allow"_s, QJsonObject{{u"feedback"_s, true}, {u"questions"_s, true}, {u"days"_s, true}}},
         {u"next"_s, QJsonArray{
              QJsonObject{{u"date"_s, iso(nextLesson)}, {u"start"_s, u"15:30"_s}, {u"end"_s, u"16:30"_s},
                          {u"place"_s, t("Musikschule, Raum 6", "Music school, room 6")},
@@ -735,8 +1045,9 @@ QJsonObject StudentApp::demoBooklet()
              QJsonObject{{u"date"_s, iso(nextLesson.addDays(7))}, {u"start"_s, u"15:30"_s}, {u"end"_s, u"16:30"_s},
                          {u"place"_s, t("Musikschule, Raum 4", "Music school, room 4")},
                          {u"cancelled"_s, true}, {u"reason"_s, t("Fortbildung", "Training day")}}}},
-        {u"tasks"_s, tasks},
-        {u"feedback"_s, feedback},
+        {u"cards"_s, QJsonArray{QJsonObject{{u"id"_s, u"demo"_s}, {u"lesson"_s, u"single"_s}, {u"weekdays"_s, QJsonArray{1}}, {u"start"_s, u"15:30"_s},
+                                            {u"round"_s, round}, {u"date"_s, iso(lastLesson)}, {u"tasks"_s, tasks}}}},
+        {u"answers"_s, QJsonArray{QJsonObject{{u"task"_s, u"demo-2"_s}, {u"round"_s, round}, {u"practised"_s, 3}, {u"works"_s, 3}, {u"at"_s, 1.0}}}},
         {u"pieces"_s, QJsonArray{
              QJsonObject{{u"title"_s, u"Bourrée"_s}, {u"composer"_s, u"J. S. Bach"_s},
                          {u"since"_s, iso(d.addMonths(-2))}, {u"ready"_s, true}},

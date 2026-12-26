@@ -38,8 +38,9 @@ The acceptance cases become the core tests (`tests/tst_practice.cpp`).
 | `task_point` | `task_id`, `text`, `position`, `done_on`, `private`, `published_in` | A point (D-03) with its own identity. `done_on`: the day it was ticked ('' = open), each point on its own. `published_in`: the closing that first published it ('' = draft, D-05/D-25). A changed exercise is a new point; the old one stays (I-25). |
 | `lesson_entry` | `card_id`, `date`, `state`, `preparation`, `dran`, `note_id`, `plan_id` | A concrete lesson (D-06) with its own identity, independent of its date (moving keeps it, I-01). `state`: 0 prepared, 1 held, 2 cancelled. `preparation`: the private draft (I-07); `dran`: what changed about "dran" in this lesson, `{set, taken, dropped}` with task ids (not a state change, I-13; see "dran" stands until it is taken back, D-09). Two lessons on the same day stay two entries (I-15). |
 | `lesson_close` | `entry_id`, `card_id`, `student_id`, `predecessor`, `kind`, `public_state`, `internal_state`, `new_round`, `closed_at`, `resolves` | The immutable closing of a lesson for one student (D-10). `kind`: 0 closing, 1 correction, 2 takeover at activation, 3 choice after a conflict, 4 joined (two cards joined, see below). `public_state`: JSON of the tasks and public points as given (order, states, ticks) – the student files come only from this. `internal_state`: the same with private parts, for the history and the archive. `new_round`: 1 only for a closing of a held lesson with active task management that gives at least one task for practice (I-08, I-10; no empty round); the round id is the closing's id. Positions in a state are the order as given (0, 1, 2 …, I-14). `predecessor`: the previous closing of this student on this card ('' for the first). |
-| `task_feedback` | `task_id`, `student_id`, `round`, `practised`, `works`, `done`, `at` | One answer of the student ("Geübt/Klappt", or the tick of a to-do task) for a task in a round (I-12). Each answer is its own immutable record with id = UUIDv5 of task, student, round and `at`, so every device that takes the same answer in has the same record; the newest answer (`at`, then id) of a round counts. Two devices that take in different answers offline end up with the same single answer. `recordFeedback` checks that the task is the student's and the round a closing of this student on the task's card. Transported as before through the feedback file, now with the round. |
+| `task_feedback` | `task_id`, `student_id`, `round`, `practised`, `works`, `done`, `at`, `times` | What a device of the student said ("Geübt/Klappt", or the tick of a to-do task) for a task in a round (I-12). Each is its own immutable record with id = UUIDv5 of its content, so every device that takes the same answer in has the same record. `times` (JSON): when each part was said; a part missing there was not said, 0 with a time was taken back. `Practice::feedback` puts the records of a round together: per part the newest word (`Booklet::mergeAnswers`, `src/shared/AnswerMerge.h`, the same function as in the student app). Every answer is stored, also one that changes nothing now, so neither the order nor a file that cannot be read once makes a difference, and two teacher devices that take in different files offline end up with the same answer. `recordFeedback` checks that the task is the student's and the round a closing of this student on the task's card. Transported as before through the feedback file, now with the round. |
 | `note.visibility` | int (v9 field) | 0 normal, 1 "Nur für mich" for the whole note (D-35). Private text ranges are a mark inside the note text, not a field. Existing notes stay normal (I-27). |
+| `coupling.allow_days`, `practice_days` | int (1), text (v9 fields) | Whether the student may mark the days he practised, and those days as JSON `{ISO day: {on, at}}` (decision 24.12.2026). The newer word per day counts; kept 120 days. `DataService::applyAnswers`, `practiceDays`: shown since the last lesson held on the card (`Practice::lastLesson`), also when that began no round. |
 | `student_archive.internal_content`, `format_version` | text, int (v9 fields) | The complete internal archive (D-29) next to `content` (the standard version, D-34), as normal versioned fields (`Schema::addedFields`), so `catchUp()` handles them; only `change_log.schema` stays in `Schema::v9Columns()`. Both carry the same archive mark (format version and a hash of the content): an older device that changes only `content` breaks the pair, and such an entry is never the basis of a deletion (I-20). |
 
 No `coupling.end_state`: since phase 1 an ended coupling keeps its `share_id` until its link
@@ -67,6 +68,16 @@ is confirmed gone (`DataService::linkMayRemain`, D-33). "Entkopplung ausstehend"
   the first closing with `new_round = 1`. A correction or a choice is no round of its own, so
   the round of the chosen version counts; rounds of a version not chosen stay in the history
   (with their feedback) but are never the active round (roadmap §5.2).
+
+- **What the student gets** (`Practice::studentState`, OP-57): the current student state without
+  what is private or removed by now, and only tasks of this student and this card (or one linked
+  with it) with their own points; never a task that is only planned (D-15) or that no closing gave (their
+  internal states), nor a point that is a draft (D-05). The closings stay as they are. `Practice::stateIsKnown`: a closing that counts and can be
+  read down to its tasks and points; otherwise nothing is written for the student.
+- **The bars on the task card**: the answer of the active round only (OP-12), as the student's
+  app shows it; answers of earlier rounds stand in the history. What the devices say is put
+  together by one function (`Booklet::mergeAnswers`): per part the newest word, a missing part
+  says nothing.
 
 ## Closing a lesson (the core rule, I-24)
 
@@ -137,6 +148,10 @@ that count: a version not chosen is not in it, a join brings the history of the 
 (its `resolves`), and while a conflict is open it ends at the last undisputed lesson. Since
 phase 3 the internal state also carries `paused_until` per task and `"resting": true` when
 the lesson was held with resting task management (I-10); older closings simply lack both.
+A correction or a joined closing that goes on from such a state marks the tasks it copied the same
+way, until a correction gives them. What a lesson gave is read from there in one place
+(`Practice::givenTasks`): running, not private, not resting. A state that cannot be read there keeps
+the student's files as they are, unless another closing says it gave the task.
 
 Feedback levels: "Geübt" is 0 nothing chosen, 1 a little, 2 some, 3 much (what old student
 apps send) and 4 not at all (`Practice::NotAtAll`, decision 17.12.2026); "Klappt" 0 nothing
@@ -350,6 +365,7 @@ the screen's; where the model checks itself, the row says so.
 | `savePracticePreparation` | yes: day and today | yes: `lessonNotYet` | yes: due tasks of the card, the plan of the student | yes: the due list against the one the window loaded (`loadedDue`); a due task deleted elsewhere (own card and student) is left out | n/a – no text | `aMarkOfAnotherDeviceStays`, `preparationKeepsWhatIsDue`, `preparationSkipsATaskDeletedElsewhere`, `refusedSaveLeavesNoCard`, `endedLessonIsReadOnly` |
 | `postponePreparation` | yes: today, and not to a day from the end on | n/a – a later day only | yes: the student's own plan, the card's own lesson | no – moves what stands there now | n/a – the text moves as it is (`postponePlan`) | `preparationMovesWithItsTasks`, `preparationOfAnotherOrAnEndedLesson` |
 | `discardPreparation` | yes: today; a text left over there can go, nothing else | n/a – removes only | yes: the student's own plan, the card's own lesson | no – discards what the card shows, asked before | n/a – removes only | `preparationMovesWithItsTasks`, `preparationOfAnotherOrAnEndedLesson` |
+| `discardClearsMarks` | n/a – a check, writes nothing | n/a – a check | n/a – a check | n/a – a check | n/a – a check | `aWrittenLessonIsNoPreparation` |
 | `onlyPrepared` | n/a – reads a row | n/a – reads a row | n/a – reads a row | n/a – reads a row | n/a – reads a row | `theHintWaitsForTheLesson`, `preparationsShowTheChosenTasks` |
 | `completePracticeLesson` | yes: no lesson from the end on | yes: `lessonNotYet` | yes: the membership's student, a lesson of the card and day | n/a – closes as it is | n/a – the closing keeps private parts internal | `endedLessonRefusesTheLastWays`, `closingCountsOnlyWhoHadTheLesson`, `olderApiClosesTheLessonItNames` |
 | `correctPracticeLesson` | yes: `lessonEnded` today; model `stillHasLesson` | n/a – the newest lesson | yes: the membership's student | no – corrects the newest closing as it is now | yes: candidates leave out private parts | `correctionAndChoiceFromTheScreen`, `endedLessonIsReadOnly`, `noCorrectionWhileVersionsDisagree` |
@@ -388,7 +404,7 @@ the screen's; where the model checks itself, the row says so.
 | `Practice::closeLesson` | yes: students on the lesson's day (`studentsOf`) | yes: `studentsOf` counts `start_date` | yes: the card's students | n/a – closes as it is | yes: private parts only in the internal state | `closingAgainMakesNothing`, `closingCountsOnlyWhoHadTheLesson` |
 | `Practice::correct` | yes: `stillHasLesson` | n/a – the newest lesson | no – through `correctPracticeLesson` | n/a – as it is now | yes: a withdrawn private part goes | `correctionKeepsTheOriginal`, `endedLessonIsReadOnly` |
 | `Practice::choose` | yes: `stillHasLesson` | n/a – a closing that exists | yes: a closing of the student's conflict | n/a – a version as a whole (its states and pause ends, also where both paused, also an open pause of the chosen version; an old closing without an end day says nothing about it, chosen or not; a pause set after the closings stays) | n/a – no text | `choosingKeepsAnOpenPauseOverAnOldClosingWithoutEnd`, `choosingAnOldClosingWithoutEndKeepsTheEnd`, `choosingAVersionSettlesTheStatesItDecides`, `choosingAPausedVersionKeepsItsEnd`, `choosingAVersionTakesItsPauseEndAlone`, `choosingAVersionKeepsAPauseSetAfterwards`, `choosingAnOpenPauseClearsTheOtherEnd`, `endedLessonRefusesTheLastWays` |
-| `Practice::recordFeedback` | no – not called in this code yet (model and tests; the student's answers come with phase 4) | n/a – a round | yes: only the task's round and student | n/a – an answer | n/a – the student's own | `feedbackOnlyForTheTasksRoundAndStudent` |
+| `Practice::recordFeedback` | no – an answer to a lesson that was held stays true; reached only through `DataService::applyAnswers` (the student's files) | n/a – a round | yes: only the task's round and student | n/a – an answer | n/a – the student's own | `feedbackOnlyForTheTasksRoundAndStudent`, `answersGoToTheirRound` |
 
 ## Still open
 

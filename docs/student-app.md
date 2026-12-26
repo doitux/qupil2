@@ -41,10 +41,10 @@ Nextcloud, end-to-end encrypted:
    (`/public.php/dav/files/<token>/heft.qupil`, Nextcloud 29+; older ones: the old
    `/public.php/webdav/`, signed in with token and password).
 5. Feedback and questions go back as `fb-<device>-<ms>.qupil` (associated data
-   `qupil-feedback-1`). Each file holds the device's **whole** current feedback, so a lost
-   upload loses nothing. Qupil takes the newest file per device, the newer answer per task
-   (`BookletInbox`), deletes the older files with its own login and echoes the merged
-   feedback in the next booklet (the student's other devices see it).
+   `qupil-feedback-1`). Each file holds **all** the device said since it took the booklet, so a lost
+   upload loses nothing. Qupil reads every file it can open and takes the newest word per part of an answer
+   (`BookletInbox`, `src/shared/AnswerMerge.h`), deletes the files a newer one of the device replaces (see below) with its own
+   login once everything is stored, and echoes the merged feedback in the next booklet (the student's other devices see it).
 
 Code: `src/shared/Booklet` (link, sealing, file names), `src/shared/BookletInbox`
 (teacher: collecting feedback), `src/shared/NextcloudShares` (teacher: links via the OCS
@@ -76,15 +76,117 @@ share API), `src/shared/QrCode` (teacher: the QR code, `3rdparty/qrcodegen`),
   ("ask for a new code"); an ended link shows "ended by your teacher", the last state
   stays readable.
 - Only what the teacher marked for the student goes in; private notes never do.
+- `feedback` echoes what the teacher's Qupil has: a field nobody answered can be missing (0). An
+  app since phase 4 sends the whole answer as before, plus `times` (when each part was said, see
+  format 2); a teacher's Qupil from before ignores them. `times` never stands in `feedback`: an old app
+  would send them back unchanged.
+- `feedbackTimes` (since phase 4): `{task: {part: ms}}`, when each part of what `feedback` echoes was
+  said. Beside the answers, so an old app does not see it. The app needs it twice: to show the newest
+  word of its own and the others', and to repeat a part that was not tapped with the age it has. Without
+  it (a teacher's Qupil from before) the app sends a part it did not say itself without a time: that says
+  nothing to a Qupil of now. Two limits remain beside older versions: a tap in an app from before phase 4
+  makes all parts of its answer new, and an answer given offline can stand behind the echo of a Qupil
+  from before until it was sent (and is lost when another part is tapped before that).
 - `uploads` (since 11/2026): the teacher's Nextcloud takes uploads by link at all. Without
   the field the app goes by `allow` (both are off without uploads).
+
+## The booklet with the task model (format 2, `heft2.qupil`)
+
+Written by a teacher's Qupil with the task model (schema 9; until phase 6 the test mode only)
+**next to** `heft.qupil`. A new student app reads `heft2.qupil` and falls back to `heft.qupil`;
+an old one goes on reading `heft.qupil`, which is made from format 2 then
+(`DataService::practiceBooklet`, `practiceBookletForOldApps`). `next`, `pieces`, `events` and the
+header are as in format 1.
+
+```json
+{
+  "format": 2, "allow": {"feedback": true, "questions": true, "days": true},
+  "cards": [{"id": "…", "lesson": "single", "weekdays": [1], "start": "15:30",
+             "round": "<closing id>", "date": "2026-11-17", "last": "2026-11-17",
+             "tasks": [{"id": "…", "title": "Bourrée", "kind": "practice", "state": "active",
+                        "answer": true, "since": "2026-11-03",
+                        "points": [{"id": "…", "text": "Bars 17–24 slowly", "done": ""}]}]}],
+  "answers": [{"task": "…", "round": "…", "practised": 3, "works": 2, "done": false, "at": 1763600000000,
+               "times": {"practised": 1763600000000, "works": 1763500000000, "done": 1763500000000}}],
+  "days": {"2026-11-18": {"on": true, "at": 1763600000000}}
+}
+```
+
+- One entry of `cards` per lesson card with something given, in the order of the week; with
+  `allow.days` also one whose lessons gave nothing (`tasks` empty), so the app knows since when
+  its practice days count. It makes no section on the page. The
+  title of a lesson never goes out (it holds names): only `lesson` (`single`, `group`,
+  `ensemble`), weekdays and start.
+- `state`: `active`, `paused` (with `until`, may be empty) or `done`. `answer`: the round gave
+  the task, so the app asks "practised / works"; `done` of a point: the day it was ticked.
+- `practised`: 3 much, 2 some, 1 a little, 4 not at all (0 nothing chosen); `works` as before.
+- `date`: the lesson the round began in. `last`: the last lesson held on the card, also one that
+  gave nothing to practise and so began no round; the practice days count since it.
+- `since`: the first lesson the running task was given in ("open since").
+- `times`: when each part of an answer (`practised`, `works`, `done`) was said; `at` is the
+  newest of them. A tap gives only its own part a new time, and a device sends only what it said
+  itself. A part that is missing says nothing; 0 with a time was taken back on purpose. What counts
+  is decided by one function, `Booklet::mergeAnswers()` (`src/shared/AnswerMerge.h`), in the
+  teacher's Qupil and in the student app: per part the newest word of all devices, at the same
+  instant the larger value. The teacher's Qupil keeps every word, also one that changes nothing
+  now, so the order in which files arrive makes no difference. `seen` (only where it matters):
+  the time of a later word that does not count just now, an old app's "nothing chosen" beside
+  "not at all"; what the student chooses next gets a time after it. An answer with a value nobody can choose is no answer. An app from
+  before format 2 has one time for the whole answer: there the newer answer still brings all its
+  parts along, as until now.
+- `round`: the closing the tasks were given in. Every answer names it, so a late one counts for
+  the lesson it was meant for and never for the next one. Only answers of the current round are
+  echoed.
+- `days`: the days the student marked as practised, the newer word (`at`) per day counts (yes or
+  no with a time, anything else is no word: `Booklet::wordOfADay`). Only
+  with `allow.days` (`coupling.allow_days`, a switch of the teacher); days older than 120 days
+  are dropped.
+- **Only `Practice::studentState()`** goes in: what a closing gave, without what is private or
+  removed since. Only what belongs to this
+  student, this card and this task, no task that is only planned or that no lesson gave (the
+  closings' internal states say which), and no point that is a draft. A
+  card whose closings are broken or cannot be read (no state can be told; `Practice::stateIsKnown`
+  looks at every task and point), or one that names a task or a point another device of the teacher
+  made and that is not here yet: neither file is written, the student keeps the last one (`DataService::bookletReady`).
+- In the format 1 made from it a task is named `<task id>~<round id, 22 characters>`
+  (`src/shared/OldAppName.h`): a new name every round, so an old app starts without an answer and
+  its answers find their round. A student app that was updated finds its own answer under that
+  name until the teacher's Qupil has sent it back. `answers` stand in this file too: a new app
+  that finds only this one (the other is missing just now) reads and answers as in format 2, with
+  "not at all", an
+  old one does not look at them. A running task no round asks about (added by a correction after a
+  lesson without tasks) stands there too, as `<task id>~` with `"answer": false`: the app of now shows
+  it without choices. One from before phase 4 offers them all the same; what is tapped there is for no
+  lesson and is not taken in, until the next lesson gives the task the name of its round.
 
 ## What comes back, and which devices have the booklet
 
 A device uploads `fb-<device>-<ms>.qupil` (sealed with the booklet's key, purpose
-"feedback"): `{"device", "written", "feedback", "questions", "since"?, "left"?}`. Every file
-holds the device's whole state, so the teacher's Qupil reads the newest file per device and
-deletes the older ones (`Booklet::collect`, `src/shared/BookletInbox`).
+"feedback"): `{"device", "written", "feedback", "answers", "days", "questions", "since"?,
+"left"?}` (`answers` and `days`: format 2, the ones of the last 120 days, so an answer given
+without a connection still arrives after the next lesson). Every file
+holds what the device said since it took the booklet. The teacher's Qupil reads all files it can
+open, stores what they say, and then deletes the ones older than the newest readable file of the
+device (`Booklet::collect`, `src/shared/BookletInbox`). A newer file that cannot be opened replaces
+nothing, and nothing is deleted when it could not be stored or is for a task, a lesson or a
+correction this device of the teacher has not heard of yet (for 120 days; what was removed does not
+wait). A device that was coupled anew has a newest file without its earlier answers, and two devices
+can share a name (one set up from the other's backup). In the book of today Qupil notes beside an
+answer when each part was said (`partTimes` in `task.feedback`; not sent to the student, a Qupil of
+before does not look at it and writes answers without it). So what is known keeps its age whichever
+files are there: one can be missing just now, or a Qupil of before on the teacher's other device
+deleted it. Without that note the very answer is looked for among the files; when it is not there, what
+was chosen is as old as the answer's one time says (a guess that can be too young), and "nothing" is no
+word, since a Qupil of before writes it for every part a file does not hold (so what was taken back can
+show again when that device's file is gone). Both end when every device of the teacher is updated. The field syncs as a whole, so for as long as answers can wait (120 days) a file
+that alone holds the newest word about something also stays until somebody says something newer, and
+so does a damaged one before a good one. Two devices of the teacher deleting in the same seconds are
+the one gap left. Coupled again before the goodbye went out, the app still
+has what it had not sent. A device of which no file can be read just now stays in the list of devices. The time in the name never goes back
+(`lastFile`); an app updated from before phase 4 starts after the latest time it noted. Two devices
+from one backup can choose the same name; the link may not replace a file, so the cloud says 403. The
+app tries again with a later name (three times at once, then with the next refresh or change), a
+goodbye waits as without a connection.
 
 - **"This device has the booklet":** after the first successful fetch the app uploads once
   (`since`: when the booklet was taken; empty feedback). Nothing of it shows as "sent" to
@@ -94,6 +196,17 @@ deletes the older ones (`Booklet::collect`, `src/shared/BookletInbox`).
   (`leaving`, without the tasks) and is tried again for 30 days; a link that is gone
   (ended by the teacher) needs no goodbye. Taking the booklet again on the same device:
   a newer file without `left`.
+- **Two couplings of one student** (coupled on two devices of the teacher before they knew of each
+  other) both stay: both folders get the booklet and are looked at, each with its own devices and
+  files; the coupling sheet counts a device that has either. Whether a folder takes uploads
+  (`receives`) is its own matter too; what the teacher allows, the practice days and the questions are
+  the student's: `DataService::coupling` puts them together for everyone who asks (what one of
+  the couplings forbids is forbidden, of each day the newest word counts), kept with the one that
+  takes answers, else the newest; its code is the one shown. The switches (`allowInBooklet`) set all of them, and one that ends hands on
+  what it has (`endCouplings`). `DataService::storedQuestions` reads the questions of all of them,
+  and what was read in one that has ended stays read. Practice days that arrived count whichever
+  folder brought them; only asking for them depends on the folder's `receives`.
+  Which devices there are changes nothing in a booklet, so it starts no other round.
 - **The teacher's side:** `DataService::couplingDevices()` gives counts and days for the
   coupling sheet ("1 Gerät verbunden (seit …)", "auf 1 Gerät entfernt am …", "Auf allen
   Geräten entfernt …", "Letzte Rückmeldung: …"). Kept in the local `meta` table per
@@ -178,16 +291,38 @@ name the commit.
 ## The example
 
 `--demo` or "See an example" on the welcome page: an invented booklet (Ms Rau, Jonas,
-viola) with dates around today. Nothing is sent. It is also what Apple's review sees,
+viola) in format 2, so it shows what the task model brings, with dates around today. Nothing
+is sent. It is also what Apple's review sees,
 since a review cannot scan a teacher's code.
+
+## What the student sees (decision 24.12.2026)
+
+- **Format 2:** one list "What's on · n"; with several lessons a section each ("Individual
+  lesson · Tue", "Ensemble · Thu"); two of one kind on one day get their time as well. Below, folded and never asked about: "Paused · n" and
+  "Done · n". **Format 1** (every real booklet until phase 6): "Tasks from …" as before.
+- **A task:** the open points at once, the done ones folded with their number. "Practised" (not
+  at all, hardly, some, a lot; format 1 without the first) and "Works" as words to tap, again
+  to clear. The next lesson asks anew.
+- **By keyboard and screen reader:** everything to tap is a `TapArea` (Tab, space or return; it
+  says its name, role and state itself). The lists are built anew after every tap, the focus comes
+  back to the same place unless a field has it by now; Tab leaves the question field.
+- **Practice days:** the days after the last lesson, in whole weeks since then, two at most.
+  With several lessons: each has its days like that, asked for are all from the earliest on, a day is
+  marked once and counts for every lesson after which it lies;
+  days to come cannot be tapped. Not there on the day of the lesson, with format 1, or when
+  the teacher switched them off.
+- **Where it looks:** `heft2.qupil`, then `heft.qupil`, then both on the public WebDAV of
+  Nextclouds before 29. Only "not there" goes on to the next place.
 
 ## Tests
 
 | Test | What it checks |
 |---|---|
+| `tst_studentbook` (the teacher's app) | both formats from the task model, what never leaves, a broken chain, answers and days into their round, the bars |
+| `tst_controllers` `theStudentsFolderWithTheTaskModel` (the teacher's app) | the service against a fake Nextcloud: both files, answers taken in once, nothing written when a state cannot be told |
 | `tst_booklet` | link round trip and forms, invalid links, sealing (wrong key, wrong purpose, tampered), file names, URLs |
 | `tst_tasks` `couplingDevices` (the teacher's app) | counts and days of the devices, kept beside the coupling record; the booklet's `uploads` |
-| `tst_teacherside` | links via OCS (read + create; read only; enforced expiry and renewal; wrong login), the QR code (size, quiet zone; `QUPIL_QR_OUT=x.png` saves it for a check with a real reader), the inbox (newest per device, newer answer wins, values cleaned; the devices with `since` and `left`) |
+| `tst_teacherside` | links via OCS (read + create; read only; enforced expiry and renewal; wrong login), the QR code (size, quiet zone; `QUPIL_QR_OUT=x.png` saves it for a check with a real reader), the inbox (newest per device, what each device said, values cleaned; the devices with `since` and `left`) |
 | `tst_studentapp` | the app against a fake Nextcloud: coupling, feedback upload and its content, echo from the teacher, wrong key, newer format, ended link, wrong password, old Nextcloud, state kept; the interface by tap: example, hints, feedback, to-do, closing the example, removing a teacher (asks first); a link through the system and from another thread; the scanner (another code, camera refused, closed, the teacher's code); fields in view with the keyboard; texts without "an <name>"; the app makes room for the keyboard itself (the window keeps its size, field and "send" stay above the room all the way, the page ends at its end afterwards); the commit of the build beside the version in the settings, a tap copies both; the pages keep clear of the room the status bar and the home indicator take (iOS), with the page's colour behind the status bar; "this device has the booklet" once and never as "sent", the goodbye on removing (also later, when the cloud was down; not for a link that is gone; not without uploads) |
 | `.github/scripts/student-android-test.sh` (emulator, job "Android emulator") | a link starts the app and adds the teacher; links while the app is running (https, `qupil-student:`, from the background); "Open camera" opens the scanner, "back" closes it; the on-screen keyboard is measured (the emulator is told to show it), the field is above it, "back" takes it away |
 | `.github/scripts/student-ios-test.sh` (simulator, job "iOS simulator") | the app starts; `qupil-student:` starts the app and adds the teacher, also while it runs; the button on the page `qupil.de/u` (served from `student/web`, in Safari) hands its link to the app, and without the app Safari says "the address is invalid" (the control: that is what a device without the app shows); the scanner's sheet opens and closes; the app is told the safe area, and the top and the bottom edge of the screenshots have the page's colour, no black strips (`ios-edges.py`). Safari's page and alerts are not in idb's view: found in screenshots (`ios-find-colour.py`, `ios-find-alert.py`). A crash report goes to the results (`crash/`, with `ios-crash-summary.py`). Universal links: on a device only |
@@ -218,6 +353,11 @@ round: lime tile, plum figures).
 - **Data** (schema 8): `task` (one record per task: title, hints, practise / to-do, the
   lesson it belongs to, `since`, `closed`, the student's answer) and `coupling` (folder,
   link, key, what the student may send, questions). `DataServiceTasks.cpp`, `tst_tasks`.
+- **With the task model** (schema 9, the test mode until phase 6): `DataServiceBooklet.cpp`,
+  `docs/tasks-model.md`. The task card says on which days the student practised since the last
+  lesson of that card (decision 24.12.2026, B); "Übetage zeigen" in the coupling sheet switches the question off (what was marked
+  stays stored and shows again when it is on). In test mode nothing goes to the Nextcloud
+  (`BookletService::available`).
 - **Tasks editor** (`TaskEditor.qml`, variant A): tasks at the top, the private note
   folded below. Enter / Enter on an empty hint / Ctrl+Enter; bar above the keyboard
   (+ Hint, + Task, Private). Open tasks of earlier lessons come along ("open since").
@@ -243,7 +383,8 @@ round: lime tile, plum figures).
   read (`Data.markQuestionsRead(student, question)`, `read` in the coupling's
   `questions`; kept when the answers are fetched again). The pop-up at the start of the
   lesson shows unread ones of the last two weeks.
-- **Booklets**: written after each sync and shortly after changes; answers collected
+- **Booklets**: written after each sync, shortly after changes and right after answers came in (the
+  student's other devices have to know them before the next word); answers collected
   and shown at the tasks and in the pop-up at the start of the lesson.
 - **Plans** of a coupled student: written in the tasks editor (tasks and hints, saved as
   plan blocks: heading bold, hints as lines). After the lesson "Turn into tasks": covered

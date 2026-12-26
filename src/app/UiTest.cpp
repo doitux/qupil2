@@ -3633,13 +3633,18 @@ void UiTest::addCases()
                        const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
                        const QList<QVariantMap> rounds = m_app->store()->select(u"lesson_close"_s, u"student_id = ? AND new_round = 1"_s,
                                                                                { student }, u"closed_at DESC"_s);
-                       if (rounds.isEmpty())
-                           return;
-                       m_app->store()->create(u"task_feedback"_s, { { u"task_id"_s, taskNamed(u"UI-Gigue"_s).value(u"id"_s) },
-                                                                    { u"student_id"_s, student },
-                                                                    { u"round"_s, rounds.first().value(u"id"_s) },
-                                                                    { u"practised"_s, 3 }, { u"works"_s, 3 }, { u"done"_s, 0 },
-                                                                    { u"at"_s, QDateTime::currentMSecsSinceEpoch() } });
+                       // To the round that runs, the one the card shows (OP-12); the last closing
+                       // made here was for an earlier lesson
+                       const QString since = m_data->practiceCardInfo(*flowMembership).value(u"since"_s).toString();
+                       const auto running = std::find_if(rounds.begin(), rounds.end(), [&](const QVariantMap &r) {
+                           return m_data->get(u"lesson_entry"_s, r.value(u"entry_id"_s).toString()).value(u"date"_s).toString() == since;
+                       });
+                       if (running != rounds.end())
+                           m_app->store()->create(u"task_feedback"_s, { { u"task_id"_s, taskNamed(u"UI-Gigue"_s).value(u"id"_s) },
+                                                                        { u"student_id"_s, student },
+                                                                        { u"round"_s, running->value(u"id"_s) },
+                                                                        { u"practised"_s, 3 }, { u"works"_s, 3 }, { u"done"_s, 0 },
+                                                                        { u"at"_s, QDateTime::currentMSecsSinceEpoch() } });
                        for (QObject *o : m_window->findChildren<QObject *>())
                            if (o->property("currentMembership").isValid() && o->property("studentId").isValid()) {
                                o->setProperty("membershipId", QString());
@@ -3655,14 +3660,14 @@ void UiTest::addCases()
                    })
                 << key(Qt::Key_Backtab, u"Shift+Tab goes back to the feedback bars"_s)
                 << check(u"the feedback bars take the keyboard focus"_s, [this] {
-                       Node bars;
-                       return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->hasActiveFocus()
-                              && !bars.item->property("words").toBool();
+                       // (the history shows the same answer with bars of its own)
+                       const QQuickItem *bars = m_window->activeFocusItem();
+                       return bars && bars->property("practisedFill").toInt() == 3 && !bars->property("words").toBool();
                    })
                 << key(Qt::Key_Space, u"Space shows the words"_s)
                 << check(u"the words are shown"_s, [this] {
-                       Node bars;
-                       return find(u"^geübt: .*, klappt: "_s, &bars) && bars.item && bars.item->property("words").toBool();
+                       const QQuickItem *bars = m_window->activeFocusItem();
+                       return bars && bars->property("practisedFill").toInt() == 3 && bars->property("words").toBool();
                    });
 
         // Review round 11 (B1): Qupil leaves test mode (on a phone: in the background) while a
@@ -3838,6 +3843,46 @@ void UiTest::addCases()
                                  && int(m_app->store()->select(u"student"_s, u"1 = 1"_s, {}, u"id"_s).size()) == *realStudents;
                       })
                    << snap(u"practice-testmode-more"_s);
+
+        // The days the student practised (phase 4): on the task card, and the teacher's switch for
+        // them on the coupling page
+        auto dayMembership = std::make_shared<QString>();
+        auto dayCoupling = std::make_shared<QString>();
+        const auto daysAgo = [](int days) { return Qupil::Clock::today().addDays(-days).toString(Qt::ISODate); };
+        Case &d = add(u"practice-student-days"_s, u"test mode: the student's practice days on the card, the switch on the coupling page"_s);
+        d.steps << act(u"test mode on"_s, [this] { if (!m_app->testMode()) m_app->setTestMode(true); })
+                << check(u"test mode ready"_s, [this] { return m_app->testMode() && !m_app->busy(); }, 30000)
+                << act(u"an invented, coupled student with a lesson four days ago and answers since"_s, [this, dayMembership, dayCoupling, daysAgo] {
+                       Qupil::Store *store = m_app->store();
+                       const QString student = store->create(u"student"_s, { { u"forename"_s, u"UI-Nele"_s }, { u"surname"_s, u"Übetest"_s } });
+                       const QString lesson = store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, Qupil::Clock::today().addDays(-4).dayOfWeek() - 1 },
+                                                                           { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s }, { u"active"_s, 1 } });
+                       *dayMembership = store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student }, { u"start_date"_s, daysAgo(60) } });
+                       const QString task = m_data->savePracticeTask(student, *dayMembership, {}, u"UI-Menuett"_s, {});
+                       m_data->savePracticeLesson(student, *dayMembership, daysAgo(4), QVariantMap { { u"tasks"_s, QVariantList() } }, {}, true);
+                       *dayCoupling = store->create(u"coupling"_s, {
+                           { u"student_id"_s, student }, { u"server"_s, u"https://cloud.example.org"_s },
+                           { u"folder"_s, u"Qupil Übeheft/uitest-days"_s }, { u"token"_s, u"UiTestDaysToken"_s },
+                           { u"password"_s, u"Qp-7UiTestPassword"_s }, { u"key"_s, QString::fromLatin1(QByteArray(32, '\x07').toBase64()) },
+                           { u"created"_s, daysAgo(60) } });
+                       const QVariantMap yes { { u"on"_s, true }, { u"at"_s, 1000.0 } };
+                       const QJsonArray cards = m_data->practiceBooklet(student).value(u"cards"_s).toArray();
+                       m_data->applyAnswers(student, { QVariantMap { { u"task"_s, task }, { u"round"_s, cards.at(0).toObject().value(u"round"_s).toString() },
+                                                                     { u"practised"_s, 4 }, { u"works"_s, 2 }, { u"at"_s, double(QDateTime::currentMSecsSinceEpoch()) } } },
+                                            { { daysAgo(3), yes }, { daysAgo(1), yes } });
+                   })
+                << openStudent(u"UI-Nele Übetest"_s)
+                << see(u"^An 2 Tagen geübt, .* · seit der Stunde am "_s)
+                << see(u"^geübt: gar nicht, klappt: geht so$"_s)
+                << snap(u"practice-student-days"_s)
+                << tap(u"^Weitere Aktionen$"_s) << tap(u"menuitem:^Qupil Üben"_s)
+                << see(u"^Übetage zeigen$"_s) << snap(u"practice-days-switch"_s)
+                << tap(u"^Übetage zeigen$"_s, u"the teacher switches them off"_s)
+                << check(u"switched off"_s, [this, dayCoupling] {
+                       return m_app->store()->get(u"coupling"_s, *dayCoupling).value(u"allow_days"_s).toInt() == 0;
+                   })
+                << tap(u"^Schließen$"_s) << gone(u"^Übetage zeigen$"_s)
+                << gone(u"^An 2 Tagen geübt"_s) << see(u"^geübt: gar nicht, klappt: geht so$"_s);
 
         // "Nur für mich" for a whole note (D-35, test mode): never in a message
         Case &n = add(u"practice-private-note"_s, u"test mode: a note 'Nur für mich' is kept from sharing"_s);
@@ -4992,6 +5037,7 @@ void UiTest::addCases()
     // never whose (here the teacher sees in the lesson that scanning the code worked)
     {
         Case &c = add(u"booklet-devices"_s, u"practice book sheet: how many devices have the booklet, where it was removed, the last feedback"_s);
+        auto second = std::make_shared<QString>();
         const auto devices = [this](const QVariantList &list) {
             return [this, list] { m_data->setCouplingDevices(m_other, list); };
         };
@@ -5034,8 +5080,29 @@ void UiTest::addCases()
                 << see(u"^Auf allen Geräten entfernt \\(.+\\)\\. Sie können die Kopplung unten beenden\\.\\sLetzte Rückmeldung: .+$"_s)
                 << check(u"the coupling stays until the teacher ends it"_s, [this] { return m_data->isCoupled(m_other); })
                 << snap(u"booklet-devices-all-left"_s)
+                // Coupled on another device of the teacher too, later and without uploads: what the
+                // student may send through the first one can still be switched off (review round 7)
+                << act(u"a second coupling, which takes no uploads"_s, [this, second, phone] {
+                       *second = m_data->create(u"coupling"_s, {
+                           { u"student_id"_s, m_other }, { u"server"_s, u"https://cloud.example.org"_s },
+                           { u"folder"_s, u"Qupil Üben/uitest-e"_s }, { u"share_id"_s, u"5"_s },
+                           { u"token"_s, u"UiTestToken457"_s }, { u"password"_s, u"Qp-7UiTestPassword"_s },
+                           { u"key"_s, QString::fromLatin1(QByteArray(32, '\x0a').toBase64()) },
+                           { u"created"_s, Qupil::Clock::today().addDays(1).toString(Qt::ISODate) }, { u"receives"_s, 0 } });
+                       m_data->setCouplingDevices(m_other, { phone }, {}, m_text);
+                   })
+                << see(u"^1 Gerät verbunden \\(seit .+\\)\\sLetzte Rückmeldung: .+$"_s)
+                << see(u"^Rückmeldung zu Aufgaben$"_s) << snap(u"booklet-devices-second"_s)
+                << tap(u"^Rückmeldung zu Aufgaben$"_s, u"the teacher switches the feedback off"_s)
+                << check(u"off in both"_s, [this, second] {
+                       return m_data->get(u"coupling"_s, m_text).value(u"allow_feedback"_s).toInt() == 0
+                              && m_data->get(u"coupling"_s, *second).value(u"allow_feedback"_s).toInt() == 0;
+                   })
                 << tap(u"^Schließen$"_s) << gone(u"^Kopplung beenden$"_s)
-                << act(u"remove the coupling again"_s, [this] { m_data->remove(u"coupling"_s, m_text); });
+                << act(u"remove the couplings again"_s, [this, second] {
+                       m_data->remove(u"coupling"_s, m_text);
+                       m_data->remove(u"coupling"_s, *second);
+                   });
     }
     // Practice book, plans of a coupled student: written as tasks (the tasks editor), saved as
     // plan blocks. After the lesson the covered blocks become tasks; a block marked private
@@ -5459,6 +5526,29 @@ void UiTest::addCases()
                 << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
                 << check(u"the reminder is saved"_s, [this] { return m_data->reminders().size() == m_count + 1; })
                 << see(u"^UI-Test-Erinnerung"_s);
+    }
+    // Many reminders at once: the window stays on the screen, its content scrolls and "OK" can be
+    // tapped (OP-89)
+    {
+        Case &c = add(u"reminders-many"_s, u"more reminders at once than the screen holds"_s);
+        c.steps << act(u"fifteen reminders more"_s, [this] {
+                       for (int i = 1; i <= 15; ++i)
+                           m_cleanup << m_data->create(u"reminder"_s, { { u"text"_s, u"UI-Viele Erinnerungen %1"_s.arg(i) }, { u"mode"_s, 0 } });
+                       ReminderAlert::instance()->showAll();
+                   })
+                << see(u"^OK$"_s) << snap(u"reminders-many"_s)
+                << check(u"OK is on the screen"_s, [this] {
+                       Node ok;
+                       return find(u"^OK$"_s, &ok) && ok.item
+                              && QRectF(QPointF(0, 0), QSizeF(m_window->size()))
+                                     .contains(ok.item->mapRectToScene(QRectF(0, 0, ok.item->width(), ok.item->height())));
+                   })
+                << tap(u"^OK$"_s) << gone(u"^OK$"_s)
+                << act(u"remove them again"_s, [this] {
+                       for (const QString &id : std::as_const(m_cleanup))
+                           m_data->remove(u"reminder"_s, id);
+                       m_cleanup.clear();
+                   });
     }
     // Plan for an ensemble from its lesson view: "Plan for everybody" saves one plan for
     // all its students; the lesson view shows it once ("Planned for … · for everybody")

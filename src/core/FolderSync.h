@@ -124,6 +124,8 @@ public:
     //! The name under which unlock() or startOver() kept a folder that had data but no key.json
     //! (deleted on the server): nobody can read it with a new password (review round 4)
     QString keptAs() const { return m_keptAs; }
+    //! It was put aside because the user started over (not because its key file was unusable)
+    bool keptByStartingOver() const { return m_keptByStartingOver; }
     /*!
         Starts over with this device's data: the existing folder is kept under
         a new name (Qupil-2026-10-15-1420) and a new one is set up for this
@@ -162,6 +164,7 @@ private:
     RemoteFolder *m_remote;
     QString m_root;
     QString m_keptAs;
+    bool m_keptByStartingOver = false;
     QString m_error;
     QString m_app;
     QStringList m_removeDevices;

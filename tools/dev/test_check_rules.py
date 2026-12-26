@@ -150,6 +150,14 @@ def _(root):
     make_repo(root, points=POINTS + "– OP-99 | Ziel: Phase 4 | offen\n")
 
 
+@case("a point named in a review request must stand in the list", "OP-77 is named here, but not in")
+def _(root):
+    make_repo(root)
+    folder = root / ".qupil-wissen/pruefauftraege"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "phase-4-entwurf.md").write_text("Verbundene Karten kommen in Phase 7 (OP-77).\n", encoding="utf-8")
+
+
 @case("a number used twice fails", "OP-10 used twice")
 def _(root):
     make_repo(root, points=POINTS + "- OP-10 | Ziel: Phase 4 | Stand: offen | doppelt (Herkunft)\n")
@@ -453,6 +461,13 @@ def _(root):
 @case("a test named only in a string fails", "`lessonOnlyInAString` is no test")
 def _(root):
     make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `lessonOnlyInAString` in Commit"))
+
+
+@case("a test of the student app is a test", "")
+def _(root):
+    make_repo(root, report=lambda c: good_report(c).replace("Nachweis: `lessonKeepsItsDay` in Commit", "Nachweis: `studentAnswersByRound` in Commit"))
+    (root / "student" / "tests").mkdir(parents=True)
+    (root / "student" / "tests" / "tst_student.cpp").write_text("void studentAnswersByRound() {}\n", encoding="utf-8")
 
 
 @case("--strict without --base fails", "--strict needs --base")

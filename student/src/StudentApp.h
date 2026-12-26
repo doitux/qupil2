@@ -67,6 +67,10 @@ public:
     //! Fixed "today" for screenshots and tests
     static void setToday(const QDate &today);
     static QDate today();
+    //! The device's clock moved by this much (tests)
+    static void setClockOffset(qint64 ms);
+    //! For tests: as after a new start, with the state on disk
+    void restart();
 
     QVariantList teachers() const;
     int currentIndex() const { return m_current; }
@@ -94,9 +98,11 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void removeTeacher(const QString &id);
 
-    Q_INVOKABLE void setPracticed(const QString &taskId, int value);   // 0 none, 1 hardly, 2 some, 3 a lot
+    Q_INVOKABLE void setPracticed(const QString &taskId, int value);   // 0 none, 1 hardly, 2 some, 3 a lot, 4 not at all
     Q_INVOKABLE void setWorks(const QString &taskId, int value);       // 0 none, 1 not yet, 2 so-so, 3 well
     Q_INVOKABLE void setDone(const QString &taskId, bool done);
+    //! "I practised on this day" (ISO), since the last lesson (current().days)
+    Q_INVOKABLE void setPracticeDay(const QString &day, bool practised);
     Q_INVOKABLE void askQuestion(const QString &text, const QString &taskId = {});
 
     //! Opens the QR code scanner; a coupling code is added like a link (addLink)
@@ -130,7 +136,9 @@ private:
         QString error;             // "", "offline", "gone", "key", "newer"
         bool legacy = false;       // Nextcloud before 29: old public WebDAV (found again on each load)
         bool demo = false;
-        QJsonObject feedback;      // taskId -> {practiced, works, done, at}
+        QJsonObject feedback;      // format 1: taskId -> {practiced, works, done, at}
+        QJsonObject answers;       // format 2: answerKey() -> {task, round, practised, works, done, at}
+        QJsonObject days;          // format 2: ISO day -> {on, at}, the days practised
         QJsonArray questions;      // {id, text, task, at}
         qint64 changedAt = 0;      // last local change of feedback or questions
         qint64 sentAt = 0;         // last successful upload (the state of changedAt then)
@@ -139,14 +147,18 @@ private:
         bool said = false;         // the teacher was told that this device has the booklet
         qint64 left = 0;           // removed from this device: only the goodbye is still to send
         bool sending = false;      // an upload is on its way (not kept)
+        int refused = 0;           // uploads refused one after another, 403 (not kept)
     };
 
     void load();
+    qint64 lastFileOfAnOlderApp() const;
     void save() const;
     Teacher *find(const QString &id);
     Teacher *currentTeacher();
     const Teacher *currentTeacher() const;
-    void fetch(Teacher &teacher, bool legacy = false);
+    //! The places a booklet can be, in the order they are tried
+    enum Place { NewBook, OldBook, NewBookLegacy, OldBookLegacy };
+    void fetch(Teacher &teacher, Place place = NewBook);
     void upload(Teacher &teacher);
     void scheduleUpload();
     void sendPending();
@@ -154,7 +166,18 @@ private:
     void touch(Teacher &teacher);
     void setBusy(bool on);
     void setScanError(const QString &error);
-    QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId) const;
+    static bool knowsNotAtAll(const Teacher &teacher, const QString &taskId);
+    static QJsonObject feedbackFor(const Teacher &teacher, const QString &taskId);
+    //! The book of today: when each part of the answer the teacher sent back was said; empty: not told
+    static QJsonObject echoTimes(const Teacher &teacher, const QString &taskId);
+    //! Format 2: the round the task asks for an answer in; empty: no answer
+    static QString roundOf(const Teacher &teacher, const QString &taskId);
+    static QJsonObject answerFor(const Teacher &teacher, const QString &taskId, const QString &round);
+    static QJsonObject dayFor(const Teacher &teacher, const QString &day);
+    static void dropOldAnswers(Teacher &teacher);
+    static QVariantMap taskForQml(const QJsonObject &task);
+    void addTasks(const Teacher &teacher, QVariantMap &out) const;
+    void addPracticeDays(const Teacher &teacher, QVariantMap &out) const;
     void updateFeedback(const QString &taskId, const QString &field, const QJsonValue &value);
     static QJsonObject demoBooklet();
 
@@ -169,6 +192,7 @@ private:
     QUrl m_lastUrl;            // a link may be handed over twice (IncomingLinks)
     QElapsedTimer m_lastUrlAt;
     QString m_deviceId;
+    qint64 m_lastFile = 0;     // the time in the name of the newest file sent: the next one is later
     QNetworkAccessManager *m_net = nullptr;
     QTimer m_uploadTimer;
 };

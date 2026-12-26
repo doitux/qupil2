@@ -262,7 +262,8 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
    TextTouch; `Schema::Version` bleibt 8 und `SyncFormat::Version` bleibt 2,
    bis sie ausdrücklich freigegeben werden; offene Punkte stehen mit Stand und
    Nachweis im Bericht ihrer Phase, Prüfberichte haben Auftrag „ganzer Code“ und
-   einen Abgleich mit Belegen (§4.7). Ändert sich ein Datenweg (`src/core`,
+   einen Abgleich mit Belegen (§4.7; als Test zählen die Tests beider Apps, `tests/` und
+   `student/tests/`). Ändert sich ein Datenweg (`src/core`,
    Datenklassen in `src/app`) ohne einen Test, der diese Klasse benutzt, gibt es
    eine Warnung (Aufruf mit `--base`). Eine Regel ändert sich nur zusammen mit diesem
    Abschnitt. Eine automatische Prüfung aller Symbole auf eine Tippfunktion ist

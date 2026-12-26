@@ -130,6 +130,11 @@ std::optional<QJsonObject> open(const QByteArray &key, Purpose purpose, const QB
     return doc.object();
 }
 
+QString bookletFileName(int format)
+{
+    return QString::fromLatin1(format >= 2 ? BookletFile2 : BookletFile);
+}
+
 QString feedbackFileName(const QString &deviceId, qint64 msecsSinceEpoch)
 {
     QString device = deviceId;

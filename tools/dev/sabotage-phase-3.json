@@ -2094,8 +2094,8 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "        base.insert(u\"private\"_s, false);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
-    "replace": "        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
+    "find": "        base.insert(u\"private\"_s, false);\n        base.remove(u\"resting\"_s);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n",
+    "replace": "        base.remove(u\"resting\"_s);\n        base.insert(u\"state\"_s, asGiven.value(u\"state\"_s));\n"
    }
   ],
   "unit": {
@@ -4554,7 +4554,7 @@
   "edits": [
    {
     "file": "src/core/FolderSync.cpp",
-    "find": "    return QJsonDocument::fromJson(file).object().isEmpty();",
+    "find": "    return QByteArray::fromBase64(info.value(u\"salt\"_s).toString().toLatin1()).size() < Crypto::SaltSize\n           || QByteArray::fromBase64(info.value(u\"check\"_s).toString().toLatin1()).size() <= 24 + 16;",
     "replace": "    return file.size() < 0;"
    }
   ],
@@ -4576,7 +4576,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "aFolderWithoutItsKeyFile",
-   "expect": "contains(u\"sync.folder_kept\"_s)"
+   "expect": "(the first try fails) 'messages.first().first().toString().contains(startOver"
   }
  },
  {

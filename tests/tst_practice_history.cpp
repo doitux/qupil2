@@ -1627,6 +1627,8 @@ private slots:
         QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosed"_s).toString(), day);
         QVERIFY(!m_data->postponePreparation(m, day, plan).isEmpty());
         QCOMPARE(m_practice->lesson(entry).value(u"date"_s).toString(), day);
+        // Its marks stay, and the question before it says nothing else (OP-87)
+        QVERIFY(!m_data->discardClearsMarks(m, day));
         QVERIFY(m_data->discardPreparation(m, day, QString()));
         QCOMPARE(m_practice->lesson(entry).value(u"state"_s).toInt(), 0);
         QCOMPARE(dueOn(m, day), QStringList { t });
@@ -1636,6 +1638,7 @@ private slots:
         QVERIFY(!m_data->practiceLesson(m, day).value(u"prepared"_s).toBool());
         QVERIFY(m_data->savePracticePreparation(m, u"2026-12-22"_s, { t }, QString(), later));
         QCOMPARE(m_data->practicePreparations(m).size(), 1);
+        QVERIFY(m_data->discardClearsMarks(m, u"2026-12-22"_s));
     }
 
     void discardingKeepsWhatTheCardDoesNotShow()

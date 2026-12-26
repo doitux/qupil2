@@ -71,12 +71,14 @@ QVariantList DataService::practiceTasks(const QString &membershipId) const
         return {};
     QVariantList out;
     const QString student = m_store->get(u"membership"_s, membershipId).value(u"student_id"_s).toString();
+    const QString round = m_practice->activeRound(student, card);
     for (const QVariant &v : m_practice->tasks(card, student)) {
         QVariantMap t = screenTask(v.toMap());
-        // The student's newest answer (phase 3: fill bars on the task card)
-        const QVariantList answers = m_practice->feedback(t.value(u"id"_s).toString(), student);
-        if (!answers.isEmpty())
-            t.insert(u"feedback"_s, answers.last());
+        // The student's answer of the round that runs (fill bars on the task card), as his app
+        // shows it: empty again after a lesson; earlier ones are in the history (OP-12)
+        for (const QVariant &a : m_practice->feedback(t.value(u"id"_s).toString(), student))
+            if (!round.isEmpty() && a.toMap().value(u"round"_s).toString() == round)
+                t.insert(u"feedback"_s, a);
         // B1: "Geschafft" by mistake can be taken back until a closing showed it (review round 2)
         t.insert(u"reopenable"_s, v.toMap().value(u"state"_s).toInt() == Practice::Finished
                                       && m_practice->canReopen(t.value(u"id"_s).toString()));
@@ -472,6 +474,7 @@ QVariantMap DataService::practiceCardInfo(const QString &membershipId) const
     const bool coupled = linkMayRemain(student);
     info.insert(u"coupled"_s, coupled);
     const QString card = m_practice->cardOf(membershipId);
+    info.insert(u"practised"_s, practiceDays(student, card));   // {since, days, text}
     if (card.isEmpty()) {
         info.insert(u"managed"_s, true);   // a new card has "Aufgaben verwenden" on (D-36)
         return info;
@@ -1002,6 +1005,12 @@ bool DataService::discardPreparation(const QString &membershipId, const QString 
         ok = m_practice->setDue(entry, {}, shown, true) && m_practice->cancelLesson(entry);
     }
     return m_store->endBatch(ok) && ok;
+}
+
+bool DataService::discardClearsMarks(const QString &membershipId, const QString &date) const
+{
+    return !lessonEnded(m_store->get(u"membership"_s, membershipId), today())
+           && !preparedLesson(m_practice->cardOf(membershipId), date).isEmpty();
 }
 
 QString DataService::joinedNote(const QString &text, const QString &more) const

@@ -1240,6 +1240,14 @@
         <source>Practised: a lot, some, hardly · Works: well, so-so, not yet</source>
         <translation>Practicado: mucho, algo, poco · Sale: bien, más o menos, aún no</translation>
     </message>
+    <message id="booklet.allow_days">
+        <source>Practice days</source>
+        <translation>Días de práctica</translation>
+    </message>
+    <message id="booklet.allow_days_hint">
+        <source>The student taps the days he or she practised on</source>
+        <translation>El alumno marca los días en que ha practicado</translation>
+    </message>
     <message id="booklet.allow_questions">
         <source>Questions</source>
         <translation>Preguntas</translation>
@@ -1267,6 +1275,10 @@
     <message id="booklet.error.access">
         <source>The Nextcloud refused access. Connect it again under More › Settings › Sync.</source>
         <translation>El Nextcloud rechazó el acceso. Vuelva a conectarlo en Más › Ajustes › Sincronización.</translation>
+    </message>
+    <message id="booklet.error.save">
+        <source>That could not be saved. Please try again.</source>
+        <translation>No se pudo guardar. Inténtelo de nuevo.</translation>
     </message>
     <message id="booklet.error.offline">
         <source>No connection to the Nextcloud. Try again later.</source>
@@ -4210,6 +4222,11 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
         <extracomment>%1 = name of the old folder</extracomment>
         <translation>La carpeta Qupil de Nextcloud contenía datos sin un archivo de clave utilizable («key.json»). Se conserva allí con el nombre «%1».</translation>
     </message>
+    <message id="sync.folder_put_aside">
+        <source>The previous Qupil folder is kept in the Nextcloud under the name “%1”.</source>
+        <extracomment>%1 = name of the old folder</extracomment>
+        <translation>La carpeta anterior de Qupil se conserva en Nextcloud con el nombre «%1».</translation>
+    </message>
     <message id="sync.folder_there">
         <source>There is a Qupil folder in the Nextcloud after all – nothing was joined or uploaded. Please enter the password of that folder. If Qupil asks about the data, choose what is to happen with them.</source>
         <translation>Al final sí hay una carpeta de Qupil en Nextcloud: no se ha combinado ni subido nada. Introduzca la contraseña de esa carpeta. Si Qupil pregunta por los datos, elija qué debe ocurrir con ellos.</translation>
@@ -4863,6 +4880,18 @@ Autor: %2</translation>
         <source>not at all</source>
         <translation>nada</translation>
     </message>
+    <message id="practice.days" numerus="yes">
+        <source>Practised on %n days</source>
+        <translation>
+            <numerusform>Ha practicado %n día</numerusform>
+            <numerusform>Ha practicado %n días</numerusform>
+        </translation>
+    </message>
+    <message id="practice.days.list">
+        <source>%1 · since the lesson on %2</source>
+        <extracomment>%1 = weekdays, %2 = date</extracomment>
+        <translation>%1 · desde la clase del %2</translation>
+    </message>
     <message id="practice.feedback.waiting">
         <source>%1’s feedback on this practice phase is still to come</source>
         <extracomment>%1 = first name</extracomment>
@@ -5260,6 +5289,10 @@ Autor: %2</translation>
         <source>done (%1)</source>
         <extracomment>Folded: the points of a task that are done; %1 = how many</extracomment>
         <translation>hechos (%1)</translation>
+    </message>
+    <message id="idea.fb.not_at_all">
+        <source>not practised at all</source>
+        <translation>nada practicado</translation>
     </message>
     <message id="idea.fb.little">
         <source>hardly practised</source>

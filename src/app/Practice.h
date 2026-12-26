@@ -4,6 +4,9 @@
 #pragma once
 
 #include <QDateTime>
+#include <QHash>
+#include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
@@ -146,6 +149,21 @@ public:
                     const QStringList &additions = {});
     //! The student's current state on the card: the public state of the newest closing
     QVariantMap currentState(const QString &studentId, const QString &cardId) const;
+    //! False when there are closings and none of them counts (a circle without a clear state
+    //! before it), or when what the one that counts gave cannot be read. True without closings,
+    //! and when the one that counts gave no tasks
+    bool stateIsKnown(const QString &studentId, const QString &cardId) const;
+    //! The day of the newest lesson held on the card (ISO, "" none). Not the round's: a lesson that
+    //! gave nothing to practise begins none
+    QString lastLesson(const QString &studentId, const QString &cardId) const;
+    //! The day of the first lesson that gave the student the task to work on (ISO, "" none)
+    QString givenSince(const QString &studentId, const QString &taskId) const;
+    /*!
+        What may go to the student now: currentState() without the tasks and points that are
+        private or removed since (OP-57). The closings keep them; the student's files are made
+        from this only, never from currentState().
+    */
+    QVariantMap studentState(const QString &studentId, const QString &cardId) const;
     /*!
         The round the student is in on the card: the id of the newest closing with a new round
         on the way back from the closing that counts (roadmap §5.2). A correction or a choice
@@ -168,10 +186,19 @@ public:
     QString choose(const QString &studentId, const QString &cardId, const QString &closingId, const QDateTime &at);
 
     // ------------------------------------------------------------ feedback (I-12)
-    //! The student's answer for one task in one round (the round is the closing's id)
+    /*!
+        What a device of the student said for one task in one round (the round is the closing's id),
+        kept as it was said. \a times: when each part was said ({ practised, works, done } in ms; a
+        part that is missing there was not said; "old": from an app without "not at all"). Without
+        \a times all three parts were said at \a at. Every answer is kept, also one that changes
+        nothing now; the same one again is taken in already (true, nothing stored).
+    */
     bool recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
-                        int works, bool done, qint64 at);
-    //! The answers of a student for a task, one per round, oldest round first
+                        int works, bool done, qint64 at, const QVariantMap &times = {});
+    //! What counts of all that was said for a task in a round (mergeAnswers()); empty: nothing
+    QJsonObject answer(const QString &taskId, const QString &studentId, const QString &round) const;
+    //! The answers of a student for a task, one per round, oldest round first; per part the newest
+    //! word of all devices (AnswerMerge.h)
     QVariantList feedback(const QString &taskId, const QString &studentId) const;
     //! How many of the three bars "practised" fills: not at all 0 … much 3; -1 nothing chosen
     Q_INVOKABLE static int practisedFill(int practised);
@@ -222,6 +249,14 @@ private:
         QStringList alsoSettles;    // other ends with the same content the next closing settles
     };
     Chain chain(const QString &studentId, const QString &cardId) const;
+    //! What the student's closings on the card say about which tasks a lesson gave
+    struct Given
+    {
+        QSet<QString> tasks;      // running, not private, in the internal state of a closing that gave tasks
+        bool readable = true;     // every internal state could be read
+        bool allHere = true;      // no closing before these is missing
+    };
+    Given givenTasks(const QString &studentId, const QString &card) const;
     //! The card's lessons in their order: by date, on one day the closed ones first
     QVariantList lessonRows(const QString &cardId) const;
     //! What changed in one lesson about "dran" (lesson_entry.dran)
@@ -260,6 +295,9 @@ private:
     QVariantList internalState(const QString &cardId, const QString &studentId) const;
     //! The lines of a lesson: what \a row did against \a base (history)
     QVariantList linesOf(const QVariantMap &row, const QVariantMap &base) const;
+
+    //! What is stored of the student's answers for a task: round -> what the devices said
+    QHash<QString, QList<QJsonObject>> storedAnswers(const QString &taskId, const QString &studentId) const;
 
     DataService *m_data;
 };

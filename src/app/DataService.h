@@ -244,9 +244,14 @@ public:
         to the lesson of its date; an open one moves on to the next lesson (since: the lesson
         it was first given in). Notes stay private as they are.
     */
-    //! The active coupling of a student ({} when not coupled)
+    //! The active coupling of a student ({} when not coupled). With two of them: the one that takes
+    //! answers, else the newest, with what both say of the student (allow_*, practice_days)
     Q_INVOKABLE QVariantMap coupling(const QString &studentId) const;
     Q_INVOKABLE bool isCoupled(const QString &studentId) const;
+    //! What the teacher lets the student send: \a what is allow_feedback, allow_questions or allow_days
+    Q_INVOKABLE bool allowInBooklet(const QString &studentId, const QString &what, bool allowed);
+    //! Ends these couplings of the student; \a confirmed: their links are known to be gone
+    bool endCouplings(const QString &studentId, const QStringList &ids, bool confirmed);
     /*!
         Every coupling of the student whose share may still work: the active one and ended
         ones whose share was not confirmed gone (ended without the Nextcloud). Newest first.
@@ -297,6 +302,8 @@ public:
     //! The student's questions from the practice book, newest first: id, text, at (ms),
     //! date (ISO), read (bool)
     Q_INVOKABLE QVariantList questions(const QString &studentId) const;
+    //! As they are stored, oldest first, of all the student's couplings: once each, read when one says so
+    QJsonArray storedQuestions(const QString &studentId, bool ofEndedToo = false) const;
     //! Those not marked as read yet, oldest first
     Q_INVOKABLE QVariantList openQuestions(const QString &studentId) const;
     //! Marks the question with this id as read, without an id all questions of the student
@@ -306,18 +313,49 @@ public:
     //! { connected, left (counts), since, leftDate, lastAnswer (ISO dates, "" unknown) }.
     //! Kept on this device only (each of the teacher's devices reads it from the folder).
     Q_INVOKABLE QVariantMap couplingDevices(const QString &studentId) const;
-    bool setCouplingDevices(const QString &studentId, const QVariantList &devices);
+    //! \a unread: devices whose files cannot be read just now, they stay as they are known
+    //! \a couplingId: which of the student's couplings; empty: the newest
+    bool setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread = {}, const QString &couplingId = {});
     //! The student's answers from the practice book: feedback per task id ({practiced,
-    //! works, done, at}, the newer one wins) and questions (they replace the stored ones;
-    //! what is marked as read here stays so)
-    bool applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions);
+    //! works, done, at} as BookletInbox puts it together from all devices; an older one than
+    //! the stored never wins) and questions (they replace the stored ones; what is marked as
+    //! read here stays so). True only when something new was stored; \a kept: false when it
+    //! could not be stored – then no file it came in may be deleted
+    bool applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions, bool *kept = nullptr);
     /*!
         What the student's practice book shows (format 1, docs/student-app.md): the next
         lessons, open tasks with the student's answers,
         pieces in progress or ready, coming events the student plays in. Never notes, other
-        students, contact data. Empty when the student is not coupled.
+        students, contact data. Empty when the student is not coupled. couplingId: the folder it
+        is for, when the student has two couplings; empty: the newest.
     */
-    QJsonObject bookletContent(const QString &studentId) const;
+    QJsonObject bookletContent(const QString &studentId, const QString &couplingId = {}) const;
+    /*!
+        The same for the task model of schema 9 (format 2, "Das läuft"): per card the tasks of
+        the published state with their public points, the round answers belong to, the answers of
+        that round and the practice days. Only from Practice::studentState(). Empty when the
+        student is not coupled, on schema 8, or when bookletReady() is false.
+    */
+    QJsonObject practiceBooklet(const QString &studentId, const QString &couplingId = {}) const;
+    //! What goes into the student's folder, one file per format, the one new student apps read
+    //! first. Empty: nothing is written now
+    QList<QJsonObject> bookletContents(const QString &studentId, const QString &couplingId = {}) const;
+    //! False while a card's state cannot be told (a broken chain of closings): the files the
+    //! student has stay as they are, never an empty one instead (OP-10)
+    bool bookletReady(const QString &studentId) const;
+    /*!
+        The student's answers in the task model: \a answers ({task, round, practised, works,
+        done, at}; from old apps {name} instead of task and round) of all devices together. Per
+        part the newest word counts, a missing part says nothing; they go to their round or
+        nowhere. \a days ({ISO day: {on, at}}): the days the
+        student practised, the newer word per day counts. Every answer is stored, whichever
+        came first; true when what is shown changed. \a kept as with applyFeedback(), false also
+        when an answer is for a task or a lesson this device has not heard of yet
+    */
+    bool applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept = nullptr);
+    //! The days marked as practised since the last lesson of the card:
+    //! { since (ISO day of that lesson, "" none), days (ISO days, oldest first) }
+    Q_INVOKABLE QVariantMap practiceDays(const QString &studentId, const QString &cardId) const;   // {since, days (ISO), text}
     //! For the pop-up at the start of a lesson: what the student answered in the practice book
     //! (open tasks with an answer, unread questions of the last two weeks), one line each; "" if nothing
     QString bookletSummary(const QString &studentId) const;
@@ -456,6 +494,9 @@ public:
     Q_INVOKABLE QString postponePreparation(const QString &membershipId, const QString &date, const QString &planId);
     //! Discards a preparation: its text and the prepared lesson with the marks chosen for it
     Q_INVOKABLE bool discardPreparation(const QString &membershipId, const QString &date, const QString &planId);
+    //! Whether discarding takes the marks ("dran") away too: only from a lesson not written down
+    //! yet (what the question before it says, OP-87)
+    Q_INVOKABLE bool discardClearsMarks(const QString &membershipId, const QString &date) const;
     //! \a more below the note \a text, as a plan joins another (an empty line between blocks)
     Q_INVOKABLE QString joinedNote(const QString &text, const QString &more) const;
     /*!
@@ -519,6 +560,18 @@ signals:
 
 private:
     friend class DocumentService;   // documents read the same data
+    //! An answer said then for something that is not known here can still find it later (another
+    //! device of the teacher made it); after the days answers are kept, it does not
+    bool mayStillCome(double saidAt) const;
+    friend class BookletService;
+    double answersWaitSince() const;   // that long (ms)
+    // The practice book: the lessons that count, everything but the tasks (both formats), and
+    // format 1 made from the task model for student apps from before it
+    QStringList bookletMemberships(const QString &studentId) const;
+    QJsonObject bookletFrame(const QVariantMap &coupling, const QStringList &memberships) const;
+    QJsonObject practiceBookletForOldApps(const QString &studentId, const QString &couplingId) const;
+    QVariantList activeCouplings(const QString &studentId) const;
+    QVariantMap couplingOfBooklet(const QString &studentId, const QString &couplingId) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;

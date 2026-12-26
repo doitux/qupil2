@@ -235,8 +235,54 @@ private slots:
         QVERIFY(m_data->tasksOn(otherMembership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().isEmpty());
         QVERIFY(m_data->coupling(m_student).value(u"questions"_s).toString().contains(u"Wie schnell?"_s));
         // An older answer does not win
-        QVERIFY(m_data->applyFeedback(m_student, { { id, QVariantMap { { u"practiced"_s, 1 }, { u"at"_s, 1000.0 } } } }, {}));
+        QVERIFY(!m_data->applyFeedback(m_student, { { id, QVariantMap { { u"practiced"_s, 1 }, { u"at"_s, 1000.0 } } } },
+                                       QJsonDocument::fromJson(m_data->coupling(m_student).value(u"questions"_s).toString().toUtf8()).toVariant().toList()));
         QCOMPARE(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"practiced"_s).toInt(), 3);
+
+        // A part another device had said earlier is found later: the same newest time, more in it
+        // (review round 2 of phase 4); the same once more is nothing new
+        QVariantMap more = answer;
+        more.insert(u"done"_s, true);
+        QVERIFY(m_data->applyFeedback(m_student, { { id, more } }, {}));
+        QVERIFY(m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap().value(u"done"_s).toBool());
+        QVERIFY(!m_data->applyFeedback(m_student, { { id, more } }, {}));
+        // How old each part is, noted for the first time: stored, no news, and not for the student
+        more.insert(u"partTimes"_s, QVariantMap { { u"works"_s, 1500.0 }, { u"done"_s, 2000.0 } });
+        QVERIFY(!m_data->applyFeedback(m_student, { { id, more } }, {}));
+        const QVariantMap noted = m_data->tasksOn(m_membership, u"2026-11-17"_s).value(0).toMap().value(u"feedback"_s).toMap();
+        QCOMPARE(noted.value(u"partTimes"_s).toMap().value(u"works"_s).toDouble(), 1500.0);
+        const QJsonObject sentBack = m_data->bookletContent(m_student).value(u"feedback"_s).toObject().value(id).toObject();
+        QCOMPARE(sentBack.value(u"works"_s).toInt(), 2);
+        QVERIFY(!sentBack.contains(u"partTimes"_s));
+        QCOMPARE(sentBack.size(), 4);   // the answer as always: an app of before copies it into its next one
+        // Beside it, for the app of now (review round 5)
+        const QJsonObject ages = m_data->bookletContent(m_student).value(u"feedbackTimes"_s).toObject().value(id).toObject();
+        QCOMPARE(ages.value(u"works"_s).toDouble(), 1500.0);
+
+        // An answer for a task another device of the teacher just made: not stored yet, its file has
+        // to stay. For one that was removed, of another student, or of long ago nothing waits
+        const auto keeps = [this](const QString &task, double at) {
+            bool kept = false;
+            m_data->applyFeedback(m_student, { { task, QVariantMap { { u"practiced"_s, 1 }, { u"at"_s, at } } } },
+                                  QJsonDocument::fromJson(m_data->coupling(m_student).value(u"questions"_s).toString().toUtf8()).toVariant().toList(), &kept);
+            return kept;
+        };
+        const double now = double(Qupil::Clock::now().toMSecsSinceEpoch());
+        QVERIFY(!keeps(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, now));
+        QVERIFY(keeps(u"0199a0b1-c2d3-7e4f-8a5b-6c7d8e9f0a1b"_s, now - 121.0 * 24 * 3600 * 1000));
+        QVERIFY(keeps(foreign, now));
+        QVERIFY(m_data->saveTasks(m_membership, u"2026-11-16"_s, { task(u"Weg"_s) }, false));
+        const QString removed = m_data->tasksOn(m_membership, u"2026-11-16"_s).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(!removed.isEmpty() && m_data->deleteTask(removed, false));
+        QVERIFY(keeps(removed, now));
+        // Answers of the new book, which this data cannot store (schema 8): not taken in, so their
+        // files stay for the device that can. With none there, nothing is held up
+        bool kept = true;
+        const QVariantList later { QVariantMap { { u"task"_s, id }, { u"round"_s, u"r1"_s }, { u"works"_s, 2 }, { u"at"_s, now } } };
+        QVERIFY(!m_data->applyAnswers(m_student, later, {}, &kept));
+        QVERIFY(!kept);
+        QVERIFY(!m_data->applyAnswers(m_student, {}, {}, &kept));
+        QVERIFY(kept);
 
         // For the pop-up at the start of the lesson
         const QString summary = m_data->bookletSummary(m_student);
@@ -401,6 +447,24 @@ private slots:
         QCOMPARE(m_data->openQuestions(m_student).size(), 1);
         QCOMPARE(m_data->openQuestions(m_student).value(0).toMap().value(u"id"_s).toString(), u"q3"_s);
         QCOMPARE(lines(), 1);
+        // Coupled on another device of the teacher too: the same questions go to the newer coupling,
+        // the teacher has nothing new (fresh check of phase 4, round 6)
+        const QString newer = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-02"_s } });
+        QVERIFY(!newer.isEmpty());
+        QCOMPARE(m_data->questions(m_student).size(), 3);
+        QVERIFY(!m_data->applyFeedback(m_student, {}, m_data->storedQuestions(m_student).toVariantList()));
+        QCOMPARE(QJsonDocument::fromJson(m_store->get(u"coupling"_s, newer).value(u"questions"_s).toString().toUtf8()).array().size(), 3);
+        QCOMPARE(m_data->questions(m_student).size(), 3);
+        QCOMPARE(lines(), 1);
+        // Read in the newer coupling, then that one ends: what was read there stays read
+        QVERIFY(m_data->markQuestionsRead(m_student));
+        QCOMPARE(lines(), 0);
+        QJsonArray there = QJsonDocument::fromJson(m_store->get(u"coupling"_s, newer).value(u"questions"_s).toString().toUtf8()).array();
+        there.append(QJsonObject { { u"id"_s, u"q4"_s }, { u"text"_s, u"Nur dort"_s }, { u"at"_s, now } });
+        QVERIFY(m_store->update(u"coupling"_s, newer, { { u"ended"_s, u"2026-11-20"_s },
+                                                        { u"questions"_s, QString::fromUtf8(QJsonDocument(there).toJson(QJsonDocument::Compact)) } }));
+        QCOMPARE(m_data->questions(m_student).size(), 3);
+        QCOMPARE(lines(), 0);
         // Not coupled: nothing
         QVERIFY(m_data->questions(u"nobody"_s).isEmpty());
         QVERIFY(!m_data->markQuestionsRead(u"nobody"_s));

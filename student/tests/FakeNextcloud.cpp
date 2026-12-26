@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QRandomGenerator>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -143,13 +144,22 @@ void FakeNextcloud::handle(QTcpSocket *socket)
     if (method == "PUT") {
         if (!ajax)                                  // CSRF check of Nextcloud
             return reply(socket, 412);
-        if (!(link.permissions & 4))                // no "create"
-            return reply(socket, 403);
-        if (folder.contains(name) && !(link.permissions & 2))   // no "update"
-            return reply(socket, 403);
+        if (!(link.permissions & 4)                 // no "create"
+            || (folder.contains(name) && !(link.permissions & 2))) {   // no "update"
+            ++refused;
+            if (slowPuts > 0)
+                QTimer::singleShot(slowPuts, socket, [socket] { reply(socket, 403); });
+            else
+                reply(socket, 403);
+            return;
+        }
         ++puts;
         folder.insert(name, body);
-        return reply(socket, 201);
+        if (slowPuts > 0)
+            QTimer::singleShot(slowPuts, socket, [socket] { reply(socket, 201); });
+        else
+            reply(socket, 201);
+        return;
     }
     if (method == "DELETE") {
         if (!(link.permissions & 8))

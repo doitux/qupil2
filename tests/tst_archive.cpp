@@ -249,6 +249,9 @@ private slots:
                                               { u"content"_s, u"Vibrato vorbereiten"_s } }).isEmpty());
         QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s }, { u"ended"_s, u"2026-12-01"_s },
                                                   { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000,\"read\":true}]"_s } }).isEmpty());
+        // Coupled a second time: the same question stands there too, not read there
+        QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-02"_s }, { u"ended"_s, u"2026-12-01"_s },
+                                                  { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000}]"_s } }).isEmpty());
 
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);
         const QString html = m_docs->archiveHtml(u"student_archive"_s, m_student);
@@ -258,6 +261,9 @@ private slots:
                                      u"Wintervorspiel"_s, u"Menuett G-Dur"_s, u"Suzuki Band 2"_s, u"Anmeldung Wettbewerb"_s,
                                      u"Vibrato vorbereiten"_s, u"Welcher Fingersatz?"_s, u"Tonleiter D-Dur"_s })
             QVERIFY2(html.contains(part), qPrintable(part));
+        // The question of both couplings once, and read
+        QCOMPARE(html.count(u"Welcher Fingersatz?"_s), 1);
+        QVERIFY(html.section(u"Welcher Fingersatz?"_s, 1).section(u"</tr>"_s, 0, 0).contains(qtTrId("common.yes").toHtmlEscaped()));
 
         const QString pdf = ArchiveFormat::standardVersion(html);
         for (const QString &kept : { u"Bourrée Takt 17–24"_s, practiced, u"Wintervorspiel"_s, u"Tonleiter D-Dur"_s,
