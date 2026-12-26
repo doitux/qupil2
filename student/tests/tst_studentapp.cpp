@@ -416,7 +416,7 @@ private slots:
         QTest::addColumn<int>("slow");
         QTest::newRow("the upload is refused first") << false << 0;
         QTest::newRow("the booklet is here first") << false << 1500;
-        QTest::newRow("noted, the upload is on its way") << true << 1500;
+        QTest::newRow("noted, the upload is on its way") << true << 4000;
     }
 
     void answeredBeforeTheAddressWasKnown()
