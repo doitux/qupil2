@@ -1463,18 +1463,24 @@ Practice::Given Practice::givenTasks(const QString &studentId, const QString &ca
         closings.insert(row.value(u"id"_s).toString());
         before.insert(row.value(u"predecessor"_s).toString());
         const QJsonObject state = QJsonDocument::fromJson(row.value(u"internal_state"_s).toString().toUtf8()).object();
-        given.readable = given.readable && state.value(u"tasks"_s).isArray();
-        const bool resting = state.value(u"resting"_s).toBool();   // a lesson with resting tasks gave none
-        given.readable = given.readable && yesOrNo(state.value(u"resting"_s));
-        for (const QJsonValue &t : state.value(u"tasks"_s).toArray()) {
+        const QJsonArray tasks = state.value(u"tasks"_s).toArray();
+        const bool readable = state.value(u"tasks"_s).isArray() && yesOrNo(state.value(u"resting"_s))
+                              && std::all_of(tasks.begin(), tasks.end(), [&yesOrNo](const QJsonValue &v) {
+                                     const QJsonObject task = v.toObject();
+                                     return !task.value(u"id"_s).toString().isEmpty() && task.value(u"state"_s).isDouble()
+                                            && yesOrNo(task.value(u"resting"_s)) && yesOrNo(task.value(u"private"_s));
+                                 });
+        given.readable = given.readable && readable;
+        // One that cannot be read says nothing, also not that it gave a task (review round 6); a
+        // lesson with resting tasks gave none
+        if (!readable || state.value(u"resting"_s).toBool())
+            continue;
+        for (const QJsonValue &t : tasks) {
             const QJsonObject task = t.toObject();
-            const QString id = task.value(u"id"_s).toString();
-            given.readable = given.readable && !id.isEmpty() && task.value(u"state"_s).isDouble()
-                             && yesOrNo(task.value(u"resting"_s)) && yesOrNo(task.value(u"private"_s));
             // What is given for the first time is running then. Paused, finished or planned is only
             // what the teacher noted; the lesson that gave it says so itself (review round 4)
-            if (!resting && !task.value(u"resting"_s).toBool() && !task.value(u"private"_s).toBool() && task.value(u"state"_s).toInt() == Active)
-                given.tasks.insert(id);
+            if (!task.value(u"resting"_s).toBool() && !task.value(u"private"_s).toBool() && task.value(u"state"_s).toInt() == Active)
+                given.tasks.insert(task.value(u"id"_s).toString());
         }
     }
     before.remove(QString());

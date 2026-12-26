@@ -153,7 +153,10 @@ header are as in format 1.
   name until the teacher's Qupil has sent it back. `answers` stand in this file too: a new app
   that finds only this one (the other is missing just now) reads and answers as in format 2, with
   "not at all", an
-  old one does not look at them.
+  old one does not look at them. A running task no round asks about (added by a correction after a
+  lesson without tasks) stands there too, as `<task id>~` with `"answer": false`: the app of now shows
+  it without choices. One from before phase 4 offers them all the same; what is tapped there is for no
+  lesson and is not taken in, until the next lesson gives the task the name of its round.
 
 ## What comes back, and which devices have the booklet
 
@@ -192,6 +195,10 @@ goodbye waits as without a connection.
   (`leaving`, without the tasks) and is tried again for 30 days; a link that is gone
   (ended by the teacher) needs no goodbye. Taking the booklet again on the same device:
   a newer file without `left`.
+- **Two couplings of one student** (coupled on two devices of the teacher before they knew of each
+  other) both stay: both folders get the booklet and are looked at, each with its own devices and
+  files; the coupling sheet counts a device that has either. Which devices there are changes nothing
+  in a booklet, so it starts no other round.
 - **The teacher's side:** `DataService::couplingDevices()` gives counts and days for the
   coupling sheet ("1 Gerät verbunden (seit …)", "auf 1 Gerät entfernt am …", "Auf allen
   Geräten entfernt …", "Letzte Rückmeldung: …"). Kept in the local `meta` table per

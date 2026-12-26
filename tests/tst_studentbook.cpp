@@ -467,8 +467,10 @@ private slots:
         QVERIFY(!m_data->applyFeedback(m_student, { { name, QVariantMap { { u"practiced"_s, 3 }, { u"at"_s, ms(u"2026-11-18"_s) } } } }, {}, &kept));
         QVERIFY2(kept, "an answer to no round");
         QVERIFY(m_practice->feedback(forgotten, m_student).isEmpty());
-        // Paused: not in the old book, as before
+        // Paused in the next lesson: not in the old book, as before
         QVERIFY(m_practice->setTaskState(forgotten, Practice::Paused));
+        QVERIFY(!hold(m_card, u"2026-11-20"_s).isEmpty());
+        QCOMPARE(tasksOf(card(m_data->practiceBooklet(m_student))).at(0).toObject().value(u"state"_s).toString(), u"paused"_s);
         QVERIFY(m_data->bookletContent(m_student).value(u"tasks"_s).toArray().isEmpty());
         QVERIFY(m_practice->setTaskState(forgotten, Practice::Active));
         // The next lesson asks for it, under a name of that round

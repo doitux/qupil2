@@ -2206,8 +2206,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "if (tries(1) <= 3)",
-    "replace": "if (tries(1) <= 300)"
+    "find": "refused > 0 && refused <= 3)",
+    "replace": "refused > 0 && refused <= 300)"
    }
   ],
   "unit": {
@@ -2237,7 +2237,7 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "!id.isEmpty() && task.value(u\"state\"_s).isDouble()",
+    "find": "!task.value(u\"id\"_s).toString().isEmpty() && task.value(u\"state\"_s).isDouble()",
     "replace": "task.size() >= 0"
    }
   ],
@@ -2452,8 +2452,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "                    if (one.id == id && one.left == left)",
-    "replace": "                    if (one.left == left)"
+    "find": "if (one.id == id && one.left == left && one.since == since)",
+    "replace": "if (one.left == left)"
    }
   ],
   "unit": {
@@ -2500,7 +2500,7 @@
   "edits": [
    {
     "file": "src/app/Practice.cpp",
-    "find": "given.readable = given.readable && yesOrNo(state.value(u\"resting\"_s));",
+    "find": " && yesOrNo(state.value(u\"resting\"_s))",
     "replace": ""
    }
   ],
@@ -2523,6 +2523,193 @@
    "binary": "tst_studentbook",
    "test": "anUnreadableClosingLeavesTheFiles",
    "expect": "\"private\":\"0\""
+  }
+ },
+ {
+  "name": "P4 R7 the devices belong to their coupling",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "devices, unread, a.coupling);",
+    "replace": "devices, unread);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "value(u\"connected\"_s).toInt()"
+  }
+ },
+ {
+  "name": "P4 R7 the devices start no other round",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "            m_again = again;\n",
+    "replace": "            m_again = m_again || again;\n"
+   },
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "devices, unread, a.coupling);",
+    "replace": "devices, unread);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "(goes on for ever)"
+  }
+ },
+ {
+  "name": "P4 R7 a file goes from its own folder",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "toDelete << a.folder + u",
+    "replace": "toDelete << all.first().folder + u"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "!cloud.files.contains(old)"
+  }
+ },
+ {
+  "name": "P4 R7 a device that has either booklet is here",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "(gone(*known) && !gone(d))",
+    "replace": "(!gone(*known) && gone(d))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "value(u\"connected\"_s).toInt()"
+  }
+ },
+ {
+  "name": "P4 R7 given is given, also without a round",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "if (t.value(u\"state\"_s).toString() != u\"active\")",
+    "replace": "if (!asks)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutTasks",
+   "expect": "(old.size())"
+  }
+ },
+ {
+  "name": "P4 R7 what is not running is not in the old book",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "if (t.value(u\"state\"_s).toString() != u\"active\")",
+    "replace": "if (t.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutTasks",
+   "expect": "toArray().isEmpty()"
+  }
+ },
+ {
+  "name": "P4 R7 its name is of no round",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "asks ? card.value(u\"round\"_s).toString() : QString()",
+    "replace": "asks ? card.value(u\"round\"_s).toString() : card.value(u\"last\"_s).toString()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutTasks",
+   "expect": "(an answer to no round)"
+  }
+ },
+ {
+  "name": "P4 R7 it says that nobody asks",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "                o.insert(u\"answer\"_s, false);",
+    "replace": "                o.insert(u\"answer\"_s, true);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutTasks",
+   "expect": "QJsonValue(false)"
+  }
+ },
+ {
+  "name": "P4 R7 an answer to no round waits for nothing",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "if (times.isEmpty() || round.isEmpty())",
+    "replace": "if (times.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutTasks",
+   "expect": "(an answer to no round)"
+  }
+ },
+ {
+  "name": "P4 R7 a state nobody can read is no witness",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (!readable || state.value(u\"resting\"_s).toBool())",
+    "replace": "if (state.value(u\"resting\"_s).toBool())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "(shown "
+  }
+ },
+ {
+  "name": "P4 R7 app: only shown in the old book",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "v.toObject().value(u\"answer\"_s).toBool(true)",
+    "replace": "true || v.toObject().isEmpty()"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "onlyShownInTheOldBook",
+   "expect": "!task(name).value(u\"answer\"_s).toBool()"
+  }
+ },
+ {
+  "name": "P4 R7 app: the try of an entry that is gone",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "one.left == left && one.since == since)",
+    "replace": "one.left == left)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "theOldAnswerIsNotTheNewOnesTry",
+   "expect": "(m_cloud->refused)"
   }
  }
 ]

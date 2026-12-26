@@ -284,9 +284,19 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
         return {};
     int connected = 0, left = 0;
     double since = 0, leftAt = 0;
-    const QJsonArray stored = QJsonDocument::fromJson(m_store->database()->meta(devicesKey(c)).toUtf8()).array();
-    for (const QJsonValue &v : stored) {
-        const QJsonObject d = v.toObject();
+    // Coupled on two devices of the teacher before they knew of each other, a student has two
+    // couplings, and uses one of them or both: a device that has either booklet is here
+    QHash<QString, QJsonObject> devices;
+    for (const QVariant &cv : rows(u"SELECT id FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' ORDER BY created, id"_s, { studentId }))
+        for (const QJsonValue &v : QJsonDocument::fromJson(m_store->database()->meta(devicesKey(cv.toMap())).toUtf8()).array()) {
+            const QJsonObject d = v.toObject();
+            const QString name = d.value(u"device"_s).toString();
+            const auto known = devices.constFind(name);
+            const auto gone = [](const QJsonObject &o) { return o.value(u"left"_s).toDouble() > 0; };
+            if (known == devices.constEnd() || (gone(*known) && !gone(d)))
+                devices.insert(name, d);
+        }
+    for (const QJsonObject &d : std::as_const(devices)) {
         if (d.value(u"left"_s).toDouble() > 0) {
             ++left;
             leftAt = std::max(leftAt, d.value(u"left"_s).toDouble());
@@ -310,9 +320,10 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
              { u"leftDate"_s, isoDay(leftAt) }, { u"lastAnswer"_s, isoDay(answer) } };
 }
 
-bool DataService::setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread)
+bool DataService::setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread,
+                                     const QString &couplingId)
 {
-    const QVariantMap c = coupling(studentId);
+    const QVariantMap c = couplingId.isEmpty() ? coupling(studentId) : m_store->get(u"coupling"_s, couplingId);
     if (c.isEmpty())
         return false;
     QJsonArray list = QJsonArray::fromVariantList(devices);

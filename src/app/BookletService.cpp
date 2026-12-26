@@ -319,7 +319,7 @@ void BookletService::publish(const QString &onlyStudentId)
     // Everything from the database in the GUI thread; only the network in the worker
     struct Student
     {
-        QString id, folder;
+        QString id, folder, coupling;   // one entry per coupling: a student can have two of them
         QByteArray key;
         QList<std::pair<QString, QByteArray>> files;   // name -> sealed; empty: only look for answers
     };
@@ -332,7 +332,7 @@ void BookletService::publish(const QString &onlyStudentId)
         const QString studentId = c.value(u"student_id"_s).toString();
         if (!write && studentId != onlyStudentId)
             continue;
-        Student s { studentId, c.value(u"folder"_s).toString(), l.key, {} };
+        Student s { studentId, c.value(u"folder"_s).toString(), c.value(u"id"_s).toString(), l.key, {} };
         // Nothing to write (a card whose state cannot be told): the files in the folder stay as
         // they are (OP-10), what the student sent is looked for all the same
         if (write)
@@ -347,7 +347,7 @@ void BookletService::publish(const QString &onlyStudentId)
     const SyncController::AccountInfo account = m_sync->account();
     struct Answers
     {
-        QString studentId;
+        QString studentId, folder, coupling;
         QByteArray key;
         QHash<QString, QByteArray> files;
         bool ok = false;
@@ -357,7 +357,7 @@ void BookletService::publish(const QString &onlyStudentId)
         WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
         QList<Answers> out;
         for (const Student &s : students) {
-            Answers a { s.id, s.key, {}, false, false };
+            Answers a { s.id, s.folder, s.coupling, s.key, {}, false, false };
             a.ok = true;
             for (const auto &[name, sealed] : s.files)
                 a.ok = dav.write(s.folder + u'/' + name, sealed) && a.ok;
@@ -376,14 +376,20 @@ void BookletService::publish(const QString &onlyStudentId)
             out << a;
         }
         return out;
-    }, [this, account, students](const QList<Answers> &all) {
+    }, [this, account](const QList<Answers> &all) {
         QStringList arrived;
         QStringList toDelete;
         m_publishing = true;
+        // Which devices have the booklet is of no use in it: no other round for that
+        const auto setDevices = [this](const Answers &a, const QVariantList &devices, const QStringList &unread) {
+            const bool again = m_again;
+            m_data->setCouplingDevices(a.studentId, devices, unread, a.coupling);
+            m_again = again;
+        };
         for (const Answers &a : all) {
             if (a.files.isEmpty()) {
                 if (a.listed)
-                    m_data->setCouplingDevices(a.studentId, {});
+                    setDevices(a, {}, {});
                 continue;
             }
             // What this teacher's Qupil has so far, so only newer answers count
@@ -398,7 +404,7 @@ void BookletService::publish(const QString &onlyStudentId)
             known.insert(u"questions"_s, QJsonDocument::fromJson(m_data->coupling(a.studentId).value(u"questions"_s).toString().toUtf8()).array());
             const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known, m_data->answersWaitSince());
             if (a.listed)
-                m_data->setCouplingDevices(a.studentId, inbox.devices.toVariantList(), inbox.unread);
+                setDevices(a, inbox.devices.toVariantList(), inbox.unread);
             bool kept = true;
             bool feedbackKept = true;
             const bool answered = m_data->applyAnswers(a.studentId, inbox.answers.toVariantList(), inbox.days.toVariantMap(), &kept);
@@ -406,14 +412,8 @@ void BookletService::publish(const QString &onlyStudentId)
                 arrived << a.studentId;
             if (!kept || !feedbackKept)
                 continue;   // not stored here: its files stay, the next look tries again
-            const QString folder = [&] {
-                for (const Student &s : students)
-                    if (s.id == a.studentId)
-                        return s.folder;
-                return QString();
-            }();
             for (const QString &file : inbox.superseded)
-                toDelete << folder + u'/' + file;
+                toDelete << a.folder + u'/' + file;
         }
         m_publishing = false;
         // What came in goes into the booklets at once, also what is no news for the teacher: the

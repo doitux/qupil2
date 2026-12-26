@@ -441,7 +441,8 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
         for (const QJsonValue &v : b.value(u"tasks"_s).toArray()) {
             QVariantMap task = taskForQml(v.toObject());
             const QJsonObject fb = feedbackFor(teacher, task.value(u"id"_s).toString());
-            task.insert(u"answer"_s, true);
+            // (false: a task no round asks about, DataService::practiceBookletForOldApps)
+            task.insert(u"answer"_s, v.toObject().value(u"answer"_s).toBool(true));
             task.insert(u"fourSteps"_s, knowsNotAtAll(teacher, task.value(u"id"_s).toString()));
             task.insert(u"practiced"_s, fb.value(u"practised"_s).toInt());
             task.insert(u"works"_s, fb.value(u"works"_s).toInt());
@@ -850,7 +851,7 @@ void StudentApp::upload(Teacher &teacher)
         const auto tries = [&](int more) {
             for (QList<Teacher> *list : {&m_teachers, &m_leaving})
                 for (Teacher &one : *list)
-                    if (one.id == id && one.left == left)
+                    if (one.id == id && one.left == left && one.since == since)
                         return one.refused = more > 0 ? one.refused + more : 0;
             return 0;
         };
@@ -862,8 +863,8 @@ void StudentApp::upload(Teacher &teacher)
             // Or the folder takes no uploads any more. A few tries at once with a name further on,
             // then with the next refresh or change; it is no end of the coupling (review round 4)
             m_lastFile += QRandomGenerator::global()->bounded(1, 1000);
-            if (tries(1) <= 3)
-                scheduleUpload();
+            if (const int refused = tries(1); refused > 0 && refused <= 3)
+                scheduleUpload();   // (0: the entry is gone or was taken again, that one has its own)
         }
         if (left > 0) {
             // The goodbye: said once, or the link is gone anyway (the teacher ended it)

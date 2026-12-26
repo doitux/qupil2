@@ -307,7 +307,8 @@ public:
     //! Kept on this device only (each of the teacher's devices reads it from the folder).
     Q_INVOKABLE QVariantMap couplingDevices(const QString &studentId) const;
     //! \a unread: devices whose files cannot be read just now, they stay as they are known
-    bool setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread = {});
+    //! \a couplingId: which of the student's couplings; empty: the newest
+    bool setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread = {}, const QString &couplingId = {});
     //! The student's answers from the practice book: feedback per task id ({practiced,
     //! works, done, at} as BookletInbox puts it together from all devices; an older one than
     //! the stored never wins) and questions (they replace the stored ones; what is marked as

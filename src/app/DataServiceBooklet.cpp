@@ -187,17 +187,23 @@ QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) con
         const QJsonObject card = cv.toObject();
         for (const QJsonValue &tv : card.value(u"tasks"_s).toArray()) {
             const QJsonObject t = tv.toObject();
-            if (!t.value(u"answer"_s).toBool())
+            // All that is running; also what no round asks about (added after a lesson without
+            // tasks): given is given. Its name says so, and an answer to it is for no round
+            const bool asks = t.value(u"answer"_s).toBool();
+            if (t.value(u"state"_s).toString() != u"active")
                 continue;
             const QString id = t.value(u"id"_s).toString();
-            names.insert(id, Qupil::Booklet::oldAppName(id, card.value(u"round"_s).toString()));
+            names.insert(id, Qupil::Booklet::oldAppName(id, asks ? card.value(u"round"_s).toString() : QString()));
             QJsonArray hints;
             for (const QJsonValue &p : t.value(u"points"_s).toArray())
                 if (p.toObject().value(u"done"_s).toString().isEmpty())
                     hints.append(p.toObject().value(u"text"_s));
-            const QString date = card.value(u"date"_s).toString();
-            tasks.append(QJsonObject { { u"id"_s, names.value(id) }, { u"date"_s, date }, { u"since"_s, t.value(u"since"_s) },
-                                       { u"title"_s, t.value(u"title"_s) }, { u"hints"_s, hints }, { u"kind"_s, t.value(u"kind"_s) } });
+            const QString date = card.value(asks ? u"date"_s : u"last"_s).toString();
+            QJsonObject o { { u"id"_s, names.value(id) }, { u"date"_s, date }, { u"since"_s, t.value(u"since"_s) },
+                                       { u"title"_s, t.value(u"title"_s) }, { u"hints"_s, hints }, { u"kind"_s, t.value(u"kind"_s) } };
+            if (!asks)   // the app of now shows no choices; one of before does not know it
+                o.insert(u"answer"_s, false);
+            tasks.append(o);
         }
     }
     QJsonObject feedback;
@@ -263,7 +269,8 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
         for (const QString &part : Qupil::Booklet::answerParts())
             if (const double at = Qupil::Booklet::saidAt(QJsonObject::fromVariantMap(a), part); at > 0)
                 times.insert(part, at);
-        if (times.isEmpty())
+        // Without a round it is for no lesson: a task only shown, answered in an app of before
+        if (times.isEmpty() || round.isEmpty())
             continue;
         if (old)
             times.insert(u"old"_s, true);
