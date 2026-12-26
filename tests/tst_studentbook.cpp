@@ -283,6 +283,25 @@ private slots:
             QVERIFY2(m_data->bookletReady(m_student), qPrintable(fine));
             QCOMPARE(m_data->bookletContents(m_student).size(), 2);
         }
+        // The closing is here, the task or the point it names not yet: another device of the teacher
+        // made it, and its part of the sync comes later (fresh check of round 6)
+        const QVariantMap first = m_practice->currentState(m_student, m_card).value(u"tasks"_s).toList().first().toMap();
+        const auto rename = [&](const QString &table, const QString &from, const QString &to) {
+            QSqlQuery q(m_db->connection());
+            q.prepare(u"UPDATE %1 SET id = ? WHERE id = ?"_s.arg(table));
+            q.addBindValue(to);
+            q.addBindValue(from);
+            return q.exec() && q.numRowsAffected() == 1;
+        };
+        const QString taskId = first.value(u"id"_s).toString();
+        QVERIFY(rename(u"practice_task"_s, taskId, u"elsewhere"_s));
+        QVERIFY2(!m_data->bookletReady(m_student), "the task is not here yet");
+        QVERIFY(rename(u"practice_task"_s, u"elsewhere"_s, taskId));
+        const QString pointId = first.value(u"points"_s).toList().first().toMap().value(u"id"_s).toString();
+        QVERIFY(rename(u"task_point"_s, pointId, u"elsewhere"_s));
+        QVERIFY2(!m_data->bookletReady(m_student), "the point is not here yet");
+        QVERIFY(rename(u"task_point"_s, u"elsewhere"_s, pointId));
+        QVERIFY(m_data->bookletReady(m_student));
         // Neither does the internal state, which says what the lesson gave: when it cannot be read,
         // nobody can say that this task was not given (review round 4)
         const auto inside = [&](const QString &closing, const QString &state) {

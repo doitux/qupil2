@@ -1632,8 +1632,19 @@ private slots:
                                                    { u"key"_s, QString::fromLatin1(key.toBase64()) } }).isEmpty());
         }
         const qint64 start = Clock::now().addDays(-1).toMSecsSinceEpoch();
+        // The first one has a question the teacher has read; the newer one takes no uploads
+        const QJsonObject question { { u"id"_s, u"q1"_s }, { u"text"_s, u"Welcher Fingersatz?"_s }, { u"at"_s, double(start) } };
+        QJsonObject readOne = question;
+        readOne.insert(u"read"_s, true);
+        const QVariantList both = data.couplings();
+        QCOMPARE(both.size(), 2);
+        QVERIFY(store.update(u"coupling"_s, both.at(0).toMap().value(u"id"_s).toString(),
+                             { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { readOne }).toJson(QJsonDocument::Compact)) } }));
+        QVERIFY(store.update(u"coupling"_s, both.at(1).toMap().value(u"id"_s).toString(), { { u"receives"_s, 0 } }));
         const auto put = [&](const QString &folder, const QString &name, qint64 ms, int works, bool left = false) {
             QJsonObject content { { u"since"_s, double(start) } };
+            if (folder == used)
+                content.insert(u"questions"_s, QJsonArray { question });
             if (works > 0)
                 content.insert(u"feedback"_s, QJsonObject { { task, QJsonObject { { u"works"_s, works }, { u"at"_s, double(start + ms) } } } });
             if (left)
@@ -1656,9 +1667,21 @@ private slots:
         };
         put(used, u"phone"_s, 1000, 0);
         BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        QSignalSpy arrived(&service, &BookletService::answersArrived);
         service.publishAll();
         QVERIFY(waitUntil([&] { return !service.busy(); }));
         QVERIFY2(quiet(service), "goes on for ever");
+        // Its questions are the student's, whichever coupling had them: once, and still read
+        QCOMPARE(arrived.count(), 0);
+        QCOMPARE(data.questions(student).size(), 1);
+        QVERIFY(data.openQuestions(student).isEmpty());
+        // Whether a folder takes uploads is its own matter
+        const auto uploads = [&](const QString &folder) {
+            const QJsonObject b = Booklet::open(key, Booklet::Purpose::Booklet, cloud.files.value(folder + u"/heft.qupil"_s)).value_or(QJsonObject());
+            return u"%1 %2"_s.arg(b.value(u"uploads"_s).toBool()).arg(b.value(u"allow"_s).toObject().value(u"feedback"_s).toBool());
+        };
+        QCOMPARE(uploads(used), u"1 1"_s);
+        QCOMPARE(uploads(other), u"0 0"_s);
         QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 1);   // whichever folder it uses
 
         // An answer: in both books after the round that follows, then quiet again
@@ -1684,6 +1707,20 @@ private slots:
         QVERIFY(quiet(service));
         QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
         QCOMPARE(data.couplingDevices(student).value(u"left"_s).toInt(), 0);
+        // Gone from both: since the later one
+        put(other, u"phone"_s, 5002 + 2 * 24 * 3600 * 1000, 0, true);
+        service.publishAll();
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
+        QVERIFY(quiet(service));
+        QCOMPARE(data.couplingDevices(student).value(u"left"_s).toInt(), 1);
+        QCOMPARE(data.couplingDevices(student).value(u"leftDate"_s).toString(), QDateTime::fromMSecsSinceEpoch(start + 5002 + 2 * 24 * 3600 * 1000).date().toString(Qt::ISODate));
+        // Read again on the sheet: also what only the older coupling has
+        QVERIFY(store.update(u"coupling"_s, both.at(0).toMap().value(u"id"_s).toString(),
+                             { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { readOne, QJsonObject { { u"id"_s, u"q2"_s }, { u"text"_s, u"Wann?"_s }, { u"at"_s, double(start) + 1 } } }).toJson(QJsonDocument::Compact)) } }));
+        QCOMPARE(data.openQuestions(student).size(), 1);
+        QVERIFY(data.markQuestionsRead(student));
+        QVERIFY(data.openQuestions(student).isEmpty());
+        QCOMPARE(data.questions(student).size(), 2);
     }
 
     void anAnswerWaitsForTheOtherFile()
