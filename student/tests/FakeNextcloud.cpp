@@ -133,8 +133,12 @@ void FakeNextcloud::handle(QTcpSocket *socket)
         return reply(socket, 404);
     if (auth != basic(u"anonymous"_s, link.password))
         return reply(socket, 401);
-    if (legacy ? newOnly : legacyOnly)
-        return reply(socket, 404);
+    if (legacy ? newOnly : legacyOnly) {
+        if (method != "PUT" || slowMissing == 0)
+            return reply(socket, 404);
+        QTimer::singleShot(slowMissing, socket, [socket] { reply(socket, 404); });
+        return;
+    }
     QHash<QString, QByteArray> &folder = folders[link.path];
 
     if (method == "GET") {

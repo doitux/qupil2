@@ -41,6 +41,7 @@ public:
     bool shareGone = false;         // every link answers 404
     bool down = false;              // the cloud is not reachable right now: 503
     int slowPuts = 0;               // ms until an upload is answered (it is stored at once)
+    int slowMissing = 0;            // ms until an upload to an address that is not there is answered
     bool uploadAllowed = true;      // "Allow public uploads"
     bool expiryEnforced = false;
     int expiryDays = 7;

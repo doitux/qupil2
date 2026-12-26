@@ -410,6 +410,50 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(m_app->pendingGoodbyes(), 0, 12000);
     }
 
+    void answeredBeforeTheAddressWasKnown_data()
+    {
+        QTest::addColumn<int>("slow");
+        QTest::newRow("the upload is refused first") << 0;
+        QTest::newRow("the booklet is here first") << 1500;
+    }
+
+    void answeredBeforeTheAddressWasKnown()
+    {
+        // An app that did not note the address of an old Nextcloud, answered without a connection.
+        // Loading and sending start at once: when loading finds the address, the answer goes there
+        // without another tap (fresh check of round 8)
+        QFETCH(int, slow);
+        m_cloud->legacyOnly = true;
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
+        QTest::qWait(300);
+        m_cloud->down = true;
+        m_app->setPracticed(u"t1"_s, 3);
+        QTest::qWait(1500);
+        QFile file(m_dir.filePath(u"student.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        QJsonArray teachers = root.value(u"teachers"_s).toArray();
+        QJsonObject t = teachers.first().toObject();
+        t.remove(u"legacy"_s);
+        teachers.replace(0, t);
+        root.insert(u"teachers"_s, teachers);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QJsonDocument(root).toJson());
+        file.close();
+        m_app->restart();
+        m_cloud->down = false;
+        m_cloud->slowMissing = slow;
+        const auto asBefore = qScopeGuard([this] { m_cloud->slowMissing = 0; });
+        m_app->refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
+        QCOMPARE(sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+        QTest::qWait(2500);
+        QCOMPARE(m_cloud->puts, 2);   // once
+    }
+
     void keptAfterRestart()
     {
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
