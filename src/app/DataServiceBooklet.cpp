@@ -38,7 +38,13 @@ QJsonObject daysOf(const QVariantMap &coupling)
 
 bool daysAllowed(const QVariantMap &coupling)
 {
-    return coupling.value(u"receives"_s, 1).toInt() != 0 && coupling.value(u"allow_days"_s).toInt() != 0;
+    return coupling.value(u"allow_days"_s).toInt() != 0;
+}
+
+//! Asked only where the folder takes answers; what came through another folder counts all the same
+bool daysAsked(const QVariantMap &coupling)
+{
+    return coupling.value(u"receives"_s, 1).toInt() != 0 && daysAllowed(coupling);
 }
 
 } // namespace
@@ -70,7 +76,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId, const QString
     QJsonObject book = bookletFrame(c, memberships);
     book.insert(u"format"_s, 2);
     QJsonObject allow = book.value(u"allow"_s).toObject();
-    allow.insert(u"days"_s, daysAllowed(c));
+    allow.insert(u"days"_s, daysAsked(c));
     book.insert(u"allow"_s, allow);
 
     // The cards with something given or a lesson held, in the order of the week
@@ -112,7 +118,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId, const QString
         // (decision 24.12.2026, B). The student is coupled, so the card has tasks whatever its own
         // switch says (D-36, I-28)
         const QString last = m_practice->lastLesson(studentId, card.id);
-        if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c)))
+        if (given.isEmpty() && (last.isEmpty() || !daysAsked(c)))
             continue;
         const QString round = m_practice->activeRound(studentId, card.id);
         const QString entry = m_practice->closing(round).value(u"entry_id"_s).toString();
@@ -161,7 +167,7 @@ QJsonObject DataService::practiceBooklet(const QString &studentId, const QString
     }
     book.insert(u"cards"_s, cardArray);
     book.insert(u"answers"_s, answers);
-    if (daysAllowed(c))
+    if (daysAsked(c))
         book.insert(u"days"_s, daysOf(c));
     return book;
 }

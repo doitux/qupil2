@@ -459,7 +459,10 @@ private slots:
         // Read in the newer coupling, then that one ends: what was read there stays read
         QVERIFY(m_data->markQuestionsRead(m_student));
         QCOMPARE(lines(), 0);
-        QVERIFY(m_store->update(u"coupling"_s, newer, { { u"ended"_s, u"2026-11-20"_s } }));
+        QJsonArray there = QJsonDocument::fromJson(m_store->get(u"coupling"_s, newer).value(u"questions"_s).toString().toUtf8()).array();
+        there.append(QJsonObject { { u"id"_s, u"q4"_s }, { u"text"_s, u"Nur dort"_s }, { u"at"_s, now } });
+        QVERIFY(m_store->update(u"coupling"_s, newer, { { u"ended"_s, u"2026-11-20"_s },
+                                                        { u"questions"_s, QString::fromUtf8(QJsonDocument(there).toJson(QJsonDocument::Compact)) } }));
         QCOMPARE(m_data->questions(m_student).size(), 3);
         QCOMPARE(lines(), 0);
         // Not coupled: nothing

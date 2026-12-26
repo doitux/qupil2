@@ -79,7 +79,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "    if (daysAllowed(c))\n        book.insert(u\"days\"_s, daysOf(c));",
+    "find": "    if (daysAsked(c))\n        book.insert(u\"days\"_s, daysOf(c));",
     "replace": "    book.insert(u\"days\"_s, daysOf(c));"
    }
   ],
@@ -1463,7 +1463,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "if (given.isEmpty() && (last.isEmpty() || !daysAllowed(c)))",
+    "find": "if (given.isEmpty() && (last.isEmpty() || !daysAsked(c)))",
     "replace": "if (given.isEmpty())"
    }
   ],
@@ -1478,7 +1478,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "(last.isEmpty() || !daysAllowed(c)))",
+    "find": "(last.isEmpty() || !daysAsked(c)))",
     "replace": "last.isEmpty())"
    }
   ],
@@ -1815,8 +1815,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "(last.isEmpty() || !daysAllowed(c)))",
-    "replace": "(last.isEmpty() || !daysAllowed(c) || !m_practice->tasksEnabled(card.id)))"
+    "find": "(last.isEmpty() || !daysAsked(c)))",
+    "replace": "(last.isEmpty() || !daysAsked(c) || !m_practice->tasksEnabled(card.id)))"
    }
   ],
   "unit": {
@@ -2815,6 +2815,81 @@
    "binary": "tst_studentbook",
    "test": "anUnreadableClosingLeavesTheFiles",
    "expect": "(the point is not here yet)"
+  }
+ },
+ {
+  "name": "P4 R7 days from the other folder count",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "    if (daysAllowed(c)) {",
+    "replace": "    if (daysAsked(c)) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "practiceDays",
+   "expect": "m_data->applyAnswers(m_student, {}, { { u\"2026-11-18\"_s, day(true, 5000)"
+  }
+ },
+ {
+  "name": "P4 R7 days from the other folder are shown",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "!m_practice->available() || !daysAllowed(c))\n        return {};",
+    "replace": "!m_practice->available() || !daysAsked(c))\n        return {};"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "practiceDays",
+   "expect": "m_data->practiceDays(m_student, m_card)"
+  }
+ },
+ {
+  "name": "P4 R7 read in an ended coupling stays read",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            } else if (one.value(u\"read\"_s).toBool())",
+    "replace": "            } else if (v.toMap().value(u\"ended\"_s).toString().isEmpty() && one.value(u\"read\"_s).toBool())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "questionsAndRead",
+   "expect": "(lines())"
+  }
+ },
+ {
+  "name": "P4 R7 the archive has the questions of ended couplings",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "m_data->storedQuestions(studentId, true)",
+    "replace": "m_data->storedQuestions(studentId)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "archiveIsComplete",
+   "expect": "Welcher Fingersatz?"
+  }
+ },
+ {
+  "name": "P4 R7 an ended coupling brings no questions",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (ofEndedToo || v.toMap().value(u\"ended\"_s).toString().isEmpty())",
+    "replace": "if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "questionsAndRead",
+   "expect": "(m_data->questions(m_student).size())"
   }
  }
 ]

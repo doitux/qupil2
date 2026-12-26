@@ -216,16 +216,18 @@ bool DataService::deleteTask(const QString &id, bool forAll)
     return m_store->endBatch(ok) && ok;
 }
 
-QJsonArray DataService::storedQuestions(const QString &studentId) const
+QJsonArray DataService::storedQuestions(const QString &studentId, bool ofEndedToo) const
 {
     QList<QJsonObject> all;
-    for (const QVariant &v : rows(u"SELECT questions FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' ORDER BY created DESC, id DESC"_s, { studentId }))
+    // The ended ones last: they say what was read, their questions only when asked for
+    for (const QVariant &v : rows(u"SELECT questions, ended FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC"_s, { studentId }))
         for (const QJsonValue &q : QJsonDocument::fromJson(v.toMap().value(u"questions"_s).toString().toUtf8()).array()) {
             const QJsonObject one = q.toObject();
             const auto known = std::find_if(all.begin(), all.end(), [&one](const QJsonObject &o) { return o.value(u"id"_s) == one.value(u"id"_s); });
-            if (known == all.end())
-                all << one;
-            else if (one.value(u"read"_s).toBool())
+            if (known == all.end()) {
+                if (ofEndedToo || v.toMap().value(u"ended"_s).toString().isEmpty())
+                    all << one;
+            } else if (one.value(u"read"_s).toBool())
                 known->insert(u"read"_s, true);
         }
     std::stable_sort(all.begin(), all.end(), [](const QJsonObject &a, const QJsonObject &b) { return a.value(u"at"_s).toDouble() < b.value(u"at"_s).toDouble(); });

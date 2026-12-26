@@ -298,7 +298,7 @@ public:
     //! date (ISO), read (bool)
     Q_INVOKABLE QVariantList questions(const QString &studentId) const;
     //! As they are stored, oldest first, of all the student's couplings: once each, read when one says so
-    QJsonArray storedQuestions(const QString &studentId) const;
+    QJsonArray storedQuestions(const QString &studentId, bool ofEndedToo = false) const;
     //! Those not marked as read yet, oldest first
     Q_INVOKABLE QVariantList openQuestions(const QString &studentId) const;
     //! Marks the question with this id as read, without an id all questions of the student
