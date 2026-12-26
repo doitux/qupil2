@@ -369,19 +369,20 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
         m_cloud->down = true;
         QTest::qWait(300);
-        const QString path = m_dir.filePath(u"student.json"_s);
+        QFile file(m_dir.filePath(u"student.json"_s));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        QJsonArray teachers = root.value(u"teachers"_s).toArray();
+        QJsonObject t = teachers.first().toObject();
+        QVERIFY2(t.value(u"legacy"_s).toBool(), "the address is noted");
         if (!noted) {
-            QFile file(path);
-            QVERIFY(file.open(QIODevice::ReadOnly));
-            QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-            file.close();
-            QJsonArray teachers = root.value(u"teachers"_s).toArray();
-            QJsonObject t = teachers.first().toObject();
             t.remove(u"legacy"_s);
             teachers.replace(0, t);
             root.insert(u"teachers"_s, teachers);
             QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
             file.write(QJsonDocument(root).toJson());
+            file.close();
         }
         m_app->restart();
         QVERIFY(!task(u"t1"_s).isEmpty());

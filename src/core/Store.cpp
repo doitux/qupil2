@@ -153,6 +153,12 @@ QHash<QString, Store::Clock> Store::clocks(const QString &entity, const QString 
     return out;
 }
 
+qint64 Store::writtenAt(const QString &entity, const QString &id, const QString &field) const
+{
+    const QHash<QString, Clock> known = clocks(entity, id);
+    return known.value(field, known.value(QString())).time;
+}
+
 /*!
     The clocks after the fields were written: a complete write (a new record)
     that is newer than the record's clock becomes the record's clock, and the

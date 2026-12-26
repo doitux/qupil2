@@ -631,7 +631,13 @@ private slots:
         files.insert(u"fb-phone-9001.qupil"_s, file({}));
         QCOMPARE(Booklet::collect(key, files).superseded, QStringList{u"fb-phone-9000.qupil"_s});
         files.remove(u"fb-phone-9001.qupil"_s);
-        files.insert(u"fb-phone-9002.qupil"_s, file({{u"feedback"_s, QJsonObject{{u"t1"_s, entry(3, 1, 9002)}}}}));
+        const QJsonObject later{{u"feedback"_s, QJsonObject{{u"t1"_s, entry(3, 1, 9002)}}}};
+        files.insert(u"fb-phone-9002.qupil"_s, file(later));
+        QCOMPARE(Booklet::collect(key, files).superseded, QStringList{u"fb-phone-9000.qupil"_s});   // the day and the question
+        QJsonObject all = later;
+        all.insert(u"days"_s, QJsonObject{{u"2026-11-18"_s, QJsonObject{{u"on"_s, true}, {u"at"_s, 9001.0}}}});
+        all.insert(u"questions"_s, QJsonArray{QJsonObject{{u"id"_s, u"q1"_s}, {u"text"_s, u"Wie schnell?"_s}, {u"at"_s, 2000.0}}});
+        files.insert(u"fb-phone-9002.qupil"_s, file(all));
         QCOMPARE(Booklet::collect(key, files).superseded, (QStringList{u"fb-phone-2000.qupil"_s, u"fb-phone-9000.qupil"_s}));
         QCOMPARE(inbox.feedback.value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
         QCOMPARE(inbox.answers.size(), 1);

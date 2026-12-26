@@ -135,6 +135,7 @@ private:
         QDateTime fetched;
         QString error;             // "", "offline", "gone", "key", "newer"
         bool legacy = false;       // Nextcloud before 29: old public WebDAV (found again on each load)
+        bool elsewhere = false;    // goodbye: the other address did not know the link (not kept)
         bool demo = false;
         QJsonObject feedback;      // format 1: taskId -> {practiced, works, done, at}
         QJsonObject answers;       // format 2: answerKey() -> {task, round, practised, works, done, at}

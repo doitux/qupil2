@@ -179,7 +179,7 @@ deleted it. Without that note the very answer is looked for among the files; whe
 was chosen is as old as the answer's one time says (a guess that can be too young), and "nothing" is no
 word, since a Qupil of before writes it for every part a file does not hold (so what was taken back can
 show again when that device's file is gone). Both end when every device of the teacher is updated. The field syncs as a whole, so for as long as answers can wait (120 days) a file
-that alone holds the newest word about something also stays until somebody says something newer, and
+that alone holds the newest word about something (an answer of the book of today, a practice day, a question) also stays until somebody says something newer, and
 so does a damaged one before a good one. Two devices of the teacher deleting in the same seconds are
 the one gap left. Coupled again before the goodbye went out, the app still
 has what it had not sent. A device of which no file can be read just now stays in the list of devices. The time in the name never goes back
@@ -202,9 +202,12 @@ goodbye waits as without a connection.
   (`receives`) is its own matter too; what the teacher allows, the practice days and the questions are
   the student's: `DataService::coupling` puts them together for everyone who asks (what one of
   the couplings forbids is forbidden, of each day the newest word counts), kept with the one that
-  takes answers, else the newest; its code is the one shown. The switches (`allowInBooklet`) set all of them, and one that ends hands on
-  what it has (`endCouplings`). `DataService::storedQuestions` reads the questions of all of them,
-  and what was read in one that has ended stays read. Practice days that arrived count whichever
+  takes answers, else the newest; its code is the one shown. The switches (`allowInBooklet`) set all of them.
+  One that has ended still counts while one is active that was there beside it (`couplingsTogether`):
+  it may have ended on a device that did not know the other one, or not the newest of it. What came
+  first is told by the clocks of the records (`Store::writtenAt`), so every device says the same;
+  coupled anew after the end is a new start. `DataService::storedQuestions` reads the questions the
+  same way, and what was read in any of them stays read. Practice days that arrived count whichever
   folder brought them; only asking for them depends on the folder's `receives`.
   Which devices there are changes nothing in a booklet, so it starts no other round.
 - **The teacher's side:** `DataService::couplingDevices()` gives counts and days for the
@@ -313,6 +316,8 @@ since a review cannot scan a teacher's code.
   the teacher switched them off.
 - **Where it looks:** `heft2.qupil`, then `heft.qupil`, then both on the public WebDAV of
   Nextclouds before 29. Only "not there" goes on to the next place.
+  Which address it was is noted. The goodbye of a removed teacher tries the other one too before
+  "not found" means that the link is gone: nobody loads the booklet again that would tell.
 
 ## Tests
 

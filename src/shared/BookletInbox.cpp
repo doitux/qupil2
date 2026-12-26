@@ -250,7 +250,8 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
     // word also stays readable in one of the files, as long as answers can wait (\a oldest). Usually
     // the device's newest file says it; when it does not (the app started anew on the device, or two
     // devices share a name after one was set up from the other's backup), the older file stays until
-    // somebody says something newer. The task model stores every word, so nothing waits there
+    // somebody says something newer. The task model stores every answer, so none waits there; questions
+    // and practice days are one field each in both, so they are kept the same way (review round 8)
     using Word = std::pair<double, int>;   // at the same instant the larger value counts (mergeAnswers)
     const auto wordsOf = [oldest](const QJsonObject &content) {
         QHash<QString, Word> words;
@@ -262,6 +263,16 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
             for (const QString &part : answerParts())
                 if (const double at = saidAt(answer, part); at > 0 && at >= oldest)
                     words.insert(part + u'|' + it.key(), {at, answer.value(part).toVariant().toInt()});
+        }
+        const QJsonObject days = content.value(u"days"_s).toObject();
+        for (auto it = days.constBegin(); it != days.constEnd(); ++it)
+            if (const QJsonObject day = wordOfADay(it.value().toObject()); !day.isEmpty() && day.value(u"at"_s).toDouble() >= oldest)
+                words.insert(u"day|"_s + it.key(), {day.value(u"at"_s).toDouble(), day.value(u"on"_s).toBool() ? 1 : 0});
+        for (const QJsonValue &v : content.value(u"questions"_s).toArray()) {
+            const QJsonObject q = v.toObject();
+            const double at = q.value(u"at"_s).toDouble();
+            if (!q.value(u"id"_s).toString().isEmpty() && !q.value(u"text"_s).toString().trimmed().isEmpty() && at > 0 && at >= oldest)
+                words.insert(u"question|"_s + q.value(u"id"_s).toString(), {at, 0});
         }
         return words;
     };

@@ -2148,8 +2148,8 @@
   "edits": [
    {
     "file": "src/shared/BookletInbox.cpp",
-    "find": "at > 0 && at >= oldest",
-    "replace": "at > 0"
+    "find": "if (const double at = saidAt(answer, part); at > 0 && at >= oldest)",
+    "replace": "if (const double at = saidAt(answer, part); at > 0)"
    }
   ],
   "unit": {
@@ -2195,8 +2195,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "if (sent || status == 401 || status == 404) {",
-    "replace": "if (sent || status == 401 || status == 403 || status == 404) {"
+    "find": "bool over = sent;",
+    "replace": "bool over = sent || status == 403;"
    }
   ],
   "unit": {
@@ -2887,14 +2887,14 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (ofEndedToo || v.toMap().value(u\"ended\"_s).toString().isEmpty())",
+    "find": "if (ofEndedToo || together.contains(v.toMap().value(u\"id\"_s).toString()))",
     "replace": "if (true)"
    }
   ],
   "unit": {
-   "binary": "tst_tasks",
-   "test": "questionsAndRead",
-   "expect": "(m_data->questions(m_student).size())"
+   "binary": "tst_studentbook",
+   "test": "theEndOfACouplingArrivesLater",
+   "expect": "(says(*m_store))"
   }
  },
  {
@@ -3018,36 +3018,6 @@
   }
  },
  {
-  "name": "P4 R8 the end hands on the days and the switches",
-  "edits": [
-   {
-    "file": "src/app/DataServiceTasks.cpp",
-    "find": "            if (before.contains(what))\n                fields.insert",
-    "replace": "            if (false)\n                fields.insert"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatBelongsToTheStudentNotToACoupling",
-   "expect": "(days())"
-  }
- },
- {
-  "name": "P4 R8 the end hands on the questions",
-  "edits": [
-   {
-    "file": "src/app/DataServiceTasks.cpp",
-    "find": "QVariantMap fields { { u\"questions\"_s, questions } };",
-    "replace": "QVariantMap fields;"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "whatBelongsToTheStudentNotToACoupling",
-   "expect": "(m_data->questions(m_student).size())"
-  }
- },
- {
   "name": "P4 R8 the folder that takes answers first",
   "edits": [
    {
@@ -3106,6 +3076,208 @@
    "binary": "tst_studentapp",
    "test": "addedAfterALessonWithoutARound",
    "expect": "(task(u\"n2\"_s).value(u\"date\"_s).toString())"
+  }
+ },
+ {
+  "name": "P4 R9 one that has ended says it still",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (other.from < one.to && one.from < other.to)",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theEndOfACouplingArrivesLater",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R9 one from before a new start says nothing",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (other.from < one.to && one.from < other.to)",
+    "replace": "if (other.from < one.to)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theEndOfACouplingArrivesLater",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R9 also through another one",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "i < out.size() && !ended.isEmpty(); ++i)",
+    "replace": "i < 1 && !ended.isEmpty(); ++i)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theEndOfACouplingArrivesLater",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R9 the switch is for the ended one too",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    const QVariantList all = couplingsTogether(studentId);\n    if (all.isEmpty() || !kAllowed",
+    "replace": "    const QVariantList all = activeCouplings(studentId);\n    if (all.isEmpty() || !kAllowed"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theEndOfACouplingArrivesLater",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R9 the questions of the ended one",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    for (const QVariant &v : couplingsTogether(studentId))\n        together",
+    "replace": "    for (const QVariant &v : activeCouplings(studentId))\n        together"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "theEndOfACouplingArrivesLater",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R9 the only file of a question stays",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "words.insert(u\"question|\"_s + q.value(u\"id\"_s).toString(), {at, 0});",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxKeepsTheOnlyFileOfAQuestion",
+   "expect": "(Booklet::collect(key, files, known).superseded)"
+  }
+ },
+ {
+  "name": "P4 R9 a question waits only so long",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": ".trimmed().isEmpty() && at > 0 && at >= oldest)",
+    "replace": ".trimmed().isEmpty() && at > 0)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxKeepsTheOnlyFileOfAQuestion",
+   "expect": "(Booklet::collect(key, files, known, 901).superseded)"
+  }
+ },
+ {
+  "name": "P4 R9 the only file of a day stays",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "words.insert(u\"day|\"_s + it.key(), {day.value(u\"at\"_s).toDouble(), day.value(u\"on\"_s).toBool() ? 1 : 0});",
+    "replace": ";"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxKeepsTheOnlyFileOfAQuestion",
+   "expect": "{friday, day(true, 2900)}})}}, {}).superseded"
+  }
+ },
+ {
+  "name": "P4 R9 a day waits only so long",
+  "edits": [
+   {
+    "file": "src/shared/BookletInbox.cpp",
+    "find": "!day.isEmpty() && day.value(u\"at\"_s).toDouble() >= oldest)",
+    "replace": "!day.isEmpty())"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_teacherside",
+   "test": "inboxKeepsTheOnlyFileOfAQuestion",
+   "expect": "{friday, day(true, 2900)}})}}, {}, 901).superseded"
+  }
+ },
+ {
+  "name": "P4 R9 app: the goodbye tries the other address",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "over = t.elsewhere && (status == 401 || status == 404);",
+    "replace": "over = status == 401 || status == 404;"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeToAnOldNextcloud",
+   "expect": "last.contains(u\"left\"_s)"
+  }
+ },
+ {
+  "name": "P4 R9 app: the end at both addresses is the end",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "over = t.elsewhere && (status == 401 || status == 404);",
+    "replace": "over = false;"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeToAnOldNextcloud",
+   "expect": "(m_app->pendingGoodbyes())"
+  }
+ },
+ {
+  "name": "P4 R9 app: the address is noted",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "                      {u\"legacy\"_s, t.legacy},",
+    "replace": "                      {u\"legacy\"_s, t.left > 0 && t.legacy},"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "goodbyeToAnOldNextcloud",
+   "expect": "the address is noted"
+  }
+ },
+ {
+  "name": "P4 R9 UI an end that is not kept while deleting",
+  "edits": [
+   {
+    "file": "qml/pages/StudentDetail.qml",
+    "find": "else if (error === \"save\")",
+    "replace": "else if (error === \"never\")"
+   }
+  ],
+  "ui": {
+   "case": "practice-private-note",
+   "size": "390x844",
+   "step": "that is said"
   }
  }
 ]

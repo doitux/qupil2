@@ -13,6 +13,7 @@
 #include <QDateTime>
 
 #include <algorithm>
+#include <limits>
 
 #include "AnswerMerge.h"
 #include "Clock.h"
@@ -58,13 +59,45 @@ QVariantList DataService::activeCouplings(const QString &studentId) const
                 u"ORDER BY receives <> 0 DESC, created DESC, id DESC"_s, { studentId });
 }
 
+QVariantList DataService::couplingsTogether(const QString &studentId) const
+{
+    QVariantList out = activeCouplings(studentId);
+    if (out.isEmpty())
+        return out;
+    QVariantList ended = rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY created DESC, id DESC"_s, { studentId });
+    // From when to when it was there, by the order of what was written (the days say too little: ended
+    // and coupled anew on one day is a new start)
+    struct Span
+    {
+        qint64 from, to;
+    };
+    const auto spanOf = [this](const QVariant &v) {
+        const QString id = v.toMap().value(u"id"_s).toString();
+        return Span { m_store->writtenAt(u"coupling"_s, id, u"created"_s),
+                      v.toMap().value(u"ended"_s).toString().isEmpty() ? std::numeric_limits<qint64>::max() : m_store->writtenAt(u"coupling"_s, id, u"ended"_s) };
+    };
+    // One that was there beside one of them belongs to them, also through another one
+    for (qsizetype i = 0; i < out.size() && !ended.isEmpty(); ++i) {
+        const Span one = spanOf(out.at(i));
+        for (qsizetype j = 0; j < ended.size();) {
+            const Span other = spanOf(ended.at(j));
+            if (other.from < one.to && one.from < other.to)
+                out << ended.takeAt(j);
+            else
+                ++j;
+        }
+    }
+    return out;
+}
+
 QVariantMap DataService::coupling(const QString &studentId) const
 {
     // Coupled on two devices of the teacher before they knew of each other, a student has two.
     // What is the student's and not the folder's is put together here, for everyone who asks:
     // what one of them forbids is forbidden (the other one may only not know of it), and of each
-    // practice day the newest word counts (review round 7)
-    const QVariantList all = activeCouplings(studentId);
+    // practice day the newest word counts (review round 7). Also of one that has ended since: it can
+    // end on a device that does not know the other one, or not the newest of it (review round 8)
+    const QVariantList all = couplingsTogether(studentId);
     if (all.isEmpty())
         return {};
     QVariantMap c = all.first().toMap();
@@ -93,7 +126,7 @@ bool DataService::isCoupled(const QString &studentId) const
 
 bool DataService::allowInBooklet(const QString &studentId, const QString &what, bool allowed)
 {
-    const QVariantList all = activeCouplings(studentId);
+    const QVariantList all = couplingsTogether(studentId);
     if (all.isEmpty() || !kAllowed.contains(what))
         return false;
     m_store->beginBatch();
@@ -105,28 +138,20 @@ bool DataService::allowInBooklet(const QString &studentId, const QString &what, 
 
 bool DataService::endCouplings(const QString &studentId, const QStringList &ids, bool confirmed)
 {
-    // What is the student's goes on with the couplings that stay
-    const QVariantMap before = coupling(studentId);
-    const QString questions = QString::fromUtf8(QJsonDocument(storedQuestions(studentId)).toJson(QJsonDocument::Compact));
+    // Nothing is handed on: what stays asks for it (couplingsTogether)
     m_store->beginBatch();
     bool ok = true;
     for (const QString &id : ids) {
+        const QVariantMap c = m_store->get(u"coupling"_s, id);
+        if (c.value(u"student_id"_s).toString() != studentId)
+            continue;
         QVariantMap fields;
-        if (m_store->get(u"coupling"_s, id).value(u"ended"_s).toString().isEmpty())
+        if (c.value(u"ended"_s).toString().isEmpty())
             fields.insert(u"ended"_s, Qupil::Clock::today().toString(Qt::ISODate));
         if (confirmed)
             fields.insert(u"share_id"_s, QString());
         if (!fields.isEmpty())
             ok = m_store->update(u"coupling"_s, id, fields) && ok;
-    }
-    QStringList ofTheStudent = kAllowed;
-    ofTheStudent << u"practice_days"_s;
-    for (const QVariant &v : activeCouplings(studentId)) {
-        QVariantMap fields { { u"questions"_s, questions } };
-        for (const QString &what : std::as_const(ofTheStudent))
-            if (before.contains(what))
-                fields.insert(what, before.value(what));
-        ok = m_store->update(u"coupling"_s, v.toMap().value(u"id"_s).toString(), fields) && ok;
     }
     return m_store->endBatch(ok) && ok;
 }
@@ -291,13 +316,17 @@ bool DataService::deleteTask(const QString &id, bool forAll)
 QJsonArray DataService::storedQuestions(const QString &studentId, bool ofEndedToo) const
 {
     QList<QJsonObject> all;
-    // The ended ones last: they say what was read, their questions only when asked for
-    for (const QVariant &v : rows(u"SELECT questions, ended FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC"_s, { studentId }))
+    QSet<QString> together;
+    for (const QVariant &v : couplingsTogether(studentId))
+        together.insert(v.toMap().value(u"id"_s).toString());
+    // The ended ones last: they say what was read; the questions of those from before the student was
+    // coupled anew only when asked for
+    for (const QVariant &v : rows(u"SELECT id, questions, ended FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC"_s, { studentId }))
         for (const QJsonValue &q : QJsonDocument::fromJson(v.toMap().value(u"questions"_s).toString().toUtf8()).array()) {
             const QJsonObject one = q.toObject();
             const auto known = std::find_if(all.begin(), all.end(), [&one](const QJsonObject &o) { return o.value(u"id"_s) == one.value(u"id"_s); });
             if (known == all.end()) {
-                if (ofEndedToo || v.toMap().value(u"ended"_s).toString().isEmpty())
+                if (ofEndedToo || together.contains(v.toMap().value(u"id"_s).toString()))
                     all << one;
             } else if (one.value(u"read"_s).toBool())
                 known->insert(u"read"_s, true);

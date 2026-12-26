@@ -239,6 +239,7 @@ void StudentApp::save() const
                       {u"sentAt"_s, double(t.sentAt)},
                       {u"sentState"_s, double(t.sentState)},
                       {u"since"_s, double(t.since)},
+                      {u"legacy"_s, t.legacy},   // started without a connection: where uploads go
                       {u"said"_s, t.said}};
         if (!t.demo) {
             o.insert(u"link"_s, Booklet::encodeLink(t.link));
@@ -246,7 +247,6 @@ void StudentApp::save() const
         }
         if (t.left > 0) {
             o.insert(u"left"_s, double(t.left));
-            o.insert(u"legacy"_s, t.legacy);
             o.remove(u"booklet"_s);   // the tasks are gone from this device
         }
         return o;
@@ -562,6 +562,7 @@ QString StudentApp::addLink(const QString &text)
         t.left = 0;
         t.sending = false;
         t.refused = 0;
+        t.elsewhere = false;
         t.said = false;   // a goodbye may have been on its way: "here" is said again
         m_teachers.append(t);
         index = int(m_teachers.size()) - 1;
@@ -609,6 +610,7 @@ void StudentApp::removeTeacher(const QString &id)
                 gone.booklet = {};
                 gone.sending = false;   // (an upload on its way belongs to the entry that is removed)
                 gone.refused = 0;
+                gone.elsewhere = false;
                 m_leaving.append(gone);
             }
             m_teachers.removeAt(i);
@@ -869,14 +871,28 @@ void StudentApp::upload(Teacher &teacher)
                 scheduleUpload();   // (0: the entry is gone or was taken again, that one has its own)
         }
         if (left > 0) {
-            // The goodbye: said once, or the link is gone anyway (the teacher ended it)
-            if (sent || status == 401 || status == 404) {
-                if (m_leaving.removeIf([&](const Teacher &t) { return t.id == id && t.left == left; }) > 0)
-                    save();
+            // The goodbye: said once, or the link is gone anyway (the teacher ended it). "Not found" can
+            // also be the address: a Nextcloud before 29 has only the old one, a later one may not have
+            // it any more, and nobody loads the booklet again that would tell. So only when neither
+            // of them knows the link it is gone, with all that was not sent (review round 8)
+            const bool unknown = status == 401 || status == 404 || status == 405 || status == 501;
+            bool over = sent;
+            for (Teacher &t : m_leaving) {
+                if (t.id != id || t.left != left)
+                    continue;
+                t.sending = false;   // later again
+                if (!unknown)
+                    continue;
+                over = t.elsewhere && (status == 401 || status == 404);
+                if (!t.elsewhere)
+                    scheduleUpload();   // at once at the other address
+                t.elsewhere = !t.elsewhere;
+                t.legacy = !t.legacy;
             }
-            for (Teacher &t : m_leaving)
-                if (t.id == id && t.left == left)
-                    t.sending = false;   // later again
+            if (over)
+                m_leaving.removeIf([&](const Teacher &t) { return t.id == id && t.left == left; });
+            if (over || unknown)
+                save();
             return;
         }
         Teacher *t = find(id);

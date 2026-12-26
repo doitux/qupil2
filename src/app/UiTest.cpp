@@ -37,6 +37,7 @@
 #include <QJSValue>
 
 #include "AppController.h"
+#include "BookletService.h"
 #include "Database.h"
 #include "Store.h"
 #include "SyncController.h"
@@ -4395,6 +4396,22 @@ void UiTest::addCases()
                 << check(u"Lena is still there"_s, [this, flowMembership] {
                        return !m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString().isEmpty();
                    })
+                // The coupling has ended, but that could not be kept: no word of the internet (review round 8)
+                << act(u"deleting, and the end of the coupling cannot be saved"_s, [this, flowMembership] {
+                       const QString student = m_data->get(u"membership"_s, *flowMembership).value(u"student_id"_s).toString();
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->metaObject()->indexOfProperty("removal") >= 0)
+                               o->setProperty("removal", QVariantMap { { u"id"_s, student }, { u"name"_s, u"Lena"_s }, { u"archived"_s, false } });
+                       if (auto *booklet = BookletService::instance())
+                           emit booklet->ended(student, u"save"_s);
+                   })
+                << check(u"that is said"_s, [this] {
+                       for (QObject *o : m_window->findChildren<QObject *>())
+                           if (o->objectName() == u"removalProblem"_s && o->property("opened").toBool())
+                               return o->property("text").toString().startsWith(u"Das konnte nicht gespeichert werden"_s);
+                       return false;
+                   })
+                << tap(u"^OK$"_s)
                 // A lesson that cannot be saved does not change its card's setting either (OP-05)
                 << tap(u"^Unterricht wählen$"_s) << tap(u"menuitem:^Unterricht bearbeiten$"_s) << see(u"^Aufgaben verwenden$"_s)
                 << tap(u"^Aufgaben verwenden$"_s, u"tasks off in the editor"_s)
