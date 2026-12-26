@@ -199,19 +199,12 @@ void BookletService::endCoupling(const QString &studentId)
     }
     // confirmed: the link no longer works (asked the link itself), so its share id is
     // cleared; until then the student is not deleted (DataService::linkMayRemain, D-33)
-    const auto markEnded = [this](const QVariantMap &c, bool confirmed) {
-        QVariantMap fields;
-        if (c.value(u"ended"_s).toString().isEmpty())
-            fields.insert(u"ended"_s, Clock::today().toString(Qt::ISODate));
-        if (confirmed)
-            fields.insert(u"share_id"_s, QString());
-        if (!fields.isEmpty())
-            m_data->update(u"coupling"_s, c.value(u"id"_s).toString(), fields);
-    };
     if (!available()) {
         // Without the Nextcloud the link cannot go: ended here, not confirmed
+        QStringList all;
         for (const QVariant &v : open)
-            markEnded(v.toMap(), false);
+            all << v.toMap().value(u"id"_s).toString();
+        m_data->endCouplings(studentId, all, false);
         emit ended(studentId, u"no-nextcloud"_s);
         return;
     }
@@ -246,7 +239,7 @@ void BookletService::endCoupling(const QString &studentId)
             states << state;
         }
         return states;
-    }, [this, studentId, job, open, markEnded, data, dataNow](const QList<State> &states) {
+    }, [this, studentId, job, open, data, dataNow](const QList<State> &states) {
         setRunning(job, false);
         if (dataNow() != data) {
             emit ended(studentId, u"offline"_s);   // tried again with the data that is open now
@@ -254,15 +247,18 @@ void BookletService::endCoupling(const QString &studentId)
         }
         bool unknown = false;
         bool works = false;
+        QStringList gone;
         for (qsizetype i = 0; i < open.size(); ++i) {
             const State state = i < states.size() ? states.at(i) : State::Unknown;
             if (state == State::Gone)
-                markEnded(open.at(i).toMap(), true);
+                gone << open.at(i).toMap().value(u"id"_s).toString();
             else if (state == State::Works)
                 works = true;   // an active coupling stays active, as before
             else
                 unknown = true;
         }
+        if (!gone.isEmpty())
+            m_data->endCouplings(studentId, gone, true);
         // Not reachable: try again later; still working: removable only from the account
         // or the Nextcloud it was made on
         emit ended(studentId, unknown ? u"offline"_s : works ? u"link-works"_s : QString());

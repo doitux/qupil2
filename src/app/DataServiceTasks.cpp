@@ -47,29 +47,68 @@ QVariantMap feedbackMap(const QString &json)
 
 } // namespace
 
+namespace {
+const QStringList kAllowed { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s };
+} // namespace
+
+QVariantList DataService::activeCouplings(const QString &studentId) const
+{
+    // The one that takes answers first, then the newest: its code is the one to show
+    return rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' "
+                u"ORDER BY receives <> 0 DESC, created DESC, id DESC"_s, { studentId });
+}
+
 QVariantMap DataService::coupling(const QString &studentId) const
 {
-    const QVariantList r = rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' "
-                                u"ORDER BY created DESC, id DESC LIMIT 1"_s, { studentId });
-    return r.isEmpty() ? QVariantMap() : r.first().toMap();
+    // Coupled on two devices of the teacher before they knew of each other, a student has two.
+    // What is the student's and not the folder's is put together here, for everyone who asks:
+    // what one of them forbids is forbidden (the other one may only not know of it), and of each
+    // practice day the newest word counts (review round 7)
+    const QVariantList all = activeCouplings(studentId);
+    if (all.isEmpty())
+        return {};
+    QVariantMap c = all.first().toMap();
+    if (all.size() == 1)
+        return c;
+    QJsonObject days;
+    for (const QVariant &v : all) {
+        const QVariantMap one = v.toMap();
+        for (const QString &what : kAllowed)
+            if (c.contains(what) && one.value(what).toInt() == 0)
+                c.insert(what, 0);
+        const QJsonObject said = QJsonDocument::fromJson(one.value(u"practice_days"_s).toString().toUtf8()).object();
+        for (auto it = said.constBegin(); it != said.constEnd(); ++it)
+            if (!days.contains(it.key()) || it.value().toObject().value(u"at"_s).toDouble() > days.value(it.key()).toObject().value(u"at"_s).toDouble())
+                days.insert(it.key(), it.value());
+    }
+    if (c.contains(u"practice_days"_s) && !days.isEmpty())
+        c.insert(u"practice_days"_s, QString::fromUtf8(QJsonDocument(days).toJson(QJsonDocument::Compact)));
+    return c;
 }
 
 bool DataService::isCoupled(const QString &studentId) const
 {
-    return !coupling(studentId).isEmpty();
+    return !activeCouplings(studentId).isEmpty();
 }
 
 bool DataService::allowInBooklet(const QString &studentId, const QString &what, bool allowed)
 {
-    const QVariantMap c = coupling(studentId);
-    if (c.isEmpty() || !QStringList { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s }.contains(what))
+    const QVariantList all = activeCouplings(studentId);
+    if (all.isEmpty() || !kAllowed.contains(what))
         return false;
-    return update(u"coupling"_s, c.value(u"id"_s).toString(), { { what, allowed ? 1 : 0 } });
+    m_store->beginBatch();
+    bool ok = true;
+    for (const QVariant &v : all)
+        ok = m_store->update(u"coupling"_s, v.toMap().value(u"id"_s).toString(), { { what, allowed ? 1 : 0 } }) && ok;
+    return m_store->endBatch(ok) && ok;
 }
 
 bool DataService::endCouplings(const QString &studentId, const QStringList &ids, bool confirmed)
 {
-    Q_UNUSED(studentId)
+    // What is the student's goes on with the couplings that stay
+    const QVariantMap before = coupling(studentId);
+    const QString questions = QString::fromUtf8(QJsonDocument(storedQuestions(studentId)).toJson(QJsonDocument::Compact));
+    m_store->beginBatch();
     bool ok = true;
     for (const QString &id : ids) {
         QVariantMap fields;
@@ -78,9 +117,18 @@ bool DataService::endCouplings(const QString &studentId, const QStringList &ids,
         if (confirmed)
             fields.insert(u"share_id"_s, QString());
         if (!fields.isEmpty())
-            ok = update(u"coupling"_s, id, fields) && ok;
+            ok = m_store->update(u"coupling"_s, id, fields) && ok;
     }
-    return ok;
+    QStringList ofTheStudent = kAllowed;
+    ofTheStudent << u"practice_days"_s;
+    for (const QVariant &v : activeCouplings(studentId)) {
+        QVariantMap fields { { u"questions"_s, questions } };
+        for (const QString &what : std::as_const(ofTheStudent))
+            if (before.contains(what))
+                fields.insert(what, before.value(what));
+        ok = m_store->update(u"coupling"_s, v.toMap().value(u"id"_s).toString(), fields) && ok;
+    }
+    return m_store->endBatch(ok) && ok;
 }
 
 QVariantList DataService::openLinks(const QString &studentId) const
@@ -462,8 +510,7 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
 
 QVariantMap DataService::couplingOfBooklet(const QString &studentId, const QString &couplingId) const
 {
-    // What the teacher allows is one thing per student, the newest coupling says it (as on the
-    // coupling sheet). Whether a folder takes uploads at all is the folder's own (round 6)
+    // What the teacher allows is one thing per student (coupling()). Whether a folder takes uploads at all is the folder's own (round 6)
     QVariantMap c = coupling(studentId);
     if (!c.isEmpty() && !couplingId.isEmpty())
         c.insert(u"receives"_s, m_store->get(u"coupling"_s, couplingId).value(u"receives"_s, 1));

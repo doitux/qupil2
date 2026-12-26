@@ -124,6 +124,7 @@ public:
 
     QMap<QString, QByteArray> files;
     QSet<QString> folders;
+    QSet<QString> links;   // shares by link that work: the token, here the share id too
     int requests = 0;
 
 private:
@@ -201,6 +202,13 @@ private:
                 { u"poll"_s, QJsonObject { { u"token"_s, u"t"_s }, { u"endpoint"_s, url().toString() + u"/index.php/login/v2/poll"_s } } } }).toJson());
         } else if (target.contains("/ocs/v1.php/cloud/user")) {
             reply(socket, 200, R"({"ocs":{"data":{"id":"neu"}}})");
+        } else if (verb == "DELETE" && target.contains("/shares/")) {
+            links.remove(QString::fromUtf8(target.mid(target.lastIndexOf('/') + 1).split('?').first()));
+            reply(socket, 200, R"({"ocs":{"meta":{"statuscode":200},"data":[]}})");
+        } else if (target.contains("/public.php/dav/files/")) {
+            reply(socket, links.contains(QString::fromUtf8(target).section(u"/files/"_s, 1).section(u'/', 0, 0)) ? 207 : 404);
+        } else if (target.contains("/public.php/webdav")) {
+            reply(socket, 401);
         } else {
             dav(socket, verb, filePath(target), filePath(destination), body, onlyNew);
         }
@@ -1714,18 +1722,57 @@ private slots:
         QVERIFY(quiet(service));
         QCOMPARE(data.couplingDevices(student).value(u"left"_s).toInt(), 1);
         QCOMPARE(data.couplingDevices(student).value(u"leftDate"_s).toString(), QDateTime::fromMSecsSinceEpoch(start + 5002 + 2 * 24 * 3600 * 1000).date().toString(Qt::ISODate));
-        // Read again on the sheet: also what only the older coupling has
-        QVERIFY(store.update(u"coupling"_s, both.at(0).toMap().value(u"id"_s).toString(),
+        // Read again on the sheet: also what only the coupling has that takes no uploads
+        QVERIFY(store.update(u"coupling"_s, both.at(1).toMap().value(u"id"_s).toString(),
                              { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { readOne, QJsonObject { { u"id"_s, u"q2"_s }, { u"text"_s, u"Wann?"_s }, { u"at"_s, double(start) + 1 } } }).toJson(QJsonDocument::Compact)) } }));
         QCOMPARE(data.openQuestions(student).size(), 1);
         QVERIFY(data.markQuestionsRead(student));
         QVERIFY(data.openQuestions(student).isEmpty());
         QCOMPARE(data.questions(student).size(), 2);
         // Read on one device of the teacher, new on the other
-        QVERIFY(store.update(u"coupling"_s, both.at(1).toMap().value(u"id"_s).toString(),
+        QVERIFY(store.update(u"coupling"_s, both.at(0).toMap().value(u"id"_s).toString(),
                              { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { question }).toJson(QJsonDocument::Compact)) } }));
         QCOMPARE(data.questions(student).size(), 2);
-        QCOMPARE(data.openQuestions(student).size(), 1);   // the second one, which only the older coupling has
+        QCOMPARE(data.openQuestions(student).size(), 1);   // the second one, which only the other one has, that takes no uploads
+    }
+
+    void oneOfTwoCouplingsEnds()
+    {
+        // Two couplings, one of them made from another Nextcloud, whose link cannot be ended from
+        // here: it stays, with what the teacher allows and the questions (review round 7)
+        FakeCloud cloud;
+        signIn(cloud);
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QVERIFY(db.open(QDir(device.temp.path()).filePath(u"end.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        cloud.links = { u"stays"_s, u"goes"_s };
+        const auto couple = [&](const QString &link, const QString &server, const QString &day) {
+            return store.create(u"coupling"_s, { { u"student_id"_s, student }, { u"server"_s, server }, { u"token"_s, link }, { u"share_id"_s, link },
+                                                 { u"password"_s, u"pw"_s }, { u"folder"_s, u"Qupil Übeheft/"_s + link }, { u"created"_s, day },
+                                                 { u"key"_s, QString::fromLatin1(Crypto::randomBytes(Crypto::KeySize).toBase64()) } });
+        };
+        const QString stays = couple(u"stays"_s, cloud.url().toString() + u"/other"_s, u"2026-11-01"_s);
+        const QString goes = couple(u"goes"_s, cloud.url().toString(), u"2026-11-02"_s);
+        // As another device of the teacher left them: off, and a question, only in the one that goes
+        QVERIFY(store.update(u"coupling"_s, goes, { { u"allow_feedback"_s, 0 }, { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Wann?\",\"at\":1763600000000}]"_s } }));
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        QSignalSpy ended(&service, &BookletService::ended);
+        service.endCoupling(student);
+        QVERIFY(waitUntil([&] { return ended.count() == 1; }));
+        QCOMPARE(ended.at(0).at(1).toString(), u"link-works"_s);
+        QVERIFY(!store.get(u"coupling"_s, goes).value(u"ended"_s).toString().isEmpty());
+        QCOMPARE(store.get(u"coupling"_s, goes).value(u"share_id"_s).toString(), QString());
+        const QVariantMap left = data.coupling(student);
+        QCOMPARE(left.value(u"id"_s).toString(), stays);
+        QCOMPARE(left.value(u"share_id"_s).toString(), u"stays"_s);
+        QCOMPARE(left.value(u"allow_feedback"_s).toInt(), 0);
+        QCOMPARE(left.value(u"allow_questions"_s).toInt(), 1);
+        QCOMPARE(data.openQuestions(student).size(), 1);
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
     }
 
     void anAnswerWaitsForTheOtherFile()

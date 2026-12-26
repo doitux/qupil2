@@ -244,7 +244,8 @@ public:
         to the lesson of its date; an open one moves on to the next lesson (since: the lesson
         it was first given in). Notes stay private as they are.
     */
-    //! The active coupling of a student ({} when not coupled)
+    //! The active coupling of a student ({} when not coupled). With two of them: the one that takes
+    //! answers, else the newest, with what both say of the student (allow_*, practice_days)
     Q_INVOKABLE QVariantMap coupling(const QString &studentId) const;
     Q_INVOKABLE bool isCoupled(const QString &studentId) const;
     //! What the teacher lets the student send: \a what is allow_feedback, allow_questions or allow_days
@@ -569,6 +570,7 @@ private:
     QStringList bookletMemberships(const QString &studentId) const;
     QJsonObject bookletFrame(const QVariantMap &coupling, const QStringList &memberships) const;
     QJsonObject practiceBookletForOldApps(const QString &studentId, const QString &couplingId) const;
+    QVariantList activeCouplings(const QString &studentId) const;
     QVariantMap couplingOfBooklet(const QString &studentId, const QString &couplingId) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 

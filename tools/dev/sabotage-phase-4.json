@@ -522,8 +522,8 @@
   "edits": [
    {
     "file": "qml/editors/BookletSheet.qml",
-    "find": "{ allow_days: checked ? 1 : 0 }",
-    "replace": "{ allow_questions: checked ? 1 : 0 }"
+    "find": "\"allow_days\", checked)",
+    "replace": "\"allow_questions\", checked)"
    }
   ],
   "ui": {
@@ -2895,6 +2895,186 @@
    "binary": "tst_tasks",
    "test": "questionsAndRead",
    "expect": "(m_data->questions(m_student).size())"
+  }
+ },
+ {
+  "name": "P4 R8 added after a lesson without a round",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "ownRound && asRunning",
+    "replace": "asRunning"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutARound",
+   "expect": "!inBook(forgotten).value(u\"answer\"_s).toBool(true)"
+  }
+ },
+ {
+  "name": "P4 R8 added after a resting lesson",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "isLive(at) && at.value(u\"entry_id\"_s) == previous.value(u\"entry_id\"_s)",
+    "replace": "isLive(at)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterARestingLesson",
+   "expect": "!asks.value(forgotten)"
+  }
+ },
+ {
+  "name": "P4 R8 corrected twice is still of the round",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "         at = m_data->m_store->get(u\"lesson_close\"_s, at.value(u\"predecessor\"_s).toString())) {",
+    "replace": "         at = QVariantMap()) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "addedAfterALessonWithoutARound",
+   "expect": "inBook(fourth).value(u\"answer\"_s).toBool()"
+  }
+ },
+ {
+  "name": "P4 R8 what one coupling forbids is forbidden",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (c.contains(what) && one.value(what).toInt() == 0)",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(allowed())"
+  }
+ },
+ {
+  "name": "P4 R8 the days of all couplings",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (c.contains(u\"practice_days\"_s) && !days.isEmpty())",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(days())"
+  }
+ },
+ {
+  "name": "P4 R8 the newest word of a day",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (!days.contains(it.key()) || it.value().toObject().value(u\"at\"_s).toDouble() > days.value(it.key()).toObject().value(u\"at\"_s).toDouble())",
+    "replace": "if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(days())"
+  }
+ },
+ {
+  "name": "P4 R8 the switch is for all couplings",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        ok = m_store->update(u\"coupling\"_s, v.toMap().value(u\"id\"_s).toString(), { { what, allowed ? 1 : 0 } }) && ok;",
+    "replace": "        ok = (v != all.first() || m_store->update(u\"coupling\"_s, v.toMap().value(u\"id\"_s).toString(), { { what, allowed ? 1 : 0 } })) && ok;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(allowed())"
+  }
+ },
+ {
+  "name": "P4 R8 only the switches",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "all.isEmpty() || !kAllowed.contains(what)",
+    "replace": "all.isEmpty()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "!m_data->allowInBooklet(m_student, u\"key\"_s, false)"
+  }
+ },
+ {
+  "name": "P4 R8 the end hands on the days and the switches",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            if (before.contains(what))\n                fields.insert",
+    "replace": "            if (false)\n                fields.insert"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(days())"
+  }
+ },
+ {
+  "name": "P4 R8 the end hands on the questions",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "QVariantMap fields { { u\"questions\"_s, questions } };",
+    "replace": "QVariantMap fields;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(m_data->questions(m_student).size())"
+  }
+ },
+ {
+  "name": "P4 R8 the folder that takes answers first",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "ORDER BY receives <> 0 DESC, created DESC",
+    "replace": "ORDER BY created DESC"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatBelongsToTheStudentNotToACoupling",
+   "expect": "(m_data->coupling(m_student).value(u\"id\"_s).toString())"
+  }
+ },
+ {
+  "name": "P4 R8 ending over the network hands on",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "            m_data->endCouplings(studentId, gone, true);",
+    "replace": "            for (const QString &id : gone)\n                m_data->update(u\"coupling\"_s, id, { { u\"ended\"_s, u\"2026-11-20\"_s }, { u\"share_id\"_s, QString() } });"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "oneOfTwoCouplingsEnds",
+   "expect": "(left.value(u\"allow_feedback\"_s).toInt())"
   }
  }
 ]

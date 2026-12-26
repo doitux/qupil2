@@ -1318,6 +1318,16 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
         asGiven.insert(u"state"_s, was.value(u"state"_s));
         given << stateEntry(asGiven, pointsOf(t, was.value(u"points"_s).toList()), was.value(u"round"_s).toBool());
     }
+    // Did the lesson itself begin a round? When it gave nothing to practise (or its tasks rest), the
+    // running round is of a lesson before, and what is added here was not given there (review round 7)
+    bool ownRound = false;
+    QSet<QString> seen;
+    for (QVariantMap at = previous; !ownRound && isLive(at) && at.value(u"entry_id"_s) == previous.value(u"entry_id"_s)
+                                    && !seen.contains(at.value(u"id"_s).toString());
+         at = m_data->m_store->get(u"lesson_close"_s, at.value(u"predecessor"_s).toString())) {
+        seen.insert(at.value(u"id"_s).toString());
+        ownRound = at.value(u"new_round"_s).toInt() == 1;
+    }
     // A whole task really given but not entered (A1, D-13): only when the teacher marks it, and
     // only a task of this student on this card; a later idea is never a correction (I-17)
     for (const QVariant &v : tasks(card, studentId)) {
@@ -1331,7 +1341,7 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
         QVariantMap asRunning = t;
         if (t.value(u"state"_s).toInt() == Finished || t.value(u"state"_s).toInt() == Paused)
             asRunning.insert(u"state"_s, int(Active));
-        given << stateEntry(asRunning, pointsOf(t, {}), asRunning.value(u"state"_s).toInt() == Active);
+        given << stateEntry(asRunning, pointsOf(t, {}), ownRound && asRunning.value(u"state"_s).toInt() == Active);
     }
     const QVariantMap publicState { { u"tasks"_s, numbered(given, true) } };
     if (toJson(publicState) == toJson(previousState))

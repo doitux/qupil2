@@ -200,8 +200,11 @@ goodbye waits as without a connection.
   other) both stay: both folders get the booklet and are looked at, each with its own devices and
   files; the coupling sheet counts a device that has either. Whether a folder takes uploads
   (`receives`) is its own matter too; what the teacher allows, the practice days and the questions are
-  the student's (kept with the newest coupling; `DataService::storedQuestions` reads all of them,
-  and what was read in one that has ended stays read). Practice days that arrived count whichever
+  the student's: `DataService::coupling` puts them together for everyone who asks (what one of
+  the couplings forbids is forbidden, of each day the newest word counts), kept with the one that
+  takes answers, else the newest; its code is the one shown. The switches (`allowInBooklet`) set all of them, and one that ends hands on
+  what it has (`endCouplings`). `DataService::storedQuestions` reads the questions of all of them,
+  and what was read in one that has ended stays read. Practice days that arrived count whichever
   folder brought them; only asking for them depends on the folder's `receives`.
   Which devices there are changes nothing in a booklet, so it starts no other round.
 - **The teacher's side:** `DataService::couplingDevices()` gives counts and days for the

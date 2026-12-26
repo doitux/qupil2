@@ -1184,9 +1184,12 @@ private slots:
             QCOMPARE(m_data->practiceBooklet(m_student, c).value(u"days"_s).toObject().size(), 3);
         // The newer one ends: nothing that came through it is gone
         const auto ended = [&](const QString &id) { return !m_store->get(u"coupling"_s, id).value(u"ended"_s).toString().isEmpty(); };
+        QVERIFY(m_store->update(u"coupling"_s, second, { { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000,\"read\":true}]"_s } }));
         QVERIFY(m_data->endCouplings(m_student, { second }, true));
         QVERIFY(ended(second) && !ended(first));
         QCOMPARE(days(), both);
+        QCOMPARE(m_data->questions(m_student).size(), 1);
+        QVERIFY(m_data->openQuestions(m_student).isEmpty());
 
         // Switched off, then coupled on the other device, which knows nothing of that: stays off
         const auto allowed = [&] {
@@ -1211,7 +1214,8 @@ private slots:
         QVERIFY(m_data->allowInBooklet(m_student, u"allow_feedback"_s, true));
         QCOMPARE(allowed(), QStringList({ u"100 10"_s, u"100 10"_s }));
         QVERIFY(m_data->allowInBooklet(m_student, u"allow_feedback"_s, false));
-        QVERIFY(m_store->update(u"coupling"_s, first, { { u"allow_questions"_s, 1 } }));   // off only in the one that ends
+        QVERIFY(m_store->update(u"coupling"_s, first, { { u"allow_questions"_s, 1 } }));
+        QVERIFY(m_store->update(u"coupling"_s, third, { { u"allow_questions"_s, 0 } }));   // off only in the one that ends
         QVERIFY(m_data->allowInBooklet(m_student, u"allow_days"_s, true));
         QVERIFY(m_data->endCouplings(m_student, { third }, false));
         QCOMPARE(allowed(), QStringList { u"001 00"_s });
