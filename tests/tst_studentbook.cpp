@@ -1155,6 +1155,12 @@ private slots:
         const QStringList all { u"2026-11-18"_s, u"2026-11-20"_s, u"2026-11-21"_s };
         QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), all);
         QVERIFY(m_store->update(u"coupling"_s, second, { { u"ended"_s, u"2026-11-20"_s } }));
+        // The folder takes no uploads any more: not asked, but what came before is shown and counts
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"receives"_s, 0 } }));
+        QVERIFY(!m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(true));
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), all);
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-21"_s, day(false, 6000) } }));
+        QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"receives"_s, 1 } }));
         // The teacher switches them off: not asked, not shown, not taken in
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"allow_days"_s, 0 } }));
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);

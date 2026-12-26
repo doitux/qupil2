@@ -794,8 +794,8 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "? u\"last\"_s : u\"date\"_s",
-    "replace": "? u\"date\"_s : u\"date\"_s"
+    "find": "contains(u\"last\"_s) ? u\"last\"_s : u\"date\"_s",
+    "replace": "contains(u\"last\"_s) ? u\"date\"_s : u\"date\"_s"
    }
   ],
   "unit": {
@@ -2774,7 +2774,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "twoCouplingsOfOneStudent",
-   "expect": "(uploads(used))"
+   "expect": "(uploads(other))"
   }
  },
  {
@@ -2834,7 +2834,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": "m_data->applyAnswers(m_student, {}, { { u\"2026-11-18\"_s, day(true, 5000)"
+   "expect": "m_data->applyAnswers(m_student, {}, { { u\"2026-11-21\"_s, day(false, 6000)"
   }
  },
  {

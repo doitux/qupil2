@@ -1640,15 +1640,14 @@ private slots:
                                                    { u"key"_s, QString::fromLatin1(key.toBase64()) } }).isEmpty());
         }
         const qint64 start = Clock::now().addDays(-1).toMSecsSinceEpoch();
-        // The first one has a question the teacher has read; the newer one takes no uploads
+        // The newer one takes no uploads, and has a question the teacher has read there
         const QJsonObject question { { u"id"_s, u"q1"_s }, { u"text"_s, u"Welcher Fingersatz?"_s }, { u"at"_s, double(start) } };
         QJsonObject readOne = question;
         readOne.insert(u"read"_s, true);
         const QVariantList both = data.couplings();
         QCOMPARE(both.size(), 2);
-        QVERIFY(store.update(u"coupling"_s, both.at(0).toMap().value(u"id"_s).toString(),
-                             { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { readOne }).toJson(QJsonDocument::Compact)) } }));
-        QVERIFY(store.update(u"coupling"_s, both.at(1).toMap().value(u"id"_s).toString(), { { u"receives"_s, 0 } }));
+        QVERIFY(store.update(u"coupling"_s, both.at(1).toMap().value(u"id"_s).toString(),
+                             { { u"receives"_s, 0 }, { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { readOne }).toJson(QJsonDocument::Compact)) } }));
         const auto put = [&](const QString &folder, const QString &name, qint64 ms, int works, bool left = false) {
             QJsonObject content { { u"since"_s, double(start) } };
             if (folder == used)
