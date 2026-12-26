@@ -1,0 +1,70 @@
+# Prüfauftrag PR #32, Runde 8 (Prüfstelle 2)
+
+**Stand: BEREIT – Code-Commit `8d4fd6ac` (danach nur Tests, Sabotagefälle, Bericht, Sabotage-Ausgabe und diese Datei).** Bitte genau diesen Stand prüfen
+(oder den neuesten Stand des Branches, falls diese Datei dann einen neueren Commit nennt).
+
+**Prüfauftrag: PR #32 (Qupil 2, Phase 4: Schüler-App „Das läuft“, Rückmeldung je Runde, Übetage), vollständiges Review**
+
+Repository `github.com/doitux/qupil2`, Branch `feature/phase-4-schueler-app`, PR #32, Basis `main` (dort sind PR #30 und PR #31 gemergt).
+
+**Dein Auftrag ist der gesamte neue und geänderte Code, in der Tiefe:** der vollständige Diff `main...feature/phase-4-schueler-app`
+(83 Dateien, rund +10900/−540 Zeilen, ohne `i18n/`; erzeugte Übersetzungsdateien in `i18n/` kannst du überspringen). Dazu gehören C++ der Lehrer-App
+(`src/app/DataServiceBooklet.cpp`, `DataServiceTasks.cpp`, `DataServicePractice.cpp`, `Practice*`, `BookletService*`, `SyncController.cpp`, `src/core/Schema*`,
+`src/core/FolderSync*`, `UiTest.cpp`), der gemeinsame Teil (`src/shared/Booklet*`, neu `AnswerMerge.h` und `OldAppName.h`), die Schüler-App (`student/src`, `student/qml`, `student/i18n/strings.py`), QML der
+Lehrer-App (`qml/AppDialog.qml`, `qml/components/PracticeTasksCard.qml`, `qml/editors/BookletSheet.qml`, `qml/pages/StudentDetail.qml`, `qml/idea/*`), alle Tests, die
+Werkzeuge (`.github/scripts/testflight-collect.py`, `.github/workflows/ui-test.yml`, `tools/dev/sabotage.py`, `check-rules.py`, `sabotage-phase-4.json`), `docs/student-app.md`, `docs/tasks-model.md` und `.qupil-wissen`.
+
+Der Prüfbericht (Entwurf, inhaltlich vollständig) `.qupil-wissen/pruefauftraege/phase-4-bericht-entwurf.md` beschreibt, was sich ändert (§1), wie es gebaut ist (§2), die Vorprüfung, **alle Befunde der Runden 1 bis 7 mit Reparatur
+und Nachweis (Abschnitte „Review-Runde 1“ bis „Review-Runde 7“)**, die Läufe (§5) und Fragen (§6).
+
+**Bitte gegen den Code prüfen und nicht als Befund melden, wenn es so ist:** Im Testmodus schreibt Qupil mit Absicht nichts in die Nextcloud. Echte Daten
+bleiben bis Phase 6 auf Schema 8 und bekommen nur Format 1. Testdaten einer früheren Version müssen einmal zurückgesetzt werden. Gruppen und verbundene Karten
+kommen in Phase 7 (OP-90). Die Punkte OP-91 bis OP-96 sind bekannt und gehören zu Phase 6. Schüler-Apps von vor Format 2 haben eine Zeit für die ganze Antwort; dort bringt die neuere wie auf `main` alle Teile mit. Das
+bisherige Heft (Format 1, echte Daten) trägt nur eine Zeit je Antwort; die Grenzen daraus, auch neben einem noch nicht aktualisierten Qupil der Lehrkraft, stehen in `docs/student-app.md`.
+
+**Einstufung:** nach Leitplanke B und Ausstiegsregel Y (Leitlinien §4.4). **Freigabeblocker** ist, was bei normaler Nutzung passieren kann, auch mit Geräten
+nacheinander. Was erst nach einer zentralen Absicherung passiert oder gleichzeitig offene Fenster braucht, ist „Später“. **Immer Blocker:** Privates beim
+Schüler (S4), verlorene gespeicherte Notizen (S1), Testdaten in echten Daten oder umgekehrt, Gerätedaten durch leere ersetzt. Im Zweifel Blocker. Bitte schreibe
+die Regel dazu. Merge nach `main` ist keine Freigabe (§5.3).
+
+Stellen, an denen ich selbst etwas vermute (zusätzliche Hinweise, **sie begrenzen den Umfang nicht**; am wertvollsten sind Befunde dort, wo ich nichts vermutet habe):
+- **Was dem Schüler gehört, aus allen Kopplungen (Runde 7):** `DataService::coupling` legt Erlaubnisse („aus“ gewinnt) und Übetage (je Tag das neueste Wort) zusammen, `allowInBooklet` setzt alle, `endCouplings` gibt weiter.
+  Liest oder schreibt noch jemand nur eine Zeile? Lässt sich ein Schalter irgendwo nicht mehr einschalten, oder geht etwas ungewollt an?
+- **Runde der Stunde (Runde 7):** `Practice::correct` fragt eine nachgetragene Aufgabe nur ab, wenn die Stunde selbst eine Runde begonnen hat. Wird irgendwo eine Aufgabe zu Unrecht nicht abgefragt, oder gilt anderswo
+  noch die letzte Runde als die der letzten Stunde?
+- **„Die neueste Zeile ist die richtige“:** Das war die Ursache in Runde 7. Wo wird sonst noch die neueste, erste oder einzige Zeile genommen, obwohl es zwei geben kann?
+- **Aufgaben, nach denen keine Runde fragt (Runde 6):** im bisherigen Heft nur zum Lesen. Kommt eine Antwort darauf irgendwo falsch an, oder steht dort etwas, das nicht hineingehört?
+- **Abschluss vor seiner Aufgabe** (`Practice::stateIsKnown`): Bleibt ein Heft auf Dauer stehen, weil ein Datensatz nie kommt?
+- **Alter jedes Antwortteils auf dem ganzen Kreis (Runden 4 und 5, echte Daten):** Qupil speichert es in `task.feedback` (`partTimes`), schickt es neben den Antworten zurück (`feedbackTimes`), die App
+  wiederholt nicht Angetipptes damit (`echoTimes`, `updateFeedback`). Entsteht irgendwo noch eine zu junge Zeit? Geht ein ungesendetes Wort verloren?
+- **Runde nach einer Runde** (`BookletService`, `m_again`): Schreibt Qupil nach neuen Antworten endlos oder zu oft?
+- **Aufräumen der Dateien** (`Booklet::collect`): Die einzige Datei mit dem neuesten Wort und beschädigte ältere Dateien bleiben höchstens 120 Tage. Kann etwas gehen, das nicht gespeichert ist?
+- **Abgelehnter Upload (403)** (`StudentApp::upload`): späterer Dateiname, dreimal sofort, dann mit dem nächsten Aktualisieren. Endlosschleife, hängender Eintrag, mehrere Lehrkräfte?
+- **„Gegeben“ aus dem internen Stand** (`Practice::givenTasks`, genutzt von `studentState` und `stateIsKnown`): Verliert der Schüler irgendwo eine zu Recht gegebene Aufgabe, oder bleibt sein Heft
+  stehen, obwohl alle Abschlüsse in Ordnung sind?
+- **Bisheriges Heft auf echten Daten:** jede Mischung aus alter und neuer Schüler-App, altem und neuem Lehrer-Qupil, zwei Geräten der Lehrkraft und einer fehlenden Datei: irgendwo schlechter als auf `main`?
+- **Wechsel zwischen beiden Heften** in beide Richtungen, App dazwischen aktualisiert, Uhren vor oder nach (`lastFileOfAnOlderApp`).
+- **S4:** `Practice::studentState` prüft Schüler, Karte, Aufgabe, „geplant“, Entwurf und ob ein Abschluss die Aufgabe gegeben hat. Fällt etwas Berechtigtes weg (verbundene Karten, Lektionswechsel)? Kommt anderswo Privates oder ein Titel hinein, auch über `bookletFrame`?
+- **`Practice::stateIsKnown`** prüft jetzt jede Aufgabe und jeden Punkt: Gilt ein gültiger alter Abschluss irgendwo als unlesbar, sodass der Schüler nichts Neues bekommt?
+- **Schüler-App mit Tastatur und Vorlesefunktion:** `TapArea.qml` ersetzt alle `MouseArea` zum Antippen. Leidet das Tippen mit dem Finger oder das Rollen?
+- **Übetage:** Zeitzonen, mehrere Unterrichte mit jedem Abstand (Entscheidung B: je Unterricht seit dessen letzter Stunde; in Runde 3 geändert: jeder hat sein Fenster, das früheste zählt), die Kopplung entscheidet
+  statt des Schalters der Karte, Schalter aus und wieder an.
+- **Reihenfolge der Dateien in der App:** heft2, heft, dann der alte öffentliche WebDAV; Fehleranzeige und ein altes Heft auf dem Gerät.
+- **`key.json` und „neu beginnen“** laufen auf echten Daten (OP-85, OP-86): Kann ein gesunder Ordner beiseitegelegt werden?
+- **`AppDialog`** rollt jetzt (OP-89): Wird ein anderes Fenster schlechter?
+
+Bitte achte besonders auf:
+- **Fachliche Richtigkeit** gegen `.qupil-wissen/projekt-entscheidungen.md` (vor allem 17.12. und 24.12.2026), das Gesamtkonzept (D-01 bis D-36, I-01 bis I-29) und die Roadmap der Phase 4.
+- **Datenwege:** halbe Zustände, Abbruch mittendrin, fremde Daten, mehrere Einträge, jeder Zustand der Daten.
+- **Sicherheitsgrenzen S1–S5** und die **Grenze echte Daten / Testmodus**.
+- **Oberfläche:** Handy und Tablet, mit und ohne Bildschirmtastatur, Barrierefreiheit, alle vier Sprachen (Lehrer-App „Sie“, Schüler-App „du“).
+- **Tests:** beweisen sie, was sie behaupten? Fehlen Gegenproben?
+- **Abgleich mit den Leitlinien** und **Offene Punkte** im Bericht: stimmt beides?
+
+**Stand der Prüfungen:** `check-all.sh` mit 29 UI-Fällen je Handy und breit grün, Tests der Schüler-App 82 grün, Sabotage 201 von 201 (Phase 4, fünf davon im zweiten Lauf, Bericht §5) und 306 von 306 (Phase 3).
+CI auf `8d4fd6ac` grün, auch macOS und iOS der Lehrer-App; iPhone-Simulator und iOS-Archiv der Schüler-App fielen mangels freiem Mac aus (zuletzt grün auf `ca3d0810` und `735b3b94`). OP-81 ist nachgewiesen (Bericht, „Offene Punkte“); die Punkte der Phase stehen in
+`qupil2-offene-punkte.md` bis zu einer Runde ohne Blocker auf „offen“.
+
+**Antwortformat:** je Befund Einstufung (Freigabeblocker / Später / Bewusst akzeptiert), Datei und Zeile, konkreter Ablauf (mit Angabe, ob gleichzeitig offene
+Fenster nötig sind), kleinste Korrektur, gezielter Test; Antworten auf die Fragen des Berichts; **am Ende**, welche Dateien du vollständig, teilweise oder nicht
+gelesen hast und ob du Tests oder CI selbst geprüft hast.
