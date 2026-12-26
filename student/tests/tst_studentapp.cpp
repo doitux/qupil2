@@ -239,6 +239,7 @@ private slots:
         m_cloud->files().clear();
         m_cloud->files().insert(u"heft.qupil"_s, Booklet::seal(m_link.key, Booklet::Purpose::Booklet, exampleBooklet()));
         m_cloud->legacyOnly = false;
+        m_cloud->newOnly = false;
         m_cloud->shareGone = false;
     }
 
@@ -344,6 +345,68 @@ private slots:
         m_app->setPracticed(u"t1"_s, 2);
         QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
         QCOMPARE(m_cloud->puts, puts + 1);
+    }
+
+    void goodbyeToAnOldNextcloud_data()
+    {
+        QTest::addColumn<bool>("noted");
+        QTest::addColumn<bool>("oldNow");
+        QTest::newRow("noted before the restart") << true << true;
+        QTest::newRow("kept by an app that did not note it") << false << true;
+        QTest::newRow("the Nextcloud was updated meanwhile") << true << false;
+    }
+
+    void goodbyeToAnOldNextcloud()
+    {
+        // A Nextcloud before 29 answers 404 at the new address. The app is started without a
+        // connection, the student answers and removes the teacher: all of it arrives when there is a
+        // connection again, whatever the app knows of the address (review round 8)
+        QFETCH(bool, noted);
+        QFETCH(bool, oldNow);
+        m_cloud->legacyOnly = true;
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
+        m_cloud->down = true;
+        QTest::qWait(300);
+        const QString path = m_dir.filePath(u"student.json"_s);
+        if (!noted) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+            file.close();
+            QJsonArray teachers = root.value(u"teachers"_s).toArray();
+            QJsonObject t = teachers.first().toObject();
+            t.remove(u"legacy"_s);
+            teachers.replace(0, t);
+            root.insert(u"teachers"_s, teachers);
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            file.write(QJsonDocument(root).toJson());
+        }
+        m_app->restart();
+        QVERIFY(!task(u"t1"_s).isEmpty());
+        m_app->setPracticed(u"t1"_s, 3);
+        m_app->askQuestion(u"Welcher Fingersatz?"_s, u"t1"_s);
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTest::qWait(1500);
+        QCOMPARE(m_app->pendingGoodbyes(), 1);
+        m_cloud->legacyOnly = oldNow;
+        m_cloud->newOnly = !oldNow;
+        m_cloud->down = false;
+        m_app->refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->pendingGoodbyes(), 0, 12000);
+        const QJsonObject last = sent();
+        QVERIFY(last.contains(u"left"_s));
+        QCOMPARE(last.value(u"questions"_s).toArray().size(), 1);
+        QCOMPARE(last.value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);
+
+        // The link is gone at both addresses: that is the end, not tried for a month
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(m_cloud->puts >= 3, 8000);
+        m_cloud->shareGone = true;
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_app->pendingGoodbyes(), 0, 12000);
     }
 
     void keptAfterRestart()

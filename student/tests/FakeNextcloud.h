@@ -37,6 +37,7 @@ public:
 
     // Behaviour
     bool legacyOnly = false;        // Nextcloud before 29
+    bool newOnly = false;           // the old public WebDAV is not there any more
     bool shareGone = false;         // every link answers 404
     bool down = false;              // the cloud is not reachable right now: 503
     int slowPuts = 0;               // ms until an upload is answered (it is stored at once)

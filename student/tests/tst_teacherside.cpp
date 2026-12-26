@@ -456,6 +456,42 @@ private slots:
         QCOMPARE(files.size(), 2);
     }
 
+    void inboxKeepsTheOnlyFileOfAQuestion()
+    {
+        // Questions and practice days are one field each, too: two devices of the teacher that took in
+        // different files keep the one or the other. So the only file with a question, or with the
+        // newest word of a day, stays (review round 8)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const auto file = [&key](const QJsonArray &questions, const QJsonObject &days = {}) {
+            return Booklet::seal(key, Booklet::Purpose::Feedback, QJsonObject{{u"questions"_s, questions}, {u"days"_s, days}});
+        };
+        const auto question = [](const QString &id, double at) { return QJsonObject{{u"id"_s, id}, {u"text"_s, u"Wann?"_s}, {u"at"_s, at}}; };
+        const auto day = [](bool on, double at) { return QJsonObject{{u"on"_s, on}, {u"at"_s, at}}; };
+        const QString before = u"fb-phone-1000.qupil"_s, now = u"fb-phone-3000.qupil"_s, later = u"fb-phone-4000.qupil"_s;
+        const QJsonArray one{question(u"q1"_s, 900)}, two{question(u"q2"_s, 2900)}, both{question(u"q1"_s, 900), question(u"q2"_s, 2900)};
+        // Known here already, still it stays; when it may not wait any longer it goes
+        const QJsonObject known{{u"questions"_s, both}};
+        QHash<QString, QByteArray> files{{before, file(one)}, {now, file(two)}};
+        QCOMPARE(Booklet::collect(key, files, known).superseded, QStringList());
+        QCOMPARE(Booklet::collect(key, files, known, 901).superseded, QStringList{before});
+        // The other device of the teacher, which knows nothing: both are there
+        QCOMPARE(Booklet::collect(key, files, {}).questions.size(), 2);
+        // The usual case: the newest file has it too
+        files.insert(later, file(both));
+        QCOMPARE(Booklet::collect(key, files, known).superseded, (QStringList{before, now}));
+        // Also when another device's file has it
+        QCOMPARE(Booklet::collect(key, {{before, file(one)}, {now, file(two)}, {u"fb-tablet-2000.qupil"_s, file(one)}}, known).superseded, QStringList{before});
+        // What is no question keeps no file
+        QCOMPARE(Booklet::collect(key, {{before, file({QJsonObject{{u"id"_s, u"q9"_s}, {u"text"_s, u" "_s}, {u"at"_s, 900.0}}})}, {now, file(two)}}, known).superseded, QStringList{before});
+
+        // Days: the newest word counts, also when it takes one back
+        const QString tuesday = u"2026-11-17"_s, friday = u"2026-11-20"_s;
+        const QByteArray old = file({}, {{tuesday, day(false, 900)}});
+        QCOMPARE(Booklet::collect(key, {{before, old}, {now, file({}, {{friday, day(true, 2900)}})}}, {}).superseded, QStringList());
+        QCOMPARE(Booklet::collect(key, {{before, old}, {now, file({}, {{friday, day(true, 2900)}})}}, {}, 901).superseded, QStringList{before});
+        QCOMPARE(Booklet::collect(key, {{before, old}, {now, file({}, {{tuesday, day(true, 2900)}})}}, {}).superseded, QStringList{before});
+    }
+
     void whatIsKnownKeepsItsAge_data()
     {
         QTest::addColumn<bool>("deleted");
