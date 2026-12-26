@@ -1773,6 +1773,18 @@ private slots:
         QCOMPARE(left.value(u"allow_questions"_s).toInt(), 1);
         QCOMPARE(data.openQuestions(student).size(), 1);
         QVERIFY(waitUntil([&] { return !service.busy(); }));
+        // The link is gone, but that cannot be kept: said, not "ended" (fresh check of round 7)
+        QVERIFY(store.update(u"coupling"_s, stays, { { u"server"_s, cloud.url().toString() } }));
+        QVERIFY(QSqlQuery(db.connection()).exec(u"CREATE TRIGGER refuse BEFORE UPDATE ON coupling BEGIN SELECT RAISE(ABORT, 'no'); END"_s));
+        service.endCoupling(student);
+        QVERIFY(waitUntil([&] { return ended.count() == 2; }));
+        QCOMPARE(ended.at(1).at(1).toString(), u"save"_s);
+        QVERIFY(data.isCoupled(student));
+        QVERIFY(QSqlQuery(db.connection()).exec(u"DROP TRIGGER refuse"_s));
+        service.endCoupling(student);
+        QVERIFY(waitUntil([&] { return ended.count() == 3; }));
+        QCOMPARE(ended.at(2).at(1).toString(), QString());
+        QVERIFY(!data.isCoupled(student) && !data.linkMayRemain(student));
     }
 
     void anAnswerWaitsForTheOtherFile()

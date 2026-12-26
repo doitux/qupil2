@@ -593,6 +593,30 @@ private slots:
         QVERIFY(!task(name).value(u"answer"_s).toBool());
     }
 
+    void addedAfterALessonWithoutARound()
+    {
+        // Added to a lesson that began no round: given in the last lesson, so it is not carried over
+        // from an earlier one, although the card's round is older (fresh check of round 7)
+        QJsonObject book = taskBooklet();
+        QJsonArray cards = book.value(u"cards"_s).toArray();
+        QJsonObject card = cards.at(0).toObject();
+        card.insert(u"last"_s, u"2026-11-19"_s);
+        QJsonArray tasks = card.value(u"tasks"_s).toArray();
+        for (int i = 0; i < 2; ++i) {   // n1 is asked for, n2 is not
+            QJsonObject t = tasks.at(i).toObject();
+            t.insert(u"since"_s, i == 0 ? u"2026-11-10"_s : u"2026-11-19"_s);
+            tasks.replace(i, t);
+        }
+        card.insert(u"tasks"_s, tasks);
+        cards.replace(0, card);
+        book.insert(u"cards"_s, cards);
+        putBook(book);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"n2"_s).isEmpty());
+        QCOMPARE(task(u"n2"_s).value(u"date"_s).toString(), u"2026-11-19"_s);
+        QCOMPARE(task(u"n1"_s).value(u"date"_s).toString(), u"2026-11-17"_s);   // open since the 10th
+    }
+
     void theOldAnswerIsNotTheNewOnesTry()
     {
         // An upload is refused while the teacher is removed and taken again: that is no try of the
