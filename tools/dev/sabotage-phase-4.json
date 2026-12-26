@@ -2739,7 +2739,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "twoCouplingsOfOneStudent",
-   "expect": "data.openQuestions(student).isEmpty()"
+   "expect": "(arrived.count())"
   }
  },
  {
@@ -2752,9 +2752,9 @@
    }
   ],
   "unit": {
-   "binary": "tst_controllers",
-   "test": "twoCouplingsOfOneStudent",
-   "expect": "(arrived.count())"
+   "binary": "tst_tasks",
+   "test": "questionsAndRead",
+   "expect": "!m_data->applyFeedback(m_student, {}, m_data->storedQuestions"
   }
  },
  {

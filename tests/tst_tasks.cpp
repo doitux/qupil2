@@ -447,6 +447,15 @@ private slots:
         QCOMPARE(m_data->openQuestions(m_student).size(), 1);
         QCOMPARE(m_data->openQuestions(m_student).value(0).toMap().value(u"id"_s).toString(), u"q3"_s);
         QCOMPARE(lines(), 1);
+        // Coupled on another device of the teacher too: the same questions go to the newer coupling,
+        // the teacher has nothing new (fresh check of phase 4, round 6)
+        const QString newer = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-02"_s } });
+        QVERIFY(!newer.isEmpty());
+        QCOMPARE(m_data->questions(m_student).size(), 3);
+        QVERIFY(!m_data->applyFeedback(m_student, {}, m_data->storedQuestions(m_student).toVariantList()));
+        QCOMPARE(QJsonDocument::fromJson(m_store->get(u"coupling"_s, newer).value(u"questions"_s).toString().toUtf8()).array().size(), 3);
+        QCOMPARE(m_data->questions(m_student).size(), 3);
+        QCOMPARE(lines(), 1);
         // Not coupled: nothing
         QVERIFY(m_data->questions(u"nobody"_s).isEmpty());
         QVERIFY(!m_data->markQuestionsRead(u"nobody"_s));
