@@ -1495,6 +1495,11 @@
     "file": "src/app/Practice.cpp",
     "find": "return !v.toObject().value(u\"id\"_s).toString().isEmpty() && fine(v.toObject());",
     "replace": "return fine(v.toObject());"
+   },
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (!m_data->m_store->exists(u\"practice_task\"_s, v.toObject().value(u\"id\"_s).toString()))",
+    "replace": "if (const QString id = v.toObject().value(u\"id\"_s).toString(); !id.isEmpty() && !m_data->m_store->exists(u\"practice_task\"_s, id))"
    }
   ],
   "unit": {
