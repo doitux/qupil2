@@ -456,6 +456,12 @@ private slots:
         QCOMPARE(QJsonDocument::fromJson(m_store->get(u"coupling"_s, newer).value(u"questions"_s).toString().toUtf8()).array().size(), 3);
         QCOMPARE(m_data->questions(m_student).size(), 3);
         QCOMPARE(lines(), 1);
+        // Read in the newer coupling, then that one ends: what was read there stays read
+        QVERIFY(m_data->markQuestionsRead(m_student));
+        QCOMPARE(lines(), 0);
+        QVERIFY(m_store->update(u"coupling"_s, newer, { { u"ended"_s, u"2026-11-20"_s } }));
+        QCOMPARE(m_data->questions(m_student).size(), 3);
+        QCOMPARE(lines(), 0);
         // Not coupled: nothing
         QVERIFY(m_data->questions(u"nobody"_s).isEmpty());
         QVERIFY(!m_data->markQuestionsRead(u"nobody"_s));

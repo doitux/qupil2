@@ -1080,6 +1080,13 @@ private slots:
         // Tomorrow is fine (the phone in a time zone ahead), the day after is not
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-21"_s, day(true, 3000) } }));
         QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-22"_s, day(true, 3000) } }));
+        // A second folder, which takes no uploads: what came through the first counts all the same
+        const QString second = couple(m_student, { { u"created"_s, u"2026-11-02"_s }, { u"receives"_s, 0 } });
+        QCOMPARE(m_data->practiceBooklet(m_student, coupling).value(u"allow"_s).toObject().value(u"days"_s).toBool(), true);
+        QCOMPARE(m_data->practiceBooklet(m_student, second).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, day(true, 5000) } }));
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList { u"2026-11-18"_s });
+        QVERIFY(m_store->update(u"coupling"_s, second, { { u"ended"_s, u"2026-11-20"_s } }));
         // The teacher switches them off: not asked, not shown, not taken in
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"allow_days"_s, 0 } }));
         QCOMPARE(m_data->practiceBooklet(m_student).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);
