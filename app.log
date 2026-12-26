@@ -1,0 +1,967 @@
+getpwuid_r did not find a match for uid 501
+Filtering the log data using "process == "QupilStudent""
+Timestamp               Ty Process[PID:TID]
+2026-12-26 18:22:11.351 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0a05420] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 18:22:11.874 A  QupilStudent[12876:a14d] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-26 18:22:11.928 Df QupilStudent[12876:9d95] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=12876 task=QupilStudent[12876]/0#-1 LF=22
+2026-12-26 18:22:12.015 Df QupilStudent[12876:9d95] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 18:22:12.025 Df QupilStudent[12876:a13f] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 18:22:12.030 Df QupilStudent[12876:a13f] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 18:22:12.054 Df QupilStudent[12876:a13f] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x600003ea0aa0>
+2026-12-26 18:22:12.060 Df QupilStudent[12876:a13f] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 18:22:12.096 Df QupilStudent[12876:a13f] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 18:22:12.126 I  QupilStudent[12876:a13f] [com.apple.runningboard:assertion] Acquiring assertion: <RBSAssertionDescriptor| "Shared Background Assertion 0 for de.qupil.student" ID:(null) target:12876>
+2026-12-26 18:22:12.147 Df QupilStudent[12876:a13f] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 18:22:12.150 Df QupilStudent[12876:a13f] [com.apple.xpc:connection] [0x7ff5aff06060] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 18:22:12.138 Df QupilStudent[12876:a14e] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 18:22:12.199 Df QupilStudent[12876:a14d] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-26 18:22:12.219 Df QupilStudent[12876:a14d] [com.apple.xpc:connection] [0x7ff5b0a07b50] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 18:22:12.228 Df QupilStudent[12876:a14e] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 18:22:12.229 Df QupilStudent[12876:a14e] [com.apple.runningboard:connection] Identity resolved as app<de.qupil.student((null))>
+2026-12-26 18:22:12.240 Df QupilStudent[12876:a13f] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600003ea0aa0>
+2026-12-26 18:22:12.252 A  QupilStudent[12876:a157] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:22:12.260 Df QupilStudent[12876:a13f] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x6000008a1b40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 607 (elapsed = 0).
+2026-12-26 18:22:12.275 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-26 18:22:12.310 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-26 18:22:12.313 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-26 18:22:12.318 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-26 18:22:12.319 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-26 18:22:12.329 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 18:22:12.343 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-26 18:22:12.348 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-26 18:22:12.357 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-26 18:22:12.358 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-26 18:22:12.363 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-26 18:22:12.372 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-26 18:22:12.382 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-26 18:22:12.385 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 18:22:12.394 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-26 18:22:12.396 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-26 18:22:12.408 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-26 18:22:12.408 Df QupilStudent[12876:9d95] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-26 18:22:12.410 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-26 18:22:12.449 Df QupilStudent[12876:9d95] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-26 18:22:12.450 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-26 18:22:12.461 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-26 18:22:12.462 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-26 18:22:12.486 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-26 18:22:12.488 Df QupilStudent[12876:9d95] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-26 18:22:12.489 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-26 18:22:12.493 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-26 18:22:12.499 Df QupilStudent[12876:a13f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-26 18:22:12.506 Df QupilStudent[12876:9d95] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x600001da7860; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-26 18:22:12.507 Df QupilStudent[12876:9d95] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x600002fa85a0 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-26 18:22:12.508 Df QupilStudent[12876:9d95] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x600002fa85a0 com.apple.frontboard.systemappservices> sent handshake
+2026-12-26 18:22:12.513 Df QupilStudent[12876:9d95] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x600001dbb740>
+2026-12-26 18:22:12.560 Df QupilStudent[12876:a159] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 18:22:12.565 Df QupilStudent[12876:a159] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 18:22:12.644 Df QupilStudent[12876:9d95] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x7ff5b0b08d00> for initial
+2026-12-26 18:22:12.670 Df QupilStudent[12876:9d95] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x7ff5b0b08d00> for CADisplay KVO
+2026-12-26 18:22:12.727 Df QupilStudent[12876:9d95] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-26 18:22:12.729 Df QupilStudent[12876:9d95] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-26 18:22:12.733 Df QupilStudent[12876:a159] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-26 18:22:12.761 Df QupilStudent[12876:a159] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-26 18:22:12.771 Df QupilStudent[12876:a159] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 18:22:12.779 I  QupilStudent[12876:a159] [com.apple.FrontBoard:Common] [FBSScene] [(FBSceneManager):sceneID:de.qupil.student-default] Created client agent: <UIApplicationSceneClientAgent: 0x600001fa4d80>
+2026-12-26 18:22:12.865 Df QupilStudent[12876:9d95] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 18:22:12.866 Df QupilStudent[12876:9d95] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:22:12.866 Df QupilStudent[12876:9d95] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:22:12.866 Df QupilStudent[12876:9d95] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:22:12.874 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-26 18:22:12.933 I  QupilStudent[12876:9d95] [com.apple.Pasteboard:Pasteboard] Began listening to global pasteboard change notifications.
+2026-12-26 18:22:12.946 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0b09840] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.pasted
+2026-12-26 18:22:12.947 Df QupilStudent[12876:9d95] [com.apple.Pasteboard:Pasteboard] Retrieving pasteboard named com.apple.UIKit.pboard.general, create if needed: NO
+2026-12-26 18:22:13.022 Df QupilStudent[12876:9d95] [com.apple.Pasteboard:Pasteboard] ...retrieving pasteboard named com.apple.UIKit.pboard.general completed successfully.
+2026-12-26 18:22:13.270 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-26 18:22:13.270 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x6000008a1b40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 607 (elapsed = 1), _expireHandler: (null)
+2026-12-26 18:22:13.281 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600003ea0aa0> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x6000008a1b40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 607 (elapsed = 1))
+2026-12-26 18:22:13.281 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x600003ea0aa0> for task identifier: 1
+2026-12-26 18:22:13.306 Df QupilStudent[12876:a13f] [com.apple.xpc:connection] [0x7ff5b0a10b80] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-26 18:22:13.317 Df QupilStudent[12876:a159] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=12876 task=QupilStudent[12876]/0#-1 LF=22
+2026-12-26 18:22:13.664 A  QupilStudent[12876:a15a] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:22:14.332 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0b21af0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:22:14.338 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0b42560] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:22:14.338 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0a44da0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:22:15.121 I  QupilStudent[12876:9d95] Qupil student: started (0 teacher(s))
+2026-12-26 18:22:15.122 I  QupilStudent[12876:9d95] Qupil student: started (0 teacher(s))
+2026-12-26 18:22:15.124 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-26 18:22:15.190 Df QupilStudent[12876:9d95] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-26 18:22:15.192 Df QupilStudent[12876:9d95] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-26 18:22:15.197 Df QupilStudent[12876:9d95] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-26 18:22:15.281 Df QupilStudent[12876:9d95] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x159927830>
+2026-12-26 18:22:15.282 Df QupilStudent[12876:9d95] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 18:22:15.282 Df QupilStudent[12876:9d95] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 18:22:15.282 Df QupilStudent[12876:9d95] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x600003e82ad0>
+2026-12-26 18:22:15.282 I  QupilStudent[12876:9d95] [com.apple.runningboard:assertion] Acquiring assertion: <RBSAssertionDescriptor| "Shared Background Assertion 1 for de.qupil.student" ID:(null) target:12876>
+2026-12-26 18:22:15.284 Df QupilStudent[12876:9d95] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600003e82ad0>
+2026-12-26 18:22:15.285 Df QupilStudent[12876:9d95] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x6000008ddbc0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 610 (elapsed = 0).
+2026-12-26 18:22:15.299 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-26 18:22:15.311 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.351 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.358 Df QupilStudent[12876:9d95] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x60000368fdb0>; with scene: <UIWindowScene: 0x7ff5b0b6d830>
+2026-12-26 18:22:15.362 Df QupilStudent[12876:9d95] [com.apple.BacklightServices:scenes] 0x6000013f5e60 setDelegate:<0x6000013c3480 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:de.qupil.student-default
+2026-12-26 18:22:15.364 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.372 Df QupilStudent[12876:9d95] [com.apple.UIKit:EventDeferring] [0x6000036851f0] Initialized with scene: <UIWindowScene: 0x7ff5b0b6d830>; behavior: <_UIEventDeferringBehavior_iOS: 0x600001ddfa40>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-26 18:22:15.378 Df QupilStudent[12876:9d95] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-26 18:22:15.379 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0a0b780] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 18:22:15.394 Df QupilStudent[12876:a159] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-26 18:22:15.401 Df QupilStudent[12876:9d95] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x6000039b7c00; process scope; status: target> was:none
+2026-12-26 18:22:15.405 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-26 18:22:15.405 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x7ff5b0b6d830; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:22:15.407 Df QupilStudent[12876:9d95] [com.apple.UIKit:EventDeferring] [0x6000036851f0] Scene target of event deferring environments did update: scene: 0x7ff5b0b6d830; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 18:22:15.407 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x7ff5b0b6d830; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:22:15.408 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x6000013daca0: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-26 18:22:15.408 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-26 18:22:15.409 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x7ff5b0b6d830; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x7ff5b0b6d830: Window scene became target of keyboard environment
+2026-12-26 18:22:15.425 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.433 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.454 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.580 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:15.600 Df QupilStudent[12876:9d95] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:22:15.604 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-26 18:22:15.606 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-26 18:22:15.847 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-26 18:22:15.847 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x6000008ddbc0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 610 (elapsed = 1), _expireHandler: <__NSGlobalBlock__: 0x159927830>
+2026-12-26 18:22:15.848 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600003e82ad0> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x6000008ddbc0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 610 (elapsed = 1))
+2026-12-26 18:22:15.848 Df QupilStudent[12876:a15a] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x600003e82ad0> for task identifier: 2
+2026-12-26 18:22:15.878 E  QupilStudent[12876:a1d0] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-26 18:22:15.878 E  QupilStudent[12876:a1d0] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-26 18:22:15.882 Df QupilStudent[12876:a1d0] [com.apple.xpc:connection] [0x7ff5b0a5af60] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 18:22:15.895 Df QupilStudent[12876:a1d0] [com.apple.xpc:connection] [0x7ff5aff3d230] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 18:22:15.897 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:16.997 A  QupilStudent[12876:a13f] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.029 E  QupilStudent[12876:a1d0] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-26 18:22:17.029 E  QupilStudent[12876:a1d0] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-26 18:22:17.030 A  QupilStudent[12876:a15a] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.059 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.140 A  QupilStudent[12876:a13f] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.162 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.185 A  QupilStudent[12876:a15a] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.192 A  QupilStudent[12876:a13f] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.213 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.227 A  QupilStudent[12876:a15a] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.255 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.277 A  QupilStudent[12876:a13f] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.282 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.299 A  QupilStudent[12876:a15a] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.317 A  QupilStudent[12876:a13f] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.342 A  QupilStudent[12876:a15a] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.346 A  QupilStudent[12876:a159] (Metal) Metal Compiling Shader
+2026-12-26 18:22:17.407 Df QupilStudent[12876:a1d0] [com.apple.xpc:connection] [0x7ff5b0a60260] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-26 18:22:17.705 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-26 18:22:17.707 Df QupilStudent[12876:9d95] stale focus object 0x0 , doing manual update
+2026-12-26 18:22:17.707 Df QupilStudent[12876:9d95] stale focus object 0x0 , doing manual update
+2026-12-26 18:22:17.744 Df QupilStudent[12876:9d95] [com.apple.UIKit:Orientation] <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2) Scene updated orientation preferences: none -> ( Pu )
+2026-12-26 18:22:17.753 I  QupilStudent[12876:9d95] safe area: top 59 bottom 34
+2026-12-26 18:22:17.753 I  QupilStudent[12876:9d95] safe area: top 59 bottom 34
+2026-12-26 18:22:17.759 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-26 18:22:17.763 Df QupilStudent[12876:9d95] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-26 18:22:17.786 Df QupilStudent[12876:a15a] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 18:22:17.794 Df QupilStudent[12876:a15a] [com.apple.xpc:session] [0x600003e87c00] Session created.
+2026-12-26 18:22:17.795 Df QupilStudent[12876:a15a] [com.apple.xpc:session] [0x600003e87c00] Session created from connection [0x7ff5b0a0fe30]
+2026-12-26 18:22:17.798 Df QupilStudent[12876:a15a] [com.apple.xpc:connection] [0x7ff5b0a0fe30] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 18:22:17.798 Df QupilStudent[12876:a15a] [com.apple.xpc:session] [0x600003e87c00] Session activated
+2026-12-26 18:22:17.835 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:18.192 A  QupilStudent[12876:a14d] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:22:18.230 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5b0b88400] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 18:22:18.240 A  QupilStudent[12876:a159] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:22:18.256 I  QupilStudent[12876:9d95] [com.apple.launchservices:db] LaunchServices database schema version: 20971542
+2026-12-26 18:22:18.261 I  QupilStudent[12876:9d95] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600001d2d180> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/78DFC9F3-07BB-4310-877C-D91CB1E87E29/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:22:18.432 Df QupilStudent[12876:a159] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-26 18:22:18.463 Df QupilStudent[12876:9d95] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [755C9289-52C1-415F-B91A-78960591B685] (reporting strategy default)>
+2026-12-26 18:22:18.463 Df QupilStudent[12876:9d95] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [300D52BC-A3E0-4013-B2A2-10E21EEB0570] (reporting strategy default)>
+2026-12-26 18:22:18.463 Df QupilStudent[12876:9d95] [com.apple.network:activity] Set activity <nw_activity 50:1 [755C9289-52C1-415F-B91A-78960591B685] (reporting strategy default)> as the global parent
+2026-12-26 18:22:18.469 Df QupilStudent[12876:9d95] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-26 18:22:18.487 Df QupilStudent[12876:9d95] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:22:18.492 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:18.496 Df QupilStudent[12876:9d95] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-26 18:22:18.508 Df QupilStudent[12876:9d95] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7ff5b0b6d830> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:22:18.509 Df QupilStudent[12876:9d95] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:22:18.510 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-26 18:22:18.510 Df QupilStudent[12876:9d95] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-26 18:22:18.512 Df QupilStudent[12876:9d95] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-26 18:22:18.538 Df QupilStudent[12876:9d95] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-26 18:22:18.552 Df QupilStudent[12876:9d95] [com.apple.xpc:connection] [0x7ff5aff47830] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-26 18:22:18.576 Df QupilStudent[12876:9d95] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-26 18:22:18.598 Df QupilStudent[12876:9d95] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-26 18:22:18.648 Df QupilStudent[12876:9d95] [com.apple.network:activity] <nw_activity 50:1 [755C9289-52C1-415F-B91A-78960591B685] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 599961ms
+2026-12-26 18:22:18.649 Df QupilStudent[12876:9d95] [com.apple.network:activity] <nw_activity 50:2 [300D52BC-A3E0-4013-B2A2-10E21EEB0570] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 599963ms
+2026-12-26 18:22:18.649 Df QupilStudent[12876:9d95] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [755C9289-52C1-415F-B91A-78960591B685] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-26 18:22:18.649 Df QupilStudent[12876:9d95] [com.apple.network:activity] Unset the global parent activity
+2026-12-26 18:23:09.908 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f05300] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 18:23:10.353 A  QupilStudent[15013:bc3f] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-26 18:23:10.426 Df QupilStudent[15013:b759] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=15013 task=QupilStudent[15013]/0#-1 LF=22
+2026-12-26 18:23:10.499 Df QupilStudent[15013:b759] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 18:23:10.541 Df QupilStudent[15013:bc02] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 18:23:10.548 Df QupilStudent[15013:bc02] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 18:23:10.602 Df QupilStudent[15013:bc02] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x6000022b9ef0>
+2026-12-26 18:23:10.608 Df QupilStudent[15013:bc02] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 18:23:10.617 Df QupilStudent[15013:bc02] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 18:23:10.635 I  QupilStudent[15013:bc02] [com.apple.runningboard:assertion] Acquiring assertion: <RBSAssertionDescriptor| "Shared Background Assertion 0 for de.qupil.student" ID:(null) target:15013>
+2026-12-26 18:23:10.635 Df QupilStudent[15013:bc71] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 18:23:10.654 Df QupilStudent[15013:bc71] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 18:23:10.655 Df QupilStudent[15013:bc71] [com.apple.xpc:connection] [0x7fc834a04530] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 18:23:10.677 Df QupilStudent[15013:bc3f] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-26 18:23:10.696 Df QupilStudent[15013:bc71] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 18:23:10.697 Df QupilStudent[15013:bc71] [com.apple.runningboard:connection] Identity resolved as app<de.qupil.student((null))>
+2026-12-26 18:23:10.703 Df QupilStudent[15013:bc3f] [com.apple.xpc:connection] [0x7fc834b04bb0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 18:23:10.708 Df QupilStudent[15013:bc02] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022b9ef0>
+2026-12-26 18:23:10.730 A  QupilStudent[15013:bc75] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:23:10.732 Df QupilStudent[15013:bc02] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x6000014b9a40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 666 (elapsed = 0).
+2026-12-26 18:23:10.744 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-26 18:23:10.781 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-26 18:23:10.783 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-26 18:23:10.787 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-26 18:23:10.788 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-26 18:23:10.808 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 18:23:10.814 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-26 18:23:10.818 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-26 18:23:10.827 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-26 18:23:10.827 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-26 18:23:10.835 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-26 18:23:10.841 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-26 18:23:10.842 Df QupilStudent[15013:b759] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-26 18:23:10.846 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-26 18:23:10.848 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-26 18:23:10.849 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 18:23:10.857 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-26 18:23:10.862 Df QupilStudent[15013:b759] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-26 18:23:10.878 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-26 18:23:10.880 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-26 18:23:10.891 Df QupilStudent[15013:b759] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-26 18:23:10.894 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-26 18:23:10.898 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-26 18:23:10.899 Df QupilStudent[15013:b759] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x6000001adfa0; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-26 18:23:10.900 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-26 18:23:10.900 Df QupilStudent[15013:b759] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x6000033b8240 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-26 18:23:10.901 Df QupilStudent[15013:b759] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x6000033b8240 com.apple.frontboard.systemappservices> sent handshake
+2026-12-26 18:23:10.913 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-26 18:23:10.915 Df QupilStudent[15013:b759] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x6000001ae8a0>
+2026-12-26 18:23:10.916 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-26 18:23:10.930 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-26 18:23:10.938 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-26 18:23:10.962 Df QupilStudent[15013:bc3f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 18:23:10.972 Df QupilStudent[15013:bc3f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 18:23:11.003 Df QupilStudent[15013:b759] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x7fc833f085b0> for initial
+2026-12-26 18:23:11.030 Df QupilStudent[15013:b759] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x7fc833f085b0> for CADisplay KVO
+2026-12-26 18:23:11.102 Df QupilStudent[15013:b759] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-26 18:23:11.105 Df QupilStudent[15013:b759] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-26 18:23:11.111 Df QupilStudent[15013:bc3f] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-26 18:23:11.134 Df QupilStudent[15013:bc3f] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-26 18:23:11.135 Df QupilStudent[15013:bc3f] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 18:23:11.150 I  QupilStudent[15013:bc3f] [com.apple.FrontBoard:Common] [FBSScene] [(FBSceneManager):sceneID:de.qupil.student-default] Created client agent: <UIApplicationSceneClientAgent: 0x6000003b4270>
+2026-12-26 18:23:11.737 Df QupilStudent[15013:bc71] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-26 18:23:11.737 Df QupilStudent[15013:bc71] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x6000014b9a40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 666 (elapsed = 1), _expireHandler: (null)
+2026-12-26 18:23:11.740 Df QupilStudent[15013:bc71] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022b9ef0> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x6000014b9a40>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 666 (elapsed = 1))
+2026-12-26 18:23:11.740 Df QupilStudent[15013:bc71] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x6000022b9ef0> for task identifier: 1
+2026-12-26 18:23:12.181 A  QupilStudent[15013:bc3f] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:23:26.148 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXCommon] AX Start server
+2026-12-26 18:23:26.151 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXCommon] AX Begin loading server
+2026-12-26 18:23:26.603 A  QupilStudent[15013:bc71] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 18:23:26.894 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXAppAccessibility] Started AXRuntime server. SystemApp=0
+2026-12-26 18:23:26.900 Df QupilStudent[15013:b759] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 18:23:26.903 Df QupilStudent[15013:b759] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:23:26.903 Df QupilStudent[15013:b759] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:23:26.903 Df QupilStudent[15013:b759] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:23:26.924 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-26 18:23:27.041 I  QupilStudent[15013:b759] [com.apple.Pasteboard:Pasteboard] Began listening to global pasteboard change notifications.
+2026-12-26 18:23:27.067 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f09b30] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.pasted
+2026-12-26 18:23:27.068 Df QupilStudent[15013:b759] [com.apple.Pasteboard:Pasteboard] Retrieving pasteboard named com.apple.UIKit.pboard.general, create if needed: NO
+2026-12-26 18:23:27.133 Df QupilStudent[15013:b759] [com.apple.Pasteboard:Pasteboard] ...retrieving pasteboard named com.apple.UIKit.pboard.general completed successfully.
+2026-12-26 18:23:27.470 Df QupilStudent[15013:bc02] [com.apple.xpc:connection] [0x7fc834b1e0c0] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-26 18:23:27.498 Df QupilStudent[15013:bc71] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=15013 task=QupilStudent[15013]/0#-1 LF=22
+2026-12-26 18:23:28.571 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f6daa0] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:23:28.583 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f6de00] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:23:28.584 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc834b7c680] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:23:29.352 I  QupilStudent[15013:b759] Qupil student: started (0 teacher(s))
+2026-12-26 18:23:29.353 I  QupilStudent[15013:b759] Qupil student: started (0 teacher(s))
+2026-12-26 18:23:29.365 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-26 18:23:29.451 Df QupilStudent[15013:b759] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-26 18:23:29.457 Df QupilStudent[15013:b759] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-26 18:23:29.466 Df QupilStudent[15013:b759] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-26 18:23:29.505 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:de.qupil.student-default] Received action(s) in scene-create: UIOpenURLAction
+2026-12-26 18:23:29.580 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-26 18:23:29.593 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:29.621 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:29.633 Df QupilStudent[15013:b759] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x600002a96290>; with scene: <UIWindowScene: 0x7fc834a499a0>
+2026-12-26 18:23:29.638 Df QupilStudent[15013:b759] [com.apple.BacklightServices:scenes] 0x600000fc7060 setDelegate:<0x600000f3ce40 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:de.qupil.student-default
+2026-12-26 18:23:29.640 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:29.648 Df QupilStudent[15013:b759] [com.apple.UIKit:EventDeferring] [0x600002aff480] Initialized with scene: <UIWindowScene: 0x7fc834a499a0>; behavior: <_UIEventDeferringBehavior_iOS: 0x60000012d9a0>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-26 18:23:29.654 Df QupilStudent[15013:b759] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-26 18:23:29.656 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc834a4b800] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 18:23:29.671 Df QupilStudent[15013:bc71] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-26 18:23:29.682 Df QupilStudent[15013:b759] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x6000025a5f20; process scope; status: target> was:none
+2026-12-26 18:23:29.689 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-26 18:23:29.689 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x7fc834a499a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:23:29.691 Df QupilStudent[15013:b759] [com.apple.UIKit:EventDeferring] [0x600002aff480] Scene target of event deferring environments did update: scene: 0x7fc834a499a0; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 18:23:29.691 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x7fc834a499a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:23:29.692 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x600000fc4db0: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-26 18:23:29.692 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-26 18:23:29.693 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x7fc834a499a0; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x7fc834a499a0: Window scene became target of keyboard environment
+2026-12-26 18:23:29.708 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:29.723 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:29.751 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:30.319 I  QupilStudent[15013:b759] Qupil student: link received, teacher added
+2026-12-26 18:23:30.319 I  QupilStudent[15013:b759] Qupil student: link received, teacher added
+2026-12-26 18:23:30.336 Df QupilStudent[15013:b759] Qupil student: 1 link(s) with the start
+2026-12-26 18:23:30.402 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:30.432 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:23:30.430 Df QupilStudent[15013:c413] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-26 18:23:30.438 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-26 18:23:30.438 Df QupilStudent[15013:c413] [com.apple.network:] networkd_settings_read_from_file initialized networkd settings by reading plist directly
+2026-12-26 18:23:30.440 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-26 18:23:30.575 Df QupilStudent[15013:c413] [com.apple.network:path] nw_path_libinfo_path_check [EE7A5CA1-4E42-47D5-A7D3-71273EDAF250 Hostname#86fe9520:0 tcp, legacy-socket, attribution: developer]
+	libinfo check path: satisfied (Path is satisfied), interface: en0
+2026-12-26 18:23:30.856 Df QupilStudent[15013:c420] [com.apple.xpc:connection] [0x7fc833fd6370] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 18:23:31.096 Df QupilStudent[15013:c420] [com.apple.xpc:connection] [0x7fc833f06ff0] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 18:23:31.100 A  QupilStudent[15013:bc76] (Metal) Metal Compiling Shader
+2026-12-26 18:23:32.484 A  QupilStudent[15013:bc02] (Metal) Metal Compiling Shader
+2026-12-26 18:23:32.833 A  QupilStudent[15013:bc76] (Metal) Metal Compiling Shader
+2026-12-26 18:23:32.853 A  QupilStudent[15013:bc02] (Metal) Metal Compiling Shader
+2026-12-26 18:23:32.881 Df QupilStudent[15013:c420] [com.apple.xpc:connection] [0x7fc833f15d40] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-26 18:23:33.062 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXAppAccessibility] Presentation controller doesn't modalize: <_UIRootPresentationController: 0x7fc833fb26b0>
+2026-12-26 18:23:33.322 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-26 18:23:33.328 Df QupilStudent[15013:b759] stale focus object 0x0 , doing manual update
+2026-12-26 18:23:33.328 Df QupilStudent[15013:b759] stale focus object 0x0 , doing manual update
+2026-12-26 18:23:33.380 Df QupilStudent[15013:b759] [com.apple.UIKit:Orientation] <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2) Scene updated orientation preferences: none -> ( Pu )
+2026-12-26 18:23:33.385 I  QupilStudent[15013:b759] safe area: top 59 bottom 34
+2026-12-26 18:23:33.385 I  QupilStudent[15013:b759] safe area: top 59 bottom 34
+2026-12-26 18:23:33.395 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-26 18:23:33.400 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-26 18:23:33.437 Df QupilStudent[15013:bc3f] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 18:23:33.445 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x60000228b840] Session created.
+2026-12-26 18:23:33.445 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x60000228b840] Session created from connection [0x7fc833f18940]
+2026-12-26 18:23:33.452 Df QupilStudent[15013:bc3f] [com.apple.xpc:connection] [0x7fc833f18940] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 18:23:33.452 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x60000228b840] Session activated
+2026-12-26 18:23:33.473 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:33.713 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc834bc9760] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 18:23:33.751 I  QupilStudent[15013:b759] [com.apple.launchservices:db] LaunchServices database schema version: 20971542
+2026-12-26 18:23:33.769 I  QupilStudent[15013:b759] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x6000001088a0> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/78DFC9F3-07BB-4310-877C-D91CB1E87E29/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:23:33.894 A  QupilStudent[15013:bc3f] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:23:33.956 A  QupilStudent[15013:bc76] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:23:33.974 Df QupilStudent[15013:bc3f] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-26 18:23:34.006 Df QupilStudent[15013:b759] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [CD38AC9A-C696-43B6-85E8-28A7626F26F4] (reporting strategy default)>
+2026-12-26 18:23:34.008 Df QupilStudent[15013:b759] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [8AA93CA2-C9FA-4375-802A-8712950D2CE4] (reporting strategy default)>
+2026-12-26 18:23:34.008 Df QupilStudent[15013:b759] [com.apple.network:activity] Set activity <nw_activity 50:1 [CD38AC9A-C696-43B6-85E8-28A7626F26F4] (reporting strategy default)> as the global parent
+2026-12-26 18:23:34.012 Df QupilStudent[15013:b759] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-26 18:23:34.016 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:23:34.018 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:34.027 Df QupilStudent[15013:b759] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-26 18:23:34.033 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXAppAccessibility] Loading settings loader: (system: 0)
+2026-12-26 18:23:34.406 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1018) <private>
+2026-12-26 18:23:34.410 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] consuming associated object for notification: <QUIMetalView: 0x7fc833fab3c0> 1018
+2026-12-26 18:23:34.432 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneExtension] Realizing settings extension SBUISecureRenderingSettingsExtension on FBSSceneSettings
+2026-12-26 18:23:34.447 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:34.450 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:23:34.454 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:23:34.455 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-26 18:23:34.456 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-26 18:23:34.464 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-26 18:23:34.575 Df QupilStudent[15013:c413] [com.apple.network:path] nw_path_libinfo_path_check [163E0386-EAF3-478A-A629-33BCD5D6AFC3 Hostname#86fe9520:0 tcp, legacy-socket, attribution: developer]
+	libinfo check path: satisfied (Path is satisfied), interface: en0
+2026-12-26 18:23:34.591 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:34.592 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:34.593 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:34.693 Df QupilStudent[15013:b759] (Foundation) void * _Nullable NSMapGet(NSMapTable * _Nonnull, const void * _Nullable): map table argument is NULL
+2026-12-26 18:23:34.705 Df QupilStudent[15013:b759] [com.apple.BackBoard:Display] [FBSDisplaySource 1-1] silently connecting raw configuration: <FBSDisplayConfiguration: 0x600003ef02d0; Main; mode: "393x852@3x 60Hz p3 SDR">
+2026-12-26 18:23:34.711 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1018) error:0 data:<private>
+2026-12-26 18:23:34.725 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-26 18:23:34.744 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f12170] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-26 18:23:34.748 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1001) error:0 data:<private>
+2026-12-26 18:23:34.885 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-26 18:23:34.925 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-26 18:23:35.152 Df QupilStudent[15013:b759] [com.apple.network:activity] <nw_activity 50:1 [CD38AC9A-C696-43B6-85E8-28A7626F26F4] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 675100ms
+2026-12-26 18:23:35.153 Df QupilStudent[15013:b759] [com.apple.network:activity] <nw_activity 50:2 [8AA93CA2-C9FA-4375-802A-8712950D2CE4] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 675104ms
+2026-12-26 18:23:35.153 Df QupilStudent[15013:b759] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [CD38AC9A-C696-43B6-85E8-28A7626F26F4] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-26 18:23:35.153 Df QupilStudent[15013:b759] [com.apple.network:activity] Unset the global parent activity
+2026-12-26 18:23:40.599 I  QupilStudent[15013:bc3f] [com.apple.Accessibility:AXLoading] Initial load did occur QupilStudent
+2026-12-26 18:23:40.600 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXLoading] UIApp ax initialize
+2026-12-26 18:23:40.602 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXLoading] Load system app 0
+2026-12-26 18:23:40.604 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (3031) <private>
+2026-12-26 18:23:40.605 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (3031) error:0 data:<private>
+2026-12-26 18:23:41.291 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXAppAccessibility] Presentation controller doesn't modalize: <_UIRootPresentationController: 0x7fc833fb26b0>
+2026-12-26 18:23:58.313 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:de.qupil.student-default] Received action(s) in scene-update: UIOpenURLAction
+2026-12-26 18:23:58.378 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.379 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.384 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.384 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.385 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.385 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.391 I  QupilStudent[15013:b759] Qupil student: link received, teacher added
+2026-12-26 18:23:58.391 I  QupilStudent[15013:b759] Qupil student: link received, teacher added
+2026-12-26 18:23:58.394 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:23:58.398 Df QupilStudent[15013:c413] [com.apple.network:path] nw_path_libinfo_path_check [3FB476F5-FFC7-4EE5-BA9E-47ABDD75FA44 Hostname#86fe9520:0 tcp, legacy-socket, attribution: developer]
+	libinfo check path: satisfied (Path is satisfied), interface: en0
+2026-12-26 18:23:58.402 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1001) error:0 data:<private>
+2026-12-26 18:23:58.413 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.413 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.414 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.414 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.414 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.414 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:23:58.415 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1001) error:0 data:<private>
+2026-12-26 18:24:23.628 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:23.665 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:24:23.666 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 0 -> 32; animating application lifecycle event: 1
+2026-12-26 18:24:23.694 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 32 -> 4128; animating application lifecycle event: 1
+2026-12-26 18:24:23.996 Df QupilStudent[15013:bc3f] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x6000025a5f20; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default; status: none> was:target
+2026-12-26 18:24:23.998 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 0; scene: UIWindowScene: 0x7fc834a499a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:24:26.860 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:24:31.302 I  QupilStudent[15013:bc02] [com.apple.BaseBoard:BSAction] Decode <FBSceneSnapshotAction: 0x2620000e>
+2026-12-26 18:24:31.553 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:de.qupil.student-default] Received action(s) in scene-update: <FBSceneSnapshotAction: 0x2620000e>
+2026-12-26 18:24:31.928 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:24:31.938 Df QupilStudent[15013:bc3f] [com.apple.xpc:connection] [0x7fc833f18940] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 18:24:31.940 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x60000228b840] Session canceled.
+2026-12-26 18:24:31.969 Df QupilStudent[15013:bc02] [com.apple.UIIntelligenceSupport:xpc] agent connection cancelled (details: Session manually canceled)
+2026-12-26 18:24:31.970 Df QupilStudent[15013:bc02] [com.apple.xpc:session] [0x60000228b840] Disposing of session
+2026-12-26 18:24:32.946 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 4128 -> 6176; animating application lifecycle event: 0
+2026-12-26 18:24:32.982 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: _UIRemoteKeyboard XPC disconnection, expirationHandler: (null)
+2026-12-26 18:24:32.993 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 18:24:32.993 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 18:24:33.007 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.009 I  QupilStudent[15013:b759] [com.apple.runningboard:assertion] Acquiring assertion: <RBSAssertionDescriptor| "Shared Background Assertion 1 for de.qupil.student" ID:(null) target:15013>
+2026-12-26 18:24:33.029 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.030 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001bb45c0>: taskID = 2, taskName = _UIRemoteKeyboard XPC disconnection, creationTime = 748 (elapsed = 0).
+2026-12-26 18:24:33.030 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] de.qupil.student(15013) invalidateConnection (appDidSuspend)
+2026-12-26 18:24:33.079 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f12170] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-26 18:24:33.235 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: com.apple.asset_manager.cache_resource_cleanup, expirationHandler: <__NSMallocBlock__: 0x600000f64120>
+2026-12-26 18:24:33.236 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.237 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.237 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001442f40>: taskID = 3, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0).
+2026-12-26 18:24:33.258 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 3
+2026-12-26 18:24:33.259 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending task with identifier 3 and description: <_UIBackgroundTaskInfo: 0x600001442f40>: taskID = 3, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0), _expireHandler: <__NSMallocBlock__: 0x600000f613e0>
+2026-12-26 18:24:33.259 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022d0910> (used by background task with identifier 3: <_UIBackgroundTaskInfo: 0x600001442f40>: taskID = 3, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0))
+2026-12-26 18:24:33.264 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: com.apple.asset_manager.cache_resource_cleanup, expirationHandler: <__NSMallocBlock__: 0x600000f613e0>
+2026-12-26 18:24:33.264 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.264 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.264 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001442f40>: taskID = 4, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0).
+2026-12-26 18:24:33.265 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 4
+2026-12-26 18:24:33.265 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending task with identifier 4 and description: <_UIBackgroundTaskInfo: 0x600001442f40>: taskID = 4, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0), _expireHandler: <__NSMallocBlock__: 0x600000f61110>
+2026-12-26 18:24:33.265 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022d0910> (used by background task with identifier 4: <_UIBackgroundTaskInfo: 0x600001442f40>: taskID = 4, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0))
+2026-12-26 18:24:33.265 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: com.apple.asset_manager.cache_resource_cleanup, expirationHandler: <__NSMallocBlock__: 0x600000f61110>
+2026-12-26 18:24:33.265 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.265 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.266 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001bb0f40>: taskID = 5, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0).
+2026-12-26 18:24:33.266 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 5
+2026-12-26 18:24:33.266 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending task with identifier 5 and description: <_UIBackgroundTaskInfo: 0x600001bb0f40>: taskID = 5, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0), _expireHandler: <__NSMallocBlock__: 0x600000f59d40>
+2026-12-26 18:24:33.267 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022d0910> (used by background task with identifier 5: <_UIBackgroundTaskInfo: 0x600001bb0f40>: taskID = 5, taskName = com.apple.asset_manager.cache_resource_cleanup, creationTime = 748 (elapsed = 0))
+2026-12-26 18:24:33.280 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 6176 -> 6144; animating application lifecycle event: 0
+2026-12-26 18:24:33.296 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: com.apple.uikit.applicationSnapshot, expirationHandler: <__NSMallocBlock__: 0x600000f613e0>
+2026-12-26 18:24:33.296 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.296 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:33.296 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001442fc0>: taskID = 6, taskName = com.apple.uikit.applicationSnapshot, creationTime = 748 (elapsed = 0).
+2026-12-26 18:24:33.320 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:33.356 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Should not send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:33.380 Df QupilStudent[15013:b759] [com.apple.FrontBoard:Common] Performing snapshot request 0x600000f66250 (type 1)
+2026-12-26 18:24:33.408 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:de.qupil.student-default] Sending action(s): <FBSSceneSnapshotRequestAction: 0x3aa50000>
+2026-12-26 18:24:33.536 I  QupilStudent[15013:b759] [com.apple.BaseBoard:BSAction] Encode <FBSSceneSnapshotRequestAction: 0x3aa50000>
+2026-12-26 18:24:33.694 I  QupilStudent[15013:c622] [com.apple.BaseBoard:BSAction] Response <FBSSceneSnapshotRequestAction: 0x3aa50000>
+2026-12-26 18:24:33.702 Df QupilStudent[15013:c622] [com.apple.FrontBoard:Common] Snapshot request 0x600000f66250 complete
+2026-12-26 18:24:33.970 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:34.282 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Should not send trait collection or coordinate space update, interface style 2 -> 2, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:34.288 Df QupilStudent[15013:b759] [com.apple.FrontBoard:Common] Performing snapshot request 0x600000f34180 (type 1)
+2026-12-26 18:24:34.289 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:de.qupil.student-default] Sending action(s): <FBSSceneSnapshotRequestAction: 0x3aa50001>
+2026-12-26 18:24:34.290 I  QupilStudent[15013:b759] [com.apple.BaseBoard:BSAction] Encode <FBSSceneSnapshotRequestAction: 0x3aa50001>
+2026-12-26 18:24:34.367 I  QupilStudent[15013:bc02] [com.apple.BaseBoard:BSAction] Response <FBSSceneSnapshotRequestAction: 0x3aa50001>
+2026-12-26 18:24:34.368 Df QupilStudent[15013:bc02] [com.apple.FrontBoard:Common] Snapshot request 0x600000f34180 complete
+2026-12-26 18:24:34.384 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 6
+2026-12-26 18:24:34.385 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending task with identifier 6 and description: <_UIBackgroundTaskInfo: 0x600001442fc0>: taskID = 6, taskName = com.apple.uikit.applicationSnapshot, creationTime = 748 (elapsed = 1), _expireHandler: <__NSMallocBlock__: 0x600000f602d0>
+2026-12-26 18:24:34.385 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022d0910> (used by background task with identifier 6: <_UIBackgroundTaskInfo: 0x600001442fc0>: taskID = 6, taskName = com.apple.uikit.applicationSnapshot, creationTime = 748 (elapsed = 1))
+2026-12-26 18:24:34.403 I  QupilStudent[15013:b759] [com.apple.BaseBoard:BSAction] Reply <FBSceneSnapshotAction: 0x2620000e>
+2026-12-26 18:24:34.419 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:34.421 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Should not send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:34.498 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: com.apple.UIKit.CABackingStoreCollect, expirationHandler: (null)
+2026-12-26 18:24:34.498 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:34.498 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x6000022d0910>
+2026-12-26 18:24:34.498 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600001bb2540>: taskID = 7, taskName = com.apple.UIKit.CABackingStoreCollect, creationTime = 750 (elapsed = 0).
+2026-12-26 18:24:34.503 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 7
+2026-12-26 18:24:34.503 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending task with identifier 7 and description: <_UIBackgroundTaskInfo: 0x600001bb2540>: taskID = 7, taskName = com.apple.UIKit.CABackingStoreCollect, creationTime = 750 (elapsed = 0), _expireHandler: (null)
+2026-12-26 18:24:34.503 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022d0910> (used by background task with identifier 7: <_UIBackgroundTaskInfo: 0x600001bb2540>: taskID = 7, taskName = com.apple.UIKit.CABackingStoreCollect, creationTime = 750 (elapsed = 0))
+2026-12-26 18:24:34.547 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:24:34.558 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:24:34.559 Df QupilStudent[15013:b759] [com.apple.UIKit:UpdateScheduler] Target list changed:
+2026-12-26 18:24:34.635 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-26 18:24:34.635 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x600001bb45c0>: taskID = 2, taskName = _UIRemoteKeyboard XPC disconnection, creationTime = 748 (elapsed = 2), _expireHandler: (null)
+2026-12-26 18:24:34.636 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x6000022d0910> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x600001bb45c0>: taskID = 2, taskName = _UIRemoteKeyboard XPC disconnection, creationTime = 748 (elapsed = 2))
+2026-12-26 18:24:34.636 Df QupilStudent[15013:b759] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x6000022d0910> for task identifier: 2
+2026-12-26 18:26:27.491 Df QupilStudent[15013:b759] [com.apple.FrontBoard:SceneClient] [(FBSceneManager):sceneID:de.qupil.student-default] Received action(s) in scene-update: UIOpenURLAction
+2026-12-26 18:26:27.762 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.763 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.772 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.779 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.805 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.806 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.807 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.808 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:27.833 I  QupilStudent[15013:b759] Qupil student: link received, teacher added
+2026-12-26 18:26:27.833 I  QupilStudent[15013:b759] Qupil student: link received, teacher added
+2026-12-26 18:26:27.866 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:26:27.886 Df QupilStudent[15013:fc89] [com.apple.network:path] nw_path_libinfo_path_check [10A1F801-B182-4CEF-B3F1-DAEAC6123223 Hostname#86fe9520:0 tcp, legacy-socket, attribution: developer]
+	libinfo check path: satisfied (Path is satisfied), interface: en0
+2026-12-26 18:26:27.890 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 6144 -> 6176; animating application lifecycle event: 1
+2026-12-26 18:26:27.917 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 12; deactivation reasons: 6176
+2026-12-26 18:26:28.184 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-26 18:26:28.223 Df QupilStudent[15013:bc3f] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 18:26:28.225 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x6000022d0a00] Session created.
+2026-12-26 18:26:28.226 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x6000022d0a00] Session created from connection [0x7fc833fadf20]
+2026-12-26 18:26:28.233 Df QupilStudent[15013:bc3f] [com.apple.xpc:connection] [0x7fc833fadf20] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 18:26:28.233 Df QupilStudent[15013:bc3f] [com.apple.xpc:session] [0x6000022d0a00] Session activated
+2026-12-26 18:26:28.940 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:26:28.973 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:26:29.059 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.059 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.059 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.060 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.060 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.061 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.061 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.063 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.064 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:26:29.066 Df QupilStudent[15013:b759] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-26 18:26:29.100 I  QupilStudent[15013:b759] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1001) error:0 data:<private>
+2026-12-26 18:26:29.231 Df QupilStudent[15013:b759] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7fc834a499a0> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:26:29.235 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:26:29.236 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-26 18:26:29.237 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-26 18:26:29.276 Df QupilStudent[15013:b759] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-26 18:26:29.311 Df QupilStudent[15013:fc89] [com.apple.network:path] nw_path_libinfo_path_check [71BB6888-94F1-46CA-8C94-18DA8597F35B Hostname#86fe9520:0 tcp, legacy-socket, attribution: developer]
+	libinfo check path: satisfied (Path is satisfied), interface: en0
+2026-12-26 18:26:29.392 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-26 18:26:29.621 Df QupilStudent[15013:fc59] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x6000025a5f20; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default; status: target> was:none
+2026-12-26 18:26:29.629 Df QupilStudent[15013:b759] [com.apple.xpc:connection] [0x7fc833f12170] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-26 18:26:29.644 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x7fc834a499a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:26:29.660 Df QupilStudent[15013:b759] [com.apple.UIKit:EventDeferring] [0x600002aff480] Scene target of event deferring environments did update: scene: 0x7fc834a499a0; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 18:26:29.660 Df QupilStudent[15013:b759] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x7fc834a499a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:26:29.675 Df QupilStudent[15013:b759] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:26:29.690 Df QupilStudent[15013:b759] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-26 18:27:29.742 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7889b04f00] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 18:27:31.218 A  QupilStudent[24282:11743] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-26 18:27:31.342 Df QupilStudent[24282:111d9] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=24282 task=QupilStudent[24282]/0#-1 LF=22
+2026-12-26 18:27:31.469 Df QupilStudent[24282:111d9] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 18:27:31.501 Df QupilStudent[24282:11716] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 18:27:31.504 Df QupilStudent[24282:11716] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 18:27:31.533 Df QupilStudent[24282:11716] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x600001d30a00>
+2026-12-26 18:27:31.549 Df QupilStudent[24282:11716] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 18:27:31.575 Df QupilStudent[24282:11716] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 18:27:31.615 Df QupilStudent[24282:11744] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 18:27:31.626 Df QupilStudent[24282:11744] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 18:27:31.626 I  QupilStudent[24282:11716] [com.apple.runningboard:assertion] Acquiring assertion: <RBSAssertionDescriptor| "Shared Background Assertion 0 for de.qupil.student" ID:(null) target:24282>
+2026-12-26 18:27:31.670 Df QupilStudent[24282:11744] [com.apple.xpc:connection] [0x7f7889a07070] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 18:27:31.727 Df QupilStudent[24282:11743] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-26 18:27:31.741 Df QupilStudent[24282:11743] [com.apple.xpc:connection] [0x7f7889a07810] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 18:27:31.748 Df QupilStudent[24282:11744] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 18:27:31.750 Df QupilStudent[24282:11744] [com.apple.runningboard:connection] Identity resolved as app<de.qupil.student((null))>
+2026-12-26 18:27:31.761 A  QupilStudent[24282:1175d] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:27:31.763 Df QupilStudent[24282:11716] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600001d30a00>
+2026-12-26 18:27:31.775 Df QupilStudent[24282:11716] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600002b38140>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 927 (elapsed = 0).
+2026-12-26 18:27:31.794 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-26 18:27:31.846 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-26 18:27:31.847 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-26 18:27:31.851 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-26 18:27:31.853 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-26 18:27:31.870 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 18:27:31.879 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-26 18:27:31.887 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-26 18:27:31.895 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-26 18:27:31.894 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-26 18:27:31.897 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneRenderingEnvironmentClientSettings> on FBSSceneClientSettings
+2026-12-26 18:27:31.903 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-26 18:27:31.908 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-26 18:27:31.909 Df QupilStudent[24282:111d9] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-26 18:27:31.912 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-26 18:27:31.914 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 18:27:31.924 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-26 18:27:31.926 Df QupilStudent[24282:111d9] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-26 18:27:31.956 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-26 18:27:31.959 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-26 18:27:31.978 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-26 18:27:31.978 Df QupilStudent[24282:111d9] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-26 18:27:31.981 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-26 18:27:31.982 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingEventDeferringSettings> on FBSSceneSettings
+2026-12-26 18:27:31.990 Df QupilStudent[24282:111d9] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x600003e26220; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-26 18:27:31.991 Df QupilStudent[24282:111d9] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x600000c3c120 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-26 18:27:31.992 Df QupilStudent[24282:111d9] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x600000c3c120 com.apple.frontboard.systemappservices> sent handshake
+2026-12-26 18:27:32.005 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-26 18:27:32.005 Df QupilStudent[24282:111d9] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x600003e2c6e0>
+2026-12-26 18:27:32.012 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-26 18:27:32.020 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-26 18:27:32.029 Df QupilStudent[24282:11716] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-26 18:27:32.047 Df QupilStudent[24282:11743] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 18:27:32.053 Df QupilStudent[24282:11743] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 18:27:32.145 Df QupilStudent[24282:111d9] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x7f7889a09280> for initial
+2026-12-26 18:27:32.198 Df QupilStudent[24282:111d9] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x7f7889a09280> for CADisplay KVO
+2026-12-26 18:27:32.297 Df QupilStudent[24282:111d9] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-26 18:27:32.299 Df QupilStudent[24282:111d9] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-26 18:27:32.308 Df QupilStudent[24282:11743] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-26 18:27:32.345 Df QupilStudent[24282:11743] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-26 18:27:32.348 Df QupilStudent[24282:11743] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 18:27:32.361 I  QupilStudent[24282:11743] [com.apple.FrontBoard:Common] [FBSScene] [(FBSceneManager):sceneID:de.qupil.student-default] Created client agent: <UIApplicationSceneClientAgent: 0x600003c30960>
+2026-12-26 18:27:32.802 Df QupilStudent[24282:11744] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-26 18:27:32.802 Df QupilStudent[24282:11744] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x600002b38140>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 927 (elapsed = 1), _expireHandler: (null)
+2026-12-26 18:27:32.805 Df QupilStudent[24282:11744] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600001d30a00> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x600002b38140>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 927 (elapsed = 1))
+2026-12-26 18:27:32.805 Df QupilStudent[24282:11744] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x600001d30a00> for task identifier: 1
+2026-12-26 18:27:33.141 A  QupilStudent[24282:11744] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:27:48.866 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXCommon] AX Start server
+2026-12-26 18:27:48.869 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXCommon] AX Begin loading server
+2026-12-26 18:27:49.320 A  QupilStudent[24282:11762] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-26 18:27:49.547 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXAppAccessibility] Started AXRuntime server. SystemApp=0
+2026-12-26 18:27:49.552 Df QupilStudent[24282:111d9] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 18:27:49.554 Df QupilStudent[24282:111d9] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:27:49.554 Df QupilStudent[24282:111d9] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:27:49.554 Df QupilStudent[24282:111d9] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 18:27:49.581 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-26 18:27:49.678 I  QupilStudent[24282:111d9] [com.apple.Pasteboard:Pasteboard] Began listening to global pasteboard change notifications.
+2026-12-26 18:27:49.713 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7889b31610] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.pasted
+2026-12-26 18:27:49.714 Df QupilStudent[24282:111d9] [com.apple.Pasteboard:Pasteboard] Retrieving pasteboard named com.apple.UIKit.pboard.general, create if needed: NO
+2026-12-26 18:27:49.766 Df QupilStudent[24282:111d9] [com.apple.Pasteboard:Pasteboard] ...retrieving pasteboard named com.apple.UIKit.pboard.general completed successfully.
+2026-12-26 18:27:50.094 Df QupilStudent[24282:11ba1] [com.apple.xpc:connection] [0x7f7889a326d0] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-26 18:27:50.111 Df QupilStudent[24282:11ba1] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=24282 task=QupilStudent[24282]/0#-1 LF=22
+2026-12-26 18:27:51.230 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7889a66860] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:27:51.251 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7889b6ca40] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:27:51.253 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7889a67730] activating connection: mach=true listener=false peer=false name=com.apple.metal.simulator
+2026-12-26 18:27:52.170 I  QupilStudent[24282:111d9] Qupil student: started (0 teacher(s))
+2026-12-26 18:27:52.171 I  QupilStudent[24282:111d9] Qupil student: started (0 teacher(s))
+2026-12-26 18:27:52.176 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-26 18:27:52.279 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventBus] Event Timing Profile for Touch: not found, path="/System/Library/EventTimingProfiles/Sim.Touch.plist"
+2026-12-26 18:27:52.282 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventBus] Event Timing Profile for Pencil: not found, path="/System/Library/EventTimingProfiles/Sim.Pencil.plist"
+2026-12-26 18:27:52.287 Df QupilStudent[24282:111d9] [com.apple.UIKit:UpdateScheduler] Selected display: name=LCD (PurpleMain), id=1
+2026-12-26 18:27:52.429 Df QupilStudent[24282:111d9] [com.apple.UIKit:BackgroundTask] Will add backgroundTask with taskName: Persistent SceneSession Map Update, expirationHandler: <__NSGlobalBlock__: 0x15a2b3830>
+2026-12-26 18:27:52.430 Df QupilStudent[24282:111d9] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 18:27:52.430 Df QupilStudent[24282:111d9] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 18:27:52.431 Df QupilStudent[24282:111d9] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x600001d1a6c0>
+2026-12-26 18:27:52.431 I  QupilStudent[24282:111d9] [com.apple.runningboard:assertion] Acquiring assertion: <RBSAssertionDescriptor| "Shared Background Assertion 1 for de.qupil.student" ID:(null) target:24282>
+2026-12-26 18:27:52.438 Df QupilStudent[24282:111d9] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600001d1a6c0>
+2026-12-26 18:27:52.439 Df QupilStudent[24282:111d9] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x600002bf1ac0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 948 (elapsed = 0).
+2026-12-26 18:27:52.451 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-26 18:27:52.461 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.499 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.514 Df QupilStudent[24282:111d9] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x60000152a5a0>; with scene: <UIWindowScene: 0x7f7888f60b10>
+2026-12-26 18:27:52.518 Df QupilStudent[24282:111d9] [com.apple.BacklightServices:scenes] 0x6000030b5470 setDelegate:<0x6000030b37b0 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:de.qupil.student-default
+2026-12-26 18:27:52.521 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.525 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDeferring] [0x600001511880] Initialized with scene: <UIWindowScene: 0x7f7888f60b10>; behavior: <_UIEventDeferringBehavior_iOS: 0x600003ebff20>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-26 18:27:52.535 Df QupilStudent[24282:111d9] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-26 18:27:52.537 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7888f3bf60] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 18:27:52.580 Df QupilStudent[24282:11762] [com.apple.BackBoard:EventDelivery] BKSHIDEventObserver - connection activation
+2026-12-26 18:27:52.585 Df QupilStudent[24282:111d9] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600001a2c540; process scope; status: none> was:none
+2026-12-26 18:27:52.589 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-26 18:27:52.605 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.619 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.640 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.943 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:27:52.961 Df QupilStudent[24282:111d9] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:27:52.966 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-26 18:27:52.970 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-26 18:27:53.006 Df QupilStudent[24282:11ba1] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 2
+2026-12-26 18:27:53.007 Df QupilStudent[24282:11ba1] [com.apple.UIKit:BackgroundTask] Ending task with identifier 2 and description: <_UIBackgroundTaskInfo: 0x600002bf1ac0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 948 (elapsed = 0), _expireHandler: <__NSGlobalBlock__: 0x15a2b3830>
+2026-12-26 18:27:53.007 Df QupilStudent[24282:11ba1] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600001d1a6c0> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x600002bf1ac0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 948 (elapsed = 0))
+2026-12-26 18:27:53.007 Df QupilStudent[24282:11ba1] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x600001d1a6c0> for task identifier: 2
+2026-12-26 18:27:53.341 E  QupilStudent[24282:11cf6] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-26 18:27:53.341 E  QupilStudent[24282:11cf6] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-26 18:27:53.346 Df QupilStudent[24282:11cf6] [com.apple.xpc:connection] [0x7f7888f44af0] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 18:27:53.614 Df QupilStudent[24282:11cf6] [com.apple.xpc:connection] [0x7f7889b1a310] activating connection: mach=false listener=false peer=false name=com.apple.MTLCompilerService
+2026-12-26 18:27:53.619 A  QupilStudent[24282:11762] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.059 A  QupilStudent[24282:11ba1] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.108 E  QupilStudent[24282:11cf6] (libCoreFSCache.dylib) fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-26 18:28:01.108 E  QupilStudent[24282:11cf6] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-26 18:28:01.110 A  QupilStudent[24282:1175e] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.170 A  QupilStudent[24282:11ba1] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.197 A  QupilStudent[24282:11762] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.223 A  QupilStudent[24282:1175e] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.280 A  QupilStudent[24282:11762] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.291 A  QupilStudent[24282:1175e] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.336 A  QupilStudent[24282:11ba1] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.384 A  QupilStudent[24282:11743] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.405 A  QupilStudent[24282:11743] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.429 A  QupilStudent[24282:11743] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.433 A  QupilStudent[24282:11743] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.446 A  QupilStudent[24282:11ba1] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.471 A  QupilStudent[24282:11ba1] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.498 A  QupilStudent[24282:11743] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.503 A  QupilStudent[24282:11743] (Metal) Metal Compiling Shader
+2026-12-26 18:28:01.533 Df QupilStudent[24282:11cf6] [com.apple.xpc:connection] [0x7f7889b12160] activating connection: mach=true listener=false peer=false name=com.apple.IOSurface.Remote
+2026-12-26 18:28:01.734 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXAppAccessibility] Presentation controller doesn't modalize: <_UIRootPresentationController: 0x7f7889bb2950>
+2026-12-26 18:28:01.999 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Key window API is scene-level: YES
+2026-12-26 18:28:02.005 Df QupilStudent[24282:111d9] stale focus object 0x0 , doing manual update
+2026-12-26 18:28:02.005 Df QupilStudent[24282:111d9] stale focus object 0x0 , doing manual update
+2026-12-26 18:28:02.090 Df QupilStudent[24282:111d9] [com.apple.UIKit:Orientation] <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2) Scene updated orientation preferences: none -> ( Pu )
+2026-12-26 18:28:02.104 I  QupilStudent[24282:111d9] safe area: top 59 bottom 34
+2026-12-26 18:28:02.104 I  QupilStudent[24282:111d9] safe area: top 59 bottom 34
+2026-12-26 18:28:02.124 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-26 18:28:02.131 Df QupilStudent[24282:111d9] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-26 18:28:02.194 Df QupilStudent[24282:11ba1] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 18:28:02.198 Df QupilStudent[24282:11ba1] [com.apple.xpc:session] [0x600001d1b890] Session created.
+2026-12-26 18:28:02.198 Df QupilStudent[24282:11ba1] [com.apple.xpc:session] [0x600001d1b890] Session created from connection [0x7f7888f7a160]
+2026-12-26 18:28:02.206 Df QupilStudent[24282:11ba1] [com.apple.xpc:connection] [0x7f7888f7a160] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 18:28:02.206 Df QupilStudent[24282:11ba1] [com.apple.xpc:session] [0x600001d1b890] Session activated
+2026-12-26 18:28:02.226 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:28:02.484 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7888f74da0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-26 18:28:02.510 I  QupilStudent[24282:111d9] [com.apple.launchservices:db] LaunchServices database schema version: 20971542
+2026-12-26 18:28:02.546 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003e90f40> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:02.695 A  QupilStudent[24282:11ba1] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:28:02.743 A  QupilStudent[24282:11ba1] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:28:02.811 Df QupilStudent[24282:11fc9] [com.apple.BackBoard:EventDelivery] BKSHIDEventDeliveryManager - connection activation
+2026-12-26 18:28:02.889 A  QupilStudent[24282:11fc9] (RunningBoardServices) didChangeInheritances
+2026-12-26 18:28:02.910 Df QupilStudent[24282:11fc9] [com.apple.CoreAnalytics:client] No XPC connection in Simulator
+2026-12-26 18:28:02.911 E  QupilStudent[24282:11fc9] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 18:28:02.933 Df QupilStudent[24282:111d9] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [A5881C7A-7493-44A8-AA24-593A0B4E3DDD] (reporting strategy default)>
+2026-12-26 18:28:02.936 Df QupilStudent[24282:111d9] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [5785FDC9-4F53-4EE2-99AC-4B72C46AF47E] (reporting strategy default)>
+2026-12-26 18:28:02.936 Df QupilStudent[24282:111d9] [com.apple.network:activity] Set activity <nw_activity 50:1 [A5881C7A-7493-44A8-AA24-593A0B4E3DDD] (reporting strategy default)> as the global parent
+2026-12-26 18:28:02.986 A  QupilStudent[24282:111d9] (TCC) tcc_send_request_authorization() IPC
+2026-12-26 18:28:02.987 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7888f781d0] activating connection: mach=true listener=false peer=false name=com.apple.tccd
+2026-12-26 18:28:02.988 I  QupilStudent[24282:111d9] [com.apple.TCC:access] SEND: 0/7 synchronous to com.apple.tccd: request: msgID=24282.1, function=TCCAccessRequest, service=kTCCServiceCamera,
+2026-12-26 18:28:03.006 I  QupilStudent[24282:111d9] [com.apple.TCC:access] RECV: synchronous reply <dictionary: 0x600001a12880> { count = 6, transaction: 0, voucher = 0x0, contents =
+	"prompt_type" => <uint64: 0xec1b29b57b8e1d1b>: 1
+	"auth_value" => <uint64: 0xec1b29b57b8e1d18>: 2
+	"extension" => <string: 0x6000030a8870> { string cache = 0x0, length = 10, contents = "<redacted>" }
+	"result" => <bool: 0x11a7c6050>: true
+	"auth_reason" => <uint64: 0xec1b29b57b8e1d1e>: 4
+	"auth_version" => <uint64: 0xec1b29b57b8e1d1b>: 1
+}
+2026-12-26 18:28:03.009 I  QupilStudent[24282:111d9] [com.apple.TCC:cache] SET: (kTCCServiceCamera, <Credential (0x600001575810) | Requestor>) -> <Authorization Record (0x6000009375a0) | Service: kTCCServiceCamera, AuthRight: Allowed, Reason: System Set, Version: 1, >
+2026-12-26 18:28:03.015 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7888f781d0] invalidated after the last release of the connection object
+2026-12-26 18:28:03.043 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1055) <private>
+2026-12-26 18:28:03.083 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession init]: (0x600003c10b40) called
+2026-12-26 18:28:03.088 Df QupilStudent[24282:111d9] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=24282 task=QupilStudent[24282]/0#-1 LF=22
+2026-12-26 18:28:03.130 Df QupilStudent[24282:111d9] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=24282 task=QupilStudent[24282]/0#-1 LF=22
+2026-12-26 18:28:03.133 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003e99560> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:03.170 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _initWithMediaEnvironment:]: (0x600003c10b40) finished
+2026-12-26 18:28:03.177 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke_2: camera-history/unknown/preferred-camera-history changed... newDownplayUserPreferredCameraOverrideHistory = F (based on camera-history/unknown/preferred-camera-history), new user preferred camera history (null)
+2026-12-26 18:28:03.178 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: dispatching async to preferred camera property refresh queue
+2026-12-26 18:28:03.178 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _cameraHistoryDispatchQueue]_block_invoke: using main queue for refreshing camera properties
+2026-12-26 18:28:03.178 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: async dispatch to preferred camera property refresh queue returned
+2026-12-26 18:28:03.178 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: change handler for camera-history/unknown/preferred-camera-history returning
+2026-12-26 18:28:03.178 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: camera-history/override/preferred-camera-history changed... newDownplayUserPreferredCameraOverrideHistory = F (based on camera-history/unknown/preferred-camera-history), new user preferred camera override history (null)
+2026-12-26 18:28:03.178 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: dispatching async to preferred camera property refresh queue
+2026-12-26 18:28:03.179 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: async dispatch to preferred camera property refresh queue returned
+2026-12-26 18:28:03.179 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: change handler for camera-history/override/preferred-camera-history returning
+2026-12-26 18:28:03.179 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: camera-history/system-wide/streaming-camera-history changed... new streaming camera history (null)
+2026-12-26 18:28:03.179 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: dispatching async to preferred camera property refresh queue
+2026-12-26 18:28:03.179 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: async dispatch to preferred camera property refresh queue returned
+2026-12-26 18:28:03.180 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: change handler for camera-history/system-wide/streaming-camera-history returning
+2026-12-26 18:28:03.180 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke: doing deferred dispatch async to preferred camera property refresh queue
+2026-12-26 18:28:03.180 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _setUpCameraHistoryOnce]_block_invoke_2: deferred async dispatch to preferred camera property refresh queue returned
+2026-12-26 18:28:03.183 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: unknown itemID: 0
+2026-12-26 18:28:03.192 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: (null) bundleID: unknown itemID: 0
+2026-12-26 18:28:03.195 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003e9f800> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:03.197 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice _listEligibleEffects]_block_invoke: App with preferencesDomain 'unknown' bundle 'de.qupil.student' is NOT eligible for NSCameraBackgroundReplacementEnabled effects
+2026-12-26 18:28:03.197 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice _listEligibleEffects]_block_invoke: App with preferencesDomain 'unknown' bundle 'de.qupil.student' is NOT eligible for NSCameraPortraitEffectEnabled effects
+2026-12-26 18:28:03.197 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice _listEligibleEffects]_block_invoke: App with preferencesDomain 'unknown' bundle 'de.qupil.student' is NOT eligible for NSCameraStudioLightEnabled effects
+2026-12-26 18:28:03.197 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice _listEligibleEffects]_block_invoke: App with preferencesDomain 'unknown' bundle 'de.qupil.student' is NOT eligible for NSCameraReactionEffectsEnabled effects
+2026-12-26 18:28:03.198 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003e99820> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:03.200 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice reactionEffectGesturesEnabledDefault]_block_invoke: Using default from system 0
+2026-12-26 18:28:03.201 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> +[AVCaptureDevice setUpReactionEffectsStateOnce]_block_invoke: Suppressed gestures 1 : enabled 0 have shown 0
+2026-12-26 18:28:03.205 E  QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-26 18:28:03.209 E  QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-26 18:28:03.212 E  QupilStudent[24282:111d9] [com.apple.coremedia:] <<<< FormatDescription >>>> signalled err=-12710 at <>:988
+2026-12-26 18:28:03.212 E  QupilStudent[24282:111d9] [com.apple.coremedia:] (Fig) signalled err=-12710 at <>:601
+2026-12-26 18:28:03.213 E  QupilStudent[24282:111d9] [com.apple.coremedia:] <<<< FormatDescription >>>> signalled err=-12710 at <>:988
+2026-12-26 18:28:03.213 E  QupilStudent[24282:111d9] [com.apple.coremedia:] (Fig) signalled err=-12710 at <>:601
+2026-12-26 18:28:03.213 E  QupilStudent[24282:111d9] [com.apple.coremedia:] <<<< FormatDescription >>>> signalled err=-12710 at <>:988
+2026-12-26 18:28:03.213 E  QupilStudent[24282:111d9] [com.apple.coremedia:] (Fig) signalled err=-12710 at <>:601
+2026-12-26 18:28:03.214 E  QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-26 18:28:03.214 E  QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< FigCaptureSourceSimulator >>>> signalled err=-12784 at <>:259
+2026-12-26 18:28:03.233 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureDevice >>>> _registerVideoDevicesOnce: Did not find front wide camera. registeredVideoDevices: (
+    "<AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>"
+)
+2026-12-26 18:28:03.241 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _addVideoPreviewLayer:exceptionReason:]: (0x600003c10b40) <AVCaptureVideoPreviewLayer: 0x600002b98240>
+2026-12-26 18:28:03.241 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession beginConfiguration]: (0x600003c10b40)
+2026-12-26 18:28:03.242 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _beginConfiguration]: (0x600003c10b40) updated beginConfigRefCount 1
+2026-12-26 18:28:03.244 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession commitConfiguration]: (0x600003c10b40)
+2026-12-26 18:28:03.245 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _commitConfiguration]: (0x600003c10b40) updated beginConfigRefCount 0
+2026-12-26 18:28:03.245 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) called. skipConfig: 0
+2026-12-26 18:28:03.250 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003e92460> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:03.251 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) New fcs config(1)
+2026-12-26 18:28:03.254 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) Setting fcs config(1) FigCaptureSessionConfiguration 0x600001a1cc00: ID 1, sdk 7320548417732615, AVCaptureSessionPresetHigh multiCam: 0, appAudio: 1, autoConfig: 1, mixesWithOthers: 0, hqBluetooth: 0, runWhileMultitasking: 0, checkIfFileAlreadyExistForMFO: 1 autoRunDeferredStart: 1
+2026-12-26 18:28:03.254 E  QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< FigCaptureSessionSimulator >>>> signalled err=-12782 at <>:297
+2026-12-26 18:28:03.517 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1055) <private>
+2026-12-26 18:28:03.555 Df QupilStudent[24282:111d9] [com.apple.coremedia:] <<<< AVError >>>> AVLocalizedErrorWithUnderlyingOSStatus: Returning error (AVFoundationErrorDomain / -11800) status (-12782)
+2026-12-26 18:28:03.577 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _postRuntimeError:]: (0x600003c10b40) posting AVCaptureSessionRuntimeErrorNotification with Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={NSLocalizedFailureReason=An unknown error occurred (-12782), NSLocalizedDescription=The operation could not be completed, NSUnderlyingError=0x600003094300 {Error Domain=NSOSStatusErrorDomain Code=-12782 "(null)"}}
+2026-12-26 18:28:03.580 Df QupilStudent[24282:111d9] [com.apple.UIKit:UpdateScheduler] Target list changed: <CADisplay:LCD PurpleMain>
+2026-12-26 18:28:03.594 Df QupilStudent[24282:11ba1] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession startRunning]: (0x600003c10b40) (pthread:0x30bc0c000)
+2026-12-26 18:28:03.594 Df QupilStudent[24282:11ba1] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) called. skipConfig: 0
+2026-12-26 18:28:03.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureVideoPreviewLayer >>>> -[AVCaptureVideoPreviewLayer layerDidBecomeVisible:]: <AVCaptureVideoPreviewLayer: 0x600002b98240>: Posting AVCaptureVideoPreviewLayerDidBecomeVisibleNotification
+2026-12-26 18:28:03.595 I  QupilStudent[24282:11ba1] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003e84260> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:03.596 Df QupilStudent[24282:11ba1] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) New fcs config(2)
+2026-12-26 18:28:03.773 Df QupilStudent[24282:111d9] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-26 18:28:03.923 Df QupilStudent[24282:111d9] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:28:03.926 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:28:03.928 Df QupilStudent[24282:111d9] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-26 18:28:03.930 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXAppAccessibility] Loading settings loader: (system: 0)
+2026-12-26 18:28:04.010 Df QupilStudent[24282:11fca] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600001a2c540; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default; status: target> was:none
+2026-12-26 18:28:04.514 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1018) <private>
+2026-12-26 18:28:04.515 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] consuming associated object for notification: <QUIMetalView: 0x7f7889a7a6a0> 1018
+2026-12-26 18:28:04.540 Df QupilStudent[24282:111d9] [com.apple.BackBoard:Display] [FBSDisplaySource 1-1] silently connecting raw configuration: <FBSDisplayConfiguration: 0x60000010dfe0; Main; mode: "393x852@3x 60Hz p3 SDR">
+2026-12-26 18:28:04.577 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1055) error:0 data:<private>
+2026-12-26 18:28:04.578 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for userPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.581 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.582 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.582 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.583 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.583 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.583 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.584 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.584 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for systemPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.584 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.584 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.585 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.585 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.585 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.585 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.586 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.586 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: userPreferredCameraChanged T, resolved userPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sUserPreferredCamera = (null)
+2026-12-26 18:28:04.586 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: systemPreferredCameraChanged T, resolved systemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sSystemPreferredCamera = (null)
+2026-12-26 18:28:04.587 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: changing sUserPreferredCamera from (null) to <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.587 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: changing sSystemPreferredCamera from (null) to <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.588 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for userPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.588 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.588 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.588 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.588 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for systemPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.589 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: userPreferredCameraChanged F, resolved userPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sUserPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: systemPreferredCameraChanged F, resolved systemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sSystemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for userPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.590 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for systemPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.591 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.592 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.592 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.592 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.592 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: userPreferredCameraChanged F, resolved userPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sUserPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.593 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: systemPreferredCameraChanged F, resolved systemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sSystemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.593 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for userPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.593 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.594 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.594 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.594 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.594 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: getting current value for systemPreferredCamera (allowsSuspendedPreferredCameras = F)
+2026-12-26 18:28:04.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: current list of devices:
+2026-12-26 18:28:04.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.595 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.596 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: devices with media types (
+    vide,
+    muxx
+):
+2026-12-26 18:28:04.596 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.596 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: -------------
+2026-12-26 18:28:04.596 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _defaultDeviceWithDeviceType:mediaTypes:position:cameraOverrideHistoryAllowed:cameraOverrideHistorySuspendedAllowed:wombatsMustBeMagic:userPreferredCameraHistorySuspendedAllowed:invalidSpecialDeviceTypes:]: 6. fallback code first device in list (if any)
+2026-12-26 18:28:04.596 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: userPreferredCameraChanged F, resolved userPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sUserPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.596 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureFigVideoDevice >>>> +[AVCaptureFigVideoDevice _refreshPreferredCameraProperties:]: systemPreferredCameraChanged F, resolved systemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>, current sSystemPreferredCamera = <AVCaptureFigVideoDevice: 0x7f788908d400 [(null)][(null)]>
+2026-12-26 18:28:04.618 Df QupilStudent[24282:111d9] [com.apple.FrontBoard:SceneExtension] Realizing settings extension SBUISecureRenderingSettingsExtension on FBSSceneSettings
+2026-12-26 18:28:04.629 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:28:04.632 Df QupilStudent[24282:111d9] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x7f7888f60b10> (E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2)
+2026-12-26 18:28:04.637 Df QupilStudent[24282:111d9] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:de.qupil.student-default  persistentID: E69DC87F-DFBC-4E52-AA47-7EA5C41AAEC2
+2026-12-26 18:28:04.638 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-26 18:28:04.642 Df QupilStudent[24282:111d9] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-26 18:28:04.645 Df QupilStudent[24282:111d9] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-26 18:28:04.666 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x7f7888f60b10; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:28:04.668 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDeferring] [0x600001511880] Scene target of event deferring environments did update: scene: 0x7f7888f60b10; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 18:28:04.668 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x7f7888f60b10; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:28:04.669 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x6000030b1b30: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-26 18:28:04.669 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-26 18:28:04.670 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x7f7888f60b10; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x7f7888f60b10: Window scene became target of keyboard environment
+2026-12-26 18:28:04.678 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:28:04.679 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:28:04.680 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1001) <private>
+2026-12-26 18:28:04.700 Df QupilStudent[24282:111d9] (Foundation) void * _Nullable NSMapGet(NSMapTable * _Nonnull, const void * _Nullable): map table argument is NULL
+2026-12-26 18:28:04.702 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1018) error:0 data:<private>
+2026-12-26 18:28:04.783 Df QupilStudent[24282:111d9] (UIKitCore) Unbalanced calls to begin/end appearance transitions for <QIOSViewController: 0x7f788907d800>.
+2026-12-26 18:28:04.786 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1000) <private>
+2026-12-26 18:28:04.787 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1000) <private>
+2026-12-26 18:28:04.802 Df QupilStudent[24282:111d9] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-26 18:28:04.827 Df QupilStudent[24282:111d9] [com.apple.xpc:connection] [0x7f7889bb8930] activating connection: mach=true listener=false peer=false name=com.apple.UIKit.KeyboardManagement.hosted
+2026-12-26 18:28:04.833 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1001) error:0 data:<private>
+2026-12-26 18:28:04.858 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1000) error:0 data:<private>
+2026-12-26 18:28:04.863 Df QupilStudent[24282:111d9] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-26 18:28:04.894 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-26 18:28:05.506 Df QupilStudent[24282:111d9] [com.apple.network:activity] <nw_activity 50:1 [A5881C7A-7493-44A8-AA24-593A0B4E3DDD] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 939126ms
+2026-12-26 18:28:05.508 Df QupilStudent[24282:111d9] [com.apple.network:activity] <nw_activity 50:2 [5785FDC9-4F53-4EE2-99AC-4B72C46AF47E] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 939136ms
+2026-12-26 18:28:05.508 Df QupilStudent[24282:111d9] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [A5881C7A-7493-44A8-AA24-593A0B4E3DDD] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-26 18:28:05.508 Df QupilStudent[24282:111d9] [com.apple.network:activity] Unset the global parent activity
+2026-12-26 18:28:05.509 E  QupilStudent[24282:11fc9] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+2026-12-26 18:28:11.672 I  QupilStudent[24282:11ffe] [com.apple.Accessibility:AXLoading] Initial load did occur QupilStudent
+2026-12-26 18:28:11.675 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXLoading] UIApp ax initialize
+2026-12-26 18:28:11.677 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXLoading] Load system app 0
+2026-12-26 18:28:11.682 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (3031) <private>
+2026-12-26 18:28:11.683 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (3031) error:0 data:<private>
+2026-12-26 18:28:12.389 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXAppAccessibility] Presentation controller doesn't modalize: <_UIRootPresentationController: 0x7f7889bb2950>
+2026-12-26 18:28:12.602 Df QupilStudent[24282:11ba1] [com.apple.coremedia:] <<<< AVRunLoopCondition >>>> -[AVRunLoopCondition _waitInMode:untilDate:]: reached timeout
+2026-12-26 18:28:12.603 Df QupilStudent[24282:11ba1] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) Timed out waiting for session to start
+2026-12-26 18:28:12.604 Df QupilStudent[24282:11ba1] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _setRunning:]: (0x600003c10b40) posting AVCaptureSessionDidStartRunningNotification
+2026-12-26 18:28:19.652 Df QupilStudent[24282:111d9] [com.apple.KeyboardArbiter:Client] TX focusApplication (peekAppEvent) stealKB:Y scene:de.qupil.student-default
+2026-12-26 18:28:19.662 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] UIWindowScene: 0x7f7888f60b10: Window became key in scene: QUIWindow: 0x7f7888f62650; contextId: 0x56D9A8C9: reason: UIWindowScene: 0x7f7888f60b10: Window requested to become key in scene: 0x7f7888f62650
+2026-12-26 18:28:19.662 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Key window needs update: 1; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x7f7888f60b10; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x7f7888f62650; reason: UIWindowScene: 0x7f7888f60b10: Window requested to become key in scene: 0x7f7888f62650
+2026-12-26 18:28:19.663 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Window did become application key: QUIWindow: 0x7f7888f62650; contextId: 0x56D9A8C9; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:28:19.664 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDeferring] [0x600001511880] Begin local event deferring requested for token: 0x600001a042a0; environments: 1; reason: UIWindowScene: 0x7f7888f60b10: Begin event deferring in keyboardFocus for window: 0x7f7888f62650
+2026-12-26 18:28:19.691 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Evaluating dispatch of UIEvent: 0x60000010e1c0; type: 0; subtype: 0; backing type: 11; shouldSend: 1; ignoreInteractionEvents: 0, systemGestureStateChange: 0
+2026-12-26 18:28:19.702 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Sending UIEvent type: 0; subtype: 0; to windows: 1
+2026-12-26 18:28:19.703 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Sending UIEvent type: 0; subtype: 0; to window: <QUIWindow: 0x7f7888f62650>; contextId: 0x56D9A8C9
+2026-12-26 18:28:19.708 Df QupilStudent[24282:11fc9] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600001a2c540; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default; status: ancestor> was:target
+2026-12-26 18:28:19.775 A  QupilStudent[24282:111d9] (UIKitCore) send control actions
+2026-12-26 18:28:19.792 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDeferring] [0x600001511880] Scene target of event deferring environments did update: scene: 0x7f7888f60b10; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 18:28:19.792 Df QupilStudent[24282:111d9] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x7f7888f60b10; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Ade.qupil.student-default
+2026-12-26 18:28:19.825 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Evaluating dispatch of UIEvent: 0x60000010e1c0; type: 0; subtype: 0; backing type: 11; shouldSend: 1; ignoreInteractionEvents: 0, systemGestureStateChange: 0
+2026-12-26 18:28:19.825 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Sending UIEvent type: 0; subtype: 0; to windows: 1
+2026-12-26 18:28:19.825 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Sending UIEvent type: 0; subtype: 0; to window: <QUIWindow: 0x7f7888f62650>; contextId: 0x56D9A8C9
+2026-12-26 18:28:19.828 A  QupilStudent[24282:111d9] (UIKitCore) send control actions
+2026-12-26 18:28:19.837 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1055) <private>
+2026-12-26 18:28:19.868 A  QupilStudent[24282:111d9] (UIKitCore) send control actions
+2026-12-26 18:28:19.870 Df QupilStudent[24282:111d9] [com.apple.UIKit:EventDispatch] Evaluating dispatch of UIEvent: 0x60000010e1c0; type: 0; subtype: 0; backing type: 11; shouldSend: 0; ignoreInteractionEvents: 1, systemGestureStateChange: 1
+2026-12-26 18:28:19.892 I  QupilStudent[24282:111d9] Qupil student: scanner closed, no code
+2026-12-26 18:28:19.892 I  QupilStudent[24282:111d9] Qupil student: scanner closed, no code
+2026-12-26 18:28:19.892 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1055) error:0 data:<private>
+2026-12-26 18:28:20.402 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1000) <private>
+2026-12-26 18:28:20.402 Df QupilStudent[24282:11fc9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession stopRunning]: (0x600003c10b40) (pthread:0x30be28000)
+2026-12-26 18:28:20.407 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Attempting to send notification:  (1000) <private>
+2026-12-26 18:28:20.423 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession beginConfiguration]: (0x600003c10b40)
+2026-12-26 18:28:20.423 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _beginConfiguration]: (0x600003c10b40) updated beginConfigRefCount 1
+2026-12-26 18:28:20.424 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession commitConfiguration]: (0x600003c10b40)
+2026-12-26 18:28:20.424 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _commitConfiguration]: (0x600003c10b40) updated beginConfigRefCount 0
+2026-12-26 18:28:20.424 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) called. skipConfig: 0
+2026-12-26 18:28:20.426 I  QupilStudent[24282:111d9] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0x600003f35360> { isDir = y, path = '/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Bundle/Application/08846BBB-9D1A-41B1-8E41-0AD3EBFCCC36/QupilStudent.app' } bundleID: (null) itemID: 0
+2026-12-26 18:28:20.430 Df QupilStudent[24282:111d9] [com.apple.cameracapture:] <<<< AVCaptureSession >>>> -[AVCaptureSession _buildAndRunGraph:]: (0x600003c10b40) New fcs config(3)
+2026-12-26 18:28:20.432 I  QupilStudent[24282:111d9] [com.apple.Accessibility:AXRuntimeNotifications] Did post notification. notification:  (1000) error:0 data:<private>
+Child process terminated with signal 15: Terminated
