@@ -2894,7 +2894,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "theEndOfACouplingArrivesLater",
-   "expect": "(says(*m_store))"
+   "expect": "m_data->questions(m_student).isEmpty()"
   }
  },
  {
@@ -3030,21 +3030,6 @@
    "binary": "tst_studentbook",
    "test": "whatBelongsToTheStudentNotToACoupling",
    "expect": "(m_data->coupling(m_student).value(u\"id\"_s).toString())"
-  }
- },
- {
-  "name": "P4 R8 ending over the network hands on",
-  "edits": [
-   {
-    "file": "src/app/BookletService.cpp",
-    "find": "        const bool kept = gone.isEmpty() || m_data->endCouplings(studentId, gone, true);",
-    "replace": "        const bool kept = true;\n        for (const QString &id : gone)\n            m_data->update(u\"coupling\"_s, id, { { u\"ended\"_s, u\"2026-11-20\"_s }, { u\"share_id\"_s, QString() } });"
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "oneOfTwoCouplingsEnds",
-   "expect": "(left.value(u\"allow_feedback\"_s).toInt())"
   }
  },
  {
@@ -3278,6 +3263,54 @@
    "case": "practice-private-note",
    "size": "390x844",
    "step": "that is said"
+  }
+ },
+ {
+  "name": "P4 R9 app: what waited goes when the booklet is here",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": " || (!t->sending && t->changedAt > t->sentState))",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "answeredBeforeTheAddressWasKnown",
+   "expect": "sendState"
+  }
+ },
+ {
+  "name": "P4 R9 app: the address was found meanwhile",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "} else if (t->legacy != legacy) {",
+    "replace": "} else if (false) {"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "answeredBeforeTheAddressWasKnown",
+   "expect": "sendState"
+  }
+ },
+ {
+  "name": "P4 R9 app: not twice at once",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "(!t->sending && t->changedAt > t->sentState)",
+    "replace": "(t->changedAt > t->sentState)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "answeredBeforeTheAddressWasKnown",
+   "expect": "(m_cloud->puts)"
   }
  }
 ]

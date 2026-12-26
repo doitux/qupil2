@@ -412,9 +412,11 @@ private slots:
 
     void answeredBeforeTheAddressWasKnown_data()
     {
+        QTest::addColumn<bool>("noted");
         QTest::addColumn<int>("slow");
-        QTest::newRow("the upload is refused first") << 0;
-        QTest::newRow("the booklet is here first") << 1500;
+        QTest::newRow("the upload is refused first") << false << 0;
+        QTest::newRow("the booklet is here first") << false << 1500;
+        QTest::newRow("noted, the upload is on its way") << true << 1500;
     }
 
     void answeredBeforeTheAddressWasKnown()
@@ -422,6 +424,7 @@ private slots:
         // An app that did not note the address of an old Nextcloud, answered without a connection.
         // Loading and sending start at once: when loading finds the address, the answer goes there
         // without another tap (fresh check of round 8)
+        QFETCH(bool, noted);
         QFETCH(int, slow);
         m_cloud->legacyOnly = true;
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
@@ -437,7 +440,8 @@ private slots:
         file.close();
         QJsonArray teachers = root.value(u"teachers"_s).toArray();
         QJsonObject t = teachers.first().toObject();
-        t.remove(u"legacy"_s);
+        if (!noted)
+            t.remove(u"legacy"_s);
         teachers.replace(0, t);
         root.insert(u"teachers"_s, teachers);
         QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -445,8 +449,8 @@ private slots:
         file.close();
         m_app->restart();
         m_cloud->down = false;
-        m_cloud->slowMissing = slow;
-        const auto asBefore = qScopeGuard([this] { m_cloud->slowMissing = 0; });
+        (noted ? m_cloud->slowPuts : m_cloud->slowMissing) = slow;
+        const auto asBefore = qScopeGuard([this] { m_cloud->slowPuts = m_cloud->slowMissing = 0; });
         m_app->refresh();
         QTRY_COMPARE_WITH_TIMEOUT(m_app->current().value(u"sendState"_s).toString(), u"sent"_s, 8000);
         QCOMPARE(sent().value(u"feedback"_s).toObject().value(u"t1"_s).toObject().value(u"practiced"_s).toInt(), 3);

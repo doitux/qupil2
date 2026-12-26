@@ -775,7 +775,8 @@ void StudentApp::fetch(Teacher &teacher, Place place)
                 // Not said yet: tell the teacher that this device has the booklet ("1 device
                 // connected"; also for a booklet taken before the app did this). What the
                 // student sees as "sent" is only about feedback and questions.
-                if (!t->said && canUpload(*t))
+                // And what waited for the right address goes at once
+                if ((!t->said && canUpload(*t)) || (!t->sending && t->changedAt > t->sentState))
                     scheduleUpload();
             }
         }
@@ -829,6 +830,7 @@ void StudentApp::upload(Teacher &teacher)
         content.insert(u"since"_s, double(teacher.since));
     const qint64 since = teacher.since;
     const qint64 left = teacher.left;
+    const bool legacy = teacher.legacy;
     if (left > 0)
         content.insert(u"left"_s, double(left));
     // The teacher's Qupil takes the newest file of a device: later than the last one, also when
@@ -846,7 +848,7 @@ void StudentApp::upload(Teacher &teacher)
     teacher.sending = true;
     setBusy(true);
     QNetworkReply *reply = m_net->put(request, Booklet::seal(teacher.link.key, Booklet::Purpose::Feedback, content));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, since, left] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, state, since, left, legacy] {
         reply->deleteLater();
         setBusy(false);
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -907,6 +909,8 @@ void StudentApp::upload(Teacher &teacher)
             }
             save();
             emit changed();
+        } else if (t->legacy != legacy) {
+            scheduleUpload();   // loading found the right address meanwhile
         }
         // Otherwise it stays pending and goes with the next change, refresh or app switch
     });

@@ -206,7 +206,9 @@ goodbye waits as without a connection.
   One that has ended still counts while one is active that was there beside it (`couplingsTogether`):
   it may have ended on a device that did not know the other one, or not the newest of it. What came
   first is told by the clocks of the records (`Store::writtenAt`), so every device says the same;
-  coupled anew after the end is a new start. `DataService::storedQuestions` reads the questions the
+  coupled anew after the end is a new start. Two limits: ended once more on a device that does not
+  know the new one yet, the old one counts as if it had been there beside it (the switches can be set
+  again); and an ended one also counts through another one that was there beside both. `DataService::storedQuestions` reads the questions the
   same way, and what was read in any of them stays read. Practice days that arrived count whichever
   folder brought them; only asking for them depends on the folder's `receives`.
   Which devices there are changes nothing in a booklet, so it starts no other round.
