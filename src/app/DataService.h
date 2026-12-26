@@ -247,6 +247,10 @@ public:
     //! The active coupling of a student ({} when not coupled)
     Q_INVOKABLE QVariantMap coupling(const QString &studentId) const;
     Q_INVOKABLE bool isCoupled(const QString &studentId) const;
+    //! What the teacher lets the student send: \a what is allow_feedback, allow_questions or allow_days
+    Q_INVOKABLE bool allowInBooklet(const QString &studentId, const QString &what, bool allowed);
+    //! Ends these couplings of the student; \a confirmed: their links are known to be gone
+    bool endCouplings(const QString &studentId, const QStringList &ids, bool confirmed);
     /*!
         Every coupling of the student whose share may still work: the active one and ended
         ones whose share was not confirmed gone (ended without the Nextcloud). Newest first.

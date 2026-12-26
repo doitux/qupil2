@@ -500,6 +500,73 @@ private slots:
         QVERIFY(!asked.contains(u"answer"_s));
     }
 
+    void addedAfterALessonWithoutARound()
+    {
+        // The same with a round of an earlier lesson: what the correction adds was not given there,
+        // so no answer to it goes to that round (review round 7)
+        couple(m_student);
+        const QString first = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-10"_s);
+        QVERIFY(m_practice->setTaskState(first, Practice::Paused));
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());
+        QCOMPARE(m_practice->activeRound(m_student, m_card), round);
+        const QString forgotten = m_practice->addTask(m_card, m_student, u"Gavotte"_s);
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-17"_s), { forgotten }).isEmpty());
+        const auto inBook = [&](const QString &id) {
+            for (const QJsonValue &v : tasksOf(card(m_data->practiceBooklet(m_student))))
+                if (v.toObject().value(u"id"_s).toString() == id)
+                    return v.toObject();
+            return QJsonObject();
+        };
+        QCOMPARE(inBook(forgotten).value(u"title"_s).toString(), u"Gavotte"_s);
+        QVERIFY2(!inBook(forgotten).value(u"answer"_s).toBool(true), "asked for the round of the lesson before");
+        const QJsonArray old = m_data->bookletContent(m_student).value(u"tasks"_s).toArray();
+        QCOMPARE(old.size(), 1);
+        QCOMPARE(old.at(0).toObject().value(u"answer"_s), QJsonValue(false));
+        QCOMPARE(old.at(0).toObject().value(u"date"_s).toString(), u"2026-11-17"_s);
+        // An answer all the same (an app that asked before): not taken for the older round
+        QVERIFY(!m_data->applyAnswers(m_student, { answer(forgotten, round, 3, 3, ms(u"2026-11-18"_s)) }, {}));
+        QVERIFY(m_practice->feedback(forgotten, m_student).isEmpty());
+        // Corrected once more: still not
+        const QString second = m_practice->addTask(m_card, m_student, u"Gigue"_s);
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-17"_s).addSecs(60), { second }).isEmpty());
+        QVERIFY(!inBook(forgotten).value(u"answer"_s).toBool(true));
+        QVERIFY(!inBook(second).value(u"answer"_s).toBool(true));
+        // The next lesson asks for both; what is added to that one, a correction later too, belongs to its round
+        const QString next = hold(m_card, u"2026-11-24"_s);
+        QVERIFY(inBook(forgotten).value(u"answer"_s).toBool());
+        const QString third = m_practice->addTask(m_card, m_student, u"Musette"_s);
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-24"_s), { third }).isEmpty());
+        const QString fourth = m_practice->addTask(m_card, m_student, u"Rondeau"_s);
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-24"_s).addSecs(60), { fourth }).isEmpty());
+        QVERIFY(inBook(third).value(u"answer"_s).toBool());
+        QVERIFY(inBook(fourth).value(u"answer"_s).toBool());
+        QVERIFY(m_data->applyAnswers(m_student, { answer(fourth, next, 3, 3, ms(u"2026-11-25"_s)) }, {}));
+    }
+
+    void addedAfterARestingLesson()
+    {
+        // Resting tasks: the student's state stays, with the answers to the round it is from. What a
+        // correction of the resting lesson adds is not of that round (review round 7)
+        couple(m_student);
+        const QString first = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString round = hold(m_card, u"2026-11-10"_s);
+        const QVariantMap coupling = m_data->coupling(m_student);
+        QVERIFY(m_practice->setTasksEnabled(m_card, false));
+        QVERIFY(m_store->update(u"coupling"_s, coupling.value(u"id"_s).toString(), { { u"ended"_s, u"2026-11-11"_s }, { u"share_id"_s, QString() } }));
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());
+        QVERIFY(m_store->update(u"coupling"_s, coupling.value(u"id"_s).toString(), { { u"ended"_s, QString() } }));
+        QCOMPARE(m_practice->activeRound(m_student, m_card), round);
+        const QString forgotten = m_practice->addTask(m_card, m_student, u"Gavotte"_s);
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-17"_s), { forgotten }).isEmpty());
+        QHash<QString, bool> asks;
+        for (const QJsonValue &v : tasksOf(card(m_data->practiceBooklet(m_student))))
+            asks.insert(v.toObject().value(u"id"_s).toString(), v.toObject().value(u"answer"_s).toBool());
+        QCOMPARE(asks.size(), 2);
+        QVERIFY2(asks.value(first), "the older round still asks for its own task");
+        QVERIFY(!asks.value(forgotten));
+    }
+
     void pausedBeforeItWasGiven()
     {
         // Paused or finished before any lesson gave it: the closing knows it inside, the student
@@ -1085,7 +1152,8 @@ private slots:
         QCOMPARE(m_data->practiceBooklet(m_student, coupling).value(u"allow"_s).toObject().value(u"days"_s).toBool(), true);
         QCOMPARE(m_data->practiceBooklet(m_student, second).value(u"allow"_s).toObject().value(u"days"_s).toBool(true), false);
         QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, day(true, 5000) } }));
-        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList { u"2026-11-18"_s });
+        const QStringList all { u"2026-11-18"_s, u"2026-11-20"_s, u"2026-11-21"_s };
+        QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), all);
         QVERIFY(m_store->update(u"coupling"_s, second, { { u"ended"_s, u"2026-11-20"_s } }));
         // The teacher switches them off: not asked, not shown, not taken in
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"allow_days"_s, 0 } }));
@@ -1093,6 +1161,72 @@ private slots:
         QVERIFY(!m_data->practiceBooklet(m_student).contains(u"days"_s));
         QCOMPARE(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(), QStringList());
         QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 4000) } }));
+    }
+
+    void whatBelongsToTheStudentNotToACoupling()
+    {
+        // Coupled on two devices of the teacher, one after the other, before they knew of each
+        // other: the days, and what the teacher allows, are the student's (review round 7)
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString first = couple(m_student);
+        hold(m_card, u"2026-11-17"_s);
+        const auto day = [](bool on, qint64 at) { return QVariantMap { { u"on"_s, on }, { u"at"_s, double(at) } }; };
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, day(true, 1000) }, { u"2026-11-20"_s, day(true, 1000) } }));
+        const QString second = couple(m_student, { { u"created"_s, u"2026-11-02"_s } });
+        const auto days = [&] { return m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(); };
+        QCOMPARE(days(), QStringList({ u"2026-11-18"_s, u"2026-11-20"_s }));
+        // One more, and one taken back: the newest word of each day, in both books
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, day(true, 2000) }, { u"2026-11-20"_s, day(false, 2000) } }));
+        QVERIFY(!m_data->applyAnswers(m_student, {}, { { u"2026-11-20"_s, day(true, 1000) } }));   // the older word again
+        const QStringList both { u"2026-11-18"_s, u"2026-11-19"_s };
+        QCOMPARE(days(), both);
+        for (const QString &c : { first, second })
+            QCOMPARE(m_data->practiceBooklet(m_student, c).value(u"days"_s).toObject().size(), 3);
+        // The newer one ends: nothing that came through it is gone
+        const auto ended = [&](const QString &id) { return !m_store->get(u"coupling"_s, id).value(u"ended"_s).toString().isEmpty(); };
+        QVERIFY(m_data->endCouplings(m_student, { second }, true));
+        QVERIFY(ended(second) && !ended(first));
+        QCOMPARE(days(), both);
+
+        // Switched off, then coupled on the other device, which knows nothing of that: stays off
+        const auto allowed = [&] {
+            QStringList out;
+            for (const QVariant &v : m_data->couplings()) {
+                const QString id = v.toMap().value(u"id"_s).toString();
+                const QJsonObject a = m_data->practiceBooklet(m_student, id).value(u"allow"_s).toObject();
+                const QJsonObject o = m_data->bookletContent(m_student, id).value(u"allow"_s).toObject();
+                out << u"%1%2%3 %4%5"_s.arg(a.value(u"feedback"_s).toBool()).arg(a.value(u"questions"_s).toBool()).arg(a.value(u"days"_s).toBool())
+                           .arg(o.value(u"feedback"_s).toBool()).arg(o.value(u"questions"_s).toBool());
+            }
+            return out;
+        };
+        QCOMPARE(allowed(), QStringList { u"111 11"_s });
+        for (const QString &what : { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s })
+            QVERIFY(m_data->allowInBooklet(m_student, what, false));
+        QVERIFY(!m_data->allowInBooklet(m_student, u"key"_s, false));   // a switch, nothing else
+        QCOMPARE(allowed(), QStringList { u"000 00"_s });
+        const QString third = couple(m_student, { { u"created"_s, u"2026-11-03"_s } });
+        QCOMPARE(allowed(), QStringList({ u"000 00"_s, u"000 00"_s }));
+        // On again: for both; off in both, and the newer one ends: stays off
+        QVERIFY(m_data->allowInBooklet(m_student, u"allow_feedback"_s, true));
+        QCOMPARE(allowed(), QStringList({ u"100 10"_s, u"100 10"_s }));
+        QVERIFY(m_data->allowInBooklet(m_student, u"allow_feedback"_s, false));
+        QVERIFY(m_store->update(u"coupling"_s, first, { { u"allow_questions"_s, 1 } }));   // off only in the one that ends
+        QVERIFY(m_data->allowInBooklet(m_student, u"allow_days"_s, true));
+        QVERIFY(m_data->endCouplings(m_student, { third }, false));
+        QCOMPARE(allowed(), QStringList { u"001 00"_s });
+
+        // The code on the page is of the folder that takes answers, also when it is the older one
+        const QString readOnly = couple(m_student, { { u"created"_s, u"2026-11-04"_s }, { u"receives"_s, 0 } });
+        QCOMPARE(m_data->coupling(m_student).value(u"id"_s).toString(), first);
+        QCOMPARE(m_data->coupling(m_student).value(u"receives"_s).toInt(), 1);
+        QCOMPARE(m_data->practiceBooklet(m_student, readOnly).value(u"uploads"_s).toBool(true), false);
+        QVERIFY(m_data->endCouplings(m_student, { first }, true));
+        QCOMPARE(m_data->coupling(m_student).value(u"id"_s).toString(), readOnly);
+        // All of them end: nothing is handed on
+        QVERIFY(m_data->endCouplings(m_student, { readOnly }, true));
+        QVERIFY(m_data->coupling(m_student).isEmpty());
+        QCOMPARE(m_store->get(u"coupling"_s, readOnly).value(u"share_id"_s).toString(), QString());
     }
 
     void theTeacherSeesTheRunningRound()

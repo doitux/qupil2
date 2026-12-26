@@ -5037,6 +5037,7 @@ void UiTest::addCases()
     // never whose (here the teacher sees in the lesson that scanning the code worked)
     {
         Case &c = add(u"booklet-devices"_s, u"practice book sheet: how many devices have the booklet, where it was removed, the last feedback"_s);
+        auto second = std::make_shared<QString>();
         const auto devices = [this](const QVariantList &list) {
             return [this, list] { m_data->setCouplingDevices(m_other, list); };
         };
@@ -5079,8 +5080,29 @@ void UiTest::addCases()
                 << see(u"^Auf allen Geräten entfernt \\(.+\\)\\. Sie können die Kopplung unten beenden\\.\\sLetzte Rückmeldung: .+$"_s)
                 << check(u"the coupling stays until the teacher ends it"_s, [this] { return m_data->isCoupled(m_other); })
                 << snap(u"booklet-devices-all-left"_s)
+                // Coupled on another device of the teacher too, later and without uploads: what the
+                // student may send through the first one can still be switched off (review round 7)
+                << act(u"a second coupling, which takes no uploads"_s, [this, second, phone] {
+                       *second = m_data->create(u"coupling"_s, {
+                           { u"student_id"_s, m_other }, { u"server"_s, u"https://cloud.example.org"_s },
+                           { u"folder"_s, u"Qupil Üben/uitest-e"_s }, { u"share_id"_s, u"5"_s },
+                           { u"token"_s, u"UiTestToken457"_s }, { u"password"_s, u"Qp-7UiTestPassword"_s },
+                           { u"key"_s, QString::fromLatin1(QByteArray(32, '\x0a').toBase64()) },
+                           { u"created"_s, Qupil::Clock::today().addDays(1).toString(Qt::ISODate) }, { u"receives"_s, 0 } });
+                       m_data->setCouplingDevices(m_other, { phone }, {}, m_text);
+                   })
+                << see(u"^1 Gerät verbunden \\(seit .+\\)\\sLetzte Rückmeldung: .+$"_s)
+                << see(u"^Rückmeldung zu Aufgaben$"_s) << snap(u"booklet-devices-second"_s)
+                << tap(u"^Rückmeldung zu Aufgaben$"_s, u"the teacher switches the feedback off"_s)
+                << check(u"off in both"_s, [this, second] {
+                       return m_data->get(u"coupling"_s, m_text).value(u"allow_feedback"_s).toInt() == 0
+                              && m_data->get(u"coupling"_s, *second).value(u"allow_feedback"_s).toInt() == 0;
+                   })
                 << tap(u"^Schließen$"_s) << gone(u"^Kopplung beenden$"_s)
-                << act(u"remove the coupling again"_s, [this] { m_data->remove(u"coupling"_s, m_text); });
+                << act(u"remove the couplings again"_s, [this, second] {
+                       m_data->remove(u"coupling"_s, m_text);
+                       m_data->remove(u"coupling"_s, *second);
+                   });
     }
     // Practice book, plans of a coupled student: written as tasks (the tasks editor), saved as
     // plan blocks. After the lesson the covered blocks become tasks; a block marked private

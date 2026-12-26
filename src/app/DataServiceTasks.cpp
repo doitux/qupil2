@@ -59,6 +59,30 @@ bool DataService::isCoupled(const QString &studentId) const
     return !coupling(studentId).isEmpty();
 }
 
+bool DataService::allowInBooklet(const QString &studentId, const QString &what, bool allowed)
+{
+    const QVariantMap c = coupling(studentId);
+    if (c.isEmpty() || !QStringList { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s }.contains(what))
+        return false;
+    return update(u"coupling"_s, c.value(u"id"_s).toString(), { { what, allowed ? 1 : 0 } });
+}
+
+bool DataService::endCouplings(const QString &studentId, const QStringList &ids, bool confirmed)
+{
+    Q_UNUSED(studentId)
+    bool ok = true;
+    for (const QString &id : ids) {
+        QVariantMap fields;
+        if (m_store->get(u"coupling"_s, id).value(u"ended"_s).toString().isEmpty())
+            fields.insert(u"ended"_s, Qupil::Clock::today().toString(Qt::ISODate));
+        if (confirmed)
+            fields.insert(u"share_id"_s, QString());
+        if (!fields.isEmpty())
+            ok = update(u"coupling"_s, id, fields) && ok;
+    }
+    return ok;
+}
+
 QVariantList DataService::openLinks(const QString &studentId) const
 {
     // The share id is cleared only once the share is confirmed gone (BookletService::endCoupling)
