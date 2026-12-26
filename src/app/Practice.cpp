@@ -1442,10 +1442,19 @@ bool Practice::stateIsKnown(const QString &studentId, const QString &cardId) con
                    && each(task.value(u"points"_s), [](const QJsonObject &point) { return point.value(u"text"_s).isString(); });
         }))
         return false;
+    const QJsonArray tasks = state.object().value(u"tasks"_s).toArray();
+    // The closing can be here before what it names: another device of the teacher made that, and its
+    // part of the sync comes later (what was removed keeps its record)
+    for (const QJsonValue &v : tasks) {
+        if (!m_data->m_store->exists(u"practice_task"_s, v.toObject().value(u"id"_s).toString()))
+            return false;
+        for (const QJsonValue &p : v.toObject().value(u"points"_s).toArray())
+            if (!m_data->m_store->exists(u"task_point"_s, p.toObject().value(u"id"_s).toString()))
+                return false;
+    }
     // A task no lesson says it gave does not go out (studentState). When one of them cannot be read,
     // nobody can say that: the student keeps what there is (review round 4)
     const Given given = givenTasks(studentId, card);
-    const QJsonArray tasks = state.object().value(u"tasks"_s).toArray();
     return given.readable || std::all_of(tasks.begin(), tasks.end(), [&given](const QJsonValue &v) {
         return given.tasks.contains(v.toObject().value(u"id"_s).toString());
     });

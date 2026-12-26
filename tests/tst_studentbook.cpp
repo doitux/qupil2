@@ -256,7 +256,8 @@ private slots:
         // The chain is fine, what the closing gave cannot be read: that is no empty book
         // (review round 1 of phase 4)
         couple(m_student);
-        m_practice->addTask(m_card, m_student, u"Polka"_s);
+        const QString polka = m_practice->addTask(m_card, m_student, u"Polka"_s);
+        QVERIFY(!m_practice->addPoint(polka, u"Langsam"_s).isEmpty());
         const QString round = hold(m_card, u"2026-11-17"_s);
         QCOMPARE(m_data->bookletContents(m_student).size(), 2);
         const auto holds = [&](const QString &state) {
@@ -273,7 +274,7 @@ private slots:
                                         u"{\"tasks\":[{\"id\":\"a\",\"title\":7,\"state\":1}]}"_s, u"{\"tasks\":[{\"id\":\"a\",\"title\":\"Polka\",\"state\":\"on\"}]}"_s,
                                         u"{\"tasks\":[{\"id\":\"a\",\"title\":\"Polka\",\"state\":1,\"points\":3}]}"_s,
                                         u"{\"tasks\":[{\"id\":\"a\",\"title\":\"Polka\",\"state\":1,\"points\":[3]}]}"_s }) {
-            QVERIFY(holds(damaged));
+            QVERIFY(holds(QString(damaged).replace(u"\"a\""_s, u'"' + polka + u'"')));   // a task that is here
             QVERIFY2(!m_data->bookletReady(m_student), qPrintable(damaged));
             QVERIFY(m_data->bookletContents(m_student).isEmpty());
         }

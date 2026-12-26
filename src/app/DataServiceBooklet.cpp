@@ -61,9 +61,9 @@ bool DataService::bookletReady(const QString &studentId) const
     return true;
 }
 
-QJsonObject DataService::practiceBooklet(const QString &studentId) const
+QJsonObject DataService::practiceBooklet(const QString &studentId, const QString &couplingId) const
 {
-    const QVariantMap c = coupling(studentId);
+    const QVariantMap c = couplingOfBooklet(studentId, couplingId);
     if (c.isEmpty() || !m_practice->available() || !bookletReady(studentId))
         return {};
     const QStringList memberships = bookletMemberships(studentId);
@@ -166,19 +166,19 @@ QJsonObject DataService::practiceBooklet(const QString &studentId) const
     return book;
 }
 
-QList<QJsonObject> DataService::bookletContents(const QString &studentId) const
+QList<QJsonObject> DataService::bookletContents(const QString &studentId, const QString &couplingId) const
 {
     QList<QJsonObject> files;
-    for (const QJsonObject &book : { practiceBooklet(studentId), bookletContent(studentId) })
+    for (const QJsonObject &book : { practiceBooklet(studentId, couplingId), bookletContent(studentId, couplingId) })
         if (!book.isEmpty())
             files << book;
     return files;
 }
 
-QJsonObject DataService::practiceBookletForOldApps(const QString &studentId) const
+QJsonObject DataService::practiceBookletForOldApps(const QString &studentId, const QString &couplingId) const
 {
     // Made from format 2, so both say the same and nothing else can leave
-    const QJsonObject book = practiceBooklet(studentId);
+    const QJsonObject book = practiceBooklet(studentId, couplingId);
     if (book.isEmpty())
         return {};
     QJsonArray tasks;

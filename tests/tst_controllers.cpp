@@ -1721,6 +1721,11 @@ private slots:
         QVERIFY(data.markQuestionsRead(student));
         QVERIFY(data.openQuestions(student).isEmpty());
         QCOMPARE(data.questions(student).size(), 2);
+        // Read on one device of the teacher, new on the other
+        QVERIFY(store.update(u"coupling"_s, both.at(1).toMap().value(u"id"_s).toString(),
+                             { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { question }).toJson(QJsonDocument::Compact)) } }));
+        QCOMPARE(data.questions(student).size(), 2);
+        QCOMPARE(data.openQuestions(student).size(), 1);   // the second one, which only the older coupling has
     }
 
     void anAnswerWaitsForTheOtherFile()

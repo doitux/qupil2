@@ -336,7 +336,7 @@ void BookletService::publish(const QString &onlyStudentId)
         // Nothing to write (a card whose state cannot be told): the files in the folder stay as
         // they are (OP-10), what the student sent is looked for all the same
         if (write)
-            for (const QJsonObject &content : m_data->bookletContents(studentId))
+            for (const QJsonObject &content : m_data->bookletContents(studentId, s.coupling))
                 s.files.append({ Booklet::bookletFileName(content.value(u"format"_s).toInt()),
                                  Booklet::seal(l.key, Booklet::Purpose::Booklet, content) });
         students << s;
@@ -401,7 +401,7 @@ void BookletService::publish(const QString &onlyStudentId)
                     feedback.insert(t.value(u"id"_s).toString(), QJsonObject::fromVariantMap(t.value(u"feedback"_s).toMap()));
             }
             known.insert(u"feedback"_s, feedback);
-            known.insert(u"questions"_s, QJsonDocument::fromJson(m_data->coupling(a.studentId).value(u"questions"_s).toString().toUtf8()).array());
+            known.insert(u"questions"_s, m_data->storedQuestions(a.studentId));
             const Booklet::Inbox inbox = Booklet::collect(a.key, a.files, known, m_data->answersWaitSince());
             if (a.listed)
                 setDevices(a, inbox.devices.toVariantList(), inbox.unread);

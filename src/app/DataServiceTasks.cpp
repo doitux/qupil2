@@ -216,10 +216,29 @@ bool DataService::deleteTask(const QString &id, bool forAll)
     return m_store->endBatch(ok) && ok;
 }
 
+QJsonArray DataService::storedQuestions(const QString &studentId) const
+{
+    QList<QJsonObject> all;
+    for (const QVariant &v : rows(u"SELECT questions FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' ORDER BY created DESC, id DESC"_s, { studentId }))
+        for (const QJsonValue &q : QJsonDocument::fromJson(v.toMap().value(u"questions"_s).toString().toUtf8()).array()) {
+            const QJsonObject one = q.toObject();
+            const auto known = std::find_if(all.begin(), all.end(), [&one](const QJsonObject &o) { return o.value(u"id"_s) == one.value(u"id"_s); });
+            if (known == all.end())
+                all << one;
+            else if (one.value(u"read"_s).toBool())
+                known->insert(u"read"_s, true);
+        }
+    std::stable_sort(all.begin(), all.end(), [](const QJsonObject &a, const QJsonObject &b) { return a.value(u"at"_s).toDouble() < b.value(u"at"_s).toDouble(); });
+    QJsonArray out;
+    for (const QJsonObject &o : std::as_const(all))
+        out.append(o);
+    return out;
+}
+
 QVariantList DataService::questions(const QString &studentId) const
 {
     QVariantList out;
-    const QJsonArray stored = QJsonDocument::fromJson(coupling(studentId).value(u"questions"_s).toString().toUtf8()).array();
+    const QJsonArray stored = storedQuestions(studentId);
     for (const QJsonValue &v : stored) {
         const QJsonObject o = v.toObject();
         if (o.value(u"text"_s).toString().trimmed().isEmpty())
@@ -248,7 +267,7 @@ bool DataService::markQuestionsRead(const QString &studentId, const QString &que
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return false;
-    QJsonArray stored = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
+    QJsonArray stored = storedQuestions(studentId);
     bool changed = false;
     for (qsizetype i = 0; i < stored.size(); ++i) {
         QJsonObject o = stored.at(i).toObject();
@@ -292,8 +311,8 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
             const QJsonObject d = v.toObject();
             const QString name = d.value(u"device"_s).toString();
             const auto known = devices.constFind(name);
-            const auto gone = [](const QJsonObject &o) { return o.value(u"left"_s).toDouble() > 0; };
-            if (known == devices.constEnd() || (gone(*known) && !gone(d)))
+            const auto gone = [](const QJsonObject &o) { return o.value(u"left"_s).toDouble(); };   // 0: here
+            if (known == devices.constEnd() || (gone(*known) > 0 && (gone(d) <= 0 || gone(d) > gone(*known))))
                 devices.insert(name, d);
         }
     for (const QJsonObject &d : std::as_const(devices)) {
@@ -389,7 +408,8 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
         for (const QString &field : { u"practiced"_s, u"works"_s, u"done"_s, u"at"_s })
             stored = stored || theirs.value(field) != mine.value(field);
     }
-    const QJsonArray known = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
+    const QJsonArray here = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
+    const QJsonArray known = storedQuestions(studentId);
     // Read meanwhile (while the answers were being fetched): stays read
     QSet<QString> read;
     for (const QJsonValue &v : known)
@@ -403,10 +423,10 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
             merged.replace(i, o);
         }
     }
-    if (merged != known) {
+    if (merged != here) {
         ok = ok && m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
                                    { { u"questions"_s, QString::fromUtf8(QJsonDocument(merged).toJson(QJsonDocument::Compact)) } });
-        stored = true;
+        stored = stored || merged != known;   // moved here from the student's other coupling: no news
     }
     ok = m_store->endBatch(ok) && ok;
     if (kept)
@@ -414,13 +434,23 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     return ok && stored;
 }
 
-QJsonObject DataService::bookletContent(const QString &studentId) const
+QVariantMap DataService::couplingOfBooklet(const QString &studentId, const QString &couplingId) const
 {
-    const QVariantMap c = coupling(studentId);
+    // What the teacher allows is one thing per student, the newest coupling says it (as on the
+    // coupling sheet). Whether a folder takes uploads at all is the folder's own (round 6)
+    QVariantMap c = coupling(studentId);
+    if (!c.isEmpty() && !couplingId.isEmpty())
+        c.insert(u"receives"_s, m_store->get(u"coupling"_s, couplingId).value(u"receives"_s, 1));
+    return c;
+}
+
+QJsonObject DataService::bookletContent(const QString &studentId, const QString &couplingId) const
+{
+    const QVariantMap c = couplingOfBooklet(studentId, couplingId);
     if (c.isEmpty())
         return {};
     if (m_practice->available())
-        return practiceBookletForOldApps(studentId);
+        return practiceBookletForOldApps(studentId, couplingId);
     const QStringList memberships = bookletMemberships(studentId);
     QJsonObject booklet = bookletFrame(c, memberships);
 
@@ -585,7 +615,7 @@ QString DataService::bookletSummary(const QString &studentId) const
                         a.value(u"works"_s).toInt(), a.value(u"done"_s).toBool());
             }
     const double since = double(Qupil::Clock::now().addDays(-14).toMSecsSinceEpoch());
-    for (const QJsonValue &q : QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array()) {
+    for (const QJsonValue &q : storedQuestions(studentId)) {
         const QJsonObject o = q.toObject();
         if (o.value(u"at"_s).toDouble() >= since && !o.value(u"read"_s).toBool())
             lines << qtTrId("booklet.question_line").arg(o.value(u"text"_s).toString());

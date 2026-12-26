@@ -146,7 +146,8 @@ header are as in format 1.
   student, this card and this task, no task that is only planned or that no lesson gave (the
   closings' internal states say which), and no point that is a draft. A
   card whose closings are broken or cannot be read (no state can be told; `Practice::stateIsKnown`
-  looks at every task and point): neither file is written, the student keeps the last one (`DataService::bookletReady`).
+  looks at every task and point), or one that names a task or a point another device of the teacher
+  made and that is not here yet: neither file is written, the student keeps the last one (`DataService::bookletReady`).
 - In the format 1 made from it a task is named `<task id>~<round id, 22 characters>`
   (`src/shared/OldAppName.h`): a new name every round, so an old app starts without an answer and
   its answers find their round. A student app that was updated finds its own answer under that
@@ -197,8 +198,10 @@ goodbye waits as without a connection.
   a newer file without `left`.
 - **Two couplings of one student** (coupled on two devices of the teacher before they knew of each
   other) both stay: both folders get the booklet and are looked at, each with its own devices and
-  files; the coupling sheet counts a device that has either. Which devices there are changes nothing
-  in a booklet, so it starts no other round.
+  files; the coupling sheet counts a device that has either. Whether a folder takes uploads
+  (`receives`) is its own matter too; what the teacher allows, the practice days and the questions are
+  the student's (kept with the newest coupling; `DataService::storedQuestions` reads all of them).
+  Which devices there are changes nothing in a booklet, so it starts no other round.
 - **The teacher's side:** `DataService::couplingDevices()` gives counts and days for the
   coupling sheet ("1 Gerät verbunden (seit …)", "auf 1 Gerät entfernt am …", "Auf allen
   Geräten entfernt …", "Letzte Rückmeldung: …"). Kept in the local `meta` table per

@@ -244,8 +244,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "for (const QJsonObject &book : { practiceBooklet(studentId), bookletContent(studentId) })",
-    "replace": "for (const QJsonObject &book : { bookletContent(studentId) })"
+    "find": "for (const QJsonObject &book : { practiceBooklet(studentId, couplingId), bookletContent(studentId, couplingId) })",
+    "replace": "for (const QJsonObject &book : { bookletContent(studentId, couplingId) })"
    }
   ],
   "unit": {
@@ -2580,8 +2580,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "(gone(*known) && !gone(d))",
-    "replace": "(!gone(*known) && gone(d))"
+    "find": "(gone(*known) > 0 && (gone(d) <= 0 || gone(d) > gone(*known)))",
+    "replace": "(gone(d) > gone(*known))"
    }
   ],
   "unit": {
@@ -2710,6 +2710,111 @@
    "binary": "tst_studentapp",
    "test": "theOldAnswerIsNotTheNewOnesTry",
    "expect": "(m_cloud->refused)"
+  }
+ },
+ {
+  "name": "P4 R7 read is read in every coupling",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "                known->insert(u\"read\"_s, true);",
+    "replace": "                known->insert(u\"read\"_s, one.value(u\"unread\"_s));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "(data.openQuestions(student).size())"
+  }
+ },
+ {
+  "name": "P4 R7 known are the questions of all couplings",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "m_data->storedQuestions(a.studentId)",
+    "replace": "QJsonDocument::fromJson(m_data->coupling(a.studentId).value(u\"questions\"_s).toString().toUtf8()).array()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "data.openQuestions(student).isEmpty()"
+  }
+ },
+ {
+  "name": "P4 R7 a question that moves is no news",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "stored = stored || merged != known;",
+    "replace": "stored = stored || merged != here;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "(arrived.count())"
+  }
+ },
+ {
+  "name": "P4 R7 uploads belong to the folder",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    if (!c.isEmpty() && !couplingId.isEmpty())",
+    "replace": "    if (!c.isEmpty() && couplingId.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "(uploads(used))"
+  }
+ },
+ {
+  "name": "P4 R7 gone from both since the later one",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "gone(d) <= 0 || gone(d) > gone(*known)",
+    "replace": "gone(d) <= 0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoCouplingsOfOneStudent",
+   "expect": "leftDate"
+  }
+ },
+ {
+  "name": "P4 R7 a task that is not here yet leaves the files",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (!m_data->m_store->exists(u\"practice_task\"_s,",
+    "replace": "if (v.isNull() && !m_data->m_store->exists(u\"practice_task\"_s,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "(the task is not here yet)"
+  }
+ },
+ {
+  "name": "P4 R7 a point that is not here yet leaves the files",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "if (!m_data->m_store->exists(u\"task_point\"_s,",
+    "replace": "if (p.isNull() && !m_data->m_store->exists(u\"task_point\"_s,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "anUnreadableClosingLeavesTheFiles",
+   "expect": "(the point is not here yet)"
   }
  }
 ]

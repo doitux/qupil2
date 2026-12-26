@@ -297,6 +297,8 @@ public:
     //! The student's questions from the practice book, newest first: id, text, at (ms),
     //! date (ISO), read (bool)
     Q_INVOKABLE QVariantList questions(const QString &studentId) const;
+    //! As they are stored, oldest first, of all the student's couplings: once each, read when one says so
+    QJsonArray storedQuestions(const QString &studentId) const;
     //! Those not marked as read yet, oldest first
     Q_INVOKABLE QVariantList openQuestions(const QString &studentId) const;
     //! Marks the question with this id as read, without an id all questions of the student
@@ -319,19 +321,20 @@ public:
         What the student's practice book shows (format 1, docs/student-app.md): the next
         lessons, open tasks with the student's answers,
         pieces in progress or ready, coming events the student plays in. Never notes, other
-        students, contact data. Empty when the student is not coupled.
+        students, contact data. Empty when the student is not coupled. couplingId: the folder it
+        is for, when the student has two couplings; empty: the newest.
     */
-    QJsonObject bookletContent(const QString &studentId) const;
+    QJsonObject bookletContent(const QString &studentId, const QString &couplingId = {}) const;
     /*!
         The same for the task model of schema 9 (format 2, "Das läuft"): per card the tasks of
         the published state with their public points, the round answers belong to, the answers of
         that round and the practice days. Only from Practice::studentState(). Empty when the
         student is not coupled, on schema 8, or when bookletReady() is false.
     */
-    QJsonObject practiceBooklet(const QString &studentId) const;
+    QJsonObject practiceBooklet(const QString &studentId, const QString &couplingId = {}) const;
     //! What goes into the student's folder, one file per format, the one new student apps read
     //! first. Empty: nothing is written now
-    QList<QJsonObject> bookletContents(const QString &studentId) const;
+    QList<QJsonObject> bookletContents(const QString &studentId, const QString &couplingId = {}) const;
     //! False while a card's state cannot be told (a broken chain of closings): the files the
     //! student has stay as they are, never an empty one instead (OP-10)
     bool bookletReady(const QString &studentId) const;
@@ -561,7 +564,8 @@ private:
     // format 1 made from the task model for student apps from before it
     QStringList bookletMemberships(const QString &studentId) const;
     QJsonObject bookletFrame(const QVariantMap &coupling, const QStringList &memberships) const;
-    QJsonObject practiceBookletForOldApps(const QString &studentId) const;
+    QJsonObject practiceBookletForOldApps(const QString &studentId, const QString &couplingId) const;
+    QVariantMap couplingOfBooklet(const QString &studentId, const QString &couplingId) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;
