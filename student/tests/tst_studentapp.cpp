@@ -576,6 +576,50 @@ private slots:
         QCOMPARE(task(u"n1"_s).value(u"works"_s).toInt(), 2);
     }
 
+    void onlyShownInTheOldBook()
+    {
+        // The new book is missing and the old one has a task no round asks about (added after a
+        // lesson without tasks): shown, without choices (review round 6)
+        QJsonObject old = oldBook(QString());
+        QJsonObject shown = old.value(u"tasks"_s).toArray().at(0).toObject();
+        shown.insert(u"answer"_s, false);
+        old.insert(u"tasks"_s, QJsonArray{shown});
+        old.insert(u"answers"_s, QJsonArray());
+        putBook(old);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        const QString name = shown.value(u"id"_s).toString();
+        QTRY_VERIFY(!task(name).isEmpty());
+        QCOMPARE(task(name).value(u"title"_s).toString(), u"Polonaise"_s);
+        QVERIFY(!task(name).value(u"answer"_s).toBool());
+    }
+
+    void theOldAnswerIsNotTheNewOnesTry()
+    {
+        // An upload is refused while the teacher is removed and taken again: that is no try of the
+        // new entry, which has all of its own (review round 6)
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
+        const auto asBefore = qScopeGuard([this] {
+            m_cloud->slowPuts = 0;
+            for (FakeNextcloud::Link &l : m_cloud->links)
+                l.permissions = 5;
+        });
+        for (FakeNextcloud::Link &l : m_cloud->links)
+            l.permissions = 1;
+        m_cloud->slowPuts = 1500;
+        m_app->setPracticed(u"t1"_s, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->refused, 1, 8000);
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->refused, 2, 8000);   // the goodbye
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        m_cloud->refused = 0;
+        QTest::qWait(1600);   // both answers of before are here now
+        m_cloud->slowPuts = 0;
+        QTRY_VERIFY_WITH_TIMEOUT(m_cloud->refused >= 3, 12000);
+        QTest::qWait(4000);
+        QCOMPARE(m_cloud->refused, 4);
+    }
+
     void eachPartInTheBookOfToday()
     {
         // Real data still have the old book. The phone said "practised", the teacher sends back

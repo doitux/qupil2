@@ -301,6 +301,14 @@ private slots:
             QVERIFY2(!m_data->bookletReady(m_student), qPrintable(u"internal "_s + damaged));
             QVERIFY(m_data->bookletContents(m_student).isEmpty());
         }
+        // The same with the task the book shows: a state that cannot be read says nothing, also not
+        // that it gave this one (review round 6)
+        const QString shown = m_practice->currentState(m_student, m_card).value(u"tasks"_s).toList().first().toMap().value(u"id"_s).toString();
+        for (const QString &damaged : { u"{\"tasks\":[{\"id\":\"%1\",\"state\":1}],\"resting\":\"yes\"}"_s, u"{\"tasks\":[{\"id\":\"%1\",\"state\":1,\"private\":\"yes\"}]}"_s,
+                                        u"{\"tasks\":[{\"id\":\"%1\",\"state\":1},{}]}"_s }) {
+            QVERIFY(inside(round, damaged.arg(shown)));
+            QVERIFY2(!m_data->bookletReady(m_student), qPrintable(u"shown "_s + damaged));
+        }
         // Another lesson says it gave the task: the damaged one holds nothing up
         QVERIFY(inside(round, goodInside));
         QVERIFY(!hold(m_card, u"2026-11-18"_s).isEmpty());
@@ -432,6 +440,42 @@ private slots:
             QVERIFY2(!text.contains(u"Gavotte"_s), "planned, said to be running");
             QVERIFY2(!text.contains(u"Rondo"_s), "noted after the lesson");
         }
+    }
+
+    void addedAfterALessonWithoutTasks()
+    {
+        // The first lesson was closed without a task, the forgotten one is added by a correction:
+        // given, but no round asks for an answer. Both books have it; an old app that answers all
+        // the same is not taken for a round, and its file is not kept waiting (review round 6)
+        couple(m_student);
+        QVERIFY(!hold(m_card, u"2026-11-17"_s).isEmpty());
+        const QString forgotten = m_practice->addTask(m_card, m_student, u"Gavotte"_s);
+        QVERIFY(!m_practice->addPoint(forgotten, u"Langsam beginnen"_s).isEmpty());
+        QVERIFY(!m_practice->correct(m_student, m_card, at(u"2026-11-17"_s), { forgotten }).isEmpty());
+        QCOMPARE(m_practice->activeRound(m_student, m_card), QString());
+        const QJsonObject given = tasksOf(card(m_data->practiceBooklet(m_student))).at(0).toObject();
+        QCOMPARE(given.value(u"title"_s).toString(), u"Gavotte"_s);
+        QVERIFY(!given.value(u"answer"_s).toBool());
+        const QJsonArray old = m_data->bookletContent(m_student).value(u"tasks"_s).toArray();
+        QCOMPARE(old.size(), 1);
+        QCOMPARE(old.at(0).toObject().value(u"title"_s).toString(), u"Gavotte"_s);
+        QCOMPARE(old.at(0).toObject().value(u"date"_s).toString(), u"2026-11-17"_s);
+        QCOMPARE(old.at(0).toObject().value(u"answer"_s), QJsonValue(false));
+        QCOMPARE(old.at(0).toObject().value(u"hints"_s).toArray().size(), given.value(u"points"_s).toArray().size());
+        const QString name = old.at(0).toObject().value(u"id"_s).toString();
+        bool kept = false;
+        QVERIFY(!m_data->applyFeedback(m_student, { { name, QVariantMap { { u"practiced"_s, 3 }, { u"at"_s, ms(u"2026-11-18"_s) } } } }, {}, &kept));
+        QVERIFY2(kept, "an answer to no round");
+        QVERIFY(m_practice->feedback(forgotten, m_student).isEmpty());
+        // Paused: not in the old book, as before
+        QVERIFY(m_practice->setTaskState(forgotten, Practice::Paused));
+        QVERIFY(m_data->bookletContent(m_student).value(u"tasks"_s).toArray().isEmpty());
+        QVERIFY(m_practice->setTaskState(forgotten, Practice::Active));
+        // The next lesson asks for it, under a name of that round
+        const QString round = hold(m_card, u"2026-11-24"_s);
+        const QJsonObject asked = m_data->bookletContent(m_student).value(u"tasks"_s).toArray().at(0).toObject();
+        QCOMPARE(asked.value(u"id"_s).toString(), Qupil::Booklet::oldAppName(forgotten, round));
+        QVERIFY(!asked.contains(u"answer"_s));
     }
 
     void pausedBeforeItWasGiven()

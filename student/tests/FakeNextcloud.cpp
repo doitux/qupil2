@@ -147,7 +147,11 @@ void FakeNextcloud::handle(QTcpSocket *socket)
         if (!(link.permissions & 4)                 // no "create"
             || (folder.contains(name) && !(link.permissions & 2))) {   // no "update"
             ++refused;
-            return reply(socket, 403);
+            if (slowPuts > 0)
+                QTimer::singleShot(slowPuts, socket, [socket] { reply(socket, 403); });
+            else
+                reply(socket, 403);
+            return;
         }
         ++puts;
         folder.insert(name, body);

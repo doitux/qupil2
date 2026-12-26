@@ -1605,6 +1605,87 @@ private slots:
         QCOMPARE(arrived.count(), 4);
     }
 
+    void twoCouplingsOfOneStudent()
+    {
+        // Coupled on two devices of the teacher before they knew of each other: two folders, both
+        // kept. Each has its own devices, and a look at them ends – what comes in is written once
+        // more, then it is quiet (review round 6)
+        FakeCloud cloud;
+        signIn(cloud);
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QVERIFY(db.open(QDir(device.temp.path()).filePath(u"two.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        const QString lesson = store.create(u"lesson"_s, { { u"kind"_s, 1 }, { u"weekday"_s, 1 }, { u"start_time"_s, u"15:30"_s } });
+        const QString membership = store.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, student }, { u"start_date"_s, u"2026-09-01"_s } });
+        QVERIFY(data.saveTasks(membership, u"2026-11-17"_s, { QVariantMap { { u"title"_s, u"Tonleiter"_s } } }, false));
+        const QString task = data.tasksOn(membership, u"2026-11-17"_s).value(0).toMap().value(u"id"_s).toString();
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const QString used = u"Qupil Übeheft/abc"_s, other = u"Qupil Übeheft/def"_s;
+        for (const auto &[folder, day] : { std::pair(used, u"2026-11-01"_s), std::pair(other, u"2026-11-02"_s) }) {
+            cloud.folders.insert(folder);
+            QVERIFY(!store.create(u"coupling"_s, { { u"student_id"_s, student }, { u"server"_s, cloud.url().toString() }, { u"token"_s, folder.right(3) },
+                                                   { u"password"_s, u"pw"_s }, { u"folder"_s, folder }, { u"created"_s, day },
+                                                   { u"key"_s, QString::fromLatin1(key.toBase64()) } }).isEmpty());
+        }
+        const qint64 start = Clock::now().addDays(-1).toMSecsSinceEpoch();
+        const auto put = [&](const QString &folder, const QString &name, qint64 ms, int works, bool left = false) {
+            QJsonObject content { { u"since"_s, double(start) } };
+            if (works > 0)
+                content.insert(u"feedback"_s, QJsonObject { { task, QJsonObject { { u"works"_s, works }, { u"at"_s, double(start + ms) } } } });
+            if (left)
+                content.insert(u"left"_s, double(start + ms));
+            const QString path = folder + u'/' + Booklet::feedbackFileName(name, start + ms);
+            cloud.files.insert(path, Booklet::seal(key, Booklet::Purpose::Feedback, content));
+            return path;
+        };
+        const auto echo = [&](const QString &folder) {
+            return Booklet::open(key, Booklet::Purpose::Booklet, cloud.files.value(folder + u"/heft.qupil"_s)).value_or(QJsonObject())
+                .value(u"feedback"_s).toObject().value(task).toObject().value(u"works"_s).toInt();
+        };
+        // Quiet: no request for longer than a round after a round takes to begin
+        const auto quiet = [&](const BookletService &service) {
+            return waitUntil([&] {
+                const int before = cloud.requests;
+                QTest::qWait(2600);
+                return cloud.requests == before && !service.busy();
+            }, 15000);
+        };
+        put(used, u"phone"_s, 1000, 0);
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        service.publishAll();
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
+        QVERIFY2(quiet(service), "goes on for ever");
+        QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 1);   // whichever folder it uses
+
+        // An answer: in both books after the round that follows, then quiet again
+        const QString first = put(used, u"phone"_s, 2000, 2);
+        service.publishAll();
+        QVERIFY(waitUntil([&] { return echo(used) == 2 && echo(other) == 2; }));
+        QVERIFY2(quiet(service), "goes on for ever after an answer");
+
+        // Another device in the other folder; what a newer file replaces goes from its own folder
+        const QString old = put(other, u"tablet"_s, 3000, 1);
+        const QString now = put(other, u"tablet"_s, 4000, 3);
+        service.publishAll();
+        QVERIFY(waitUntil([&] { return echo(used) == 3 && echo(other) == 3; }));
+        QVERIFY(quiet(service));
+        QVERIFY(!cloud.files.contains(old));
+        QVERIFY(cloud.files.contains(now) && cloud.files.contains(first));
+        QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
+        // The phone left the one folder and has the other: it is here
+        put(used, u"phone"_s, 5000, 0, true);
+        put(other, u"phone"_s, 5001, 0);
+        service.publishAll();
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
+        QVERIFY(quiet(service));
+        QCOMPARE(data.couplingDevices(student).value(u"connected"_s).toInt(), 2);
+        QCOMPARE(data.couplingDevices(student).value(u"left"_s).toInt(), 0);
+    }
+
     void anAnswerWaitsForTheOtherFile()
     {
         // The book of today, real data's way (schema 8), with a Nextcloud: the phone's late answer
