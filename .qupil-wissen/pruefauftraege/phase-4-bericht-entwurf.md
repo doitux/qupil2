@@ -216,10 +216,15 @@ Runden. Was neben älteren Versionen bleibt, steht in `docs/student-app.md`.
 
 ## 5. Läufe
 
-Stand der Runde 6: Code-Commit `119498cf`. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306, Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit
-153 und 306 erkannten Gegenproben, jeweils alle.)
+Stand der Runde 6: Code-Commit `119498cf`; danach nur ein Satz in `docs/student-app.md` und Prüfunterlagen. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
+Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306 erkannten Gegenproben, jeweils alle.)
 
-Die vollen Läufe dieser Runde laufen noch; ihr Ergebnis steht hier, bevor der Prüfauftrag hinausgeht.
+- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
+  `tst_booklet` 14, `tst_teacherside` 24, `tst_studentapp` 41, alle grün.
+- **Sabotage Phase 4:** 163 von 163 erkannt, in einem Lauf auf `15998477` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
+- **Sabotage Phase 3:** 306 von 306 erkannt, auf `15998477` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `ca3d0810` alles grün: Desktop (Linux, Windows, macOS, Sanitizer), Android und iOS der Lehrer-App, Schüler-App unter Linux, im Android-Emulator, im iPhone-Simulator und als iOS-Archiv.
+  Ein doppelter iOS-Lauf der Lehrer-App fiel mangels freiem Mac aus.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
