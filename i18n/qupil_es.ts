@@ -1276,6 +1276,10 @@
         <source>The Nextcloud refused access. Connect it again under More › Settings › Sync.</source>
         <translation>El Nextcloud rechazó el acceso. Vuelva a conectarlo en Más › Ajustes › Sincronización.</translation>
     </message>
+    <message id="booklet.error.save">
+        <source>That could not be saved. Please try again.</source>
+        <translation>No se pudo guardar. Inténtelo de nuevo.</translation>
+    </message>
     <message id="booklet.error.offline">
         <source>No connection to the Nextcloud. Try again later.</source>
         <translation>Sin conexión con el Nextcloud. Inténtelo más tarde.</translation>

@@ -204,8 +204,8 @@ void BookletService::endCoupling(const QString &studentId)
         QStringList all;
         for (const QVariant &v : open)
             all << v.toMap().value(u"id"_s).toString();
-        m_data->endCouplings(studentId, all, false);
-        emit ended(studentId, u"no-nextcloud"_s);
+        const bool kept = m_data->endCouplings(studentId, all, false);
+        emit ended(studentId, kept ? u"no-nextcloud"_s : u"save"_s);
         return;
     }
     const QString job = u"end:"_s + studentId;
@@ -257,11 +257,10 @@ void BookletService::endCoupling(const QString &studentId)
             else
                 unknown = true;
         }
-        if (!gone.isEmpty())
-            m_data->endCouplings(studentId, gone, true);
+        const bool kept = gone.isEmpty() || m_data->endCouplings(studentId, gone, true);
         // Not reachable: try again later; still working: removable only from the account
         // or the Nextcloud it was made on
-        emit ended(studentId, unknown ? u"offline"_s : works ? u"link-works"_s : QString());
+        emit ended(studentId, !kept ? u"save"_s : unknown ? u"offline"_s : works ? u"link-works"_s : QString());
     })) {
         setRunning(job, false);   // no worker thread: tried again later
         emit ended(studentId, u"offline"_s);

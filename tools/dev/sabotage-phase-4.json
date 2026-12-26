@@ -3067,14 +3067,45 @@
   "edits": [
    {
     "file": "src/app/BookletService.cpp",
-    "find": "            m_data->endCouplings(studentId, gone, true);",
-    "replace": "            for (const QString &id : gone)\n                m_data->update(u\"coupling\"_s, id, { { u\"ended\"_s, u\"2026-11-20\"_s }, { u\"share_id\"_s, QString() } });"
+    "find": "        const bool kept = gone.isEmpty() || m_data->endCouplings(studentId, gone, true);",
+    "replace": "        const bool kept = true;\n        for (const QString &id : gone)\n            m_data->update(u\"coupling\"_s, id, { { u\"ended\"_s, u\"2026-11-20\"_s }, { u\"share_id\"_s, QString() } });"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "oneOfTwoCouplingsEnds",
    "expect": "(left.value(u\"allow_feedback\"_s).toInt())"
+  }
+ },
+ {
+  "name": "P4 R8 an end that is not kept is said",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "!kept ? u\"save\"_s : unknown",
+    "replace": "unknown"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "oneOfTwoCouplingsEnds",
+   "expect": "(ended.at(1).at(1).toString())"
+  }
+ },
+ {
+  "name": "P4 R8 app: an added task is of the last lesson",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "card.value(added ? u\"last\"_s : u\"date\"_s)",
+    "replace": "card.value(u\"date\"_s)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "addedAfterALessonWithoutARound",
+   "expect": "(task(u\"n2\"_s).value(u\"date\"_s).toString())"
   }
  }
 ]

@@ -413,9 +413,11 @@ void StudentApp::addTasks(const Teacher &teacher, QVariantMap &out) const
             QVariantList running;
             for (const QJsonValue &tv : card.value(u"tasks"_s).toArray()) {
                 QVariantMap task = taskForQml(tv.toObject());
-                task.insert(u"date"_s, card.value(u"date"_s).toString());   // for "open since"
-                task.insert(u"fourSteps"_s, true);
                 const QString state = task.value(u"state"_s).toString();
+                // For "open since": the lesson of the round; what no round asks about was added to the last one
+                const bool added = state == u"active" && !task.value(u"answer"_s).toBool() && card.contains(u"last"_s);
+                task.insert(u"date"_s, card.value(added ? u"last"_s : u"date"_s).toString());
+                task.insert(u"fourSteps"_s, true);
                 if (state == u"paused") {
                     paused.append(task);
                 } else if (state == u"done") {

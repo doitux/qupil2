@@ -1277,6 +1277,10 @@ Bitte ändern Sie die Schüleranzahl um zu speichern!</translation>
         <source>The Nextcloud refused access. Connect it again under More › Settings › Sync.</source>
         <translation>Die Nextcloud hat den Zugriff verweigert. Verbinden Sie sie unter Mehr › Einstellungen › Synchronisation neu.</translation>
     </message>
+    <message id="booklet.error.save">
+        <source>That could not be saved. Please try again.</source>
+        <translation>Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.</translation>
+    </message>
     <message id="booklet.error.offline">
         <source>No connection to the Nextcloud. Try again later.</source>
         <translation>Keine Verbindung zur Nextcloud. Versuchen Sie es später noch einmal.</translation>

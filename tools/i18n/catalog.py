@@ -702,6 +702,10 @@ E("booklet.error.access", en="The Nextcloud refused access. Connect it again und
   de="Die Nextcloud hat den Zugriff verweigert. Verbinden Sie sie unter Mehr › Einstellungen › Synchronisation neu.",
   fr="Le Nextcloud a refusé l’accès. Reconnectez-le sous Plus › Paramètres › Synchronisation.",
   es="El Nextcloud rechazó el acceso. Vuelva a conectarlo en Más › Ajustes › Sincronización.")
+E("booklet.error.save", en="That could not be saved. Please try again.",
+  de="Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
+  fr="L’enregistrement a échoué. Veuillez réessayer.",
+  es="No se pudo guardar. Inténtelo de nuevo.")
 E("booklet.error.offline", en="No connection to the Nextcloud. Try again later.",
   de="Keine Verbindung zur Nextcloud. Versuchen Sie es später noch einmal.",
   fr="Pas de connexion au Nextcloud. Réessayez plus tard.", es="Sin conexión con el Nextcloud. Inténtelo más tarde.")
