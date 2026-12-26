@@ -2729,7 +2729,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "twoCouplingsOfOneStudent",
-   "expect": "(data.openQuestions(student).size())"
+   "expect": "data.openQuestions(student).isEmpty()"
   }
  },
  {
