@@ -1536,8 +1536,9 @@ private slots:
     void theEndOfOneOfSeveralChangesNothing()
     {
         // The rule itself, on many random ways with three devices of the teacher: as long as a student
-        // is coupled, the end of another coupling switches nothing on and takes nothing away, and
-        // devices that know the same say the same (review round 11)
+        // is coupled, neither the end of one coupling nor the start of another one switches anything
+        // on or takes anything away; after the end of all it begins anew; and devices that know the
+        // same say the same (review round 11)
         m_practice->addTask(m_card, m_student, u"Bourrée"_s);
         hold(m_card, u"2026-11-17"_s);
         const auto back = qScopeGuard([&] {
@@ -1595,10 +1596,13 @@ private slots:
                 if (action <= 1) {   // coupled anew, mostly when it is not coupled
                     if (!active.isEmpty() && dice.bounded(4) != 0)
                         continue;
-                    way << u"%1 starts"_s.arg(d);
+                    way << u"%1 starts beside %2"_s.arg(d).arg(active.size());
+                    const QString before = active.isEmpty() ? u"1 1 1"_s : says();   // after the end of all: from the beginning
                     started << m_data->startCoupling(m_student, { { u"server"_s, u"https://cloud.example.org"_s }, { u"share_id"_s, u"8"_s },
                                                                   { u"token"_s, u"T"_s }, { u"created"_s, u"2026-11-17"_s } });
                     QVERIFY(!started.last().isEmpty());
+                    if (const QString after = says(); after != before)
+                        QFAIL(qPrintable(u"seed %1: \"%2\" became \"%3\"\n%4"_s.arg(QString::number(seed), before, after, way.join(u'\n'))));
                 } else if (action <= 3) {   // one of them ends
                     if (active.isEmpty())
                         continue;

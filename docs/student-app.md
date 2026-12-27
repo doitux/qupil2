@@ -210,7 +210,9 @@ goodbye waits as without a connection.
   days}}}`), each with what had been said there. What comes to an ended one after that, on a device
   that did not know the new one yet, counts too. Questions and days known then are known in whichever
   of the ended ones they stand later (they go from one to another); with two new starts that did not
-  know of each other, what one of them did not know counts. (Switched off there once more, when the note says it was off
+  know of each other, what one of them did not know counts, also after one of them has ended: as long
+  as a student is coupled, the end of another coupling and the start of another one switch nothing on
+  and take nothing away (`theEndOfOneOfSeveralChangesNothing` tries it on random ways). (Switched off there once more, when the note says it was off
   already, cannot be told from before: the new start stays on.)
   Clocks do not say it, those of two devices were never compared before the sync. So a coupling made
   where the end was not known yet counts together with the old one: what was switched off stays off

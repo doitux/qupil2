@@ -196,12 +196,13 @@ QVariantList DataService::couplingsTogether(const QString &studentId) const
         }
     }
     // From before the new start. What came to it since, on a device that did not know the new one
-    // yet, is not: it counts too (fresh check of round 9)
-    const QVariantList active = activeCouplings(studentId);
+    // yet, is not: it counts too (fresh check of round 9). What was known then all that belong together
+    // say, not only those still active: the end of one of them changes nothing (review round 11)
+    const QVariantList belonging = out;
     for (const QVariant &v : std::as_const(ended)) {
         const QVariantMap other = v.toMap();
         std::optional<QJsonObject> known;
-        for (const QVariant &one : active)
+        for (const QVariant &one : belonging)
             if (const auto note = knownTo(one.toMap(), other.value(u"id"_s).toString()))
                 known = known ? knownToBoth(*known, *note) : *note;
         if (!known)
