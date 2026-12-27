@@ -79,7 +79,8 @@ public:
     bool retire(const QString &entity, const QString &id);
     /*!
         When this value was written, on whichever device (0: not known). Comes with the data, so
-        every device says the same; only for "what came first", it is not a time of day to show.
+        every device says the same. It orders what one device wrote or already had; between two devices
+        that had not synced yet it says nothing sure (their clocks may differ).
     */
     qint64 writtenAt(const QString &entity, const QString &id, const QString &field) const;
     //! Whether a row with \a id exists in \a entity (also a deleted one)

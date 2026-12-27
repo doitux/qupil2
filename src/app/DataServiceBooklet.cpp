@@ -244,11 +244,13 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
     bool news = false;
     // What is refused can be for a task, a lesson or a correction another device of the teacher
     // made, not here yet: it waits. Not for a task that was removed (its record stays) or is another
-    // student's – that one never will be taken
+    // student's – that one never will be taken. A record that does not say whose it is, is not all
+    // here yet: a change of it came before it (review round 9)
     bool waiting = false;
     const auto never = [&](const QString &task) {
         const QVariantMap t = m_store->get(u"practice_task"_s, task);
-        return !t.isEmpty() && (t.value(u"deleted"_s).toInt() != 0 || t.value(u"student_id"_s).toString() != studentId);
+        const QString whose = t.value(u"student_id"_s).toString();
+        return !t.isEmpty() && (t.value(u"deleted"_s).toInt() != 0 || (!whose.isEmpty() && whose != studentId));
     };
     const auto newest = [](const QVariantMap &times) {
         double at = 0;
@@ -298,7 +300,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
             const QJsonObject theirs = Qupil::Booklet::wordOfADay(QJsonObject::fromVariantMap(it.value().toMap()));
             // A day further: the student's phone may be in another time zone
             if (theirs.isEmpty() || !day.isValid() || day > today.addDays(1) || day < today.addDays(-kDaysKept)
-                || theirs.value(u"at"_s).toDouble() <= known.value(it.key()).toObject().value(u"at"_s).toDouble())
+                || !Qupil::Booklet::dayCounts(theirs, known.value(it.key()).toObject()))
                 continue;
             known.insert(it.key(), theirs);
             newDays = true;

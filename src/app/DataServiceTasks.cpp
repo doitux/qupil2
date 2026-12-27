@@ -13,7 +13,6 @@
 #include <QDateTime>
 
 #include <algorithm>
-#include <limits>
 
 #include "AnswerMerge.h"
 #include "Clock.h"
@@ -59,32 +58,35 @@ QVariantList DataService::activeCouplings(const QString &studentId) const
                 u"ORDER BY receives <> 0 DESC, created DESC, id DESC"_s, { studentId });
 }
 
+bool DataService::startedAfter(const QVariantMap &coupling, const QVariantMap &other) const
+{
+    if (other.value(u"ended"_s).toString().isEmpty())
+        return false;
+    // What the device knew when it coupled (startCoupling). The clocks of two devices cannot say it:
+    // before the sync nobody compared them (review round 9)
+    const QJsonValue after = QJsonDocument::fromJson(coupling.value(u"written"_s).toString().toUtf8()).object().value(u"after"_s);
+    if (after.isArray())
+        return after.toArray().contains(other.value(u"id"_s).toString());
+    // Coupled by a version that did not note it: the order of what was written is the best there is
+    return m_store->writtenAt(u"coupling"_s, coupling.value(u"id"_s).toString(), u"created"_s)
+           > m_store->writtenAt(u"coupling"_s, other.value(u"id"_s).toString(), u"ended"_s);
+}
+
 QVariantList DataService::couplingsTogether(const QString &studentId) const
 {
     QVariantList out = activeCouplings(studentId);
     if (out.isEmpty())
         return out;
     QVariantList ended = rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY created DESC, id DESC"_s, { studentId });
-    // From when to when it was there, by the order of what was written (the days say too little: ended
-    // and coupled anew on one day is a new start)
-    struct Span
-    {
-        qint64 from, to;
-    };
-    const auto spanOf = [this](const QVariant &v) {
-        const QString id = v.toMap().value(u"id"_s).toString();
-        return Span { m_store->writtenAt(u"coupling"_s, id, u"created"_s),
-                      v.toMap().value(u"ended"_s).toString().isEmpty() ? std::numeric_limits<qint64>::max() : m_store->writtenAt(u"coupling"_s, id, u"ended"_s) };
-    };
-    // One that was there beside one of them belongs to them, also through another one
+    // One belongs to another unless one of them was a new start after the other, also through a third
     for (qsizetype i = 0; i < out.size() && !ended.isEmpty(); ++i) {
-        const Span one = spanOf(out.at(i));
+        const QVariantMap one = out.at(i).toMap();
         for (qsizetype j = 0; j < ended.size();) {
-            const Span other = spanOf(ended.at(j));
-            if (other.from < one.to && one.from < other.to)
-                out << ended.takeAt(j);
-            else
+            const QVariantMap other = ended.at(j).toMap();
+            if (startedAfter(one, other) || startedAfter(other, one))
                 ++j;
+            else
+                out << ended.takeAt(j);
         }
     }
     return out;
@@ -111,7 +113,7 @@ QVariantMap DataService::coupling(const QString &studentId) const
                 c.insert(what, 0);
         const QJsonObject said = QJsonDocument::fromJson(one.value(u"practice_days"_s).toString().toUtf8()).object();
         for (auto it = said.constBegin(); it != said.constEnd(); ++it)
-            if (!days.contains(it.key()) || it.value().toObject().value(u"at"_s).toDouble() > days.value(it.key()).toObject().value(u"at"_s).toDouble())
+            if (Qupil::Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
                 days.insert(it.key(), it.value());
     }
     if (c.contains(u"practice_days"_s) && !days.isEmpty())
@@ -138,6 +140,12 @@ bool DataService::allowInBooklet(const QString &studentId, const QString &what, 
 
 QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
 {
+    // Which couplings of the student had ended, as far as this device knows: after those it is a new
+    // start. One it does not know of, or not the end of, counts together with it (couplingsTogether)
+    QJsonArray after;
+    for (const QVariant &v : rows(u"SELECT id FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY id"_s, { studentId }))
+        after.append(v.toMap().value(u"id"_s).toString());
+    fields.insert(u"written"_s, QString::fromUtf8(QJsonDocument(QJsonObject { { u"after"_s, after } }).toJson(QJsonDocument::Compact)));
     fields.insert(u"student_id"_s, studentId);
     return create(u"coupling"_s, fields);
 }
@@ -494,12 +502,18 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
     for (const QVariant &v : rows(u"SELECT t.id FROM task t JOIN membership m ON m.id = t.membership_id "
                                   u"WHERE t.deleted = 0 AND m.student_id = ?"_s, { studentId }))
         own.insert(v.toMap().value(u"id"_s).toString());
+    // Not (or not all) here yet: the task, or the lesson that says whose it is (review round 9)
+    const auto notHereYet = [this](const QString &id) {
+        const QVariantMap task = m_store->get(u"task"_s, id);
+        return task.value(u"deleted"_s).toInt() == 0
+               && m_store->get(u"membership"_s, task.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString().isEmpty();
+    };
     m_store->beginBatch();
     bool ok = true;
     for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
         if (!own.contains(it.key())) {
             // Made on another device of the teacher and not here yet: its file has to wait
-            if (!it.key().contains(u'~') && !m_store->exists(u"task"_s, it.key()) && mayStillCome(it.value().toMap().value(u"at"_s).toDouble()))
+            if (!it.key().contains(u'~') && notHereYet(it.key()) && mayStillCome(it.value().toMap().value(u"at"_s).toDouble()))
                 answersKept = false;
             continue;
         }

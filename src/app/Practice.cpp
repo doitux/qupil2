@@ -1454,12 +1454,13 @@ bool Practice::stateIsKnown(const QString &studentId, const QString &cardId) con
         return false;
     const QJsonArray tasks = state.object().value(u"tasks"_s).toArray();
     // The closing can be here before what it names: another device of the teacher made that, and its
-    // part of the sync comes later (what was removed keeps its record)
+    // part of the sync comes later (what was removed keeps its record). A record without its student or
+    // its task is a change that came before it
     for (const QJsonValue &v : tasks) {
-        if (!m_data->m_store->exists(u"practice_task"_s, v.toObject().value(u"id"_s).toString()))
+        if (m_data->m_store->get(u"practice_task"_s, v.toObject().value(u"id"_s).toString()).value(u"student_id"_s).toString().isEmpty())
             return false;
         for (const QJsonValue &p : v.toObject().value(u"points"_s).toArray())
-            if (!m_data->m_store->exists(u"task_point"_s, p.toObject().value(u"id"_s).toString()))
+            if (m_data->m_store->get(u"task_point"_s, p.toObject().value(u"id"_s).toString()).value(u"task_id"_s).toString().isEmpty())
                 return false;
     }
     // A task no lesson says it gave does not go out (studentState). When one of them cannot be read,

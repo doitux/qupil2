@@ -135,7 +135,8 @@ private:
         QDateTime fetched;
         QString error;             // "", "offline", "gone", "key", "newer"
         bool legacy = false;       // Nextcloud before 29: old public WebDAV (found again on each load)
-        bool elsewhere = false;    // goodbye: the other address did not know the link (not kept)
+        int elsewhere = 0;         // goodbye: what the other address answered, 0: not tried (not kept)
+        quint64 asked = 0;         // the last time the booklet was asked for (not kept)
         bool demo = false;
         QJsonObject feedback;      // format 1: taskId -> {practiced, works, done, at}
         QJsonObject answers;       // format 2: answerKey() -> {task, round, practised, works, done, at}
@@ -159,7 +160,9 @@ private:
     const Teacher *currentTeacher() const;
     //! The places a booklet can be, in the order they are tried
     enum Place { NewBook, OldBook, NewBookLegacy, OldBookLegacy };
-    void fetch(Teacher &teacher, Place place = NewBook);
+    void load(Teacher &teacher);
+    void fetch(Teacher &teacher, Place place = NewBook);   // one place after the other, for load()
+    quint64 m_asked = 0;
     void upload(Teacher &teacher);
     void scheduleUpload();
     void sendPending();

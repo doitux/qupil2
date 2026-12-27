@@ -575,6 +575,8 @@ private:
     QVariantList activeCouplings(const QString &studentId) const;
     //! The active ones, then those that have ended and were there beside them: all say what is the student's
     QVariantList couplingsTogether(const QString &studentId) const;
+    //! Whether \a coupling was a new start: \a other had ended, and the device that coupled knew it
+    bool startedAfter(const QVariantMap &coupling, const QVariantMap &other) const;
     QVariantMap couplingOfBooklet(const QString &studentId, const QString &couplingId) const;
     friend class Practice;          // the task model of schema 9 works on the same store
 

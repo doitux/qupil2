@@ -7,6 +7,7 @@
 #include <QString>
 
 #include <algorithm>
+#include <utility>
 
 /*!
     What counts when several devices answered (format 2). Both apps use this one function, so the
@@ -53,6 +54,19 @@ inline QJsonObject wordOfADay(const QJsonObject &said)
     if (!on.isBool() || !(at > 0 && at < FarthestTime))
         return {};
     return { { QStringLiteral("on"), on }, { QStringLiteral("at"), at } };
+}
+
+/*!
+    Whether the word \a theirs about a practice day counts instead of \a ours: the newer one, and at
+    one and the same time (two devices from one backup) "practised". The one rule for all who
+    compare: collecting, cleaning up, storing, putting couplings together and the student's app.
+*/
+inline bool dayCounts(const QJsonObject &theirs, const QJsonObject &ours)
+{
+    const auto word = [](const QJsonObject &day) {
+        return std::pair(day.value(QStringLiteral("at")).toDouble(), day.value(QStringLiteral("on")).toBool());
+    };
+    return !theirs.isEmpty() && (ours.isEmpty() || word(theirs) > word(ours));
 }
 
 //! When \a part was said in \a answer; 0: not at all

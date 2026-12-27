@@ -217,7 +217,7 @@ Inbox collect(const QByteArray &key, const QHash<QString, QByteArray> &files, co
         for (auto it = days.constBegin(); it != days.constEnd(); ++it) {
             const QJsonObject theirs = wordOfADay(it.value().toObject());
             if (theirs.isEmpty() || QDate::fromString(it.key(), Qt::ISODate).toString(Qt::ISODate) != it.key()
-                || theirs.value(u"at"_s).toDouble() <= inbox.days.value(it.key()).toObject().value(u"at"_s).toDouble())
+                || !dayCounts(theirs, inbox.days.value(it.key()).toObject()))
                 continue;
             inbox.days.insert(it.key(), theirs);
         }

@@ -203,12 +203,15 @@ goodbye waits as without a connection.
   the student's: `DataService::coupling` puts them together for everyone who asks (what one of
   the couplings forbids is forbidden, of each day the newest word counts), kept with the one that
   takes answers, else the newest; its code is the one shown. The switches (`allowInBooklet`) set all of them.
-  One that has ended still counts while one is active that was there beside it (`couplingsTogether`):
-  it may have ended on a device that did not know the other one, or not the newest of it. What came
-  first is told by the clocks of the records (`Store::writtenAt`), so every device says the same;
-  coupled anew after the end is a new start. Two limits: ended once more on a device that does not
-  know the new one yet, the old one counts as if it had been there beside it (the switches can be set
-  again); and an ended one also counts through another one that was there beside both. `DataService::storedQuestions` reads the questions the
+  One that has ended still counts together with an active one (`couplingsTogether`): it may have
+  ended on a device that did not know the other one, or not the newest of it. Only what was coupled
+  anew after the end is a new start, and that is what the device knew when it coupled: the new
+  coupling lists the ended ones it knew (`startCoupling`, field `written`: `{"after": [ids]}`).
+  Clocks do not say it, those of two devices were never compared before the sync. So a coupling made
+  where the end was not known yet counts together with the old one: what was switched off stays off
+  until it is switched on. An ended one also counts through another one it was not known to.
+  Couplings of versions before this one have no list; there the order of the records decides
+  (`Store::writtenAt`), which can be wrong when the clocks differ. `DataService::storedQuestions` reads the questions the
   same way, and what was read in any of them stays read. Practice days that arrived count whichever
   folder brought them; only asking for them depends on the folder's `receives`.
   Which devices there are changes nothing in a booklet, so it starts no other round.

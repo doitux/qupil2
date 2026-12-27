@@ -370,7 +370,7 @@ QJsonObject StudentApp::dayFor(const Teacher &teacher, const QString &day)
 {
     const QJsonObject mine = teacher.days.value(day).toObject();
     const QJsonObject theirs = Booklet::wordOfADay(teacher.booklet.value(u"days"_s).toObject().value(day).toObject());
-    return !theirs.isEmpty() && theirs.value(u"at"_s).toDouble() >= mine.value(u"at"_s).toDouble() ? theirs : mine;
+    return Booklet::dayCounts(theirs, mine) ? theirs : mine;
 }
 
 void StudentApp::dropOldAnswers(Teacher &teacher)
@@ -562,7 +562,7 @@ QString StudentApp::addLink(const QString &text)
         t.left = 0;
         t.sending = false;
         t.refused = 0;
-        t.elsewhere = false;
+        t.elsewhere = 0;
         t.said = false;   // a goodbye may have been on its way: "here" is said again
         m_teachers.append(t);
         index = int(m_teachers.size()) - 1;
@@ -572,7 +572,7 @@ QString StudentApp::addLink(const QString &text)
     m_current = index;
     save();
     emit changed();
-    fetch(m_teachers[index]);
+    load(m_teachers[index]);
     return {};
 }
 
@@ -610,7 +610,7 @@ void StudentApp::removeTeacher(const QString &id)
                 gone.booklet = {};
                 gone.sending = false;   // (an upload on its way belongs to the entry that is removed)
                 gone.refused = 0;
-                gone.elsewhere = false;
+                gone.elsewhere = 0;
                 m_leaving.append(gone);
             }
             m_teachers.removeAt(i);
@@ -729,8 +729,14 @@ void StudentApp::refresh()
 {
     for (Teacher &t : m_teachers)
         if (!t.demo)
-            fetch(t);
+            load(t);
     sendPending();
+}
+
+void StudentApp::load(Teacher &teacher)
+{
+    teacher.asked = ++m_asked;
+    fetch(teacher);
 }
 
 void StudentApp::fetch(Teacher &teacher, Place place)
@@ -738,6 +744,7 @@ void StudentApp::fetch(Teacher &teacher, Place place)
     // First the book of the task model, then the old one; both also at the old public WebDAV
     // (Nextcloud before 29)
     const QString id = teacher.id;
+    const quint64 asked = teacher.asked;
     const bool legacy = place == NewBookLegacy || place == OldBookLegacy;
     const QString file = Booklet::bookletFileName(place == NewBook || place == NewBookLegacy ? 2 : 1);
     QNetworkRequest request(legacy ? Booklet::legacyFileUrl(teacher.link, file) : Booklet::fileUrl(teacher.link, file));
@@ -747,12 +754,12 @@ void StudentApp::fetch(Teacher &teacher, Place place)
     request.setTransferTimeout(20000);
     setBusy(true);
     QNetworkReply *reply = m_net->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, id, place, legacy] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, asked, place, legacy] {
         reply->deleteLater();
         setBusy(false);
         Teacher *t = find(id);
-        if (!t)
-            return;
+        if (!t || t->asked != asked)
+            return;   // removed, or asked again meanwhile: the later one says what there is
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
             // Not here: the next place. (Nextcloud before 29 has no new public WebDAV)
@@ -885,10 +892,14 @@ void StudentApp::upload(Teacher &teacher)
                 t.sending = false;   // later again
                 if (!unknown)
                     continue;
-                over = t.elsewhere && (status == 401 || status == 404);
-                if (!t.elsewhere)
+                // 405 and 501 say that there is no such address, not that the link is gone: one of
+                // the two has to say that
+                const bool first = t.elsewhere == 0;
+                const auto gone = [](int said) { return said == 401 || said == 404; };
+                over = !first && (gone(status) || gone(t.elsewhere));
+                if (first)
                     scheduleUpload();   // at once at the other address
-                t.elsewhere = !t.elsewhere;
+                t.elsewhere = first ? status : 0;
                 t.legacy = !t.legacy;
             }
             if (over)
