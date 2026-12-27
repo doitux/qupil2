@@ -1349,7 +1349,8 @@ private slots:
         QTest::addColumn<qint64>("off");
         QTest::addColumn<QString>("what");
         for (const auto &[name, off] : { std::pair("the same clock", 0LL), std::pair("ten minutes ahead", 600000LL), std::pair("ten minutes behind", -600000LL) })
-            for (const char *what : { "beside", "ended, not known", "ended, known", "ended twice", "wrong phone", "all of it later", "some of it later" })
+            for (const char *what : { "beside", "ended, not known", "ended, known", "ended twice", "wrong phone", "all of it later", "some of it later",
+                                      "copied to another one", "two new starts" })
                 QTest::addRow("%s, %s", what, name) << qint64(off) << QString::fromLatin1(what);
     }
 
@@ -1411,7 +1412,7 @@ private slots:
         QString expected = together;
         const QString first = start(*m_store);
         QVERIFY(!first.isEmpty());
-        if (what != u"all of it later"_s)
+        if (what != u"all of it later"_s && what != u"two new starts"_s)
             QVERIFY(fill());
         if (what.endsWith(u"later"_s)) {
             // Coupled anew here; the other device does not know that yet and goes on with the first
@@ -1430,6 +1431,42 @@ private slots:
                                                                QVariantMap { { u"id"_s, u"q2"_s }, { u"text"_s, u"Wo?"_s }, { u"at"_s, 1763600001000.0 } } }));
                 expected = u"101 2026-11-19 1"_s;
             }
+        } else if (what == u"copied to another one"_s) {
+            // Two of them, known on both devices, and both end here. The other device does not know
+            // that yet; what it says there takes the questions and days of both along into the one it
+            // writes to. Known is known, wherever it stands (review round 10)
+            const auto question = [](const QString &id) { return QVariantMap { { u"id"_s, id }, { u"text"_s, u"Wo?"_s }, { u"at"_s, 1763600001000.0 } }; };
+            use(*m_store);
+            QVERIFY(m_data->applyFeedback(m_student, {}, { question(u"q1"_s), question(u"q2"_s) }));
+            const QString second = start(store);
+            sync();
+            QCOMPARE(says(store), u"011 2026-11-18 2"_s);
+            QVERIFY(end(*m_store, first));
+            QVERIFY(end(*m_store, second));
+            QVERIFY(!start(*m_store).isEmpty());
+            use(store);
+            later(1000);
+            QVERIFY(m_data->markQuestionsRead(m_student, u"q1"_s));
+            QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 2000.0 } } } }));
+            QCOMPARE(QJsonDocument::fromJson(store.get(u"coupling"_s, second).value(u"questions"_s).toString().toUtf8()).array().size(), 2);
+            sync();
+            QCOMPARE(says(*m_store), u"111 2026-11-19 0"_s);
+            QCOMPARE(says(store), u"111 2026-11-19 0"_s);
+            QVERIFY(m_data->questions(m_student).isEmpty());
+            QCOMPARE(m_data->storedQuestions(m_student, true).size(), 2);   // for the archive
+            // One that nobody knew then is new all the same
+            QVERIFY(store.update(u"coupling"_s, second, { { u"questions"_s, u"[{\"id\":\"q2\",\"text\":\"Wo?\",\"at\":1763600001000},{\"id\":\"q3\",\"text\":\"Wie?\",\"at\":1763600002000}]"_s } }));
+            expected = u"111 2026-11-19 1"_s;
+        } else if (what == u"two new starts"_s) {
+            // The first one is known on both. Each of them ends it and couples anew without the other;
+            // what was said there meanwhile was known to one new start only. Unknown to one counts
+            sync();
+            use(*m_store);
+            QVERIFY(fill());
+            QVERIFY(end(*m_store, first));
+            QVERIFY(!start(*m_store).isEmpty());
+            QVERIFY(end(store, first));
+            QVERIFY(!start(store).isEmpty());
         } else if (what == u"beside"_s) {
             QVERIFY(!start(store).isEmpty());
             QVERIFY(end(*m_store, first));
@@ -1468,6 +1505,46 @@ private slots:
         sync();
         QVERIFY(says(*m_store).startsWith(u"111"_s));
         QVERIFY(says(store).startsWith(u"111"_s));
+    }
+
+    void aMembershipBeforeItsCardLeavesTheBookletAlone()
+    {
+        // The lesson says which card it has before the card is here: that is not a lesson without a
+        // card, whose book may be written (review round 10)
+        const QString coupling = couple(m_student);
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        hold(m_card, u"2026-11-17"_s);
+        const auto set = [&](const QString &table, const QString &field, const QString &id, const QString &value) {
+            QSqlQuery q(m_db->connection());
+            q.prepare(u"UPDATE %1 SET %2 = ? WHERE id = ?"_s.arg(table, field));
+            q.addBindValue(value);
+            q.addBindValue(id);
+            return q.exec() && q.numRowsAffected() == 1;
+        };
+        const auto book = [&] { return card(m_data->practiceBooklet(m_student, coupling)); };
+        QVERIFY(m_data->bookletReady(m_student));
+        QCOMPARE(tasksOf(book()).size(), 1);
+        QVERIFY(set(u"membership"_s, u"card_id"_s, m_membership, u"not here yet"_s));
+        QVERIFY(!m_data->bookletReady(m_student));
+        QVERIFY(m_data->practiceBooklet(m_student, coupling).isEmpty());
+        // A change of it is here, it is not
+        QVERIFY(set(u"membership"_s, u"card_id"_s, m_membership, m_card));
+        const QString created = m_store->get(u"lesson_card"_s, m_card).value(u"created"_s).toString();
+        QVERIFY(!created.isEmpty());
+        QVERIFY(set(u"lesson_card"_s, u"created"_s, m_card, u""_s));
+        QVERIFY(!m_data->bookletReady(m_student));
+        QVERIFY(set(u"lesson_card"_s, u"created"_s, m_card, created));
+        // Linked with a card that is not here yet
+        QVERIFY(set(u"lesson_card"_s, u"merged_into"_s, m_card, u"not here yet"_s));
+        QVERIFY(!m_data->bookletReady(m_student));
+        QVERIFY(set(u"lesson_card"_s, u"merged_into"_s, m_card, u""_s));
+        QCOMPARE(tasksOf(book()).size(), 1);
+        // No card at all, or a removed one: nothing to wait for
+        QVERIFY(set(u"membership"_s, u"card_id"_s, m_membership, u""_s));
+        QVERIFY(m_data->bookletReady(m_student));
+        QVERIFY(set(u"membership"_s, u"card_id"_s, m_membership, m_card));
+        QVERIFY(m_store->remove(u"lesson_card"_s, m_card));
+        QVERIFY(m_data->bookletReady(m_student));
     }
 
     void anAnswerWaitsForAPartlyReceivedTask()
