@@ -1349,7 +1349,7 @@ private slots:
         QTest::addColumn<qint64>("off");
         QTest::addColumn<QString>("what");
         for (const auto &[name, off] : { std::pair("the same clock", 0LL), std::pair("ten minutes ahead", 600000LL), std::pair("ten minutes behind", -600000LL) })
-            for (const char *what : { "beside", "ended, not known", "ended, known", "ended twice", "wrong phone" })
+            for (const char *what : { "beside", "ended, not known", "ended, known", "ended twice", "wrong phone", "all of it later", "some of it later" })
                 QTest::addRow("%s, %s", what, name) << qint64(off) << QString::fromLatin1(what);
     }
 
@@ -1411,8 +1411,26 @@ private slots:
         QString expected = together;
         const QString first = start(*m_store);
         QVERIFY(!first.isEmpty());
-        QVERIFY(fill());
-        if (what == u"beside"_s) {
+        if (what != u"all of it later"_s)
+            QVERIFY(fill());
+        if (what.endsWith(u"later"_s)) {
+            // Coupled anew here; the other device does not know that yet and goes on with the first
+            // one: what comes to it there after the new start is not from before it
+            sync();
+            QVERIFY(end(*m_store, first));
+            QVERIFY(!start(*m_store).isEmpty());
+            use(store);
+            if (what == u"all of it later"_s) {
+                QVERIFY(fill());
+            } else {
+                later(1000);
+                QVERIFY(m_data->allowInBooklet(m_student, u"allow_questions"_s, false));
+                QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 2000.0 } } } }));
+                QVERIFY(m_data->applyFeedback(m_student, {}, { QVariantMap { { u"id"_s, u"q1"_s }, { u"text"_s, u"Wann?"_s }, { u"at"_s, 1763600000000.0 } },
+                                                               QVariantMap { { u"id"_s, u"q2"_s }, { u"text"_s, u"Wo?"_s }, { u"at"_s, 1763600001000.0 } } }));
+                expected = u"101 2026-11-19 1"_s;
+            }
+        } else if (what == u"beside"_s) {
             QVERIFY(!start(store).isEmpty());
             QVERIFY(end(*m_store, first));
         } else if (what == u"ended, not known"_s) {

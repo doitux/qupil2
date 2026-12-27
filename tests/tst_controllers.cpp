@@ -1814,7 +1814,7 @@ private slots:
         QCOMPARE(coupled.at(0).at(1).toString(), QString());
         const QString first = data.coupling(student).value(u"id"_s).toString();
         QVERIFY(!first.isEmpty());
-        QCOMPARE(store.get(u"coupling"_s, first).value(u"written"_s).toString(), u"{\"after\":[]}"_s);
+        QCOMPARE(store.get(u"coupling"_s, first).value(u"written"_s).toString(), u"{\"after\":{}}"_s);
         QVERIFY(data.allowInBooklet(student, u"allow_questions"_s, false));
         QVERIFY(waitUntil([&] { return !service.busy(); }));
         service.endCoupling(student);
@@ -1825,7 +1825,7 @@ private slots:
         QVERIFY(waitUntil([&] { return coupled.count() == 2; }));
         const QVariantMap now = data.coupling(student);
         QVERIFY(!now.isEmpty() && now.value(u"id"_s).toString() != first);
-        QCOMPARE(now.value(u"written"_s).toString(), u"{\"after\":[\"%1\"]}"_s.arg(first));
+        QCOMPARE(now.value(u"written"_s).toString(), u"{\"after\":{\"%1\":{\"off\":[\"allow_questions\"]}}}"_s.arg(first));
         QCOMPARE(now.value(u"allow_questions"_s).toInt(), 1);
         QVERIFY(waitUntil([&] { return !service.busy(); }));
     }

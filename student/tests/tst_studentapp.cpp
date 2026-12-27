@@ -532,6 +532,32 @@ private slots:
             QCOMPARE(task(id).value(u"title"_s).toString(), title);
     }
 
+    void aGoodAnswerCountsWhenTheLaterOneFails()
+    {
+        // A slow network: asked again before the first answer is here, and the second one fails. The
+        // first one is the newest there is (fresh check of round 9)
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_VERIFY(!m_app->busy());
+        QJsonObject book = exampleBooklet();
+        QJsonArray tasks = book.value(u"tasks"_s).toArray();
+        QJsonObject t = tasks.at(0).toObject();
+        t.insert(u"title"_s, u"Neu"_s);
+        tasks.replace(0, t);
+        book.insert(u"tasks"_s, tasks);
+        putBook(book);
+        m_cloud->slowGet = 1500;
+        m_app->refresh();
+        QTRY_COMPARE(m_cloud->slowGet, 0);
+        m_cloud->down = true;
+        const auto asBefore = qScopeGuard([this] { m_cloud->down = false; });
+        m_app->refresh();
+        QTRY_COMPARE(m_app->current().value(u"error"_s).toString(), u"offline"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(task(u"t1"_s).value(u"title"_s).toString(), u"Neu"_s, 4000);
+        QCOMPARE(m_app->current().value(u"error"_s).toString(), u"offline"_s);   // that is so
+        QTRY_VERIFY(!m_app->busy());
+    }
+
     void keptAfterRestart()
     {
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());

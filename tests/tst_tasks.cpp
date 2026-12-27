@@ -281,6 +281,8 @@ private slots:
         QVERIFY(!keeps(half, now));
         QVERIFY(m_store->update(u"task"_s, half, { { u"membership_id"_s, u"not here yet"_s } }));
         QVERIFY(!keeps(half, now));
+        QVERIFY(m_store->remove(u"task"_s, half));
+        QVERIFY(keeps(half, now));
         // Answers of the new book, which this data cannot store (schema 8): not taken in, so their
         // files stay for the device that can. With none there, nothing is held up
         bool kept = true;
