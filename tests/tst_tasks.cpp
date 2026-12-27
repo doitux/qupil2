@@ -275,6 +275,12 @@ private slots:
         const QString removed = m_data->tasksOn(m_membership, u"2026-11-16"_s).value(0).toMap().value(u"id"_s).toString();
         QVERIFY(!removed.isEmpty() && m_data->deleteTask(removed, false));
         QVERIFY(keeps(removed, now));
+        // A task that is not all here yet: a change of it came first, or its lesson is missing. It does
+        // not say that it is another student's (review round 9)
+        const QString half = m_store->create(u"task"_s, { { u"title"_s, u"Halb"_s } });
+        QVERIFY(!keeps(half, now));
+        QVERIFY(m_store->update(u"task"_s, half, { { u"membership_id"_s, u"not here yet"_s } }));
+        QVERIFY(!keeps(half, now));
         // Answers of the new book, which this data cannot store (schema 8): not taken in, so their
         // files stay for the device that can. With none there, nothing is held up
         bool kept = true;

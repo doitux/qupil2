@@ -125,6 +125,7 @@ public:
     QMap<QString, QByteArray> files;
     QSet<QString> folders;
     QSet<QString> links;   // shares by link that work: the token, here the share id too
+    int made = 0;
     int requests = 0;
 
 private:
@@ -202,6 +203,13 @@ private:
                 { u"poll"_s, QJsonObject { { u"token"_s, u"t"_s }, { u"endpoint"_s, url().toString() + u"/index.php/login/v2/poll"_s } } } }).toJson());
         } else if (target.contains("/ocs/v1.php/cloud/user")) {
             reply(socket, 200, R"({"ocs":{"data":{"id":"neu"}}})");
+        } else if (target.contains("/capabilities")) {
+            reply(socket, 200, R"({"ocs":{"meta":{"statuscode":200},"data":{"capabilities":{"files_sharing":{"api_enabled":true,"public":{"enabled":true,"upload":true}}}}}})");
+        } else if (verb == "POST" && target.contains("/shares")) {
+            const QString link = u"link%1"_s.arg(++made);
+            links.insert(link);
+            reply(socket, 200, QJsonDocument(QJsonObject { { u"ocs"_s, QJsonObject { { u"meta"_s, QJsonObject { { u"statuscode"_s, 200 } } },
+                { u"data"_s, QJsonObject { { u"id"_s, link }, { u"token"_s, link }, { u"permissions"_s, 5 } } } } } }).toJson());
         } else if (verb == "DELETE" && target.contains("/shares/")) {
             links.remove(QString::fromUtf8(target.mid(target.lastIndexOf('/') + 1).split('?').first()));
             reply(socket, 200, R"({"ocs":{"meta":{"statuscode":200},"data":[]}})");
@@ -1784,6 +1792,42 @@ private slots:
         QVERIFY(waitUntil([&] { return ended.count() == 3; }));
         QCOMPARE(ended.at(2).at(1).toString(), QString());
         QVERIFY(!data.isCoupled(student) && !data.linkMayRemain(student));
+    }
+
+    void coupledAnewNotesWhatHadEnded()
+    {
+        // The way of the page: couple, end, couple again. The new one says which one had ended, so it
+        // is a new start on every device (review round 9)
+        FakeCloud cloud;
+        signIn(cloud);
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QVERIFY(db.open(QDir(device.temp.path()).filePath(u"anew.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        QSignalSpy coupled(&service, &BookletService::coupled), ended(&service, &BookletService::ended);
+        service.couple(student);
+        QVERIFY(waitUntil([&] { return coupled.count() == 1; }));
+        QCOMPARE(coupled.at(0).at(1).toString(), QString());
+        const QString first = data.coupling(student).value(u"id"_s).toString();
+        QVERIFY(!first.isEmpty());
+        QCOMPARE(store.get(u"coupling"_s, first).value(u"written"_s).toString(), u"{\"after\":[]}"_s);
+        QVERIFY(data.allowInBooklet(student, u"allow_questions"_s, false));
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
+        service.endCoupling(student);
+        QVERIFY(waitUntil([&] { return ended.count() == 1; }));
+        QCOMPARE(ended.at(0).at(1).toString(), QString());
+        QVERIFY(!data.isCoupled(student));
+        service.couple(student);
+        QVERIFY(waitUntil([&] { return coupled.count() == 2; }));
+        const QVariantMap now = data.coupling(student);
+        QVERIFY(!now.isEmpty() && now.value(u"id"_s).toString() != first);
+        QCOMPARE(now.value(u"written"_s).toString(), u"{\"after\":[\"%1\"]}"_s.arg(first));
+        QCOMPARE(now.value(u"allow_questions"_s).toInt(), 1);
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
     }
 
     void anAnswerWaitsForTheOtherFile()
