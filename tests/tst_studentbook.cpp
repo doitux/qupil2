@@ -1343,6 +1343,172 @@ private slots:
         QVERIFY(m_data->questions(m_student).isEmpty());
     }
 
+    void coupledAnewIsWhatWasKnown_data()
+    {
+        // How far the clock of the other device is off (ms), and what happened
+        QTest::addColumn<qint64>("off");
+        QTest::addColumn<QString>("what");
+        for (const auto &[name, off] : { std::pair("the same clock", 0LL), std::pair("ten minutes ahead", 600000LL), std::pair("ten minutes behind", -600000LL) })
+            for (const char *what : { "beside", "ended, not known", "ended, known", "ended twice", "wrong phone" })
+                QTest::addRow("%s, %s", what, name) << qint64(off) << QString::fromLatin1(what);
+    }
+
+    void coupledAnewIsWhatWasKnown()
+    {
+        // Whether a coupling is a new start is what the device knew when it coupled, not what the
+        // clocks of two devices say: they were never compared before the sync (review round 9)
+        QFETCH(qint64, off);
+        QFETCH(QString, what);
+        static qint64 here, there;
+        here = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        there = here + off;
+        const auto later = [&](qint64 ms) { here += ms; there += ms; };
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        hold(m_card, u"2026-11-17"_s);
+        QFile::remove(m_dir.filePath(u"there.db"_s));
+        Database db;
+        QString error;
+        QVERIFY2(DatabaseTestAccess::openTestMode(db, m_dir.filePath(u"there.db"_s), &error), qPrintable(error));
+        Store store(&db);
+        const auto use = [&](Store &device) {
+            delete m_practice;
+            delete m_data;
+            m_data = new DataService(&device, nullptr);
+            m_practice = new Practice(m_data);
+        };
+        const auto back = qScopeGuard([&] { use(*m_store); });
+        const auto sync = [&] {
+            QVERIFY(store.applyRemote(m_store->changesSince(store.versionVector())) >= 0);
+            QVERIFY(m_store->applyRemote(store.changesSince(m_store->versionVector())) >= 0);
+        };
+        sync();
+        m_db->clock().setWallClock([] { return here; });
+        db.clock().setWallClock([] { return there; });
+        const auto start = [&](Store &device) {
+            use(device);
+            later(60000);
+            return m_data->startCoupling(m_student, { { u"server"_s, u"https://cloud.example.org"_s }, { u"share_id"_s, u"8"_s }, { u"token"_s, u"T"_s },
+                                                      { u"created"_s, u"2026-11-17"_s } });
+        };
+        const auto fill = [&] {   // switched off, a day and a question
+            later(1000);
+            return m_data->allowInBooklet(m_student, u"allow_feedback"_s, false)
+                   && m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, QVariantMap { { u"on"_s, true }, { u"at"_s, 1000.0 } } } })
+                   && m_data->applyFeedback(m_student, {}, { QVariantMap { { u"id"_s, u"q1"_s }, { u"text"_s, u"Wann?"_s }, { u"at"_s, 1763600000000.0 } } });
+        };
+        const auto end = [&](Store &device, const QString &id) {
+            use(device);
+            later(60000);
+            return m_data->endCouplings(m_student, { id }, true);
+        };
+        const auto says = [&](Store &device) {
+            use(device);
+            const QVariantMap c = m_data->coupling(m_student);
+            return u"%1%2%3 %4 %5"_s.arg(c.value(u"allow_feedback"_s).toInt()).arg(c.value(u"allow_questions"_s).toInt()).arg(c.value(u"allow_days"_s).toInt())
+                .arg(m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList().join(u','), QString::number(m_data->openQuestions(m_student).size()));
+        };
+        const QString together = u"011 2026-11-18 1"_s, anew = u"111  0"_s;
+        QString expected = together;
+        const QString first = start(*m_store);
+        QVERIFY(!first.isEmpty());
+        QVERIFY(fill());
+        if (what == u"beside"_s) {
+            QVERIFY(!start(store).isEmpty());
+            QVERIFY(end(*m_store, first));
+        } else if (what == u"ended, not known"_s) {
+            // Ended before, but the other device could not know that: what was switched off stays off
+            QVERIFY(end(*m_store, first));
+            QVERIFY(!start(store).isEmpty());
+        } else if (what == u"ended, known"_s) {
+            QVERIFY(end(*m_store, first));
+            sync();
+            QVERIFY(!start(store).isEmpty());
+            expected = anew;
+        } else if (what == u"ended twice"_s) {
+            // Known here and coupled anew; the other device ends the old one once more
+            sync();
+            QVERIFY(end(*m_store, first));
+            QVERIFY(!start(*m_store).isEmpty());
+            QVERIFY(end(store, first));
+            expected = anew;
+        } else {
+            // There, with nothing known of the first one: the wrong phone, ended, and the right one. The
+            // first one goes on beside both of them, so nothing that was switched off is switched on
+            const QString wrong = start(store);
+            QVERIFY(m_data->allowInBooklet(m_student, u"allow_questions"_s, false));
+            QVERIFY(end(store, wrong));
+            QVERIFY(!start(store).isEmpty());
+            QCOMPARE(m_data->coupling(m_student).value(u"allow_questions"_s).toInt(), 1);   // as long as only that one is known
+            expected = u"001 2026-11-18 1"_s;
+        }
+        sync();
+        QCOMPARE(says(*m_store), expected);
+        QCOMPARE(says(store), expected);
+        // And it can always be switched on
+        QVERIFY(m_data->allowInBooklet(m_student, u"allow_feedback"_s, true));
+        QVERIFY(m_data->allowInBooklet(m_student, u"allow_questions"_s, true));
+        sync();
+        QVERIFY(says(*m_store).startsWith(u"111"_s));
+        QVERIFY(says(store).startsWith(u"111"_s));
+    }
+
+    void anAnswerWaitsForAPartlyReceivedTask()
+    {
+        // A change of a task can be here before the task itself: a record without its student. That
+        // is no other student's task, the answer waits (review round 9)
+        const QString coupling = couple(m_student);
+        const QString task = m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString point = m_practice->addPoint(task, u"Langsam"_s);
+        QVERIFY(!point.isEmpty());
+        const QString round = hold(m_card, u"2026-11-17"_s);
+        const auto set = [&](const QString &table, const QString &field, const QString &id, const QString &value) {
+            QSqlQuery q(m_db->connection());
+            q.prepare(u"UPDATE %1 SET %2 = ? WHERE id = ?"_s.arg(table, field));
+            q.addBindValue(value);
+            q.addBindValue(id);
+            return q.exec() && q.numRowsAffected() == 1;
+        };
+        const QVariantList said { answer(task, round, 3, 3, ms(u"2026-11-18"_s)) };
+        QVERIFY(set(u"practice_task"_s, u"student_id"_s, task, u""_s));
+        bool kept = true;
+        QVERIFY(!m_data->applyAnswers(m_student, said, {}, &kept));
+        QVERIFY2(!kept, "its file may not go");
+        QVERIFY(!m_data->bookletReady(m_student));
+        // Another student's never will be taken: nothing waits
+        QVERIFY(set(u"practice_task"_s, u"student_id"_s, task, u"somebody"_s));
+        QVERIFY(!m_data->applyAnswers(m_student, said, {}, &kept));
+        QVERIFY(kept);
+        QVERIFY(set(u"practice_task"_s, u"student_id"_s, task, m_student));
+        QVERIFY(m_data->bookletReady(m_student));
+        QVERIFY(set(u"task_point"_s, u"task_id"_s, point, u""_s));
+        QVERIFY2(!m_data->bookletReady(m_student), "a point without its task is not here yet");
+        QVERIFY(set(u"task_point"_s, u"task_id"_s, point, task));
+        QVERIFY(m_data->applyAnswers(m_student, said, {}, &kept));
+        QVERIFY(kept);
+        Q_UNUSED(coupling)
+    }
+
+    void equalTimesOfADay()
+    {
+        // Two devices with one time and different words: "practised" counts, whoever comes first, and
+        // in whichever coupling it stands (review round 9)
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        const QString first = couple(m_student);
+        hold(m_card, u"2026-11-17"_s);
+        const auto day = [](bool on) { return QVariantMap { { u"2026-11-18"_s, QVariantMap { { u"on"_s, on }, { u"at"_s, 1000.0 } } } }; };
+        const auto days = [&] { return m_data->practiceDays(m_student, m_card).value(u"days"_s).toStringList(); };
+        QVERIFY(m_data->applyAnswers(m_student, {}, day(false)));
+        QVERIFY(days().isEmpty());
+        QVERIFY(m_data->applyAnswers(m_student, {}, day(true)));
+        QCOMPARE(days(), QStringList { u"2026-11-18"_s });
+        QVERIFY(!m_data->applyAnswers(m_student, {}, day(false)));
+        QCOMPARE(days(), QStringList { u"2026-11-18"_s });
+        const QString newer = couple(m_student, { { u"created"_s, u"2026-11-02"_s }, { u"practice_days"_s, u"{\"2026-11-18\":{\"on\":false,\"at\":1000}}"_s } });
+        QCOMPARE(m_data->coupling(m_student).value(u"id"_s).toString(), newer);
+        QCOMPARE(days(), QStringList { u"2026-11-18"_s });
+        Q_UNUSED(first)
+    }
+
     void theTeacherSeesTheRunningRound()
     {
         // OP-12: the bars on the task card belong to the round that runs, not to the newest

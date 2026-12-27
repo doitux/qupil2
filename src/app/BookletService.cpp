@@ -175,8 +175,8 @@ void BookletService::couple(const QString &studentId)
             emit coupled(studentId, r.error);
             return;
         }
-        const QString id = m_data->create(u"coupling"_s, {
-            { u"student_id"_s, studentId }, { u"server"_s, serverText(account.server) }, { u"folder"_s, r.folder },
+        const QString id = m_data->startCoupling(studentId, {
+            { u"server"_s, serverText(account.server) }, { u"folder"_s, r.folder },
             { u"share_id"_s, r.share->id }, { u"token"_s, r.share->token }, { u"password"_s, r.password },
             { u"key"_s, QString::fromLatin1(Crypto::randomBytes(Crypto::KeySize).toBase64()) },
             { u"created"_s, Clock::today().toString(Qt::ISODate) }, { u"receives"_s, r.share->canReceive() ? 1 : 0 } });

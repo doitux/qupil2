@@ -250,6 +250,8 @@ public:
     Q_INVOKABLE bool isCoupled(const QString &studentId) const;
     //! What the teacher lets the student send: \a what is allow_feedback, allow_questions or allow_days
     Q_INVOKABLE bool allowInBooklet(const QString &studentId, const QString &what, bool allowed);
+    //! A new coupling of the student ("" when it cannot be saved)
+    QString startCoupling(const QString &studentId, QVariantMap fields);
     //! Ends these couplings of the student; \a confirmed: their links are known to be gone
     bool endCouplings(const QString &studentId, const QStringList &ids, bool confirmed);
     /*!

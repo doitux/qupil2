@@ -458,6 +458,80 @@ private slots:
         QCOMPARE(m_cloud->puts, 2);   // once
     }
 
+    void goodbyeWhereNobodyKnowsTheLink_data()
+    {
+        QTest::addColumn<bool>("gone");
+        QTest::addColumn<int>("elsewhere");
+        QTest::addColumn<int>("left");
+        QTest::newRow("gone, and nothing at the other address: 404") << true << 404 << 0;
+        QTest::newRow("gone, and nothing at the other address: 405") << true << 405 << 0;
+        QTest::newRow("gone, and nothing at the other address: 501") << true << 501 << 0;
+        QTest::newRow("no address takes anything: later again") << false << 405 << 1;
+    }
+
+    void goodbyeWhereNobodyKnowsTheLink()
+    {
+        // The link is gone at its address, and the other address is none at all, however the server
+        // says that: the goodbye is over, not tried for a month (review round 9)
+        QFETCH(bool, gone);
+        QFETCH(int, elsewhere);
+        QFETCH(int, left);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->puts, 1, 8000);
+        QTest::qWait(300);
+        m_cloud->missingStatus = elsewhere;
+        const auto asBefore = qScopeGuard([this] { m_cloud->missingStatus = 404; });
+        m_cloud->newOnly = true;
+        m_cloud->legacyOnly = !gone;   // then neither address is there
+        m_cloud->shareGone = gone;
+        const int before = m_cloud->missing;
+        m_app->removeTeacher(m_app->teachers().constFirst().toMap().value(u"id"_s).toString());
+        QTRY_COMPARE_WITH_TIMEOUT(m_cloud->missing, before + 2, 12000);
+        QTest::qWait(3000);
+        QCOMPARE(m_app->pendingGoodbyes(), left);
+        QCOMPARE(m_cloud->missing, before + 2);   // each address once
+    }
+
+    void anOlderAnswerDoesNotReplaceTheNewerBooklet_data()
+    {
+        QTest::addColumn<bool>("newBook");
+        QTest::newRow("the book of today") << false;
+        QTest::newRow("the book of the task model came meanwhile") << true;
+    }
+
+    void anOlderAnswerDoesNotReplaceTheNewerBooklet()
+    {
+        // Asked twice, and the first answer comes last: what was asked for later stays (review round 9)
+        QFETCH(bool, newBook);
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_VERIFY(!m_app->busy());
+        m_cloud->slowGet = 1500;   // the next one only
+        m_app->refresh();
+        QTRY_COMPARE(m_cloud->slowGet, 0);
+        if (newBook) {
+            putBook(taskBooklet());
+        } else {
+            QJsonObject book = exampleBooklet();
+            QJsonArray tasks = book.value(u"tasks"_s).toArray();
+            QJsonObject t = tasks.at(0).toObject();
+            t.insert(u"title"_s, u"Neu"_s);
+            tasks.replace(0, t);
+            book.insert(u"tasks"_s, tasks);
+            putBook(book);
+        }
+        const QString id = newBook ? u"n1"_s : u"t1"_s;
+        const QString title = newBook ? QString() : u"Neu"_s;
+        m_app->refresh();
+        QTRY_VERIFY(!task(id).isEmpty() && (newBook || task(id).value(u"title"_s).toString() == title));
+        QTest::qWait(2200);
+        QVERIFY(!m_app->busy());
+        QVERIFY(!task(id).isEmpty());
+        if (!newBook)
+            QCOMPARE(task(id).value(u"title"_s).toString(), title);
+    }
+
     void keptAfterRestart()
     {
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());

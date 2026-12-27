@@ -41,6 +41,8 @@ public:
     bool shareGone = false;         // every link answers 404
     bool down = false;              // the cloud is not reachable right now: 503
     int slowPuts = 0;               // ms until an upload is answered (it is stored at once)
+    int missingStatus = 404;        // what an address that is not there answers
+    int slowGet = 0;                // ms until the next file is there, as it is now (that one only)
     int slowMissing = 0;            // ms until an upload to an address that is not there is answered
     bool uploadAllowed = true;      // "Allow public uploads"
     bool expiryEnforced = false;
@@ -51,6 +53,7 @@ public:
     int puts = 0;
     int refused = 0;                // uploads answered with 403
     int gets = 0;
+    int missing = 0;                // uploads to a link or an address that is not there
 
 private:
     void handle(class QTcpSocket *socket);

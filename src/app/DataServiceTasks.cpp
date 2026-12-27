@@ -136,6 +136,12 @@ bool DataService::allowInBooklet(const QString &studentId, const QString &what, 
     return m_store->endBatch(ok) && ok;
 }
 
+QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
+{
+    fields.insert(u"student_id"_s, studentId);
+    return create(u"coupling"_s, fields);
+}
+
 bool DataService::endCouplings(const QString &studentId, const QStringList &ids, bool confirmed)
 {
     // Nothing is handed on: what stays asks for it (couplingsTogether)

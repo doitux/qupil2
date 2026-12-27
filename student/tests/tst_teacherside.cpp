@@ -492,6 +492,26 @@ private slots:
         QCOMPARE(Booklet::collect(key, {{before, old}, {now, file({}, {{tuesday, day(true, 2900)}})}}, {}).superseded, QStringList{before});
     }
 
+    void equalTimesOfPracticeDaysGiveTheSameResult()
+    {
+        // Two devices from one backup can say different things at one time. Whichever file is read
+        // first, and whichever goes: "practised" counts (review round 9)
+        const QByteArray key = Crypto::randomBytes(Crypto::KeySize);
+        const QString tuesday = u"2026-11-17"_s;
+        const auto file = [&](bool on) {
+            return Booklet::seal(key, Booklet::Purpose::Feedback, QJsonObject{{u"days"_s, QJsonObject{{tuesday, QJsonObject{{u"on"_s, on}, {u"at"_s, 900.0}}}}}});
+        };
+        for (const bool first : {false, true}) {
+            const QHash<QString, QByteArray> files{{u"fb-phone-1000.qupil"_s, file(first)}, {u"fb-phone-3000.qupil"_s, file(!first)}};
+            const Booklet::Inbox both = Booklet::collect(key, files, {});
+            QCOMPARE(both.days.value(tuesday).toObject().value(u"on"_s), QJsonValue(true));
+            QHash<QString, QByteArray> left = files;
+            for (const QString &gone : both.superseded)
+                left.remove(gone);
+            QCOMPARE(Booklet::collect(key, left, {}).days.value(tuesday).toObject().value(u"on"_s), QJsonValue(true));
+        }
+    }
+
     void whatIsKnownKeepsItsAge_data()
     {
         QTest::addColumn<bool>("deleted");
