@@ -632,6 +632,14 @@ private slots:
             QCOMPARE(joined(u"practice_days"_s, { joined(u"practice_days"_s, days.mid(0, 2)), joined(u"practice_days"_s, days.mid(2)) }), allDays);
         } while (std::next_permutation(days.begin(), days.end()));
 
+        // Days are kept 120 days, counted from the newest one: the field does not grow for ever, and
+        // it is the same in every order
+        const QString old = u"{\"2026-07-20\":{\"on\":true,\"at\":1},\"2026-07-22\":{\"on\":true,\"at\":1}}"_s;   // 122 and 120 days before the 19th
+        const QString kept = QString(allDays).insert(1, u"\"2026-07-22\":{\"at\":1,\"on\":true},"_s);
+        QCOMPARE(joined(u"practice_days"_s, days + QStringList { old }), kept);
+        QCOMPARE(joined(u"practice_days"_s, QStringList { old } + days), kept);
+        QCOMPARE(joined(u"practice_days"_s, { old, allDays, old }), kept);
+
         // Through the sync, three devices, each of them changed without knowing the others
         Database db[4];
         std::unique_ptr<Store> store[4];
