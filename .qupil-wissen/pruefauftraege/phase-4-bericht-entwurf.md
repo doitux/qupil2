@@ -291,19 +291,41 @@ Beide Reviews auf `5a52b587` (Code `c56424c2`), nach dem Eingang genannt: die er
 an der alten ändert, zählt; eine gute Antwort zählt auch, wenn eine spätere Anfrage scheitert (`aGoodAnswerCountsWhenTheLaterOneFails`). Zweiter Blick: kein Fehler, eine Grenze (auf beiden Geräten getrennt ausgeschaltet),
 sie steht in `docs/student-app.md`. Danach nur noch ein schärferer Test (`d3036764`, `6c90c081`).
 
+## Review-Runde 10
+
+Beide Reviews auf `9fb3850b` (Code `6c90c081`), nach dem Eingang genannt: die erste mit 1 Blocker und 1 Punkt für später, die zweite ohne Blocker mit 1 Punkt für später; zusammen 1 Blocker und 2 Punkte. Jeder am
+Code bestätigt und mit einem Test nachgestellt, alle repariert. Rot `6a578124`, grün `d2c31908`, Gegenproben „P4 R11 …“ in `tools/dev/sabotage-phase-4.json`.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Fragen wandern beim Lesen von einer alten Kopplung in die andere. Die Notiz des Neuanfangs galt je Kopplung, also erschien eine bekannte Frage wieder, auch als ungelesen (erste, B1) | Blocker | Fragen und Übetage, die beim Neuanfang bekannt waren, sind es für den Schüler, in welcher beendeten Kopplung sie auch stehen (`knownTo`) | `coupledAnewIsWhatWasKnown`, „copied to another one“ |
+| Zwei Neuanfänge ohne Kenntnis voneinander: Die Notizen filterten nacheinander, was nur einer kannte, ging verloren (zweite, 1) | Später | Von früher ist nur, was beide kannten (`knownToBoth`) | ebenda, „two new starts“ |
+| Ein Unterricht, dessen Karte noch nicht angekommen ist, galt als einer ohne Karte (erste, W1) | Später | Das Heft wartet (`Practice::cardIsHere`) | `aMembershipBeforeItsCardLeavesTheBookletAlone` |
+
+**Gleiche Ursache:** Wo etwas gespeichert ist, galt als das, was es ist; „nicht da“ galt als „keine“. **Gegenprobe des Gegners:** Modell des Agenten mit drei Lehrergeräten, Schaltern, Fragen, Übetagen und Kopieren,
+150.000 Folgen gegen die einfache Regel „was jede aktive Kopplung beim Koppeln kannte, ist von früher, alles andere zählt, aus gewinnt“: nichts verloren, alle Geräte sagen dasselbe; zu viel zählt nur der bekannte Fall
+der dritten Kopplung.
+
+**Gegenprüfung durch einen frischen Agenten nach der Reparatur** (nur gelesen): kein Blocker, 3 Punkte für später, alle erst nach der Umstellung echter Daten oder wie auf `main`: OP-97 (Heft mitten im Abgleich), OP-98 (Karte
+neu angelegt, bevor sie ankommt) und ein Zusatz zu OP-90 (Karten im Kreis verbunden). Danach nur noch schärfere Tests und Sabotagefälle (`89219eb3`, `86f6c166`).
+
+**Nachtrag Windows:** Auf `86f6c166` fiel `coupledAnewIsWhatWasKnown` („copied to another one“) unter Windows durch. Zwei Kopplungen desselben Tages ordnet die Kennung, und die Uhr steht dort einige Millisekunden still; der Test
+sah in die falsche. Mit umgekehrter Reihenfolge hier nachgestellt: derselbe Fehler im Test, die App sagt in beiden Reihenfolgen dasselbe. Der Test legt die Reihenfolge jetzt fest (`f2d4f2c3`).
+
 ## 5. Läufe
 
-Stand der Runde 10: Code-Commit `6c90c081`; danach nur Prüfunterlagen. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
-Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306 erkannten Gegenproben, jeweils alle.)
+Stand der Runde 11: Code-Commit `f2d4f2c3` (gegenüber `86f6c166`, auf dem `check-all.sh` lief, nur ein Test geändert); danach nur Prüfunterlagen. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
+Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306, Runde 10: `6c90c081` mit 236 und 306 erkannten Gegenproben, jeweils alle.)
 
 - **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
   `tst_booklet` 14, `tst_teacherside` 26, `tst_studentapp` 58, alle grün.
-  Im breiten UI-Lauf der Runde 9 war das lokale Programm (Qt 6.4 ohne Bildschirm) einmal abgestürzt; seitdem ist es in zwei vollen Läufen nicht wieder vorgekommen, die Ursache bleibt unbekannt.
-- **Sabotage Phase 4:** 236 von 236 erkannt, in einem Lauf auf `6c90c081` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
-- **Sabotage Phase 3:** 306 von 306 erkannt, auf `6c90c081` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
-- **CI:** auf `6c90c081` Desktop (Linux, Windows, macOS, Sanitizer) und Android der Lehrer-App grün; auf `d3036764` (gleicher Code, danach nur ein Test und ein Sabotagefall) auch iOS der Lehrer-App und die Schüler-App
-  unter Linux, im Android-Emulator und als iOS-Archiv.
-  **Nicht gelaufen**, weil kein Mac frei war: der iPhone-Simulator der Schüler-App auf diesem Stand (zuletzt grün auf `c56424c2`).
+  Das lokale Programm (Qt 6.4 ohne Bildschirm) stürzt selten ab: einmal im breiten Lauf der Runde 9, einmal im Handy-Lauf auf `86f6c166`. `local-test.sh` wiederholt dann von selbst, die Wiederholung war vollständig grün; die
+  Ursache ist unbekannt.
+- **Sabotage Phase 4:** 245 von 245 erkannt, in einem Lauf auf `86f6c166`, die 13 Fälle des danach geänderten Tests noch einmal auf `f2d4f2c3` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
+- **Sabotage Phase 3:** 306 von 306 erkannt, auf `f2d4f2c3` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `f2d4f2c3` Linux, Windows, Sanitizer, Android und iOS der Lehrer-App grün; macOS bekam auf diesem Stand keinen freien Mac und ist zuletzt auf `86f6c166` grün (danach nur ein Test geändert). Die Schüler-App
+  ist seit `d3036764` unverändert und dort grün: Linux, Android-Emulator, iOS-Archiv.
+  **Nicht gelaufen**, weil kein Mac frei war: der iPhone-Simulator der Schüler-App, auch beim zweiten Versuch auf `d3036764` (zuletzt grün auf `c56424c2`). Ohne grünes macOS auf dem letzten Commit lässt GitHub den Merge nicht zu (Pflichtprüfung); für den Simulator gibt es keine solche Sperre.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
@@ -348,7 +370,7 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Format 1 aus Format 2 gemacht, gemeinsamer Rahmen `bookletFrame`; `src/shared/BookletInbox.cpp`, `BookletService`, `recordFeedback` und die Karten der Schüler-App erweitert statt neu | `src/app/DataServiceBooklet.cpp`, `student/qml/components/TaskCard.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`, `6df0d8b9`, `68ccfe5c`, `26e3b683`, `690e1197`, `18ac4972`, `355c86ca`, `e20de17e`, `998bc300`, `cc6db81e`, `c9ee7500`, `d3d69e18`; `tools/dev/sabotage-phase-4.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`, `6df0d8b9`, `68ccfe5c`, `26e3b683`, `690e1197`, `18ac4972`, `355c86ca`, `e20de17e`, `998bc300`, `cc6db81e`, `c9ee7500`, `d3d69e18`, `6a578124`; `tools/dev/sabotage-phase-4.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests, in jedem Commit | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
@@ -359,8 +381,8 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat, geplant oder Entwurf ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `pausedBeforeItWasGiven`, `cardsOfTwoLessons` |
 | `A-S5` | Fremde Dateien löschen nichts | Fremder Schlüssel und unsinnige Werte bleiben liegen oder zählen nicht; eine beschädigte Datei ersetzt keine gute; eine neuere Schlüsseldatei gilt nicht als kaputt | `inboxDeletesOnlyWhatIsReplaced`, `inboxAnswersAndDays`, `aNewerKeyFileIsNotBroken` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-96 (Phase 6) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94, OP-95, OP-96 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-98 (Phase 6) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94, OP-95, OP-96, OP-97, OP-98 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `answersGoToTheirRound`, `practiceDaysSinceTheLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 9 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R10“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, Runde 5 mit 2, Runde 6 mit 2, Runde 7 mit 3, Runde 8 mit 3, Runde 9 mit 1, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 9“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 10 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R11“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, Runde 5 mit 2, Runde 6 mit 2, Runde 7 mit 3, Runde 8 mit 3, Runde 9 mit 1, Runde 10 mit 1, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 10“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
