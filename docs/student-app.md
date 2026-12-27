@@ -206,12 +206,16 @@ goodbye waits as without a connection.
   One that has ended still counts together with an active one (`couplingsTogether`): it may have
   ended on a device that did not know the other one, or not the newest of it. Only what was coupled
   anew after the end is a new start, and that is what the device knew when it coupled: the new
-  coupling lists the ended ones it knew (`startCoupling`, field `written`: `{"after": [ids]}`).
+  coupling lists the ended ones it knew (`startCoupling`, field `written`: `{"after": {id: {off, questions,
+  days}}}`), each with what had been said there. What comes to an ended one after that, on a device
+  that did not know the new one yet, counts too.
   Clocks do not say it, those of two devices were never compared before the sync. So a coupling made
   where the end was not known yet counts together with the old one: what was switched off stays off
   until it is switched on. An ended one also counts through another one it was not known to.
   Couplings of versions before this one have no list; there the order of the records decides
-  (`Store::writtenAt`), which can be wrong when the clocks differ. `DataService::storedQuestions` reads the questions the
+  (`Store::writtenAt`), which can be wrong when the clocks differ.
+  Which of two words of the student is newer (phone and tablet) is said by their clocks as long as
+  neither knows the word of the other. `DataService::storedQuestions` reads the questions the
   same way, and what was read in any of them stays read. Practice days that arrived count whichever
   folder brought them; only asking for them depends on the folder's `receives`.
   Which devices there are changes nothing in a booklet, so it starts no other round.

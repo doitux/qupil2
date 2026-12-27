@@ -58,15 +58,74 @@ QVariantList DataService::activeCouplings(const QString &studentId) const
                 u"ORDER BY receives <> 0 DESC, created DESC, id DESC"_s, { studentId });
 }
 
+namespace {
+QJsonObject objectOf(const QVariantMap &row, const QString &field)
+{
+    return QJsonDocument::fromJson(row.value(field).toString().toUtf8()).object();
+}
+
+QJsonArray arrayOf(const QVariantMap &row, const QString &field)
+{
+    return QJsonDocument::fromJson(row.value(field).toString().toUtf8()).array();
+}
+
+//! What a new coupling notes about one that has ended: what the teacher and the student had said there
+QJsonObject noteOf(const QVariantMap &coupling)
+{
+    QJsonObject note;
+    QJsonArray off, questions;
+    for (const QString &what : kAllowed)
+        if (coupling.contains(what) && coupling.value(what).toInt() == 0)
+            off.append(what);
+    for (const QJsonValue &q : arrayOf(coupling, u"questions"_s))
+        questions.append(q.toObject().value(u"id"_s));
+    if (!off.isEmpty())
+        note.insert(u"off"_s, off);
+    if (!questions.isEmpty())
+        note.insert(u"questions"_s, questions);
+    if (const QJsonObject days = objectOf(coupling, u"practice_days"_s); !days.isEmpty())
+        note.insert(u"days"_s, days);
+    return note;
+}
+
+//! \a coupling with only what came to it after \a note was written ({}: nothing)
+QVariantMap sinceThen(QVariantMap coupling, const QJsonObject &note)
+{
+    bool more = false;
+    const QJsonArray off = note.value(u"off"_s).toArray(), asked = note.value(u"questions"_s).toArray();
+    for (const QString &what : kAllowed) {
+        if (!coupling.contains(what) || coupling.value(what).toInt() != 0)
+            continue;
+        if (off.contains(what))
+            coupling.insert(what, 1);
+        else
+            more = true;
+    }
+    QJsonArray questions;
+    for (const QJsonValue &q : arrayOf(coupling, u"questions"_s))
+        if (!asked.contains(q.toObject().value(u"id"_s)))
+            questions.append(q);
+    QJsonObject days = objectOf(coupling, u"practice_days"_s);
+    for (const QString &day : days.keys())
+        if (!Qupil::Booklet::dayCounts(days.value(day).toObject(), note.value(u"days"_s).toObject().value(day).toObject()))
+            days.remove(day);
+    if (!more && questions.isEmpty() && days.isEmpty())
+        return {};
+    coupling.insert(u"questions"_s, QString::fromUtf8(QJsonDocument(questions).toJson(QJsonDocument::Compact)));
+    if (coupling.contains(u"practice_days"_s))
+        coupling.insert(u"practice_days"_s, QString::fromUtf8(QJsonDocument(days).toJson(QJsonDocument::Compact)));
+    return coupling;
+}
+} // namespace
+
 bool DataService::startedAfter(const QVariantMap &coupling, const QVariantMap &other) const
 {
     if (other.value(u"ended"_s).toString().isEmpty())
         return false;
     // What the device knew when it coupled (startCoupling). The clocks of two devices cannot say it:
     // before the sync nobody compared them (review round 9)
-    const QJsonValue after = QJsonDocument::fromJson(coupling.value(u"written"_s).toString().toUtf8()).object().value(u"after"_s);
-    if (after.isArray())
-        return after.toArray().contains(other.value(u"id"_s).toString());
+    if (const QJsonValue after = objectOf(coupling, u"written"_s).value(u"after"_s); after.isObject())
+        return after.toObject().contains(other.value(u"id"_s).toString());
     // Coupled by a version that did not note it: the order of what was written is the best there is
     return m_store->writtenAt(u"coupling"_s, coupling.value(u"id"_s).toString(), u"created"_s)
            > m_store->writtenAt(u"coupling"_s, other.value(u"id"_s).toString(), u"ended"_s);
@@ -88,6 +147,23 @@ QVariantList DataService::couplingsTogether(const QString &studentId) const
             else
                 out << ended.takeAt(j);
         }
+    }
+    // From before the new start. What came to it since, on a device that did not know the new one
+    // yet, is not: it counts too (fresh check of round 9)
+    const QVariantList together = out;
+    for (const QVariant &v : std::as_const(ended)) {
+        QVariantMap other = v.toMap();
+        bool noted = false;
+        for (const QVariant &one : together) {
+            const QJsonObject after = objectOf(one.toMap(), u"written"_s).value(u"after"_s).toObject();
+            const auto note = after.constFind(other.value(u"id"_s).toString());
+            if (note == after.constEnd() || other.isEmpty())
+                continue;
+            noted = true;
+            other = sinceThen(other, note->toObject());
+        }
+        if (noted && !other.isEmpty())
+            out << other;
     }
     return out;
 }
@@ -142,9 +218,9 @@ QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
 {
     // Which couplings of the student had ended, as far as this device knows: after those it is a new
     // start. One it does not know of, or not the end of, counts together with it (couplingsTogether)
-    QJsonArray after;
-    for (const QVariant &v : rows(u"SELECT id FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY id"_s, { studentId }))
-        after.append(v.toMap().value(u"id"_s).toString());
+    QJsonObject after;
+    for (const QVariant &v : rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY id"_s, { studentId }))
+        after.insert(v.toMap().value(u"id"_s).toString(), noteOf(v.toMap()));
     fields.insert(u"written"_s, QString::fromUtf8(QJsonDocument(QJsonObject { { u"after"_s, after } }).toJson(QJsonDocument::Compact)));
     fields.insert(u"student_id"_s, studentId);
     return create(u"coupling"_s, fields);
@@ -330,21 +406,23 @@ bool DataService::deleteTask(const QString &id, bool forAll)
 QJsonArray DataService::storedQuestions(const QString &studentId, bool ofEndedToo) const
 {
     QList<QJsonObject> all;
-    QSet<QString> together;
-    for (const QVariant &v : couplingsTogether(studentId))
-        together.insert(v.toMap().value(u"id"_s).toString());
-    // The ended ones last: they say what was read; the questions of those from before the student was
-    // coupled anew only when asked for
-    for (const QVariant &v : rows(u"SELECT id, questions, ended FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC"_s, { studentId }))
-        for (const QJsonValue &q : QJsonDocument::fromJson(v.toMap().value(u"questions"_s).toString().toUtf8()).array()) {
-            const QJsonObject one = q.toObject();
-            const auto known = std::find_if(all.begin(), all.end(), [&one](const QJsonObject &o) { return o.value(u"id"_s) == one.value(u"id"_s); });
-            if (known == all.end()) {
-                if (ofEndedToo || together.contains(v.toMap().value(u"id"_s).toString()))
+    const auto take = [&all](const QVariantList &couplings, bool more) {
+        for (const QVariant &v : couplings)
+            for (const QJsonValue &q : arrayOf(v.toMap(), u"questions"_s)) {
+                const QJsonObject one = q.toObject();
+                const auto known = std::find_if(all.begin(), all.end(), [&one](const QJsonObject &o) { return o.value(u"id"_s) == one.value(u"id"_s); });
+                if (known != all.end()) {
+                    if (one.value(u"read"_s).toBool())
+                        known->insert(u"read"_s, true);
+                } else if (more) {
                     all << one;
-            } else if (one.value(u"read"_s).toBool())
-                known->insert(u"read"_s, true);
-        }
+                }
+            }
+    };
+    take(couplingsTogether(studentId), true);
+    // All of them say what was read; the questions from before the student was coupled anew only when
+    // asked for
+    take(rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC"_s, { studentId }), ofEndedToo);
     std::stable_sort(all.begin(), all.end(), [](const QJsonObject &a, const QJsonObject &b) { return a.value(u"at"_s).toDouble() < b.value(u"at"_s).toDouble(); });
     QJsonArray out;
     for (const QJsonObject &o : std::as_const(all))

@@ -126,6 +126,10 @@ void FakeNextcloud::handle(QTcpSocket *socket)
     }
     if (down)
         return reply(socket, 503);
+    if (method == "GET" && slowFailure > 0) {
+        QTimer::singleShot(std::exchange(slowFailure, 0), socket, [socket] { reply(socket, 503); });
+        return;
+    }
     if (legacy ? newOnly : legacyOnly) {
         missing += method == "PUT";
         if (method != "PUT" || slowMissing == 0)

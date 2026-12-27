@@ -43,6 +43,7 @@ public:
     int slowPuts = 0;               // ms until an upload is answered (it is stored at once)
     int missingStatus = 404;        // what an address that is not there answers
     int slowGet = 0;                // ms until the next file is there, as it is now (that one only)
+    int slowFailure = 0;            // ms until the next download is answered with 503 (that one only)
     int slowMissing = 0;            // ms until an upload to an address that is not there is answered
     bool uploadAllowed = true;      // "Allow public uploads"
     bool expiryEnforced = false;

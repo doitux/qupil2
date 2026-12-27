@@ -558,6 +558,22 @@ private slots:
         QTRY_VERIFY(!m_app->busy());
     }
 
+    void anOlderFailureIsNone()
+    {
+        // The first question is still on its way to an address that is slow to say no, the later one
+        // was answered: nothing is wrong (review round 9)
+        QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());
+        QTRY_VERIFY(!task(u"t1"_s).isEmpty());
+        QTRY_VERIFY(!m_app->busy());
+        m_cloud->slowFailure = 1200;   // the next one only
+        m_app->refresh();
+        QTRY_COMPARE(m_cloud->slowFailure, 0);
+        QVERIFY(m_app->busy());
+        m_app->refresh();
+        QTRY_VERIFY(!m_app->busy());
+        QCOMPARE(m_app->current().value(u"error"_s).toString(), QString());
+    }
+
     void keptAfterRestart()
     {
         QCOMPARE(m_app->addLink(Booklet::encodeLink(m_link)), QString());

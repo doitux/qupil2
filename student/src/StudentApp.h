@@ -137,6 +137,7 @@ private:
         bool legacy = false;       // Nextcloud before 29: old public WebDAV (found again on each load)
         int elsewhere = 0;         // goodbye: what the other address answered, 0: not tried (not kept)
         quint64 asked = 0;         // the last time the booklet was asked for (not kept)
+        quint64 shown = 0;         // the one of these times the booklet shown is from (not kept)
         bool demo = false;
         QJsonObject feedback;      // format 1: taskId -> {practiced, works, done, at}
         QJsonObject answers;       // format 2: answerKey() -> {task, round, practised, works, done, at}
@@ -161,7 +162,7 @@ private:
     //! The places a booklet can be, in the order they are tried
     enum Place { NewBook, OldBook, NewBookLegacy, OldBookLegacy };
     void load(Teacher &teacher);
-    void fetch(Teacher &teacher, Place place = NewBook);   // one place after the other, for load()
+    void fetch(Teacher &teacher, quint64 asked, Place place);   // one place after the other, for load()
     quint64 m_asked = 0;
     void upload(Teacher &teacher);
     void scheduleUpload();

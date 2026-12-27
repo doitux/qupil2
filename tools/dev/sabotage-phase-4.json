@@ -1781,7 +1781,7 @@
   "unit": {
    "binary": "tst_tasks",
    "test": "feedback",
-   "expect": "keeps(foreign, now)"
+   "expect": "keeps(half, now)"
   }
  },
  {
@@ -2857,8 +2857,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "            } else if (one.value(u\"read\"_s).toBool())",
-    "replace": "            } else if (v.toMap().value(u\"ended\"_s).toString().isEmpty() && one.value(u\"read\"_s).toBool())"
+    "find": "u\"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC\"_s, { studentId }), ofEndedToo);",
+    "replace": "u\"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' ORDER BY created DESC, id DESC\"_s, { studentId }), ofEndedToo);"
    }
   ],
   "unit": {
@@ -2887,8 +2887,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (ofEndedToo || together.contains(v.toMap().value(u\"id\"_s).toString()))",
-    "replace": "if (true)"
+    "find": "{ studentId }), ofEndedToo);",
+    "replace": "{ studentId }), true);"
    }
   ],
   "unit": {
@@ -3128,8 +3128,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    for (const QVariant &v : couplingsTogether(studentId))\n        together",
-    "replace": "    for (const QVariant &v : activeCouplings(studentId))\n        together"
+    "find": "    take(couplingsTogether(studentId), true);",
+    "replace": "    take(activeCouplings(studentId), true);"
    }
   ],
   "unit": {
@@ -3318,8 +3318,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (after.isArray())\n        return",
-    "replace": "    if (false)\n        return"
+    "find": "; after.isObject())\n",
+    "replace": "; false)\n"
    }
   ],
   "unit": {
@@ -3333,8 +3333,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "        after.append(v.toMap()",
-    "replace": "        if (false) after.append(v.toMap()"
+    "find": "        after.insert(v.toMap().value(u\"id\"_s).toString(), noteOf(v.toMap()));",
+    "replace": "        if (v.isNull())\n            after.insert(v.toMap().value(u\"id\"_s).toString(), noteOf(v.toMap()));"
    }
   ],
   "unit": {
@@ -3501,7 +3501,7 @@
   "edits": [
    {
     "file": "student/src/StudentApp.cpp",
-    "find": "if (!t || t->asked != asked)",
+    "find": "if (!t || asked < t->shown)",
     "replace": "if (!t)"
    }
   ],
@@ -3510,6 +3510,149 @@
    "binary": "tst_studentapp",
    "test": "anOlderAnswerDoesNotReplaceTheNewerBooklet",
    "expect": "task(id)"
+  }
+ },
+ {
+  "name": "P4 R10 what came later counts",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        if (noted && !other.isEmpty())",
+    "replace": "        if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R10 what was switched off before is over",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        if (off.contains(what))",
+    "replace": "        if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R10 what was switched off later counts",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        else\n            more = true;",
+    "replace": "        else\n            coupling.insert(what, 1);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R10 what was asked before is over",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        if (!asked.contains(q.toObject().value(u\"id\"_s)))",
+    "replace": "        if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R10 the days from before are over",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            days.remove(day);",
+    "replace": "            more = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R10 today: another student's task holds nothing up",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": " && notHereYet(it.key())",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "feedback",
+   "expect": "keeps(foreign, now)"
+  }
+ },
+ {
+  "name": "P4 R10 app: a good answer before one that fails",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "if (!t || asked < t->shown)",
+    "replace": "if (!t || asked != t->asked)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aGoodAnswerCountsWhenTheLaterOneFails",
+   "expect": "u\"title\"_s"
+  }
+ },
+ {
+  "name": "P4 R10 app: the later one says whether something is wrong",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "                if (latest)\n                    t->error.clear();",
+    "replace": "                t->error.clear();"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "aGoodAnswerCountsWhenTheLaterOneFails",
+   "expect": "u\"error\"_s"
+  }
+ },
+ {
+  "name": "P4 R10 app: an older failure is none",
+  "edits": [
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "            if (latest)\n                t->error = (status",
+    "replace": "            if (true)\n                t->error = (status"
+   },
+   {
+    "file": "student/src/StudentApp.cpp",
+    "find": "if (!t || asked < t->shown)",
+    "replace": "if (!t)"
+   }
+  ],
+  "unit": {
+   "app": "student",
+   "binary": "tst_studentapp",
+   "test": "anOlderFailureIsNone",
+   "expect": "u\"error\"_s"
   }
  }
 ]

@@ -736,15 +736,14 @@ void StudentApp::refresh()
 void StudentApp::load(Teacher &teacher)
 {
     teacher.asked = ++m_asked;
-    fetch(teacher);
+    fetch(teacher, teacher.asked, NewBook);
 }
 
-void StudentApp::fetch(Teacher &teacher, Place place)
+void StudentApp::fetch(Teacher &teacher, quint64 asked, Place place)
 {
     // First the book of the task model, then the old one; both also at the old public WebDAV
     // (Nextcloud before 29)
     const QString id = teacher.id;
-    const quint64 asked = teacher.asked;
     const bool legacy = place == NewBookLegacy || place == OldBookLegacy;
     const QString file = Booklet::bookletFileName(place == NewBook || place == NewBookLegacy ? 2 : 1);
     QNetworkRequest request(legacy ? Booklet::legacyFileUrl(teacher.link, file) : Booklet::fileUrl(teacher.link, file));
@@ -758,27 +757,32 @@ void StudentApp::fetch(Teacher &teacher, Place place)
         reply->deleteLater();
         setBusy(false);
         Teacher *t = find(id);
-        if (!t || t->asked != asked)
-            return;   // removed, or asked again meanwhile: the later one says what there is
+        if (!t || asked < t->shown)
+            return;   // removed, or what was asked for later is shown already
+        // Asked again meanwhile: a booklet is still newer than the one shown, but whether something
+        // is wrong says the later one
+        const bool latest = asked == t->asked;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (reply->error() != QNetworkReply::NoError) {
             // Not here: the next place. (Nextcloud before 29 has no new public WebDAV)
             if (place != OldBookLegacy && (status == 404 || status == 405 || status == 501)) {
-                fetch(*t, Place(place + 1));
+                fetch(*t, asked, Place(place + 1));
                 return;
             }
-            t->error = (status == 404 || status == 401 || status == 403) ? u"gone"_s : u"offline"_s;
+            if (latest)
+                t->error = (status == 404 || status == 401 || status == 403) ? u"gone"_s : u"offline"_s;
         } else {
             const auto content = Booklet::open(t->link.key, Booklet::Purpose::Booklet, reply->readAll());
-            if (!content) {
-                t->error = u"key"_s;
-            } else if (content->value(u"format"_s).toInt() > Booklet::NewestFormat) {
-                t->error = u"newer"_s;
+            if (!content || content->value(u"format"_s).toInt() > Booklet::NewestFormat) {
+                if (latest)
+                    t->error = content ? u"newer"_s : u"key"_s;
             } else {
+                t->shown = asked;
                 t->booklet = *content;
                 t->legacy = legacy;
                 t->fetched = QDateTime::currentDateTime();
-                t->error.clear();
+                if (latest)
+                    t->error.clear();
                 // Not said yet: tell the teacher that this device has the booklet ("1 device
                 // connected"; also for a booklet taken before the app did this). What the
                 // student sees as "sent" is only about feedback and questions.

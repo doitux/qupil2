@@ -135,8 +135,9 @@ QList<EntityDef> buildEntities()
     // A student coupled with the practice book app: the folder in the teacher's Nextcloud,
     // its link (share id, token, password) and the key the booklet is sealed with (base64).
     // ended: the day the coupling ended (empty: active). questions: the student's questions
-    // as JSON. written: what the device knew when it was written, as JSON {"after": [ids of the
-    // couplings that had ended]}; older versions leave it empty and never read it.
+    // as JSON. written: what the device knew when it was written, as JSON {"after": {id of a coupling
+    // that had ended: what was switched off, asked and marked there}}; older versions leave it empty
+    // and never read it.
     list << EntityDef{ QStringLiteral("coupling"), {
         text("student_id"), text("server"), text("folder"), text("share_id"), text("token"), text("password"),
         text("key"), text("created"), text("ended"), integer("allow_feedback", 1), integer("allow_questions", 1),
