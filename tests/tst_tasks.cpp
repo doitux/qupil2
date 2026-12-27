@@ -476,6 +476,17 @@ private slots:
         QCOMPARE(lines(), 1);
         QVERIFY(m_data->markQuestionsRead(m_student));
         QCOMPARE(lines(), 0);
+        // Coupled anew: a question of before that comes once more was read already, whichever of the
+        // ended ones says so (review round 9)
+        QStringList all;
+        for (const QVariant &v : m_data->couplings())
+            all << v.toMap().value(u"id"_s).toString();
+        QVERIFY(m_data->endCouplings(m_student, all, true));
+        const QString anew = m_data->startCoupling(m_student, { { u"created"_s, u"2026-11-21"_s } });
+        QVERIFY(m_data->questions(m_student).isEmpty());
+        QVERIFY(m_store->update(u"coupling"_s, anew, { { u"questions"_s, u"[{\"id\":\"q4\",\"text\":\"Nur dort\",\"at\":1763600000000}]"_s } }));
+        QCOMPARE(m_data->questions(m_student).size(), 1);
+        QCOMPARE(lines(), 0);
         // Not coupled: nothing
         QVERIFY(m_data->questions(u"nobody"_s).isEmpty());
         QVERIFY(!m_data->markQuestionsRead(u"nobody"_s));
