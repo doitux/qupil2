@@ -1385,11 +1385,11 @@ private slots:
         sync();
         m_db->clock().setWallClock([] { return here; });
         db.clock().setWallClock([] { return there; });
-        const auto start = [&](Store &device) {
+        const auto start = [&](Store &device, const QString &day = u"2026-11-17"_s) {
             use(device);
             later(60000);
             return m_data->startCoupling(m_student, { { u"server"_s, u"https://cloud.example.org"_s }, { u"share_id"_s, u"8"_s }, { u"token"_s, u"T"_s },
-                                                      { u"created"_s, u"2026-11-17"_s } });
+                                                      { u"created"_s, day } });
         };
         const auto fill = [&] {   // switched off, a day and a question
             later(1000);
@@ -1438,7 +1438,8 @@ private slots:
             const auto question = [](const QString &id) { return QVariantMap { { u"id"_s, id }, { u"text"_s, u"Wo?"_s }, { u"at"_s, 1763600001000.0 } }; };
             use(*m_store);
             QVERIFY(m_data->applyFeedback(m_student, {}, { question(u"q1"_s), question(u"q2"_s) }));
-            const QString second = start(store);
+            // A day later, so it is the one written to: ids of the same millisecond have no order
+            const QString second = start(store, u"2026-11-18"_s);
             sync();
             QCOMPARE(says(store), u"011 2026-11-18 2"_s);
             QVERIFY(end(*m_store, first));
