@@ -1731,6 +1731,23 @@ private slots:
         QCOMPARE(m_store->get(u"coupling"_s, coupling).value(u"questions"_s).toString(), before);
     }
 
+    void aQuestionThatCameDuringTheFetchStays()
+    {
+        // What the folder says was read before another device's change came in: it knows less, and
+        // storing it takes nothing away
+        const auto question = [](int n) {
+            return QVariantMap { { u"id"_s, u"q%1"_s.arg(n) }, { u"text"_s, u"Frage %1"_s.arg(n) }, { u"at"_s, 1763600000000.0 + n } };
+        };
+        couple(m_student);
+        QVERIFY(m_data->applyFeedback(m_student, {}, { question(1), question(2) }));
+        QVERIFY(m_data->markQuestionsRead(m_student, u"q2"_s));
+        m_data->applyFeedback(m_student, {}, QVariantList { question(1), question(3) });
+        QStringList says;
+        for (const QJsonValue &q : m_data->storedQuestions(m_student))
+            says << q.toObject().value(u"id"_s).toString() + (q.toObject().value(u"read"_s).toBool() ? u" read"_s : QString());
+        QCOMPARE(says, (QStringList { u"q1"_s, u"q2 read"_s, u"q3"_s }));
+    }
+
     void aMembershipBeforeItsCardLeavesTheBookletAlone()
     {
         // The lesson says which card it has before the card is here: that is not a lesson without a
