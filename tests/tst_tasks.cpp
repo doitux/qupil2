@@ -486,7 +486,7 @@ private slots:
         QVERIFY(m_data->questions(m_student).isEmpty());
         QVERIFY(m_store->update(u"coupling"_s, anew, { { u"questions"_s, u"[{\"id\":\"q4\",\"text\":\"Nur dort\",\"at\":1763600000000}]"_s } }));
         QCOMPARE(m_data->questions(m_student).size(), 1);
-        QCOMPARE(lines(), 0);
+        QVERIFY(m_data->openQuestions(m_student).isEmpty());
         // Not coupled: nothing
         QVERIFY(m_data->questions(u"nobody"_s).isEmpty());
         QVERIFY(!m_data->markQuestionsRead(u"nobody"_s));

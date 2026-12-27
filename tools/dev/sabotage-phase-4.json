@@ -2864,7 +2864,7 @@
   "unit": {
    "binary": "tst_tasks",
    "test": "questionsAndRead",
-   "expect": "(lines())"
+   "expect": "m_data->openQuestions(m_student).isEmpty()"
   }
  },
  {
