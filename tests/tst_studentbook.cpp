@@ -1590,7 +1590,7 @@ private slots:
             QStringList way, started;   // in the order of the starts: ids have none
             for (int step = 0; step < 40; ++step) {
                 now += 1000 + dice.bounded(60000);
-                const int d = dice.bounded(3), action = dice.bounded(10);
+                const int d = dice.bounded(3), action = dice.bounded(12);
                 use(*store[d]);
                 const QVariantList active = m_data->couplings();
                 if (action <= 1) {   // coupled anew, mostly when it is not coupled
@@ -1635,6 +1635,15 @@ private slots:
                     const QString what = QStringList { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s }.at(dice.bounded(3));
                     way << u"%1 switches %2 off"_s.arg(QString::number(d), what);
                     QVERIFY(m_data->allowInBooklet(m_student, what, false));
+                } else if (action == 10) {
+                    const QString what = QStringList { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s }.at(dice.bounded(3));
+                    way << u"%1 switches %2 on"_s.arg(QString::number(d), what);
+                    QVERIFY(m_data->allowInBooklet(m_student, what, true));
+                    QCOMPARE(m_data->coupling(m_student).value(what).toInt(), 1);
+                } else if (action == 11) {
+                    way << u"%1 reads the questions"_s.arg(d);
+                    QVERIFY(m_data->markQuestionsRead(m_student));
+                    QVERIFY(m_data->openQuestions(m_student).isEmpty());
                 } else if (action == 8) {
                     way << u"%1 gets a question"_s.arg(d);
                     m_data->applyFeedback(m_student, {}, { QVariantMap { { u"id"_s, u"q%1"_s.arg(++asked) }, { u"text"_s, u"Wo?"_s }, { u"at"_s, 1763600000000.0 + asked } } });
@@ -1646,6 +1655,80 @@ private slots:
             use(*m_store);   // before the stores of this way are gone
         }
         QVERIFY2(several > 40, qPrintable(u"%1 of %2 ends beside another one"_s.arg(several).arg(ends)));
+    }
+
+    void whatTwoDevicesHeardComesTogether_data()
+    {
+        QTest::addColumn<bool>("laterHere");
+        QTest::newRow("the other one wrote last") << false;
+        QTest::newRow("this one wrote last") << true;
+    }
+
+    void whatTwoDevicesHeardComesTogether()
+    {
+        // The questions of a student are one field, and so are the practice days. Whoever wrote last
+        // took away what only the other device had heard, and what was read there was unread again
+        // (fresh check after review round 11)
+        QFETCH(bool, laterHere);
+        static qint64 here, there;
+        here = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        there = here + (laterHere ? -60000 : 60000);
+        const QString coupling = couple(m_student);
+        const auto question = [](int n) {
+            return QVariantMap { { u"id"_s, u"q%1"_s.arg(n) }, { u"text"_s, u"Frage %1"_s.arg(n) }, { u"at"_s, 1763600000000.0 + n } };
+        };
+        const auto day = [](bool on, double at) { return QVariantMap { { u"on"_s, on }, { u"at"_s, at } }; };
+        QVERIFY(m_data->applyFeedback(m_student, {}, { question(1), question(2) }));
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-16"_s, day(true, 1000) } }));
+        Database db[2];
+        std::unique_ptr<Store> other[2];   // a second device, and one that comes last
+        for (int i = 0; i < 2; ++i) {
+            QString error;
+            QVERIFY2(DatabaseTestAccess::openTestMode(db[i], m_dir.filePath(u"heard-%1-%2.db"_s.arg(laterHere).arg(i)), &error), qPrintable(error));
+            other[i] = std::make_unique<Store>(&db[i]);
+        }
+        const auto use = [&](Store &device) {
+            delete m_practice;
+            delete m_data;
+            m_data = new DataService(&device, nullptr);
+            m_practice = new Practice(m_data);
+        };
+        const auto back = qScopeGuard([&] { use(*m_store); });
+        QVERIFY(other[0]->applyRemote(m_store->changesSince(other[0]->versionVector())) >= 0);
+        m_db->clock().setWallClock([] { return here; });
+        db[0].clock().setWallClock([] { return there; });
+        // Here: the first one is read, a third one comes, a day, and the first day is taken back
+        QVERIFY(m_data->markQuestionsRead(m_student, u"q1"_s));
+        QVERIFY(m_data->applyFeedback(m_student, {}, QVariantList { question(1), question(2), question(3) }));
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-17"_s, day(true, 2000) }, { u"2026-11-16"_s, day(false, 3000) } }));
+        // There, not knowing that: the second one is read, a fourth one comes, another day
+        use(*other[0]);
+        QVERIFY(m_data->markQuestionsRead(m_student, u"q2"_s));
+        QVERIFY(m_data->applyFeedback(m_student, {}, QVariantList { question(1), question(2), question(4) }));
+        QVERIFY(m_data->applyAnswers(m_student, {}, { { u"2026-11-18"_s, day(true, 2500) }, { u"2026-11-16"_s, day(true, 2000) } }));
+        // The folder in the Nextcloud goes: nothing brings it again
+        QVERIFY(m_data->endCouplings(m_student, { coupling }, true));
+        const auto theirs = other[0]->changesSince(m_store->versionVector()), ours = m_store->changesSince(other[0]->versionVector());
+        QVERIFY(m_store->applyRemote(theirs) >= 0);
+        QVERIFY(other[0]->applyRemote(ours) >= 0);
+        QVERIFY(other[1]->applyRemote((laterHere ? *m_store : *other[0]).changesSince({})) >= 0);
+        for (Store *device : { m_store, other[0].get(), other[1].get() }) {
+            use(*device);
+            QStringList says;
+            for (const QJsonValue &q : m_data->storedQuestions(m_student, true))
+                says << q.toObject().value(u"id"_s).toString() + (q.toObject().value(u"read"_s).toBool() ? u" read"_s : QString());
+            QCOMPARE(says, (QStringList { u"q1 read"_s, u"q2 read"_s, u"q3"_s, u"q4"_s }));
+            const QJsonObject days = QJsonDocument::fromJson(device->get(u"coupling"_s, coupling).value(u"practice_days"_s).toString().toUtf8()).object();
+            says.clear();
+            for (auto it = days.constBegin(); it != days.constEnd(); ++it)
+                says << it.key().right(2) + (it.value().toObject().value(u"on"_s).toBool() ? u"+"_s : u"-"_s);
+            QCOMPARE(says, (QStringList { u"16-"_s, u"17+"_s, u"18+"_s }));
+        }
+        // Once more changes nothing
+        use(*m_store);
+        const QString before = m_store->get(u"coupling"_s, coupling).value(u"questions"_s).toString();
+        QVERIFY(m_store->applyRemote(other[1]->changesSince({})) >= 0);
+        QCOMPARE(m_store->get(u"coupling"_s, coupling).value(u"questions"_s).toString(), before);
     }
 
     void aMembershipBeforeItsCardLeavesTheBookletAlone()
