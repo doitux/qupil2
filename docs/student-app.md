@@ -208,7 +208,9 @@ goodbye waits as without a connection.
   anew after the end is a new start, and that is what the device knew when it coupled: the new
   coupling lists the ended ones it knew (`startCoupling`, field `written`: `{"after": {id: {off, questions,
   days}}}`), each with what had been said there. What comes to an ended one after that, on a device
-  that did not know the new one yet, counts too. (Switched off there once more, when the note says it was off
+  that did not know the new one yet, counts too. Questions and days known then are known in whichever
+  of the ended ones they stand later (they go from one to another); with two new starts that did not
+  know of each other, what one of them did not know counts. (Switched off there once more, when the note says it was off
   already, cannot be told from before: the new start stays on.)
   Clocks do not say it, those of two devices were never compared before the sync. So a coupling made
   where the end was not known yet counts together with the old one: what was switched off stays off

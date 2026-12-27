@@ -34,8 +34,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceBooklet.cpp",
-    "find": "if (!m_practice->stateIsKnown(studentId, m_practice->cardOf(m)))",
-    "replace": "if (false)"
+    "find": " || !m_practice->stateIsKnown(studentId, m_practice->cardOf(m)))",
+    "replace": ")"
    }
   ],
   "unit": {
@@ -2977,8 +2977,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (Qupil::Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))",
-    "replace": "if (true)"
+    "find": "            if (Qupil::Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))\n                days.insert(it.key(), it.value());\n    }\n    if (c.contains",
+    "replace": "            if (true)\n                days.insert(it.key(), it.value());\n    }\n    if (c.contains"
    }
   ],
   "unit": {
@@ -3517,8 +3517,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "        if (noted && !other.isEmpty())",
-    "replace": "        if (false)"
+    "find": "!more.isEmpty())\n            out << more;",
+    "replace": "false)\n            out << more;"
    }
   ],
   "unit": {
@@ -3653,6 +3653,141 @@
    "binary": "tst_studentapp",
    "test": "anOlderFailureIsNone",
    "expect": "u\"error\"_s"
+  }
+ },
+ {
+  "name": "P4 R11 known questions are known wherever they stand",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    for (const QJsonValue &v : after) {\n        const QJsonObject note = v.toObject();",
+    "replace": "    for (const QJsonValue &v : after) {\n        const QJsonObject note = v == after.value(other) ? v.toObject() : QJsonObject { { u\"days\"_s, v.toObject().value(u\"days\"_s) } };"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R11 known days are known wherever they stand",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    for (const QJsonValue &v : after) {\n        const QJsonObject note = v.toObject();",
+    "replace": "    for (const QJsonValue &v : after) {\n        const QJsonObject note = v == after.value(other) ? v.toObject() : QJsonObject { { u\"questions\"_s, v.toObject().value(u\"questions\"_s) } };"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R11 two new starts: what one did not know counts",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "known = known ? knownToBoth(*known, *note) : *note;",
+    "replace": "known = known ? *known : *note;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R11 two new starts: also what was switched off and asked",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            if (others.contains(v))",
+    "replace": "            if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R11 two new starts: also the days",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        if (other.contains(it.key()))   //",
+    "replace": "        if (true)   //"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
+  }
+ },
+ {
+  "name": "P4 R11 a lesson before its card waits",
+  "edits": [
+   {
+    "file": "src/app/DataServiceBooklet.cpp",
+    "find": "!m_practice->cardIsHere(m) || ",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aMembershipBeforeItsCardLeavesTheBookletAlone",
+   "expect": "!m_data->bookletReady(m_student)"
+  }
+ },
+ {
+  "name": "P4 R11 a change of the card before the card waits",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        if (card.value(u\"created\"_s).toString().isEmpty())\n            return false;",
+    "replace": "        if (card.isEmpty())\n            return false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aMembershipBeforeItsCardLeavesTheBookletAlone",
+   "expect": "!m_data->bookletReady(m_student)"
+  }
+ },
+ {
+  "name": "P4 R11 linked with a card that is not here",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "        id = card.value(u\"merged_into\"_s).toString();\n    }\n    return true;",
+    "replace": "        id.clear();\n    }\n    return true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aMembershipBeforeItsCardLeavesTheBookletAlone",
+   "expect": "!m_data->bookletReady(m_student)"
+  }
+ },
+ {
+  "name": "P4 R11 two new starts: the older word of a day",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": " ? other.value(it.key()) : it.value());",
+    "replace": " ? it.value() : other.value(it.key()));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "coupledAnewIsWhatWasKnown",
+   "expect": "(says(*m_store))"
   }
  }
 ]

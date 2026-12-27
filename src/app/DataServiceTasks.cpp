@@ -13,6 +13,7 @@
 #include <QDateTime>
 
 #include <algorithm>
+#include <optional>
 
 #include "AnswerMerge.h"
 #include "Clock.h"
@@ -88,6 +89,52 @@ QJsonObject noteOf(const QVariantMap &coupling)
     return note;
 }
 
+/*!
+    What the device that made the new coupling \a one knew of \a other, one that had ended ({}: it
+    noted nothing). What was switched off belongs to a coupling; questions and days are the student's
+    and go from one to another (markQuestionsRead, applyAnswers), so known is known, in whichever of
+    the ended ones it stood (review round 10).
+*/
+std::optional<QJsonObject> knownTo(const QVariantMap &one, const QString &other)
+{
+    const QJsonObject after = objectOf(one, u"written"_s).value(u"after"_s).toObject();
+    if (!after.contains(other))
+        return {};
+    QJsonArray questions;
+    QJsonObject days;
+    for (const QJsonValue &v : after) {
+        const QJsonObject note = v.toObject();
+        for (const QJsonValue &id : note.value(u"questions"_s).toArray())
+            questions.append(id);
+        const QJsonObject said = note.value(u"days"_s).toObject();
+        for (auto it = said.constBegin(); it != said.constEnd(); ++it)
+            if (Qupil::Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
+                days.insert(it.key(), it.value());
+    }
+    return QJsonObject { { u"off"_s, after.value(other).toObject().value(u"off"_s) }, { u"questions"_s, questions }, { u"days"_s, days } };
+}
+
+//! What both knew: two new starts, neither of which knew of the other
+QJsonObject knownToBoth(const QJsonObject &a, const QJsonObject &b)
+{
+    QJsonObject both;
+    for (const QString &list : { u"off"_s, u"questions"_s }) {
+        QJsonArray common;
+        const QJsonArray others = b.value(list).toArray();
+        for (const QJsonValue &v : a.value(list).toArray())
+            if (others.contains(v))
+                common.append(v);
+        both.insert(list, common);
+    }
+    QJsonObject days;
+    const QJsonObject one = a.value(u"days"_s).toObject(), other = b.value(u"days"_s).toObject();
+    for (auto it = one.constBegin(); it != one.constEnd(); ++it)
+        if (other.contains(it.key()))   // the older word: the newer one was news to one of them
+            days.insert(it.key(), Qupil::Booklet::dayCounts(it.value().toObject(), other.value(it.key()).toObject()) ? other.value(it.key()) : it.value());
+    both.insert(u"days"_s, days);
+    return both;
+}
+
 //! \a coupling with only what came to it after \a note was written ({}: nothing)
 QVariantMap sinceThen(QVariantMap coupling, const QJsonObject &note)
 {
@@ -150,20 +197,17 @@ QVariantList DataService::couplingsTogether(const QString &studentId) const
     }
     // From before the new start. What came to it since, on a device that did not know the new one
     // yet, is not: it counts too (fresh check of round 9)
-    const QVariantList together = out;
+    const QVariantList active = activeCouplings(studentId);
     for (const QVariant &v : std::as_const(ended)) {
-        QVariantMap other = v.toMap();
-        bool noted = false;
-        for (const QVariant &one : together) {
-            const QJsonObject after = objectOf(one.toMap(), u"written"_s).value(u"after"_s).toObject();
-            const auto note = after.constFind(other.value(u"id"_s).toString());
-            if (note == after.constEnd() || other.isEmpty())
-                continue;
-            noted = true;
-            other = sinceThen(other, note->toObject());
-        }
-        if (noted && !other.isEmpty())
-            out << other;
+        const QVariantMap other = v.toMap();
+        std::optional<QJsonObject> known;
+        for (const QVariant &one : active)
+            if (const auto note = knownTo(one.toMap(), other.value(u"id"_s).toString()))
+                known = known ? knownToBoth(*known, *note) : *note;
+        if (!known)
+            continue;
+        if (const QVariantMap more = sinceThen(other, *known); !more.isEmpty())
+            out << more;
     }
     return out;
 }

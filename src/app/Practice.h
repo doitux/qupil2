@@ -55,6 +55,8 @@ public:
     QString ensureCard(const QString &membershipId);
     //! The card of a lesson, empty if it has none yet
     QString cardOf(const QString &membershipId) const;
+    //! False when the lesson names a card that has not (or not all) arrived yet; true without a card
+    bool cardIsHere(const QString &membershipId) const;
     /*!
         Links a second single lesson of the same student to the card of \a membershipId
         (D-07): the tasks of its card move over without copies. False for lessons of other

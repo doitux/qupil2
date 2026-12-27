@@ -186,6 +186,23 @@ QString Practice::cardOf(const QString &membershipId) const
     return rootCard(m_data->m_store->get(u"membership"_s, membershipId).value(u"card_id"_s).toString());
 }
 
+bool Practice::cardIsHere(const QString &membershipId) const
+{
+    // A lesson can say which card it has (or a card, with which one it is linked) before that card is
+    // here. That is not "no card" (review round 10). Every card has a day it was made; a removed one
+    // keeps its record
+    QString id = available() ? m_data->m_store->get(u"membership"_s, membershipId).value(u"card_id"_s).toString() : QString();
+    QSet<QString> seen;
+    while (!id.isEmpty() && !seen.contains(id)) {
+        seen.insert(id);
+        const QVariantMap card = m_data->m_store->get(u"lesson_card"_s, id);
+        if (card.value(u"created"_s).toString().isEmpty())
+            return false;
+        id = card.value(u"merged_into"_s).toString();
+    }
+    return true;
+}
+
 bool Practice::isSingle(const QVariantMap &membership) const
 {
     const QVariantMap lesson = m_data->m_store->get(u"lesson"_s, membership.value(u"lesson_id"_s).toString());

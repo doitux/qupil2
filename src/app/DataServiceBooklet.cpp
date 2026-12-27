@@ -62,7 +62,7 @@ double DataService::answersWaitSince() const
 bool DataService::bookletReady(const QString &studentId) const
 {
     for (const QString &m : bookletMemberships(studentId))
-        if (!m_practice->stateIsKnown(studentId, m_practice->cardOf(m)))
+        if (!m_practice->cardIsHere(m) || !m_practice->stateIsKnown(studentId, m_practice->cardOf(m)))
             return false;
     return true;
 }

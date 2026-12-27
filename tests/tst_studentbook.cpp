@@ -1460,9 +1460,16 @@ private slots:
         } else if (what == u"two new starts"_s) {
             // The first one is known on both. Each of them ends it and couples anew without the other;
             // what was said there meanwhile was known to one new start only. Unknown to one counts
+            const auto thursday = [&](bool on, double at) {
+                return m_data->applyAnswers(m_student, {}, { { u"2026-11-19"_s, QVariantMap { { u"on"_s, on }, { u"at"_s, at } } } });
+            };
+            use(*m_store);
+            QVERIFY(thursday(false, 500));
             sync();
             use(*m_store);
             QVERIFY(fill());
+            QVERIFY(thursday(true, 900));
+            expected = u"011 2026-11-18,2026-11-19 1"_s;
             QVERIFY(end(*m_store, first));
             QVERIFY(!start(*m_store).isEmpty());
             QVERIFY(end(store, first));
