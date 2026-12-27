@@ -21,6 +21,7 @@
 #include "Ids.h"
 #include "NoteFormat.h"
 #include "Practice.h"
+#include "Schema.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
@@ -669,10 +670,16 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
             merged.replace(i, o);
         }
     }
+    // The folder was read before what came in meanwhile: nothing goes (Schema::isJoined)
+    const auto text = [](const QJsonArray &list) { return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)); };
+    merged = QJsonDocument::fromJson(Qupil::Schema::joined(u"questions"_s, text(here), text(merged)).toUtf8()).array();
     if (merged != here) {
         ok = ok && m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
-                                   { { u"questions"_s, QString::fromUtf8(QJsonDocument(merged).toJson(QJsonDocument::Compact)) } });
-        stored = stored || merged != known;   // moved here from the student's other coupling: no news
+                                   { { u"questions"_s, text(merged) } });
+        // Moved here from the student's other coupling: no news
+        stored = stored || std::any_of(merged.begin(), merged.end(), [&](const QJsonValue &q) {
+            return std::none_of(known.begin(), known.end(), [&](const QJsonValue &k) { return k.toObject().value(u"id"_s) == q.toObject().value(u"id"_s); });
+        });
     }
     ok = m_store->endBatch(ok) && ok;
     if (kept)

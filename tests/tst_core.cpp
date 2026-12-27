@@ -603,6 +603,67 @@ private slots:
         QCOMPARE(sb.applyRemote(sa.changesSince({})), 0);
     }
 
+    void whatSeveralHeardIsPutTogether()
+    {
+        // The questions and practice days of a coupling: in whatever order the changes of three devices
+        // come in, everyone has all of it, on the productive database (docs/sync.md)
+        const auto joined = [](const QString &field, const QStringList &all) {
+            QString out;
+            for (const QString &one : all)
+                out = Schema::joined(field, out, one);
+            return out;
+        };
+        QStringList questions { u"[{\"id\":\"b\",\"text\":\"Wo?\",\"at\":20}]"_s,
+                                u"[{\"id\":\"a\",\"text\":\"Wann?\",\"at\":30,\"read\":true},{\"id\":\"b\",\"text\":\"Wo?\",\"at\":20}]"_s,
+                                u"[{\"id\":\"a\",\"text\":\"Wann?\",\"at\":30},{\"id\":\"b\",\"text\":\"Wo?\",\"at\":20,\"read\":true},{\"id\":\"c\",\"text\":\"Wie?\",\"at\":20}]"_s,
+                                QString(), u"{broken"_s };
+        QStringList days { u"{\"2026-11-17\":{\"on\":true,\"at\":5}}"_s, u"{\"2026-11-17\":{\"on\":false,\"at\":6},\"2026-11-18\":{\"on\":false,\"at\":7}}"_s,
+                           u"{\"2026-11-18\":{\"on\":true,\"at\":7},\"2026-11-19\":{\"on\":true,\"at\":1}}"_s, QString(), u"[]"_s };
+        const QString allQuestions = u"[{\"at\":20,\"id\":\"b\",\"read\":true,\"text\":\"Wo?\"},{\"at\":20,\"id\":\"c\",\"text\":\"Wie?\"},{\"at\":30,\"id\":\"a\",\"read\":true,\"text\":\"Wann?\"}]"_s;
+        const QString allDays = u"{\"2026-11-17\":{\"at\":6,\"on\":false},\"2026-11-18\":{\"at\":7,\"on\":true},\"2026-11-19\":{\"at\":1,\"on\":true}}"_s;
+        std::sort(questions.begin(), questions.end());
+        do {
+            QCOMPARE(joined(u"questions"_s, questions), allQuestions);
+            QCOMPARE(joined(u"questions"_s, { joined(u"questions"_s, questions.mid(0, 2)), joined(u"questions"_s, questions.mid(2)) }), allQuestions);
+        } while (std::next_permutation(questions.begin(), questions.end()));
+        std::sort(days.begin(), days.end());
+        do {
+            QCOMPARE(joined(u"practice_days"_s, days), allDays);
+            QCOMPARE(joined(u"practice_days"_s, { joined(u"practice_days"_s, days.mid(0, 2)), joined(u"practice_days"_s, days.mid(2)) }), allDays);
+        } while (std::next_permutation(days.begin(), days.end()));
+
+        // Through the sync, three devices, each of them changed without knowing the others
+        Database db[4];
+        std::unique_ptr<Store> store[4];
+        for (int i = 0; i < 4; ++i) {
+            QVERIFY(db[i].open(file(u"joined-%1.db"_s.arg(i))));
+            QCOMPARE(db[i].schemaVersion(), 8);
+            db[i].clock().setWallClock(&TestCore::fakeWall);
+            store[i] = std::make_unique<Store>(&db[i]);
+        }
+        const QString id = store[0]->create(u"coupling"_s, { { u"student_id"_s, u"s"_s } });
+        QVERIFY(store[1]->applyRemote(store[0]->changesSince({})) > 0);
+        QVERIFY(store[2]->applyRemote(store[0]->changesSince({})) > 0);
+        int device = 0;
+        for (const QString &one : { questions.at(0), questions.at(1), questions.at(2), questions.at(3), questions.at(4) })
+            if (one.startsWith(u'['))
+                QVERIFY(store[device++]->update(u"coupling"_s, id, { { u"questions"_s, one } }));
+        QCOMPARE(device, 3);
+        QVERIFY(store[1]->update(u"coupling"_s, id, { { u"token"_s, u"T"_s } }));
+        const auto from = [&](int to, int i) { return store[to]->applyRemote(store[i]->changesSince(store[to]->versionVector())) >= 0; };
+        QVERIFY(from(3, 2) && from(3, 0) && from(3, 1));   // the newest one first
+        QVERIFY(from(0, 1) && from(1, 0) && from(0, 2) && from(2, 0) && from(1, 2));
+        for (const auto &one : store) {
+            QCOMPARE(one->get(u"coupling"_s, id).value(u"questions"_s).toString(), allQuestions);
+            QCOMPARE(one->get(u"coupling"_s, id).value(u"token"_s).toString(), u"T"_s);   // every other field as before
+        }
+        QCOMPARE(store[3]->applyRemote(store[0]->changesSince({})), 0);
+        // A writer that knows less takes nothing out
+        QVERIFY(store[0]->update(u"coupling"_s, id, { { u"questions"_s, u"[]"_s } }));
+        QCOMPARE(store[0]->get(u"coupling"_s, id).value(u"questions"_s).toString(), allQuestions);
+        QVERIFY(store[0]->changesSince(store[3]->versionVector()).isEmpty());
+    }
+
     void rewriteInPlace()
     {
         // A derived form of the same content (e.g. an archive entry in the compact

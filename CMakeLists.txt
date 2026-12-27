@@ -84,7 +84,8 @@ qt_add_library(qupilcore STATIC
     src/core/InstanceLock.cpp
     3rdparty/monocypher/monocypher.c
     3rdparty/monocypher/monocypher.h)
-target_include_directories(qupilcore PUBLIC src/core PRIVATE 3rdparty/monocypher)
+# src/shared: the rule which word about a practice day counts (AnswerMerge.h)
+target_include_directories(qupilcore PUBLIC src/core PRIVATE src/shared 3rdparty/monocypher)
 target_link_libraries(qupilcore PUBLIC Qt6::Core Qt6::Sql)
 
 # ---------------------------------------------------------------------------- app

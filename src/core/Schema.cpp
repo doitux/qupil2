@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "Schema.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
+
+#include <algorithm>
+
+#include "AnswerMerge.h"
+
 namespace Qupil {
 
 QStringList EntityDef::fieldNames() const
@@ -394,6 +403,58 @@ QStringList createStatements(int version)
 bool isImmutable(const QString &entity)
 {
     return entity == QLatin1String("lesson_close") || entity == QLatin1String("task_feedback");
+}
+
+bool isJoined(const QString &entity, const QString &field)
+{
+    return entity == QLatin1String("coupling") && (field == QLatin1String("questions") || field == QLatin1String("practice_days"));
+}
+
+QString joined(const QString &field, const QString &ours, const QString &theirs)
+{
+    const QJsonDocument here = QJsonDocument::fromJson(ours.toUtf8()), there = QJsonDocument::fromJson(theirs.toUtf8());
+    const auto text = [](const QJsonDocument &doc) { return QString::fromUtf8(doc.toJson(QJsonDocument::Compact)); };
+    if (field == QLatin1String("practice_days")) {
+        // Per day the word that counts everywhere (Booklet::dayCounts)
+        if (!here.isObject() || !there.isObject())
+            return here.isObject() || (theirs.isEmpty() && !ours.isEmpty()) ? ours : theirs;
+        QJsonObject days = here.object();
+        const QJsonObject more = there.object();
+        for (auto it = more.constBegin(); it != more.constEnd(); ++it)
+            if (Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
+                days.insert(it.key(), it.value());
+        return text(QJsonDocument(days));
+    }
+    // Every question once, and read is read
+    if (!here.isArray() || !there.isArray())
+        return here.isArray() || (theirs.isEmpty() && !ours.isEmpty()) ? ours : theirs;
+    const QString id = QStringLiteral("id"), read = QStringLiteral("read"), at = QStringLiteral("at");
+    QMap<QString, QJsonObject> all;
+    for (const QJsonArray &list : { here.array(), there.array() }) {
+        for (const QJsonValue &v : list) {
+            QJsonObject one = v.toObject();
+            const QString key = one.value(id).toString();
+            const auto known = all.constFind(key);
+            if (known != all.constEnd()) {
+                const bool wasRead = one.value(read).toBool() || known->value(read).toBool();
+                QJsonObject other = *known;
+                one.remove(read);
+                other.remove(read);
+                // One id says one thing; should it not, the same one on every device
+                if (text(QJsonDocument(other)) > text(QJsonDocument(one)))
+                    one = other;
+                if (wasRead)
+                    one.insert(read, true);
+            }
+            all.insert(key, one);
+        }
+    }
+    QList<QJsonObject> sorted = all.values();
+    std::stable_sort(sorted.begin(), sorted.end(), [&at](const QJsonObject &a, const QJsonObject &b) { return a.value(at).toDouble() < b.value(at).toDouble(); });
+    QJsonArray out;
+    for (const QJsonObject &one : std::as_const(sorted))
+        out.append(one);
+    return text(QJsonDocument(out));
 }
 
 } // namespace Schema

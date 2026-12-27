@@ -336,7 +336,8 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
         if (!def->hasField(it.key(), version))
             return fail(u"unknown field %1.%2"_s.arg(entity, it.key()));
         const QVariant old = current.value(it.key());
-        const QVariant &v = it.value();
+        // Also here nothing is taken out: the writer may know less than what came in meanwhile
+        const QVariant v = Schema::isJoined(entity, it.key()) ? QVariant(Schema::joined(it.key(), old.toString(), it.value().toString())) : it.value();
         const bool same = (old.typeId() == QMetaType::LongLong || old.typeId() == QMetaType::Int)
                               ? old.toLongLong() == v.toLongLong()
                               : old.toString() == v.toString();
@@ -530,11 +531,26 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
         if (def->hasField(it.key(), m_db->schemaVersion()) && isNewer(clock, before.value(it.key(), record)))
             newer.insert(it.key(), it.value());
     }
-    if (newer.isEmpty())
+    // What several devices heard is put together, whoever was the last
+    QVariantMap values = newer;
+    QVariantMap ours;
+    for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
+        if (!Schema::isJoined(c.entity, it.key()) || (!onlyField.isEmpty() && it.key() != onlyField)
+            || !def->hasField(it.key(), m_db->schemaVersion()))
+            continue;
+        if (ours.isEmpty())
+            ours = get(c.entity, c.rowId);
+        const QString here = ours.value(it.key()).toString();
+        const QString both = Schema::joined(it.key(), here, it.value().toString());
+        if (newer.contains(it.key()) || both != Schema::joined(it.key(), here, here))
+            values.insert(it.key(), both);
+    }
+    if (values.isEmpty())
         return 0;
-    if (!writeFields(def, c.rowId, newer)
-        || !setClocks(def, c.rowId, newer.keys(),
-                     onlyField.isEmpty() && isComplete(def, c.fields, m_db->schemaVersion()), before, clock))
+    if (!writeFields(def, c.rowId, values)
+        || (!newer.isEmpty()   // put together from an older change: ours stays the newest
+            && !setClocks(def, c.rowId, newer.keys(),
+                          onlyField.isEmpty() && isComplete(def, c.fields, m_db->schemaVersion()), before, clock)))
         return -1;
     touched(c.entity);
     return 1;

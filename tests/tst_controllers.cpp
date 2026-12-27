@@ -1737,8 +1737,12 @@ private slots:
         QVERIFY(data.openQuestions(student).isEmpty());
         QCOMPARE(data.questions(student).size(), 2);
         // Read on one device of the teacher, new on the other
-        QVERIFY(store.update(u"coupling"_s, both.at(0).toMap().value(u"id"_s).toString(),
-                             { { u"questions"_s, QString::fromUtf8(QJsonDocument(QJsonArray { question }).toJson(QJsonDocument::Compact)) } }));
+        // (as an earlier version left it: today nothing is taken out of the field)
+        QSqlQuery left(db.connection());
+        left.prepare(u"UPDATE coupling SET questions = ? WHERE id = ?"_s);
+        left.addBindValue(QString::fromUtf8(QJsonDocument(QJsonArray { question }).toJson(QJsonDocument::Compact)));
+        left.addBindValue(both.at(0).toMap().value(u"id"_s).toString());
+        QVERIFY(left.exec());
         QCOMPARE(data.questions(student).size(), 2);
         QCOMPARE(data.openQuestions(student).size(), 1);   // the second one, which only the other one has, that takes no uploads
     }

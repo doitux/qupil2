@@ -3821,21 +3821,6 @@
   }
  },
  {
-  "name": "P4 R12 the rule on random ways: one after another",
-  "edits": [
-   {
-    "file": "src/app/DataServiceTasks.cpp",
-    "find": "                known = known ? knownToBoth(*known, *note) : *note;",
-    "replace": "                known = *note;"
-   }
-  ],
-  "unit": {
-   "binary": "tst_studentbook",
-   "test": "theEndOfOneOfSeveralChangesNothing",
-   "expect": "seed"
-  }
- },
- {
   "name": "P4 R12 the rule on random ways: an ended one belongs to it",
   "edits": [
    {
@@ -3863,6 +3848,111 @@
    "binary": "tst_studentbook",
    "test": "theEndOfOneOfSeveralChangesNothing",
    "expect": "became"
+  }
+ },
+ {
+  "name": "P4 R12 read stays read when two devices come together",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "                if (wasRead)\n",
+    "replace": "                if (wasRead && false)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatTwoDevicesHeardComesTogether",
+   "expect": "says"
+  }
+ },
+ {
+  "name": "P4 R12 the word of a day that counts, also in the sync",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "            if (Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))",
+    "replace": "            if (!days.contains(it.key()))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatSeveralHeardIsPutTogether",
+   "expect": "joined("
+  }
+ },
+ {
+  "name": "P4 R12 one id says the same on every device",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "    std::stable_sort(sorted.begin(), sorted.end(), [&at]",
+    "replace": "    std::reverse(sorted.begin(), sorted.end());\n    std::stable_sort(sorted.begin(), sorted.end(), [&at]"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatSeveralHeardIsPutTogether",
+   "expect": "joined("
+  }
+ },
+ {
+  "name": "P4 R12 the newer write takes nothing away",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "            values.insert(it.key(), both);",
+    "replace": "            values.insert(it.key(), it.value());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatTwoDevicesHeardComesTogether",
+   "expect": "says"
+  }
+ },
+ {
+  "name": "P4 R12 an older write brings what we do not have",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        if (newer.contains(it.key()) || both != Schema::joined(it.key(), here, here))",
+    "replace": "        if (newer.contains(it.key()))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "whatTwoDevicesHeardComesTogether",
+   "expect": "says"
+  }
+ },
+ {
+  "name": "P4 R12 a writer that knows less takes nothing out",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "Schema::isJoined(entity, it.key()) ? QVariant(",
+    "replace": "false ? QVariant("
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatSeveralHeardIsPutTogether",
+   "expect": "allQuestions"
+  }
+ },
+ {
+  "name": "P4 R12 only a new question is news",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            return std::none_of(known.begin(), known.end(), [&](const QJsonValue &k) { return k.toObject().value(u\"id\"_s) == q.toObject().value(u\"id\"_s); });",
+    "replace": "            return !known.isEmpty() || !q.isNull();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aQuestionThatCameDuringTheFetchStays",
+   "expect": "news"
   }
  }
 ]

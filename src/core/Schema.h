@@ -79,6 +79,15 @@ const QList<AddedField> &addedFields();
     arrive for them are still logged for relaying.
 */
 bool isImmutable(const QString &entity);
+/*!
+    A field that holds what several devices of the teacher heard from a student: the questions and
+    the practice days of a coupling. Two devices are put together there, the later one does not
+    replace the earlier one (Store::merge). Nothing is ever taken out of these fields, so the order
+    of the changes does not matter.
+*/
+bool isJoined(const QString &entity, const QString &field);
+//! \a ours and \a theirs in such a field; the same whichever comes first
+QString joined(const QString &field, const QString &ours, const QString &theirs);
 
 const QList<EntityDef> &entities();
 //! The entity with all fields (UI, current database)

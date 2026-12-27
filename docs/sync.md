@@ -34,6 +34,12 @@ is one row with all its fields.
 * Merging is per field: the newer write wins (larger `time`, the larger device id
   on a tie). Different fields of the same student changed on two devices both
   survive.
+* Two fields are put together instead, whoever wrote last: `coupling.questions` (every question once,
+  read is read) and `coupling.practice_days` (per day the word that counts, `Booklet::dayCounts`). They
+  hold what several devices of the teacher heard from a student, and nothing is ever taken out of them,
+  so the order of the changes does not matter (`Schema::isJoined`, `Schema::joined`; the same for a write
+  on this device). A Qupil from before this rule still takes the newer write as a whole; it has
+  everything again with the next write of an updated device.
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
   later. That keeps the bookkeeping small: a record created once and never

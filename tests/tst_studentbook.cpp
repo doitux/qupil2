@@ -1741,11 +1741,19 @@ private slots:
         couple(m_student);
         QVERIFY(m_data->applyFeedback(m_student, {}, { question(1), question(2) }));
         QVERIFY(m_data->markQuestionsRead(m_student, u"q2"_s));
-        m_data->applyFeedback(m_student, {}, QVariantList { question(1), question(3) });
+        const bool news = m_data->applyFeedback(m_student, {}, QVariantList { question(1), question(3) });
+        QVERIFY(news);
         QStringList says;
         for (const QJsonValue &q : m_data->storedQuestions(m_student))
             says << q.toObject().value(u"id"_s).toString() + (q.toObject().value(u"read"_s).toBool() ? u" read"_s : QString());
         QCOMPARE(says, (QStringList { u"q1"_s, u"q2 read"_s, u"q3"_s }));
+        // Noted in the student's second coupling, too: that is no news for the teacher
+        const QString second = couple(m_student);
+        QVERIFY(m_store->update(u"coupling"_s, second, { { u"created"_s, u"2099-01-01"_s } }));   // the one written to, whatever the ids say
+        QCOMPARE(m_data->coupling(m_student).value(u"id"_s).toString(), second);
+        const bool noNews = !m_data->applyFeedback(m_student, {}, m_data->storedQuestions(m_student).toVariantList());
+        QVERIFY(noNews);
+        QVERIFY(m_store->get(u"coupling"_s, second).value(u"questions"_s).toString().contains(u"q3"_s));
     }
 
     void aMembershipBeforeItsCardLeavesTheBookletAlone()
