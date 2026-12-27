@@ -1469,11 +1469,14 @@ private slots:
             use(*m_store);
             QVERIFY(fill());
             QVERIFY(thursday(true, 900));
-            expected = u"011 2026-11-18,2026-11-19 1"_s;
-            QVERIFY(end(*m_store, first));
-            QVERIFY(!start(*m_store).isEmpty());
+            // There something else was switched off, and it was the first to couple anew
+            use(store);
+            QVERIFY(m_data->allowInBooklet(m_student, u"allow_questions"_s, false));
             QVERIFY(end(store, first));
             QVERIFY(!start(store).isEmpty());
+            QVERIFY(end(*m_store, first));
+            QVERIFY(!start(*m_store).isEmpty());
+            expected = u"001 2026-11-18,2026-11-19 1"_s;
         } else if (what == u"beside"_s) {
             QVERIFY(!start(store).isEmpty());
             QVERIFY(end(*m_store, first));
