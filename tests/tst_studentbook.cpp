@@ -7,11 +7,13 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
+#include <memory>
 #include <numeric>
 
 #include "AnswerMerge.h"
@@ -1350,7 +1352,8 @@ private slots:
         QTest::addColumn<QString>("what");
         for (const auto &[name, off] : { std::pair("the same clock", 0LL), std::pair("ten minutes ahead", 600000LL), std::pair("ten minutes behind", -600000LL) })
             for (const char *what : { "beside", "ended, not known", "ended, known", "ended twice", "wrong phone", "all of it later", "some of it later",
-                                      "copied to another one", "two new starts" })
+                                      "copied to another one", "two new starts", "two new starts, one ends", "two new starts, the other ends",
+                                      "two new starts, one ends unseen" })
                 QTest::addRow("%s, %s", what, name) << qint64(off) << QString::fromLatin1(what);
     }
 
@@ -1412,7 +1415,7 @@ private slots:
         QString expected = together;
         const QString first = start(*m_store);
         QVERIFY(!first.isEmpty());
-        if (what != u"all of it later"_s && what != u"two new starts"_s)
+        if (what != u"all of it later"_s && !what.startsWith(u"two new starts"_s))
             QVERIFY(fill());
         if (what.endsWith(u"later"_s)) {
             // Coupled anew here; the other device does not know that yet and goes on with the first
@@ -1458,7 +1461,7 @@ private slots:
             // One that nobody knew then is new all the same
             QVERIFY(store.update(u"coupling"_s, second, { { u"questions"_s, u"[{\"id\":\"q2\",\"text\":\"Wo?\",\"at\":1763600001000},{\"id\":\"q3\",\"text\":\"Wie?\",\"at\":1763600002000}]"_s } }));
             expected = u"111 2026-11-19 1"_s;
-        } else if (what == u"two new starts"_s) {
+        } else if (what.startsWith(u"two new starts"_s)) {
             // The first one is known on both. Each of them ends it and couples anew without the other;
             // what was said there meanwhile was known to one new start only. Unknown to one counts
             const auto thursday = [&](bool on, double at) {
@@ -1474,10 +1477,22 @@ private slots:
             use(store);
             QVERIFY(m_data->allowInBooklet(m_student, u"allow_questions"_s, false));
             QVERIFY(end(store, first));
-            QVERIFY(!start(store).isEmpty());
+            const QString tablet = start(store);
+            QVERIFY(!tablet.isEmpty());
             QVERIFY(end(*m_store, first));
-            QVERIFY(!start(*m_store).isEmpty());
+            const QString notebook = start(*m_store);
+            QVERIFY(!notebook.isEmpty());
             expected = u"001 2026-11-18,2026-11-19 1"_s;
+            // One of them ends, the other one goes on: what counted counts still, also what only the
+            // one that has ended did not know (review round 11)
+            if (what == u"two new starts, one ends unseen"_s) {   // before it hears of the other one
+                QVERIFY(end(store, tablet));
+            } else if (what != u"two new starts"_s) {
+                sync();
+                QCOMPARE(says(store), expected);
+                QVERIFY(end(store, what == u"two new starts, one ends"_s ? tablet : notebook));
+                QCOMPARE(says(store), expected);
+            }
         } else if (what == u"beside"_s) {
             QVERIFY(!start(store).isEmpty());
             QVERIFY(end(*m_store, first));
@@ -1516,6 +1531,117 @@ private slots:
         sync();
         QVERIFY(says(*m_store).startsWith(u"111"_s));
         QVERIFY(says(store).startsWith(u"111"_s));
+    }
+
+    void theEndOfOneOfSeveralChangesNothing()
+    {
+        // The rule itself, on many random ways with three devices of the teacher: as long as a student
+        // is coupled, the end of another coupling switches nothing on and takes nothing away, and
+        // devices that know the same say the same (review round 11)
+        m_practice->addTask(m_card, m_student, u"Bourrée"_s);
+        hold(m_card, u"2026-11-17"_s);
+        const auto back = qScopeGuard([&] {
+            delete m_practice;
+            delete m_data;
+            m_data = new DataService(m_store, nullptr);
+            m_practice = new Practice(m_data);
+        });
+        const auto use = [&](Store &device) {
+            delete m_practice;
+            delete m_data;
+            m_data = new DataService(&device, nullptr);
+            m_practice = new Practice(m_data);
+        };
+        static qint64 now;
+        now = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        const auto says = [&] {
+            const QVariantMap c = m_data->coupling(m_student);
+            QStringList out;
+            for (const QString &what : { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s })
+                out << c.value(what).toString();
+            for (const QVariant &q : m_data->openQuestions(m_student))
+                out << q.toMap().value(u"id"_s).toString();
+            std::sort(out.begin() + 3, out.end());
+            const QJsonObject days = QJsonDocument::fromJson(c.value(u"practice_days"_s).toString().toUtf8()).object();
+            for (auto it = days.constBegin(); it != days.constEnd(); ++it)
+                out << it.key() + (it.value().toObject().value(u"on"_s).toBool() ? u"+"_s : u"-"_s);
+            return out.join(u' ');
+        };
+        int ends = 0, several = 0;
+        for (int seed = 1; seed <= 40; ++seed) {
+            QRandomGenerator dice(static_cast<quint32>(seed));
+            // Three devices, each with its own clock, all from the same state
+            Database db[3];
+            std::unique_ptr<Store> store[3];
+            static qint64 off[3];
+            off[1] = qint64(dice.bounded(1200000)) - 600000;
+            off[2] = qint64(dice.bounded(1200000)) - 600000;
+            qint64 (*const clocks[3])() { [] { return now; }, [] { return now + off[1]; }, [] { return now + off[2]; } };
+            for (int i = 0; i < 3; ++i) {
+                QString error;
+                const QString file = m_dir.filePath(u"end-%1-%2.db"_s.arg(seed).arg(i));
+                QVERIFY2(DatabaseTestAccess::openTestMode(db[i], file, &error), qPrintable(error));
+                store[i] = std::make_unique<Store>(&db[i]);
+                QVERIFY(store[i]->applyRemote(m_store->changesSince(store[i]->versionVector())) >= 0);
+                db[i].clock().setWallClock(clocks[i]);
+            }
+            int asked = 0;
+            QStringList way, started;   // in the order of the starts: ids have none
+            for (int step = 0; step < 40; ++step) {
+                now += 1000 + dice.bounded(60000);
+                const int d = dice.bounded(3), action = dice.bounded(10);
+                use(*store[d]);
+                const QVariantList active = m_data->couplings();
+                if (action <= 1) {   // coupled anew, mostly when it is not coupled
+                    if (!active.isEmpty() && dice.bounded(4) != 0)
+                        continue;
+                    way << u"%1 starts"_s.arg(d);
+                    started << m_data->startCoupling(m_student, { { u"server"_s, u"https://cloud.example.org"_s }, { u"share_id"_s, u"8"_s },
+                                                                  { u"token"_s, u"T"_s }, { u"created"_s, u"2026-11-17"_s } });
+                    QVERIFY(!started.last().isEmpty());
+                } else if (action <= 3) {   // one of them ends
+                    if (active.isEmpty())
+                        continue;
+                    QStringList here;
+                    for (const QString &id : std::as_const(started))
+                        if (std::any_of(active.begin(), active.end(), [&](const QVariant &v) { return v.toMap().value(u"id"_s) == id; }))
+                            here << id;
+                    const QString id = here.at(dice.bounded(int(here.size())));
+                    const QString before = says();
+                    way << u"%1 ends number %2 of %3"_s.arg(d).arg(started.indexOf(id) + 1).arg(active.size());
+                    QVERIFY(m_data->endCouplings(m_student, { id }, true));
+                    ++ends;
+                    if (active.size() < 2)
+                        continue;
+                    ++several;
+                    if (const QString after = says(); after != before)
+                        QFAIL(qPrintable(u"seed %1: \"%2\" became \"%3\"\n%4"_s.arg(QString::number(seed), before, after, way.join(u'\n'))));
+                } else if (action <= 6) {   // two devices meet
+                    const int other = (d + 1 + dice.bounded(2)) % 3;
+                    way << u"%1 and %2 meet"_s.arg(d).arg(other);
+                    QVERIFY(store[other]->applyRemote(store[d]->changesSince(store[other]->versionVector())) >= 0);
+                    QVERIFY(store[d]->applyRemote(store[other]->changesSince(store[d]->versionVector())) >= 0);
+                    const QString here = says();
+                    use(*store[other]);
+                    if (const QString there = says(); there != here)
+                        QFAIL(qPrintable(u"seed %1: here \"%2\", there \"%3\"\n%4"_s.arg(QString::number(seed), here, there, way.join(u'\n'))));
+                } else if (active.isEmpty()) {
+                    continue;
+                } else if (action == 7) {
+                    const QString what = QStringList { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s }.at(dice.bounded(3));
+                    way << u"%1 switches %2 off"_s.arg(QString::number(d), what);
+                    QVERIFY(m_data->allowInBooklet(m_student, what, false));
+                } else if (action == 8) {
+                    way << u"%1 gets a question"_s.arg(d);
+                    m_data->applyFeedback(m_student, {}, { QVariantMap { { u"id"_s, u"q%1"_s.arg(++asked) }, { u"text"_s, u"Wo?"_s }, { u"at"_s, 1763600000000.0 + asked } } });
+                } else {
+                    way << u"%1 gets a day"_s.arg(d);
+                    m_data->applyAnswers(m_student, {}, { { u"2026-11-%1"_s.arg(18 + dice.bounded(4)), QVariantMap { { u"on"_s, dice.bounded(3) != 0 }, { u"at"_s, 1000.0 + step } } } });
+                }
+            }
+            use(*m_store);   // before the stores of this way are gone
+        }
+        QVERIFY2(several > 40, qPrintable(u"%1 of %2 ends beside another one"_s.arg(several).arg(ends)));
     }
 
     void aMembershipBeforeItsCardLeavesTheBookletAlone()
