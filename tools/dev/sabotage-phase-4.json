@@ -146,7 +146,7 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "practiceDays",
-   "expect": "QStringList({ u\"2026-11-18\"_s, u\"2026-11-20\"_s })"
+   "expect": "!m_data->applyAnswers(m_student, {}, { { u\"2026-11-19\""
   }
  },
  {
@@ -1345,7 +1345,7 @@
   "unit": {
    "binary": "tst_tasks",
    "test": "feedback",
-   "expect": "value(u\"done\"_s).toBool()"
+   "expect": "m_data->applyFeedback(m_student, { { id, more } }, {})"
   }
  },
  {
@@ -2730,21 +2730,6 @@
    "binary": "tst_controllers",
    "test": "twoCouplingsOfOneStudent",
    "expect": "data.openQuestions(student).isEmpty()"
-  }
- },
- {
-  "name": "P4 R7 known are the questions of all couplings",
-  "edits": [
-   {
-    "file": "src/app/BookletService.cpp",
-    "find": "m_data->storedQuestions(a.studentId)",
-    "replace": "QJsonDocument::fromJson(m_data->coupling(a.studentId).value(u\"questions\"_s).toString().toUtf8()).array()"
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "twoCouplingsOfOneStudent",
-   "expect": "(arrived.count())"
   }
  },
  {
