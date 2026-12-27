@@ -31,6 +31,9 @@ inline QList<QString> answerParts()
 //! 2^53, in ms: from there on a number has no "a little later" any more, no word could follow
 inline constexpr double FarthestTime = 9007199254740992.0;
 
+//! Practice days older than that many days are dropped
+inline constexpr int DaysKept = 120;
+
 //! An answer in the words of format 1 ("practiced") and back
 inline QJsonObject fromOldApp(QJsonObject answer)
 {

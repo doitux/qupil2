@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "Schema.h"
 
+#include <QDate>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -423,6 +424,11 @@ QString joined(const QString &field, const QString &ours, const QString &theirs)
         for (auto it = more.constBegin(); it != more.constEnd(); ++it)
             if (Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
                 days.insert(it.key(), it.value());
+        // Not for ever, and counted from the newest of them, not from today: the same on every device
+        const QDate newest = days.isEmpty() ? QDate() : QDate::fromString(days.keys().last(), Qt::ISODate);
+        for (const QString &day : days.keys())
+            if (newest.isValid() && day < newest.addDays(-Booklet::DaysKept).toString(Qt::ISODate))
+                days.remove(day);
         return text(QJsonDocument(days));
     }
     // Every question once, and read is read

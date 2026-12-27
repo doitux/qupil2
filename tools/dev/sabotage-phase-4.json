@@ -2748,21 +2748,6 @@
   }
  },
  {
-  "name": "P4 R7 a question that moves is no news",
-  "edits": [
-   {
-    "file": "src/app/DataServiceTasks.cpp",
-    "find": "stored = stored || merged != known;",
-    "replace": "stored = stored || merged != here;"
-   }
-  ],
-  "unit": {
-   "binary": "tst_tasks",
-   "test": "questionsAndRead",
-   "expect": "!m_data->applyFeedback(m_student, {}, m_data->storedQuestions"
-  }
- },
- {
   "name": "P4 R7 uploads belong to the folder",
   "edits": [
    {
@@ -3952,7 +3937,37 @@
   "unit": {
    "binary": "tst_studentbook",
    "test": "aQuestionThatCameDuringTheFetchStays",
-   "expect": "news"
+   "expect": "noNews"
+  }
+ },
+ {
+  "name": "P4 R7 a question that moves is no news",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            return std::none_of(known.begin(), known.end(), [&]",
+    "replace": "            return std::none_of(here.begin(), here.end(), [&]"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "questionsAndRead",
+   "expect": "!m_data->applyFeedback(m_student, {}, m_data->storedQuestions"
+  }
+ },
+ {
+  "name": "P4 R12 the days do not grow for ever",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "            if (newest.isValid() && day < newest",
+    "replace": "            if (false && day < newest"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatSeveralHeardIsPutTogether",
+   "expect": "kept"
   }
  }
 ]

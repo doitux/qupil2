@@ -36,10 +36,11 @@ is one row with all its fields.
   survive.
 * Two fields are put together instead, whoever wrote last: `coupling.questions` (every question once,
   read is read) and `coupling.practice_days` (per day the word that counts, `Booklet::dayCounts`). They
-  hold what several devices of the teacher heard from a student, and nothing is ever taken out of them,
-  so the order of the changes does not matter (`Schema::isJoined`, `Schema::joined`; the same for a write
+  hold what several devices of the teacher heard from a student, and nothing is ever taken out of them
+  (but days 120 days before the newest one), so the order of the changes does not matter (`Schema::isJoined`, `Schema::joined`; the same for a write
   on this device). A Qupil from before this rule still takes the newer write as a whole; it has
-  everything again with the next write of an updated device.
+  everything again with the next write of an updated device. An ended coupling is not written again: what
+  differed there before the update stays different (OP-102).
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
   later. That keeps the bookkeeping small: a record created once and never

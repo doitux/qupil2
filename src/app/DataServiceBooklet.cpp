@@ -23,7 +23,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr int kDaysKept = 120;   // practice days older than that are dropped
+constexpr int kDaysKept = Qupil::Booklet::DaysKept;
 
 //! The practice days, without those of long ago
 QJsonObject daysOf(const QVariantMap &coupling)
