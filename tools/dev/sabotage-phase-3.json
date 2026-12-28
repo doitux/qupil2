@@ -399,8 +399,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->correct",
-    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->correct"
+    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    const QString made = card.isEmpty() ? QString() : m_practice->correct",
+    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    const QString made = card.isEmpty() ? QString() : m_practice->correct"
    },
    {
     "file": "src/app/Practice.cpp",
@@ -539,8 +539,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "    return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && task.value(u\"student_id\"_s).toString() == student && m_practice->removeTask(id);",
-    "replace": "    return practiceWritable(membershipId, &card, &student) && m_practice->removeTask(id);"
+    "find": "    return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && task.value(u\"student_id\"_s).toString() == student && write.end(m_practice->removeTask(id));",
+    "replace": "    return practiceWritable(membershipId, &card, &student) && write.end(m_practice->removeTask(id));"
    }
   ],
   "unit": {
@@ -1049,8 +1049,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->choose",
-    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    return card.isEmpty() ? QString() : m_practice->choose"
+    "find": "membership.value(u\"student_id\"_s).toString() != studentId || lessonEnded(membership, today()))\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    const QString made = card.isEmpty() ? QString() : m_practice->choose",
+    "replace": "membership.value(u\"student_id\"_s).toString() != studentId)\n        return {};\n    const QString card = m_practice->cardOf(membershipId);\n    const QString made = card.isEmpty() ? QString() : m_practice->choose"
    }
   ],
   "unit": {
@@ -1079,8 +1079,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "&& task.value(u\"student_id\"_s).toString() == student && m_practice->moveTask(id, delta)",
-    "replace": "&& m_practice->moveTask(id, delta)"
+    "find": "&& task.value(u\"student_id\"_s).toString() == student && write.end(m_practice->moveTask(id, delta))",
+    "replace": "&& write.end(m_practice->moveTask(id, delta))"
    }
   ],
   "unit": {
@@ -1449,8 +1449,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && task.value(u\"student_id\"_s).toString() == student && m_practice->removeTask(id);",
-    "replace": "return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && m_practice->removeTask(id);"
+    "find": "return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && task.value(u\"student_id\"_s).toString() == student && write.end(m_practice->removeTask(id));",
+    "replace": "return practiceWritable(membershipId, &card, &student) && task.value(u\"card_id\"_s).toString() == card\n           && write.end(m_practice->removeTask(id));"
    }
   ],
   "unit": {
@@ -3699,7 +3699,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "        return !planId.isEmpty() && deletePlan(planId, groupCopies(u\"plan\"_s, planId).size() > 1);",
+    "find": "        return !planId.isEmpty() && write.end(deletePlan(planId, groupCopies(u\"plan\"_s, planId).size() > 1));",
     "replace": "        return false;"
    }
   ],
@@ -4314,8 +4314,8 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "    return m_store->endBatch(ok) && ok ? target : QString();",
-    "replace": "    return m_store->endBatch(ok) && ok && target.isNull() ? target : QString();"
+    "find": "    return write.end(ok) ? target : QString();",
+    "replace": "    return write.end(ok) && target.isNull() ? target : QString();"
    }
   ],
   "unit": {

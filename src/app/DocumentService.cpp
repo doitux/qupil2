@@ -723,22 +723,32 @@ QString DocumentService::programmeHtml(const QString &eventId) const
 
 QString DocumentService::archiveEvent(const QString &eventId)
 {
+    Qupil::Store::Transaction write(m_data->m_store);
     const QVariantMap e = m_data->get(u"event"_s, eventId);
     if (e.isEmpty())
         return {};
     // "2026-11-02_16:00 Herbstvorspiel" (as in Qupil 1.x): sorts by date, same title replaces
     const QString title = (e.value(u"date"_s).toString() + u'_' + e.value(u"time"_s).toString() + u' '
                            + e.value(u"title"_s).toString()).trimmed();
+    // As for a student: a read that failed must not look like "nothing there" (S1)
+    const int failedBefore = m_data->m_failedReads;
     const QString html = programmeHtml(eventId);
-    for (const QVariant &v : m_data->eventArchive()) {
+    const QVariantList entries = m_data->eventArchive();
+    if (m_data->m_failedReads != failedBefore) {
+        qWarning("Archive: a read failed, the event is not archived");
+        return {};
+    }
+    for (const QVariant &v : entries) {
         const QVariantMap a = v.toMap();
         if (a.value(u"title"_s).toString() == title) {
-            m_data->update(u"event_archive"_s, a.value(u"id"_s).toString(), { { u"content"_s, TextPack::pack(html) } });
-            return a.value(u"id"_s).toString();
+            return write.end(m_data->update(u"event_archive"_s, a.value(u"id"_s).toString(), { { u"content"_s, TextPack::pack(html) } }))
+                       ? a.value(u"id"_s).toString()
+                       : QString();
         }
     }
     // Stored packed: archive entries are large and rarely opened
-    return m_data->create(u"event_archive"_s, { { u"title"_s, title }, { u"content"_s, TextPack::pack(html) } });
+    const QString made = m_data->create(u"event_archive"_s, { { u"title"_s, title }, { u"content"_s, TextPack::pack(html) } });
+    return write.end(!made.isEmpty()) ? made : QString();
 }
 
 // ---------------------------------------------------------------------------- student archive
@@ -982,6 +992,7 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
 
 QString DocumentService::archiveStudent(const QString &studentId)
 {
+    Qupil::Store::Transaction write(m_data->m_store);
     const QVariantMap s = m_data->get(u"student"_s, studentId);
     if (s.isEmpty())
         return {};
@@ -1001,7 +1012,6 @@ QString DocumentService::archiveStudent(const QString &studentId)
     // also an entry that was deleted before. The earlier content of an entry that is still
     // there is kept first as an entry of its own, with its own date (S1); an entry the teacher
     // deleted is replaced without a copy.
-    store->beginBatch();
     bool ok = true;
     const QVariantMap earlier = store->get(u"student_archive"_s, studentId);
     if (!earlier.isEmpty()) {
@@ -1021,7 +1031,7 @@ QString DocumentService::archiveStudent(const QString &studentId)
         withId.insert(u"id"_s, studentId);
         ok = !store->create(u"student_archive"_s, withId).isEmpty();
     }
-    if (!store->endBatch(ok) || !ok)
+    if (!write.end(ok))
         return {};
     // Read back what was stored: only an entry that can be unpacked to exactly what was
     // written counts as archived (D-29, I-20: no deletion on an unconfirmed archive)

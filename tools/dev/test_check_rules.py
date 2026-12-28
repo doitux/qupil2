@@ -211,6 +211,22 @@ def _(root):
         "| `A-2` | Zweite Regel | nicht berührt | nicht anwendbar: diese Änderung hat keine Daten |\n", ""))
 
 
+def dated_key(root, since):
+    make_repo(root)   # the report is of 2026-12-18
+    (root / ".qupil-wissen/themen/qupil2-entwicklungsleitlinien.md").write_text(GUIDELINES.replace(
+        "<!-- abgleich-end -->", f"- `A-3` Dritte Regel (Berichte ab {since})\n<!-- abgleich-end -->"), encoding="utf-8")
+
+
+@case("a rule that came after the report asks nothing of it", "")
+def _(root):
+    dated_key(root, "2026-12-19")
+
+
+@case("a rule from the day of the report counts", "Abgleich: no row for A-3")
+def _(root):
+    dated_key(root, "2026-12-18")
+
+
 @case("'nicht anwendbar' without a reason fails", "'nicht anwendbar' needs a reason")
 def _(root):
     make_repo(root, report=lambda c: good_report(c).replace("nicht anwendbar: diese Änderung hat keine Daten",
@@ -826,6 +842,73 @@ def _(root):
 @case("a QML call without the loaded text fails", "Data.updateNote with 4 arguments, needs 6")
 def _(root):
     return gate_repo(root, GATED_CPP, 'Item { onAccepted: Data.updateNote(id, day, f(a, "x, y"), all) }\n')
+
+
+# ---------------------------------------------------------------- one step (review round 14)
+
+STEP_CPP = ("bool DataService::finishAll(const QString &id)\n{\n"
+            "    Qupil::Store::Transaction write(m_store);\n"
+            "    const QVariantMap t = m_store->get(u\"task\"_s, id);\n"
+            "    return !t.isEmpty() && write.end(m_store->update(u\"task\"_s, id, {}));\n}\n\n"
+            "bool DataService::rename(const QString &id)\n{\n    return m_store->update(u\"task\"_s, id, {});\n}\n\n"
+            "QVariantMap DataService::taskOf(const QString &id) const\n{\n    return m_store->get(u\"task\"_s, id);\n}\n")
+BEGIN = "    Qupil::Store::Transaction write(m_store);\n"
+
+
+def step_repo(root, cpp):
+    make_repo(root)
+    (root / "src/app/DataService.cpp").write_text(cpp, encoding="utf-8")
+    exempt = {"archiveHtml": 0, "convertLegacyArchives": 0, "convertNext": 0, "archiveEntry": 0}
+    (root / "src/app/DocumentService.cpp").write_text(
+        "".join(f"void DocumentService::{n}()\n{{\n}}\n\n" for n in exempt), encoding="utf-8")
+    return {"extra": ["check_one_step"]}
+
+
+@case("reading and writing in one transaction, one write alone and reading alone pass", "")
+def _(root):
+    return step_repo(root, STEP_CPP)
+
+
+@case("reading and writing without a transaction fails", "finishAll reads and writes without one transaction")
+def _(root):
+    return step_repo(root, STEP_CPP.replace(BEGIN, ""))
+
+
+@case("a transaction after the read fails", "finishAll reads and writes without one transaction")
+def _(root):
+    read = "    const QVariantMap t = m_store->get(u\"task\"_s, id);\n"
+    return step_repo(root, STEP_CPP.replace(BEGIN + read, read + BEGIN))
+
+
+@case("a transaction only in a comment does not count for a step", "finishAll reads and writes without one transaction")
+def _(root):
+    return step_repo(root, STEP_CPP.replace(BEGIN, "    //" + BEGIN))
+
+
+@case("reading and writing through other functions fails", "both reads and writes without one transaction")
+def _(root):
+    return step_repo(root, STEP_CPP + "\nbool DataService::both(const QString &id)\n{\n"
+                                      "    return !taskOf(id).isEmpty() && rename(id);\n}\n")
+
+
+@case("two writes without a transaction fail", "twice reads and writes without one transaction")
+def _(root):
+    return step_repo(root, STEP_CPP + "\nbool DataService::twice(const QString &id)\n{\n"
+                                      "    return rename(id) && rename(id);\n}\n")
+
+
+@case("the old batch in a service fails", "twice uses beginBatch()")
+def _(root):
+    return step_repo(root, STEP_CPP + "\nbool DataService::twice(const QString &id)\n{\n    m_store->beginBatch();\n"
+                                      "    return m_store->endBatch(rename(id) && rename(id));\n}\n")
+
+
+@case("an exception that does not exist any more fails", "convertNext in ONE_STEP_NOT_NEEDED does not exist")
+def _(root):
+    options = step_repo(root, STEP_CPP)
+    p = root / "src/app/DocumentService.cpp"
+    p.write_text(p.read_text(encoding="utf-8").replace("convertNext", "convertOne"), encoding="utf-8")
+    return options
 
 
 def main():

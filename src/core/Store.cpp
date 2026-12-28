@@ -86,6 +86,7 @@ bool Store::endBatch(bool commit)
 
 void Store::touched(const QString &entity)
 {
+    ++m_writes;
     m_pending.insert(entity);
 }
 
@@ -246,6 +247,7 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
 {
     if (m_batchDepth > 0 && !m_batchOk)
         return fail(u"transaction was not started"_s);
+    ++m_writes;
     const QHash<QString, Clock> before = clocks(def->name, id);
     // The newest also when the sync, on its own connection, has just brought a change from a device
     // whose clock is ahead: this connection's clock has not heard of it

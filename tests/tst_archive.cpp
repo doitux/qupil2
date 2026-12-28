@@ -170,6 +170,19 @@ private slots:
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);   // readable again: archived
     }
 
+    void anEventIsNotArchivedWithAFailedRead()
+    {
+        // The same for an event: "Archivieren und löschen" goes by the answer (review round 14)
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Wintervorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"ALTER TABLE event_item RENAME TO event_item_unreadable"_s));
+        const QString refused = m_docs->archiveEvent(event);
+        QVERIFY(q.exec(u"ALTER TABLE event_item_unreadable RENAME TO event_item"_s));
+        QCOMPARE(refused, QString());
+        QVERIFY(m_store->select(u"event_archive"_s, u"deleted = 0"_s).isEmpty());
+        QVERIFY(!m_docs->archiveEvent(event).isEmpty());
+    }
+
     void legacyUpkeepNeedsCheckedBackup()
     {
         // S2: entries of Qupil 1.x are changed in place only after a checked safety backup;

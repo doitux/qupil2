@@ -250,18 +250,19 @@ bool DataService::isCoupled(const QString &studentId) const
 
 bool DataService::allowInBooklet(const QString &studentId, const QString &what, bool allowed)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantList all = couplingsTogether(studentId);
     if (all.isEmpty() || !kAllowed.contains(what))
         return false;
-    m_store->beginBatch();
     bool ok = true;
     for (const QVariant &v : all)
         ok = m_store->update(u"coupling"_s, v.toMap().value(u"id"_s).toString(), { { what, allowed ? 1 : 0 } }) && ok;
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
 {
+    Qupil::Store::Transaction write(m_store);
     // Which couplings of the student had ended, as far as this device knows: after those it is a new
     // start. One it does not know of, or not the end of, counts together with it (couplingsTogether)
     QJsonObject after;
@@ -269,13 +270,14 @@ QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
         after.insert(v.toMap().value(u"id"_s).toString(), noteOf(v.toMap()));
     fields.insert(u"written"_s, QString::fromUtf8(QJsonDocument(QJsonObject { { u"after"_s, after } }).toJson(QJsonDocument::Compact)));
     fields.insert(u"student_id"_s, studentId);
-    return create(u"coupling"_s, fields);
+    const QString made = create(u"coupling"_s, fields);
+    return write.end(!made.isEmpty()) ? made : QString();
 }
 
 bool DataService::endCouplings(const QString &studentId, const QStringList &ids, bool confirmed)
 {
+    Qupil::Store::Transaction write(m_store);
     // Nothing is handed on: what stays asks for it (couplingsTogether)
-    m_store->beginBatch();
     bool ok = true;
     for (const QString &id : ids) {
         const QVariantMap c = m_store->get(u"coupling"_s, id);
@@ -289,7 +291,7 @@ bool DataService::endCouplings(const QString &studentId, const QStringList &ids,
         if (!fields.isEmpty())
             ok = m_store->update(u"coupling"_s, id, fields) && ok;
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QVariantList DataService::openLinks(const QString &studentId) const
@@ -365,11 +367,11 @@ QVariantList DataService::openTasksBefore(const QString &membershipId, const QSt
 
 bool DataService::saveTasks(const QString &membershipId, const QString &date, const QVariantList &list, bool forAll)
 {
+    Qupil::Store::Transaction write(m_store);
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
     const QString today = Qupil::Clock::today().toString(Qt::ISODate);
 
-    m_store->beginBatch();
     bool ok = true;
     QSet<QString> kept;
     int position = 0;
@@ -432,7 +434,7 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                 ok = ok && m_store->remove(u"task"_s, id);
         }
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::closeTask(const QString &id, bool closed)
@@ -442,11 +444,11 @@ bool DataService::closeTask(const QString &id, bool closed)
 
 bool DataService::deleteTask(const QString &id, bool forAll)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList { id })
         ok = ok && m_store->remove(u"task"_s, copy);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QJsonArray DataService::storedQuestions(const QString &studentId, bool ofEndedToo) const
@@ -505,6 +507,7 @@ QVariantList DataService::openQuestions(const QString &studentId) const
 
 bool DataService::markQuestionsRead(const QString &studentId, const QString &questionId)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return false;
@@ -522,8 +525,8 @@ bool DataService::markQuestionsRead(const QString &studentId, const QString &que
     }
     if (!changed)
         return true;
-    return m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
-                           { { u"questions"_s, QString::fromUtf8(QJsonDocument(stored).toJson(QJsonDocument::Compact)) } });
+    return write.end(m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
+                                     { { u"questions"_s, QString::fromUtf8(QJsonDocument(stored).toJson(QJsonDocument::Compact)) } }));
 }
 
 namespace {
@@ -603,6 +606,7 @@ bool DataService::setCouplingDevices(const QString &studentId, const QVariantLis
 bool DataService::applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions,
                                 bool *kept)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap c = coupling(studentId);
     if (kept)
         *kept = !c.isEmpty();
@@ -632,7 +636,6 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
         return task.value(u"deleted"_s).toInt() == 0
                && m_store->get(u"membership"_s, task.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString().isEmpty();
     };
-    m_store->beginBatch();
     bool ok = true;
     for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
         if (!own.contains(it.key())) {
@@ -681,7 +684,7 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
             return std::none_of(known.begin(), known.end(), [&](const QJsonValue &k) { return k.toObject().value(u"id"_s) == q.toObject().value(u"id"_s); });
         });
     }
-    ok = m_store->endBatch(ok) && ok;
+    ok = write.end(ok);
     if (kept)
         *kept = ok && answersKept;
     return ok && stored;

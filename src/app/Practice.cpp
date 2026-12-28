@@ -147,6 +147,7 @@ QString Practice::inFamily(const QString &column, const QStringList &family, QVa
 
 QString Practice::ensureCard(const QString &membershipId)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available())
         return {};
     Store *store = m_data->m_store;
@@ -163,18 +164,15 @@ QString Practice::ensureCard(const QString &membershipId)
                          : !shared.isEmpty()                    ? u"shared:"_s + shared
                                                                 : u"membership:"_s + membershipId;
     const QString id = QUuid::createUuidV5(kCardNamespace, name).toString(QUuid::WithoutBraces);
-    store->beginBatch();
     bool ok = true;
     const QVariantMap existing = store->get(u"lesson_card"_s, id);
-    if (!existing.isEmpty() && !isLive(existing)) {
-        store->endBatch(false);
+    if (!existing.isEmpty() && !isLive(existing))
         return {};   // deleted on another device: no card, nothing written to the lesson
-    }
     if (existing.isEmpty())
         ok = !store->create(u"lesson_card"_s, { { u"id"_s, id }, { u"tasks_enabled"_s, 1 }, { u"created"_s, m_data->today() } })
                   .isEmpty();
     ok = ok && store->update(u"membership"_s, membershipId, { { u"card_id"_s, id } });
-    if (!store->endBatch(ok) || !ok)
+    if (!write.end(ok))
         return {};
     return rootCard(id);   // empty for a card deleted on another device: no card, nothing written there
 }
@@ -211,6 +209,7 @@ bool Practice::isSingle(const QVariantMap &membership) const
 
 bool Practice::linkLessons(const QString &membershipId, const QString &otherMembershipId)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || membershipId == otherMembershipId)
         return false;
     Store *store = m_data->m_store;
@@ -224,14 +223,13 @@ bool Practice::linkLessons(const QString &membershipId, const QString &otherMemb
     if (card.isEmpty() || other.isEmpty())
         return false;
     if (card == other)
-        return true;
+        return write.end(true);
     // Different settings are never merged silently (O-14)
     if (tasksEnabled(card) != tasksEnabled(other))
         return false;
-    store->beginBatch();
     bool ok = m_data->keepTogether({ membershipId, otherMembershipId }, true);
     ok = ok && mergeCards(card, other);
-    return store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool Practice::cardHasContent(const QString &cardId) const
@@ -247,6 +245,7 @@ bool Practice::cardHasContent(const QString &cardId) const
 
 bool Practice::mergeCards(const QString &into, const QString &from)
 {
+    Store::Transaction write(m_data->m_store);
     Store *store = m_data->m_store;
     // Per student with closings on the card that joins: one closing of kind Joined builds on
     // the chain of the remaining card and settles the other chain, with both states as given,
@@ -296,11 +295,12 @@ bool Practice::mergeCards(const QString &into, const QString &from)
     ok = ok && store->update(u"lesson_card"_s, from, { { u"merged_into"_s, into } });
     for (const QVariantMap &j : std::as_const(joins))
         ok = ok && !store->create(u"lesson_close"_s, j).isEmpty();
-    return ok;
+    return write.end(ok);
 }
 
 int Practice::moveStudent(const QString &oldMembershipId, const QString &newMembershipId, int keepTasksEnabled)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || oldMembershipId == newMembershipId)
         return NotMoved;
     Store *store = m_data->m_store;
@@ -316,27 +316,27 @@ int Practice::moveStudent(const QString &oldMembershipId, const QString &newMemb
         return NotMoved;
     const QString target = rootCard(to.value(u"card_id"_s).toString());
     if (target == card)
-        return Moved;
+        return write.end(true) ? Moved : NotMoved;
     if (target.isEmpty() || !cardHasContent(target))
-        return store->update(u"membership"_s, newMembershipId, { { u"card_id"_s, card } }) ? Moved : NotMoved;
+        return write.end(store->update(u"membership"_s, newMembershipId, { { u"card_id"_s, card } })) ? Moved : NotMoved;
     // The new lesson has a card with tasks or history: both are joined, nothing disappears.
     // Different "Aufgaben verwenden" are never decided silently (O-14).
     if (tasksEnabled(card) != tasksEnabled(target)) {
         if (keepTasksEnabled != 0 && keepTasksEnabled != 1)
             return NeedsChoice;
     }
-    store->beginBatch();
     bool ok = true;
     if (keepTasksEnabled == 0 || keepTasksEnabled == 1)
         ok = store->update(u"lesson_card"_s, card, { { u"tasks_enabled"_s, keepTasksEnabled } });
     ok = ok && mergeCards(card, target);
-    return store->endBatch(ok) && ok ? Merged : NotMoved;
+    return write.end(ok) ? Merged : NotMoved;
 }
 
 bool Practice::setTasksEnabled(const QString &cardId, bool on)
 {
+    Store::Transaction write(m_data->m_store);
     const QString card = available() ? rootCard(cardId) : QString();
-    return !card.isEmpty() && m_data->m_store->update(u"lesson_card"_s, card, { { u"tasks_enabled"_s, on ? 1 : 0 } });
+    return !card.isEmpty() && write.end(m_data->m_store->update(u"lesson_card"_s, card, { { u"tasks_enabled"_s, on ? 1 : 0 } }));
 }
 
 bool Practice::tasksEnabled(const QString &cardId) const
@@ -359,6 +359,7 @@ bool Practice::taskManagementActive(const QString &studentId, const QString &car
 
 QStringList Practice::studentsOf(const QString &cardId, const QString &onDate)
 {
+    Store::Transaction write(m_data->m_store);
     // The members on that day (today if none): of a group lesson all of them (their memberships
     // get the card), of single lessons the student whose lessons carry the card. end_date is the
     // first day without the student: a lesson before it still counts – also an end planned
@@ -384,6 +385,7 @@ QStringList Practice::studentsOf(const QString &cardId, const QString &onDate)
                 students << m.value(u"student_id"_s).toString();
         }
     }
+    write.end(true);   // the cards made on the way
     return students;
 }
 
@@ -398,21 +400,24 @@ int Practice::nextPosition(const QString &table, const QString &where, const QVa
 QString Practice::addTask(const QString &cardId, const QString &studentId, const QString &title, int kind, int state,
                           bool isPrivate)
 {
+    Store::Transaction write(m_data->m_store);
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty() || studentId.isEmpty() || title.trimmed().isEmpty() || state < Planned || state > Finished)
         return {};
     if (!stillHasLesson(card, studentId))
         return {};
-    return m_data->m_store->create(u"practice_task"_s,
-                                   { { u"card_id"_s, card }, { u"student_id"_s, studentId }, { u"title"_s, title.trimmed() },
-                                     { u"kind"_s, kind == ToDo ? 1 : 0 }, { u"state"_s, state }, { u"private"_s, isPrivate ? 1 : 0 },
-                                     { u"position"_s, nextPosition(u"practice_task"_s, u"card_id = ? AND student_id = ?"_s,
-                                                                   { card, studentId }) },
-                                     { u"created"_s, m_data->today() } });
+    const QString made = m_data->m_store->create(u"practice_task"_s,
+                                                 { { u"card_id"_s, card }, { u"student_id"_s, studentId }, { u"title"_s, title.trimmed() },
+                                                   { u"kind"_s, kind == ToDo ? 1 : 0 }, { u"state"_s, state }, { u"private"_s, isPrivate ? 1 : 0 },
+                                                   { u"position"_s, nextPosition(u"practice_task"_s, u"card_id = ? AND student_id = ?"_s,
+                                                                                 { card, studentId }) },
+                                                   { u"created"_s, m_data->today() } });
+    return write.end(!made.isEmpty()) ? made : QString();
 }
 
 QString Practice::addGroupTask(const QString &cardId, const QString &title, int kind, int state)
 {
+    Store::Transaction write(m_data->m_store);
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
@@ -421,13 +426,12 @@ QString Practice::addGroupTask(const QString &cardId, const QString &title, int 
         return {};
     const QString key = Qupil::newId();
     Store *store = m_data->m_store;
-    store->beginBatch();
     bool ok = true;
     for (const QString &student : students) {
         const QString id = addTask(card, student, title, kind, state);
         ok = ok && !id.isEmpty() && store->update(u"practice_task"_s, id, { { u"group_key"_s, key } });
     }
-    return store->endBatch(ok) && ok ? key : QString();
+    return write.end(ok) ? key : QString();
 }
 
 QString Practice::groupCopy(const QString &groupKey, const QString &studentId) const
@@ -441,7 +445,8 @@ QString Practice::groupCopy(const QString &groupKey, const QString &studentId) c
 
 bool Practice::updateLive(const QString &table, const QString &id, const QVariantMap &fields)
 {
-    return available() && isLive(m_data->m_store->get(table, id)) && m_data->m_store->update(table, id, fields);
+    Store::Transaction write(m_data->m_store);
+    return available() && isLive(m_data->m_store->get(table, id)) && write.end(m_data->m_store->update(table, id, fields));
 }
 
 bool Practice::setTaskTitle(const QString &taskId, const QString &title)
@@ -451,6 +456,7 @@ bool Practice::setTaskTitle(const QString &taskId, const QString &title)
 
 bool Practice::setTaskState(const QString &taskId, int state, const QString &pausedUntil)
 {
+    Store::Transaction write(m_data->m_store);
     if (state < Planned || state > Finished)
         return false;
     // B1 (17.12.2026), D-02: a finished task stays finished once a closing showed it finished
@@ -458,17 +464,17 @@ bool Practice::setTaskState(const QString &taskId, int state, const QString &pau
     const QVariantMap t = available() ? m_data->m_store->get(u"practice_task"_s, taskId) : QVariantMap();
     if (isLive(t) && t.value(u"state"_s).toInt() == Finished && state != Finished && !canReopen(taskId))
         return false;
-    return updateLive(u"practice_task"_s, taskId,
-                      { { u"state"_s, state }, { u"paused_until"_s, state == Paused ? pausedUntil : QString() },
-                        { u"finished"_s, state == Finished ? m_data->today() : QString() } });
+    return write.end(updateLive(u"practice_task"_s, taskId,
+                                { { u"state"_s, state }, { u"paused_until"_s, state == Paused ? pausedUntil : QString() },
+                                  { u"finished"_s, state == Finished ? m_data->today() : QString() } }));
 }
 
 bool Practice::setTaskPrivate(const QString &taskId, bool isPrivate, const QStringList &publicPointIds)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || !isLive(m_data->m_store->get(u"practice_task"_s, taskId)))
         return false;
     Store *store = m_data->m_store;
-    store->beginBatch();
     bool ok = store->update(u"practice_task"_s, taskId, { { u"private"_s, isPrivate ? 1 : 0 } });
     // Private: every point private (I-06). Public again: only the points the teacher chose
     for (const QVariant &v : m_data->rows(u"SELECT id FROM task_point WHERE deleted = 0 AND task_id = ?"_s, { taskId })) {
@@ -476,11 +482,12 @@ bool Practice::setTaskPrivate(const QString &taskId, bool isPrivate, const QStri
         const bool pointPrivate = isPrivate || !publicPointIds.contains(id);
         ok = ok && store->update(u"task_point"_s, id, { { u"private"_s, pointPrivate ? 1 : 0 } });
     }
-    return store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool Practice::moveRecord(const QString &table, const QString &id, const QString &scope, const QVariantList &binds, int delta)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || delta == 0)
         return false;
     QStringList order;
@@ -492,32 +499,32 @@ bool Practice::moveRecord(const QString &table, const QString &id, const QString
         return false;
     order.move(from, to);
     Store *store = m_data->m_store;
-    store->beginBatch();
     bool ok = true;
     for (qsizetype i = 0; i < order.size(); ++i)
         if (store->get(table, order.at(i)).value(u"position"_s).toInt() != i)
             ok = ok && store->update(table, order.at(i), { { u"position"_s, int(i) } });
-    return store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool Practice::moveTask(const QString &taskId, int delta)
 {
+    Store::Transaction write(m_data->m_store);
     const QVariantMap t = m_data->m_store->get(u"practice_task"_s, taskId);
-    return isLive(t) && moveRecord(u"practice_task"_s, taskId, u"card_id = ? AND student_id = ?"_s,
-                                   { t.value(u"card_id"_s), t.value(u"student_id"_s) }, delta);
+    return isLive(t) && write.end(moveRecord(u"practice_task"_s, taskId, u"card_id = ? AND student_id = ?"_s,
+                                             { t.value(u"card_id"_s), t.value(u"student_id"_s) }, delta));
 }
 
 bool Practice::removeTask(const QString &taskId)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || !isLive(m_data->m_store->get(u"practice_task"_s, taskId)))
         return false;
     Store *store = m_data->m_store;
-    store->beginBatch();
     bool ok = true;
     for (const QVariant &v : m_data->rows(u"SELECT id FROM task_point WHERE deleted = 0 AND task_id = ?"_s, { taskId }))
         ok = ok && store->remove(u"task_point"_s, v.toMap().value(u"id"_s).toString());
     ok = ok && store->remove(u"practice_task"_s, taskId);
-    return store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool Practice::stillHasLesson(const QString &card, const QString &studentId) const
@@ -536,6 +543,7 @@ bool Practice::stillHasLesson(const QString &card, const QString &studentId) con
 
 QString Practice::addPoint(const QString &taskId, const QString &text, bool isPrivate)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || text.trimmed().isEmpty())
         return {};
     const QVariantMap t = m_data->m_store->get(u"practice_task"_s, taskId);
@@ -543,9 +551,10 @@ QString Practice::addPoint(const QString &taskId, const QString &text, bool isPr
         return {};
     // A point of a private task is private (I-06)
     const bool pointPrivate = isPrivate || t.value(u"private"_s).toInt() != 0;
-    return m_data->m_store->create(u"task_point"_s,
-                                   { { u"task_id"_s, taskId }, { u"text"_s, text.trimmed() }, { u"private"_s, pointPrivate ? 1 : 0 },
-                                     { u"position"_s, nextPosition(u"task_point"_s, u"task_id = ?"_s, { taskId }) } });
+    const QString made = m_data->m_store->create(u"task_point"_s,
+                                                 { { u"task_id"_s, taskId }, { u"text"_s, text.trimmed() }, { u"private"_s, pointPrivate ? 1 : 0 },
+                                                   { u"position"_s, nextPosition(u"task_point"_s, u"task_id = ?"_s, { taskId }) } });
+    return write.end(!made.isEmpty()) ? made : QString();
 }
 
 bool Practice::setPointText(const QString &pointId, const QString &text)
@@ -555,11 +564,12 @@ bool Practice::setPointText(const QString &pointId, const QString &text)
 
 bool Practice::setPointPrivate(const QString &pointId, bool isPrivate)
 {
+    Store::Transaction write(m_data->m_store);
     const QVariantMap p = m_data->m_store->get(u"task_point"_s, pointId);
     // A point of a private task cannot be public on its own (I-06)
     if (!isPrivate && m_data->m_store->get(u"practice_task"_s, p.value(u"task_id"_s).toString()).value(u"private"_s).toInt() != 0)
         return false;
-    return updateLive(u"task_point"_s, pointId, { { u"private"_s, isPrivate ? 1 : 0 } });
+    return write.end(updateLive(u"task_point"_s, pointId, { { u"private"_s, isPrivate ? 1 : 0 } }));
 }
 
 bool Practice::tickPoint(const QString &pointId, const QString &date)
@@ -574,14 +584,16 @@ bool Practice::untickPoint(const QString &pointId)
 
 bool Practice::movePoint(const QString &pointId, int delta)
 {
+    Store::Transaction write(m_data->m_store);
     const QVariantMap p = m_data->m_store->get(u"task_point"_s, pointId);
-    return isLive(p) && moveRecord(u"task_point"_s, pointId, u"task_id = ?"_s, { p.value(u"task_id"_s) }, delta);
+    return isLive(p) && write.end(moveRecord(u"task_point"_s, pointId, u"task_id = ?"_s, { p.value(u"task_id"_s) }, delta));
 }
 
 bool Practice::removePoint(const QString &pointId)
 {
+    Store::Transaction write(m_data->m_store);
     return available() && isLive(m_data->m_store->get(u"task_point"_s, pointId))
-           && m_data->m_store->remove(u"task_point"_s, pointId);
+           && write.end(m_data->m_store->remove(u"task_point"_s, pointId));
 }
 
 QVariantMap Practice::pointRecord(const QVariantMap &row)
@@ -645,15 +657,18 @@ QVariantMap Practice::point(const QString &pointId) const
 
 QString Practice::addLesson(const QString &cardId, const QString &date, const QString &preparation)
 {
+    Store::Transaction write(m_data->m_store);
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty() || date.isEmpty())
         return {};
-    return m_data->m_store->create(u"lesson_entry"_s, { { u"card_id"_s, card }, { u"date"_s, date }, { u"state"_s, 0 },
-                                                        { u"preparation"_s, preparation } });
+    const QString made = m_data->m_store->create(u"lesson_entry"_s, { { u"card_id"_s, card }, { u"date"_s, date }, { u"state"_s, 0 },
+                                                                      { u"preparation"_s, preparation } });
+    return write.end(!made.isEmpty()) ? made : QString();
 }
 
 bool Practice::moveLesson(const QString &entryId, const QString &date)
 {
+    Store::Transaction write(m_data->m_store);
     // A different date, the same lesson (I-01); its closings are not touched
     const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
     if (!isLive(entry) || date.isEmpty())
@@ -690,13 +705,13 @@ bool Practice::moveLesson(const QString &entryId, const QString &date)
         moved.set << discarded;
         notDiscarded(lessons, date, discarded);
     }
-    m_data->m_store->beginBatch();
     const bool ok = storeMarks(lessons) && updateLive(u"lesson_entry"_s, entryId, { { u"date"_s, date } });
-    return m_data->m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool Practice::cancelLesson(const QString &entryId)
 {
+    Store::Transaction write(m_data->m_store);
     // A lesson that was closed is not cancelled afterwards
     if (!available()
         || !m_data->rows(u"SELECT id FROM lesson_close WHERE deleted = 0 AND entry_id = ? LIMIT 1"_s, { entryId }).isEmpty())
@@ -704,13 +719,13 @@ bool Practice::cancelLesson(const QString &entryId)
     QList<LessonMarks> lessons = lessonMarks(m_data->m_store->get(u"lesson_entry"_s, entryId).value(u"card_id"_s).toString());
     if (const int at = indexOf(lessons, entryId); at >= 0)
         settleDay(lessons, at, true);
-    m_data->m_store->beginBatch();
     const bool ok = storeMarks(lessons) && updateLive(u"lesson_entry"_s, entryId, { { u"state"_s, 2 } });
-    return m_data->m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool Practice::handMarks(const QString &entryId, const QString &targetId)
 {
+    Store::Transaction write(m_data->m_store);
     // The preparation goes into a lesson that is there already: its marks stand in it anyway,
     // but for those discarded on the way with another preparation. Also when it is closed: what
     // was given in it is in its closing, a mark stands from there on (review round 3)
@@ -726,7 +741,7 @@ bool Practice::handMarks(const QString &entryId, const QString &targetId)
     lessons[to].set << discarded;
     lessons[to].changed = true;
     notDiscarded(lessons, lessons.at(to).date, discarded);
-    return storeMarks(lessons);
+    return write.end(storeMarks(lessons));
 }
 
 QVariantMap Practice::lesson(const QString &entryId) const
@@ -796,7 +811,7 @@ QList<Practice::LessonMarks> Practice::lessonMarks(const QString &cardId) const
 
 bool Practice::storeMarks(const QList<LessonMarks> &lessons)
 {
-    m_data->m_store->beginBatch();
+    Store::Transaction write(m_data->m_store);
     bool ok = true;
     for (const LessonMarks &l : lessons) {
         if (!l.changed)
@@ -810,7 +825,7 @@ bool Practice::storeMarks(const QList<LessonMarks> &lessons)
             changes.insert(u"dropped"_s, l.dropped);
         ok = ok && updateLive(u"lesson_entry"_s, l.id, { { u"dran"_s, changes.isEmpty() ? QString() : toJson(changes) } });
     }
-    return m_data->m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QStringList Practice::addChanges(QStringList marks, const LessonMarks &l)
@@ -965,6 +980,7 @@ QStringList Practice::dueTasks(const QString &cardId, const QString &date, const
 
 bool Practice::setDue(const QString &entryId, const QStringList &due, const QStringList &base, bool discarded)
 {
+    Store::Transaction write(m_data->m_store);
     const QVariantMap entry = available() ? m_data->m_store->get(u"lesson_entry"_s, entryId) : QVariantMap();
     if (!isLive(entry))
         return false;
@@ -978,7 +994,7 @@ bool Practice::setDue(const QString &entryId, const QStringList &due, const QStr
     for (const QString &id : due)
         if (!base.contains(id))
             changeMark(lessons, at, id, LessonMarks::Set);
-    return storeMarks(lessons);
+    return write.end(storeMarks(lessons));
 }
 
 QVariantList Practice::closingRows(const QString &studentId, const QString &cardId) const
@@ -1178,6 +1194,7 @@ QVariantMap Practice::internalEntry(const QVariantMap &task)
 
 QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available())
         return {};
     Store *store = m_data->m_store;
@@ -1199,7 +1216,6 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
     QList<LessonMarks> lessons = lessonMarks(card);   // in the order before the closing
     QStringList made;
     QList<QPair<QString, QString>> publish;   // point, closing
-    store->beginBatch();
     bool ok = true;
     // The students who had the lesson on its day (a lesson before the end still closes, A)
     for (const QString &student : studentsOf(card, entry.value(u"date"_s).toString())) {
@@ -1264,7 +1280,7 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
             keepShown(lessons, here);
         ok = ok && storeMarks(lessons) && store->update(u"lesson_entry"_s, entryId, { { u"state"_s, 1 } });
     }
-    if (!store->endBatch(ok) || !ok)
+    if (!write.end(ok))
         return {};
     return made;
 }
@@ -1272,6 +1288,7 @@ QStringList Practice::closeLesson(const QString &entryId, const QDateTime &at)
 QString Practice::correct(const QString &studentId, const QString &cardId, const QDateTime &at,
                           const QStringList &additions)
 {
+    Store::Transaction write(m_data->m_store);
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
@@ -1413,7 +1430,6 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
         internal << asGivenEntry(base, asGiven);
     }
     Store *store = m_data->m_store;
-    store->beginBatch();
     bool ok = !store->create(u"lesson_close"_s,
                              { { u"id"_s, id }, { u"entry_id"_s, previous.value(u"entry_id"_s) }, { u"card_id"_s, card },
                                { u"student_id"_s, studentId }, { u"predecessor"_s, previous.value(u"id"_s) },
@@ -1424,7 +1440,7 @@ QString Practice::correct(const QString &studentId, const QString &cardId, const
                    .isEmpty();
     for (const QString &pointId : std::as_const(publish))
         ok = ok && store->update(u"task_point"_s, pointId, { { u"published_in"_s, id } });
-    return store->endBatch(ok) && ok ? id : QString();
+    return write.end(ok) ? id : QString();
 }
 
 QVariantList Practice::internalState(const QString &cardId, const QString &studentId) const
@@ -1625,6 +1641,7 @@ QVariantList Practice::conflicts(const QString &studentId, const QString &cardId
 
 QString Practice::choose(const QString &studentId, const QString &cardId, const QString &closingId, const QDateTime &at)
 {
+    Store::Transaction write(m_data->m_store);
     const QString card = available() ? rootCard(cardId) : QString();
     if (card.isEmpty())
         return {};
@@ -1640,7 +1657,6 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
     // The chosen state continues; the others stay, settled; no round (roadmap §5.2). A task the
     // chosen version shows finished is finished (B1): the next closing does not show it again
     Store *store = m_data->m_store;
-    store->beginBatch();
     bool ok = true;
     // The choice decides the states in which the versions differ, and the tasks follow it:
     // a task the chosen version shows finished is finished (B1); otherwise a task still in the
@@ -1707,7 +1723,7 @@ QString Practice::choose(const QString &studentId, const QString &cardId, const 
                                      { u"closed_at"_s, at.toUTC().toString(Qt::ISODateWithMs) },
                                      { u"resolves"_s, toJson(others) } })
                             : QString();
-    return store->endBatch(ok && !made.isEmpty()) && ok ? made : QString();
+    return write.end(ok && !made.isEmpty()) ? made : QString();
 }
 
 QVariantMap Practice::closing(const QString &closingId) const
@@ -1744,6 +1760,7 @@ QVariantList Practice::closings(const QString &studentId, const QString &cardId)
 bool Practice::recordFeedback(const QString &taskId, const QString &studentId, const QString &round, int practised,
                               int works, bool done, qint64 at, const QVariantMap &times)
 {
+    Store::Transaction write(m_data->m_store);
     if (!available() || round.isEmpty())
         return false;
     if (practised < NotChosen || practised > NotAtAll || works < 0 || works > 3)
@@ -1807,10 +1824,10 @@ bool Practice::recordFeedback(const QString &taskId, const QString &studentId, c
     }
     if (!given)
         return false;
-    return !store->create(u"task_feedback"_s, { { u"id"_s, id }, { u"task_id"_s, taskId }, { u"student_id"_s, studentId },
+    return write.end(!store->create(u"task_feedback"_s, { { u"id"_s, id }, { u"task_id"_s, taskId }, { u"student_id"_s, studentId },
                                                 { u"round"_s, round }, { u"practised"_s, saidPractised }, { u"works"_s, saidWorks },
                                                 { u"done"_s, saidDone }, { u"at"_s, qint64(mine.value(u"at"_s).toDouble()) }, { u"times"_s, text } })
-                .isEmpty();
+                .isEmpty());
 }
 
 QJsonObject Practice::answer(const QString &taskId, const QString &studentId, const QString &round) const

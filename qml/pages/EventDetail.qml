@@ -582,6 +582,13 @@ Item {
     }
 
     AppDialog {
+        id: removalProblem
+        objectName: "removalProblem"
+        iconName: "archive"
+        title: qsTrId("archive.failed")
+        text: qsTrId("archive.failed_detail")
+    }
+    AppDialog {
         id: archiveAndDelete
         iconName: "archive"
         destructive: true
@@ -591,8 +598,11 @@ Item {
         acceptText: qsTrId("event.archive_delete")
         onAccepted: {
             const title = detail.event.title || ""
-            Docs.archiveEvent(detail.eventId)
-            Data.deleteEvent(detail.eventId)
+            // Only what is in the archive is deleted (S1, as for a student)
+            if (Docs.archiveEvent(detail.eventId) === "" || !Data.deleteEvent(detail.eventId)) {
+                removalProblem.open()
+                return
+            }
             Nav.toast(qsTrId("archive.saved").arg(title))
             detail.back()
         }

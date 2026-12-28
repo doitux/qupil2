@@ -97,16 +97,18 @@ public:
     /*!
         A batch that begins before something is looked at and is given up when the function returns
         early. What is read in it stays as it is until it ends: the sync, on its own connection,
-        cannot write in between (Database::transaction).
+        cannot write in between (Database::transaction). A function that returns early without
+        having written anything leaves the batch around it as it was; one that has written takes
+        the whole batch with it.
     */
     class Transaction
     {
     public:
-        explicit Transaction(Store *store) : m_store(store) { m_store->beginBatch(); }
+        explicit Transaction(Store *store) : m_store(store), m_writes(store->m_writes) { m_store->beginBatch(); }
         ~Transaction()
         {
             if (m_store)
-                m_store->endBatch(false);
+                m_store->endBatch(m_store->m_batchDepth > 1 && m_store->m_writes == m_writes);
         }
         Transaction(const Transaction &) = delete;
         Transaction &operator=(const Transaction &) = delete;
@@ -115,6 +117,7 @@ public:
 
     private:
         Store *m_store;
+        quint64 m_writes;
     };
 
     // ------------------------------------------------------------- sync
@@ -188,6 +191,7 @@ private:
 
     Database *m_db;
     int m_batchDepth = 0;
+    quint64 m_writes = 0;   // writes begun, also failed ones (Transaction)
     bool m_batchOk = true;
     QSet<QString> m_pending;
     QString m_lastError;

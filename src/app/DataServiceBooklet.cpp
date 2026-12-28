@@ -236,6 +236,7 @@ QJsonObject DataService::practiceBookletForOldApps(const QString &studentId, con
 
 bool DataService::applyAnswers(const QString &studentId, const QVariantList &answers, const QVariantMap &days, bool *kept)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap c = coupling(studentId);
     if (kept)   // without the task model they cannot be stored here: they wait for a device that can
         *kept = !c.isEmpty() && (m_practice->available() || (answers.isEmpty() && days.isEmpty()));
@@ -264,7 +265,6 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
         return QJsonObject { { u"practised"_s, a.value(u"practised"_s).toInt() }, { u"works"_s, a.value(u"works"_s).toInt() },
                              { u"done"_s, a.value(u"done"_s).toBool() } };
     };
-    m_store->beginBatch();
     // Every device's word is kept as it was said, with the time of each part; which of them counts
     // is decided by mergeAnswers() (AnswerMerge.h), here as in the student's app. A missing part
     // says nothing: a device that never saw the other answer does not take it away
@@ -310,7 +310,7 @@ bool DataService::applyAnswers(const QString &studentId, const QVariantList &ans
                                  { { u"practice_days"_s, QString::fromUtf8(QJsonDocument(known).toJson(QJsonDocument::Compact)) } });
         }
     }
-    ok = m_store->endBatch(ok) && ok;
+    ok = write.end(ok);
     if (kept)
         *kept = ok && !waiting;
     return ok && (newDays || news);

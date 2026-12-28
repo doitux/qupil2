@@ -4119,5 +4119,120 @@
    "test": "anAdditionGoesToWhatIsThereNow",
    "expect": "stored(entity, id)"
   }
+ },
+ {
+  "name": "P4 R15 a student is archived in one step",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    Qupil::Store::Transaction write(m_data->m_store);\n    const QVariantMap s = m_data->get(u\"student\"_s, studentId);\n",
+    "replace": "    const QVariantMap s = m_data->get(u\"student\"_s, studentId);\n"
+   },
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    bool ok = true;\n    const QVariantMap earlier =",
+    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    bool ok = true;\n    const QVariantMap earlier ="
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theArchiveHasWhatTheSyncJustBrought",
+   "expect": "Bourrée"
+  }
+ },
+ {
+  "name": "P4 R15 an event is archived in one step",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    Qupil::Store::Transaction write(m_data->m_store);\n    const QVariantMap e = m_data->get(u\"event\"_s, eventId);\n",
+    "replace": "    const QVariantMap e = m_data->get(u\"event\"_s, eventId);\n"
+   },
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    for (const QVariant &v : entries) {\n        const QVariantMap a",
+    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    for (const QVariant &v : entries) {\n        const QVariantMap a"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theArchiveHasWhatTheSyncJustBrought",
+   "expect": "Bourrée"
+  }
+ },
+ {
+  "name": "P4 R15 switching on is one step",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    Qupil::Store::Transaction write(m_store);\n    const QVariantList all = couplingsTogether(studentId);\n",
+    "replace": "    const QVariantList all = couplingsTogether(studentId);\n    Qupil::Store::Transaction write(m_store);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "switchingOnReachesACouplingThatJustCame",
+   "expect": "theirs"
+  }
+ },
+ {
+  "name": "P4 R15 ticking is one step",
+  "edits": [
+   {
+    "file": "src/app/Practice.cpp",
+    "find": "    Store::Transaction write(m_data->m_store);\n    return available() && isLive(m_data->m_store->get(table, id)) && write.end(",
+    "replace": "    const bool live = available() && isLive(m_data->m_store->get(table, id));\n    Store::Transaction write(m_data->m_store);\n    return live && write.end("
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "aPointDeletedJustNowIsNotTicked",
+   "expect": "!ticked"
+  }
+ },
+ {
+  "name": "P4 R15 an early return is neutral",
+  "edits": [
+   {
+    "file": "src/core/Store.h",
+    "find": "m_store->endBatch(m_store->m_batchDepth > 1 && m_store->m_writes == m_writes);",
+    "replace": "m_store->endBatch(false);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "anEarlyReturnLeavesTheBatchAroundItAsItWas",
+   "expect": "outer.end(true)"
+  }
+ },
+ {
+  "name": "P4 R15 giving up after a write takes all with it",
+  "edits": [
+   {
+    "file": "src/core/Store.h",
+    "find": "m_store->endBatch(m_store->m_batchDepth > 1 && m_store->m_writes == m_writes);",
+    "replace": "m_store->endBatch(m_store->m_batchDepth > 1);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "anEarlyReturnLeavesTheBatchAroundItAsItWas",
+   "expect": "!outer.end(true)"
+  }
+ },
+ {
+  "name": "P4 R15 no archive of an event with a failed read",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    if (m_data->m_failedReads != failedBefore) {\n        qWarning(\"Archive: a read failed, the event",
+    "replace": "    if (false) {\n        qWarning(\"Archive: a read failed, the event"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anEventIsNotArchivedWithAFailedRead",
+   "expect": "refused"
+  }
  }
 ]

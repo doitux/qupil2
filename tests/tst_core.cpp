@@ -478,6 +478,44 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
+    void anEarlyReturnLeavesTheBatchAroundItAsItWas()
+    {
+        // A function in a batch that only looks and returns is no failure of the batch; one that
+        // wrote and then gave up takes everything with it, never a half (review round 14)
+        Database db;
+        QVERIFY(db.open(file(u"early-return.db"_s)));
+        Store store(&db);
+        const auto create = [&store](const QString &forename) {
+            return store.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, forename } });
+        };
+        {
+            Store::Transaction outer(&store);
+            QVERIFY(!create(u"Lena"_s).isEmpty());
+            {
+                Store::Transaction looked(&store);
+                QCOMPARE(store.select(u"student"_s).size(), 1);
+            }
+            QVERIFY(outer.end(true));
+        }
+        QCOMPARE(store.select(u"student"_s).size(), 1);
+        {
+            Store::Transaction outer(&store);
+            QVERIFY(!create(u"Mika"_s).isEmpty());
+            {
+                Store::Transaction gaveUp(&store);
+                QVERIFY(!create(u"Nora"_s).isEmpty());
+            }
+            QVERIFY(!outer.end(true));
+        }
+        QCOMPARE(store.select(u"student"_s).size(), 1);
+        {
+            Store::Transaction alone(&store);
+            QVERIFY(!create(u"Ole"_s).isEmpty());
+        }
+        QCOMPARE(store.select(u"student"_s).size(), 1);
+        QVERIFY(!create(u"Pia"_s).isEmpty());   // and nothing is left open
+    }
+
     void failedTransactionBeginIsNotSuccess()
     {
         Database db;
