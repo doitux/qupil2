@@ -999,6 +999,51 @@ private slots:
         QVERIFY(!m_data->addNote(m, u"2026-12-16"_s, u"Etüde"_s, false).isEmpty());
     }
 
+    void anAdditionGoesToWhatIsThereNow_data()
+    {
+        QTest::addColumn<bool>("toNote");
+        QTest::newRow("plan of the same day") << false;
+        QTest::newRow("note of the same day") << true;
+    }
+
+    void anAdditionGoesToWhatIsThereNow()
+    {
+        // A new plan for a day that has one goes into it, a block goes into the note of the day. When
+        // the sync brings more text for it at that moment, both are there afterwards (fresh check
+        // after review round 13)
+        QFETCH(bool, toNote);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena), day = u"2026-12-15"_s;
+        const QString entity = toNote ? u"note"_s : u"plan"_s;
+        const QString id = toNote ? m_data->addNote(m, day, u"Tonleiter"_s, false) : m_data->savePlan(m, QString(), day, u"Tonleiter"_s, false, QString());
+        QVERIFY(!id.isEmpty());
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            QString error;
+            if (DatabaseTestAccess::openTestMode(other, m_dir.filePath(u"history.db"_s), &error)) {
+                Store theirs(&other);
+                theirs.beginBatch();
+                const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1,
+                                                              HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0), entity, id,
+                                                              { { u"content"_s, u"Tonleiter\nBogenhaltung"_s } } } }) == 1;
+                written.release();
+                QThread::msleep(200);
+                synced = theirs.endBatch(ok);
+            } else {
+                written.release();
+            }
+        }));
+        sync->start();
+        written.acquire();
+        const bool saved = toNote ? m_data->appendToNote(m, day, u"Etüde"_s, false) : m_data->savePlan(m, QString(), day, u"Etüde"_s, false, QString()) == id;
+        QVERIFY(sync->wait());
+        QVERIFY(synced && saved);
+        for (const QString &part : { u"Tonleiter"_s, u"Bogenhaltung"_s, u"Etüde"_s })
+            QVERIFY2(stored(entity, id).contains(part), qPrintable(stored(entity, id)));
+    }
+
     void aPlanWithoutACard()
     {
         // The lesson card is made with the first task or lesson; a plan written before that (the

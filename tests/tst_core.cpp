@@ -875,6 +875,81 @@ private slots:
         QCOMPARE(built.get(u"coupling"_s, id).value(u"questions"_s).toString(), here);
     }
 
+    void aFormWithAnUnchangedFieldKeepsWhatCame()
+    {
+        // A form sends all of its fields. One the user did not change is no change, also when the
+        // sync brings another value for it while the save waits (fresh check after review round 13)
+        const QString path = file(u"unchangedfield.db"_s);
+        Database db;
+        QVERIFY(db.open(path));
+        Store store(&db);
+        const QString id = store.create(u"student"_s, { { u"forename"_s, u"Ada"_s }, { u"surname"_s, u"Muster"_s } });
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            if (!other.open(path)) {
+                written.release();
+                return;
+            }
+            Store theirs(&other);
+            theirs.beginBatch();
+            const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1, HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0),
+                                                          u"student"_s, id, { { u"surname"_s, u"Beispiel"_s } } } }) == 1;
+            written.release();
+            QThread::msleep(200);
+            synced = theirs.endBatch(ok);
+        }));
+        sync->start();
+        written.acquire();
+        const bool saved = store.update(u"student"_s, id, { { u"forename"_s, u"Ida"_s }, { u"surname"_s, u"Muster"_s } });
+        QVERIFY(sync->wait());
+        QVERIFY(synced && saved);
+        QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Ida"_s);
+        QCOMPARE(store.get(u"student"_s, id).value(u"surname"_s).toString(), u"Beispiel"_s);
+    }
+
+    void aWriteOnThisDeviceIsTheNewest_data()
+    {
+        QTest::addColumn<bool>("restart");
+        QTest::newRow("at once") << false;
+        QTest::newRow("after a restart") << true;
+    }
+
+    void aWriteOnThisDeviceIsTheNewest()
+    {
+        // The clock of another device is two minutes ahead. The sync, on its own connection, brought
+        // its change; the app's connection has not heard of that time. A change made here after it
+        // counts on every device, not only on this one (fresh check after review round 13)
+        QFETCH(bool, restart);
+        const QString path = file(u"newest-%1.db"_s.arg(restart));
+        auto db = std::make_unique<Database>();
+        QVERIFY(db->open(path));
+        auto store = std::make_unique<Store>(db.get());
+        const QString id = store->create(u"student"_s, { { u"forename"_s, u"Ada"_s } });
+        {
+            Database other;
+            QVERIFY(other.open(path));
+            Store theirs(&other);
+            QCOMPARE(theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1, HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 120000, 0),
+                                                   u"student"_s, id, { { u"forename"_s, u"Ida"_s } } } }), 1);
+        }
+        if (restart) {
+            QVERIFY(!store->create(u"student"_s, { { u"forename"_s, u"Mia"_s } }).isEmpty());   // writes the app's clock, an earlier one
+            store.reset();
+            db = std::make_unique<Database>();
+            QVERIFY(db->open(path));
+            store = std::make_unique<Store>(db.get());
+        }
+        QVERIFY(store->update(u"student"_s, id, { { u"forename"_s, u"Eva"_s } }));
+        Database fresh;
+        QVERIFY(fresh.open(file(u"newest-new-%1.db"_s.arg(restart))));
+        Store built(&fresh);
+        QVERIFY(built.applyRemote(store->changesSince({})) > 0);
+        QCOMPARE(store->get(u"student"_s, id).value(u"forename"_s).toString(), u"Eva"_s);
+        QCOMPARE(built.get(u"student"_s, id).value(u"forename"_s).toString(), u"Eva"_s);
+    }
+
     void rewriteInPlace()
     {
         // A derived form of the same content (e.g. an archive entry in the compact
