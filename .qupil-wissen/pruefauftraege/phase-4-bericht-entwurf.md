@@ -385,7 +385,7 @@ OP-107 bis OP-110 auf der Liste, der dritte Weg zu OP-103 dort; OP-103, OP-108 u
 Stand der Runde 14: Code-Commit `5fd7b0e1`; danach nur Prüfunterlagen und Dokumente. Die Tests der Schüler-App liefen auf `3e25ed1e`, ihr Code ist seitdem unverändert. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
 Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306, Runde 10: `6c90c081` mit 236 und 306, Runde 11: `f2d4f2c3` mit 245 und 306, Runde 12: `b0beb1a7` mit 256 und 306, Runde 13: `37f05e23` mit 258 und 306 erkannten Gegenproben, jeweils alle.)
 
-- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
+- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 100 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
   `tst_booklet` 14, `tst_teacherside` 26, `tst_studentapp` 58, alle grün.
   Das lokale Programm (Qt 6.4 ohne Bildschirm) stürzt selten ab, auf `5fd7b0e1` einmal im breiten Lauf und einmal in den Sabotageläufen; die Wiederholungen waren in Ordnung. Die zwei am 27.12. gefangenen Abstürze haben denselben
   Stapel, ganz in Qt, beim Zeichnen von Formen ohne Grafikkarte, nicht in Qupil (OP-100). Ein nicht bestandener Handy-Lauf vom 27.12. ist nicht mehr zuzuordnen, sein Protokoll wurde überschrieben; seitdem hebt `local-test.sh`
