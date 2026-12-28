@@ -263,6 +263,10 @@ bool DataService::allowInBooklet(const QString &studentId, const QString &what, 
 QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
 {
     Qupil::Store::Transaction write(m_store);
+    // The network was asked before this: a student deleted meanwhile gets no coupling
+    const QVariantMap student = m_store->get(u"student"_s, studentId);
+    if (student.isEmpty() || student.value(u"deleted"_s).toInt() != 0)
+        return {};
     // Which couplings of the student had ended, as far as this device knows: after those it is a new
     // start. One it does not know of, or not the end of, counts together with it (couplingsTogether)
     QJsonObject after;

@@ -4225,7 +4225,7 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "    if (m_data->m_failedReads != failedBefore) {\n        qWarning(\"Archive: a read failed, the event",
+    "find": "    if (m_data->failedReads() != failedBefore) {\n        qWarning(\"Archive: a read failed, the event",
     "replace": "    if (false) {\n        qWarning(\"Archive: a read failed, the event"
    }
   ],
@@ -4233,6 +4233,66 @@
    "binary": "tst_archive",
    "test": "anEventIsNotArchivedWithAFailedRead",
    "expect": "refused"
+  }
+ },
+ {
+  "name": "P4 R15 another programme of the same title stays",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "            && TextPack::unpack(m_data->get(u\"event_archive\"_s, a.value(u\"id\"_s).toString()).value(u\"content\"_s).toString()) == html)\n",
+    "replace": "            )\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "noProgrammeReplacesAnotherInTheArchive",
+   "expect": "Gavotte"
+  }
+ },
+ {
+  "name": "P4 R15 a record that cannot be read counts",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "    if (q.lastError().isValid())\n        ++m_failedReads;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aSingleRecordThatCannotBeReadStopsArchiving",
+   "expect": "refused"
+  }
+ },
+ {
+  "name": "P4 R15 a failed commit has a text",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": " || fail(u\"the changes could not be written\"_s)",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "failedBatchCommitRollsBack",
+   "expect": "lastError"
+  }
+ },
+ {
+  "name": "P4 R15 no coupling for a deleted student",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    if (student.isEmpty() || student.value(u\"deleted\"_s).toInt() != 0)\n        return {};\n    // Which couplings",
+    "replace": "    // Which couplings"
+   }
+  ],
+  "unit": {
+   "binary": "tst_studentbook",
+   "test": "aStudentDeletedMeanwhileIsNotCoupled",
+   "expect": "startCoupling"
   }
  }
 ]

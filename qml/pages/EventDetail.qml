@@ -562,8 +562,10 @@ Item {
             iconName: "archive"
             text: qsTrId("event.archive")
             onTriggered: {
-                Docs.archiveEvent(detail.eventId)
-                Nav.toast(qsTrId("archive.saved").arg(detail.event.title || ""))
+                if (Docs.archiveEvent(detail.eventId) === "")
+                    removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
+                else
+                    Nav.toast(qsTrId("archive.saved").arg(detail.event.title || ""))
             }
         }
         AppMenuSeparator {}
@@ -585,8 +587,11 @@ Item {
         id: removalProblem
         objectName: "removalProblem"
         iconName: "archive"
-        title: qsTrId("archive.failed")
-        text: qsTrId("archive.failed_detail")
+        function tell(heading, message) {
+            title = heading
+            text = message
+            open()
+        }
     }
     AppDialog {
         id: archiveAndDelete
@@ -599,8 +604,12 @@ Item {
         onAccepted: {
             const title = detail.event.title || ""
             // Only what is in the archive is deleted (S1, as for a student)
-            if (Docs.archiveEvent(detail.eventId) === "" || !Data.deleteEvent(detail.eventId)) {
-                removalProblem.open()
+            if (Docs.archiveEvent(detail.eventId) === "") {
+                removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
+                return
+            }
+            if (!Data.deleteEvent(detail.eventId)) {
+                removalProblem.tell(qsTrId("event.archive_delete"), qsTrId("booklet.error.save"))
                 return
             }
             Nav.toast(qsTrId("archive.saved").arg(title))

@@ -1733,6 +1733,15 @@ private slots:
         QCOMPARE(m_store->get(u"coupling"_s, coupling).value(u"questions"_s).toString(), before);
     }
 
+    void aStudentDeletedMeanwhileIsNotCoupled()
+    {
+        // Coupling waits for the network; the student was deleted meanwhile (fresh check after round 14)
+        const QString gone = m_store->create(u"student"_s, { { u"forename"_s, u"Mika"_s }, { u"surname"_s, u"Beispiel"_s } });
+        QVERIFY(m_data->deleteStudent(gone));
+        QVERIFY(m_data->startCoupling(gone, { { u"folder"_s, u"Qupil/x"_s } }).isEmpty());
+        QVERIFY(!m_data->isCoupled(gone));
+    }
+
     void switchingOnReachesACouplingThatJustCame()
     {
         // The switch is one per student, over all couplings that belong together. Another device's

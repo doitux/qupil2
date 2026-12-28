@@ -727,24 +727,24 @@ QString DocumentService::archiveEvent(const QString &eventId)
     const QVariantMap e = m_data->get(u"event"_s, eventId);
     if (e.isEmpty())
         return {};
-    // "2026-11-02_16:00 Herbstvorspiel" (as in Qupil 1.x): sorts by date, same title replaces
+    // "2026-11-02_16:00 Herbstvorspiel" (as in Qupil 1.x): sorts by date
     const QString title = (e.value(u"date"_s).toString() + u'_' + e.value(u"time"_s).toString() + u' '
                            + e.value(u"title"_s).toString()).trimmed();
     // As for a student: a read that failed must not look like "nothing there" (S1)
-    const int failedBefore = m_data->m_failedReads;
+    const int failedBefore = m_data->failedReads();
     const QString html = programmeHtml(eventId);
     const QVariantList entries = m_data->eventArchive();
-    if (m_data->m_failedReads != failedBefore) {
+    if (m_data->failedReads() != failedBefore) {
         qWarning("Archive: a read failed, the event is not archived");
         return {};
     }
+    // An entry with other content stays: it can be another event of the same day and title, or this
+    // one's programme before it was changed (S1, as for a student)
     for (const QVariant &v : entries) {
         const QVariantMap a = v.toMap();
-        if (a.value(u"title"_s).toString() == title) {
-            return write.end(m_data->update(u"event_archive"_s, a.value(u"id"_s).toString(), { { u"content"_s, TextPack::pack(html) } }))
-                       ? a.value(u"id"_s).toString()
-                       : QString();
-        }
+        if (a.value(u"title"_s).toString() == title
+            && TextPack::unpack(m_data->get(u"event_archive"_s, a.value(u"id"_s).toString()).value(u"content"_s).toString()) == html)
+            return write.end(true) ? a.value(u"id"_s).toString() : QString();
     }
     // Stored packed: archive entries are large and rarely opened
     const QString made = m_data->create(u"event_archive"_s, { { u"title"_s, title }, { u"content"_s, TextPack::pack(html) } });
@@ -998,9 +998,9 @@ QString DocumentService::archiveStudent(const QString &studentId)
         return {};
     // A read that failed must not look like "nothing there": the archive would be incomplete
     // and still read back exactly (S1). Then nothing is archived and nothing deleted.
-    const int failedBefore = m_data->m_failedReads;
+    const int failedBefore = m_data->failedReads();
     const QString html = studentArchiveHtml(studentId);
-    if (m_data->m_failedReads != failedBefore) {
+    if (m_data->failedReads() != failedBefore) {
         qWarning("Archive: a read failed, the student is not archived");
         return {};
     }

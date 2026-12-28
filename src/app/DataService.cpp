@@ -129,6 +129,11 @@ void DataService::bump()
 
 // ---------------------------------------------------------------------------- SQL helpers
 
+int DataService::failedReads() const
+{
+    return m_failedReads + m_store->failedReads();
+}
+
 QVariantList DataService::rows(const QString &sql, const QVariantList &binds) const
 {
     QVariantList out;

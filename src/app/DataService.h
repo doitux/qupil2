@@ -624,6 +624,8 @@ private:
     Qupil::Store *m_store;
     Practice *m_practice;   // the schema-9 task model (test mode); owned
     int m_revision = 0;
-    mutable int m_failedReads = 0;   //!< reads that failed (rows() returned nothing for an error)
+    //! Reads that failed: lists (rows()) and single records (Store::get)
+    int failedReads() const;
+    mutable int m_failedReads = 0;
     QString m_lastId;
 };

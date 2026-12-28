@@ -522,6 +522,9 @@ def check_write_paths():
 # read before the wait can be old when it is written. Every function of the classes below that reads
 # the data and then writes (itself or through another function) begins a Store::Transaction before
 # the first of both. A new one without it fails here, not in a review.
+# Not seen: another name for the store, QSqlQuery and meta() used directly, free functions, other
+# classes, a second step after write.end(), a success returned without write.end() (rolled back).
+# The step before phase 5 is to make that impossible instead (Leitlinien §4.8).
 
 ONE_STEP_CLASSES = ("DataService", "DocumentService", "Practice")
 ONE_STEP_NOT_NEEDED = {

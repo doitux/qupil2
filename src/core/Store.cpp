@@ -73,7 +73,7 @@ bool Store::endBatch(bool commit)
         return m_batchOk;
     bool ok = m_batchOk;
     if (ok)
-        ok = m_db->commit();
+        ok = m_db->commit() || fail(u"the changes could not be written"_s);
     if (!ok) {
         m_db->rollback();
         m_pending.clear();
@@ -449,6 +449,8 @@ QVariantMap Store::get(const QString &entity, const QString &id) const
     q.addBindValue(id);
     if (q.exec() && q.next())
         return recordToMap(q);
+    if (q.lastError().isValid())
+        ++m_failedReads;
     return {};
 }
 
@@ -468,6 +470,7 @@ QList<QVariantMap> Store::select(const QString &entity, const QString &where, co
     for (const QVariant &b : binds)
         q.addBindValue(b);
     if (!q.exec()) {
+        ++m_failedReads;
         qWarning("Store::select: %s", qPrintable(q.lastError().text()));
         return rows;
     }

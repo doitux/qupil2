@@ -157,6 +157,8 @@ public:
     static QVariant decodeValue(const QString &json);
 
     QString lastError() const { return m_lastError; }
+    //! Reads that failed since the start: get() and select() then return nothing, as for "not there"
+    int failedReads() const { return m_failedReads; }
 
     //! Tells all views to reload, e.g. after the database file was replaced
     void notifyReset();
@@ -191,6 +193,7 @@ private:
 
     Database *m_db;
     int m_batchDepth = 0;
+    mutable int m_failedReads = 0;
     quint64 m_writes = 0;   // writes begun, also failed ones (Transaction)
     bool m_batchOk = true;
     QSet<QString> m_pending;
