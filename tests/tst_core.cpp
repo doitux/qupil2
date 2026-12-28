@@ -2962,8 +2962,9 @@ private slots:
             cameIn = toSchema9(&why);
             return true;
         });
-        QVERIFY2(db.compactChangeLog(&error), qPrintable(error));
+        const bool compacted = db.compactChangeLog(&error);
         QVERIFY(!cameIn);
+        QVERIFY2(compacted, qPrintable(error));
         QVERIFY2(why.contains(u"locked"_s), qPrintable(why));
         QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
         QCOMPARE(changeLogSnapshot(db), changesBefore);
