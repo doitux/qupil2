@@ -525,7 +525,7 @@
    {
     "file": "src/app/DataServicePractice.cpp",
     "find": "const QString &planId, const QString &entryId, const QVariant &loadedDue)\n{\n    Qupil::Store::Transaction write(m_store);\n",
-    "replace": "const QString &planId, const QString &entryId, const QVariant &loadedDue)\n{\n    m_practice->ensureCard(membershipId);\n    Qupil::Store::Transaction write(m_store);\n"
+    "replace": "const QString &planId, const QString &entryId, const QVariant &loadedDue)\n{\n    if (!lessonEnded(m_store->get(u\"membership\"_s, membershipId), today()))\n        m_practice->ensureCard(membershipId);\n    Qupil::Store::Transaction write(m_store);\n"
    }
   ],
   "unit": {
