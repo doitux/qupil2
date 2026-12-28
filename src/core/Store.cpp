@@ -331,10 +331,27 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
     if (Schema::isImmutable(entity))
         return fail(u"%1 %2 is never changed"_s.arg(entity, id));
 
-    QVariantMap changed;
     for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
         if (!def->hasField(it.key(), version))
             return fail(u"unknown field %1.%2"_s.arg(entity, it.key()));
+    }
+    if (changes(entity, current, fields).isEmpty())
+        return true;
+
+    // Once more in the transaction: the sync may have written from its own connection since, and
+    // putting together with what was there before would take out again what it brought
+    beginBatch();
+    const QVariantMap changed = changes(entity, get(entity, id), fields);
+    const bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
+    touched(entity);
+    return endBatch(ok) && ok;
+}
+
+//! What of \a fields is different from the record \a current, as it is to be written
+QVariantMap Store::changes(const QString &entity, const QVariantMap &current, const QVariantMap &fields)
+{
+    QVariantMap changed;
+    for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
         const QVariant old = current.value(it.key());
         // Also here nothing is taken out: the writer may know less than what came in meanwhile
         const QVariant v = Schema::isJoined(entity, it.key()) ? QVariant(Schema::joined(it.key(), old.toString(), it.value().toString())) : it.value();
@@ -344,13 +361,7 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
         if (!same)
             changed.insert(it.key(), v);
     }
-    if (changed.isEmpty())
-        return true;
-
-    beginBatch();
-    const bool ok = writeLocal(def, id, changed);
-    touched(entity);
-    return endBatch(ok) && ok;
+    return changed;
 }
 
 bool Store::remove(const QString &entity, const QString &id)

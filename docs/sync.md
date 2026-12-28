@@ -41,6 +41,10 @@ is one row with all its fields.
   on this device, and for the rows `Database::compactChangeLog` makes one of). A Qupil from before this rule still takes the newer write as a whole; it has
   everything again with the next write of an updated device that knows all of it. An ended coupling is not written again: what
   differed there before the update stays different (OP-102).
+* The sync writes from its own connection while the app is used. Every transaction therefore begins with
+  the lock for writing (`Database::transaction`, `BEGIN IMMEDIATE`): a save in the middle of it waits for
+  up to ten seconds instead of being refused, and what `Store::update` puts together it reads inside the
+  transaction, so nothing that came in meanwhile is lost (`aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame`).
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
   later. That keeps the bookkeeping small: a record created once and never

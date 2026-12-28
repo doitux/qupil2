@@ -578,11 +578,8 @@ bool Database::migrate(int from, int to, QString *error)
     // A checked copy of the file as it was, in case something goes wrong (S2)
     if (!m_migrationBackup.isEmpty() && !verifiedBackupTo(m_migrationBackup, error))
         return false;
-    if (!transaction()) {
-        if (error)
-            *error = connection().lastError().text();
+    if (!transaction(error))
         return false;
-    }
     // One step per version (1 is the first)
     const QList<QPair<int, QString>> steps = {
         { 2, u"ALTER TABLE library_item ADD COLUMN number INTEGER NOT NULL DEFAULT 0"_s },
@@ -949,15 +946,11 @@ bool Database::compactChangeLog(QString *error)
             *error = QStringLiteral("Compaction for a change log with schema origin is not implemented.");
         return false;
     }
-    if (!transaction()) {
-        if (error)
-            *error = connection().lastError().text();
+    if (!transaction(error))
         return false;
-    }
 
-    // Check the actual table structure inside the same transaction as the rewrite.
-    // A concurrent V9 migration after this read makes the first write fail with a
-    // SQLite snapshot/schema conflict, which is rolled back below.
+    // Check the actual table structure inside the same transaction as the rewrite: it
+    // holds the lock for writing, so no V9 migration comes in between.
     QString problem;
     const bool hasSchemaColumn = columnExists(connection(), u"change_log"_s, u"schema"_s, &problem);
     if (!problem.isEmpty() || hasSchemaColumn) {
@@ -1181,14 +1174,22 @@ qint64 Database::nextLocalSeq()
     return ++m_localSeq;
 }
 
-bool Database::transaction()
+bool Database::transaction(QString *error)
 {
     if (m_txDepth > 0) {
         ++m_txDepth;
         return true;
     }
-    if (!connection().transaction())
+    // IMMEDIATE: the lock for writing comes first, not with the first write. While the sync writes from
+    // its own connection a save waits for it (busy_timeout); with a plain BEGIN it would read, and then
+    // be refused at once, as its state is an old one. And what is read in here stays as it is
+    QSqlQuery q(connection());
+    if (!q.exec(u"BEGIN IMMEDIATE"_s)) {
+        qWarning("Database: no transaction: %s", qPrintable(q.lastError().text()));
+        if (error)
+            *error = q.lastError().text();
         return false;
+    }
     m_txDepth = 1;
     return true;
 }

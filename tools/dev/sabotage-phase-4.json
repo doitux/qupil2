@@ -3984,5 +3984,50 @@
    "test": "compactingTheLogKeepsWhatSeveralHeard",
    "expect": "says"
   }
+ },
+ {
+  "name": "P4 R14 put together with what is there in the transaction",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "changes(entity, get(entity, id), fields)",
+    "replace": "changes(entity, current, fields)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame",
+   "expect": "question(1, true)"
+  }
+ },
+ {
+  "name": "P4 R14 a save waits for the sync",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "u\"BEGIN IMMEDIATE\"_s",
+    "replace": "u\"BEGIN\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame",
+   "expect": "saved"
+  }
+ },
+ {
+  "name": "P4 R14 nothing comes in while the log is compacted",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "u\"BEGIN IMMEDIATE\"_s",
+    "replace": "u\"BEGIN\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "compactionKeepsASchemaChangeOut",
+   "expect": "cameIn"
+  }
  }
 ]

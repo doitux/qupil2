@@ -2923,8 +2923,11 @@ private slots:
         QCOMPARE(db.schemaVersion(), 8);
     }
 
-    void compactionAbortsOnConcurrentSchemaChange()
+    void compactionKeepsASchemaChangeOut()
     {
+        // A change to schema 9 from another connection in the middle of the compaction: it has to
+        // wait until the compaction is through, and then finds a whole log. After it nothing is
+        // compacted any more
         const QString path = file(u"v8-compact-race.db"_s);
         Database db;
         QVERIFY(db.open(path));
@@ -2934,8 +2937,7 @@ private slots:
         const QStringList changesBefore = changeLogSnapshot(db);
         QVERIFY(!changesBefore.isEmpty());
 
-        QStringList schemasAfterMigration;
-        DatabaseTestAccess::setCompactCheckHook(db, [&]() {
+        const auto toSchema9 = [&](QString *why) {
             const QString connection = u"qupil-race-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
             bool ok = false;
             {
@@ -2943,28 +2945,38 @@ private slots:
                 other.setDatabaseName(path);
                 if (other.open()) {
                     QSqlQuery q(other);
-                    ok = q.exec(u"PRAGMA busy_timeout = 10000"_s)
+                    ok = q.exec(u"PRAGMA busy_timeout = 100"_s)
                          && q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s)
                          && q.exec(u"UPDATE change_log SET schema = seq + 3"_s)
                          && q.exec(u"UPDATE meta SET value = '9' WHERE key = 'schema_version'"_s);
-                    if (ok)
-                        schemasAfterMigration = changeLogSchemaSnapshot(other);
+                    *why = q.lastError().text();
                     other.close();
                 }
             }
             QSqlDatabase::removeDatabase(connection);
             return ok;
+        };
+        QString why, error;
+        bool cameIn = true;
+        DatabaseTestAccess::setCompactCheckHook(db, [&]() {
+            cameIn = toSchema9(&why);
+            return true;
         });
+        QVERIFY2(db.compactChangeLog(&error), qPrintable(error));
+        QVERIFY(!cameIn);
+        QVERIFY2(why.contains(u"locked"_s), qPrintable(why));
+        QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
+        QCOMPARE(changeLogSnapshot(db), changesBefore);
+        QCOMPARE(db.meta(u"schema_version"_s), u"8"_s);
 
-        QString error;
+        // Now it comes in, and the next compaction leaves the log alone
+        QVERIFY2(toSchema9(&why), qPrintable(why));
+        const QStringList schemas = changeLogSchemaSnapshot(db.connection());
+        QVERIFY(!schemas.isEmpty());
         QVERIFY(!db.compactChangeLog(&error));
         QVERIFY(!error.isEmpty());
-        QVERIFY(!schemasAfterMigration.isEmpty());
-        QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
-        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasAfterMigration);
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemas);
         QCOMPARE(changeLogSnapshot(db), changesBefore);
-        QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
-        QCOMPARE(db.schemaVersion(), 8);
     }
 
     void unreadableDatabaseIsKeptWithItsWal()

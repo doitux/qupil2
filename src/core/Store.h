@@ -155,6 +155,7 @@ private:
     bool setClocks(const EntityDef *def, const QString &id, const QStringList &written, bool complete,
                    const QHash<QString, Clock> &before, const Clock &clock);
     bool writeFields(const EntityDef *def, const QString &id, const QVariantMap &fields);
+    static QVariantMap changes(const QString &entity, const QVariantMap &current, const QVariantMap &fields);
     bool writeLocal(const EntityDef *def, const QString &id, const QVariantMap &fields);
     bool logChange(int origin, const Change &c);
     void touched(const QString &entity);

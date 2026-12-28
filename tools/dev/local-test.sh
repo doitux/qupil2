@@ -31,7 +31,7 @@ for try in 1 2 3 4 5 6; do
     mkdir -p "$S/crashes"           # how far it came, to find the cause (OP-100)
     cp "$out/log" "$S/crashes/$(date +%Y%m%d-%H%M%S)-$name.log"
 done
-if [ $rc -ne 0 ] && [ $rc -ne 139 ]; then   # a failed case is not to be guessed at later
+if [ $rc -ne 0 ] && [ $rc -ne 139 ] && [ "$name" != sabotage ]; then   # not to be guessed at later
     keep=$S/crashes/$(date +%Y%m%d-%H%M%S)-$name-failed
     mkdir -p "$keep"
     cp -r "$out/log" "$out/s/." "$keep/"

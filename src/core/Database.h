@@ -57,7 +57,7 @@ public:
     //! Next local change sequence number (persisted)
     qint64 nextLocalSeq();
 
-    bool transaction();
+    bool transaction(QString *error = nullptr);
     bool commit();
     void rollback();
 
