@@ -172,7 +172,7 @@ nothing, and nothing is deleted when it could not be stored or is for a task, a 
 correction this device of the teacher has not heard of yet (for 120 days; what was removed does not
 wait). A device that was coupled anew has a newest file without its earlier answers, and two devices
 can share a name (one set up from the other's backup). In the book of today Qupil notes beside an
-answer when each part was said (`partTimes` in `task.feedback`; not sent to the student, a Qupil of
+answer when each part was said (`partTimes` in `task.feedback`; the student's app gets the times as `feedbackTimes`, a Qupil of
 before does not look at it and writes answers without it). So what is known keeps its age whichever
 files are there: one can be missing just now, or a Qupil of before on the teacher's other device
 deleted it. Without that note the very answer is looked for among the files; when it is not there, what

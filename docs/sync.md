@@ -171,7 +171,7 @@ Qupil/
   (64 MiB, 3 passes) into the key. Everything except `key.json` is encrypted with
   XChaCha20-Poly1305; the file path is authenticated as well, so files cannot be
   swapped. The password cannot be recovered; the key is kept on each device.
-* Each origin has its own folder and every batch file is written once, so two
+* Each origin has its own folder and every batch file is written once (two devices may write the same rows for a third one, compacted differently: they say the same), so two
   devices never overwrite each other's files.
 * Every sync first checks the key against `key.json`. If another device *started
   over* (new password) or the folder was deleted, Qupil asks for the password
