@@ -999,6 +999,42 @@ private slots:
         QVERIFY(!m_data->addNote(m, u"2026-12-16"_s, u"Etüde"_s, false).isEmpty());
     }
 
+    void aPointDeletedJustNowIsNotTicked()
+    {
+        // The sync brings that a point was deleted just as it is ticked: refused, not a tick on
+        // something nobody sees (review round 14; tasks are not synced before phase 6)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString task = m_practice->addTask(m_practice->ensureCard(m), lena, u"Bourrée"_s), point = m_practice->addPoint(task, u"auswendig"_s);
+        QVERIFY(!point.isEmpty());
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            QString error;
+            if (DatabaseTestAccess::openTestMode(other, m_dir.filePath(u"history.db"_s), &error)) {
+                Store theirs(&other);
+                theirs.beginBatch();
+                const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1,
+                                                              HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0), u"task_point"_s, point,
+                                                              { { u"deleted"_s, 1 } } } }) == 1;
+                written.release();
+                QThread::msleep(200);
+                synced = theirs.endBatch(ok);
+            } else {
+                written.release();
+            }
+        }));
+        sync->start();
+        written.acquire();
+        const bool ticked = m_practice->tickPoint(point, u"2026-12-15"_s);
+        QVERIFY(sync->wait());
+        QVERIFY(synced);
+        QVERIFY(!ticked);
+        QCOMPARE(m_store->get(u"task_point"_s, point).value(u"deleted"_s).toInt(), 1);
+        QCOMPARE(m_store->get(u"task_point"_s, point).value(u"done_on"_s).toString(), QString());
+    }
+
     void anAdditionGoesToWhatIsThereNow_data()
     {
         QTest::addColumn<bool>("toNote");

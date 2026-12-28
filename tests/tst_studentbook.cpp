@@ -8,6 +8,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
+#include <QThread>
+#include <QSemaphore>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
@@ -1729,6 +1731,41 @@ private slots:
         const QString before = m_store->get(u"coupling"_s, coupling).value(u"questions"_s).toString();
         QVERIFY(m_store->applyRemote(other[1]->changesSince({})) >= 0);
         QCOMPARE(m_store->get(u"coupling"_s, coupling).value(u"questions"_s).toString(), before);
+    }
+
+    void switchingOnReachesACouplingThatJustCame()
+    {
+        // The switch is one per student, over all couplings that belong together. Another device's
+        // coupling, with the feedback off, arrives just as it is switched on: it is on afterwards
+        // (review round 14)
+        const QString mine = couple(m_student), theirs = u"0190a0b0-2222-7000-8000-00000000000b"_s;
+        QVERIFY(m_data->allowInBooklet(m_student, u"allow_feedback"_s, false));
+        QVariantMap fields = m_store->get(u"coupling"_s, mine);
+        fields.remove(u"id"_s);
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            QString error;
+            if (DatabaseTestAccess::openTestMode(other, m_db->path(), &error)) {
+                Store store(&other);
+                store.beginBatch();
+                const bool ok = store.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1,
+                                                             HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0), u"coupling"_s, theirs, fields } }) == 1;
+                written.release();
+                QThread::msleep(200);
+                synced = store.endBatch(ok);
+            } else {
+                written.release();
+            }
+        }));
+        sync->start();
+        written.acquire();
+        const bool done = m_data->allowInBooklet(m_student, u"allow_feedback"_s, true);
+        QVERIFY(sync->wait());
+        QVERIFY(synced && done);
+        QCOMPARE(m_store->get(u"coupling"_s, theirs).value(u"allow_feedback"_s).toInt(), 1);
+        QCOMPARE(m_data->coupling(m_student).value(u"allow_feedback"_s).toInt(), 1);
     }
 
     void aQuestionThatCameDuringTheFetchStays()

@@ -5,10 +5,14 @@
 // back exactly; archiving again never loses the earlier content. Invented data only.
 
 #include <QGuiApplication>
+#include <QSemaphore>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QTranslator>
+
+#include <memory>
 
 #include "ArchiveFormat.h"
 #include "Clock.h"
@@ -78,6 +82,49 @@ private slots:
         QVERIFY(html.contains(u"Tonleiter D-Dur"_s));
         QVERIFY(html.contains(u"Lena"_s));
         QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
+    }
+
+    void theArchiveHasWhatTheSyncJustBrought_data()
+    {
+        QTest::addColumn<bool>("ofEvent");
+        QTest::newRow("student") << false;
+        QTest::newRow("event") << true;
+    }
+
+    void theArchiveHasWhatTheSyncJustBrought()
+    {
+        // "Archivieren und löschen" while the sync writes from its own connection: archiving waits,
+        // and the archive holds what is there then. The deletion takes all of it, so a note that
+        // came during the wait would be nowhere (S1, review round 14)
+        QFETCH(bool, ofEvent);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Wintervorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        const QString tablet = u"0190a0b0-0000-7000-8000-0000000000d4"_s;
+        const qint64 time = HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0);
+        const QVariantMap note { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-01"_s }, { u"content"_s, u"Bourrée auswendig"_s } };
+        const Change came = ofEvent ? Change { tablet, 1, time, u"event"_s, event, { { u"location"_s, u"Bourrée-Saal"_s } } }
+                                    : Change { tablet, 1, time, u"note"_s, u"0190a0b0-2222-7000-8000-00000000000a"_s, note };
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            if (!other.open(m_dir.filePath(u"q.db"_s))) {
+                written.release();
+                return;
+            }
+            Store theirs(&other);
+            theirs.beginBatch();
+            const bool ok = theirs.applyRemote({ came }) == 1;
+            written.release();
+            QThread::msleep(300);
+            synced = theirs.endBatch(ok);
+        }));
+        sync->start();
+        written.acquire();
+        const QString id = ofEvent ? m_docs->archiveEvent(event) : m_docs->archiveStudent(m_student);
+        QVERIFY(sync->wait());
+        QVERIFY(synced && !id.isEmpty());
+        const QString html = TextPack::unpack(m_store->get(ofEvent ? u"event_archive"_s : u"student_archive"_s, id).value(u"content"_s).toString());
+        QVERIFY(html.contains(u"Bourrée"_s));
     }
 
     void archivingAgainKeepsEarlierContent()
