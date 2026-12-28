@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QMap>
@@ -670,6 +671,121 @@ private slots:
         QVERIFY(store[0]->update(u"coupling"_s, id, { { u"questions"_s, u"[]"_s } }));
         QCOMPARE(store[0]->get(u"coupling"_s, id).value(u"questions"_s).toString(), allQuestions);
         QVERIFY(store[0]->changesSince(store[3]->versionVector()).isEmpty());
+    }
+
+    void compactingTheLogKeepsWhatSeveralHeard()
+    {
+        // Several log rows of one record become one (compactChangeLog). A new device is built from the
+        // log alone: it has to know the same as from all the rows, also of the fields that are put
+        // together instead of replaced (review round 12). On the productive database, the ways random
+        const QString a = u"0190a0b0-0000-7000-8000-0000000000a1"_s, b = u"0190a0b0-0000-7000-8000-0000000000b2"_s;
+        const QString row = u"0190a0b0-2222-7000-8000-00000000000c"_s;
+        const auto questions = [](const QStringList &all) {   // "2r": the second one, read
+            QJsonArray list;
+            for (const QString &one : all) {
+                QJsonObject q { { u"id"_s, u"q"_s + one.left(1) }, { u"text"_s, u"Frage "_s + one.left(1) }, { u"at"_s, one.left(1).toInt() } };
+                if (one.endsWith(u'r'))
+                    q.insert(u"read"_s, true);
+                list.append(q);
+            }
+            return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
+        };
+        const auto change = [&](const QString &origin, qint64 seq, qint64 ms, const QVariantMap &fields) {
+            return Change { origin, seq, HybridClock::make(1'800'000'000'000 + ms, int(seq)), u"coupling"_s, row, fields };
+        };
+        int number = 0;
+        // What a device says after these changes, after the compaction, and a new device built from it
+        const auto check = [&](const QList<Change> &changes, QStringList *says) {
+            Database db, fresh;
+            QVERIFY(db.open(file(u"compact-%1.db"_s.arg(++number))));
+            QVERIFY(fresh.open(file(u"compact-%1.db"_s.arg(++number))));
+            QCOMPARE(db.schemaVersion(), 8);
+            Store store(&db), other(&fresh);
+            QVERIFY(store.applyRemote(changes) >= 0);
+            const auto read = [&](Store &from) {
+                const QVariantMap c = from.get(u"coupling"_s, row);
+                *says << c.value(u"questions"_s).toString() + u" "_s + c.value(u"allow_feedback"_s).toString();
+            };
+            read(store);
+            QString error;
+            QVERIFY2(db.compactChangeLog(&error), qPrintable(error));
+            read(store);
+            QVERIFY(other.applyRemote(store.changesSince({})) >= 0);
+            read(other);
+            *says << QString::number(store.changesSince({}).size());
+        };
+
+        // An earlier version on A took B's write as a whole and wrote again within two seconds
+        QStringList says;
+        check({ change(a, 10, 0, { { u"questions"_s, questions({ u"1"_s }) }, { u"allow_feedback"_s, 0 } }), change(b, 5, 500, { { u"questions"_s, questions({ u"2"_s }) } }),
+                change(a, 11, 1000, { { u"questions"_s, questions({ u"2r"_s }) }, { u"allow_feedback"_s, 1 } }) }, &says);
+        if (QTest::currentTestFailed())
+            return;
+        const QString all = Schema::joined(u"questions"_s, questions({ u"1"_s, u"2r"_s }), QString()) + u" 1"_s;
+        QCOMPARE(says, (QStringList { all, all, all, u"2"_s }));   // the switch as before: the later one
+
+        QRandomGenerator dice(12);
+        int fewer = 0;
+        for (int way = 0; way < 60; ++way) {
+            QList<Change> changes;
+            qint64 seq[2] { 0, 0 }, ms = 0;
+            for (int i = 0; i < 12; ++i) {
+                const int d = dice.bounded(2);
+                ms += dice.bounded(1500);
+                QStringList some;
+                for (int q = 1; q <= 5; ++q)
+                    if (dice.bounded(3) == 0)
+                        some << QString::number(q) + (dice.bounded(3) == 0 ? u"r"_s : QString());
+                changes << change(d == 0 ? a : b, ++seq[d], ms, { { u"questions"_s, questions(some) } });
+            }
+            says.clear();
+            check(changes, &says);
+            if (QTest::currentTestFailed())
+                return;
+            QCOMPARE(says.at(1), says.at(0));
+            QCOMPARE(says.at(2), says.at(0));
+            fewer += says.at(3).toInt() < changes.size() ? 1 : 0;
+        }
+        QVERIFY(fewer > 30);   // it was compacted
+
+        // The way it comes about: a file of an old version in the folder, later a new folder
+        MemoryFolder cloud, moved;
+        Database c, d;
+        QVERIFY(c.open(file(u"compact-c.db"_s)));
+        QVERIFY(d.open(file(u"compact-d.db"_s)));
+        Store sc(&c), sd(&d);
+        FolderSync fc(&sc, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fc.unlock(u"Geige 3/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        const auto put = [&](const QString &origin, qint64 first, const QStringList &values, qint64 ms) {
+            QJsonArray list;
+            qint64 seq = first;
+            for (const QString &value : values) {
+                list.append(QJsonArray { origin, double(seq), HybridClock::format(HybridClock::make(1'800'000'000'000 + ms, int(seq)), origin),
+                                         u"coupling"_s, row, u"questions"_s, Store::encodeValue(value) });
+                ++seq;
+                ms += 1000;
+            }
+            const QByteArray plain = qCompress(QJsonDocument(QJsonObject { { u"v"_s, 1 }, { u"changes"_s, list } }).toJson(QJsonDocument::Compact), 6);
+            const QString name = u"%1-%2.bin"_s.arg(first, 12, 10, QLatin1Char('0')).arg(seq - 1, 12, 10, QLatin1Char('0'));
+            cloud.folders.insert(u"Qupil/changes"_s);
+            cloud.folders.insert(u"Qupil/changes/"_s + origin);
+            cloud.files.insert(u"Qupil/changes/"_s + origin + u'/' + name, Crypto::seal(key, plain, (origin + u'/' + name).toUtf8()));
+        };
+        put(a, 1, { questions({ u"1"_s }), questions({ u"2r"_s }) }, 0);
+        put(b, 1, { questions({ u"2"_s }) }, 500);
+        FolderSync::Stats stats;
+        QCOMPARE(fc.run(key, u"Laptop"_s, &stats), FolderSync::Status::Ok);
+        QCOMPARE(sc.changesOf(a, 0).size(), 1);   // compacted
+        FolderSync toNew(&sc, &moved), fromNew(&sd, &moved);
+        const QByteArray newKey = toNew.unlock(u"Geige 4/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QCOMPARE(toNew.run(newKey, u"Laptop"_s, &stats), FolderSync::Status::Ok);
+        QCOMPARE(fromNew.run(fromNew.unlock(u"Geige 4/4"_s, &status), u"Tablet"_s, &stats), FolderSync::Status::Ok);
+        const QString here = sc.get(u"coupling"_s, row).value(u"questions"_s).toString();
+        QCOMPARE(here + u" 1"_s, all);
+        QCOMPARE(sd.get(u"coupling"_s, row).value(u"questions"_s).toString(), here);
     }
 
     void rewriteInPlace()
