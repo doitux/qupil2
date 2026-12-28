@@ -986,7 +986,8 @@ bool Database::compactChangeLog(QString *error)
     };
 
     // 1. Log rows of one record directly after each other become one row: the
-    //    sequence number of the last, the newest values, the time of the last.
+    //    sequence number of the last, the newest values (Schema::isJoined: put together),
+    //    the time of the last.
     //    The fields of the earlier rows get that time, too (raised).
     QHash<QPair<int, qint64>, qint64> raised;   // (device, old time) → new time
     bool ok = exec(u"DROP TABLE IF EXISTS change_log_new"_s, error)
@@ -1044,7 +1045,11 @@ bool Database::compactChangeLog(QString *error)
         } else {
             const QJsonObject more = QJsonDocument::fromJson(read.value(5).toString().toUtf8()).object();
             for (auto it = more.constBegin(); it != more.constEnd(); ++it)
-                g.merged.insert(it.key(), it.value());
+                // As Store::merge: what is put together there is put together here, too. A new device is
+                // built from this log, and the later row need not hold what the earlier one did
+                g.merged.insert(it.key(), Schema::isJoined(entity, it.key()) && g.merged.contains(it.key())
+                                              ? QJsonValue(Schema::joined(it.key(), g.merged.value(it.key()).toString(), it.value().toString()))
+                                              : it.value());
         }
         g.seq = seq;
         g.time = time;

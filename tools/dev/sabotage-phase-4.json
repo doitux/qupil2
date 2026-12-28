@@ -3954,5 +3954,35 @@
    "test": "whatSeveralHeardIsPutTogether",
    "expect": "kept"
   }
+ },
+ {
+  "name": "P4 R13 the compacted log knows what its rows knew",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "Schema::isJoined(entity, it.key()) && g.merged.contains(it.key())",
+    "replace": "false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "compactingTheLogKeepsWhatSeveralHeard",
+   "expect": "says"
+  }
+ },
+ {
+  "name": "P4 R13 only these fields are put together when compacting",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "Schema::isJoined(entity, it.key()) && g.merged.contains(it.key())",
+    "replace": "g.merged.contains(it.key())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "compactingTheLogKeepsWhatSeveralHeard",
+   "expect": "says"
+  }
  }
 ]
