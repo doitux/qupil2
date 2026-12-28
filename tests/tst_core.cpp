@@ -547,7 +547,9 @@ private slots:
         QSignalSpy spy(&store, &Store::dataChanged);
         store.beginBatch();
         QVERIFY(store.update(u"student"_s, id, { { u"forename"_s, u"Lea"_s } }));
+        QVERIFY(store.lastError().isEmpty());
         QVERIFY(!store.endBatch(true));
+        QVERIFY(!store.lastError().isEmpty());   // a form tells by it that nothing was saved
 
         QCOMPARE(spy.count(), 0);
         QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Lena"_s);

@@ -170,6 +170,52 @@ private slots:
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);   // readable again: archived
     }
 
+    void noProgrammeReplacesAnotherInTheArchive()
+    {
+        // Two events of the same day, time and title, and one archived again after its programme was
+        // emptied: every programme stays in the archive (S1, fresh check after review round 14)
+        const auto event = [this](const QString &piece) {
+            const QString id = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+            return m_data->addExternal(id, { { u"title"_s, piece } }) ? id : QString();
+        };
+        const QString one = event(u"Bourrée"_s), two = event(u"Gavotte"_s);
+        QVERIFY(!one.isEmpty() && !two.isEmpty());
+        const auto archived = [this] {
+            QStringList all;
+            for (const QVariantMap &e : m_store->select(u"event_archive"_s, u"deleted = 0"_s))
+                all << TextPack::unpack(e.value(u"content"_s).toString());
+            return all;
+        };
+        QVERIFY(!m_docs->archiveEvent(one).isEmpty());
+        QVERIFY(!m_docs->archiveEvent(two).isEmpty());
+        QCOMPARE(archived().filter(u"Bourrée"_s).size(), 1);
+        QCOMPARE(archived().filter(u"Gavotte"_s).size(), 1);
+
+        // Without a change no second entry
+        const QString again = m_docs->archiveEvent(one);
+        QVERIFY(!again.isEmpty());
+        QCOMPARE(archived().size(), 2);
+
+        const QVariantList programme = m_data->event(one).value(u"programme"_s).toList();
+        QVERIFY(m_data->removeFromProgramme(programme.first().toMap().value(u"itemId"_s).toString()));
+        QVERIFY(!m_docs->archiveEvent(one).isEmpty());
+        QCOMPARE(archived().size(), 3);
+        QCOMPARE(archived().filter(u"Bourrée"_s).size(), 1);
+    }
+
+    void aSingleRecordThatCannotBeReadStopsArchiving()
+    {
+        // Not only a list: one record read by its id, too (fresh check after review round 14)
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Bourrée"_s } }));
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"ALTER TABLE external_piece RENAME TO external_piece_unreadable"_s));
+        const QString refused = m_docs->archiveEvent(event);
+        QVERIFY(q.exec(u"ALTER TABLE external_piece_unreadable RENAME TO external_piece"_s));
+        QCOMPARE(refused, QString());
+        QVERIFY(m_store->select(u"event_archive"_s, u"deleted = 0"_s).isEmpty());
+    }
+
     void anEventIsNotArchivedWithAFailedRead()
     {
         // The same for an event: "Archivieren und löschen" goes by the answer (review round 14)
