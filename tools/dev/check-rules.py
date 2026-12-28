@@ -535,6 +535,9 @@ NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s'
 GATE_OBEYED = re.compile(r"if\s*\(\s*!\s*gateAllows\s*\((?:[^()]|\([^()]*\))*\)\s*\)\s*(?:\{\s*)?return\b(?!\s+true\b)")
 
 
+GATE_TRANSACTION = re.compile(r"\b(?:Qupil::)?Store::Transaction\s+\w+\s*\(\s*m_store\s*\)\s*;")
+
+
 def function_spans(text, cls="DataService"):
     """(name, start, end) of the body of every function of \a cls in \a text."""
     out = []
@@ -645,6 +648,12 @@ def check_gate():
             # call whose result is dropped, an empty if, "return true", or one after the write
             # proves nothing – fresh check and review rounds 7, 8)
             gate = GATE_OBEYED.search(blank, start, end)
+            # … and in one step with the write: the sync writes from its own connection, a gate asked
+            # before the transaction would speak of a state that is gone (after review round 13)
+            begun = GATE_TRANSACTION.search(blank, start, end)
+            if gate and (not begun or begun.start() > gate.start()):
+                fail("Türsteher", path.relative_to(ROOT).as_posix(),
+                     f"{name} asks the gate outside the transaction – begin it before (Qupil::Store::Transaction write(m_store);)")
             if not gate or gate.start() > first:
                 how = f" through {through[0]}" if through and (not write or through[1] < write.start()) else ""
                 fail("Türsteher", path.relative_to(ROOT).as_posix(),

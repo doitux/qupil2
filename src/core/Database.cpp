@@ -550,7 +550,7 @@ void Database::close()
 
 bool Database::createSchema(int targetVersion, QString *error)
 {
-    if (!transaction())
+    if (!transaction(error))
         return false;
     for (const QString &sql : Schema::createStatements(targetVersion)) {
         if (!exec(sql, error)) {

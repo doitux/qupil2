@@ -698,6 +698,7 @@ def _(root):
 # ---------------------------------------------------------------- the gate (19.12.2026)
 
 GATED_CPP = ("bool DataService::updateNote(const QString &id, const QString &loaded)\n{\n"
+             "    Qupil::Store::Transaction write(m_store);\n"
              "    if (!gateAllows(u\"note\"_s, id, false, loaded))\n        return false;\n"
              "    return m_store->update(u\"note\"_s, id, {});\n}\n\n"
              "QString DataService::addNote(const QString &m)\n{\n    return m_store->create(u\"note\"_s, {});\n}\n")
@@ -724,6 +725,17 @@ def _(root):
 def _(root):
     return gate_repo(root, GATED_CPP + UNGATED.replace("    // gateAllows( only in a comment counts for nothing\n",
                                                        "    gateAllows(u\"note\"_s, id, false, id);\n"))
+
+
+@case("a gate asked before the transaction fails", "updateNote asks the gate outside the transaction")
+def _(root):
+    begin = "    Qupil::Store::Transaction write(m_store);\n"
+    return gate_repo(root, GATED_CPP.replace(begin, "").replace("    return m_store->update(", begin + "    return m_store->update(", 1))
+
+
+@case("a transaction only in a comment fails", "updateNote asks the gate outside the transaction")
+def _(root):
+    return gate_repo(root, GATED_CPP.replace("    Qupil::Store::Transaction write", "    // Qupil::Store::Transaction write"))
 
 
 @case("a gate asked after the write fails", "renameNote writes a note or plan without the gate")

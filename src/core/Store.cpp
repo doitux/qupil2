@@ -246,8 +246,12 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
 {
     if (m_batchDepth > 0 && !m_batchOk)
         return fail(u"transaction was not started"_s);
-    const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
     const QHash<QString, Clock> before = clocks(def->name, id);
+    // The newest also when the sync, on its own connection, has just brought a change from a device
+    // whose clock is ahead: this connection's clock has not heard of it
+    for (const Clock &known : before)
+        m_db->clock().observe(known.time);
+    const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
     return writeFields(def, id, fields)
            && setClocks(def, id, fields.keys(), isComplete(def, fields, m_db->schemaVersion()), before,
                         { c.time, m_db->localOrigin() })
@@ -335,13 +339,18 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
         if (!def->hasField(it.key(), version))
             return fail(u"unknown field %1.%2"_s.arg(entity, it.key()));
     }
-    if (changes(entity, current, fields).isEmpty())
+    // Only what the caller changes: a form sends all its fields, one left as it was is no change, also
+    // when another value for it comes in before the transaction begins
+    QVariantMap wanted = changes(entity, current, fields);
+    if (wanted.isEmpty())
         return true;
+    for (auto it = wanted.begin(); it != wanted.end(); ++it)
+        it.value() = fields.value(it.key());
 
     // Once more in the transaction: the sync may have written from its own connection since, and
     // putting together with what was there before would take out again what it brought
     beginBatch();
-    const QVariantMap changed = changes(entity, get(entity, id), fields);
+    const QVariantMap changed = changes(entity, get(entity, id), wanted);
     const bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
     touched(entity);
     return endBatch(ok) && ok;

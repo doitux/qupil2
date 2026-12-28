@@ -923,11 +923,11 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
 
 bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
-    m_store->beginBatch();
     bool ok = true;
     if (left.trimmed().isEmpty()) {
         for (const QString &copy : copies)
@@ -937,26 +937,28 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
             ok = ok && m_store->update(u"plan"_s, copy, { { u"content"_s, left } });
         ok = ok && !postponePlan(planId, forAll).isEmpty();
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::appendToNote(const QString &membershipId, const QString &date, const QString &text, bool forAll)
 {
     if (text.trimmed().isEmpty())
         return true;
+    Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written
     for (const QVariant &v : notes(membershipId)) {
         const QVariantMap n = v.toMap();
         if (n.value(u"date"_s).toString() == date)
-            return updateNote(n.value(u"id"_s).toString(), date,
+            return write.end(updateNote(n.value(u"id"_s).toString(), date,
                               n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll,
-                              n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1);
+                              n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1));
     }
-    return !addNote(membershipId, date, text.trimmed(), forAll).isEmpty();
+    return write.end(!addNote(membershipId, date, text.trimmed(), forAll).isEmpty());
 }
 
 bool DataService::planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
                               const QString &privateNote, const QString &loaded)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     // Deleted, or a range "Nur für mich" since the sheet loaded it: the old text must not become
     // tasks – the gate (S1/S4, review rounds 5, 6); real data: only a deleted plan
@@ -979,12 +981,11 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
         if (NoteFormat::hasPrivate(b.text()))
             hidden = NoteFormat::joined(hidden, b.text());
     list << blocksAsTasks(covered);
-    m_store->beginBatch();
     bool ok = saveTasks(membership, date, list, all);
     // Marked private: into the note of the lesson, never to the student; in test mode as a range
     // "Nur für mich", so homework, PDF and day overview leave it out (S4, review round 2)
     const QString kept = hidden;
     ok = ok && appendToNote(membership, date, NoteFormat::privateRanges() ? NoteFormat::markedPrivate(kept) : kept, all);
     ok = ok && finishPlan(planId, rest, forAll, loaded);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }

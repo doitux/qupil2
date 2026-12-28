@@ -3990,8 +3990,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "changes(entity, get(entity, id), fields)",
-    "replace": "changes(entity, current, fields)"
+    "find": "changes(entity, get(entity, id), wanted)",
+    "replace": "changes(entity, current, wanted)"
    }
   ],
   "unit": {
@@ -4028,6 +4028,96 @@
    "binary": "tst_core",
    "test": "compactionKeepsASchemaChangeOut",
    "expect": "cameIn"
+  }
+ },
+ {
+  "name": "P4 R14 a field left as it was is no change",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        it.value() = fields.value(it.key());\n",
+    "replace": "        it.value() = fields.value(it.key());\n    wanted = fields;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aFormWithAnUnchangedFieldKeepsWhatCame",
+   "expect": "surname"
+  }
+ },
+ {
+  "name": "P4 R14 a write here is the newest",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        m_db->clock().observe(known.time);\n",
+    "replace": "        Q_UNUSED(known)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aWriteOnThisDeviceIsTheNewest",
+   "expect": "built.get("
+  }
+ },
+ {
+  "name": "P4 R14 the gate of a note in the transaction",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n",
+    "replace": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theGateHoldsWhileTheSyncWrites",
+   "expect": "saved"
+  }
+ },
+ {
+  "name": "P4 R14 the gate of a plan in the transaction",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    if (!id.isEmpty()) {\n        if (!gateAllows(u\"plan\"_s, id, forAll, loaded, false))\n            return {};\n",
+    "replace": "    const bool before = id.isEmpty() || gateAllows(u\"plan\"_s, id, forAll, loaded, false);\n    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    if (!id.isEmpty()) {\n        if (!before)\n            return {};\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theGateHoldsWhileTheSyncWrites",
+   "expect": "saved"
+  }
+ },
+ {
+  "name": "P4 R14 the gate of a finished plan in the transaction",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
+    "replace": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    const QStringList copies"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "theGateHoldsWhileTheSyncWrites",
+   "expect": "saved"
+  }
+ },
+ {
+  "name": "P4 R14 a block is added to the note that is there",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written\n    for (const QVariant &v : notes(membershipId)) {\n",
+    "replace": "    const QVariantList before = notes(membershipId);\n    Qupil::Store::Transaction write(m_store);\n    for (const QVariant &v : before) {\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "anAdditionGoesToWhatIsThereNow",
+   "expect": "stored(entity, id)"
   }
  }
 ]

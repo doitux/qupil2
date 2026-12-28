@@ -1389,8 +1389,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    m_store->beginBatch();",
-    "replace": "    m_store->beginBatch();"
+    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    bool ok = true;",
+    "replace": "    bool ok = true;"
    }
   ],
   "unit": {

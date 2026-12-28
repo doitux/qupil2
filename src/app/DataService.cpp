@@ -1124,9 +1124,9 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
 bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
                              const QString &loaded, bool loadedPrivate)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"note"_s, id, forAll, loaded, loadedPrivate))
         return false;
-    m_store->beginBatch();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"note"_s, id) : QStringList { id }) {
         QVariantMap fields { { u"date"_s, date }, { u"content"_s, NoteFormat::normalized(content) } };
@@ -1137,7 +1137,7 @@ bool DataService::updateNote(const QString &id, const QString &date, const QStri
             fields.insert(u"membership_id"_s, own);
         ok = ok && m_store->update(u"note"_s, copy, fields);
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::deleteNote(const QString &id, bool forAll)
@@ -1307,10 +1307,10 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
                               const QString &content, bool forAll, const QString &loaded)
 {
     const QString text = NoteFormat::normalized(content);
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!id.isEmpty()) {
         if (!gateAllows(u"plan"_s, id, forAll, loaded, false))
             return {};
-        m_store->beginBatch();
         bool ok = true;
         for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
             QVariantMap fields { { u"date"_s, date }, { u"content"_s, text } };
@@ -1320,7 +1320,7 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
                 fields.insert(u"membership_id"_s, own);
             ok = ok && m_store->update(u"plan"_s, copy, fields);
         }
-        return m_store->endBatch(ok) && ok ? id : QString();
+        return write.end(ok) ? id : QString();
     }
     // One plan per lesson: a new one for a date that has one already goes into it
     const QStringList all = together(membershipId);
@@ -1330,13 +1330,13 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
     if (!existing.isEmpty()) {
         const QVariantMap e = existing.first().toMap();
         const QString existingId = e.value(u"id"_s).toString();
-        return savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
-                        e.value(u"content"_s).toString());
+        const QString joined = savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
+                                        e.value(u"content"_s).toString());
+        return write.end(!joined.isEmpty()) ? joined : QString();
     }
     const QString key = newId();
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
-    m_store->beginBatch();
     QString first;
     for (const QString &m : targets) {
         const QString created = m_store->create(u"plan"_s, { { u"membership_id"_s, m }, { u"group_key"_s, key },
@@ -1344,8 +1344,7 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
         if (m == own)
             first = created;
     }
-    m_store->endBatch(!first.isEmpty());
-    return first;
+    return write.end(!first.isEmpty()) ? first : QString();
 }
 
 bool DataService::deletePlan(const QString &id, bool forAll)
@@ -1393,6 +1392,7 @@ QString DataService::postponePlan(const QString &id, bool forAll)
 QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
                                 const QString &loaded)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || NoteFormat::normalized(noteContent).trimmed().isEmpty())
         return {};
@@ -1401,7 +1401,6 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
-    m_store->beginBatch();
     const QString note = addNote(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString(), noteContent,
                                  forAll && copies.size() > 1);
     bool ok = !note.isEmpty();
@@ -1414,7 +1413,7 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
             ok = ok && m_store->update(u"plan"_s, copy, { { u"content"_s, left } });
         ok = ok && !postponePlan(planId, forAll).isEmpty();
     }
-    return m_store->endBatch(ok) && ok ? note : QString();
+    return write.end(ok) ? note : QString();
 }
 
 QVariantList DataService::pieces(const QString &membershipId, int stateFilter) const

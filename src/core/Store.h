@@ -9,6 +9,8 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <utility>
+
 namespace Qupil {
 
 class Database;
@@ -92,6 +94,28 @@ public:
     //! Groups many writes into one transaction and one notification
     void beginBatch();
     bool endBatch(bool commit = true);
+    /*!
+        A batch that begins before something is looked at and is given up when the function returns
+        early. What is read in it stays as it is until it ends: the sync, on its own connection,
+        cannot write in between (Database::transaction).
+    */
+    class Transaction
+    {
+    public:
+        explicit Transaction(Store *store) : m_store(store) { m_store->beginBatch(); }
+        ~Transaction()
+        {
+            if (m_store)
+                m_store->endBatch(false);
+        }
+        Transaction(const Transaction &) = delete;
+        Transaction &operator=(const Transaction &) = delete;
+        //! Ends it: written with \a ok, given up without; true when it was written
+        bool end(bool ok) { return std::exchange(m_store, nullptr)->endBatch(ok) && ok; }
+
+    private:
+        Store *m_store;
+    };
 
     // ------------------------------------------------------------- sync
     /*!

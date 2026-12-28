@@ -1033,6 +1033,7 @@ QString DataService::joinedNote(const QString &text, const QString &more) const
 bool DataService::planIntoNote(const QString &planId, const QString &noteId, const QString &content, const QString &rest,
                                const QString &loadedPlan, const QString &loadedNote, bool loadedPrivate)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     // The gate for both rows before anything is written (S1/S4): the note and the plan as loaded
     if (!gateAllows(u"plan"_s, planId, false, loadedPlan, false))
         return false;
@@ -1044,10 +1045,8 @@ bool DataService::planIntoNote(const QString &planId, const QString &noteId, con
     };
     if (studentOf(note).isEmpty() || studentOf(note) != studentOf(m_store->get(u"plan"_s, planId)))
         return false;
-    m_store->beginBatch();
-    const bool ok = updateNote(noteId, note.value(u"date"_s).toString(), content, false, loadedNote, loadedPrivate)
-                    && finishPlan(planId, rest, false, loadedPlan);
-    return m_store->endBatch(ok) && ok;
+    return write.end(updateNote(noteId, note.value(u"date"_s).toString(), content, false, loadedNote, loadedPrivate)
+                     && finishPlan(planId, rest, false, loadedPlan));
 }
 
 QString DataService::correctPracticeLesson(const QString &studentId, const QString &membershipId, const QStringList &additions)

@@ -45,6 +45,10 @@ is one row with all its fields.
   the lock for writing (`Database::transaction`, `BEGIN IMMEDIATE`): a save in the middle of it waits for
   up to ten seconds instead of being refused, and what `Store::update` puts together it reads inside the
   transaction, so nothing that came in meanwhile is lost (`aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame`).
+  A check that decides about a write belongs into the transaction, too (`Store::Transaction`; the rule
+  check demands it for the gate of notes and plans). Of a form only the fields its user changed are
+  written, and a write here takes over the time of the value it replaces first, so it is the newest on
+  every device, also when another device's clock is ahead.
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
   later. That keeps the bookkeeping small: a record created once and never
