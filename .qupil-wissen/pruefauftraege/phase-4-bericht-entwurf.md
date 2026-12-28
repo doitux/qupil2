@@ -380,20 +380,43 @@ Ein bestehender Test sagt jetzt etwas Stärkeres: Eine Umstellung auf Schema 9 m
 **Ursache:** „Was ich gelesen habe, gilt noch, wenn ich schreibe.“ Mit zwei Verbindungen stimmt das nur in der Transaktion. **Letzte Gegenprüfung** durch denselben Agenten auf `5fd7b0e1`: kein Blocker. Seine übrigen Punkte stehen als
 OP-107 bis OP-110 auf der Liste, der dritte Weg zu OP-103 dort; OP-103, OP-108 und OP-110 sind für den eigenen PR direkt nach dem Merge vorgeschlagen.
 
+## Review-Runde 14
+
+Beide Reviews auf `99b69a17` (Code `5fd7b0e1`), nach dem Eingang genannt: die erste ohne Blocker mit 1 Punkt für später, die zweite mit 1 Blocker und 3 Punkten für später. Am Code bestätigt. Rot `0c2f0731`, grün `d043061c`, Gegenproben
+„P4 R15 …“ in `tools/dev/sabotage-phase-4.json`.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| `archiveStudent` und `archiveEvent` lasen vor ihrer Transaktion; eine Notiz, die der Abgleich in der Wartezeit brachte, fehlte im Archiv und wurde danach mitgelöscht (zweite) | Blocker (S1) | Lesen, Bauen und Schreiben des Archivs sind ein Schritt; eine Veranstaltung wird nur gelöscht, wenn ihr Archiv geschrieben ist | `theArchiveHasWhatTheSyncJustBrought` |
+| `allowInBooklet` suchte die Kopplungen vor der Transaktion (erste, W1) | Später, sofort behoben | derselbe Umbau | `switchingOnReachesACouplingThatJustCame` |
+| Der Satz in `docs/sync.md` über unveränderte Formularfelder war zu weit gefasst; die Bedingung für OP-102 fehlte; Wartezeit der Oberfläche während des Abgleichs | Später | `docs/sync.md` berichtigt, OP-102 ergänzt, OP-111 neu | OP-102, OP-108, OP-111 |
+
+**Ursache:** Die Klasse „vor der Transaktion gelesen“ hatte ich nach Runde 13 nur dort geschlossen, wo ich sie fand. Jetzt beginnen alle Funktionen von `DataService`, `DocumentService` und `Practice`, die lesen und dann schreiben, ihre
+Transaktion vor dem ersten von beidem (rund 75 Funktionen), und die neue Regelprüfung `check_one_step` lehnt eine ohne ab (acht Gegentests). Was sie nicht sieht, steht in `tools/dev/check-rules.py`. Dabei fiel auch auf: Abhaken eines
+gerade gelöschten Punkts meldete Erfolg (`aPointDeletedJustNowIsNotTicked`). Wer früh zurückkehrt, ohne geschrieben zu haben, lässt den äußeren Schritt unberührt (`anEarlyReturnLeavesTheBatchAroundItAsItWas`).
+
+**Frische Gegenprüfung** durch denselben Agenten auf `e7bed280`: im Umbau kein Blocker. Zwei Verluste bei Veranstaltungen, beide auch auf `main`:
+
+| Fall | Einstufung | Stand | Nachweis |
+|---|---|---|---|
+| Zwei Veranstaltungen mit gleichem Datum, gleicher Zeit und gleichem Titel teilten sich einen Archiveintrag, das erste Programm war weg; ebenso beim erneuten Archivieren nach einer Änderung | Im Zweifel Blocker (S1) | behoben: rot `ad8f5083`, grün `9da48263` | `noProgrammeReplacesAnotherInTheArchive` |
+| Wird ein Schüler gelöscht, fehlen seine Stücke in vergangenen Programmen und in einem späteren Archiv der Veranstaltung | S1, wie auf `main` | Nutzerentscheidung 28.12.2026: In vergangenen Programmen bleiben Stück und Name stehen; kommt in den eigenen PR nach dem Merge | OP-113 |
+
+Außerdem behoben: Ein einzelner nicht lesbarer Datensatz bricht das Archivieren ab (`aSingleRecordThatCannotBeReadStopsArchiving`, `anEventIsNotArchivedWithAFailedRead`), ein gescheiterter Abschluss hat einen Fehlertext
+(`failedBatchCommitRollsBack`), ein inzwischen gelöschter Schüler wird nicht gekoppelt (`aStudentDeletedMeanwhileIsNotCoupled`), und die Veranstaltungsseite sagt, was nicht geklappt hat. OP-112 ist neu auf der Liste.
+
 ## 5. Läufe
 
-Stand der Runde 14: Code-Commit `5fd7b0e1`; danach nur Prüfunterlagen und Dokumente. Die Tests der Schüler-App liefen auf `3e25ed1e`, ihr Code ist seitdem unverändert. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
-Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306, Runde 10: `6c90c081` mit 236 und 306, Runde 11: `f2d4f2c3` mit 245 und 306, Runde 12: `b0beb1a7` mit 256 und 306, Runde 13: `37f05e23` mit 258 und 306 erkannten Gegenproben, jeweils alle.)
+Stand der Runde 15: Code-Commit `9da48263`; danach nur Prüfunterlagen, Dokumente und ein angepasster Sabotagefall. Die Tests der Schüler-App liefen auf `3e25ed1e`, ihr Code ist seitdem unverändert. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
+Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306, Runde 10: `6c90c081` mit 236 und 306, Runde 11: `f2d4f2c3` mit 245 und 306, Runde 12: `b0beb1a7` mit 256 und 306, Runde 13: `37f05e23` mit 258 und 306, Runde 14: `5fd7b0e1` mit 267 und 306 erkannten Gegenproben, jeweils alle.)
 
-- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 100 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
+- **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 110 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
   `tst_booklet` 14, `tst_teacherside` 26, `tst_studentapp` 58, alle grün.
-  Das lokale Programm (Qt 6.4 ohne Bildschirm) stürzt selten ab, auf `5fd7b0e1` einmal im breiten Lauf und einmal in den Sabotageläufen; die Wiederholungen waren in Ordnung. Die zwei am 27.12. gefangenen Abstürze haben denselben
-  Stapel, ganz in Qt, beim Zeichnen von Formen ohne Grafikkarte, nicht in Qupil (OP-100). Ein nicht bestandener Handy-Lauf vom 27.12. ist nicht mehr zuzuordnen, sein Protokoll wurde überschrieben; seitdem hebt `local-test.sh`
-  jeden solchen Lauf auf, und außerhalb der Sabotage kam keiner mehr vor.
-- **Sabotage Phase 4:** 267 von 267 erkannt, in einem Lauf auf `5fd7b0e1` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
-- **Sabotage Phase 3:** 306 von 306 erkannt auf `5fd7b0e1`: 305 im vollen Lauf; ein UI-Fall blieb dort vorher an einem anderen Schritt hängen (etwa zur Zeit eines Neustarts der Umgebung, ein Zusammenhang ist nicht belegt) und wurde einzeln wiederholt erkannt (beide Ausgaben in `.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
-- **CI:** auf `5fd7b0e1` alle Plattformen der Lehrer-App grün: Linux, Windows, macOS, Sanitizer, Android und iOS (ein zweiter iOS-Lauf bekam keinen Mac). Die Schüler-App auf `a224df5e`, ihr Code ist seitdem
-  unverändert: Linux, Android-Emulator, iOS-Archiv und der iPhone-Simulator.
+  Das lokale Programm (Qt 6.4 ohne Bildschirm) stürzte in dieser Runde nicht ab. Die zwei am 27.12. gefangenen Abstürze haben denselben Stapel, ganz in Qt, beim Zeichnen von Formen ohne Grafikkarte, nicht in Qupil (OP-100).
+- **Sabotage Phase 4:** 278 von 278 erkannt, in einem Lauf auf `9da48263` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
+- **Sabotage Phase 3:** 306 von 306 erkannt auf dem Code von `9da48263`: 305 im vollen Lauf. „R3 refused preparation leaves no card“ schlug dort nicht mehr an, weil der eingebaute Fehler nach dem Umbau keine Wirkung mehr hat (der ganze Ablauf ist ein Schritt); der Fall legt die Karte jetzt vor diesem Schritt an und wird einzeln wiederholt erkannt (`7b056cb5`; beide Ausgaben in `.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `9da48263` Linux, Windows, macOS, Sanitizer und Android der Lehrer-App grün. **iOS ist auf diesem Stand nicht gelaufen** (kein freier Mac bei GitHub, zweimal), zuletzt grün auf `5fd7b0e1`; vor dem Merge muss es auf dem letzten Commit grün sein.
+  Die Schüler-App auf `a224df5e`, ihr Code ist seitdem unverändert: Linux, Android-Emulator, iOS-Archiv und der iPhone-Simulator.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
@@ -438,7 +461,7 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Format 1 aus Format 2 gemacht, gemeinsamer Rahmen `bookletFrame`; `src/shared/BookletInbox.cpp`, `BookletService`, `recordFeedback` und die Karten der Schüler-App erweitert statt neu | `src/app/DataServiceBooklet.cpp`, `student/qml/components/TaskCard.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`, `6df0d8b9`, `68ccfe5c`, `26e3b683`, `690e1197`, `18ac4972`, `355c86ca`, `e20de17e`, `998bc300`, `cc6db81e`, `c9ee7500`, `d3d69e18`, `6a578124`, `a4e32ebd`, `9ecfc426`, `f537cc18`, `c8e42786`, `3b6f7b18`, `58e599ce`, `c5458ccc`, `70d16368`; `tools/dev/sabotage-phase-4.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`, `6df0d8b9`, `68ccfe5c`, `26e3b683`, `690e1197`, `18ac4972`, `355c86ca`, `e20de17e`, `998bc300`, `cc6db81e`, `c9ee7500`, `d3d69e18`, `6a578124`, `a4e32ebd`, `9ecfc426`, `f537cc18`, `c8e42786`, `3b6f7b18`, `58e599ce`, `c5458ccc`, `70d16368`, `0c2f0731`, `ad8f5083`; `tools/dev/sabotage-phase-4.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests, in jedem Commit | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
@@ -449,8 +472,9 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat, geplant oder Entwurf ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `pausedBeforeItWasGiven`, `cardsOfTwoLessons` |
 | `A-S5` | Fremde Dateien löschen nichts | Fremder Schlüssel und unsinnige Werte bleiben liegen oder zählen nicht; eine beschädigte Datei ersetzt keine gute; eine neuere Schlüsseldatei gilt nicht als kaputt | `inboxDeletesOnlyWhatIsReplaced`, `inboxAnswersAndDays`, `aNewerKeyFileIsNotBroken` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-102, OP-104 bis OP-107 und OP-109 (Phase 6), OP-103, OP-108 und OP-110 (eigener PR) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94, OP-95, OP-96, OP-97, OP-98, OP-99, OP-100, OP-101, OP-102, OP-103, OP-104, OP-105, OP-106, OP-107, OP-108, OP-109, OP-110 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-102, OP-104 bis OP-107 und OP-109 (Phase 6), OP-111 (Phase 6), OP-103, OP-108, OP-110, OP-112 und OP-113 (eigener PR) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94, OP-95, OP-96, OP-97, OP-98, OP-99, OP-100, OP-101, OP-102, OP-103, OP-104, OP-105, OP-106, OP-107, OP-108, OP-109, OP-110, OP-111, OP-112, OP-113 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `answersGoToTheirRound`, `practiceDaysSinceTheLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 13 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R14“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, Runde 5 mit 2, Runde 6 mit 2, Runde 7 mit 3, Runde 8 mit 3, Runde 9 mit 1, Runde 10 mit 1, Runde 11 mit 1, Runde 12 mit 1, Runde 13 mit 1, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 13“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 14 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R15“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, Runde 5 mit 2, Runde 6 mit 2, Runde 7 mit 3, Runde 8 mit 3, Runde 9 mit 1, Runde 10 mit 1, Runde 11 mit 1, Runde 12 mit 1, Runde 13 mit 1, Runde 14 mit 1, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 14“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.8` | Grundriss geprüft | Der zweite Fehler derselben Art („vor der Transaktion gelesen“) ist an der Ursache behoben, nicht an der Stelle; der größere Umbau (`DataService`, `StudentDetail.qml`) steht als eigener Aufräumschritt vor Phase 5 im Arbeitsplan (Nutzerentscheidung 28.12.2026) | `tools/dev/check-rules.py`, `.qupil-wissen/themen/qupil2-roadmap-aufgaben.md` |
