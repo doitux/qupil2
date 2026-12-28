@@ -356,19 +356,44 @@ selbst, wie von der ersten Prüfstelle vorgeschlagen: Ein neues Gerät weiß aus
 Blocker im Code dieses PRs. Vier Befunde, die es auf `main` genauso gibt oder die erst mit Schema 9 gelten: OP-103 (S1, hier nachgestellt, dem Nutzer mit Varianten vorgelegt; Entscheidung: eigener PR direkt nach dem Merge), OP-104, OP-105 und OP-106. Zwei zu grobe Sätze in
 `docs/student-app.md` und `docs/sync.md` sind berichtigt.
 
+## Review-Runde 13
+
+Beide Reviews auf `3daa4cdc` (Code `37f05e23`), nach dem Eingang genannt: die erste mit 1 Blocker, die zweite ohne Befund. Am Code bestätigt. Rot `58e599ce`, grün `1a1628ac`, Gegenproben „P4 R14 …“ in
+`tools/dev/sabotage-phase-4.json`.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| `Store::update` las und führte zusammen, bevor die Transaktion begann; der Abgleich schreibt über eine eigene Verbindung, eine gerade angekommene Frage ging auf diesem Gerät verloren (erste, B1) | Blocker | Jede Transaktion beginnt mit der Schreibsperre (`BEGIN IMMEDIATE`), gelesen und zusammengeführt wird darin | `aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame` |
+
+Beim Nachstellen zeigte sich mehr: Jedes Speichern, während der Abgleich schrieb, wurde sofort abgelehnt („database is locked“, auch auf `main`). Jetzt wartet es (bis 10 Sekunden). Damit musste auch alles in die Transaktion, was vor dem
+Warten gelesen wurde und danach entscheidet. Gefunden mit einem frischen Agenten, der `main` und den Zweig in einer eigenen Kopie laufen ließ; jeder Fall hier rot nachgestellt (`c5458ccc`, `70d16368`), grün `5fd7b0e1`:
+
+| Fall | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Der Türsteher prüfte vor der Transaktion: Inzwischen Gelöschtes oder „Nur für mich“ wurde überschrieben | Blocker (S1, S4; OP-62) | `Store::Transaction` vor dem Türsteher in allen Schreibwegen, von der Regelprüfung erzwungen (zwei neue Gegenproben) | `theGateHoldsWhileTheSyncWrites`, zwölf Fälle |
+| Ein Zusatz zu Planung oder Notiz des Tages ersetzte, was gerade ankam | Blocker (S1) | Lesen in der Transaktion (`savePlan`, `appendToNote`) | `anAdditionGoesToWhatIsThereNow` |
+| Ein Formular mit unverändertem Feld schrieb den alten Wert zurück | Blocker (S1) | Geschrieben wird nur, was der Aufrufer geändert hat | `aFormWithAnUnchangedFieldKeepsWhatCame` |
+| Geht die Uhr eines anderen Geräts vor, zählte eine spätere Änderung hier nur auf diesem Gerät (auch auf `main`) | Im Zweifel Blocker | `writeLocal` übernimmt zuerst die Zeit dessen, was es ersetzt | `aWriteOnThisDeviceIsTheNewest`, auch nach Neustart |
+
+Ein bestehender Test sagt jetzt etwas Stärkeres: Eine Umstellung auf Schema 9 mitten im Verdichten lässt es nicht mehr abbrechen, sie kommt gar nicht erst hinein (`compactionKeepsASchemaChangeOut`).
+
+**Ursache:** „Was ich gelesen habe, gilt noch, wenn ich schreibe.“ Mit zwei Verbindungen stimmt das nur in der Transaktion. **Letzte Gegenprüfung** durch denselben Agenten auf `5fd7b0e1`: kein Blocker. Seine übrigen Punkte stehen als
+OP-107 bis OP-110 auf der Liste, der dritte Weg zu OP-103 dort; OP-103, OP-108 und OP-110 sind für den eigenen PR direkt nach dem Merge vorgeschlagen.
+
 ## 5. Läufe
 
-Stand der Runde 13: Code-Commit `37f05e23`; danach nur Prüfunterlagen und Dokumente. Die Tests der Schüler-App liefen auf `3e25ed1e`, ihr Code ist seitdem unverändert. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
-Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306, Runde 10: `6c90c081` mit 236 und 306, Runde 11: `f2d4f2c3` mit 245 und 306, Runde 12: `b0beb1a7` mit 256 und 306 erkannten Gegenproben, jeweils alle.)
+Stand der Runde 14: Code-Commit `5fd7b0e1`; danach nur Prüfunterlagen und Dokumente. Die Tests der Schüler-App liefen auf `3e25ed1e`, ihr Code ist seitdem unverändert. (Runde 1: `d6f6106e`, Runde 2: `e65b0c91` mit 79 und 306, Runde 3: `7f9572bb` mit 110 und 306,
+Runde 4: `cd9b3976` mit 136 und 306, Runde 5: `e098b7ee` mit 153 und 306, Runde 6: `119498cf` mit 163 und 306, Runde 7: `735b3b94` mit 187 und 306, Runde 8: `8d4fd6ac` mit 201 und 306, Runde 9: `c56424c2` mit 214 und 306, Runde 10: `6c90c081` mit 236 und 306, Runde 11: `f2d4f2c3` mit 245 und 306, Runde 12: `b0beb1a7` mit 256 und 306, Runde 13: `37f05e23` mit 258 und 306 erkannten Gegenproben, jeweils alle.)
 
 - **Lokal:** `tools/dev/check-all.sh` grün: Regeln mit 98 Gegentests, 16 Testprogramme, 29 UI-Fälle je Handy (390 × 844) und breit (1280 × 800). Schüler-App (`tools/dev/student-test.sh`):
   `tst_booklet` 14, `tst_teacherside` 26, `tst_studentapp` 58, alle grün.
-  Das lokale Programm (Qt 6.4 ohne Bildschirm) stürzt selten ab; auf `37f05e23` kam es in `check-all.sh` nicht vor, in den Sabotageläufen einmal (Wiederholung in Ordnung). Die zwei am 27.12. gefangenen Abstürze haben denselben Stapel, ganz in Qt, beim Zeichnen von Formen ohne Grafikkarte,
-  nicht in Qupil (OP-100). Ein nicht bestandener Handy-Lauf vom 27.12. ist nicht mehr zuzuordnen, sein Protokoll wurde überschrieben; seitdem hebt `local-test.sh` jeden solchen Lauf auf, und außerhalb der Sabotage (dort ist es gewollt) kam keiner mehr vor.
-- **Sabotage Phase 4:** 258 von 258 erkannt, in einem Lauf auf `37f05e23` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
-- **Sabotage Phase 3:** 306 von 306 erkannt, in einem Lauf auf `37f05e23` (`.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
-- **CI:** auf `1a124799` (gleicher Code wie `37f05e23`, nur Dokumente dazu) alle Plattformen der Lehrer-App grün: Linux, Windows, macOS, Sanitizer, Android und iOS. Die Schüler-App auf `a224df5e` ebenso, ihr Code ist
-  seitdem unverändert: Linux, Android-Emulator, iOS-Archiv und der iPhone-Simulator.
+  Das lokale Programm (Qt 6.4 ohne Bildschirm) stürzt selten ab, auf `5fd7b0e1` einmal im breiten Lauf und einmal in den Sabotageläufen; die Wiederholungen waren in Ordnung. Die zwei am 27.12. gefangenen Abstürze haben denselben
+  Stapel, ganz in Qt, beim Zeichnen von Formen ohne Grafikkarte, nicht in Qupil (OP-100). Ein nicht bestandener Handy-Lauf vom 27.12. ist nicht mehr zuzuordnen, sein Protokoll wurde überschrieben; seitdem hebt `local-test.sh`
+  jeden solchen Lauf auf, und außerhalb der Sabotage kam keiner mehr vor.
+- **Sabotage Phase 4:** 267 von 267 erkannt, in einem Lauf auf `5fd7b0e1` (`.qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt`).
+- **Sabotage Phase 3:** 306 von 306 erkannt auf `5fd7b0e1`: 305 im vollen Lauf; ein UI-Fall blieb dort vorher an einem anderen Schritt hängen (etwa zur Zeit eines Neustarts der Umgebung, ein Zusammenhang ist nicht belegt) und wurde einzeln wiederholt erkannt (beide Ausgaben in `.qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt`).
+- **CI:** auf `5fd7b0e1` alle Plattformen der Lehrer-App grün: Linux, Windows, macOS, Sanitizer, Android und iOS (ein zweiter iOS-Lauf bekam keinen Mac). Die Schüler-App auf `a224df5e`, ihr Code ist seitdem
+  unverändert: Linux, Android-Emulator, iOS-Archiv und der iPhone-Simulator.
 
 **Nicht geprüft:** echte Geräte, die echte Nextcloud der Musikschule, das Zusammenspiel beider Apps von Hand: im Testmodus schreibt Qupil mit Absicht nichts in
 die Nextcloud (`BookletService::available`).
@@ -413,7 +438,7 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | Schlüssel | Regel | Wie erfüllt | Nachweis |
 |---|---|---|---|
 | `A-4.6.1` | Erst suchen, dann bauen | Format 1 aus Format 2 gemacht, gemeinsamer Rahmen `bookletFrame`; `src/shared/BookletInbox.cpp`, `BookletService`, `recordFeedback` und die Karten der Schüler-App erweitert statt neu | `src/app/DataServiceBooklet.cpp`, `student/qml/components/TaskCard.qml` |
-| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`, `6df0d8b9`, `68ccfe5c`, `26e3b683`, `690e1197`, `18ac4972`, `355c86ca`, `e20de17e`, `998bc300`, `cc6db81e`, `c9ee7500`, `d3d69e18`, `6a578124`, `a4e32ebd`, `9ecfc426`, `f537cc18`, `c8e42786`, `3b6f7b18`; `tools/dev/sabotage-phase-4.json` |
+| `A-4.6.2` | Datenpfade zuerst mit Test | Rot vor Grün je Paket (§3), Sabotageliste der Phase, auch für die Tests der Schüler-App | rot `f3fc9ad4`, `d3cfbfb9`, `84fb8695`, `b4da0efa`, `8bb3f674`, `80d03d47`, `57e71f2a`, `c28c6c85`, `073cc844`, `b1d45efc`, `40dc7b22`, `6469abe4`, `401252f7`, `08721b59`, `c4ae8641`, `24702c02`, `1478db40`, `3c5be380`, `6df0d8b9`, `68ccfe5c`, `26e3b683`, `690e1197`, `18ac4972`, `355c86ca`, `e20de17e`, `998bc300`, `cc6db81e`, `c9ee7500`, `d3d69e18`, `6a578124`, `a4e32ebd`, `9ecfc426`, `f537cc18`, `c8e42786`, `3b6f7b18`, `58e599ce`, `c5458ccc`, `70d16368`; `tools/dev/sabotage-phase-4.json` |
 | `A-4.6.3` | Auswirkung in der PR-Beschreibung | PR nach Vorlage | `.github/pull_request_template.md` |
 | `A-4.6.4` | Regelprüfung grün | Streng, mit Gegentests, in jedem Commit | `tools/dev/check-rules.py`, `tools/dev/test_check_rules.py` |
 | `A-4.6.5` | Prüfschleife vor „fertig“ | §5 | `tools/dev/check-all.sh` |
@@ -424,8 +449,8 @@ Vorlage für den Prüfauftrag: `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag
 | `A-S4` | Nichts Privates nach außen | Eine Quelle für beide Dateien, gefiltert nach dem, was jetzt privat, geplant oder Entwurf ist und wem es gehört; Titel des Unterrichts gehen nie hinaus | `nothingPrivateLeaves`, `onlyWhatBelongsToTheStudent`, `nothingPlannedLeaves`, `pausedBeforeItWasGiven`, `cardsOfTwoLessons` |
 | `A-S5` | Fremde Dateien löschen nichts | Fremder Schlüssel und unsinnige Werte bleiben liegen oder zählen nicht; eine beschädigte Datei ersetzt keine gute; eine neuere Schlüsseldatei gilt nicht als kaputt | `inboxDeletesOnlyWhatIsReplaced`, `inboxAnswersAndDays`, `aNewerKeyFileIsNotBroken` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §6 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-102, OP-104 bis OP-106 (Phase 6) und OP-103 (eigener PR) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94, OP-95, OP-96, OP-97, OP-98, OP-99, OP-100, OP-101, OP-102, OP-103, OP-104, OP-105, OP-106 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-90 (Phase 7) und OP-91 bis OP-102, OP-104 bis OP-107 und OP-109 (Phase 6), OP-103, OP-108 und OP-110 (eigener PR) | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | `tools/dev/test_check_rules.py`; OP-81, OP-90, OP-91, OP-92, OP-93, OP-94, OP-95, OP-96, OP-97, OP-98, OP-99, OP-100, OP-101, OP-102, OP-103, OP-104, OP-105, OP-106, OP-107, OP-108, OP-109, OP-110 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | §4 | `answersGoToTheirRound`, `practiceDaysSinceTheLesson` |
-| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 12 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R13“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
-| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, Runde 5 mit 2, Runde 6 mit 2, Runde 7 mit 3, Runde 8 mit 3, Runde 9 mit 1, Runde 10 mit 1, Runde 11 mit 1, Runde 12 mit 1, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 12“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
+| `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Vorprüfung und der Runden 1 bis 13 mit Test vor der Reparatur und Sabotagefällen „P4 V“ und „P4 R1“ bis „P4 R14“ | `coupledAfterLessonsWithoutTasks`, `aClockPutBackLosesNoAnswer`, `whatADeviceDidNotSayStays`, `eachPartOfAnAnswerHasItsTime`, `everyOrderOfTheAnswersIsTheSame`, `inboxKeepsTheOnlyFileOfAWord` |
+| `A-4.7-Runden` | Review-Runden mit festem Ende | Runde 1 mit 5 verschiedenen Blockern, Runde 2 mit 8, Runde 3 mit 6, Runde 4 mit 4, Runde 5 mit 2, Runde 6 mit 2, Runde 7 mit 3, Runde 8 mit 3, Runde 9 mit 1, Runde 10 mit 1, Runde 11 mit 1, Runde 12 mit 1, Runde 13 mit 1, alle repariert (Abschnitte „Review-Runde 1“ bis „Review-Runde 13“); Leitplanke B und Regel Y gelten; Merge nur mit Freigabe des Nutzers | `.qupil-wissen/themen/qupil2-entwicklungsleitlinien.md` |
