@@ -11,6 +11,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
+#include <QAtomicInt>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QMap>
@@ -786,6 +788,91 @@ private slots:
         const QString here = sc.get(u"coupling"_s, row).value(u"questions"_s).toString();
         QCOMPARE(here + u" 1"_s, all);
         QCOMPARE(sd.get(u"coupling"_s, row).value(u"questions"_s).toString(), here);
+    }
+
+    void aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame()
+    {
+        // The sync writes from a second connection while the app is used. A save in the middle of it
+        // waits, and what is put together (Schema::isJoined) is put together with what the sync has
+        // brought by then, not with what was there before the wait (review round 13)
+        const QString path = file(u"twoconnections.db"_s);
+        const auto question = [](int n, bool read = false) {
+            QJsonObject q { { u"id"_s, u"q%1"_s.arg(n, 4, 10, QLatin1Char('0')) }, { u"text"_s, u"Frage"_s }, { u"at"_s, n } };
+            if (read)
+                q.insert(u"read"_s, true);
+            return q;
+        };
+        const auto text = [](const QJsonArray &list) { return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)); };
+        Database db;
+        QVERIFY(db.open(path));
+        QCOMPARE(db.schemaVersion(), 8);
+        Store store(&db);
+        const QString id = store.create(u"coupling"_s, { { u"questions"_s, text({ question(1) }) } });
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Ada"_s } });
+        const QString tablet = u"0190a0b0-0000-7000-8000-0000000000d4"_s;
+        const auto arrived = [&](int n) {
+            return Change { tablet, n, HybridClock::make(QDateTime::currentMSecsSinceEpoch(), 0), u"coupling"_s, id, { { u"questions"_s, text({ question(n + 1) }) } } };
+        };
+
+        // The sync is in the middle of its transaction
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            if (!other.open(path)) {
+                written.release();
+                return;
+            }
+            Store theirs(&other);
+            theirs.beginBatch();
+            const bool ok = theirs.applyRemote({ arrived(1) }) == 1;
+            written.release();
+            QThread::msleep(400);
+            synced = theirs.endBatch(ok);
+        }));
+        sync->start();
+        written.acquire();
+        const bool saved = store.update(u"coupling"_s, id, { { u"questions"_s, text({ question(1, true) }) } });
+        const QString error = store.lastError();
+        QVERIFY(sync->wait());
+        QVERIFY(synced);
+        QVERIFY2(saved, qPrintable(error));
+        QCOMPARE(store.get(u"coupling"_s, id).value(u"questions"_s).toString(), text({ question(1, true), question(2) }));
+
+        // Again and again, at whatever moment: every save works, nothing that came is gone, and a new
+        // device built from the log says the same
+        const int many = 150;
+        QAtomicInt failed = 0;
+        sync.reset(QThread::create([&] {
+            Database other;
+            if (!other.open(path)) {
+                failed = 1;
+                return;
+            }
+            Store theirs(&other);
+            for (int n = 2; n <= many; ++n) {
+                if (theirs.applyRemote({ arrived(n) }) < 0)
+                    failed.ref();
+                QThread::msleep(2);
+            }
+        }));
+        sync->start();
+        int saves = 0, refused = 0;
+        while (!sync->isFinished() || saves < 20) {
+            ++saves;
+            refused += store.update(u"coupling"_s, id, { { u"questions"_s, text({ question(saves % many + 1, true) }) } }) ? 0 : 1;
+            refused += store.update(u"student"_s, student, { { u"forename"_s, u"Ada %1"_s.arg(saves) } }) ? 0 : 1;
+        }
+        QVERIFY(sync->wait());
+        QCOMPARE(failed.loadRelaxed(), 0);
+        QCOMPARE(refused, 0);
+        const QString here = store.get(u"coupling"_s, id).value(u"questions"_s).toString();
+        QCOMPARE(QJsonDocument::fromJson(here.toUtf8()).array().size(), many + 1);
+        Database fresh;
+        QVERIFY(fresh.open(file(u"twoconnections-new.db"_s)));
+        Store built(&fresh);
+        QVERIFY(built.applyRemote(store.changesSince({})) > 0);
+        QCOMPARE(built.get(u"coupling"_s, id).value(u"questions"_s).toString(), here);
     }
 
     void rewriteInPlace()
