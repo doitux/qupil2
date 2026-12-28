@@ -301,6 +301,17 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Lehrer- und Schüler-App spielen im Testmodus zusammen. Danach folgt **Prüfstelle 2**. Betroffene Grenze: S4.
 
+### Aufräumschritt vor Phase 5 (Dauer wird vor Beginn geschätzt und vorgelegt)
+Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phase 4, kleiner PR (OP-103, OP-108, OP-110), dieser Schritt, dann Phase 5.
+- Die Datenklasse `DataService` (über 4.700 Zeilen in vier Dateien) nach Aufgaben aufteilen, zum Beispiel Schüler und Unterricht, Notizen und Planung, Veranstaltungen, Kopplung und Schüler-App.
+- `StudentDetail.qml` (2.231 Zeilen) und `ScheduleOverview.qml` (1.519) in Bausteine zerlegen, die Fenster einzeln.
+- Schreiben so aufbauen, dass der gemeinsame Schritt aus Lesen und Schreiben nicht vergessen werden kann, statt ihn nur per Regelprüfung zu fordern.
+- Kommentare, die nur auf Prüfrunden verweisen, auf den Grund kürzen.
+- Vorher eine Bestandsaufnahme mit Vorschlag; danach verhindert eine Regelprüfung, dass Dateien wieder unbemerkt zu groß werden.
+- Keine neuen Funktionen, keine Änderung an gespeicherten Daten; die Tests bleiben inhaltlich gleich.
+
+**Ergebnis:** Die App verhält sich genau wie vorher, der Code ist kleiner aufgeteilt und leichter zu ändern.
+
 ### Phase 5 – Archiv, PDF, Löschschutz für die neuen Daten (2–3 Tage)
 - Das interne Archiv enthält Aufgaben, Punkte, Abschlüsse, Rückmeldungen und Fragen (D-23, D-29).
 - Zwei PDF-Fassungen im bestehenden Export (D-34), mit Kennzeichnung der Privatfassung
@@ -349,11 +360,12 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 | 2 Datenmodell, Kernlogik | 3–4 | – (Tests) |
 | 3 Lehrer-Oberfläche | 4–6 | Testmodus |
 | 4 Schüler-App | 3–4 | Testmodus |
+| Aufräumschritt | wird vorher geschätzt | – (Verhalten unverändert) |
 | 5 Archiv, PDF | 2–3 | Testmodus |
 | 6 Produktive Freigabe | 4–6 | eigene Geräte, dann Tester |
 | 7 Gruppen, Karten | 3–4 | alle |
 | 8 Mehr Nutzer | 1–2 | alle |
-| **Summe** | **22½–33**, realistisch **22–30** | |
+| **Summe** (ohne den Aufräumschritt) | **22½–33**, realistisch **22–30** | |
 
 **Ehrliche Einordnung:**
 - Das ist mehr als meine 9½–12 Tage vom 14.12. Die damalige Zahl galt für einen schlanken Kern: Einzelunterricht, ein Knopf, keine Gruppen, keine PDF-Fassungen. Jetzt umgesetzt wird der volle Umfang D-01 bis D-36 einschließlich Gruppen, Karten, D-35 und D-33.
