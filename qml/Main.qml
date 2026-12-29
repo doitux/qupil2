@@ -1039,6 +1039,7 @@ ApplicationWindow {
     }
     Connections {
         target: App
+        function onPhaseChanged() { App.tellStudentsBack() }   // (does nothing before the data are open)
         function onStudentsCameBack(names) {
             studentBack.names = studentBack.names.concat(names)
             studentBack.showNext()

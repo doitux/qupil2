@@ -25,6 +25,7 @@
 #include <QTemporaryDir>
 #include <QCryptographicHash>
 #include <QTest>
+#include <QTimeZone>
 #include <QUuid>
 
 #include <algorithm>
@@ -1798,6 +1799,12 @@ private slots:
         QCOMPARE(fb.run(key, u"iPad"_s, &onIpad), FolderSync::Status::Ok);
         QVERIFY(onLaptop.broughtBack.isEmpty() && onIpad.broughtBack.isEmpty());
         QCOMPARE(ipad.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void aTimeKnowsItsMilliseconds()
+    {
+        const qint64 ms = QDateTime(QDate(2026, 12, 29), QTime(12, 0), QTimeZone::utc()).toMSecsSinceEpoch();
+        QCOMPARE(HybridClock::msOf(HybridClock::make(ms, 65535)), ms);   // the counter is no part of it (Ids.h)
     }
 
     void ownChangesFromTwoConnectionsAllCount()

@@ -594,8 +594,8 @@ private:
     QVariantMap lessonSummary(const QVariantMap &row, bool withDetails) const;
     QStringList groupCopies(const QString &entity, const QString &id) const;
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
-    //! playedOn: the day of a past event, empty for one still to come
-    QString performers(const QString &groupKey, const QString &playedOn) const;
+    //! past: also who was deleted since; playedOn: the day the ages are of (empty: today)
+    QString performers(const QString &groupKey, bool past, const QString &playedOn) const;
     bool ofDeletedStudent(const QString &membershipId) const;
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first

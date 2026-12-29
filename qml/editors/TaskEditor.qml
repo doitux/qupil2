@@ -291,9 +291,10 @@ Sheet {
             }
         }
         if (!Data.saveTasks(editor.membershipId, editor.date, list, all, editor.loadedTasks)) {
-            const note = Data.notes(editor.membershipId).find(n => n.id === editor.noteId)
-            editor.noteId = note ? note.id : ""
-            editor.noteLoaded = note ? (note.content || "") : ""
+            // By its id: the list of notes may be limited to the newest
+            const note = editor.noteId !== "" ? Data.get("note", editor.noteId) : ({})
+            editor.noteId = note.id || ""
+            editor.noteLoaded = note.content || ""
             editor.notSaved()
             return
         }

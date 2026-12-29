@@ -2406,7 +2406,8 @@ void UiTest::addCases()
                       s->applyRemote({ Qupil::Change { u"0190a0b0-0000-7000-8000-0000000000fd"_s, 1, m_app->database()->clock().now(), u"note"_s,
                                                        u"0190a0b0-6666-7000-8000-000000000002"_s,
                                                        { { u"membership_id"_s, m_text }, { u"date"_s, m_data->today() }, { u"content"_s, u"UI-Nachtrag vom Tablet"_s } } } });
-                      emit m_app->studentsCameBack(s->bringBackHidden());
+                      s->bringBackHidden();
+                      m_app->tellStudentsBack();
                   })
                << see(u"button:^OK$"_s)   // dialog titles have no accessible name
                << snap(u"student-back"_s)

@@ -641,7 +641,7 @@ QVariantMap DataService::changedFields(const QVariantMap &loaded, const QVariant
 {
     const auto same = [](const QVariant &a, const QVariant &b) {
         const auto number = [](const QVariant &v) { return v.typeId() != QMetaType::QString && v.canConvert<double>(); };
-        return number(a) && number(b) ? a.toDouble() == b.toDouble() : a.toString() == b.toString();
+        return number(a) && number(b) ? a.toDouble() == b.toDouble() : a.toString().trimmed() == b.toString().trimmed();   // forms trim what they send
     };
     QVariantMap changed;
     for (auto it = fields.cbegin(); it != fields.cend(); ++it)
@@ -1584,20 +1584,27 @@ QVariantList DataService::loans(const QString &studentId) const
 
 // ---------------------------------------------------------------------------- events
 
-QString DataService::performers(const QString &groupKey, const QString &playedOn) const
+QString DataService::performers(const QString &groupKey, bool past, const QString &playedOn) const
 {
-    // Everyone who has a copy of this piece, also students who left the lesson; of a past event
-    // (playedOn) also who was deleted since, and as old as then (decision of 28.12.2026)
-    const bool past = !playedOn.isEmpty();
+    // Everyone who has a copy of this piece, also students who left the lesson; of a past event also
+    // who was deleted since (with the piece), and as old as then (decision of 28.12.2026)
     const QVariantList people = rows(
-        u"SELECT DISTINCT s.forename, s.surname, s.birthday, s.instrument FROM piece p "
+        u"SELECT DISTINCT p.id AS piece_id, p.deleted AS piece_deleted, s.id AS student_id, s.deleted AS student_deleted, "
+        u"s.forename, s.surname, s.birthday, s.instrument FROM piece p "
         u"JOIN membership m ON m.id = p.membership_id JOIN student s ON s.id = m.student_id "
         u"WHERE ((p.deleted = 0 AND s.deleted = 0) OR (s.deleted = 1 AND ? = 1)) AND p.group_key = ? "
         u"ORDER BY s.surname COLLATE NOCASE, s.forename"_s,
         { past ? 1 : 0, groupKey });
     QList<Qupil::Performers::Person> list;
+    QSet<QString> seen;
     for (const QVariant &v : people) {
         const QVariantMap p = v.toMap();
+        const QString student = p.value(u"student_id"_s).toString();
+        if (seen.contains(student)
+            || (p.value(u"piece_deleted"_s).toInt() != 0 && p.value(u"student_deleted"_s).toInt() != 0
+                && !m_store->deletedTogether(u"piece"_s, p.value(u"piece_id"_s).toString(), u"student"_s, student)))
+            continue;   // taken out before: did not play it
+        seen.insert(student);
         const int age = ageOn(p.value(u"birthday"_s).toString(), playedOn);
         QString name = listName(p.value(u"forename"_s).toString(), p.value(u"surname"_s).toString());
         if (age >= 0)
@@ -1631,7 +1638,8 @@ QVariantMap DataService::event(const QString &id) const
     if (e.isEmpty() || e.value(u"deleted"_s).toInt() != 0)
         return {};
     const QString date = e.value(u"date"_s).toString();
-    const QString playedOn = !date.isEmpty() && date < todayIso() ? date : QString();   // empty: still to come
+    const bool past = e.value(u"state"_s).toInt() == 1 || (!date.isEmpty() && date < todayIso());   // finished, or its day is over
+    const QString playedOn = past ? date : QString();
     QVariantList programme;
     int playing = 0;
     int externals = 0;
@@ -1659,7 +1667,7 @@ QVariantMap DataService::event(const QString &id) const
                                                  { p.value(u"group_key"_s) });
                 if (!others.isEmpty())
                     p = others.first().toMap();
-                else if (playedOn.isEmpty() || !ofDeletedStudent(p.value(u"membership_id"_s).toString()))
+                else if (!past || !ofDeletedStudent(p.value(u"membership_id"_s).toString()))
                     continue;
             }
             if (p.isEmpty())
@@ -1670,7 +1678,7 @@ QVariantMap DataService::event(const QString &id) const
             row.insert(u"title"_s, p.value(u"title"_s));
             row.insert(u"genre"_s, p.value(u"genre"_s));
             row.insert(u"duration"_s, p.value(u"duration"_s));
-            row.insert(u"performers"_s, performers(p.value(u"group_key"_s).toString(), playedOn));
+            row.insert(u"performers"_s, performers(p.value(u"group_key"_s).toString(), past, playedOn));
         }
         playing += row.value(u"duration"_s).toInt();
         row.insert(u"position"_s, programme.size() + 1);
@@ -1704,7 +1712,7 @@ QVariantList DataService::readyPieces(const QString &eventId) const
         if (planned.contains(key) || seen.contains(key))
             continue;
         seen.insert(key);
-        m.insert(u"performers"_s, performers(key, QString()));
+        m.insert(u"performers"_s, performers(key, false, QString()));
         out << m;
     }
     return out;

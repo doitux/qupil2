@@ -1349,6 +1349,14 @@ void AppController::joinDecided()
         m_db->setMeta(u"ask_before_joining"_s, QString());
 }
 
+void AppController::tellStudentsBack()
+{
+    if (m_phase != Ready || !m_store)
+        return;
+    if (const QStringList names = m_store->takeBroughtBack(); !names.isEmpty())
+        emit studentsCameBack(names);
+}
+
 void AppController::syncArrived()
 {
     if (!awaitingSync())

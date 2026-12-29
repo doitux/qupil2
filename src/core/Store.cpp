@@ -229,10 +229,11 @@ bool Store::writeFields(const EntityDef *def, const QString &id, const QVariantM
     return true;
 }
 
-bool Store::logChange(int origin, const Change &c)
+bool Store::logChange(int origin, const Change &c, bool own)
 {
     QSqlQuery q(m_db->connection());
-    q.prepare(u"INSERT OR IGNORE INTO change_log (origin, seq, time, entity, row_id, data) VALUES (?, ?, ?, ?, ?, ?)"_s);
+    // One that comes back from another device is known already; one written here never is: then an error
+    q.prepare((own ? u"INSERT"_s : u"INSERT OR IGNORE"_s) + u" INTO change_log (origin, seq, time, entity, row_id, data) VALUES (?, ?, ?, ?, ?, ?)"_s);
     q.addBindValue(origin);
     q.addBindValue(c.seq);
     q.addBindValue(c.time);
@@ -259,7 +260,7 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
     return writeFields(def, id, fields)
            && setClocks(def, id, fields.keys(), isComplete(def, fields, m_db->schemaVersion()), before,
                         { c.time, m_db->localOrigin() })
-           && logChange(m_db->localOrigin(), c);
+           && logChange(m_db->localOrigin(), c, true);
 }
 
 bool Store::retire(const QString &entity, const QString &id)
@@ -653,10 +654,15 @@ void Store::recountHeldBack()
 namespace {
 const QString kFirstSync = u"first_sync"_s;    // begun on a device without students, not finished yet
 const QString kMayBeHidden = u"may_be_hidden"_s;   // "membership/id,note/id": looked at when the sync is done
-//! What a teacher wrote, by its lesson membership, and the field with the text
+const QString kBroughtBack = u"brought_back"_s;    // names, one per line, until they were told
+//! What a teacher wrote, and the fields with the text: at a lesson membership …
 const QHash<QString, QStringList> kWritten {
     { u"note"_s, { u"content"_s } }, { u"piece"_s, { u"title"_s, u"composer"_s } },
     { u"task"_s, { u"title"_s, u"hints"_s } }, { u"plan"_s, { u"content"_s } } };
+//! … at the student, or in the student form
+const QHash<QString, QStringList> kOwnWriting {
+    { u"activity"_s, { u"description"_s } }, { u"reminder"_s, { u"text"_s } }, { u"coupling"_s, {} } };
+const QStringList kStudentTexts { u"notes"_s, u"mother_note"_s, u"father_note"_s, u"rental_desc"_s };
 }
 
 bool Store::isHidden(const QVariantMap &membership) const
@@ -669,27 +675,62 @@ bool Store::isHidden(const QVariantMap &membership) const
 //! In applyRemote: c was merged; what of it could be seen nowhere now
 QStringList Store::mayBeHidden(const Change &c, bool applied) const
 {
+    const bool ofLesson = kWritten.contains(c.entity), ofStudent = kOwnWriting.contains(c.entity);
+    if (!ofLesson && !ofStudent && c.entity != u"student"_s && c.entity != u"membership"_s)
+        return {};
+    const auto has = [&c](const QStringList &texts) {
+        return std::any_of(texts.cbegin(), texts.cend(), [&c](const QString &f) { return c.fields.contains(f); });
+    };
+    // Nearly always nobody is deleted: one look, before anything is read (60,000 changes at once)
+    if (ofLesson || ofStudent) {
+        QSqlQuery q(m_db->connection());
+        q.prepare(ofLesson ? u"SELECT 1 FROM %1 c JOIN membership m ON m.id = c.membership_id LEFT JOIN student s ON s.id = m.student_id "
+                             u"WHERE c.id = ? AND (m.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity)
+                           : u"SELECT 1 FROM %1 c JOIN student s ON s.id = c.student_id WHERE c.id = ? AND s.deleted <> 0"_s.arg(c.entity));
+        q.addBindValue(c.rowId);
+        if (!q.exec() || !q.next())
+            return {};
+    }
     const QVariantMap row = get(c.entity, c.rowId);
-    if (c.entity == u"student"_s && row.value(u"deleted"_s).toInt() != 0) {
-        QStringList all;
+    if (ofStudent)
+        return { u"student/"_s + row.value(u"student_id"_s).toString() };
+    if (c.entity == u"student"_s) {
+        if (row.value(u"deleted"_s).toInt() == 0)
+            return {};
+        // Deleted here, and now a text comes that was not known here then
+        QStringList all { (applied && has(kStudentTexts) && deletedHere(c.entity, c.rowId) ? u"text/"_s : u"student/"_s) + c.rowId };
         for (const QVariantMap &m : select(u"membership"_s, u"student_id = ?"_s, { c.rowId }))   // the deleted ones come themselves
             all << u"membership/"_s + m.value(u"id"_s).toString();
         return all;
     }
     if (c.entity == u"membership"_s)
         return isHidden(row) ? QStringList { u"membership/"_s + c.rowId } : QStringList();
-    if (!kWritten.contains(c.entity))
-        return {};
     const QString membership = row.value(u"membership_id"_s).toString();
     if (!isHidden(get(u"membership"_s, membership)))
         return {};
     if (row.value(u"deleted"_s).toInt() == 0)
         return { u"membership/"_s + membership };
     // Deleted here, and now a text comes that was not known here then: it is in no archive either
-    const QStringList texts = kWritten.value(c.entity);
-    const bool text = std::any_of(texts.cbegin(), texts.cend(), [&c](const QString &f) { return c.fields.contains(f); });
-    const int me = m_db->originNumber(m_db->deviceId());
-    return applied && text && clocks(c.entity, c.rowId).value(u"deleted"_s).origin == me ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
+    return applied && has(kWritten.value(c.entity)) && deletedHere(c.entity, c.rowId) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
+}
+
+bool Store::deletedHere(const QString &entity, const QString &id) const
+{
+    return clocks(entity, id).value(u"deleted"_s).origin == m_db->originNumber(m_db->deviceId());
+}
+
+bool Store::deletedTogether(const QString &entity, const QString &id, const QString &otherEntity, const QString &otherId) const
+{
+    const Clock a = clocks(entity, id).value(u"deleted"_s), b = clocks(otherEntity, otherId).value(u"deleted"_s);
+    return !a.isNull() && a.origin == b.origin && std::abs(HybridClock::msOf(a.time) - HybridClock::msOf(b.time)) < 60 * 1000;
+}
+
+//! At the student, not at a lesson: an activity, a reminder, a coupling whose link still works (D-33)
+bool Store::hasOwnWriting(const QString &student) const
+{
+    return !select(u"activity"_s, u"student_id = ?"_s, { student }, u"id LIMIT 1"_s).isEmpty()
+        || !select(u"reminder"_s, u"student_id = ? AND mode = 2"_s, { student }, u"id LIMIT 1"_s).isEmpty()
+        || !select(u"coupling"_s, u"student_id = ? AND (ended = '' OR share_id <> '')"_s, { student }, u"id LIMIT 1"_s).isEmpty();
 }
 
 int Store::applyRemote(const QList<Change> &changes)
@@ -775,10 +816,22 @@ QStringList Store::bringBackHidden()
         return {};
     bool ok = m_db->setMeta(kMayBeHidden, QString()) && m_db->setMeta(kFirstSync, QString());
     QStringList names, memberships;
+    const auto bringBack = [&](const QString &student) {
+        const QVariantMap s = get(u"student"_s, student);
+        if (s.isEmpty() || s.value(u"deleted"_s).toInt() == 0)
+            return;
+        ok = ok && update(u"student"_s, student, { { u"deleted"_s, 0 } });
+        names << (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed();
+    };
     for (const QString &one : history ? QStringList() : found) {
         const QString entity = one.section(u'/', 0, 0), id = one.section(u'/', 1);
         if (entity == u"membership"_s) {
             memberships << id;
+            continue;
+        }
+        if (entity == u"text"_s || entity == u"student"_s) {
+            if (entity == u"text"_s || hasOwnWriting(id))
+                bringBack(id);
             continue;
         }
         const QVariantMap row = get(entity, id);
@@ -793,8 +846,7 @@ QStringList Store::bringBackHidden()
         if (!isHidden(m))
             continue;
         const QString student = m.value(u"student_id"_s).toString();
-        const QVariantMap s = get(u"student"_s, student);
-        const bool gone = s.value(u"deleted"_s).toInt() != 0;
+        const bool gone = get(u"student"_s, student).value(u"deleted"_s).toInt() != 0;
         bool written = false;
         for (auto it = kWritten.cbegin(); it != kWritten.cend(); ++it)   // plans go with a lesson that ends, as always
             written = written || ((gone || it.key() != u"plan"_s)
@@ -809,17 +861,20 @@ QStringList Store::bringBackHidden()
             fields.insert(u"previous_name"_s, get(u"lesson"_s, m.value(u"lesson_id"_s).toString()).value(u"name"_s).toString());
         }
         ok = ok && update(u"membership"_s, id, fields);
-        if (gone) {
-            ok = ok && update(u"student"_s, student, { { u"deleted"_s, 0 } });
-            names << (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed();
-        }
+        bringBack(student);
+    }
+    if (!names.isEmpty()) {   // until they were told: the sync may still fail, or Qupil be closed
+        const QString before = m_db->meta(kBroughtBack);
+        ok = ok && m_db->setMeta(kBroughtBack, (before.isEmpty() ? QString() : before + u'\n') + names.join(u'\n'));
     }
     return write.end(ok) ? names : QStringList();
 }
 
 QStringList Store::takeBroughtBack()
 {
-    return {};
+    Transaction write(this);
+    const QStringList names = m_db->meta(kBroughtBack).split(u'\n', Qt::SkipEmptyParts);
+    return names.isEmpty() || !write.end(m_db->setMeta(kBroughtBack, QString())) ? QStringList() : names;
 }
 
 } // namespace Qupil

@@ -32,6 +32,7 @@ public:
     int counter() const { return int(m_last & 0xFFFF); }
     qint64 last() const { return m_last; }
 
+    static qint64 msOf(qint64 time) { return time >> 16; }
     static qint64 make(qint64 ms, int counter) { return (ms << 16) + (counter & 0xFFFF); }
     //! "<13-digit ms>.<4-hex counter>.<device id>": the text form of sync format 1
     static QString format(qint64 time, const QString &device);

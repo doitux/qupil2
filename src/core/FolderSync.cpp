@@ -482,10 +482,10 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     if (oldFormat && !db->compactChangeLog(&m_error))
         return Status::Failed;
 
+    s.broughtBack = m_store->bringBackHidden();   // all of the folder is known here now
+
     if (m_readOnly)
         return Status::Ok;   // loadInto: only what is in the folder, nothing of its own into it
-
-    s.broughtBack = m_store->bringBackHidden();   // all of the folder is known here now
 
     // 2. Upload every change the folder does not have yet – ours and those we got
     //    from other devices by Wi-Fi, so devices that only use the folder get them too

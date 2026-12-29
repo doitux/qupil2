@@ -4315,8 +4315,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "ageOn(p.value(u\"birthday\"_s).toString(), playedOn);\n        QString name = listName(p.value(u\"forename\"_s)",
-    "replace": "ageOn(p.value(u\"birthday\"_s).toString());\n        QString name = listName(p.value(u\"forename\"_s)"
+    "find": "const int age = ageOn(p.value(u\"birthday\"_s).toString(), playedOn);",
+    "replace": "const int age = ageOn(p.value(u\"birthday\"_s).toString());"
    }
   ],
   "unit": {
@@ -4337,7 +4337,7 @@
   "unit": {
    "binary": "tst_archive",
    "test": "anUnchangedStudentOnAnotherDayAddsNoCopy",
-   "expect": "entriesOf"
+   "expect": "m_docs->archiveStudent(m_student)"
   }
  },
  {
@@ -4346,7 +4346,7 @@
    {
     "file": "src/app/DocumentService.cpp",
     "find": "        id = store->create(entity, entry);\n",
-    "replace": "        entry.insert(u\"id\"_s, qHash(fields.value(u\"surname\"_s).toString()) ? QString(u\"0190a0b0-3333-7000-8000-000000000001\"_s) : QString());\n        id = store->get(entity, entry.value(u\"id\"_s).toString()).isEmpty() ? store->create(entity, entry)\n             : store->update(entity, entry.value(u\"id\"_s).toString(), entry) ? entry.value(u\"id\"_s).toString() : QString();\n"
+    "replace": "        const QString fixed = u\"0190a0b0-3333-7000-8000-000000000001\"_s;\n        QVariantMap withId = entry;\n        withId.insert(u\"id\"_s, fixed);\n        id = (store->get(entity, fixed).isEmpty() ? !store->create(entity, withId).isEmpty() : store->update(entity, fixed, entry)) ? fixed : QString();\n"
    }
   ],
   "unit": {
@@ -4400,7 +4400,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "else if (playedOn.isEmpty() || !ofDeletedStudent(p.value(u\"membership_id\"_s).toString()))",
+    "find": "else if (!past || !ofDeletedStudent(p.value(u\"membership_id\"_s).toString()))",
     "replace": "else"
    }
   ],
@@ -4430,7 +4430,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "else if (playedOn.isEmpty() || !ofDeletedStudent",
+    "find": "else if (!past || !ofDeletedStudent",
     "replace": "else if (!ofDeletedStudent"
    }
   ],
@@ -4595,8 +4595,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return applied && text &&",
-    "replace": "return false && applied && text &&"
+    "find": "return applied && has(kWritten.value(c.entity)) &&",
+    "replace": "return false && applied && has(kWritten.value(c.entity)) &&"
    }
   ],
   "unit": {
@@ -4631,8 +4631,8 @@
   ],
   "unit": {
    "binary": "tst_core",
-   "test": "whatCameAfterTheDeletionIsSeen",
-   "expect": "told.isEmpty()"
+   "test": "aLessonTheDeleterDidNotKnowIsSeenHere",
+   "expect": "bringBackHidden"
   }
  },
  {
@@ -4678,6 +4678,171 @@
    "binary": "tst_core",
    "test": "onlyWhatIsHiddenNowComesBack",
    "expect": "again.bringBackHidden()"
+  }
+ },
+ {
+  "name": "P4 N no number given out twice",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "        m_localSeq = std::max(m_localSeq, q.value(0).toLongLong());",
+    "replace": "        Q_UNUSED(m_localSeq)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "ownChangesFromTwoConnectionsAllCount",
+   "expect": "exists"
+  }
+ },
+ {
+  "name": "P4 N back: a text in the student form",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(applied && has(kStudentTexts) && deletedHere(c.entity, c.rowId) ? u\"text/\"_s : u\"student/\"_s)",
+    "replace": "u\"student/\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsToTheStudentBringsThemBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: an activity",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!select(u\"activity\"_s",
+    "replace": "false && !select(u\"activity\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsToTheStudentBringsThemBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: a reminder",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!select(u\"reminder\"_s",
+    "replace": "false && !select(u\"reminder\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsToTheStudentBringsThemBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: an open coupling",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!select(u\"coupling\"_s, u\"student_id = ? AND (ended",
+    "replace": "false && !select(u\"coupling\"_s, u\"student_id = ? AND (ended"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsToTheStudentBringsThemBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: only for a written text",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(applied && has(kStudentTexts) && deletedHere",
+    "replace": "(applied && deletedHere"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsToTheStudentBringsThemBack",
+   "expect": "bringBackHidden().isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N back: told also later",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        ok = ok && m_db->setMeta(kBroughtBack, (before",
+    "replace": "        ok = ok && m_db->setMeta(kFirstSync, (before"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsToTheStudentBringsThemBack",
+   "expect": "takeBroughtBack"
+  }
+ },
+ {
+  "name": "P4 N back: from the first sync on",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (m_readOnly)\n        return Status::Ok;   // loadInto",
+    "replace": "    if (m_readOnly && db->setMeta(u\"first_sync\"_s, u\"1\"_s))\n        return Status::Ok;   // loadInto"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aDeviceReplacedByTheFolderLooksFromThenOn",
+   "expect": "first_sync"
+  }
+ },
+ {
+  "name": "P4 N a past programme names only who played",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "                && !m_store->deletedTogether(u\"piece\"_s, p.value(u\"piece_id\"_s).toString(), u\"student\"_s, student)))",
+    "replace": "                && student.isEmpty()))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeNamesWhoPlayed",
+   "expect": "performers"
+  }
+ },
+ {
+  "name": "P4 N a finished event is past",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "e.value(u\"state\"_s).toInt() == 1 || (!date",
+    "replace": "(!date"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeNamesWhoPlayed",
+   "expect": "played"
+  }
+ },
+ {
+  "name": "P4 N a space at the end is no change",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "a.toString().trimmed() == b.toString().trimmed()",
+    "replace": "a.toString() == b.toString()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aFormSendsOnlyWhatItsUserChanged",
+   "expect": "changedFields"
   }
  }
 ]

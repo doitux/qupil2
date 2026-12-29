@@ -772,6 +772,7 @@ void WifiController::syncWith(const QString &peerId)
         }
         if (r.status == Wifi::Status::Ok)
             applied(r.stats);
+        m_app->tellStudentsBack();   // whatever became of the sync
         emit peersChanged();
         endWork();
     };
@@ -861,6 +862,7 @@ void WifiController::accept(qintptr socketDescriptor)
             }
             if (s.status == Wifi::Status::Ok)
                 applied(s.stats);
+            m_app->tellStudentsBack();
             emit peersChanged();
         }
         endWork();
@@ -880,8 +882,6 @@ void WifiController::applied(const Wifi::Stats &stats)
         m_app->database()->clock().observe(stats.maxTime);
         m_app->store()->notifyReset();
     }
-    if (!stats.broughtBack.isEmpty())
-        emit m_app->studentsCameBack(stats.broughtBack);
     // Changes only a newer Qupil can show change nothing here, but their number
     if (stats.received > stats.applied)
         m_app->refreshInfo();

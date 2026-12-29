@@ -148,6 +148,8 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
+    //! Both are deleted, and it was one step (within a minute, on one device)
+    bool deletedTogether(const QString &entity, const QString &id, const QString &otherEntity, const QString &otherId) const;
     /*!
         A student deleted on one device while another had something of theirs that was not synced
         yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a
@@ -181,6 +183,8 @@ signals:
 private:
     bool isHidden(const QVariantMap &membership) const;
     QStringList mayBeHidden(const Change &c, bool applied) const;
+    bool deletedHere(const QString &entity, const QString &id) const;
+    bool hasOwnWriting(const QString &student) const;
     //! When a value was written and by which device (local number)
     struct Clock
     {
@@ -199,7 +203,7 @@ private:
     bool writeFields(const EntityDef *def, const QString &id, const QVariantMap &fields);
     static QVariantMap changes(const QString &entity, const QVariantMap &current, const QVariantMap &fields);
     bool writeLocal(const EntityDef *def, const QString &id, const QVariantMap &fields);
-    bool logChange(int origin, const Change &c);
+    bool logChange(int origin, const Change &c, bool own = false);
     void touched(const QString &entity);
     void flushNotifications();
     bool fail(const QString &message);

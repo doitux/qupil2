@@ -1171,6 +1171,13 @@ void Database::persistClock()
 
 qint64 Database::nextLocalSeq()
 {
+    // Asked every time, inside the transaction: the app and the sync each have their connection, and
+    // both write changes of this device. A number given out twice would lose one of the two (S1)
+    QSqlQuery q(connection());
+    q.prepare(u"SELECT MAX(seq) FROM change_log WHERE origin = ?"_s);
+    q.addBindValue(localOrigin());
+    if (q.exec() && q.next())
+        m_localSeq = std::max(m_localSeq, q.value(0).toLongLong());
     return ++m_localSeq;
 }
 
