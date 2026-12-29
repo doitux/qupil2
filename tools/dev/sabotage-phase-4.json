@@ -4095,8 +4095,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
-    "replace": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    const QStringList copies"
+    "find": "    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    Qupil::Store::Transaction write(m_store);   // the gate and the write in one\n    const QString left"
    }
   ],
   "unit": {
@@ -4240,8 +4240,8 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "if (id.isEmpty() && ArchiveFormat::sameContent(stored(entry), html))",
-    "replace": "if (id.isEmpty())"
+    "find": "!same.contains(entry) && ArchiveFormat::sameContent(stored(entry), html))",
+    "replace": "!same.contains(entry))"
    }
   ],
   "unit": {
@@ -5090,8 +5090,8 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "u\"%1\\n%2\\n\"_s.arg(of).arg(n++)",
-    "replace": "u\"%1\\n%2\\n\"_s.arg(QString()).arg(n++)"
+    "find": "u\"%1\\n%2\\n\"_s.arg(of).arg(n)",
+    "replace": "u\"%1\\n%2\\n\"_s.arg(QString()).arg(n)"
    }
   ],
   "unit": {
@@ -5120,8 +5120,8 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "    } while (store->get(entity, own).value(u\"deleted\"_s).toInt() != 0);",
-    "replace": "    } while (false);"
+    "find": "    while (store->get(entity, own).value(u\"deleted\"_s).toInt() != 0)",
+    "replace": "    while (false)"
    }
   ],
   "unit": {
@@ -5248,6 +5248,66 @@
    "case": "tasks-note-elsewhere",
    "size": "390x844",
    "step": "the tablet's note is there"
+  }
+ },
+ {
+  "name": "P4 N a longer plan is not taken off",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "!= NoteFormat::normalized(loaded))\n            continue;",
+    "replace": "== QString(1, u'\\0'))\n            continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "whatThePlanGotMeanwhileIsNotTakenOff",
+   "expect": "longer"
+  }
+ },
+ {
+  "name": "P4 N a deleted student has an entry of its own",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "QString id = last ? QString() : same.value(0);",
+    "replace": "QString id = same.value(0);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theEntryOfADeletedStudentIsItsOwn",
+   "expect": "entriesOf"
+  }
+ },
+ {
+  "name": "P4 N and not two of the same",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "            if (!store->remove(entity, before))\n                return {};\n",
+    "replace": "            Q_UNUSED(before)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theEntryOfADeletedStudentIsItsOwn",
+   "expect": "entriesOf"
+  }
+ },
+ {
+  "name": "P4 N UI a draft knows what was loaded",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "if (d.loaded && (noteId || planId)) {",
+    "replace": "if (false) {"
+   }
+  ],
+  "ui": {
+   "case": "tasks-note-elsewhere",
+   "size": "390x844",
+   "step": "the tablet's plan is there"
   }
  }
 ]

@@ -1469,17 +1469,7 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString note = addNote(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString(), noteContent,
                                  forAll && copies.size() > 1);
-    bool ok = !note.isEmpty();
-    const QString left = NoteFormat::normalized(rest);
-    if (left.trimmed().isEmpty()) {
-        for (const QString &copy : copies)
-            ok = ok && m_store->remove(u"plan"_s, copy);
-    } else {
-        for (const QString &copy : copies)
-            ok = ok && m_store->update(u"plan"_s, copy, { { u"content"_s, left } });
-        ok = ok && !postponePlan(planId, forAll).isEmpty();
-    }
-    return write.end(ok) ? note : QString();
+    return write.end(!note.isEmpty() && finishPlan(planId, rest, forAll, loaded)) ? note : QString();
 }
 
 QVariantList DataService::pieces(const QString &membershipId, int stateFilter) const

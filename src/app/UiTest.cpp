@@ -4672,6 +4672,24 @@ void UiTest::addCases()
         Case &c = add(u"tasks-note-elsewhere"_s, u"a note changed on another device while it is open here stays"_s);
         const auto elsewhere = [this](const QString &text) { m_app->store()->update(u"note"_s, m_text, { { u"content"_s, text } }); };
         const auto is = [this](const QString &text) { return m_data->get(u"note"_s, m_text).value(u"content"_s).toString() == text; };
+        auto drafts = std::make_shared<QList<QVariantMap>>();
+        const auto noteEditor = [this] {
+            QVariant sheet;
+            QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
+            return sheet.value<QObject *>();
+        };
+        const auto keepDraft = check(u"kept as a draft"_s, [this, drafts, noteEditor] {
+            QMetaObject::invokeMethod(noteEditor(), "keepDraft");   // once it is open
+            const QString draft = m_app->keptDraft(u"note"_s);
+            if (!draft.isEmpty())
+                drafts->append(QJsonDocument::fromJson(draft.toUtf8()).object().toVariantMap());
+            return !draft.isEmpty();
+        });
+        const auto restore = [this, drafts, noteEditor](int i) {
+            return act(u"the draft is opened again"_s, [drafts, noteEditor, i] {
+                QMetaObject::invokeMethod(noteEditor(), "restoreDraft", Q_ARG(QVariant, drafts->value(i)));
+            });
+        };
         c.steps << act(u"a note of today, the student coupled"_s, [this] {
                        m_membership = runningMembership();
                        // Written by hand in Qupil 1.x: the window would write it "UI-**Tonleiter**", its user changed nothing
@@ -4686,19 +4704,40 @@ void UiTest::addCases()
                 << check(u"the task is there, and the tablet's note"_s, [this, is] {
                        return m_data->tasksOn(m_membership, m_data->today()).size() == 1 && is(u"UI-**Tonleiter** in Terzen"_s);
                    })
-                << act(u"open the note"_s, [this] {
+                << act(u"open the note"_s, [this, noteEditor] {
                        m_data->remove(u"coupling"_s, m_other);
-                       QVariant sheet;
-                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
-                       if (auto *editor = sheet.value<QObject *>())
-                           QMetaObject::invokeMethod(editor, "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, m_text));
+                       QMetaObject::invokeMethod(noteEditor(), "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, m_text));
                    })
                 << see(u"^Notiz speichern$"_s)
                 << act(u"the tablet's note comes again"_s, [elsewhere] { elsewhere(u"UI-**Tonleiter** in Sexten"_s); })
                 << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
                 << check(u"the tablet's note is there"_s, [is] { return is(u"UI-**Tonleiter** in Sexten"_s); })
+                // A window kept as a draft (Qupil ended in the background): the same, for a plan too
+                << act(u"a plan as well, opened"_s, [this, noteEditor] {
+                       m_other = m_data->savePlan(m_membership, {}, Qupil::Clock::today().addDays(-63).toString(Qt::ISODate), u"UI-Vibrato"_s, false, {});
+                       QMetaObject::invokeMethod(noteEditor(), "editPlan", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, m_other), Q_ARG(QVariant, QString()));
+                   })
+                << see(u"^Planung speichern$"_s) << keepDraft << tap(u"^Abbrechen$"_s) << gone(u"^Planung speichern$"_s)
+                << act(u"the note opened"_s, [this, noteEditor] {
+                       QMetaObject::invokeMethod(noteEditor(), "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, m_text));
+                   })
+                << see(u"^Notiz speichern$"_s) << keepDraft << tap(u"^Abbrechen$"_s)
+                << act(u"the tablet's plan and note come"_s, [this, drafts, elsewhere] {
+                       drafts->append(drafts->value(1));
+                       drafts->last().insert(u"content"_s, u"UI-Getippt"_s);
+                       m_app->store()->update(u"plan"_s, m_other, { { u"content"_s, u"UI-Vibrato Takt 5"_s } });
+                       elsewhere(u"UI-**Tonleiter** in Oktaven"_s);
+                   })
+                << gone(u"^Notiz speichern$"_s) << restore(0)
+                << see(u"^Planung speichern$"_s) << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)
+                << check(u"the tablet's plan is there"_s, [this] { return m_data->get(u"plan"_s, m_other).value(u"content"_s).toString() == u"UI-Vibrato Takt 5"_s; })
+                << restore(1) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the tablet's note is there after the draft"_s, [is] { return is(u"UI-**Tonleiter** in Oktaven"_s); })
+                << restore(2) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"what was typed in the draft is saved"_s, [is] { return is(u"UI-Getippt"_s); })
                 << act(u"tidy up"_s, [this] {
                        m_data->deleteNote(m_text, false);
+                       m_data->deletePlan(m_other, false);
                        for (const QVariant &v : m_data->tasksOn(m_membership, m_data->today()))
                            m_data->deleteTask(v.toMap().value(u"id"_s).toString(), false);
                    });

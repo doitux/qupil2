@@ -1254,8 +1254,8 @@
    },
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
-    "replace": "    const QStringList copies"
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    const QString left"
    }
   ],
   "unit": {
@@ -1584,8 +1584,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
-    "replace": "    const QStringList copies"
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    const QString left"
    }
   ],
   "unit": {

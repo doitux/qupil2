@@ -335,10 +335,16 @@ Sheet {
         plan = !!d.plan
         planId = plan && d.planId && Data.plans(d.membershipId).some(x => x.id === d.planId) ? d.planId : ""
         fromPlanId = !plan && d.fromPlanId && Data.plans(d.membershipId).some(x => x.id === d.fromPlanId) ? d.fromPlanId : ""
-        fromPlanLoaded = fromPlanId ? (Data.plans(d.membershipId).find(x => x.id === d.fromPlanId) || {}).content || "" : ""
+        fromPlanLoaded = !fromPlanId ? "" : d.loaded ? d.loaded.fromPlan : (Data.plans(d.membershipId).find(x => x.id === d.fromPlanId) || {}).content || ""
         rest = fromPlanId ? (d.rest || "") : ""
         date = d.date || Data.today()
         forAll = !!d.forAll
+        if (d.loaded && (noteId || planId)) {
+            loadedNote = d.loaded.note
+            loadedStored = d.loaded.stored
+            loadedPlan = d.loaded.plan
+            loadedDate = d.loaded.date
+        }
         noteText.text = Data.noteHtml(d.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
         // The line above the text (as for a note started from an older one), with "Clear"
@@ -357,6 +363,8 @@ Sheet {
             membershipId: membershipId, noteId: noteId, date: date, forAll: forAll,
             plan: plan, planId: planId, fromPlanId: fromPlanId, rest: rest,
             content: formatter.markup(),
+            // What the window had loaded: opened again, only what was typed counts as changed (S1)
+            loaded: { note: loadedNote, stored: loadedStored, plan: loadedPlan, date: loadedDate, fromPlan: fromPlanLoaded },
             savedOn: Qt.formatDate(now, "yyyy-MM-dd"), savedAt: Qt.formatTime(now, "hh:mm")
         })
     }
@@ -419,8 +427,13 @@ Sheet {
                     return   // nothing of the window is saved; opened again, it shows the new state
                 }
             }
-            else
+            else {
                 savedNote = Data.addNote(membershipId, date, content, shared)
+                if (savedNote === "") {
+                    notSaved()
+                    return
+                }
+            }
         }
         // "Nur für mich" also for a note made from a plan or a copy; where the switch cannot keep
         // it (a group lesson, two copies) all of it as a range – never public (S4, review round 4)

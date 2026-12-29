@@ -465,9 +465,10 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
             continue;
         }
         const QString key = targets.size() > 1 ? Qupil::newId() : QString();
+        if (!fields.contains(u"position"_s))
+            fields.insert(u"position"_s, position++);
         for (const QString &m : targets) {
             QVariantMap f = fields;
-            f.insert(u"position"_s, fields.value(u"position"_s, position));
             f.insert(u"membership_id"_s, m);
             f.insert(u"group_key"_s, key);
             f.insert(u"date"_s, date);
@@ -979,16 +980,15 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
     Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
-    const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
     bool ok = true;
-    if (left.trimmed().isEmpty()) {
-        for (const QString &copy : copies)
-            ok = ok && m_store->remove(u"plan"_s, copy);
-    } else {
-        for (const QString &copy : copies)
-            ok = ok && m_store->update(u"plan"_s, copy, { { u"content"_s, left } });
-        ok = ok && !postponePlan(planId, forAll).isEmpty();
+    for (const QString &copy : forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId }) {
+        // Changed since the window loaded it: a point nobody saw there would be gone (S1). It stays
+        // as it is, at worst with a point that is in the note or a task by now
+        if (NoteFormat::normalized(m_store->get(u"plan"_s, copy).value(u"content"_s).toString()) != NoteFormat::normalized(loaded))
+            continue;
+        ok = ok && (left.trimmed().isEmpty() ? m_store->remove(u"plan"_s, copy)
+                                             : m_store->update(u"plan"_s, copy, { { u"content"_s, left } }) && !postponePlan(copy, false).isEmpty());
     }
     return write.end(ok);
 }
