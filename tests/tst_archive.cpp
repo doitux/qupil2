@@ -464,6 +464,26 @@ private slots:
         QVERIFY(m_data->event(open).value(u"programme"_s).toList().isEmpty());   // without a day: it was still to come
     }
 
+    void theListCountsWhatTheProgrammeShows()
+    {
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, QDate::currentDate().addDays(4).toString(Qt::ISODate) } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        QVERIFY(m_data->addToProgramme(event, { piece }) && m_data->addExternal(event, { { u"title"_s, u"Gast"_s } }));
+        QCOMPARE(m_data->events().first().toMap().value(u"itemCount"_s).toInt(), 2);
+        QVERIFY(m_data->deleteStudent(m_student));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        QCOMPARE(m_data->events().first().toMap().value(u"itemCount"_s).toInt(), 1);
+    }
+
+    void anEventNotYetHereLosesNothing()
+    {
+        // Its sync was broken off: nothing says whether it is past, so nothing is taken out
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        const QString item = m_store->create(u"event_item"_s, { { u"event_id"_s, u"not-here-yet"_s }, { u"piece_id"_s, piece } });
+        QVERIFY(m_data->deleteStudent(m_student));
+        QCOMPARE(m_store->get(u"event_item"_s, item).value(u"deleted"_s).toInt(), 0);
+    }
+
     void whatWasShownIsWrittenIn()
     {
         // The copies of a group's piece differ: the programme keeps what it showed, so archiving it
