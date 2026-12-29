@@ -1389,8 +1389,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    bool ok = true;",
-    "replace": "    bool ok = true;"
+    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    return write.end(writeChanged(",
+    "replace": "    return write.end(writeChanged("
    }
   ],
   "unit": {
@@ -1464,8 +1464,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {",
-    "replace": "if (!Data.updateNote(noteId, date, content, shared, (Data.get(\"note\", noteId) || {}).content || \"\", loadedPrivate)) {"
+    "find": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {",
+    "replace": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, (Data.get(\"note\", noteId) || {}).content || \"\", loadedPrivate)) {"
    }
   ],
   "ui": {
@@ -1689,8 +1689,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)",
-    "replace": "Data.savePlan(membershipId, planId, date, content, shared, (Data.get(\"plan\", planId) || {}).content || \"\")"
+    "find": "planId ? textToSave(loadedPlan) : content, shared, loadedPlan)",
+    "replace": "planId ? textToSave(loadedPlan) : content, shared, (Data.get(\"plan\", planId) || {}).content || \"\")"
    }
   ],
   "ui": {
@@ -1824,8 +1824,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {",
-    "replace": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, true)) {"
+    "find": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {",
+    "replace": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, true)) {"
    }
   ],
   "ui": {

@@ -4300,7 +4300,7 @@
   "edits": [
    {
     "file": "src/app/ArchiveFormat.cpp",
-    "find": "        html.remove(foot);\n",
+    "find": "    html.remove(foot);\n",
     "replace": ""
    }
   ],
@@ -4535,8 +4535,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return applied && has(kWritten.value(c.entity)) &&",
-    "replace": "return false && applied && has(kWritten.value(c.entity)) &&"
+    "find": "const bool written = applied && has(",
+    "replace": "const bool written = false && applied && has("
    }
   ],
   "unit": {
@@ -4741,21 +4741,6 @@
   }
  },
  {
-  "name": "P4 N a space at the end is no change",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "a.toString().trimmed() == b.toString().trimmed()",
-    "replace": "a.toString() == b.toString()"
-   }
-  ],
-  "unit": {
-   "binary": "tst_tasks",
-   "test": "aFormSendsOnlyWhatItsUserChanged",
-   "expect": "changedFields"
-  }
- },
- {
   "name": "P4 N a past programme is written in",
   "edits": [
    {
@@ -4820,7 +4805,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(date.isEmpty() || m_store->deletedOn(u\"piece\"_s, p.value(u\"id\"_s).toString()).toString(Qt::ISODate) >= date)",
+    "find": "(date.isEmpty() || m_store->deletedAt(u\"piece\"_s, p.value(u\"id\"_s).toString()) >= beginOf(e))",
     "replace": "true"
    }
   ],
@@ -4895,8 +4880,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": " || (date == todayIso() && time <= Qupil::Clock::now().toString(u\"HH:mm\"_s)))",
-    "replace": ")"
+    "find": "return begin.isValid() && begin <= Qupil::Clock::now();",
+    "replace": "return begin.isValid() && begin.date() < Qupil::Clock::today();"
    }
   ],
   "unit": {
@@ -5008,6 +4993,261 @@
    "binary": "tst_archive",
    "test": "anEventNotYetHereLosesNothing",
    "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N deleted in the hour before it began",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "m_store->deletedAt(u\"piece\"_s, p.value(u\"id\"_s).toString()) >= beginOf(e)",
+    "replace": "m_store->deletedAt(u\"piece\"_s, p.value(u\"id\"_s).toString()).date() >= beginOf(e).date()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "deletedOnTheDayOfTheEvent",
+   "expect": "played ? 1 : 0"
+  }
+ },
+ {
+  "name": "P4 N a written-in item names the deleted student's piece",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "{ { u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } }",
+    "replace": "{ { u\"external_id\"_s, written } }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "programme"
+  }
+ },
+ {
+  "name": "P4 N back: an activity or reminder edited elsewhere",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "has((ofLesson ? kWritten : kOwnWriting).value(c.entity))",
+    "replace": "has(kWritten.value(c.entity))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anEditOfWhatWasDeletedComesBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: an edit after the student is back",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return written && (hidden || goneWith(student, c.entity, c.rowId))",
+    "replace": "return written && hidden"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anotherEditComesAfterTheStudentIsBack",
+   "expect": "sync(tablet)"
+  }
+ },
+ {
+  "name": "P4 N back: what was taken out on purpose stays out",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        if (time > span.section(u'-', 0, 0).toLongLong() && time <= span.section(u'-', 1).toLongLong())\n",
+    "replace": "        if (!span.isEmpty())\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anotherEditComesAfterTheStudentIsBack",
+   "expect": "onPurpose"
+  }
+ },
+ {
+  "name": "P4 N the deletion is remembered",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "return write.end(ok && m_store->rememberGoneWith(id, before));",
+    "replace": "return write.end(ok);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anotherEditComesAfterTheStudentIsBack",
+   "expect": "sync(tablet)"
+  }
+ },
+ {
+  "name": "P4 N an archive entry belongs to one student",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "u\"%1\\n%2\\n\"_s.arg(of).arg(n++)",
+    "replace": "u\"%1\\n%2\\n\"_s.arg(QString()).arg(n++)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "differentStudentsHaveTheirOwnEntries",
+   "expect": "second != first"
+  }
+ },
+ {
+  "name": "P4 N an older entry only with one student of that name",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "                                           u\"AND (SELECT COUNT(*) FROM student WHERE forename = ? AND surname = ?) = 1 ORDER BY id\"_s,",
+    "replace": "                                           u\"AND (SELECT COUNT(*) FROM student WHERE forename = ? AND surname = ?) > 0 ORDER BY id\"_s,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "differentStudentsHaveTheirOwnEntries",
+   "expect": "second != first"
+  }
+ },
+ {
+  "name": "P4 N one taken out of the archive stays out",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    } while (store->get(entity, own).value(u\"deleted\"_s).toInt() != 0);",
+    "replace": "    } while (false);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "deletedEntryIsReplacedWithoutCopy",
+   "expect": "two != one"
+  }
+ },
+ {
+  "name": "P4 N an unchanged text is not written",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (text != NoteFormat::normalized(loaded))\n        fields.insert(u\"content\"_s, text);",
+    "replace": "    fields.insert(u\"content\"_s, text);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "anUnchangedNoteOrPlanIsNotWritten",
+   "expect": "note"
+  }
+ },
+ {
+  "name": "P4 N an unchanged order is not written",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    ordered = ordered || before != after;",
+    "replace": "    ordered = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theOrderOfTasksIsAChangeOnlyWhenItWasChanged",
+   "expect": "C A D"
+  }
+ },
+ {
+  "name": "P4 N a changed order is written",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    ordered = ordered || before != after;",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theOrderOfTasksIsAChangeOnlyWhenItWasChanged",
+   "expect": "D C A"
+  }
+ },
+ {
+  "name": "P4 N the proposed time counts where there is none",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "                fields.insert(time, input.value(time));   // none yet: the one the form proposed",
+    "replace": "                continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "timesTheLessonFormProposesAreNoChange",
+   "expect": "14:00"
+  }
+ },
+ {
+  "name": "P4 N an empty own name becomes the made-up one",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            fields.insert(u\"auto_name\"_s, 1);   // left empty by Qupil 1.x",
+    "replace": "            (void)0;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "timesTheLessonFormProposesAreNoChange",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N who is back is in the list at once",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "        m_store->notifyReset();   // brought back by the sync's own connection, perhaps by one that brought nothing else\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "whoWasBroughtBackIsInTheListAtOnce",
+   "expect": "loaded"
+  }
+ },
+ {
+  "name": "P4 N UI the task window leaves an unchanged note",
+  "edits": [
+   {
+    "file": "qml/editors/TaskEditor.qml",
+    "find": "            if (content !== editor.noteShown\n                && (",
+    "replace": "            if ((true || content !== editor.noteShown)\n                && ("
+   }
+  ],
+  "ui": {
+   "case": "tasks-note-elsewhere",
+   "size": "390x844",
+   "step": "the task is there, and the tablet's note"
+  }
+ },
+ {
+  "name": "P4 N UI the note window leaves an unchanged note",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "return formatter.markup() === loadedNote ? stored : formatter.markup()",
+    "replace": "return formatter.markup() + (stored ? \" \" : \"\") + \".\""
+   }
+  ],
+  "ui": {
+   "case": "tasks-note-elsewhere",
+   "size": "390x844",
+   "step": "the tablet's note is there"
   }
  }
 ]
