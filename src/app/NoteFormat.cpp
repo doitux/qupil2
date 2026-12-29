@@ -227,8 +227,8 @@ bool isHtml(const QString &note)
     // up to forte): read as HTML such a point was empty, and gone when it was saved (S1)
     static const QRegularExpression tag(
         u"^\\s*<(?:!DOCTYPE|!--|\\?xml|/?(?:html|head|body|meta|style|title|p|br|b|i|u|s|em|strong|span|div|font|center|big|small|"
-        u"sub|sup|h[1-6]|hr|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|a|img|pre|code|tt|blockquote)"
-        u"(?:\\s+[a-z-]+\\s*=[^>]*)?\\s*/?>)"_s,
+        u"strike|del|ins|link|sub|sup|h[1-6]|hr|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|a|img|pre|code|tt|blockquote)"
+        u"(?:\\s+[a-z:-]+\\s*=[^>]*)?\\s*/?>)"_s,
         QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     return tag.match(note).hasMatch();
 }

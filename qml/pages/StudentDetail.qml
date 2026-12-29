@@ -2196,6 +2196,7 @@ Item {
                         }
                         Text {
                             id: blockHeading
+                            textFormat: Text.PlainText   // "<b> ab Takt 9" is text
                             x: 18
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - moreBadge.width - 14
