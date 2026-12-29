@@ -89,7 +89,7 @@ int stylesOf(const QTextCharFormat &format)
     readers understand it too; a literal mark-up character gets a backslash
     where it would otherwise be read as one.
 */
-QString writeLine(const Line &line, bool first)
+QString writeLine(const Line &line)
 {
     // Atoms: mark-up or one literal character
     struct Atom
@@ -136,8 +136,8 @@ QString writeLine(const Line &line, bool first)
         // "+", "=" and "%" only next to another one ("x+y" stays as it is, "C++" becomes "C\+\+")
         if ((a.c == u'+' || a.c == u'=' || (a.c == u'%' && g_privateRanges)) && (next == a.c || previous == a.c))
             escape = true;
-        if (first && out.trimmed().isEmpty() && a.c == u'<')
-            escape = true;   // a note never starts with "<": that is HTML
+        if (out.trimmed().isEmpty() && a.c == u'<')
+            escape = true;   // no line starts with "<", each can become a point of its own: that is HTML
         if (escape)
             out += u'\\';
         out += a.c;
@@ -214,7 +214,7 @@ QString write(QList<Line> lines)
                 break;
             line.removeLast();
         }
-        out << writeLine(line, out.isEmpty());
+        out << writeLine(line);
     }
     return out.join(u'\n');
 }
@@ -223,8 +223,13 @@ QString write(QList<Line> lines)
 
 bool isHtml(const QString &note)
 {
-    // A tag, not "< 60 bpm" (until 29.12.2026 written like that behind a space: read as HTML it was empty)
-    static const QRegularExpression tag(u"^\\s*<[A-Za-z/!?]"_s);
+    // What Qupil 1.x and Qt wrote: a known tag, closed. Not "< 60 bpm", "<3" or "<f in Takt 8" (louder
+    // up to forte): read as HTML such a point was empty, and gone when it was saved (S1)
+    static const QRegularExpression tag(
+        u"^\\s*<(?:!DOCTYPE|!--|\\?xml|/?(?:html|head|body|meta|style|title|p|br|b|i|u|s|em|strong|span|div|font|center|big|small|"
+        u"sub|sup|h[1-6]|hr|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|a|img|pre|code|tt|blockquote)"
+        u"(?:\\s+[a-z-]+\\s*=[^>]*)?\\s*/?>)"_s,
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     return tag.match(note).hasMatch();
 }
 

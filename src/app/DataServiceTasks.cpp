@@ -963,9 +963,12 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
     for (const QVariant &v : list) {
         const QVariantMap t = v.toMap();
         const QString title = t.value(u"title"_s).toString().simplified().remove(u"**"_s);
-        const QStringList hints = hintList(t.value(u"hints"_s));
+        QStringList hints = hintList(t.value(u"hints"_s));
         if (title.isEmpty() && hints.isEmpty())
             continue;
+        for (QString &hint : hints)
+            if (hint.startsWith(u'<'))
+                hint.prepend(u'\\');   // as in a note: no line starts with "<", that is HTML
         QStringList lines;
         // The heading bold as a whole: a block even without lines (NoteFormat::blocks)
         lines << (title.isEmpty() ? hints.first() : u"**"_s + title + u"**"_s);

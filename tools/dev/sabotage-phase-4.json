@@ -5341,12 +5341,12 @@
   }
  },
  {
-  "name": "P4 N a less-than sign behind a space is marked",
+  "name": "P4 N a line that begins with less-than is marked",
   "edits": [
    {
     "file": "src/app/NoteFormat.cpp",
-    "find": "first && out.trimmed().isEmpty()",
-    "replace": "first && out.isEmpty()"
+    "find": "if (out.trimmed().isEmpty() && a.c == u'<')",
+    "replace": "if (out.isEmpty() && a.c == u'<')"
    }
   ],
   "unit": {
@@ -5360,14 +5360,44 @@
   "edits": [
    {
     "file": "src/app/NoteFormat.cpp",
-    "find": "<[A-Za-z/!?]",
-    "replace": "<"
+    "find": "        u\"(?:\\\\s+[a-z-]+\\\\s*=[^>]*)?\\\\s*/?>)\"_s,",
+    "replace": "        u\"[^>]*>)\"_s,"
    }
   ],
   "unit": {
    "binary": "tst_notes",
    "test": "plainText",
    "expect": "normalized(old)"
+  }
+ },
+ {
+  "name": "P4 N a hint that begins with less-than is marked",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            if (hint.startsWith(u'<'))",
+    "replace": "            if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPointThatBeginsWithLessThan",
+   "expect": "hints"
+  }
+ },
+ {
+  "name": "P4 N a known tag only",
+  "edits": [
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "    return tag.match(note).hasMatch();",
+    "replace": "    return tag.match(note).hasMatch() || note.trimmed().startsWith(u'<');"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPointThatBeginsWithLessThan",
+   "expect": "deleted"
   }
  }
 ]

@@ -213,7 +213,7 @@ private slots:
         // Stored by an earlier Qupil without the mark: no tag, so it is no HTML and stays readable
         for (const QString &old : { u" < 60 bpm"_s, u" <3"_s, u"< Takt 8"_s, u"<f in Takt 8"_s, u"<mf> bis zum Ende"_s, u"<p in Takt 8, dann >f"_s })
             QCOMPARE(NoteFormat::normalized(old), old);
-        for (const QString &html : { u"<p>Etüde</p>"_s, u"\n <P style=\"margin:0\">Etüde</P>"_s, u"<!-- x --><b>Etüde</b>"_s, u"\u00a0<br />Etüde"_s,
+        for (const QString &html : { u"<p>Etüde</p>"_s, u"\n <P style=\"margin:0\">Etüde</P>"_s, u"<!-- x --><i></i><p>Etüde</p>"_s, u"\u00a0<br />Etüde"_s,
                                      u"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\"><html><body><p>Etüde</p></body></html>"_s })
             QCOMPARE(NoteFormat::normalized(html), u"Etüde"_s);
         QCOMPARE(NoteFormat::toPlainText(u"**fett** und ==rot=="_s), u"fett und rot"_s);
