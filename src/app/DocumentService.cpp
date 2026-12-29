@@ -1042,16 +1042,17 @@ QString DocumentService::storeArchive(const QString &entity, const QString &of, 
     if (id.isEmpty()) {
         QVariantMap entry = fields;
         entry.insert(u"content"_s, TextPack::pack(html));   // packed: large and rarely opened
-        while (store->exists(entity, own))
-            own = idOf(n++);
-        entry.insert(u"id"_s, own);
+        // The last one has an id no other device makes too: taken out there, it would be gone here
+        entry.insert(u"id"_s, last || known ? Qupil::newId() : own);
         id = store->create(entity, entry);
         // Read back: only an entry that can be unpacked to exactly what was written counts as
         // archived (D-29, I-20: no deletion on an unconfirmed archive)
         if (id.isEmpty() || stored(id) != html)
             return {};
+        // One with the student's own id is an older Qupil 2's: on another device it may still write a
+        // longer archive into it, that must not be deleted
         for (const QString &before : std::as_const(same))
-            if (!store->remove(entity, before))
+            if (before != of && !store->remove(entity, before))
                 return {};
     }
     return write.end(true) ? id : QString();

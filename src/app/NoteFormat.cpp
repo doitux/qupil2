@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QList>
 #include <QStringList>
+#include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextDocument>
@@ -135,7 +136,7 @@ QString writeLine(const Line &line, bool first)
         // "+", "=" and "%" only next to another one ("x+y" stays as it is, "C++" becomes "C\+\+")
         if ((a.c == u'+' || a.c == u'=' || (a.c == u'%' && g_privateRanges)) && (next == a.c || previous == a.c))
             escape = true;
-        if (first && out.isEmpty() && a.c == u'<')
+        if (first && out.trimmed().isEmpty() && a.c == u'<')
             escape = true;   // a note never starts with "<": that is HTML
         if (escape)
             out += u'\\';
@@ -222,11 +223,9 @@ QString write(QList<Line> lines)
 
 bool isHtml(const QString &note)
 {
-    for (const QChar c : note) {
-        if (!c.isSpace())
-            return c == u'<';
-    }
-    return false;
+    // A tag, not "< 60 bpm" (until 29.12.2026 written like that behind a space: read as HTML it was empty)
+    static const QRegularExpression tag(u"^\\s*<[A-Za-z/!?]"_s);
+    return tag.match(note).hasMatch();
 }
 
 QString fromDocument(const QTextDocument &document)

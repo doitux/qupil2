@@ -1415,12 +1415,17 @@
   }
  },
  {
-  "name": "R7 planToNote passes the gate",
+  "name": "R7 planToNote passes the gate (its own and finishPlan's)",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
     "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return {};\n    const QStringList copies",
     "replace": "    const QStringList copies"
+   },
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    const QString left"
    }
   ],
   "unit": {

@@ -335,7 +335,7 @@ Sheet {
         plan = !!d.plan
         planId = plan && d.planId && Data.plans(d.membershipId).some(x => x.id === d.planId) ? d.planId : ""
         fromPlanId = !plan && d.fromPlanId && Data.plans(d.membershipId).some(x => x.id === d.fromPlanId) ? d.fromPlanId : ""
-        fromPlanLoaded = !fromPlanId ? "" : d.loaded ? d.loaded.fromPlan : (Data.plans(d.membershipId).find(x => x.id === d.fromPlanId) || {}).content || ""
+        fromPlanLoaded = !fromPlanId ? "" : d.loaded ? d.loaded.fromPlan : ""   // not known: the plan stays
         rest = fromPlanId ? (d.rest || "") : ""
         date = d.date || Data.today()
         forAll = !!d.forAll
@@ -347,6 +347,8 @@ Sheet {
         }
         noteText.text = Data.noteHtml(d.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
+        if (d.loaded && d.content === d.loaded.note)
+            loadedNote = formatter.markup()   // untouched, also if it is written a little differently now
         // The line above the text (as for a note started from an older one), with "Clear"
         copiedText = qsTrId("note.draft_restored").arg(d.savedOn ? Data.formatDate(d.savedOn) : "").arg(d.savedAt || "")
         copiedFrom = date

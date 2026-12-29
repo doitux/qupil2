@@ -4236,7 +4236,7 @@
   }
  },
  {
-  "name": "P4 R15 another programme of the same title stays",
+  "name": "P4 R15 other content is another entry",
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
@@ -4246,8 +4246,8 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "noProgrammeReplacesAnotherInTheArchive",
-   "expect": "Gavotte"
+   "test": "twoDevicesArchiveTheSameStudent",
+   "expect": "Gavotte langsam"
   }
  },
  {
@@ -5285,8 +5285,8 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "            if (!store->remove(entity, before))\n                return {};\n",
-    "replace": "            Q_UNUSED(before)\n"
+    "find": "before != of && !store->remove(entity, before)",
+    "replace": "before.isNull()"
    }
   ],
   "unit": {
@@ -5308,6 +5308,66 @@
    "case": "tasks-note-elsewhere",
    "size": "390x844",
    "step": "the tablet's plan is there"
+  }
+ },
+ {
+  "name": "P4 N the last entry has an id of its own",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "last || known ? Qupil::newId() : own",
+    "replace": "known ? Qupil::newId() : own"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theEntryOfADeletedOneIsNobodyElses",
+   "expect": "event_archive"
+  }
+ },
+ {
+  "name": "P4 N an older Qupil's entry is not removed",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "before != of && !store",
+    "replace": "!store"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theEntryOfADeletedOneIsNobodyElses",
+   "expect": "Gavotte langsam"
+  }
+ },
+ {
+  "name": "P4 N a less-than sign behind a space is marked",
+  "edits": [
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "first && out.trimmed().isEmpty()",
+    "replace": "first && out.isEmpty()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_notes",
+   "test": "roundTrip",
+   "expect": "throughEditor"
+  }
+ },
+ {
+  "name": "P4 N no tag is no HTML",
+  "edits": [
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "<[A-Za-z/!?]",
+    "replace": "<"
+   }
+  ],
+  "unit": {
+   "binary": "tst_notes",
+   "test": "plainText",
+   "expect": "normalized(old)"
   }
  }
 ]
