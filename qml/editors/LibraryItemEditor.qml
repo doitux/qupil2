@@ -14,7 +14,7 @@ Sheet {
 
     property string itemId
     property var draft: ({})
-    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
     property var loaded: ({})
     property string borrowerName
     readonly property var current: { if (Data.revision < 0 || editor.itemId === "") return ({}); return Data.get("library_item", editor.itemId) }
@@ -24,7 +24,7 @@ Sheet {
     function edit(id) {
         itemId = id
         draft = id ? Data.get("library_item", id) : { author: "", title: "", publisher: "", number: Data.nextLibraryNumber() }
-        loaded = id ? draft : ({})
+        loaded = id ? fields() : ({})
         lendTo = ""
         open()
     }
@@ -42,10 +42,12 @@ Sheet {
 
     title: itemId ? qsTrId("library.edit") : qsTrId("library.new")
     canAccept: (draft.title || "").trim() !== ""
-    onAccepted: {
-        const fields = { author: (draft.author || "").trim(), title: draft.title.trim(),
+    function fields() {
+        return { author: (draft.author || "").trim(), title: draft.title.trim(),
                          publisher: (draft.publisher || "").trim(), number: Math.max(0, parseInt(draft.number) || 0) }
-        if (itemId ? !Data.update("library_item", itemId, Data.changedFields(loaded, fields)) : Data.create("library_item", fields) === "")
+    }
+    onAccepted: {
+        if (itemId ? !Data.update("library_item", itemId, Data.changedFields(loaded, fields())) : Data.create("library_item", fields()) === "")
             notSaved()
     }
 

@@ -13,7 +13,7 @@ ColumnLayout {
 
     property string studentId
     property var draft: ({})
-    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
     property var loaded: ({})
     property bool dirty: false
 
@@ -23,7 +23,7 @@ ColumnLayout {
     function load() {
         const s = Data.student(studentId)
         draft = s
-        loaded = s
+        loaded = fields()
         dirty = false
     }
     function set(key, value) {
@@ -34,16 +34,19 @@ ColumnLayout {
         draft = d
         dirty = true
     }
-    function save() {
+    function fields() {
         const keys = ["forename", "surname", "birthday", "address", "email", "phone", "mobile", "notes",
                       "mother_name", "mother_phone", "mother_note", "father_name", "father_phone", "father_note",
                       "first_lesson", "instrument", "instrument_size", "next_size", "rental", "rental_desc",
                       "rental_since", "recital_interval", "ensemble_expected"]
-        const fields = {}
+        const out = {}
         for (const k of keys)
             if (draft[k] !== undefined)
-                fields[k] = draft[k]
-        if (!Data.updateStudent(studentId, Data.changedFields(loaded, fields))) {
+                out[k] = draft[k]
+        return out
+    }
+    function save() {
+        if (!Data.updateStudent(studentId, Data.changedFields(loaded, fields()))) {
             Nav.toast(qsTrId("booklet.error.save"))
             return
         }

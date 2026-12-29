@@ -51,6 +51,10 @@ Sheet {
     //! The note's switch "Nur für mich" when the editor loaded it (the gate, decision 19.12.2026)
     property bool noteLoadedPrivate: false
     property string planLoaded
+    //! The note and the plan as the window would save them unchanged: then they are not written (S1)
+    property string noteShown
+    property string planShown
+    property string planDate
     //! The plan's blocks with a range "Nur für mich": not shown as tasks, kept when the plan is
     //! saved (round 6: they were lost)
     property var planPrivateBlocks: []
@@ -87,8 +91,26 @@ Sheet {
         noteLoaded = note ? (note.content || "") : ""
         noteLoadedPrivate = note ? note.visibility === 1 : false
         privateText.text = note ? Data.noteHtml(note.content || "", Theme.noteMark) : ""
+        noteShown = formatter.markup()
         privateOpen = noteId !== ""
         currentTask = -1
+    }
+    //! The tasks of the window, without empty ones
+    function taskList(skipDone) {
+        const list = []
+        for (let i = 0; i < tasks.count; ++i) {
+            const t = tasks.get(i)
+            const hints = []
+            for (let h = 0; h < t.hints.count; ++h)
+                hints.push(t.hints.get(h).text)
+            if ((skipDone && t.carried && t.done) || (t.title.trim() === "" && hints.every(h => h.trim() === "")))
+                continue
+            list.push({ id: t.tid, title: t.title, hints: hints, kind: t.kind, closed: t.done })
+        }
+        return list
+    }
+    function planContent() {
+        return [Data.tasksAsBlocks(taskList(false))].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
     }
     //! The plan of a coupled student, as tasks
     function editPlan(membership, id) {
@@ -116,6 +138,8 @@ Sheet {
             for (const t of Data.blocksAsTasks(p.content || ""))
                 tasks.append(Object.assign(blank(), { title: t.title, hints: t.hints.map(h => ({ text: h })) }))
         }
+        planShown = planContent()
+        planDate = p ? p.date : ""
         // "+ Plan" with a plan for that lesson already: a new task at its end to write in
         if (tasks.count === 0 || !id)
             tasks.append(blank())
@@ -250,25 +274,17 @@ Sheet {
             Nav.toast(noteRefused === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
             return
         }
-        const list = []
-        for (let i = 0; i < tasks.count; ++i) {
-            const t = tasks.get(i)
-            const hints = []
-            for (let h = 0; h < t.hints.count; ++h)
-                hints.push(t.hints.get(h).text)
-            // Done in an earlier lesson: closed where it was, it does not come along
-            if (t.carried && t.done) {
-                Data.closeTask(t.tid, true)
-                continue
-            }
-            if (t.title.trim() === "" && hints.every(h => h.trim() === ""))
-                continue
-            list.push({ id: t.tid, title: t.title, hints: hints, kind: t.kind, closed: t.done })
-        }
+        // Done in an earlier lesson: closed where it was, it does not come along
+        for (let i = 0; i < tasks.count; ++i)
+            if (tasks.get(i).carried && tasks.get(i).done)
+                Data.closeTask(tasks.get(i).tid, true)
+        const list = taskList(true)
         const all = editor.forAll && editor.groupSize > 1
         if (editor.planMode) {
-            const content = [Data.tasksAsBlocks(list)].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
-            const kept = content.trim() !== "" ? Data.savePlan(editor.membershipId, editor.planId, editor.date, content, all, editor.planLoaded) !== ""
+            const written = planContent(), there = editor.planId !== ""
+            const content = there && written === editor.planShown ? editor.planLoaded : written
+            const day = there && editor.date === editor.planDate ? "" : editor.date
+            const kept = content.trim() !== "" ? Data.savePlan(editor.membershipId, editor.planId, day, content, all, editor.planLoaded) !== ""
                                                : editor.planId === "" || Data.deletePlan(editor.planId, all)
             if (!kept)
                 editor.notSaved()
@@ -278,8 +294,10 @@ Sheet {
         // changes this note instead of making a second one
         const content = formatter.markup()
         if (editor.noteId !== "") {
-            if (content.trim() === "" ? !Data.deleteNote(editor.noteId, all)
-                                      : !Data.updateNote(editor.noteId, editor.date, content, all, editor.noteLoaded, editor.noteLoadedPrivate)) {
+            // Unchanged it is not written at all: another device may have changed it meanwhile
+            if (content !== editor.noteShown
+                && (content.trim() === "" ? !Data.deleteNote(editor.noteId, all)
+                                          : !Data.updateNote(editor.noteId, "", content, all, editor.noteLoaded, editor.noteLoadedPrivate))) {
                 editor.notSaved()
                 return
             }
@@ -295,6 +313,7 @@ Sheet {
             const note = editor.noteId !== "" ? Data.get("note", editor.noteId) : ({})
             editor.noteId = note.id || ""
             editor.noteLoaded = note.content || ""
+            editor.noteShown = content
             editor.notSaved()
             return
         }

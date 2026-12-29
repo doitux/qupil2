@@ -15,7 +15,7 @@ Sheet {
     property string membershipId
     property string pieceId
     property var draft: ({})
-    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
     property var loaded: ({})
     property bool forAll: true
     property var info: ({})
@@ -39,7 +39,7 @@ Sheet {
             draft = { composer: "", title: "", genre: "", duration: 0, state: 1, start_date: Data.today(), end_date: "" }
             forAll = defaultForAll
         }
-        loaded = piece ? draft : ({})
+        loaded = piece ? fields() : ({})
         open()
     }
     function set(key, value) {
@@ -50,14 +50,16 @@ Sheet {
 
     title: pieceId ? qsTrId("piece.edit") : qsTrId("piece.add")
     canAccept: (draft.title || "").trim() !== ""
-    onAccepted: {
-        const fields = {
+    function fields() {
+        return {
             composer: (draft.composer || "").trim(), title: draft.title.trim(), genre: draft.genre || "",
             duration: draft.duration || 0, state: draft.state || 0, start_date: draft.start_date || "",
             end_date: draft.end_date || ""
         }
+    }
+    onAccepted: {
         const all = forAll && groupSize > 1
-        if (pieceId ? !Data.updatePiece(pieceId, Data.changedFields(loaded, fields), all) : Data.addPiece(membershipId, fields, all) === "")
+        if (pieceId ? !Data.updatePiece(pieceId, Data.changedFields(loaded, fields()), all) : Data.addPiece(membershipId, fields(), all) === "")
             notSaved()
     }
 

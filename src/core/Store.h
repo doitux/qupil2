@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #pragma once
 
-#include <QDate>
+#include <QDateTime>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -149,8 +149,12 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
-    //! The day a deleted record was deleted
-    QDate deletedOn(const QString &entity, const QString &id) const;
+    //! When a deleted record was deleted
+    QDateTime deletedAt(const QString &entity, const QString &id) const;
+    //! The time of the last change known here
+    qint64 lastTime() const;
+    //! What was deleted after that time went with this student: it was not taken out on purpose
+    bool rememberGoneWith(const QString &student, qint64 after);
     /*!
         A student deleted on one device while another had something of theirs that was not synced
         yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a
@@ -185,6 +189,7 @@ private:
     bool isHidden(const QVariantMap &membership) const;
     QStringList mayBeHidden(const Change &c, bool applied) const;
     bool deletedHere(const QString &entity, const QString &id) const;
+    bool goneWith(const QString &student, const QString &entity, const QString &id) const;
     bool hasOwnWriting(const QString &student) const;
     //! When a value was written and by which device (local number)
     struct Clock

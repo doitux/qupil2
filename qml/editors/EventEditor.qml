@@ -13,7 +13,7 @@ Sheet {
 
     property string eventId
     property var draft: ({})
-    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
     property var loaded: ({})
     readonly property var locations: { if (Data.revision < 0) return undefined; return Data.listSetting("locations") }
 
@@ -23,7 +23,7 @@ Sheet {
         eventId = id
         draft = id ? Data.get("event", id)
                    : { title: "", date: Data.today(), time: "16:00", location: "", organizer: "", accompanist: "" }
-        loaded = id ? draft : ({})
+        loaded = id ? fields() : ({})
         open()
     }
     function set(key, value) {
@@ -34,12 +34,14 @@ Sheet {
 
     title: eventId ? qsTrId("event.edit") : qsTrId("event.add.title")
     canAccept: (draft.title || "").trim() !== ""
-    onAccepted: {
-        const fields = {
+    function fields() {
+        return {
             title: draft.title.trim(), date: draft.date, time: draft.time, location: draft.location || "",
             organizer: draft.organizer || "", accompanist: draft.accompanist || ""
         }
-        const id = Data.saveEvent(eventId, Data.changedFields(loaded, fields))
+    }
+    onAccepted: {
+        const id = Data.saveEvent(eventId, Data.changedFields(loaded, fields()))
         if (id)
             saved(id)
         else

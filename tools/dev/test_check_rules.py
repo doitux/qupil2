@@ -913,7 +913,8 @@ def _(root):
 
 # ---------------------------------------------------------------- forms (OP-108, OP-110)
 
-FORM = ("Sheet {\n    property var draft: ({})\n    property var loaded: ({})\n    onAccepted: {\n"
+FORM = ("Sheet {\n    property var draft: ({})\n    property var loaded: ({})\n    function edit(id) {\n        loaded = fields()\n    }\n"
+        "    onAccepted: {\n"
         "        if (!Data.update(\"task\", id, Data.changedFields(loaded, fields)))\n            notSaved()\n    }\n}\n")
 
 
@@ -932,6 +933,11 @@ def _(root):
 @case("a form that sends its whole draft fails", "sends the whole draft")
 def _(root):
     return form_repo(root, FORM.replace("Data.changedFields(loaded, fields)", "fields"))
+
+
+@case("a form that compares with the record instead of what it would send fails", "loaded is not what the form")
+def _(root):
+    return form_repo(root, FORM.replace("loaded = fields()", "loaded = draft"))
 
 
 @case("a form that does not look at the answer fails", "is not looked at")

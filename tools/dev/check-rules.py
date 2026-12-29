@@ -608,6 +608,10 @@ def check_forms():
         name = path.relative_to(ROOT).as_posix()
         if not FORM_DRAFT.search(text):
             continue
+        saves = FORM_SAVE.search(text)
+        if saves and not re.search(r"\bloaded = [^\n]*\bfields\(\)", text):
+            fail("Formular", name, "loaded is not what the form would have sent when it was opened (loaded = fields()): what it "
+                                   "proposed or trimmed would count as a change by its user")
         for m in FORM_SAVE.finditer(text):
             depth, end = 1, m.end()
             while end < len(text) and depth:

@@ -64,9 +64,7 @@ Sheet {
             draft = { kind: l.kind, auto_name: ownName ? 0 : 1, name: l.name, irregular: l.irregular === 1,
                       weekday: l.weekday, start_time: l.start_time || "14:00", end_time: l.end_time || "14:45",
                       location: l.location }
-            // Raw, without the defaults of the draft
-            loaded = { kind: l.kind, auto_name: l.auto_name, name: l.name, irregular: l.irregular === 1, weekday: l.weekday,
-                       start_time: l.start_time || "", end_time: l.end_time || "", location: l.location || "" }
+            loaded = fields()   // with the times it proposes: they are no change by its user
             members = (l.students || []).map(s => s.id)
             membersBefore = members.slice()
             cardMembership = ""
@@ -122,14 +120,15 @@ Sheet {
         nameField.forceActiveFocus()
         shake.restart()
     }
+    function fields() {
+        return { kind: draft.kind, auto_name: draft.auto_name, name: (draft.name || "").trim(), irregular: draft.irregular,
+                 weekday: draft.weekday, start_time: draft.start_time, end_time: draft.end_time, location: draft.location || "" }
+    }
     onAccepted: {
-        const fields = {
-            kind: draft.kind, auto_name: draft.auto_name, name: (draft.name || "").trim(), irregular: draft.irregular,
-            weekday: draft.weekday, start_time: draft.start_time, end_time: draft.end_time, location: draft.location || ""
-        }
+        const sent = fields()
         if (togetherWith && keepTogether)
-            fields.keep_together_with = togetherWith.id
-        const result = Data.saveLesson(lessonId, fields, members, loaded, membersBefore)
+            sent.keep_together_with = togetherWith.id
+        const result = Data.saveLesson(lessonId, sent, members, loaded, membersBefore)
         if (result !== "") {
             notSaved(result)
             return   // the lesson was not saved: neither is its card's setting (review round 2)

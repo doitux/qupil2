@@ -387,9 +387,35 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                              { u"hints"_s, (title.isEmpty() ? hints.mid(1) : hints).join(u'\n') }, { u"kind"_s, kind == 1 ? 1 : 0 } };
     };
 
+    // The order is a change only when it was changed: a task moved, or a new one put before others.
+    // Else the numbers stay, another device may have ordered them anew; a new one comes last
+    QStringList before, after;
+    bool ordered = loaded.isEmpty();
+    for (const QVariant &v : loaded)
+        ordered = ordered || v.toMap().value(u"date"_s).toString() < date;   // one of an earlier lesson moves on to this one
+    bool newOne = false;
+    for (const QVariant &v : list) {
+        const QVariantMap in = v.toMap();
+        if (in.value(u"title"_s).toString().simplified().isEmpty() && hintList(in.value(u"hints"_s)).isEmpty())
+            continue;
+        const QString id = in.value(u"id"_s).toString();
+        if (!shown.contains(id))
+            newOne = true;
+        else if (newOne)
+            ordered = true;
+        else
+            after << id;
+    }
+    for (const QVariant &v : loaded)
+        if (const QString id = v.toMap().value(u"id"_s).toString(); after.contains(id))
+            before << id;
+    ordered = ordered || before != after;
+
     bool ok = true;
     QSet<QString> kept;
-    int position = 0;
+    int position = ordered ? 0 : 1 + scalar(u"SELECT MAX(position) FROM task WHERE deleted = 0 AND date = ? AND membership_id IN (%1)"_s
+                                                .arg(placeholders(targets.size())),
+                                            QVariantList { date } + QVariantList(targets.cbegin(), targets.cend())).toInt();
     for (const QVariant &v : list) {
         const QVariantMap in = v.toMap();
         const QString title = in.value(u"title"_s).toString().simplified();
@@ -397,7 +423,8 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         if (title.isEmpty() && hints.isEmpty())
             continue;
         QVariantMap fields = written(title, hints, in.value(u"kind"_s).toInt());
-        fields.insert(u"position"_s, position++);
+        if (ordered || !shown.contains(in.value(u"id"_s).toString()))
+            fields.insert(u"position"_s, position++);
         if (in.contains(u"closed"_s))
             fields.insert(u"closed"_s, in.value(u"closed"_s).toBool() ? today : QString());
         const QString id = in.value(u"id"_s).toString();
@@ -440,6 +467,7 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         const QString key = targets.size() > 1 ? Qupil::newId() : QString();
         for (const QString &m : targets) {
             QVariantMap f = fields;
+            f.insert(u"position"_s, fields.value(u"position"_s, position));
             f.insert(u"membership_id"_s, m);
             f.insert(u"group_key"_s, key);
             f.insert(u"date"_s, date);

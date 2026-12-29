@@ -83,9 +83,14 @@ Sheet {
     property bool lessonEnded: false
     //! What the window showed when it was loaded: a new day is chosen only before anything changed
     property string loadedNote
+    property string loadedDate
     property string loadedTasks
     //! The note as it stands in the window, as it would be saved
     function currentText() { return formatter.markup() }
+    //! For a note or plan that is there: the stored text and no day where the window changed nothing –
+    //! then nothing of it is written, another device may have changed it meanwhile (S1)
+    function textToSave(stored) { return formatter.markup() === loadedNote ? stored : formatter.markup() }
+    function dayToSave() { return date === loadedDate ? "" : date }
     function changed() {
         return formatter.markup() !== loadedNote || (withTasks && lessonTasks.snapshot() !== loadedTasks)
     }
@@ -134,6 +139,7 @@ Sheet {
         loadedStored = noteId ? (Data.get("note", noteId).content || "") : ""
         loadedPlan = plan && planId ? (Data.get("plan", planId).content || "") : ""
         loadedNote = formatter.markup()
+        loadedDate = plan ? (planId ? Data.get("plan", planId).date || "" : "") : noteId ? Data.get("note", noteId).date || "" : ""
         loadedTasks = withTasks ? lessonTasks.snapshot() : ""
     }
     //! The lesson window of an earlier day (a lesson saved but not closed): that lesson
@@ -389,7 +395,7 @@ Sheet {
             if (plan) {
                 // Refused at the gate (deleted or marked "Nur für mich" elsewhere meanwhile): nothing
                 // else of the window is saved either (review round 6)
-                savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)
+                savedPlan = Data.savePlan(membershipId, planId, planId ? dayToSave() : date, planId ? textToSave(loadedPlan) : content, shared, loadedPlan)
                 if (savedPlan === "") {
                     // A new plan goes into the one of that day: only its copies can refuse
                     Nav.toast(planId === "" || Data.gateRefusal("plan", planId, shared, loadedPlan, false) === "copy"
@@ -407,7 +413,7 @@ Sheet {
             }
             else if (noteId)
             {
-                if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {
+                if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {
                     Nav.toast(Data.gateRefusal("note", noteId, shared, loadedStored, loadedPrivate) === "copy"
                               ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
                     return   // nothing of the window is saved; opened again, it shows the new state

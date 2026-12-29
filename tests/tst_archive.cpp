@@ -318,7 +318,7 @@ private slots:
         record.insert(u"student_id"_s, m_student);
         const QString id = m_store->create(entity, record), other = m_store->create(entity, record);
         Database d;
-        QVERIFY(d.open(m_dir.filePath(u"edit.db"_s)));
+        QVERIFY(d.open(m_dir.filePath(entity + u"-edit.db"_s)));
         Store tablet(&d);
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
         QVERIFY(tablet.update(entity, id, { { text, u"ab 18 Uhr"_s } }));
@@ -330,7 +330,7 @@ private slots:
         QCOMPARE(m_store->get(entity, id).value(u"deleted"_s).toInt(), 0);
         QCOMPARE(m_store->get(entity, id).value(text).toString(), u"ab 18 Uhr"_s);
         QCOMPARE(m_store->get(entity, other).value(u"deleted"_s).toInt(), 1);   // nothing new in it: it is in the archive
-        QFile::remove(m_dir.filePath(u"edit.db"_s));
+        QFile::remove(m_dir.filePath(entity + u"-edit.db"_s));
     }
 
     void anotherEditComesAfterTheStudentIsBack()

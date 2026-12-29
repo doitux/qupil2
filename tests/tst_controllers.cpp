@@ -507,6 +507,24 @@ private:
     QTemporaryDir m_settings;
 
 private slots:
+    void whoWasBroughtBackIsInTheListAtOnce()
+    {
+        // The sync brought them back on its own connection and had nothing else, or failed after it:
+        // the views load anew with the window (review round 1 of PR #33)
+        Device d;
+        QVERIFY(d.start());
+        QStringList told;
+        int loaded = 0;
+        connect(d.app.get(), &AppController::studentsCameBack, this, [&](const QStringList &names) { told = names; });
+        connect(d.app->store(), &Store::dataChanged, this, [&] { ++loaded; });
+        d.app->tellStudentsBack();
+        QCOMPARE(loaded, 0);
+        QVERIFY(d.app->database()->setMeta(u"brought_back"_s, u"Lena Muster"_s));
+        d.app->tellStudentsBack();
+        QCOMPARE(told, QStringList { u"Lena Muster"_s });
+        QCOMPARE(loaded, 1);
+    }
+
     void initTestCase()
     {
         QVERIFY(m_settings.isValid());

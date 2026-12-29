@@ -4666,6 +4666,42 @@ void UiTest::addCases()
                    })
                 << backIfThere(u"^Schüler$"_s);
     }
+    // What a window shows but its user leaves alone is not written: another device may have changed
+    // it meanwhile (S1, review round 1 of PR #33)
+    {
+        Case &c = add(u"tasks-note-elsewhere"_s, u"a note changed on another device while it is open here stays"_s);
+        const auto elsewhere = [this](const QString &text) { m_app->store()->update(u"note"_s, m_text, { { u"content"_s, text } }); };
+        const auto is = [this](const QString &text) { return m_data->get(u"note"_s, m_text).value(u"content"_s).toString() == text; };
+        c.steps << act(u"a note of today, the student coupled"_s, [this] {
+                       m_membership = runningMembership();
+                       m_text = m_data->addNote(m_membership, m_data->today(), u"UI-**Tonleiter**"_s, false);
+                       m_other = m_data->create(u"coupling"_s, { { u"student_id"_s, m_data->get(u"membership"_s, m_membership).value(u"student_id"_s) },
+                                                                 { u"created"_s, m_data->today() } });
+                   })
+                << tab(u"Stundenplan"_s) << tap(u"^Aufgaben$"_s) << see(u"^Weitere Aufgabe$"_s)
+                << type(u"UI-Bourrée langsam"_s)
+                << act(u"the tablet's note comes"_s, [elsewhere] { elsewhere(u"UI-**Tonleiter** in Terzen"_s); })
+                << tap(u"^Speichern$"_s) << gone(u"^Weitere Aufgabe$"_s)
+                << check(u"the task is there, and the tablet's note"_s, [this, is] {
+                       return m_data->tasksOn(m_membership, m_data->today()).size() == 1 && is(u"UI-**Tonleiter** in Terzen"_s);
+                   })
+                << act(u"open the note"_s, [this] {
+                       m_data->remove(u"coupling"_s, m_other);
+                       QVariant sheet;
+                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
+                       if (auto *editor = sheet.value<QObject *>())
+                           QMetaObject::invokeMethod(editor, "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, m_text));
+                   })
+                << see(u"^Notiz speichern$"_s)
+                << act(u"the tablet's note comes again"_s, [elsewhere] { elsewhere(u"UI-**Tonleiter** in Sexten"_s); })
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the tablet's note is there"_s, [is] { return is(u"UI-**Tonleiter** in Sexten"_s); })
+                << act(u"tidy up"_s, [this] {
+                       m_data->deleteNote(m_text, false);
+                       for (const QVariant &v : m_data->tasksOn(m_membership, m_data->today()))
+                           m_data->deleteTask(v.toMap().value(u"id"_s).toString(), false);
+                   });
+    }
     // Practice book: tasks of a coupled student typed with the keyboard. Enter in the title
     // goes to a hint, Enter in a hint makes the next one, Enter in an empty hint a new task
     {

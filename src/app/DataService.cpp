@@ -642,7 +642,7 @@ QVariantMap DataService::changedFields(const QVariantMap &loaded, const QVariant
 {
     const auto same = [](const QVariant &a, const QVariant &b) {
         const auto number = [](const QVariant &v) { return v.typeId() != QMetaType::QString && v.canConvert<double>(); };
-        return number(a) && number(b) ? a.toDouble() == b.toDouble() : a.toString().trimmed() == b.toString().trimmed();   // forms trim what they send
+        return number(a) && number(b) ? a.toDouble() == b.toDouble() : a.toString() == b.toString();
     };
     QVariantMap changed;
     for (auto it = fields.cbegin(); it != fields.cend(); ++it)
@@ -669,6 +669,11 @@ QString DataService::saveLesson(const QString &id, const QVariantMap &input, con
         for (auto it = fields.begin(); it != fields.end(); ++it)
             if (!changed.contains(it.key()))
                 it.value() = now.value(it.key());
+        for (const QString &time : { u"start_time"_s, u"end_time"_s })
+            if (fields.value(time).toString().isEmpty())
+                fields.insert(time, input.value(time));   // none yet: the one the form proposed
+        if (fields.value(u"name"_s).toString().trimmed().isEmpty())
+            fields.insert(u"auto_name"_s, 1);   // left empty by Qupil 1.x
         for (const QVariant &v : activeMembers(id)) {
             const QString student = v.toMap().value(u"id"_s).toString();
             if (!studentsLoaded.contains(student) && !studentIds.contains(student))
@@ -960,6 +965,7 @@ bool DataService::deleteStudent(const QString &id)
     // student who has them stays, so nothing is lost (S1, review round 2)
     if (hasPracticeData(id))
         return false;
+    const qint64 before = m_store->lastTime();
     bool ok = keepProgrammes(id);
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {
         const QString membership = v.toMap().value(u"id"_s).toString();
@@ -975,7 +981,7 @@ bool DataService::deleteStudent(const QString &id)
     for (const QVariant &v : rows(u"SELECT id FROM library_item WHERE deleted = 0 AND lent_to = ?"_s, { id }))
         ok = ok && m_store->update(u"library_item"_s, v.toMap().value(u"id"_s).toString(), { { u"lent_to"_s, QString() } });
     ok = ok && m_store->remove(u"student"_s, id);
-    return write.end(ok);
+    return write.end(ok && m_store->rememberGoneWith(id, before));
 }
 
 bool DataService::hasPracticeData(const QString &studentId) const
@@ -1170,23 +1176,43 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
     return write.end(!first.isEmpty()) ? first : QString();
 }
 
+/*!
+    What a window changed of a note or plan (S1, as changedFields for the forms): the text only when
+    it is another than the one it loaded, the day only when one is given. The rest may have been
+    changed on another device since.
+*/
+bool DataService::writeChanged(const QString &entity, const QStringList &copies, const QString &date, const QString &content, const QString &loaded)
+{
+    const QString text = NoteFormat::normalized(content);
+    QVariantMap fields;
+    if (text != NoteFormat::normalized(loaded))
+        fields.insert(u"content"_s, text);
+    if (!date.isEmpty())
+        fields.insert(u"date"_s, date);
+    if (fields.isEmpty())
+        return true;
+    Qupil::Store::Transaction write(m_store);
+    bool ok = true;
+    for (const QString &copy : copies) {
+        QVariantMap own = fields;
+        if (!date.isEmpty()) {
+            // Lessons kept together: a new date can make it one of the other lesson
+            const QString membership = m_store->get(entity, copy).value(u"membership_id"_s).toString();
+            if (const QString then = membershipOn(membership, date); then != membership)
+                own.insert(u"membership_id"_s, then);
+        }
+        ok = ok && m_store->update(entity, copy, own);
+    }
+    return write.end(ok);
+}
+
 bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
                              const QString &loaded, bool loadedPrivate)
 {
     Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"note"_s, id, forAll, loaded, loadedPrivate))
         return false;
-    bool ok = true;
-    for (const QString &copy : forAll ? groupCopies(u"note"_s, id) : QStringList { id }) {
-        QVariantMap fields { { u"date"_s, date }, { u"content"_s, NoteFormat::normalized(content) } };
-        // Lessons kept together: a new date can make it the note of the other lesson
-        const QString membership = m_store->get(u"note"_s, copy).value(u"membership_id"_s).toString();
-        const QString own = membershipOn(membership, date);
-        if (own != membership)
-            fields.insert(u"membership_id"_s, own);
-        ok = ok && m_store->update(u"note"_s, copy, fields);
-    }
-    return write.end(ok);
+    return write.end(writeChanged(u"note"_s, forAll ? groupCopies(u"note"_s, id) : QStringList { id }, date, content, loaded));
 }
 
 bool DataService::deleteNote(const QString &id, bool forAll)
@@ -1360,16 +1386,7 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
     if (!id.isEmpty()) {
         if (!gateAllows(u"plan"_s, id, forAll, loaded, false))
             return {};
-        bool ok = true;
-        for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
-            QVariantMap fields { { u"date"_s, date }, { u"content"_s, text } };
-            const QString membership = m_store->get(u"plan"_s, copy).value(u"membership_id"_s).toString();
-            const QString own = membershipOn(membership, date);
-            if (own != membership)
-                fields.insert(u"membership_id"_s, own);
-            ok = ok && m_store->update(u"plan"_s, copy, fields);
-        }
-        return write.end(ok) ? id : QString();
+        return write.end(writeChanged(u"plan"_s, forAll ? groupCopies(u"plan"_s, id) : QStringList { id }, date, content, loaded)) ? id : QString();
     }
     // One plan per lesson: a new one for a date that has one already goes into it
     const QStringList all = together(membershipId);
@@ -1610,13 +1627,21 @@ QString DataService::performerLine(const QVariantList &people, const QString &on
     return Qupil::Performers::line(list);
 }
 
+//! When it begins; without a time with its day, without a day never
+QDateTime DataService::beginOf(const QVariantMap &event)
+{
+    const QDate date = QDate::fromString(event.value(u"date"_s).toString(), Qt::ISODate);
+    const QTime time = QTime::fromString(event.value(u"time"_s).toString(), u"H:mm"_s);
+    return date.isValid() ? QDateTime(date, time.isValid() ? time : QTime(0, 0)) : QDateTime();
+}
+
 bool DataService::isPast(const QVariantMap &event)
 {
     if (event.value(u"state"_s).toInt() == 1)
         return true;   // finished
     // Begun counts as well: who is deleted in the evening has played in the afternoon
-    const QString date = event.value(u"date"_s).toString(), time = event.value(u"time"_s).toString();
-    return !date.isEmpty() && (date < todayIso() || (date == todayIso() && time <= Qupil::Clock::now().toString(u"HH:mm"_s)));
+    const QDateTime begin = beginOf(event);
+    return begin.isValid() && begin <= Qupil::Clock::now();
 }
 
 /*!
@@ -1624,7 +1649,7 @@ bool DataService::isPast(const QVariantMap &event)
     What was played is written into it once, with the names and ages of that day, so it no longer
     depends on the student – also when he comes back, is deleted again, or on a device with an older
     Qupil. From a programme still to come the piece goes, unless others play it too: event() leaves
-    it out by the day of the deletion, so that this is never final.
+    it out by the time of the deletion, so that this is never final.
 */
 bool DataService::keepProgrammes(const QString &studentId)
 {
@@ -1658,7 +1683,9 @@ bool DataService::keepProgrammes(const QString &studentId)
                 fields.insert(u"id"_s, written);
                 ok = ok && !m_store->create(u"external_piece"_s, fields).isEmpty();
             }
-            ok = ok && m_store->update(u"event_item"_s, id, { { u"external_id"_s, written } });
+            // The piece it names is the deleted student's own: another player's could still be taken
+            // out, and an older Qupil takes every item that names it along
+            ok = ok && m_store->update(u"event_item"_s, id, { { u"external_id"_s, written }, { u"piece_id"_s, item.value(u"own_id"_s) } });
             continue;
         }
         const QVariantList others = rows(u"SELECT p.id FROM piece p JOIN membership m ON m.id = p.membership_id WHERE p.deleted = 0 "
@@ -1714,7 +1741,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
             const QVariantMap s = m_store->get(u"student"_s, m_store->get(u"membership"_s, p.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString());
             if (!others.isEmpty())
                 p = others.first().toMap();
-            else if (isPast(e) && !s.isEmpty() && (date.isEmpty() || m_store->deletedOn(u"piece"_s, p.value(u"id"_s).toString()).toString(Qt::ISODate) >= date))
+            else if (isPast(e) && !s.isEmpty() && (date.isEmpty() || m_store->deletedAt(u"piece"_s, p.value(u"id"_s).toString()) >= beginOf(e)))
                 names = performerLine({ s }, playedOn);
             else
                 return {};
