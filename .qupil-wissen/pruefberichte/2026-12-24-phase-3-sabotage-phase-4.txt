@@ -1,4 +1,4 @@
-Sabotage check 2026-12-28 23:04, commit 9da48263, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+Sabotage check 2026-12-29 13:48, commit 8f6cd5d5, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
 caught       R2 open lesson first  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "00000000-0000-4000-8000-00
 caught       R2 hint gives the lesson id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared values are not the same Actual   (info.value(u"unclosedId"_s).toString()): "" Expected (open)                                 
 caught       R2 preparation uses the id  (hintOpensTheLessonThatIsOpen) – caught: lesson has the lower id) Compared lists have different sizes. Actual   (m_practice->lesson(named).value(u"dran"_s).toStringList()) size: 0 Expected (QStringList
@@ -33,7 +33,7 @@ caught       R3 linked lesson: the addressed one counts  (linkedLessonEndedKeeps
 caught       R3 one copy for 'Nur für mich'  (onlyForMeNeedsASingleCopy) – caught: '!m_data->setNoteVisibility(mLena, note, true)' returned FALSE. ()
 caught       R3 private block with its own %%  (privateBlockWithItsOwnMarksStaysPrivate) – caught: '!shown.contains(word)' returned FALSE. (Geheim
 caught       R3 older API by id  (olderApiClosesTheLessonItNames) – caught: Compared values are not the same Actual   (m_practice->closing(closing).value(u"entry_id"_s).toString()): "22222222-2222-4222-8222-222222222222" Expected (named
-NOT CAUGHT   R3 refused preparation leaves no card  (refusedSaveLeavesNoCard) – NOT CAUGHT
+caught       R3 refused preparation leaves no card  (refusedSaveLeavesNoCard) – caught: 'm_practice->cardOf(running).isEmpty()' returned FALSE. ()
 caught       R3 delete only this lesson's task (card and student check both off)  (staleWindowKeepsWhatChangedElsewhere) – caught: '!m_data->deletePracticeTask(m, foreign)' returned FALSE. ()
 caught       R3 preview: whole note  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Gespräch mit der Mutter)
 caught       R3 preview: range  (lessonPreviewLeavesOutWhatIsOnlyForMe) – caught: 'last.contains(u"Ton ruhiger."_s) && !last.contains(u"Mutter"_s)' returned FALSE. (Ton ruhiger. Mutter krank. Weiter so.)
@@ -114,7 +114,7 @@ caught       R7 UI the plan window passes what it loaded  (UI practice-private-n
 caught       R7 UI a copy asks its source  (UI practice-private-note) – caught at step 177: the copy of a note made private meanwhile is not public
 caught       R7 an old closing without an end says nothing about it  (choosingAnOldClosingWithoutEndKeepsTheEnd) – caught: Compared values are not the same Actual   (m_practice->task(t).value(u"paused_until"_s).toString()): "" Expected (u"2027-01-29"_s)                              
 caught       R7 the gate names a private copy  (gateNamesItsReason) – caught: Compared values are not the same Actual   (copy)     : "private" Expected (u"copy"_s): "copy"
-caught       R7 UI the old task editor asks the gate before writing  (UI practice-private-note) – caught at step 92: no task from a plan marked private meanwhile
+WRONG STEP   R7 UI the old task editor asks the gate before writing  (UI practice-private-note) – WRONG STEP: step 31: no more "^Nur für mich$"
 caught       R8 gate knows a note switched private  (gateKnowsANoteSwitchedPrivate) – caught: '!old' returned FALSE. ()
 caught       R8 a window that loaded it private may save  (gateKnowsANoteSwitchedPrivate) – caught: 'loadedPrivate' returned FALSE. ()
 caught       R8 gate knows a copy with the switch  (gateKnowsACopyWithTheSwitch) – caught: '!forAll' returned FALSE. ()
@@ -141,9 +141,9 @@ caught       R11 a task made public since is no private line of the correction  
 caught       R11 a given point keeps its tick of the lesson in a correction  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 0. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Takt 1\u20138" Expected ((QStringList { u"+ Takt 1–8"_s, u"+ Au
 caught       R11 a forgotten point is given open  (correctionKeepsPointStatesOfTheLesson) – caught: Compared lists differ at index 1. Actual   (changes(line(history.value(0).toMap(), t))): "\u2713 Auftakt z\u00E4hlen" Expected ((QStringList { u"+ Takt 1–8"_s, 
 caught       R11 a private task deleted since keeps its line in a correction  (correctionKeepsAPrivateTaskDeletedSince) – caught: '!kept.isEmpty()' returned FALSE. ()
-caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a2bef1-1e97-7310-a7fc-3569255f70d1" Expected ((QStringLi
+caught       R12 a correction keeps the order of the lesson  (correctionKeepsHistoricalOrderAfterReordering) – caught: Compared lists differ at index 0. Actual   (order(m_practice->history(mia, card).value(0).toMap())): "01a2c219-898f-76f7-826b-14d1a1fa1725" Expected ((QStringLi
 caught       R12 a task added by a correction brings no thought made since  (correctionOfForgottenTaskKeepsLaterPrivatePointOut) – caught: Compared lists have different sizes. Actual   (changes(line(m_practice->history(mia, card).value(0).toMap(), late))) size: 2 Expected (QStringList { u"+ Takt 1–
-caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a2bef1-455e-7471-a988-2bef2a89234a)
+caught       R12 the internal state holds the points a correction gives  (correctionInternalStateHoldsWhatItGives) – caught: '!p.isEmpty()' returned FALSE. (01a2c219-b1e7-7c1e-928c-41f964db1fdc)
 caught       R12 closing the data tells the windows first  (persistenceAcrossLeaveAndRestart) – caught: 'closingWhileSampleOpen' returned FALSE. ()
 caught       R12 UI leaving test mode closes the editing windows  (UI practice-testmode-leave) – caught at step 15: no more "^(Stunde abschließen/Abschließen)$"
 caught       R12 UI a window of the sample data leaves the real draft alone  (UI practice-testmode-leave) – caught at step 18: the real draft is as it was
@@ -210,7 +210,7 @@ caught       N4 a finished task stays due  (dueMarkHidesWithTheTick) – caught:
 caught       N4 the window overwrites marks of another device  (aMarkOfAnotherDeviceStays) – caught: Compared lists have different sizes. Actual   (dueOn(m, u"2026-12-22"_s)) size: 0 Expected (QStringList { b }) size: 1
 caught       N4 a foreign task is marked  (aMarkOfAnotherDeviceStays) – caught: 'm_data->savePracticeLesson(lena, m, u"2026-12-29"_s, marks({ b, foreign }, { b }), {}, false).isEmpty()' returned FALSE. ()
 caught       N4 another lesson lands in the closed one  (aSecondLessonOnTheSameDay) – caught: '!second.isEmpty() && second != first' returned FALSE. ()
-caught       N4 another lesson shows the closed one  (aSecondLessonOnTheSameDay) – caught: Compared values are not the same Actual   (fresh.value(u"entry_id"_s).toString()): "01a2befb-7efe-7840-8629-34442db922f9" Expected (QString())                  
+caught       N4 another lesson shows the closed one  (aSecondLessonOnTheSameDay) – caught: Compared values are not the same Actual   (fresh.value(u"entry_id"_s).toString()): "01a2c224-48e2-7194-a439-d545e8227937" Expected (QString())                  
 caught       N4 lessons of a day without number  (aSecondLessonOnTheSameDay) – caught: Compared values are not the same Actual   (history.at(0).toMap().value(u"of_day"_s).toInt()): 0 Expected (2)                                               : 2
 caught       N4 the hint comes in the morning  (theHintWaitsForTheLesson) – caught: Compared values are not the same Actual   (morning)  : "2026-12-22" Expected (QString()): ""
 caught       N4 the card shows ticked points  (preparationsShowTheChosenTasks) – caught: Compared values are not the same Actual   (tasks.first().toMap().value(u"points"_s).toList().size()): 2 Expected (1)                                            
@@ -248,7 +248,7 @@ caught       N6 no thread covers the pause  (aFailedCheckKeepsTheReasonOfThePaus
 caught       N7 the public text keeps its spaces  (aKnownPrivatePartDoesNotBlockAPublicChange) – caught: Compared lists have different sizes. Actual   (slipped) size: 1 Expected (QStringList()) size: 0
 caught       N7 the private part keeps its spaces  (aKnownPrivatePartDoesNotBlockAPublicChange) – caught: Compared lists have different sizes. Actual   (slipped) size: 4 Expected (QStringList()) size: 0
 caught       N7 an empty range blocks  (aKnownPrivatePartDoesNotBlockAPublicChange) – caught: 'blankSaved' returned FALSE. ()
-caught       N7 any closed lesson of the day  (theNewestClosedLessonOfTheDay) – caught: Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "01a2bf01-2b6a-73a2-8387-79820a5d129a" Expected (two
+caught       N7 any closed lesson of the day  (theNewestClosedLessonOfTheDay) – caught: Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "01a2c22a-2901-71ef-87a2-d4df44c6a4cb" Expected (two
 caught       N7 older preparations stay unknown  (preparationsFromBeforeTheUpdateAreRecognized) – caught: Compared values are not the same Actual   (preparation(old)): "" Expected (u"prepared"_s)   : "prepared"
 caught       N7 older preparations are looked for at every start  (preparationsFromBeforeTheUpdateAreRecognized) – caught: Compared values are not the same Actual   (afterwards): "prepared" Expected (QString()) : ""
 caught       N7 a lesson with a note becomes a preparation  (preparationsFromBeforeTheUpdateAreRecognized) – caught: Compared values are not the same Actual   (preparation(noted)): "prepared" Expected (QString())         : ""
@@ -271,20 +271,20 @@ caught       N9 a later discard keeps a moved mark away  (takenBackOutlastsADisc
 caught       N9 a take-back of a mark set there is not written down  (takenBackOutlastsADiscard) – caught: Compared lists have different sizes. Actual   (dueOn(m, day.at(2))) size: 2 Expected (QStringList { b }) size: 1
 caught       N9 a lesson there gets no discarded marks  (movingPastALessonWhereItWasTakenBack) – caught: Compared lists have different sizes. Actual   (dueOn(n, u"2026-12-22"_s)) size: 0 Expected (QStringList { waltz }) size: 1
 caught       N9 a lesson between loses its mark  (aLessonBetweenKeepsItsMarks) – caught: Compared lists have different sizes. Actual   (dueOn(m, u"2026-12-15"_s)) size: 0 Expected (QStringList { t }) size: 1
-caught       N9 lists of the version before are not read  (marksOfTheVersionBefore) – caught: Compared lists differ at index 0. Actual   (all()): QList() Expected ((QList<QStringList> { { a, b }, { b }, { b }, {}, {} })): QList("01a2bf04-8c8c-7493-8607-c
-caught       N9 a list of the version before forgets what it took back  (marksOfTheVersionBefore) – caught: Compared lists differ at index 1. Actual   (all()): QList("01a2bf04-a07b-7d42-9b31-6aee2747ccbb", "01a2bf04-a07b-75c8-9b69-2fe8b733c3e0") Expected ((QList<QStri
+caught       N9 lists of the version before are not read  (marksOfTheVersionBefore) – caught: Compared lists differ at index 0. Actual   (all()): QList() Expected ((QList<QStringList> { { a, b }, { b }, { b }, {}, {} })): QList("01a2c22d-94d2-7629-bdb4-b
+caught       N9 a list of the version before forgets what it took back  (marksOfTheVersionBefore) – caught: Compared lists differ at index 1. Actual   (all()): QList("01a2c22d-a91e-7584-a064-e82132b24cdf", "01a2c22d-a91f-700c-96cd-4c0eddb772c7") Expected ((QList<QStri
 caught       N9 replace sets up a folder that is gone  (replacingNeedsAFolderThatAnswers) – caught: folder is gone) Compared values are not the same Actual   (cloud.folders): QSet("Qupil") Expected (folders)      : QSet()
 caught       N9 unlock makes the folder though it must not  (replacingNeedsAFolderThatAnswers) – caught: folder is gone) Compared values are not the same Actual   (cloud.folders): QSet("Qupil") Expected (folders)      : QSet()
 caught       N9 a mark comes back beside a discarded one  (takenBackBesideADiscardedOne) – caught: '!dueOn(m, day).contains(a)' returned FALSE. (2026-12-15)
 caught       N9 a closed lesson brings a discarded mark back  (discardingBesideAClosedLesson) – caught: Compared lists have different sizes. Actual   (dueOn(m, u"2026-12-22"_s)) size: 1 Expected (QStringList()) size: 0
-caught       N9 a new password joins an old folder  (aFolderThatIsThereAgainIsAskedAbout) – caught: Compared values are not the same Actual   (cloud.files): QMap(("Qupil/changes/01a2bf05-726e-75d5-9dde-fa70a6fb2883/000000000001-000000000001.bin", "\x11\x12\xF9
-caught       N9 a password for a new folder joins one nobody could look for  (aFolderThatIsThereAgainIsAskedAbout) – caught: Compared values are not the same Actual   (cloud.files): QMap(("Qupil/changes/01a2bf05-89bd-7a74-8a1b-96cb4e16b7f3/000000000001-000000000001.bin", "\xD0\xE5\x0E
-caught       N10 a new folder opens one that appeared  (aFolderThatAppearsWhileSettingUp) – caught: it was looked for) Compared values are not the same Actual   (there): QMap(("Qupil/changes/01a2bf05-a9bf-7635-91ab-1feb030042b4/000000000001-000000000001.bin", 
-caught       N10 the key file of another device is overwritten  (aFolderThatAppearsWhileSettingUp) – caught: its key was looked for) Compared values are not the same Actual   (there): QMap(("Qupil/changes/01a2bf05-defd-7926-9866-42d0e377cd74/000000000001-000000000001.b
-caught       N10 starting over opens the folder of another device  (aFolderThatAppearsWhileSettingUp) – caught: over, after the old one was put aside) Compared values are not the same Actual   (there): QMap(("Qupil/changes/01a2bf06-0e40-7d38-ae20-b7445c45755b/000000000001
+caught       N9 a new password joins an old folder  (aFolderThatIsThereAgainIsAskedAbout) – caught: Compared values are not the same Actual   (cloud.files): QMap(("Qupil/changes/01a2c22e-8e6e-7184-ab8d-ac5d43bfe6c3/000000000001-000000000001.bin", "zf\xD6""7\xF
+caught       N9 a password for a new folder joins one nobody could look for  (aFolderThatIsThereAgainIsAskedAbout) – caught: Compared values are not the same Actual   (cloud.files): QMap(("Qupil/changes/01a2c22e-a5f6-72e6-8870-f7401ba5467f/000000000001-000000000001.bin", "\x13\xBD\xE6
+caught       N10 a new folder opens one that appeared  (aFolderThatAppearsWhileSettingUp) – caught: it was looked for) Compared values are not the same Actual   (there): QMap(("Qupil/changes/01a2c22e-c728-7edf-842c-1d917a8c9d2f/000000000001-000000000001.bin", 
+caught       N10 the key file of another device is overwritten  (aFolderThatAppearsWhileSettingUp) – caught: its key was looked for) Compared values are not the same Actual   (there): QMap(("Qupil/changes/01a2c22e-fd3c-7a59-ad4f-8bc41e9d6cb7/000000000001-000000000001.b
+caught       N10 starting over opens the folder of another device  (aFolderThatAppearsWhileSettingUp) – caught: over, after the old one was put aside) Compared values are not the same Actual   (there): QMap(("Qupil/changes/01a2c22f-2fbc-77de-b11a-16cc778565d5/000000000001
 caught       N10 together sets up a folder that is gone  (togetherNeedsTheFolderItWasAskedAbout) – caught: 'cloud.files.isEmpty() && cloud.folders.isEmpty()' returned FALSE. ()
-caught       N10 linked cards take each other's marks back  (linkedCardsKeepTheirMarks) – caught: Compared values are not the same Actual   (due(u"2026-11-12"_s))                   : QSet("01a2bf06-5c9c-721f-a03a-af4060786f34", "01a2bf06-5c9d-795d-9913-b8bf0
-caught       N10 moving is always refused  (marksInAnyOrder) – caught: '!to.isEmpty()' returned FALSE. (prepare 2026-12-22: 01a2bf06-6ec4-7de8-a342-cbb4db7a2621 01a2bf06-6ec4-79f6-a1d3-42a6d2bac207 01a2bf06-6ec5-735d-a0e1-316ae4cfb
+caught       N10 linked cards take each other's marks back  (linkedCardsKeepTheirMarks) – caught: Compared values are not the same Actual   (due(u"2026-11-12"_s))                   : QSet("01a2c22f-855a-7170-9e6c-309a6ac3d806", "01a2c22f-855a-7932-a25e-73fb5
+caught       N10 moving is always refused  (marksInAnyOrder) – caught: '!to.isEmpty()' returned FALSE. (prepare 2026-12-22: 01a2c22f-99cb-7c3d-93db-f6ba3ef8d35a 01a2c22f-99cc-7428-a47a-fdeae2e75866 01a2c22f-99cc-7baf-add4-2796045bb
 caught       N10 a closed lesson gets no discarded marks  (movingIntoAClosedLesson) – caught: Compared lists have different sizes. Actual   (dueOn(m, day)) size: 0 Expected (QStringList { t }) size: 1
 caught       N10 a closed lesson shows a mark taken back before it  (twoOpenLessonsOfADay) – caught: Compared lists have different sizes. Actual   (dueOn(m, day, second)) size: 1 Expected (QStringList()) size: 0
 caught       N10 a closed lesson loses a mark it only followed  (twoOpenLessonsOfADay) – caught: Compared lists have different sizes. Actual   (dueOn(m, later, fourth)) size: 0 Expected (QStringList { t }) size: 1
@@ -293,7 +293,7 @@ caught       N10 a waiting device is not told of the folder  (aWaitingDeviceSees
 caught       N10 closing turns round what counts after the day  (twoOpenLessonsOfADay) – caught: Compared lists have different sizes. Actual   (dueOn(m, next)) size: 1 Expected (before) size: 0
 caught       N10 a lost answer leaves the own key file behind  (theAnswerToTheKeyFileGetsLost) – caught: '!device.sync->needsPassword()' returned FALSE. ()
 caught       N10 a folder that is gone is still the same data  (anotherFolderIsNotTheSameData) – caught: '!device.sync->sharesData()' returned FALSE. ()
-caught       N10 other data join as if they were the same  (sameDataThatAreNoLongerThere) – caught: device started over) Compared values are not the same Actual   (cloud.files): QMap(("Qupil/changes/01a2bf07-53bd-7ecc-8bb8-3ffa424a9818/000000000001-00000000000
+caught       N10 other data join as if they were the same  (sameDataThatAreNoLongerThere) – caught: device started over) Compared values are not the same Actual   (cloud.files): QMap(("Qupil/changes/01a2c230-8f06-770e-a1b5-2c4ef95de35d/000000000001-00000000000
 caught       N10 the same data are asked about  (sameDataThatAreNoLongerThere) – caught: the same data) 'waitUntil([&] { return studentsIn(device.live(), u"Woanders"_s) == 1; })' returned FALSE. ()
 caught       N10 an open page keeps the answer about the data before  (aFailedCheckKeepsTheReasonOfThePause) – caught: Compared values are not the same Actual   (asked.count()): 0 Expected (1)            : 1
 caught       N11 a new key comes on top of old data  (aFolderWithoutItsKeyFile) – caught: password for a new folder) 'waitUntil([&] { return !device.sync->needsPassword() && !device.sync->busy() && !device.app->syncRunning(); })' returned FALSE. ()
@@ -302,12 +302,9 @@ caught       N11 a folder removed later is still the same data  (sameDataThatAre
 caught       N11 a clock that is behind changes what a closed lesson shows  (closedByAClockThatIsBehind) – caught: Compared lists have different sizes. Actual   (dueOn(m, day, here)) size: 0 Expected (QStringList { t }) size: 1
 caught       N11 an empty key file is a wrong password for ever  (aFolderWithoutItsKeyFile) – caught: key file is empty) '!device.sync->folderExists()' returned FALSE. ()
 caught       N11 a failed setup does not say where the old folder is  (aFolderWithoutItsKeyFile) – caught: first try fails) 'messages.first().first().toString().contains(startOver ? u"sync.folder_put_aside"_s : u"sync.folder_kept"_s)' returned FALSE. ()
-caught       N11 an answer that breaks off is an empty file  (anAnswerThatBreaksOffIsNoEmptyFile) – caught: Compared values are not the same Actual   (cloud.files): QMap(("Qupil-2026-12-29-004545/changes/01a2bf0b-b2ba-768c-b106-865fccce3986/000000000001-000000000001.b
+caught       N11 an answer that breaks off is an empty file  (anAnswerThatBreaksOffIsNoEmptyFile) – caught: Compared values are not the same Actual   (cloud.files): QMap(("Qupil-2026-12-29-152945/changes/01a2c235-075f-7c67-8a02-f52df28976fa/000000000001-000000000001.b
 caught       N11 a correction moves the lesson  (closedByAClockThatIsBehind) – caught: Compared lists have different sizes. Actual   (dueOn(m, day, here)) size: 0 Expected (QStringList { t }) size: 1
 caught       N11 a correction changes which lesson of the day was the last  (closedByAClockThatIsBehind) – caught: Compared values are not the same Actual   (m_data->practiceLesson(m, day).value(u"entry_id"_s).toString()): "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" Expected (her
 305 of 306 caught; build restored: ok
 
-Einzeln wiederholt, nachdem der Fall an den Code angepasst war:
-Sabotage check 2026-12-29 00:57, commit 7b056cb5, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
-caught       R3 refused preparation leaves no card  (refusedSaveLeavesNoCard) – caught: 'm_practice->cardOf(running).isEmpty()' returned FALSE. ()
-1 of 1 caught; build restored: ok
+Einzeln wiederholt, im vollen Lauf blieb die Oberfläche in einem früheren Schritt stehen:
