@@ -1642,6 +1642,8 @@ bool DataService::keepProgrammes(const QString &studentId)
             continue;   // two copies of the student, in two lessons
         done.insert(id);
         const QVariantMap e = m_store->get(u"event"_s, item.value(u"event_id"_s).toString());
+        if (e.isEmpty())
+            continue;   // not here yet, its sync was broken off: nothing tells whether it is past
         if (isPast(e)) {
             const QVariantMap shown = programmeRow(e, m_store->get(u"event_item"_s, id));
             // One id for one item: two devices that delete the same student write it in once
@@ -1676,7 +1678,7 @@ QVariantList DataService::events() const
     for (const QVariant &v : rows(u"SELECT * FROM event WHERE deleted = 0 ORDER BY state, date, time"_s)) {
         QVariantMap m = v.toMap();
         const QString id = m.value(u"id"_s).toString();
-        m.insert(u"itemCount"_s, scalar(u"SELECT COUNT(*) FROM event_item WHERE deleted = 0 AND event_id = ?"_s, { id }));
+        m.insert(u"itemCount"_s, event(id).value(u"programme"_s).toList().size());   // what it shows, not what is stored
         out << m;
     }
     return out;

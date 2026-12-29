@@ -4979,5 +4979,35 @@
    "test": "whatWasShownIsWrittenIn",
    "expect": "programme"
   }
+ },
+ {
+  "name": "P4 N the list counts what is shown",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "event(id).value(u\"programme\"_s).toList().size());   // what it shows, not what is stored",
+    "replace": "scalar(u\"SELECT COUNT(*) FROM event_item WHERE deleted = 0 AND event_id = ?\"_s, { id }));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "theListCountsWhatTheProgrammeShows",
+   "expect": "itemCount"
+  }
+ },
+ {
+  "name": "P4 N an event not here yet loses nothing",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "        if (e.isEmpty())\n            continue;   // not here yet, its sync was broken off: nothing tells whether it is past\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anEventNotYetHereLosesNothing",
+   "expect": "deleted"
+  }
  }
 ]
