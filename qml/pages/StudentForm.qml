@@ -13,6 +13,8 @@ ColumnLayout {
 
     property string studentId
     property var draft: ({})
+    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     property bool dirty: false
 
     readonly property var instruments: { if (Data.revision < 0) return undefined; return Data.instrumentNames() }
@@ -21,6 +23,7 @@ ColumnLayout {
     function load() {
         const s = Data.student(studentId)
         draft = s
+        loaded = s
         dirty = false
     }
     function set(key, value) {
@@ -40,10 +43,12 @@ ColumnLayout {
         for (const k of keys)
             if (draft[k] !== undefined)
                 fields[k] = draft[k]
-        if (Data.updateStudent(studentId, fields)) {
-            dirty = false
-            Nav.toast(qsTrId("common.saved"))
+        if (!Data.updateStudent(studentId, Data.changedFields(loaded, fields))) {
+            Nav.toast(qsTrId("booklet.error.save"))
+            return
         }
+        load()   // with what came from other devices meanwhile
+        Nav.toast(qsTrId("common.saved"))
     }
 
     onStudentIdChanged: load()

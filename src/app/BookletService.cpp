@@ -181,6 +181,19 @@ void BookletService::couple(const QString &studentId)
             { u"key"_s, QString::fromLatin1(Crypto::randomBytes(Crypto::KeySize).toBase64()) },
             { u"created"_s, Clock::today().toString(Qt::ISODate) }, { u"receives"_s, r.share->canReceive() ? 1 : 0 } });
         emit coupled(studentId, id.isEmpty() ? u"save"_s : QString());
+        if (id.isEmpty()) {
+            // Not saved here, so nothing would ever end this link: it goes again, with its folder
+            const QString undo = u"undo:"_s + r.share->id;
+            setRunning(undo, true);
+            if (!inWorker<bool>(m_app, this, [account, share = r.share->id, folder = r.folder] {
+                NextcloudShares api(account.server, account.loginName, account.appPassword);
+                const bool gone = api.remove(share);
+                WebDavFolder dav(account.server, account.loginName, account.userId, account.appPassword);
+                return dav.remove(folder) || gone;   // without its folder the link leads nowhere
+            }, [this, undo](bool) { setRunning(undo, false); }))
+                setRunning(undo, false);
+            return;
+        }
         publishAll();
     })) {
         setRunning(job, false);   // no worker thread: tried again later

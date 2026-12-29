@@ -4130,8 +4130,8 @@
    },
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "    bool ok = true;\n    const QVariantMap earlier =",
-    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    bool ok = true;\n    const QVariantMap earlier ="
+    "find": "    const QVariantMap fields { { u\"forename\"_s, s.value(u\"forename\"_s) }, { u\"surname\"_s",
+    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    const QVariantMap fields { { u\"forename\"_s, s.value(u\"forename\"_s) }, { u\"surname\"_s"
    }
   ],
   "unit": {
@@ -4150,8 +4150,8 @@
    },
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "    for (const QVariant &v : entries) {\n        const QVariantMap a",
-    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    for (const QVariant &v : entries) {\n        const QVariantMap a"
+    "find": "    QVariantList same;\n    for (const QVariant &v : entries)",
+    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    QVariantList same;\n    for (const QVariant &v : entries)"
    }
   ],
   "unit": {
@@ -4240,8 +4240,8 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "            && TextPack::unpack(m_data->get(u\"event_archive\"_s, a.value(u\"id\"_s).toString()).value(u\"content\"_s).toString()) == html)\n",
-    "replace": "            )\n"
+    "find": "if (id.isEmpty() && ArchiveFormat::sameContent(stored(entry), html))",
+    "replace": "if (id.isEmpty())"
    }
   ],
   "unit": {
@@ -4293,6 +4293,271 @@
    "binary": "tst_studentbook",
    "test": "aStudentDeletedMeanwhileIsNotCoupled",
    "expect": "startCoupling"
+  }
+ },
+ {
+  "name": "P4 N the page's foot is not the programme",
+  "edits": [
+   {
+    "file": "src/app/ArchiveFormat.cpp",
+    "find": "        html.remove(foot);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anUnchangedProgrammeAcrossNewYearAddsNoCopy",
+   "expect": "first"
+  }
+ },
+ {
+  "name": "P4 N as old as on that day",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "ageOn(p.value(u\"birthday\"_s).toString(), playedOn);\n        QString name = listName(p.value(u\"forename\"_s)",
+    "replace": "ageOn(p.value(u\"birthday\"_s).toString());\n        QString name = listName(p.value(u\"forename\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anUnchangedProgrammeAcrossNewYearAddsNoCopy",
+   "expect": "first"
+  }
+ },
+ {
+  "name": "P4 N the day of archiving is not the content",
+  "edits": [
+   {
+    "file": "src/app/ArchiveFormat.cpp",
+    "find": "if (const auto m = day.match(html); m.hasMatch())",
+    "replace": "if (const auto m = day.match(html); false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anUnchangedStudentOnAnotherDayAddsNoCopy",
+   "expect": "entriesOf"
+  }
+ },
+ {
+  "name": "P4 N an archive entry has its own id",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "        id = store->create(entity, entry);\n",
+    "replace": "        entry.insert(u\"id\"_s, qHash(fields.value(u\"surname\"_s).toString()) ? QString(u\"0190a0b0-3333-7000-8000-000000000001\"_s) : QString());\n        id = store->get(entity, entry.value(u\"id\"_s).toString()).isEmpty() ? store->create(entity, entry)\n             : store->update(entity, entry.value(u\"id\"_s).toString(), entry) ? entry.value(u\"id\"_s).toString() : QString();\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "twoDevicesArchiveTheSameStudent",
+   "expect": "Bourrée auswendig"
+  }
+ },
+ {
+  "name": "P4 N a student archived and deleted is one step",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    // archive (S1, OP-103)\n    Qupil::Store::Transaction write(m_data->m_store);\n",
+    "replace": "    // archive (S1, OP-103)\n"
+   },
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    return write.end(m_data->deleteStudent(studentId)) ?",
+    "replace": "    return m_data->deleteStudent(studentId) ?"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "archivedAndDeletedIsOneStep",
+   "expect": "deletedThen"
+  }
+ },
+ {
+  "name": "P4 N an event archived and deleted is one step",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "archiveAndDeleteEvent(const QString &eventId)\n{\n    Qupil::Store::Transaction write(m_data->m_store);\n",
+    "replace": "archiveAndDeleteEvent(const QString &eventId)\n{\n"
+   },
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    return write.end(m_data->deleteEvent(eventId)) ?",
+    "replace": "    return m_data->deleteEvent(eventId) ?"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "archivedAndDeletedIsOneStep",
+   "expect": "deletedThen"
+  }
+ },
+ {
+  "name": "P4 N a past programme keeps the piece",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "else if (playedOn.isEmpty() || !ofDeletedStudent(p.value(u\"membership_id\"_s).toString()))",
+    "replace": "else"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeKeepsADeletedStudent",
+   "expect": "programme.size()"
+  }
+ },
+ {
+  "name": "P4 N a past programme keeps the name",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(s.deleted = 1 AND ? = 1)",
+    "replace": "(s.deleted = 1 AND ? = 2)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeKeepsADeletedStudent",
+   "expect": "Lena"
+  }
+ },
+ {
+  "name": "P4 N from one still to come the piece goes",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "else if (playedOn.isEmpty() || !ofDeletedStudent",
+    "replace": "else if (!ofDeletedStudent"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeKeepsADeletedStudent",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N a form sends only what was changed",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "        if (!loaded.contains(it.key()) || !same(loaded.value(it.key()), it.value()))\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aFormSendsOnlyWhatItsUserChanged",
+   "expect": "sent.keys()"
+  }
+ },
+ {
+  "name": "P4 N the lesson form leaves the other fields",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            if (!changed.contains(it.key()))\n                it.value() = now.value(it.key());\n",
+    "replace": "            Q_UNUSED(it)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theLessonFormTouchesOnlyWhatItsUserChanged",
+   "expect": "Raum 2"
+  }
+ },
+ {
+  "name": "P4 N the lesson form leaves who came meanwhile",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "                studentIds << student;   // came meanwhile\n",
+    "replace": "                continue;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theLessonFormTouchesOnlyWhatItsUserChanged",
+   "expect": "pia"
+  }
+ },
+ {
+  "name": "P4 N the task editor deletes only what it showed",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    // Tasks of this lesson that the editor showed and no longer has\n",
+    "replace": "    for (const QVariant &v : tasksOn(membershipId, date))\n        shown.insert(v.toMap().value(u\"id\"_s).toString(), v.toMap());\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theTaskEditorTouchesOnlyWhatItsUserChanged",
+   "expect": "titles"
+  }
+ },
+ {
+  "name": "P4 N the task editor writes only what was changed",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "                QVariantMap f = changed;\n",
+    "replace": "                QVariantMap f = fields;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theTaskEditorTouchesOnlyWhatItsUserChanged",
+   "expect": "Metronom 60"
+  }
+ },
+ {
+  "name": "P4 N typed into a deleted task is not lost",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "!(typed && shown.contains(id))",
+    "replace": "true"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aTaskDeletedElsewhereWhileItWasChangedStays",
+   "expect": "now.size()"
+  }
+ },
+ {
+  "name": "P4 N a deleted plan is not postponed",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (plan.isEmpty() || plan.value(u\"deleted\"_s).toInt() != 0)\n        return {};\n    const QString target = nextLessonDate(",
+    "replace": "    if (plan.isEmpty())\n        return {};\n    const QString target = nextLessonDate("
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aDeletedPlanIsNotPostponed",
+   "expect": "postponePlan"
+  }
+ },
+ {
+  "name": "P4 N no link stays without its coupling",
+  "edits": [
+   {
+    "file": "src/app/BookletService.cpp",
+    "find": "const bool gone = api.remove(share);",
+    "replace": "const bool gone = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aCouplingThatIsNotSavedLeavesNoLink",
+   "expect": "links"
   }
  }
 ]

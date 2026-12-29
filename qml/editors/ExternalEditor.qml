@@ -29,10 +29,13 @@ Sheet {
 
     title: qsTrId("event.external.title")
     canAccept: (draft.title || "").trim() !== "" && (draft.performer || "").trim() !== ""
-    onAccepted: Data.addExternal(eventId, {
-        composer: (draft.composer || "").trim(), title: draft.title.trim(), genre: draft.genre || "",
-        duration: draft.duration || 0, performer: draft.performer.trim()
-    })
+    onAccepted: {
+        if (!Data.addExternal(eventId, {
+                composer: (draft.composer || "").trim(), title: draft.title.trim(), genre: draft.genre || "",
+                duration: draft.duration || 0, performer: draft.performer.trim()
+            }))
+            notSaved()
+    }
 
     InputField {
         label: qsTrId("common.composer")

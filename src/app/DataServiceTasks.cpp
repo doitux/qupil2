@@ -373,10 +373,19 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                             const QVariantList &loaded)
 {
     Qupil::Store::Transaction write(m_store);
-    Q_UNUSED(loaded)
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
     const QString today = Qupil::Clock::today().toString(Qt::ISODate);
+
+    // As the editor showed them: only what its user changed is written, and only what it showed is
+    // deleted – a task that came from another device meanwhile stays (OP-110)
+    QHash<QString, QVariantMap> shown;
+    for (const QVariant &v : loaded)
+        shown.insert(v.toMap().value(u"id"_s).toString(), v.toMap());
+    const auto written = [](const QString &title, const QStringList &hints, int kind) {
+        return QVariantMap { { u"title"_s, title.isEmpty() ? hints.value(0) : title },
+                             { u"hints"_s, (title.isEmpty() ? hints.mid(1) : hints).join(u'\n') }, { u"kind"_s, kind == 1 ? 1 : 0 } };
+    };
 
     bool ok = true;
     QSet<QString> kept;
@@ -387,19 +396,29 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         const QStringList hints = hintList(in.value(u"hints"_s));
         if (title.isEmpty() && hints.isEmpty())
             continue;
-        QVariantMap fields { { u"title"_s, title.isEmpty() ? hints.first() : title },
-                             { u"hints"_s, (title.isEmpty() ? hints.mid(1) : hints).join(u'\n') },
-                             { u"kind"_s, in.value(u"kind"_s).toInt() == 1 ? 1 : 0 },
-                             { u"position"_s, position++ } };
+        QVariantMap fields = written(title, hints, in.value(u"kind"_s).toInt());
+        fields.insert(u"position"_s, position++);
         if (in.contains(u"closed"_s))
             fields.insert(u"closed"_s, in.value(u"closed"_s).toBool() ? today : QString());
         const QString id = in.value(u"id"_s).toString();
-        if (!id.isEmpty()) {
-            const QVariantMap existing = m_store->get(u"task"_s, id);
-            if (existing.isEmpty() || existing.value(u"deleted"_s).toInt() != 0)
-                continue;
+        bool typed = true;   // new, or its text was changed in the editor
+        QVariantMap changed = fields;
+        if (shown.contains(id)) {
+            const QVariantMap was = shown.value(id);
+            QVariantMap before = written(was.value(u"title"_s).toString().simplified(), hintList(was.value(u"hints"_s)), was.value(u"kind"_s).toInt());
+            typed = !changedFields(before, { { u"title"_s, fields.value(u"title"_s) }, { u"hints"_s, fields.value(u"hints"_s) } }).isEmpty();
+            changed = changedFields(before, fields);
+            if (in.contains(u"closed"_s) && in.value(u"closed"_s).toBool() == !was.value(u"closed"_s).toString().isEmpty())
+                changed.remove(u"closed"_s);
+        }
+        const QVariantMap existing = id.isEmpty() ? QVariantMap() : m_store->get(u"task"_s, id);
+        const bool there = !existing.isEmpty() && existing.value(u"deleted"_s).toInt() == 0;
+        // Deleted elsewhere meanwhile: what was typed is not lost, it becomes a new task
+        if (!id.isEmpty() && !there && !(typed && shown.contains(id)))
+            continue;
+        if (there) {
             for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList { id }) {
-                QVariantMap f = fields;
+                QVariantMap f = changed;
                 const QVariantMap c = m_store->get(u"task"_s, copy);
                 // An open task of an earlier lesson moves on to this one
                 if (c.value(u"date"_s).toString() < date) {
@@ -429,15 +448,12 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
             kept.insert(created);
         }
     }
-    // Tasks of this lesson that the editor no longer has
-    for (const QString &m : targets) {
-        const QStringList all = together(m);
-        for (const QVariant &v : rows(u"SELECT id FROM task WHERE deleted = 0 AND membership_id IN (%1) AND date = ?"_s
-                                          .arg(placeholders(all.size())),
-                                      QVariantList(all.cbegin(), all.cend()) << date)) {
-            const QString id = v.toMap().value(u"id"_s).toString();
-            if (!kept.contains(id))
-                ok = ok && m_store->remove(u"task"_s, id);
+    // Tasks of this lesson that the editor showed and no longer has
+    for (auto it = shown.cbegin(); it != shown.cend(); ++it) {
+        for (const QString &copy : forAll ? groupCopies(u"task"_s, it.key()) : QStringList { it.key() }) {
+            const QVariantMap t = m_store->get(u"task"_s, copy);
+            if (!kept.contains(copy) && !t.isEmpty() && t.value(u"deleted"_s).toInt() == 0 && t.value(u"date"_s).toString() == date)
+                ok = ok && m_store->remove(u"task"_s, copy);
         }
     }
     return write.end(ok);

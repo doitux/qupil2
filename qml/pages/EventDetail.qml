@@ -604,11 +604,12 @@ Item {
         onAccepted: {
             const title = detail.event.title || ""
             // Only what is in the archive is deleted (S1, as for a student)
-            if (Docs.archiveEvent(detail.eventId) === "") {
+            const problem = Docs.archiveAndDeleteEvent(detail.eventId)
+            if (problem === "archive") {
                 removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
                 return
             }
-            if (!Data.deleteEvent(detail.eventId)) {
+            if (problem !== "") {
                 removalProblem.tell(qsTrId("event.archive_delete"), qsTrId("booklet.error.save"))
                 return
             }
@@ -630,7 +631,10 @@ Item {
         rejectText: qsTrId("common.cancel")
         acceptText: qsTrId("common.delete")
         onAccepted: {
-            Data.deleteEvent(detail.eventId)
+            if (!Data.deleteEvent(detail.eventId)) {
+                removalProblem.tell(qsTrId("event.delete.title"), qsTrId("booklet.error.save"))
+                return
+            }
             detail.back()
         }
     }

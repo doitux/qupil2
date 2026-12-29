@@ -64,6 +64,8 @@ public:
         Creates (empty id) or saves a lesson incl. its students. Students who leave
         keep their notes and pieces under the old lesson name. Returns an error text
         or an empty string; the new id is in lastId.
+        From a form: loaded and studentsLoaded are what it showed when it was opened; what its
+        user left as it was is not written back (OP-108).
     */
     Q_INVOKABLE QString saveLesson(const QString &id, const QVariantMap &fields, const QStringList &studentIds,
                                    const QVariantMap &loaded = {}, const QStringList &studentsLoaded = {});
@@ -277,8 +279,9 @@ public:
     /*!
         The tasks of the lesson on \a date as the editor has them, in this order: maps with
         id (empty: new), title, hints (list or text, one per line), kind, closed (bool).
-        Tasks of that date missing from the list are deleted; open ones of earlier lessons
-        in the list move to this date. forAll: new tasks for every student of the group
+        loaded: the tasks as the editor showed them; those of that date missing from the list are
+        deleted, and of the others only what was changed is written (OP-110). Open ones of
+        earlier lessons in the list move to this date. forAll: new tasks for every student of the group
         (each their own, with its own feedback), changes to all copies.
     */
     Q_INVOKABLE bool saveTasks(const QString &membershipId, const QString &date, const QVariantList &tasks, bool forAll,
@@ -587,10 +590,13 @@ private:
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;
     QVariant scalar(const QString &sql, const QVariantList &binds = {}) const;
     QVariantList activeMembers(const QString &lessonId) const;
+    bool isActiveMember(const QString &lessonId, const QString &studentId) const;
     QVariantMap lessonSummary(const QVariantMap &row, bool withDetails) const;
     QStringList groupCopies(const QString &entity, const QString &id) const;
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
-    QString performers(const QString &groupKey) const;
+    //! playedOn: the day of a past event, empty for one still to come
+    QString performers(const QString &groupKey, const QString &playedOn) const;
+    bool ofDeletedStudent(const QString &membershipId) const;
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first
     QString lessonOfDay(const QString &card, const QString &date) const;

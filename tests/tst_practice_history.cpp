@@ -1932,8 +1932,8 @@ private slots:
         QVERIFY(m_data->setNoteVisibility(m, whole, true));
         m_data->addNote(m, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%% Weiter so."_s, false);
         DocumentService docs(m_data, nullptr);
-        QCOMPARE(docs.archiveStudent(lena), lena);
-        const QString html = docs.archiveHtml(u"student_archive"_s, lena);
+        const QString entry = docs.archiveStudent(lena);
+        const QString html = docs.archiveHtml(u"student_archive"_s, entry);
         QVERIFY(html.contains(u"Gespräch mit der Mutter"_s));
         QVERIFY(html.contains(u"Mutter krank."_s));
         const QString pdf = ArchiveFormat::standardVersion(html);
@@ -1942,7 +1942,7 @@ private slots:
         // … and then delete: the student goes, the archive with everything stays (review round 3)
         QVERIFY(m_data->deleteStudent(lena));
         QCOMPARE(m_store->get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
-        const QString kept = docs.archiveHtml(u"student_archive"_s, lena);
+        const QString kept = docs.archiveHtml(u"student_archive"_s, entry);
         QVERIFY(kept.contains(u"Gespräch mit der Mutter"_s) && kept.contains(u"Mutter krank."_s));
         NoteFormat::setPrivateRanges(false);
     }

@@ -146,7 +146,7 @@ private slots:
         const QString id = first.value(u"id"_s).toString();
         QVERIFY(m_data->saveTasks(m_membership, u"2026-11-17"_s,
                                   { task(u"Tonleiter G-Dur"_s), task(u"Bourrée"_s, { u"Metronom 66"_s }, 0, id), task(u""_s) },
-                                  false));
+                                  false, list));
         list = m_data->tasksOn(m_membership, u"2026-11-17"_s);
         QCOMPARE(list.size(), 2);
         QCOMPARE(list.at(0).toMap().value(u"title"_s).toString(), u"Tonleiter G-Dur"_s);

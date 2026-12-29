@@ -593,6 +593,35 @@ def check_one_step():
             fail("Ein Schritt", "tools/dev/check-rules.py", f"{full} in ONE_STEP_NOT_NEEDED does not exist any more")
 
 
+# ---------------------------------------------------------------- forms (OP-108, OP-110)
+#
+# A form with a draft of a record saves only what its user changed: another device may have changed
+# the rest while it was open. And a save that did not work is never taken for one that did.
+
+FORM_DRAFT = re.compile(r"\bproperty var draft\b")
+FORM_SAVE = re.compile(r"\bData\.(update|updateStudent|updatePiece|saveEvent|saveLesson)\s*\(")
+
+
+def check_forms():
+    for path in sorted((ROOT / "qml").rglob("*.qml")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        name = path.relative_to(ROOT).as_posix()
+        if not FORM_DRAFT.search(text):
+            continue
+        for m in FORM_SAVE.finditer(text):
+            depth, end = 1, m.end()
+            while end < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[end], 0)
+                end += 1
+            call = text[m.start():end]
+            if "loaded" not in call or (m.group(1) != "saveLesson" and "Data.changedFields(" not in call):
+                fail("Formular", name, f"Data.{m.group(1)}(…) sends the whole draft – Data.changedFields(loaded, fields), so that "
+                                       "what another device changed meanwhile stays")
+            before = text[max(0, m.start() - 60):m.start()]
+            if not re.search(r"(?:if\s*\([^\n]*|=\s*|\?\s*!?|!)$", before):
+                fail("Formular", name, f"the answer of Data.{m.group(1)}(…) is not looked at – notSaved() keeps the window with what was typed")
+
+
 # ---------------------------------------------------------------- the gate (decision 19.12.2026)
 
 GATE = "gateAllows("
@@ -941,6 +970,7 @@ def main():
     check_write_paths()
     check_gate()
     check_one_step()
+    check_forms()
     check_file_dialogs()
     check_worker_threads()
     check_replace_decisions()

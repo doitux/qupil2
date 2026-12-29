@@ -76,7 +76,7 @@ private slots:
     void archiveReadsBack()
     {
         const QString id = m_docs->archiveStudent(m_student);
-        QCOMPARE(id, m_student);
+        QVERIFY(!id.isEmpty());
         const QVariantMap entry = m_store->get(u"student_archive"_s, id);
         QCOMPARE(entry.value(u"deleted"_s).toInt(), 0);
         const QString html = TextPack::unpack(entry.value(u"content"_s).toString());
@@ -132,30 +132,26 @@ private slots:
     {
         // First archive, then a new note, then archive again: the new entry has the new
         // note, and the earlier content is still there as an entry of its own
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
-        const QString first = m_store->get(u"student_archive"_s, m_student).value(u"content"_s).toString();
+        const QString one = m_docs->archiveStudent(m_student);
+        const QString first = m_store->get(u"student_archive"_s, one).value(u"content"_s).toString();
+        QVERIFY(!first.isEmpty());
         QVERIFY(!m_store->create(u"note"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-01"_s },
                                               { u"content"_s, u"Vorspiel Bourrée vorbereitet"_s } }).isEmpty());
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
+        const QString two = m_docs->archiveStudent(m_student);
+        QVERIFY(!two.isEmpty() && two != one);
 
         const QList<QVariantMap> entries = entriesOf(u"Lena"_s);
         QCOMPARE(entries.size(), 2);
-        const QVariantMap current = m_store->get(u"student_archive"_s, m_student);
-        QVERIFY(TextPack::unpack(current.value(u"content"_s).toString()).contains(u"Vorspiel Bourrée"_s));
-        bool earlierKept = false;
-        for (const QVariantMap &e : entries)
-            if (e.value(u"id"_s).toString() != m_student) {
-                QCOMPARE(e.value(u"content"_s).toString(), first);   // byte for byte
-                earlierKept = true;
-            }
-        QVERIFY(earlierKept);
+        QVERIFY(TextPack::unpack(m_store->get(u"student_archive"_s, two).value(u"content"_s).toString()).contains(u"Vorspiel Bourrée"_s));
+        QCOMPARE(m_store->get(u"student_archive"_s, one).value(u"content"_s).toString(), first);   // byte for byte
     }
 
     void sameContentAddsNoCopy()
     {
         // Archiving twice without any change in between: nothing could be lost, no second entry
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
+        const QString one = m_docs->archiveStudent(m_student);
+        QVERIFY(!one.isEmpty());
+        QCOMPARE(m_docs->archiveStudent(m_student), one);
         QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
     }
 
@@ -166,9 +162,9 @@ private slots:
         QSqlQuery q(m_db->connection());
         QVERIFY(q.exec(u"ALTER TABLE task RENAME TO task_unreadable"_s));
         QVERIFY(m_docs->archiveStudent(m_student).isEmpty());
-        QVERIFY(m_store->get(u"student_archive"_s, m_student).isEmpty());
+        QVERIFY(m_store->select(u"student_archive"_s).isEmpty());
         QVERIFY(q.exec(u"ALTER TABLE task_unreadable RENAME TO task"_s));
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);   // readable again: archived
+        QVERIFY(!m_docs->archiveStudent(m_student).isEmpty());   // readable again: archived
     }
 
     void noProgrammeReplacesAnotherInTheArchive()
@@ -452,12 +448,12 @@ private slots:
     void deletedEntryIsReplacedWithoutCopy()
     {
         // An entry the teacher deleted before is not brought back as a copy; archiving again
-        // makes the entry visible with the new content
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
-        QVERIFY(m_store->remove(u"student_archive"_s, m_student));
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
+        // makes a new one
+        const QString one = m_docs->archiveStudent(m_student);
+        QVERIFY(m_store->remove(u"student_archive"_s, one));
+        const QString two = m_docs->archiveStudent(m_student);
+        QVERIFY(!two.isEmpty() && two != one);
         QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
-        QCOMPARE(m_store->get(u"student_archive"_s, m_student).value(u"deleted"_s).toInt(), 0);
     }
 
     void archiveIsComplete()
@@ -484,8 +480,7 @@ private slots:
         QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-02"_s }, { u"ended"_s, u"2026-12-01"_s },
                                                   { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000}]"_s } }).isEmpty());
 
-        QCOMPARE(m_docs->archiveStudent(m_student), m_student);
-        const QString html = m_docs->archiveHtml(u"student_archive"_s, m_student);
+        const QString html = m_docs->archiveHtml(u"student_archive"_s, m_docs->archiveStudent(m_student));
         const QString practiced = qtTrId("task.feedback.practiced").arg(qtTrId("task.practiced.3")).toHtmlEscaped();
         const QString works = qtTrId("task.feedback.works").arg(qtTrId("task.works.2")).toHtmlEscaped();
         for (const QString &part : { u"Bourrée Takt 17–24"_s, u"Metronom 60"_s, practiced, works,
@@ -539,10 +534,14 @@ private slots:
         const QVariantMap oldEntry = m_store->select(u"student_archive"_s).first();
 
         QMap<QString, QString> archives;
+        QString lenasEntry;
         for (const QVariantMap &st : m_store->select(u"student"_s, u"deleted = 0"_s)) {
             const QString id = st.value(u"id"_s).toString();
-            QCOMPARE(m_docs->archiveStudent(id), id);
-            archives.insert(st.value(u"forename"_s).toString(), m_docs->archiveHtml(u"student_archive"_s, id));
+            const QString entry = m_docs->archiveStudent(id);
+            QVERIFY(!entry.isEmpty());
+            if (id == lena)
+                lenasEntry = entry;
+            archives.insert(st.value(u"forename"_s).toString(), m_docs->archiveHtml(u"student_archive"_s, entry));
             QVERIFY(m_data->deleteStudent(id));
         }
         QCOMPARE(archives.size(), 4);
@@ -563,7 +562,7 @@ private slots:
         // The 1.x archive entry is untouched, the new ones are there and readable after deleting
         QCOMPARE(m_store->get(u"student_archive"_s, oldEntry.value(u"id"_s).toString()).value(u"content"_s), oldEntry.value(u"content"_s));
         QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0"_s).size(), 5);
-        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, lena).contains(u"Vibrato auf der D-Saite"_s));
+        QVERIFY(m_docs->archiveHtml(u"student_archive"_s, lenasEntry).contains(u"Vibrato auf der D-Saite"_s));
         Q_UNUSED(jonas)
     }
 

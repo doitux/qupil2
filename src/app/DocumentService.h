@@ -129,6 +129,8 @@ signals:
 private:
     QUrl writeAndOpen(const QString &html, const QString &baseName, bool landscape);
     void convertNext();
+    //! there: the entries of that name; the id of the new entry or of the one with this content
+    QString storeArchive(const QString &entity, const QVariantList &there, const QVariantMap &fields, const QString &html);
 
     DataService *m_data;
     QList<QPair<QString, QString>> m_legacyArchives;   // entity, id still to convert

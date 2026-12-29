@@ -911,6 +911,39 @@ def _(root):
     return options
 
 
+# ---------------------------------------------------------------- forms (OP-108, OP-110)
+
+FORM = ("Sheet {\n    property var draft: ({})\n    property var loaded: ({})\n    onAccepted: {\n"
+        "        if (!Data.update(\"task\", id, Data.changedFields(loaded, fields)))\n            notSaved()\n    }\n}\n")
+
+
+def form_repo(root, qml):
+    make_repo(root)
+    (root / "qml").mkdir(exist_ok=True)
+    (root / "qml/Form.qml").write_text(qml, encoding="utf-8")
+    return {"extra": ["check_forms"]}
+
+
+@case("a form that saves what was changed and looks at the answer passes", "")
+def _(root):
+    return form_repo(root, FORM)
+
+
+@case("a form that sends its whole draft fails", "sends the whole draft")
+def _(root):
+    return form_repo(root, FORM.replace("Data.changedFields(loaded, fields)", "fields"))
+
+
+@case("a form that does not look at the answer fails", "is not looked at")
+def _(root):
+    return form_repo(root, FORM.replace("if (!Data.update", "Data.update").replace("fields)))\n            notSaved()", "fields))"))
+
+
+@case("one field set outside a form is no form", "")
+def _(root):
+    return form_repo(root, "Menu {\n    onTriggered: Data.updatePiece(id, { state: 1 }, true)\n}\n")
+
+
 def main():
     failed = 0
     for name, expect, build in CASES:

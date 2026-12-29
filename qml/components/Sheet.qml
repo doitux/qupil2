@@ -101,8 +101,19 @@ Popup {
             }
             return
         }
+        refused = false
         accepted()
+        if (refused) {
+            secondPending = false
+            return
+        }
         dismiss()
+    }
+    //! For the handler of accepted(): saving did not work. The sheet stays with what was typed
+    property bool refused: false
+    function notSaved(text) {
+        refused = true
+        Nav.toast(text || qsTrId("booklet.error.save"))
     }
     //! Scrolls the editor so that item is in view
     function reveal(item) {

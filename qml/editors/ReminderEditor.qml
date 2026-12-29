@@ -14,6 +14,8 @@ Sheet {
 
     property string reminderId
     property var draft: ({})
+    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     readonly property var students: { if (Data.revision < 0) return undefined; return Data.students("") }
     readonly property var lessons: { if (Data.revision < 0) return undefined; return Data.reminderLessons() }
 
@@ -23,6 +25,7 @@ Sheet {
                          : { text: "", mode: lesson ? 3 : student ? 2 : 0, student_id: student || "",
                              lesson_id: lesson || "", sound: 0 }
         // From a student's page: "only at a lesson" offers their individual lesson first
+        loaded = reminder ? draft : ({})
         preferredLesson = ""
         if (student) {
             const s = Data.student(student)
@@ -49,10 +52,8 @@ Sheet {
     onAccepted: {
         const fields = { text: draft.text.trim(), mode: draft.mode, student_id: draft.mode === 2 ? draft.student_id : "",
                          lesson_id: draft.mode === 3 ? draft.lesson_id : "", sound: draft.sound ? 1 : 0 }
-        if (reminderId)
-            Data.update("reminder", reminderId, fields)
-        else
-            Data.create("reminder", fields)
+        if (reminderId ? !Data.update("reminder", reminderId, Data.changedFields(loaded, fields)) : Data.create("reminder", fields) === "")
+            notSaved()
     }
 
     InputField {

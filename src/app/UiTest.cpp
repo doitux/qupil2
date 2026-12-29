@@ -2362,7 +2362,10 @@ void UiTest::addCases()
                 << snap(u"student-delete-kept"_s)
                 << check(u"archived and checked, but the student and the coupling stay"_s, [this] {
                        return !m_data->get(u"student"_s, m_other).isEmpty() && m_data->isCoupled(m_other)
-                           && !m_data->get(u"student_archive"_s, m_other).value(u"content"_s).toString().isEmpty();
+                           && [this] {
+                                  const QVariantList all = m_data->studentArchive();
+                                  return std::any_of(all.cbegin(), all.cend(), [](const QVariant &v) { return v.toMap().value(u"name"_s).toString().contains(u"Löschtest"_s); });
+                              }();
                    })
                 << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
                 << act(u"the coupling ended on a device without the Nextcloud (share not confirmed gone)"_s,

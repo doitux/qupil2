@@ -14,6 +14,8 @@ Sheet {
     property string studentId
     property string activityId
     property var draft: ({})
+    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
 
     function edit(student, activity, continuous) {
         studentId = student
@@ -21,6 +23,7 @@ Sheet {
         draft = activity ? Data.get("activity", activity)
                          : { continuous: continuous ? 1 : 0, description: "", weekday: 0, time: "17:00",
                              date: Data.today(), end_date: "", single_kind: 0, continuous_kind: 0 }
+        loaded = activity ? draft : ({})
         open()
     }
     function set(key, value) {
@@ -38,10 +41,8 @@ Sheet {
             weekday: draft.weekday, time: draft.time, date: draft.date, end_date: draft.end_date,
             single_kind: draft.single_kind, continuous_kind: draft.continuous_kind
         }
-        if (activityId)
-            Data.update("activity", activityId, fields)
-        else
-            Data.create("activity", fields)
+        if (activityId ? !Data.update("activity", activityId, Data.changedFields(loaded, fields)) : Data.create("activity", fields) === "")
+            notSaved()
     }
 
     InputField {

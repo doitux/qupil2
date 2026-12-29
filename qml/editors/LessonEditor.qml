@@ -14,6 +14,8 @@ Sheet {
 
     property string lessonId
     property var draft: ({})
+    //! The record as it was when the form was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     property var members: []
     //! The students the lesson had when the editor opened (a student new here can be kept together)
     property var membersBefore: []
@@ -62,6 +64,9 @@ Sheet {
             draft = { kind: l.kind, auto_name: ownName ? 0 : 1, name: l.name, irregular: l.irregular === 1,
                       weekday: l.weekday, start_time: l.start_time || "14:00", end_time: l.end_time || "14:45",
                       location: l.location }
+            // Raw, without the defaults of the draft
+            loaded = { kind: l.kind, auto_name: l.auto_name, name: l.name, irregular: l.irregular === 1, weekday: l.weekday,
+                       start_time: l.start_time || "", end_time: l.end_time || "", location: l.location || "" }
             members = (l.students || []).map(s => s.id)
             membersBefore = members.slice()
             cardMembership = ""
@@ -71,6 +76,7 @@ Sheet {
             }
             tasksOn = tasksOnBefore = cardMembership === "" || Data.practiceCardInfo(cardMembership).enabled !== false
         } else {
+            loaded = ({})
             draft = { kind: 1, auto_name: 1, name: "", irregular: false, weekday: weekday >= 0 ? weekday : 0,
                       start_time: "14:00", end_time: "14:45", location: locations.length > 0 ? locations[0] : "" }
             members = []
@@ -123,9 +129,9 @@ Sheet {
         }
         if (togetherWith && keepTogether)
             fields.keep_together_with = togetherWith.id
-        const result = Data.saveLesson(lessonId, fields, members)
+        const result = Data.saveLesson(lessonId, fields, members, loaded, membersBefore)
         if (result !== "") {
-            Nav.toast(result)
+            notSaved(result)
             return   // the lesson was not saved: neither is its card's setting (review round 2)
         }
         if (cardMembership !== "" && !cardCoupled && tasksOn !== tasksOnBefore)
