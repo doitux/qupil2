@@ -9,6 +9,8 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <utility>
+
 namespace Qupil {
 
 class Database;
@@ -77,6 +79,12 @@ public:
         deleted, nothing else, one way. Meant for deleting a student with its history.
     */
     bool retire(const QString &entity, const QString &id);
+    /*!
+        When this value was written, on whichever device (0: not known). Comes with the data, so
+        every device says the same. It orders what one device wrote or already had; between two devices
+        that had not synced yet it says nothing sure (their clocks may differ).
+    */
+    qint64 writtenAt(const QString &entity, const QString &id, const QString &field) const;
     //! Whether a row with \a id exists in \a entity (also a deleted one)
     bool exists(const QString &entity, const QString &id) const;
     //! Non-deleted rows; where/order are SQL fragments with ? placeholders
@@ -86,6 +94,31 @@ public:
     //! Groups many writes into one transaction and one notification
     void beginBatch();
     bool endBatch(bool commit = true);
+    /*!
+        A batch that begins before something is looked at and is given up when the function returns
+        early. What is read in it stays as it is until it ends: the sync, on its own connection,
+        cannot write in between (Database::transaction). A function that returns early without
+        having written anything leaves the batch around it as it was; one that has written takes
+        the whole batch with it.
+    */
+    class Transaction
+    {
+    public:
+        explicit Transaction(Store *store) : m_store(store), m_writes(store->m_writes) { m_store->beginBatch(); }
+        ~Transaction()
+        {
+            if (m_store)
+                m_store->endBatch(m_store->m_batchDepth > 1 && m_store->m_writes == m_writes);
+        }
+        Transaction(const Transaction &) = delete;
+        Transaction &operator=(const Transaction &) = delete;
+        //! Ends it: written with \a ok, given up without; true when it was written
+        bool end(bool ok) { return std::exchange(m_store, nullptr)->endBatch(ok) && ok; }
+
+    private:
+        Store *m_store;
+        quint64 m_writes;
+    };
 
     // ------------------------------------------------------------- sync
     /*!
@@ -124,6 +157,8 @@ public:
     static QVariant decodeValue(const QString &json);
 
     QString lastError() const { return m_lastError; }
+    //! Reads that failed since the start: get() and select() then return nothing, as for "not there"
+    int failedReads() const { return m_failedReads; }
 
     //! Tells all views to reload, e.g. after the database file was replaced
     void notifyReset();
@@ -149,6 +184,7 @@ private:
     bool setClocks(const EntityDef *def, const QString &id, const QStringList &written, bool complete,
                    const QHash<QString, Clock> &before, const Clock &clock);
     bool writeFields(const EntityDef *def, const QString &id, const QVariantMap &fields);
+    static QVariantMap changes(const QString &entity, const QVariantMap &current, const QVariantMap &fields);
     bool writeLocal(const EntityDef *def, const QString &id, const QVariantMap &fields);
     bool logChange(int origin, const Change &c);
     void touched(const QString &entity);
@@ -157,6 +193,8 @@ private:
 
     Database *m_db;
     int m_batchDepth = 0;
+    mutable int m_failedReads = 0;
+    quint64 m_writes = 0;   // writes begun, also failed ones (Transaction)
     bool m_batchOk = true;
     QSet<QString> m_pending;
     QString m_lastError;

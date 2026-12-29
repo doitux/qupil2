@@ -13,11 +13,15 @@
 #include <QDateTime>
 
 #include <algorithm>
+#include <optional>
 
+#include "AnswerMerge.h"
 #include "Clock.h"
 #include "Database.h"
 #include "Ids.h"
 #include "NoteFormat.h"
+#include "Practice.h"
+#include "Schema.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
@@ -45,16 +49,253 @@ QVariantMap feedbackMap(const QString &json)
 
 } // namespace
 
+namespace {
+const QStringList kAllowed { u"allow_feedback"_s, u"allow_questions"_s, u"allow_days"_s };
+} // namespace
+
+QVariantList DataService::activeCouplings(const QString &studentId) const
+{
+    // The one that takes answers first, then the newest: its code is the one to show
+    return rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' "
+                u"ORDER BY receives <> 0 DESC, created DESC, id DESC"_s, { studentId });
+}
+
+namespace {
+QJsonObject objectOf(const QVariantMap &row, const QString &field)
+{
+    return QJsonDocument::fromJson(row.value(field).toString().toUtf8()).object();
+}
+
+QJsonArray arrayOf(const QVariantMap &row, const QString &field)
+{
+    return QJsonDocument::fromJson(row.value(field).toString().toUtf8()).array();
+}
+
+//! What a new coupling notes about one that has ended: what the teacher and the student had said there
+QJsonObject noteOf(const QVariantMap &coupling)
+{
+    QJsonObject note;
+    QJsonArray off, questions;
+    for (const QString &what : kAllowed)
+        if (coupling.contains(what) && coupling.value(what).toInt() == 0)
+            off.append(what);
+    for (const QJsonValue &q : arrayOf(coupling, u"questions"_s))
+        questions.append(q.toObject().value(u"id"_s));
+    if (!off.isEmpty())
+        note.insert(u"off"_s, off);
+    if (!questions.isEmpty())
+        note.insert(u"questions"_s, questions);
+    if (const QJsonObject days = objectOf(coupling, u"practice_days"_s); !days.isEmpty())
+        note.insert(u"days"_s, days);
+    return note;
+}
+
+/*!
+    What the device that made the new coupling \a one knew of \a other, one that had ended ({}: it
+    noted nothing). What was switched off belongs to a coupling; questions and days are the student's
+    and go from one to another (markQuestionsRead, applyAnswers), so known is known, in whichever of
+    the ended ones it stood (review round 10).
+*/
+std::optional<QJsonObject> knownTo(const QVariantMap &one, const QString &other)
+{
+    const QJsonObject after = objectOf(one, u"written"_s).value(u"after"_s).toObject();
+    if (!after.contains(other))
+        return {};
+    QJsonArray questions;
+    QJsonObject days;
+    for (const QJsonValue &v : after) {
+        const QJsonObject note = v.toObject();
+        for (const QJsonValue &id : note.value(u"questions"_s).toArray())
+            questions.append(id);
+        const QJsonObject said = note.value(u"days"_s).toObject();
+        for (auto it = said.constBegin(); it != said.constEnd(); ++it)
+            if (Qupil::Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
+                days.insert(it.key(), it.value());
+    }
+    return QJsonObject { { u"off"_s, after.value(other).toObject().value(u"off"_s) }, { u"questions"_s, questions }, { u"days"_s, days } };
+}
+
+//! What both knew: two new starts, neither of which knew of the other
+QJsonObject knownToBoth(const QJsonObject &a, const QJsonObject &b)
+{
+    QJsonObject both;
+    for (const QString &list : { u"off"_s, u"questions"_s }) {
+        QJsonArray common;
+        const QJsonArray others = b.value(list).toArray();
+        for (const QJsonValue &v : a.value(list).toArray())
+            if (others.contains(v))
+                common.append(v);
+        both.insert(list, common);
+    }
+    QJsonObject days;
+    const QJsonObject one = a.value(u"days"_s).toObject(), other = b.value(u"days"_s).toObject();
+    for (auto it = one.constBegin(); it != one.constEnd(); ++it)
+        if (other.contains(it.key()))   // the older word: the newer one was news to one of them
+            days.insert(it.key(), Qupil::Booklet::dayCounts(it.value().toObject(), other.value(it.key()).toObject()) ? other.value(it.key()) : it.value());
+    both.insert(u"days"_s, days);
+    return both;
+}
+
+//! \a coupling with only what came to it after \a note was written ({}: nothing)
+QVariantMap sinceThen(QVariantMap coupling, const QJsonObject &note)
+{
+    bool more = false;
+    const QJsonArray off = note.value(u"off"_s).toArray(), asked = note.value(u"questions"_s).toArray();
+    for (const QString &what : kAllowed) {
+        if (!coupling.contains(what) || coupling.value(what).toInt() != 0)
+            continue;
+        if (off.contains(what))
+            coupling.insert(what, 1);
+        else
+            more = true;
+    }
+    QJsonArray questions;
+    for (const QJsonValue &q : arrayOf(coupling, u"questions"_s))
+        if (!asked.contains(q.toObject().value(u"id"_s)))
+            questions.append(q);
+    QJsonObject days = objectOf(coupling, u"practice_days"_s);
+    for (const QString &day : days.keys())
+        if (!Qupil::Booklet::dayCounts(days.value(day).toObject(), note.value(u"days"_s).toObject().value(day).toObject()))
+            days.remove(day);
+    if (!more && questions.isEmpty() && days.isEmpty())
+        return {};
+    coupling.insert(u"questions"_s, QString::fromUtf8(QJsonDocument(questions).toJson(QJsonDocument::Compact)));
+    if (coupling.contains(u"practice_days"_s))
+        coupling.insert(u"practice_days"_s, QString::fromUtf8(QJsonDocument(days).toJson(QJsonDocument::Compact)));
+    return coupling;
+}
+} // namespace
+
+bool DataService::startedAfter(const QVariantMap &coupling, const QVariantMap &other) const
+{
+    if (other.value(u"ended"_s).toString().isEmpty())
+        return false;
+    // What the device knew when it coupled (startCoupling). The clocks of two devices cannot say it:
+    // before the sync nobody compared them (review round 9)
+    if (const QJsonValue after = objectOf(coupling, u"written"_s).value(u"after"_s); after.isObject())
+        return after.toObject().contains(other.value(u"id"_s).toString());
+    // Coupled by a version that did not note it: the order of what was written is the best there is
+    return m_store->writtenAt(u"coupling"_s, coupling.value(u"id"_s).toString(), u"created"_s)
+           > m_store->writtenAt(u"coupling"_s, other.value(u"id"_s).toString(), u"ended"_s);
+}
+
+QVariantList DataService::couplingsTogether(const QString &studentId) const
+{
+    QVariantList out = activeCouplings(studentId);
+    if (out.isEmpty())
+        return out;
+    QVariantList ended = rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY created DESC, id DESC"_s, { studentId });
+    // One belongs to another unless one of them was a new start after the other, also through a third
+    for (qsizetype i = 0; i < out.size() && !ended.isEmpty(); ++i) {
+        const QVariantMap one = out.at(i).toMap();
+        for (qsizetype j = 0; j < ended.size();) {
+            const QVariantMap other = ended.at(j).toMap();
+            if (startedAfter(one, other) || startedAfter(other, one))
+                ++j;
+            else
+                out << ended.takeAt(j);
+        }
+    }
+    // From before the new start. What came to it since, on a device that did not know the new one
+    // yet, is not: it counts too (fresh check of round 9). What was known then all that belong together
+    // say, not only those still active: the end of one of them changes nothing (review round 11)
+    const QVariantList belonging = out;
+    for (const QVariant &v : std::as_const(ended)) {
+        const QVariantMap other = v.toMap();
+        std::optional<QJsonObject> known;
+        for (const QVariant &one : belonging)
+            if (const auto note = knownTo(one.toMap(), other.value(u"id"_s).toString()))
+                known = known ? knownToBoth(*known, *note) : *note;
+        if (!known)
+            continue;
+        if (const QVariantMap more = sinceThen(other, *known); !more.isEmpty())
+            out << more;
+    }
+    return out;
+}
+
 QVariantMap DataService::coupling(const QString &studentId) const
 {
-    const QVariantList r = rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' "
-                                u"ORDER BY created DESC, id DESC LIMIT 1"_s, { studentId });
-    return r.isEmpty() ? QVariantMap() : r.first().toMap();
+    // Coupled on two devices of the teacher before they knew of each other, a student has two.
+    // What is the student's and not the folder's is put together here, for everyone who asks:
+    // what one of them forbids is forbidden (the other one may only not know of it), and of each
+    // practice day the newest word counts (review round 7). Also of one that has ended since: it can
+    // end on a device that does not know the other one, or not the newest of it (review round 8)
+    const QVariantList all = couplingsTogether(studentId);
+    if (all.isEmpty())
+        return {};
+    QVariantMap c = all.first().toMap();
+    if (all.size() == 1)
+        return c;
+    QJsonObject days;
+    for (const QVariant &v : all) {
+        const QVariantMap one = v.toMap();
+        for (const QString &what : kAllowed)
+            if (c.contains(what) && one.value(what).toInt() == 0)
+                c.insert(what, 0);
+        const QJsonObject said = QJsonDocument::fromJson(one.value(u"practice_days"_s).toString().toUtf8()).object();
+        for (auto it = said.constBegin(); it != said.constEnd(); ++it)
+            if (Qupil::Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
+                days.insert(it.key(), it.value());
+    }
+    if (c.contains(u"practice_days"_s) && !days.isEmpty())
+        c.insert(u"practice_days"_s, QString::fromUtf8(QJsonDocument(days).toJson(QJsonDocument::Compact)));
+    return c;
 }
 
 bool DataService::isCoupled(const QString &studentId) const
 {
-    return !coupling(studentId).isEmpty();
+    return !activeCouplings(studentId).isEmpty();
+}
+
+bool DataService::allowInBooklet(const QString &studentId, const QString &what, bool allowed)
+{
+    Qupil::Store::Transaction write(m_store);
+    const QVariantList all = couplingsTogether(studentId);
+    if (all.isEmpty() || !kAllowed.contains(what))
+        return false;
+    bool ok = true;
+    for (const QVariant &v : all)
+        ok = m_store->update(u"coupling"_s, v.toMap().value(u"id"_s).toString(), { { what, allowed ? 1 : 0 } }) && ok;
+    return write.end(ok);
+}
+
+QString DataService::startCoupling(const QString &studentId, QVariantMap fields)
+{
+    Qupil::Store::Transaction write(m_store);
+    // The network was asked before this: a student deleted meanwhile gets no coupling
+    const QVariantMap student = m_store->get(u"student"_s, studentId);
+    if (student.isEmpty() || student.value(u"deleted"_s).toInt() != 0)
+        return {};
+    // Which couplings of the student had ended, as far as this device knows: after those it is a new
+    // start. One it does not know of, or not the end of, counts together with it (couplingsTogether)
+    QJsonObject after;
+    for (const QVariant &v : rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? AND ended <> '' ORDER BY id"_s, { studentId }))
+        after.insert(v.toMap().value(u"id"_s).toString(), noteOf(v.toMap()));
+    fields.insert(u"written"_s, QString::fromUtf8(QJsonDocument(QJsonObject { { u"after"_s, after } }).toJson(QJsonDocument::Compact)));
+    fields.insert(u"student_id"_s, studentId);
+    const QString made = create(u"coupling"_s, fields);
+    return write.end(!made.isEmpty()) ? made : QString();
+}
+
+bool DataService::endCouplings(const QString &studentId, const QStringList &ids, bool confirmed)
+{
+    Qupil::Store::Transaction write(m_store);
+    // Nothing is handed on: what stays asks for it (couplingsTogether)
+    bool ok = true;
+    for (const QString &id : ids) {
+        const QVariantMap c = m_store->get(u"coupling"_s, id);
+        if (c.value(u"student_id"_s).toString() != studentId)
+            continue;
+        QVariantMap fields;
+        if (c.value(u"ended"_s).toString().isEmpty())
+            fields.insert(u"ended"_s, Qupil::Clock::today().toString(Qt::ISODate));
+        if (confirmed)
+            fields.insert(u"share_id"_s, QString());
+        if (!fields.isEmpty())
+            ok = m_store->update(u"coupling"_s, id, fields) && ok;
+    }
+    return write.end(ok);
 }
 
 QVariantList DataService::openLinks(const QString &studentId) const
@@ -130,11 +371,11 @@ QVariantList DataService::openTasksBefore(const QString &membershipId, const QSt
 
 bool DataService::saveTasks(const QString &membershipId, const QString &date, const QVariantList &list, bool forAll)
 {
+    Qupil::Store::Transaction write(m_store);
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
     const QString today = Qupil::Clock::today().toString(Qt::ISODate);
 
-    m_store->beginBatch();
     bool ok = true;
     QSet<QString> kept;
     int position = 0;
@@ -197,7 +438,7 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                 ok = ok && m_store->remove(u"task"_s, id);
         }
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::closeTask(const QString &id, bool closed)
@@ -207,17 +448,44 @@ bool DataService::closeTask(const QString &id, bool closed)
 
 bool DataService::deleteTask(const QString &id, bool forAll)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList { id })
         ok = ok && m_store->remove(u"task"_s, copy);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
+}
+
+QJsonArray DataService::storedQuestions(const QString &studentId, bool ofEndedToo) const
+{
+    QList<QJsonObject> all;
+    const auto take = [&all](const QVariantList &couplings, bool more) {
+        for (const QVariant &v : couplings)
+            for (const QJsonValue &q : arrayOf(v.toMap(), u"questions"_s)) {
+                const QJsonObject one = q.toObject();
+                const auto known = std::find_if(all.begin(), all.end(), [&one](const QJsonObject &o) { return o.value(u"id"_s) == one.value(u"id"_s); });
+                if (known != all.end()) {
+                    if (one.value(u"read"_s).toBool())
+                        known->insert(u"read"_s, true);
+                } else if (more) {
+                    all << one;
+                }
+            }
+    };
+    take(couplingsTogether(studentId), true);
+    // All of them say what was read; the questions from before the student was coupled anew only when
+    // asked for
+    take(rows(u"SELECT * FROM coupling WHERE deleted = 0 AND student_id = ? ORDER BY ended = '' DESC, created DESC, id DESC"_s, { studentId }), ofEndedToo);
+    std::stable_sort(all.begin(), all.end(), [](const QJsonObject &a, const QJsonObject &b) { return a.value(u"at"_s).toDouble() < b.value(u"at"_s).toDouble(); });
+    QJsonArray out;
+    for (const QJsonObject &o : std::as_const(all))
+        out.append(o);
+    return out;
 }
 
 QVariantList DataService::questions(const QString &studentId) const
 {
     QVariantList out;
-    const QJsonArray stored = QJsonDocument::fromJson(coupling(studentId).value(u"questions"_s).toString().toUtf8()).array();
+    const QJsonArray stored = storedQuestions(studentId);
     for (const QJsonValue &v : stored) {
         const QJsonObject o = v.toObject();
         if (o.value(u"text"_s).toString().trimmed().isEmpty())
@@ -243,10 +511,11 @@ QVariantList DataService::openQuestions(const QString &studentId) const
 
 bool DataService::markQuestionsRead(const QString &studentId, const QString &questionId)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap c = coupling(studentId);
     if (c.isEmpty())
         return false;
-    QJsonArray stored = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
+    QJsonArray stored = storedQuestions(studentId);
     bool changed = false;
     for (qsizetype i = 0; i < stored.size(); ++i) {
         QJsonObject o = stored.at(i).toObject();
@@ -260,8 +529,8 @@ bool DataService::markQuestionsRead(const QString &studentId, const QString &que
     }
     if (!changed)
         return true;
-    return m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
-                           { { u"questions"_s, QString::fromUtf8(QJsonDocument(stored).toJson(QJsonDocument::Compact)) } });
+    return write.end(m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
+                                     { { u"questions"_s, QString::fromUtf8(QJsonDocument(stored).toJson(QJsonDocument::Compact)) } }));
 }
 
 namespace {
@@ -282,9 +551,19 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
         return {};
     int connected = 0, left = 0;
     double since = 0, leftAt = 0;
-    const QJsonArray stored = QJsonDocument::fromJson(m_store->database()->meta(devicesKey(c)).toUtf8()).array();
-    for (const QJsonValue &v : stored) {
-        const QJsonObject d = v.toObject();
+    // Coupled on two devices of the teacher before they knew of each other, a student has two
+    // couplings, and uses one of them or both: a device that has either booklet is here
+    QHash<QString, QJsonObject> devices;
+    for (const QVariant &cv : rows(u"SELECT id FROM coupling WHERE deleted = 0 AND student_id = ? AND ended = '' ORDER BY created, id"_s, { studentId }))
+        for (const QJsonValue &v : QJsonDocument::fromJson(m_store->database()->meta(devicesKey(cv.toMap())).toUtf8()).array()) {
+            const QJsonObject d = v.toObject();
+            const QString name = d.value(u"device"_s).toString();
+            const auto known = devices.constFind(name);
+            const auto gone = [](const QJsonObject &o) { return o.value(u"left"_s).toDouble(); };   // 0: here
+            if (known == devices.constEnd() || (gone(*known) > 0 && (gone(d) <= 0 || gone(d) > gone(*known))))
+                devices.insert(name, d);
+        }
+    for (const QJsonObject &d : std::as_const(devices)) {
         if (d.value(u"left"_s).toDouble() > 0) {
             ++left;
             leftAt = std::max(leftAt, d.value(u"left"_s).toDouble());
@@ -301,16 +580,25 @@ QVariantMap DataService::couplingDevices(const QString &studentId) const
         answer = std::max(answer, v.toMap().value(u"feedback"_s).toMap().value(u"at"_s).toDouble());
     for (const QVariant &v : questions(studentId))
         answer = std::max(answer, v.toMap().value(u"at"_s).toDouble());
+    if (m_practice->available())   // the task model's answers
+        for (const QVariant &v : rows(u"SELECT MAX(at) AS last FROM task_feedback WHERE deleted = 0 AND student_id = ?"_s, { studentId }))
+            answer = std::max(answer, v.toMap().value(u"last"_s).toDouble());
     return { { u"connected"_s, connected }, { u"left"_s, left }, { u"since"_s, isoDay(since) },
              { u"leftDate"_s, isoDay(leftAt) }, { u"lastAnswer"_s, isoDay(answer) } };
 }
 
-bool DataService::setCouplingDevices(const QString &studentId, const QVariantList &devices)
+bool DataService::setCouplingDevices(const QString &studentId, const QVariantList &devices, const QStringList &unread,
+                                     const QString &couplingId)
 {
-    const QVariantMap c = coupling(studentId);
+    const QVariantMap c = couplingId.isEmpty() ? coupling(studentId) : m_store->get(u"coupling"_s, couplingId);
     if (c.isEmpty())
         return false;
-    const QString json = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(devices)).toJson(QJsonDocument::Compact));
+    QJsonArray list = QJsonArray::fromVariantList(devices);
+    if (!unread.isEmpty())
+        for (const QJsonValue &v : QJsonDocument::fromJson(m_store->database()->meta(devicesKey(c)).toUtf8()).array())
+            if (unread.contains(v.toObject().value(u"device"_s).toString()))
+                list.append(v);
+    const QString json = QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
     if (m_store->database()->meta(devicesKey(c)) == json)
         return true;
     if (!m_store->database()->setMeta(devicesKey(c), json))
@@ -319,32 +607,66 @@ bool DataService::setCouplingDevices(const QString &studentId, const QVariantLis
     return true;
 }
 
-bool DataService::applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions)
+bool DataService::applyFeedback(const QString &studentId, const QVariantMap &feedback, const QVariantList &questions,
+                                bool *kept)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap c = coupling(studentId);
+    if (kept)
+        *kept = !c.isEmpty();
     if (c.isEmpty())
         return false;
+    bool stored = false;
+    // The task model: under the names an old student app got (practiceBookletForOldApps())
+    QVariantList named;
+    for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
+        if (!it.key().contains(u'~'))
+            continue;
+        QVariantMap a = Qupil::Booklet::fromOldApp(QJsonObject::fromVariantMap(it.value().toMap())).toVariantMap();
+        a.insert(u"name"_s, it.key());
+        named << a;
+    }
+    bool answersKept = true;
+    if (!named.isEmpty())
+        stored = applyAnswers(studentId, named, {}, &answersKept);
     // Only tasks of this student
     QSet<QString> own;
     for (const QVariant &v : rows(u"SELECT t.id FROM task t JOIN membership m ON m.id = t.membership_id "
                                   u"WHERE t.deleted = 0 AND m.student_id = ?"_s, { studentId }))
         own.insert(v.toMap().value(u"id"_s).toString());
-    m_store->beginBatch();
+    // Not (or not all) here yet: the task, or the lesson that says whose it is (review round 9)
+    const auto notHereYet = [this](const QString &id) {
+        const QVariantMap task = m_store->get(u"task"_s, id);
+        return task.value(u"deleted"_s).toInt() == 0
+               && m_store->get(u"membership"_s, task.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString().isEmpty();
+    };
     bool ok = true;
     for (auto it = feedback.constBegin(); it != feedback.constEnd(); ++it) {
-        if (!own.contains(it.key()))
+        if (!own.contains(it.key())) {
+            // Made on another device of the teacher and not here yet: its file has to wait
+            if (!it.key().contains(u'~') && notHereYet(it.key()) && mayStillCome(it.value().toMap().value(u"at"_s).toDouble()))
+                answersKept = false;
             continue;
+        }
         const QVariantMap theirs = it.value().toMap();
         const QVariantMap mine = feedbackMap(m_store->get(u"task"_s, it.key()).value(u"feedback"_s).toString());
-        if (!mine.isEmpty() && theirs.value(u"at"_s).toDouble() <= mine.value(u"at"_s).toDouble())
+        // Never an older one; as new as the stored one it can say more (a part of another device
+        // that was read later)
+        if (!mine.isEmpty() && (theirs.value(u"at"_s).toDouble() < mine.value(u"at"_s).toDouble()
+                                || QJsonObject::fromVariantMap(theirs) == QJsonObject::fromVariantMap(mine)))
             continue;
         ok = ok && m_store->update(u"task"_s, it.key(),
                                    { { u"feedback"_s, QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(theirs))
                                                                              .toJson(QJsonDocument::Compact)) } });
+        // How old each part is, noted for the first time, is no news for the teacher
+        for (const QString &field : { u"practiced"_s, u"works"_s, u"done"_s, u"at"_s })
+            stored = stored || theirs.value(field) != mine.value(field);
     }
+    const QJsonArray here = QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array();
+    const QJsonArray known = storedQuestions(studentId);
     // Read meanwhile (while the answers were being fetched): stays read
     QSet<QString> read;
-    for (const QJsonValue &v : QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array())
+    for (const QJsonValue &v : known)
         if (v.toObject().value(u"read"_s).toBool())
             read.insert(v.toObject().value(u"id"_s).toString());
     QJsonArray merged = QJsonArray::fromVariantList(questions);
@@ -355,28 +677,90 @@ bool DataService::applyFeedback(const QString &studentId, const QVariantMap &fee
             merged.replace(i, o);
         }
     }
-    const QString q = QString::fromUtf8(QJsonDocument(merged).toJson(QJsonDocument::Compact));
-    if (q != c.value(u"questions"_s).toString())
-        ok = ok && m_store->update(u"coupling"_s, c.value(u"id"_s).toString(), { { u"questions"_s, q } });
-    return m_store->endBatch(ok) && ok;
+    // The folder was read before what came in meanwhile: nothing goes (Schema::isJoined)
+    const auto text = [](const QJsonArray &list) { return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)); };
+    merged = QJsonDocument::fromJson(Qupil::Schema::joined(u"questions"_s, text(here), text(merged)).toUtf8()).array();
+    if (merged != here) {
+        ok = ok && m_store->update(u"coupling"_s, c.value(u"id"_s).toString(),
+                                   { { u"questions"_s, text(merged) } });
+        // Moved here from the student's other coupling: no news
+        stored = stored || std::any_of(merged.begin(), merged.end(), [&](const QJsonValue &q) {
+            return std::none_of(known.begin(), known.end(), [&](const QJsonValue &k) { return k.toObject().value(u"id"_s) == q.toObject().value(u"id"_s); });
+        });
+    }
+    ok = write.end(ok);
+    if (kept)
+        *kept = ok && answersKept;
+    return ok && stored;
 }
 
-QJsonObject DataService::bookletContent(const QString &studentId) const
+QVariantMap DataService::couplingOfBooklet(const QString &studentId, const QString &couplingId) const
 {
-    const QVariantMap c = coupling(studentId);
+    // What the teacher allows is one thing per student (coupling()). Whether a folder takes uploads at all is the folder's own (round 6)
+    QVariantMap c = coupling(studentId);
+    if (!c.isEmpty() && !couplingId.isEmpty())
+        c.insert(u"receives"_s, m_store->get(u"coupling"_s, couplingId).value(u"receives"_s, 1));
+    return c;
+}
+
+QJsonObject DataService::bookletContent(const QString &studentId, const QString &couplingId) const
+{
+    const QVariantMap c = couplingOfBooklet(studentId, couplingId);
     if (c.isEmpty())
         return {};
-    const QVariantMap student = m_store->get(u"student"_s, studentId);
-    const QDate today = Qupil::Clock::today();
-    const QString todayIso = today.toString(Qt::ISODate);
-    const QStringList memberships = [&] {
-        QStringList out;
-        for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ? "
-                                      u"AND (end_date = '' OR end_date > ?)"_s, { studentId, todayIso }))
-            out << v.toMap().value(u"id"_s).toString();
-        return out;
-    }();
+    if (m_practice->available())
+        return practiceBookletForOldApps(studentId, couplingId);
+    const QStringList memberships = bookletMemberships(studentId);
+    QJsonObject booklet = bookletFrame(c, memberships);
 
+    // Open tasks with the answers so far (closed by the teacher: gone from the booklet)
+    QJsonArray taskArray;
+    QJsonObject feedback;
+    QJsonObject feedbackTimes;
+    QSet<QString> seen;
+    for (const QString &m : memberships) {
+        for (const QVariant &v : tasks(m)) {
+            const QVariantMap t = v.toMap();
+            const QString id = t.value(u"id"_s).toString();
+            const QString closed = t.value(u"closed"_s).toString();
+            if (seen.contains(id) || !closed.isEmpty())
+                continue;
+            seen.insert(id);
+            taskArray.append(QJsonObject { { u"id"_s, id }, { u"date"_s, t.value(u"date"_s).toString() },
+                                           { u"since"_s, t.value(u"since"_s).toString() },
+                                           { u"title"_s, t.value(u"title"_s).toString() },
+                                           { u"hints"_s, QJsonArray::fromStringList(t.value(u"hints"_s).toStringList()) },
+                                           { u"kind"_s, t.value(u"kind"_s).toInt() == 1 ? u"todo"_s : u"practice"_s } });
+            QVariantMap fb = t.value(u"feedback"_s).toMap();
+            // How old each part is goes beside the answer: an app of before copies all that is in the
+            // answer into its next one, with the times of then (review round 5)
+            if (const QVariantMap ages = fb.take(u"partTimes"_s).toMap(); !ages.isEmpty())
+                feedbackTimes.insert(id, QJsonObject::fromVariantMap(ages));
+            if (!fb.isEmpty())
+                feedback.insert(id, QJsonObject::fromVariantMap(fb));
+        }
+    }
+    booklet.insert(u"tasks"_s, taskArray);
+    booklet.insert(u"feedback"_s, feedback);
+    if (!feedbackTimes.isEmpty())
+        booklet.insert(u"feedbackTimes"_s, feedbackTimes);
+    return booklet;
+}
+
+QStringList DataService::bookletMemberships(const QString &studentId) const
+{
+    QStringList out;
+    for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ? "
+                                  u"AND (end_date = '' OR end_date > ?)"_s,
+                                  { studentId, Qupil::Clock::today().toString(Qt::ISODate) }))
+        out << v.toMap().value(u"id"_s).toString();
+    return out;
+}
+
+QJsonObject DataService::bookletFrame(const QVariantMap &c, const QStringList &memberships) const
+{
+    const QVariantMap student = m_store->get(u"student"_s, c.value(u"student_id"_s).toString());
+    const QString todayIso = Qupil::Clock::today().toString(Qt::ISODate);
     QJsonObject booklet;
     booklet.insert(u"format"_s, 1);
     booklet.insert(u"written"_s, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
@@ -413,31 +797,6 @@ QJsonObject DataService::bookletContent(const QString &studentId) const
         nextArray.append(QJsonObject { { u"date"_s, n.date }, { u"start"_s, n.start }, { u"end"_s, n.end },
                                        { u"place"_s, n.place }, { u"cancelled"_s, false } });
     booklet.insert(u"next"_s, nextArray);
-
-    // Open tasks with the answers so far (closed by the teacher: gone from the booklet)
-    QJsonArray taskArray;
-    QJsonObject feedback;
-    QSet<QString> seen;
-    for (const QString &m : memberships) {
-        for (const QVariant &v : tasks(m)) {
-            const QVariantMap t = v.toMap();
-            const QString id = t.value(u"id"_s).toString();
-            const QString closed = t.value(u"closed"_s).toString();
-            if (seen.contains(id) || !closed.isEmpty())
-                continue;
-            seen.insert(id);
-            taskArray.append(QJsonObject { { u"id"_s, id }, { u"date"_s, t.value(u"date"_s).toString() },
-                                           { u"since"_s, t.value(u"since"_s).toString() },
-                                           { u"title"_s, t.value(u"title"_s).toString() },
-                                           { u"hints"_s, QJsonArray::fromStringList(t.value(u"hints"_s).toStringList()) },
-                                           { u"kind"_s, t.value(u"kind"_s).toInt() == 1 ? u"todo"_s : u"practice"_s } });
-            const QVariantMap fb = t.value(u"feedback"_s).toMap();
-            if (!fb.isEmpty())
-                feedback.insert(id, QJsonObject::fromVariantMap(fb));
-        }
-    }
-    booklet.insert(u"tasks"_s, taskArray);
-    booklet.insert(u"feedback"_s, feedback);
 
     // Pieces in progress or ready for a recital
     QJsonArray pieces;
@@ -479,29 +838,43 @@ QString DataService::bookletSummary(const QString &studentId) const
     if (c.isEmpty())
         return {};
     const auto label = [](const char *prefix, int value) {
-        return qtTrId(QByteArray(prefix + QByteArray::number(std::clamp(value, 1, 3))).constData());
+        return qtTrId(QByteArray(prefix + QByteArray::number(value)).constData());
     };
     QStringList lines;
+    const auto add = [&](const QString &title, bool todo, int practised, int works, bool done) {
+        QStringList parts;
+        if (todo) {
+            if (done)
+                parts << qtTrId("task.feedback.done");
+        } else {
+            if (practised > 0)
+                parts << qtTrId("task.feedback.practiced").arg(label("task.practiced.", std::min(practised, 4)));
+            if (works > 0)
+                parts << qtTrId("task.feedback.works").arg(label("task.works.", std::min(works, 3)));
+        }
+        if (!parts.isEmpty())
+            lines << title + u": "_s + parts.join(u" · "_s);
+    };
     for (const QVariant &v : studentTasks(studentId)) {
         const QVariantMap t = v.toMap();
         const QVariantMap fb = t.value(u"feedback"_s).toMap();
-        if (!t.value(u"closed"_s).toString().isEmpty() || fb.isEmpty())
-            continue;
-        QStringList parts;
-        if (t.value(u"kind"_s).toInt() == 1) {
-            if (fb.value(u"done"_s).toBool())
-                parts << qtTrId("task.feedback.done");
-        } else {
-            if (fb.value(u"practiced"_s).toInt() > 0)
-                parts << qtTrId("task.feedback.practiced").arg(label("task.practiced.", fb.value(u"practiced"_s).toInt()));
-            if (fb.value(u"works"_s).toInt() > 0)
-                parts << qtTrId("task.feedback.works").arg(label("task.works.", fb.value(u"works"_s).toInt()));
-        }
-        if (!parts.isEmpty())
-            lines << t.value(u"title"_s).toString() + u": "_s + parts.join(u" · "_s);
+        if (t.value(u"closed"_s).toString().isEmpty() && !fb.isEmpty())
+            add(t.value(u"title"_s).toString(), t.value(u"kind"_s).toInt() == 1, fb.value(u"practiced"_s).toInt(),
+                fb.value(u"works"_s).toInt(), fb.value(u"done"_s).toBool());
     }
+    // The task model: the answers of the running round, as the student's book has them
+    const QJsonObject book = practiceBooklet(studentId);
+    for (const QJsonValue &cv : book.value(u"cards"_s).toArray())
+        for (const QJsonValue &tv : cv.toObject().value(u"tasks"_s).toArray())
+            for (const QJsonValue &av : book.value(u"answers"_s).toArray()) {
+                const QJsonObject t = tv.toObject();
+                const QJsonObject a = av.toObject();
+                if (a.value(u"task"_s) == t.value(u"id"_s))
+                    add(t.value(u"title"_s).toString(), t.value(u"kind"_s).toString() == u"todo", a.value(u"practised"_s).toInt(),
+                        a.value(u"works"_s).toInt(), a.value(u"done"_s).toBool());
+            }
     const double since = double(Qupil::Clock::now().addDays(-14).toMSecsSinceEpoch());
-    for (const QJsonValue &q : QJsonDocument::fromJson(c.value(u"questions"_s).toString().toUtf8()).array()) {
+    for (const QJsonValue &q : storedQuestions(studentId)) {
         const QJsonObject o = q.toObject();
         if (o.value(u"at"_s).toDouble() >= since && !o.value(u"read"_s).toBool())
             lines << qtTrId("booklet.question_line").arg(o.value(u"text"_s).toString());
@@ -557,11 +930,11 @@ QString DataService::tasksAsBlocks(const QVariantList &list) const
 
 bool DataService::finishPlan(const QString &planId, const QString &rest, bool forAll, const QString &loaded)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
     const QString left = NoteFormat::normalized(rest);
-    m_store->beginBatch();
     bool ok = true;
     if (left.trimmed().isEmpty()) {
         for (const QString &copy : copies)
@@ -571,26 +944,28 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
             ok = ok && m_store->update(u"plan"_s, copy, { { u"content"_s, left } });
         ok = ok && !postponePlan(planId, forAll).isEmpty();
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::appendToNote(const QString &membershipId, const QString &date, const QString &text, bool forAll)
 {
     if (text.trimmed().isEmpty())
         return true;
+    Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written
     for (const QVariant &v : notes(membershipId)) {
         const QVariantMap n = v.toMap();
         if (n.value(u"date"_s).toString() == date)
-            return updateNote(n.value(u"id"_s).toString(), date,
+            return write.end(updateNote(n.value(u"id"_s).toString(), date,
                               n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll,
-                              n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1);
+                              n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1));
     }
-    return !addNote(membershipId, date, text.trimmed(), forAll).isEmpty();
+    return write.end(!addNote(membershipId, date, text.trimmed(), forAll).isEmpty());
 }
 
 bool DataService::planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
                               const QString &privateNote, const QString &loaded)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     // Deleted, or a range "Nur für mich" since the sheet loaded it: the old text must not become
     // tasks – the gate (S1/S4, review rounds 5, 6); real data: only a deleted plan
@@ -613,12 +988,11 @@ bool DataService::planToTasks(const QString &planId, const QString &covered, con
         if (NoteFormat::hasPrivate(b.text()))
             hidden = NoteFormat::joined(hidden, b.text());
     list << blocksAsTasks(covered);
-    m_store->beginBatch();
     bool ok = saveTasks(membership, date, list, all);
     // Marked private: into the note of the lesson, never to the student; in test mode as a range
     // "Nur für mich", so homework, PDF and day overview leave it out (S4, review round 2)
     const QString kept = hidden;
     ok = ok && appendToNote(membership, date, NoteFormat::privateRanges() ? NoteFormat::markedPrivate(kept) : kept, all);
     ok = ok && finishPlan(planId, rest, forAll, loaded);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }

@@ -35,7 +35,8 @@ run() {     # run <test> [functions …]
     local t=$1 rc; shift
     [ -x "$B/$t" ] || { echo "$t: not built"; failed=1; return; }
     for try in 1 2 3; do
-        ( cd "$B" && QT_QPA_PLATFORM=offscreen timeout "${QUPIL_TEST_TIMEOUT:-500}" "./$t" "$@" ) > "$S/$t.log" 2>&1
+        # Qt 6.4 stops a test program after 300 s as a whole, not per function: all of tst_studentapp takes as long
+        ( cd "$B" && QTEST_FUNCTION_TIMEOUT=1500000 QT_QPA_PLATFORM=offscreen timeout "${QUPIL_TEST_TIMEOUT:-1500}" "./$t" "$@" ) > "$S/$t.log" 2>&1
         rc=$?
         [ $rc -ne 139 ] && break        # 139: Qt 6.4 crashes at random without a screen – run again
     done

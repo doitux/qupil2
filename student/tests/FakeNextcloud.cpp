@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QRandomGenerator>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -125,31 +126,57 @@ void FakeNextcloud::handle(QTcpSocket *socket)
     }
     if (down)
         return reply(socket, 503);
-    if (shareGone || !links.contains(token))
+    if (method == "GET" && slowFailure > 0) {
+        QTimer::singleShot(std::exchange(slowFailure, 0), socket, [socket] { reply(socket, 503); });
+        return;
+    }
+    if (legacy ? newOnly : legacyOnly) {
+        missing += method == "PUT";
+        if (method != "PUT" || slowMissing == 0)
+            return reply(socket, missingStatus);
+        QTimer::singleShot(slowMissing, socket, [socket] { reply(socket, 404); });
+        return;
+    }
+    if (shareGone || !links.contains(token)) {
+        missing += method == "PUT";
         return reply(socket, 404);
+    }
     const Link link = links.value(token);
     if (link.expires.isValid() && link.expires < QDate::currentDate())
         return reply(socket, 404);
     if (auth != basic(u"anonymous"_s, link.password))
         return reply(socket, 401);
-    if (!legacy && legacyOnly)
-        return reply(socket, 404);
     QHash<QString, QByteArray> &folder = folders[link.path];
 
     if (method == "GET") {
         ++gets;
-        return folder.contains(name) ? reply(socket, 200, folder.value(name)) : reply(socket, 404);
+        const int status = folder.contains(name) ? 200 : 404;
+        if (slowGet > 0 && status == 200) {
+            const QByteArray content = folder.value(name);
+            QTimer::singleShot(std::exchange(slowGet, 0), socket, [socket, status, content] { reply(socket, status, content); });
+            return;
+        }
+        return reply(socket, status, folder.value(name));
     }
     if (method == "PUT") {
         if (!ajax)                                  // CSRF check of Nextcloud
             return reply(socket, 412);
-        if (!(link.permissions & 4))                // no "create"
-            return reply(socket, 403);
-        if (folder.contains(name) && !(link.permissions & 2))   // no "update"
-            return reply(socket, 403);
+        if (!(link.permissions & 4)                 // no "create"
+            || (folder.contains(name) && !(link.permissions & 2))) {   // no "update"
+            ++refused;
+            if (slowPuts > 0)
+                QTimer::singleShot(slowPuts, socket, [socket] { reply(socket, 403); });
+            else
+                reply(socket, 403);
+            return;
+        }
         ++puts;
         folder.insert(name, body);
-        return reply(socket, 201);
+        if (slowPuts > 0)
+            QTimer::singleShot(slowPuts, socket, [socket] { reply(socket, 201); });
+        else
+            reply(socket, 201);
+        return;
     }
     if (method == "DELETE") {
         if (!(link.permissions & 8))

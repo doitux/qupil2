@@ -34,6 +34,24 @@ is one row with all its fields.
 * Merging is per field: the newer write wins (larger `time`, the larger device id
   on a tie). Different fields of the same student changed on two devices both
   survive.
+* Two fields are put together instead, whoever wrote last: `coupling.questions` (every question once,
+  read is read) and `coupling.practice_days` (per day the word that counts, `Booklet::dayCounts`). They
+  hold what several devices of the teacher heard from a student, and nothing is ever taken out of them
+  (but days 120 days before the newest one), so the order of the changes does not matter (`Schema::isJoined`, `Schema::joined`; the same for a write
+  on this device, and for the rows `Database::compactChangeLog` makes one of). A Qupil from before this rule still takes the newer write as a whole; it has
+  everything again with the next write of an updated device that knows all of it. An ended coupling is not written again: what
+  differed there before the update stays different (OP-102).
+* The sync writes from its own connection while the app is used. Every transaction therefore begins with
+  the lock for writing (`Database::transaction`, `BEGIN IMMEDIATE`): a save in the middle of it waits for
+  up to ten seconds instead of being refused, and what `Store::update` puts together it reads inside the
+  transaction, so nothing that came in meanwhile is lost (`aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame`).
+  What decides about a write belongs into the transaction, too: every function of the services that reads
+  and then writes begins a `Store::Transaction` before the first of both (`check_one_step` and, for the
+  gate of notes and plans, `check_gate` in `tools/dev/check-rules.py` demand it). Archiving is such a
+  step: the archive holds what is there when it is written. Written is only what differs from the stored
+  record at the moment of saving; a field a form sends back unchanged although it was changed elsewhere
+  while the form was open is OP-108. A write here takes over the time of the value it replaces first, so it is the newest on
+  every device, also when another device's clock is ahead.
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
   later. That keeps the bookkeeping small: a record created once and never
@@ -164,7 +182,7 @@ Qupil/
   (64 MiB, 3 passes) into the key. Everything except `key.json` is encrypted with
   XChaCha20-Poly1305; the file path is authenticated as well, so files cannot be
   swapped. The password cannot be recovered; the key is kept on each device.
-* Each origin has its own folder and every batch file is written once, so two
+* Each origin has its own folder and every batch file is written once (two devices may write the same rows for a third one, compacted differently: they say the same), so two
   devices never overwrite each other's files.
 * Every sync first checks the key against `key.json`. If another device *started
   over* (new password) or the folder was deleted, Qupil asks for the password

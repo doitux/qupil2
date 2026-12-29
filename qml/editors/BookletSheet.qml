@@ -196,13 +196,21 @@ Sheet {
             text: qsTrId("booklet.allow_feedback")
             hint: qsTrId("booklet.allow_feedback_hint")
             checked: (sheet.coupling.allow_feedback || 0) !== 0
-            onToggled: Data.update("coupling", sheet.coupling.id, { allow_feedback: checked ? 1 : 0 })
+            onToggled: Data.allowInBooklet(sheet.studentId, "allow_feedback", checked)
+        }
+        // The task model only (schema 9; the test mode until phase 6)
+        SwitchRow {
+            visible: (sheet.coupling.receives || 0) !== 0 && Data.practiceTasksAvailable()
+            text: qsTrId("booklet.allow_days")
+            hint: qsTrId("booklet.allow_days_hint")
+            checked: (sheet.coupling.allow_days || 0) !== 0
+            onToggled: Data.allowInBooklet(sheet.studentId, "allow_days", checked)
         }
         SwitchRow {
             visible: (sheet.coupling.receives || 0) !== 0
             text: qsTrId("booklet.allow_questions")
             checked: (sheet.coupling.allow_questions || 0) !== 0
-            onToggled: Data.update("coupling", sheet.coupling.id, { allow_questions: checked ? 1 : 0 })
+            onToggled: Data.allowInBooklet(sheet.studentId, "allow_questions", checked)
         }
 
         // The student's questions (newest first)
@@ -319,6 +327,7 @@ Sheet {
             case "access": return qsTrId("booklet.error.access")
             case "no-nextcloud": return qsTrId("booklet.needs_nextcloud")
             case "link-works": return qsTrId("booklet.error.link_works")
+            case "save": return qsTrId("booklet.error.save")
             default: return qsTrId("booklet.error.offline")
             }
         }

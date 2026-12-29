@@ -550,7 +550,7 @@ void Database::close()
 
 bool Database::createSchema(int targetVersion, QString *error)
 {
-    if (!transaction())
+    if (!transaction(error))
         return false;
     for (const QString &sql : Schema::createStatements(targetVersion)) {
         if (!exec(sql, error)) {
@@ -578,11 +578,8 @@ bool Database::migrate(int from, int to, QString *error)
     // A checked copy of the file as it was, in case something goes wrong (S2)
     if (!m_migrationBackup.isEmpty() && !verifiedBackupTo(m_migrationBackup, error))
         return false;
-    if (!transaction()) {
-        if (error)
-            *error = connection().lastError().text();
+    if (!transaction(error))
         return false;
-    }
     // One step per version (1 is the first)
     const QList<QPair<int, QString>> steps = {
         { 2, u"ALTER TABLE library_item ADD COLUMN number INTEGER NOT NULL DEFAULT 0"_s },
@@ -949,15 +946,11 @@ bool Database::compactChangeLog(QString *error)
             *error = QStringLiteral("Compaction for a change log with schema origin is not implemented.");
         return false;
     }
-    if (!transaction()) {
-        if (error)
-            *error = connection().lastError().text();
+    if (!transaction(error))
         return false;
-    }
 
-    // Check the actual table structure inside the same transaction as the rewrite.
-    // A concurrent V9 migration after this read makes the first write fail with a
-    // SQLite snapshot/schema conflict, which is rolled back below.
+    // Check the actual table structure inside the same transaction as the rewrite: it
+    // holds the lock for writing, so no V9 migration comes in between.
     QString problem;
     const bool hasSchemaColumn = columnExists(connection(), u"change_log"_s, u"schema"_s, &problem);
     if (!problem.isEmpty() || hasSchemaColumn) {
@@ -986,7 +979,8 @@ bool Database::compactChangeLog(QString *error)
     };
 
     // 1. Log rows of one record directly after each other become one row: the
-    //    sequence number of the last, the newest values, the time of the last.
+    //    sequence number of the last, the newest values (Schema::isJoined: put together),
+    //    the time of the last.
     //    The fields of the earlier rows get that time, too (raised).
     QHash<QPair<int, qint64>, qint64> raised;   // (device, old time) → new time
     bool ok = exec(u"DROP TABLE IF EXISTS change_log_new"_s, error)
@@ -1044,7 +1038,11 @@ bool Database::compactChangeLog(QString *error)
         } else {
             const QJsonObject more = QJsonDocument::fromJson(read.value(5).toString().toUtf8()).object();
             for (auto it = more.constBegin(); it != more.constEnd(); ++it)
-                g.merged.insert(it.key(), it.value());
+                // As Store::merge: what is put together there is put together here, too. A new device is
+                // built from this log, and the later row need not hold what the earlier one did
+                g.merged.insert(it.key(), Schema::isJoined(entity, it.key()) && g.merged.contains(it.key())
+                                              ? QJsonValue(Schema::joined(it.key(), g.merged.value(it.key()).toString(), it.value().toString()))
+                                              : it.value());
         }
         g.seq = seq;
         g.time = time;
@@ -1176,14 +1174,22 @@ qint64 Database::nextLocalSeq()
     return ++m_localSeq;
 }
 
-bool Database::transaction()
+bool Database::transaction(QString *error)
 {
     if (m_txDepth > 0) {
         ++m_txDepth;
         return true;
     }
-    if (!connection().transaction())
+    // IMMEDIATE: the lock for writing comes first, not with the first write. While the sync writes from
+    // its own connection a save waits for it (busy_timeout); with a plain BEGIN it would read, and then
+    // be refused at once, as its state is an old one. And what is read in here stays as it is
+    QSqlQuery q(connection());
+    if (!q.exec(u"BEGIN IMMEDIATE"_s)) {
+        qWarning("Database: no transaction: %s", qPrintable(q.lastError().text()));
+        if (error)
+            *error = q.lastError().text();
         return false;
+    }
     m_txDepth = 1;
     return true;
 }

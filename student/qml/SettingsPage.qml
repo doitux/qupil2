@@ -97,10 +97,10 @@ Page {
                             color: confirming ? Theme.danger : "transparent"
                             Icon { visible: !confirming; anchors.centerIn: parent; name: "trash"; width: 20; height: 20; color: Theme.icon }
                             T { id: removeText; visible: confirming; anchors.centerIn: parent; text: qsTrId("s.settings.remove_confirm"); color: "white"; font.weight: Font.Bold; font.pixelSize: 14; wrapMode: Text.NoWrap }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: confirming ? qsTrId("s.settings.remove_confirm") : qsTrId("s.settings.remove")
-                            MouseArea {
+                            TapArea {
                                 anchors.fill: parent
+                                ringRadius: removeButton.radius
+                                name: confirming ? qsTrId("s.settings.remove_confirm") : qsTrId("s.settings.remove")
                                 onClicked: {
                                     if (confirming) {
                                         page.confirmId = ""
@@ -143,12 +143,10 @@ Page {
                 text: qsTrId("s.app.name") + " " + StudentApp.versionText
                 color: Theme.textMuted
                 font.pixelSize: 12
-                Accessible.role: Accessible.Button
-                Accessible.name: text
-                Accessible.onPressAction: versionTap.copy()
-                MouseArea {
+                TapArea {
                     id: versionTap
                     anchors.fill: parent
+                    name: versionLine.text
                     function copy() {
                         StudentApp.copyVersion()
                         window.showNotice(qsTrId("s.settings.version_copied").arg("Qupil Practice " + StudentApp.versionText))

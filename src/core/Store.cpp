@@ -73,7 +73,7 @@ bool Store::endBatch(bool commit)
         return m_batchOk;
     bool ok = m_batchOk;
     if (ok)
-        ok = m_db->commit();
+        ok = m_db->commit() || fail(u"the changes could not be written"_s);
     if (!ok) {
         m_db->rollback();
         m_pending.clear();
@@ -86,6 +86,7 @@ bool Store::endBatch(bool commit)
 
 void Store::touched(const QString &entity)
 {
+    ++m_writes;
     m_pending.insert(entity);
 }
 
@@ -151,6 +152,12 @@ QHash<QString, Store::Clock> Store::clocks(const QString &entity, const QString 
             out.insert(q.value(0).toString(), { q.value(1).toLongLong(), q.value(2).toInt() });
     }
     return out;
+}
+
+qint64 Store::writtenAt(const QString &entity, const QString &id, const QString &field) const
+{
+    const QHash<QString, Clock> known = clocks(entity, id);
+    return known.value(field, known.value(QString())).time;
 }
 
 /*!
@@ -240,8 +247,13 @@ bool Store::writeLocal(const EntityDef *def, const QString &id, const QVariantMa
 {
     if (m_batchDepth > 0 && !m_batchOk)
         return fail(u"transaction was not started"_s);
-    const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
+    ++m_writes;
     const QHash<QString, Clock> before = clocks(def->name, id);
+    // The newest also when the sync, on its own connection, has just brought a change from a device
+    // whose clock is ahead: this connection's clock has not heard of it
+    for (const Clock &known : before)
+        m_db->clock().observe(known.time);
+    const Change c { m_db->deviceId(), m_db->nextLocalSeq(), m_db->clock().now(), def->name, id, fields };
     return writeFields(def, id, fields)
            && setClocks(def, id, fields.keys(), isComplete(def, fields, m_db->schemaVersion()), before,
                         { c.time, m_db->localOrigin() })
@@ -325,25 +337,42 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
     if (Schema::isImmutable(entity))
         return fail(u"%1 %2 is never changed"_s.arg(entity, id));
 
-    QVariantMap changed;
     for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
         if (!def->hasField(it.key(), version))
             return fail(u"unknown field %1.%2"_s.arg(entity, it.key()));
+    }
+    // Only what the caller changes: a form sends all its fields, one left as it was is no change, also
+    // when another value for it comes in before the transaction begins
+    QVariantMap wanted = changes(entity, current, fields);
+    if (wanted.isEmpty())
+        return true;
+    for (auto it = wanted.begin(); it != wanted.end(); ++it)
+        it.value() = fields.value(it.key());
+
+    // Once more in the transaction: the sync may have written from its own connection since, and
+    // putting together with what was there before would take out again what it brought
+    beginBatch();
+    const QVariantMap changed = changes(entity, get(entity, id), wanted);
+    const bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
+    touched(entity);
+    return endBatch(ok) && ok;
+}
+
+//! What of \a fields is different from the record \a current, as it is to be written
+QVariantMap Store::changes(const QString &entity, const QVariantMap &current, const QVariantMap &fields)
+{
+    QVariantMap changed;
+    for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
         const QVariant old = current.value(it.key());
-        const QVariant &v = it.value();
+        // Also here nothing is taken out: the writer may know less than what came in meanwhile
+        const QVariant v = Schema::isJoined(entity, it.key()) ? QVariant(Schema::joined(it.key(), old.toString(), it.value().toString())) : it.value();
         const bool same = (old.typeId() == QMetaType::LongLong || old.typeId() == QMetaType::Int)
                               ? old.toLongLong() == v.toLongLong()
                               : old.toString() == v.toString();
         if (!same)
             changed.insert(it.key(), v);
     }
-    if (changed.isEmpty())
-        return true;
-
-    beginBatch();
-    const bool ok = writeLocal(def, id, changed);
-    touched(entity);
-    return endBatch(ok) && ok;
+    return changed;
 }
 
 bool Store::remove(const QString &entity, const QString &id)
@@ -420,6 +449,8 @@ QVariantMap Store::get(const QString &entity, const QString &id) const
     q.addBindValue(id);
     if (q.exec() && q.next())
         return recordToMap(q);
+    if (q.lastError().isValid())
+        ++m_failedReads;
     return {};
 }
 
@@ -439,6 +470,7 @@ QList<QVariantMap> Store::select(const QString &entity, const QString &where, co
     for (const QVariant &b : binds)
         q.addBindValue(b);
     if (!q.exec()) {
+        ++m_failedReads;
         qWarning("Store::select: %s", qPrintable(q.lastError().text()));
         return rows;
     }
@@ -524,11 +556,26 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
         if (def->hasField(it.key(), m_db->schemaVersion()) && isNewer(clock, before.value(it.key(), record)))
             newer.insert(it.key(), it.value());
     }
-    if (newer.isEmpty())
+    // What several devices heard is put together, whoever was the last
+    QVariantMap values = newer;
+    QVariantMap ours;
+    for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
+        if (!Schema::isJoined(c.entity, it.key()) || (!onlyField.isEmpty() && it.key() != onlyField)
+            || !def->hasField(it.key(), m_db->schemaVersion()))
+            continue;
+        if (ours.isEmpty())
+            ours = get(c.entity, c.rowId);
+        const QString here = ours.value(it.key()).toString();
+        const QString both = Schema::joined(it.key(), here, it.value().toString());
+        if (newer.contains(it.key()) || both != Schema::joined(it.key(), here, here))
+            values.insert(it.key(), both);
+    }
+    if (values.isEmpty())
         return 0;
-    if (!writeFields(def, c.rowId, newer)
-        || !setClocks(def, c.rowId, newer.keys(),
-                     onlyField.isEmpty() && isComplete(def, c.fields, m_db->schemaVersion()), before, clock))
+    if (!writeFields(def, c.rowId, values)
+        || (!newer.isEmpty()   // put together from an older change: ours stays the newest
+            && !setClocks(def, c.rowId, newer.keys(),
+                          onlyField.isEmpty() && isComplete(def, c.fields, m_db->schemaVersion()), before, clock)))
         return -1;
     touched(c.entity);
     return 1;

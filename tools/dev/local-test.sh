@@ -28,7 +28,14 @@ for try in 1 2 3 4 5 6; do
         --data-dir "$out/d" --ui-test-phase "only:$cases" > "$out/log" 2>&1
     rc=$?
     [ $rc -ne 139 ] && break        # 139: Qt 6.4 crashes at random without a screen – run again
+    mkdir -p "$S/crashes"           # how far it came, to find the cause (OP-100)
+    cp "$out/log" "$S/crashes/$(date +%Y%m%d-%H%M%S)-$name.log"
 done
+if [ $rc -ne 0 ] && [ $rc -ne 139 ] && [ "$name" != sabotage ]; then   # not to be guessed at later
+    keep=$S/crashes/$(date +%Y%m%d-%H%M%S)-$name-failed
+    mkdir -p "$keep"
+    cp -r "$out/log" "$out/s/." "$keep/"
+fi
 echo "rc=$rc ($out)"
 grep -E "qml|QML|Error|FAILED|cases passed|unreadable|Binding" "$out/log" \
     | grep -v 'stale\|StandardPaths\|Cyclic' | head -"${QUPIL_TEST_LINES:-10}"

@@ -235,9 +235,9 @@ _sources = {}
 
 
 def sources(kind):
-    """'tests': test files, 'ui': UI test files, 'code': app code (C++ and QML), all without comments."""
+    """'tests': test files of both apps, 'ui': UI test files, 'code': app code (C++ and QML), all without comments."""
     if kind not in _sources:
-        globs = {"tests": [("tests", "*.cpp")], "ui": [("src/app", "UiTest*.cpp")],
+        globs = {"tests": [("tests", "*.cpp"), ("student/tests", "*.cpp")], "ui": [("src/app", "UiTest*.cpp")],
                  "code": [("src", "**/*.cpp"), ("src", "**/*.h"), ("qml", "**/*.qml")]}[kind]
         parts = []
         for folder, pattern in globs:
@@ -250,7 +250,7 @@ def sources(kind):
 
 
 def is_test(name):
-    """A test function defined in tests/ (not just named somewhere)."""
+    """A test function defined in tests/ or student/tests/ (not just named somewhere)."""
     return re.search(rf"\bvoid\s+{re.escape(name)}\s*\(", sources("tests")) is not None
 
 
@@ -322,7 +322,9 @@ def guideline_keys():
     if not m:
         fail("Leitlinien", GUIDELINES, "no list of Abgleich keys (<!-- abgleich-start --> … <!-- abgleich-end -->)")
         return []
-    return re.findall(r"^- `(A-[^`]+)`", m.group(1), re.M)
+    # "(Berichte ab JJJJ-MM-TT)": a rule that came later asks nothing of older reports
+    return [(key, since) for key, since in
+            re.findall(r"^- `(A-[^`]+)`(?:[^\n]*\(Berichte ab (\d{4}-\d\d-\d\d)\))?", m.group(1), re.M)]
 
 
 def open_points():
@@ -361,6 +363,12 @@ def check_open_points():
     state and evidence in that phase's newest report, so none is overlooked."""
     points = open_points()
     reports = phase_reports()
+    # A point a report or a review request names must stand in the list, else the phase it was put
+    # off to never sees it (review round 2 of phase 4: OP-90 stood in the report only)
+    for folder in ("pruefberichte", "pruefauftraege"):
+        for doc in sorted((KNOWLEDGE / folder).glob("*.md")):
+            for point in sorted(set(re.findall(r"\bOP-\d{2,}\b", doc.read_text(encoding="utf-8"))) - set(points)):
+                fail("offene-punkte", doc.name, f"{point} is named here, but not in {OPEN_POINTS}")
     for point, (phase, state) in sorted(points.items()):
         if state == "erledigt" and phase not in reports:
             fail("offene-punkte", OPEN_POINTS, f"{point} is done, but phase {phase} has no report")
@@ -432,7 +440,9 @@ def check_reports():
                 if key in rows:
                     fail("pruefbericht", report.name, f"Abgleich: {key} twice")
                 rows[key] = cells
-        for key in keys:
+        for key, since in keys:
+            if report.name[:10] < since:
+                continue
             cells = rows.get(key)
             if not cells:
                 fail("pruefbericht", report.name, f"Abgleich: no row for {key}")
@@ -506,6 +516,83 @@ def check_write_paths():
             fail("Schreibwege", WRITE_PATHS_DOC, f"write path {name} has no row – say which guards hold for it")
 
 
+# ---------------------------------------------------------------- reading and writing in one step (review round 14)
+#
+# The sync writes from its own connection. A save waits for it when it wants to write, so what was
+# read before the wait can be old when it is written. Every function of the classes below that reads
+# the data and then writes (itself or through another function) begins a Store::Transaction before
+# the first of both. A new one without it fails here, not in a review.
+# Not seen: another name for the store, QSqlQuery and meta() used directly, free functions, other
+# classes, a second step after write.end(), a success returned without write.end() (rolled back).
+# The step before phase 5 is to make that impossible instead (Leitlinien §4.8).
+
+ONE_STEP_CLASSES = ("DataService", "DocumentService", "Practice")
+ONE_STEP_NOT_NEEDED = {
+    "DocumentService::archiveEntry": "only shows an entry; writes at most through archiveHtml",
+    "DocumentService::archiveHtml": "Store::rewrite compares the content in its transaction",
+    "DocumentService::convertLegacyArchives": "Store::rewrite compares the content in its transaction",
+    "DocumentService::convertNext": "Store::rewrite compares the content in its transaction",
+}
+STEP_READ = re.compile(r"(?<![\w])(?:m_store|store)\s*->\s*(?:get|select|exists|writtenAt)\s*\(|(?<![\w])(?:m_data\s*->\s*)?(?:rows|scalar)\s*\(")
+STEP_WRITE = re.compile(r"(?<![\w])(?:m_store|store)\s*->\s*(?:create|update|remove|retire|rewrite)\s*\(")
+STEP_BEGIN = re.compile(r"\b(?:Qupil::)?Store::Transaction\s+\w+\s*\(\s*(?:m_store|store|m_data->m_store)\s*\)\s*;")
+STEP_OLD_BEGIN = re.compile(r"->\s*beginBatch\s*\(")
+
+
+def check_one_step():
+    bodies = {}      # "Class::name" -> [(path, text of the body)], overloads together
+    for path in sorted((ROOT / "src/app").glob("*.cpp")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        blank = re.sub(r'"(?:\\.|[^"\\\n])*"', lambda m: '"' + " " * (len(m.group(0)) - 2) + '"', text)
+        for cls in ONE_STEP_CLASSES:
+            for name, start, end in function_spans(blank, cls):
+                bodies.setdefault(f"{cls}::{name}", []).append((path.relative_to(ROOT).as_posix(), blank[start:end]))
+    names = {}
+    for full in bodies:
+        names.setdefault(full.split("::")[1], []).append(full)
+    word = re.compile(r"(?<![\w:.>])(?:(?:m_data|m_practice|this|m_data->m_practice)\s*->\s*|(?:DataService|Practice)::)?(\w+)\s*\(")
+
+    def calls(full, body):
+        """(position, called function) – one of its own class first, else of the others"""
+        for m in word.finditer(body):
+            known = names.get(m.group(1))
+            if known:
+                own = full.split("::")[0] + "::" + m.group(1)
+                yield m.start(), own if own in known and "->" not in m.group(0) else known[0] if own not in known or len(known) == 1 else own
+
+    reads = {f for f, all_ in bodies.items() if any(STEP_READ.search(b) for _, b in all_)}
+    writes = {f for f, all_ in bodies.items() if any(STEP_WRITE.search(b) for _, b in all_)}
+    grown = True
+    while grown:
+        grown = False
+        for full, all_ in bodies.items():
+            for _, body in all_:
+                for _, callee in calls(full, body):
+                    for group in (reads, writes):
+                        if callee in group and full not in group:
+                            group.add(full)
+                            grown = True
+    for full, all_ in sorted(bodies.items()):
+        for path, body in all_:
+            if STEP_OLD_BEGIN.search(body):
+                fail("Ein Schritt", path, f"{full} uses beginBatch() – Store::Transaction write(…) before the first read, write.end(ok)")
+            if full in ONE_STEP_NOT_NEEDED:
+                continue
+            first_write = min([m.start() for m in STEP_WRITE.finditer(body)] + [at for at, c in calls(full, body) if c in writes], default=None)
+            if first_write is None:
+                continue
+            all_reads = [m.start() for m in STEP_READ.finditer(body)] + [at for at, c in calls(full, body) if c in reads and c not in writes]
+            all_writes = [m.start() for m in STEP_WRITE.finditer(body)] + [at for at, c in calls(full, body) if c in writes]
+            if len(all_writes) == 1 and not all_reads:
+                continue       # one write and nothing read: a step already
+            begun = STEP_BEGIN.search(body)
+            if not begun or begun.start() > min(all_reads + all_writes):
+                fail("Ein Schritt", path, f"{full} reads and writes without one transaction around both (Store::Transaction before the first read)")
+    for full in ONE_STEP_NOT_NEEDED:
+        if bodies and full not in bodies:
+            fail("Ein Schritt", "tools/dev/check-rules.py", f"{full} in ONE_STEP_NOT_NEEDED does not exist any more")
+
+
 # ---------------------------------------------------------------- the gate (decision 19.12.2026)
 
 GATE = "gateAllows("
@@ -527,6 +614,9 @@ NOTE_OR_PLAN_WRITE = re.compile(r'm_store->(update|create)\(\s*u"(note|plan)"_s'
 
 
 GATE_OBEYED = re.compile(r"if\s*\(\s*!\s*gateAllows\s*\((?:[^()]|\([^()]*\))*\)\s*\)\s*(?:\{\s*)?return\b(?!\s+true\b)")
+
+
+GATE_TRANSACTION = re.compile(r"\b(?:Qupil::)?Store::Transaction\s+\w+\s*\(\s*m_store\s*\)\s*;")
 
 
 def function_spans(text, cls="DataService"):
@@ -639,6 +729,12 @@ def check_gate():
             # call whose result is dropped, an empty if, "return true", or one after the write
             # proves nothing – fresh check and review rounds 7, 8)
             gate = GATE_OBEYED.search(blank, start, end)
+            # … and in one step with the write: the sync writes from its own connection, a gate asked
+            # before the transaction would speak of a state that is gone (after review round 13)
+            begun = GATE_TRANSACTION.search(blank, start, end)
+            if gate and (not begun or begun.start() > gate.start()):
+                fail("Türsteher", path.relative_to(ROOT).as_posix(),
+                     f"{name} asks the gate outside the transaction – begin it before (Qupil::Store::Transaction write(m_store);)")
             if not gate or gate.start() > first:
                 how = f" through {through[0]}" if through and (not write or through[1] < write.start()) else ""
                 fail("Türsteher", path.relative_to(ROOT).as_posix(),
@@ -844,6 +940,7 @@ def main():
     check_reports()
     check_write_paths()
     check_gate()
+    check_one_step()
     check_file_dialogs()
     check_worker_threads()
     check_replace_decisions()

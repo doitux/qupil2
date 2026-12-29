@@ -24,7 +24,8 @@ QtObject {
     property var students: []
     property int counter: 100
 
-    readonly property var amountText: ["", qsTrId("idea.fb.little"), qsTrId("idea.fb.some"), qsTrId("idea.fb.much")]
+    readonly property var amountText: ["", qsTrId("idea.fb.little"), qsTrId("idea.fb.some"), qsTrId("idea.fb.much"),
+                                         qsTrId("idea.fb.not_at_all")]   // 4, as in Practice::Practised
     readonly property var howText: [qsTrId("idea.fb.not_yet"), qsTrId("idea.fb.so_so"), qsTrId("idea.fb.well")]
 
     function newId() { return "i" + (++counter) }
@@ -174,7 +175,7 @@ QtObject {
             if (t.state !== "run")
                 continue
             if (t.feedback)
-                t.weeks.push(t.feedback.amount)
+                t.weeks.push(t.feedback.amount % 4)
             t.feedback = s.coupled ? { amount: 1 + (t.title.length + t.weeks.length) % 3,
                                        how: (t.title.length + 2 * t.weeks.length) % 3 } : null
         }

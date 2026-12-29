@@ -8,9 +8,14 @@
 
 #include <QJsonDocument>
 #include <QRandomGenerator>
+#include <QScopeGuard>
+#include <QSemaphore>
+#include <QThread>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <memory>
 
 #include "ArchiveFormat.h"
 #include "Clock.h"
@@ -920,6 +925,161 @@ private slots:
         QCOMPARE(m_data->practiceHistory(m).size(), 1);
     }
 
+    void theGateHoldsWhileTheSyncWrites_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("change");
+        for (const QString &what : { u"updateNote"_s, u"savePlan"_s, u"finishPlan"_s, u"planToNote"_s, u"planToTasks"_s, u"planIntoNote"_s })
+            for (const QString &change : { u"private"_s, u"gone"_s })
+                QTest::newRow(qPrintable(what + u' ' + change)) << what << change;
+    }
+
+    void theGateHoldsWhileTheSyncWrites()
+    {
+        // The sync brings "Nur für mich", or that the text was deleted, from its own connection just
+        // as the window saves. The gate and the write are one step: the save waits, and the gate
+        // sees what came – not the state from before the wait (S1/S4, after review round 13)
+        QFETCH(QString, what);
+        QFETCH(QString, change);
+        NoteFormat::setPrivateRanges(true);
+        const auto back = qScopeGuard([] { NoteFormat::setPrivateRanges(false); });
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena), day = u"2026-12-15"_s, old = u"Vorspiel"_s;
+        const QString plan = m_data->savePlan(m, QString(), day, old, false, QString());
+        const QString note = m_data->addNote(m, day, old, false);
+        QVERIFY(!plan.isEmpty() && !note.isEmpty());
+        const QString entity = what == u"updateNote"_s ? u"note"_s : u"plan"_s, id = entity == u"note"_s ? note : plan;
+        const QString hidden = u"%%Vorspiel, aber die Eltern trennen sich%%"_s;
+        const QVariantMap fields = change == u"gone"_s ? QVariantMap { { u"deleted"_s, 1 } } : QVariantMap { { u"content"_s, hidden } };
+
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            QString error;
+            if (DatabaseTestAccess::openTestMode(other, m_dir.filePath(u"history.db"_s), &error)) {
+                Store theirs(&other);
+                theirs.beginBatch();
+                const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1,
+                                                              HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0), entity, id, fields } }) == 1;
+                written.release();
+                QThread::msleep(200);
+                synced = theirs.endBatch(ok);
+            } else {
+                written.release();
+            }
+        }));
+        sync->start();
+        written.acquire();
+        bool saved = true;
+        if (what == u"updateNote"_s)
+            saved = m_data->updateNote(note, day, u"Vorspiel üben"_s, false, old, false);
+        else if (what == u"savePlan"_s)
+            saved = !m_data->savePlan(m, plan, day, u"Vorspiel üben"_s, false, old).isEmpty();
+        else if (what == u"finishPlan"_s)
+            saved = m_data->finishPlan(plan, u"Vorspiel üben"_s, false, old);
+        else if (what == u"planToNote"_s)
+            saved = !m_data->planToNote(plan, old, QString(), false, old).isEmpty();
+        else if (what == u"planToTasks"_s)
+            saved = m_data->planToTasks(plan, old, QString(), false, QString(), old);
+        else
+            saved = m_data->planIntoNote(plan, note, old + u"\n\n"_s + old, QString(), old, old, false);
+        QVERIFY(sync->wait());
+        QVERIFY(synced);
+        QVERIFY(!saved);
+        // Nothing of the window was written, what came is there
+        const QVariantMap row = m_store->get(entity, id);
+        QCOMPARE(row.value(u"content"_s).toString(), change == u"gone"_s ? old : hidden);
+        QCOMPARE(row.value(u"deleted"_s).toInt(), change == u"gone"_s ? 1 : 0);
+        if (entity == u"plan"_s)
+            QCOMPARE(stored(u"note"_s, note), old);
+        QCOMPARE(m_data->notes(m).size(), what == u"updateNote"_s && change == u"gone"_s ? 0 : 1);
+        QVERIFY(m_practice->tasks(m_practice->cardOf(m), lena).isEmpty());
+        // The next save works as always
+        QVERIFY(!m_data->addNote(m, u"2026-12-16"_s, u"Etüde"_s, false).isEmpty());
+    }
+
+    void aPointDeletedJustNowIsNotTicked()
+    {
+        // The sync brings that a point was deleted just as it is ticked: refused, not a tick on
+        // something nobody sees (review round 14; tasks are not synced before phase 6)
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena);
+        const QString task = m_practice->addTask(m_practice->ensureCard(m), lena, u"Bourrée"_s), point = m_practice->addPoint(task, u"auswendig"_s);
+        QVERIFY(!point.isEmpty());
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            QString error;
+            if (DatabaseTestAccess::openTestMode(other, m_dir.filePath(u"history.db"_s), &error)) {
+                Store theirs(&other);
+                theirs.beginBatch();
+                const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1,
+                                                              HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0), u"task_point"_s, point,
+                                                              { { u"deleted"_s, 1 } } } }) == 1;
+                written.release();
+                QThread::msleep(200);
+                synced = theirs.endBatch(ok);
+            } else {
+                written.release();
+            }
+        }));
+        sync->start();
+        written.acquire();
+        const bool ticked = m_practice->tickPoint(point, u"2026-12-15"_s);
+        QVERIFY(sync->wait());
+        QVERIFY(synced);
+        QVERIFY(!ticked);
+        QCOMPARE(m_store->get(u"task_point"_s, point).value(u"deleted"_s).toInt(), 1);
+        QCOMPARE(m_store->get(u"task_point"_s, point).value(u"done_on"_s).toString(), QString());
+    }
+
+    void anAdditionGoesToWhatIsThereNow_data()
+    {
+        QTest::addColumn<bool>("toNote");
+        QTest::newRow("plan of the same day") << false;
+        QTest::newRow("note of the same day") << true;
+    }
+
+    void anAdditionGoesToWhatIsThereNow()
+    {
+        // A new plan for a day that has one goes into it, a block goes into the note of the day. When
+        // the sync brings more text for it at that moment, both are there afterwards (fresh check
+        // after review round 13)
+        QFETCH(bool, toNote);
+        QString lena;
+        const QString m = screenLesson(u"Lena"_s, &lena), day = u"2026-12-15"_s;
+        const QString entity = toNote ? u"note"_s : u"plan"_s;
+        const QString id = toNote ? m_data->addNote(m, day, u"Tonleiter"_s, false) : m_data->savePlan(m, QString(), day, u"Tonleiter"_s, false, QString());
+        QVERIFY(!id.isEmpty());
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            QString error;
+            if (DatabaseTestAccess::openTestMode(other, m_dir.filePath(u"history.db"_s), &error)) {
+                Store theirs(&other);
+                theirs.beginBatch();
+                const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1,
+                                                              HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0), entity, id,
+                                                              { { u"content"_s, u"Tonleiter\nBogenhaltung"_s } } } }) == 1;
+                written.release();
+                QThread::msleep(200);
+                synced = theirs.endBatch(ok);
+            } else {
+                written.release();
+            }
+        }));
+        sync->start();
+        written.acquire();
+        const bool saved = toNote ? m_data->appendToNote(m, day, u"Etüde"_s, false) : m_data->savePlan(m, QString(), day, u"Etüde"_s, false, QString()) == id;
+        QVERIFY(sync->wait());
+        QVERIFY(synced && saved);
+        for (const QString &part : { u"Tonleiter"_s, u"Bogenhaltung"_s, u"Etüde"_s })
+            QVERIFY2(stored(entity, id).contains(part), qPrintable(stored(entity, id)));
+    }
+
     void aPlanWithoutACard()
     {
         // The lesson card is made with the first task or lesson; a plan written before that (the
@@ -1627,6 +1787,8 @@ private slots:
         QCOMPARE(m_data->practiceCardInfo(m).value(u"unclosed"_s).toString(), day);
         QVERIFY(!m_data->postponePreparation(m, day, plan).isEmpty());
         QCOMPARE(m_practice->lesson(entry).value(u"date"_s).toString(), day);
+        // Its marks stay, and the question before it says nothing else (OP-87)
+        QVERIFY(!m_data->discardClearsMarks(m, day));
         QVERIFY(m_data->discardPreparation(m, day, QString()));
         QCOMPARE(m_practice->lesson(entry).value(u"state"_s).toInt(), 0);
         QCOMPARE(dueOn(m, day), QStringList { t });
@@ -1636,6 +1798,7 @@ private slots:
         QVERIFY(!m_data->practiceLesson(m, day).value(u"prepared"_s).toBool());
         QVERIFY(m_data->savePracticePreparation(m, u"2026-12-22"_s, { t }, QString(), later));
         QCOMPARE(m_data->practicePreparations(m).size(), 1);
+        QVERIFY(m_data->discardClearsMarks(m, u"2026-12-22"_s));
     }
 
     void discardingKeepsWhatTheCardDoesNotShow()

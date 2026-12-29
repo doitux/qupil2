@@ -129,6 +129,11 @@ void DataService::bump()
 
 // ---------------------------------------------------------------------------- SQL helpers
 
+int DataService::failedReads() const
+{
+    return m_failedReads + m_store->failedReads();
+}
+
 QVariantList DataService::rows(const QString &sql, const QVariantList &binds) const
 {
     QVariantList out;
@@ -283,6 +288,7 @@ QVariant DataService::setting(const QString &key, const QVariant &fallback) cons
 
 bool DataService::setSetting(const QString &key, const QVariant &given)
 {
+    Qupil::Store::Transaction write(m_store);
     // A list from QML can arrive as a JavaScript array (QJSValue), e.g. through a var signal parameter
     const QVariant value = given.metaType() == QMetaType::fromType<QJSValue>() ? given.value<QJSValue>().toVariant() : given;
     QString text;
@@ -293,8 +299,8 @@ bool DataService::setSetting(const QString &key, const QVariant &given)
     else
         text = value.toString();
     if (m_store->get(u"setting"_s, key).isEmpty())
-        return !m_store->create(u"setting"_s, { { u"id"_s, key }, { u"value"_s, text } }).isEmpty();
-    return m_store->update(u"setting"_s, key, { { u"value"_s, text }, { u"deleted"_s, 0 } });
+        return write.end(!m_store->create(u"setting"_s, { { u"id"_s, key }, { u"value"_s, text } }).isEmpty());
+    return write.end(m_store->update(u"setting"_s, key, { { u"value"_s, text }, { u"deleted"_s, 0 } }));
 }
 
 QStringList DataService::listSetting(const QString &key) const
@@ -317,8 +323,8 @@ QStringList DataService::instrumentChoices() const
 
 bool DataService::setInstrumentChoices(const QStringList &names)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantList existing = rows(u"SELECT id, name FROM instrument WHERE deleted = 0"_s);
-    m_store->beginBatch();
     bool ok = true;
     QSet<QString> kept;
     for (int i = 0; i < names.size(); ++i) {
@@ -340,7 +346,7 @@ bool DataService::setInstrumentChoices(const QStringList &names)
         if (!kept.contains(id))
             ok = ok && m_store->remove(u"instrument"_s, id);
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QStringList DataService::instrumentNames() const
@@ -361,10 +367,10 @@ void DataService::ensureDefaults()
 {
     if (!m_store->database()->isOpen())
         return;
+    Qupil::Store::Transaction write(m_store);
     // A device that waits for its first sync gets the lists of the other devices
     if (m_store->database()->meta(u"awaiting_sync"_s) == u"1"_s)
         return;
-    m_store->beginBatch();
     if (setting(u"genres"_s).isNull()) {
         setSetting(u"genres"_s, QStringList {
             qtTrId("defaults.genre.song"), qtTrId("defaults.genre.baroque"), qtTrId("defaults.genre.classical"),
@@ -384,7 +390,7 @@ void DataService::ensureDefaults()
                                 "defaults.instrument.double_bass" })
             m_store->create(u"instrument"_s, { { u"name"_s, qtTrId(id) }, { u"position"_s, position++ } });
     }
-    m_store->endBatch();
+    write.end(true);
 }
 
 // ---------------------------------------------------------------------------- generic
@@ -592,6 +598,7 @@ QString DataService::autoLessonName(int kind, bool irregular, const QString &sta
 
 bool DataService::endMembership(const QString &membershipId, const QString &lessonName)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap m = m_store->get(u"membership"_s, membershipId);
     const QDate start = QDate::fromString(m.value(u"start_date"_s).toString(), Qt::ISODate);
     // Added by mistake (less than 30 days): remove; otherwise keep the history under the old name
@@ -616,14 +623,15 @@ bool DataService::endMembership(const QString &membershipId, const QString &less
             bool ok = true;
             for (const QVariant &p : rows(u"SELECT id FROM plan WHERE deleted = 0 AND membership_id = ?"_s, { membershipId }))
                 ok = ok && m_store->remove(u"plan"_s, p.toMap().value(u"id"_s).toString());
-            return ok && m_store->remove(u"membership"_s, membershipId);
+            return write.end(ok && m_store->remove(u"membership"_s, membershipId));
         }
     }
-    return m_store->update(u"membership"_s, membershipId, { { u"end_date"_s, todayIso() }, { u"previous_name"_s, lessonName } });
+    return write.end(m_store->update(u"membership"_s, membershipId, { { u"end_date"_s, todayIso() }, { u"previous_name"_s, lessonName } }));
 }
 
 QString DataService::saveLesson(const QString &id, const QVariantMap &input, const QStringList &studentIds)
 {
+    Qupil::Store::Transaction write(m_store);
     QVariantMap fields = input;
     // A student's other individual lesson to keep together with this one (only a new student here)
     const QString keepWith = fields.take(u"keep_together_with"_s).toString();
@@ -645,7 +653,6 @@ QString DataService::saveLesson(const QString &id, const QVariantMap &input, con
         fields.insert(u"auto_name"_s, 0);
     }
 
-    m_store->beginBatch();
     bool ok = true;
     QString lessonId = id;
     QString oldName;
@@ -681,15 +688,15 @@ QString DataService::saveLesson(const QString &id, const QVariantMap &input, con
         for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND lesson_id = ? AND shared_key <> ''"_s, { lessonId }))
             ok = ok && m_store->update(u"membership"_s, v.toMap().value(u"id"_s).toString(), { { u"shared_key"_s, QString() } });
     }
-    m_store->endBatch(ok);
+    ok = write.end(ok);
     m_lastId = ok ? lessonId : QString();
     return ok ? QString() : m_store->lastError();
 }
 
 bool DataService::deleteLesson(const QString &id)
 {
+    Qupil::Store::Transaction write(m_store);
     const QString name = m_store->get(u"lesson"_s, id).value(u"name"_s).toString();
-    m_store->beginBatch();
     bool ok = true;
     for (const QVariant &v : activeMembers(id))
         ok = ok && endMembership(v.toMap().value(u"membership_id"_s).toString(), name);
@@ -699,7 +706,7 @@ bool DataService::deleteLesson(const QString &id)
     // With history (ended memberships) the lesson stays as inactive record
     const int history = scalar(u"SELECT COUNT(*) FROM membership WHERE deleted = 0 AND lesson_id = ?"_s, { id }).toInt();
     ok = ok && (history > 0 ? m_store->update(u"lesson"_s, id, { { u"active"_s, 0 } }) : m_store->remove(u"lesson"_s, id));
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 // ---------------------------------------------------------------------------- students
@@ -899,6 +906,7 @@ bool DataService::updateStudent(const QString &id, const QVariantMap &fields)
 
 bool DataService::deleteStudent(const QString &id)
 {
+    Qupil::Store::Transaction write(m_store);
     // A student with an active practice-book coupling is not deleted: the link to the
     // booklet must be gone first (BookletService::endCoupling), otherwise a working link
     // stays behind without its student (D-33). The same while an ended coupling has not
@@ -909,7 +917,6 @@ bool DataService::deleteStudent(const QString &id)
     // student who has them stays, so nothing is lost (S1, review round 2)
     if (hasPracticeData(id))
         return false;
-    m_store->beginBatch();
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {
         const QString membership = v.toMap().value(u"id"_s).toString();
@@ -925,7 +932,7 @@ bool DataService::deleteStudent(const QString &id)
     for (const QVariant &v : rows(u"SELECT id FROM library_item WHERE deleted = 0 AND lent_to = ?"_s, { id }))
         ok = ok && m_store->update(u"library_item"_s, v.toMap().value(u"id"_s).toString(), { { u"lent_to"_s, QString() } });
     ok = ok && m_store->remove(u"student"_s, id);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::hasPracticeData(const QString &studentId) const
@@ -1024,9 +1031,9 @@ QVariantList DataService::togetherCandidates(const QString &studentId, const QSt
 
 bool DataService::keepTogether(const QStringList &membershipIds, bool on)
 {
+    Qupil::Store::Transaction write(m_store);
     if (membershipIds.isEmpty())
         return false;
-    m_store->beginBatch();
     bool ok = true;
     if (on) {
         // An existing key of one of them, so a third lesson joins the others
@@ -1043,7 +1050,7 @@ bool DataService::keepTogether(const QStringList &membershipIds, bool on)
         for (const QString &id : together(membershipIds.first()))
             ok = ok && m_store->update(u"membership"_s, id, { { u"shared_key"_s, QString() } });
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::keepSeparate(const QString &studentId, const QStringList &membershipIds)
@@ -1101,6 +1108,7 @@ QVariantList DataService::notes(const QString &membershipId) const
 
 QString DataService::addNote(const QString &membershipId, const QString &date, const QString &content, bool forAll)
 {
+    Qupil::Store::Transaction write(m_store);
     // Only for a lesson of the open data: a window left from other data (test mode ended
     // meanwhile) adds nothing, not even a note nobody sees (pre-check before round 12)
     if (membershipId.isEmpty() || m_store->get(u"membership"_s, membershipId).isEmpty())
@@ -1109,7 +1117,6 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
     // Lessons kept together: the note belongs to the one on its weekday
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
-    m_store->beginBatch();
     QString first;
     for (const QString &m : targets) {
         const QString id = m_store->create(u"note"_s, { { u"membership_id"_s, m }, { u"group_key"_s, key },
@@ -1117,16 +1124,15 @@ QString DataService::addNote(const QString &membershipId, const QString &date, c
         if (m == own)
             first = id;
     }
-    m_store->endBatch(!first.isEmpty());
-    return first;
+    return write.end(!first.isEmpty()) ? first : QString();
 }
 
 bool DataService::updateNote(const QString &id, const QString &date, const QString &content, bool forAll,
                              const QString &loaded, bool loadedPrivate)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"note"_s, id, forAll, loaded, loadedPrivate))
         return false;
-    m_store->beginBatch();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"note"_s, id) : QStringList { id }) {
         QVariantMap fields { { u"date"_s, date }, { u"content"_s, NoteFormat::normalized(content) } };
@@ -1137,16 +1143,16 @@ bool DataService::updateNote(const QString &id, const QString &date, const QStri
             fields.insert(u"membership_id"_s, own);
         ok = ok && m_store->update(u"note"_s, copy, fields);
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::deleteNote(const QString &id, bool forAll)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"note"_s, id) : QStringList { id })
         ok = ok && m_store->remove(u"note"_s, copy);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 // ---------------------------------------------------------------------------- lesson plans
@@ -1307,10 +1313,10 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
                               const QString &content, bool forAll, const QString &loaded)
 {
     const QString text = NoteFormat::normalized(content);
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!id.isEmpty()) {
         if (!gateAllows(u"plan"_s, id, forAll, loaded, false))
             return {};
-        m_store->beginBatch();
         bool ok = true;
         for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
             QVariantMap fields { { u"date"_s, date }, { u"content"_s, text } };
@@ -1320,7 +1326,7 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
                 fields.insert(u"membership_id"_s, own);
             ok = ok && m_store->update(u"plan"_s, copy, fields);
         }
-        return m_store->endBatch(ok) && ok ? id : QString();
+        return write.end(ok) ? id : QString();
     }
     // One plan per lesson: a new one for a date that has one already goes into it
     const QStringList all = together(membershipId);
@@ -1330,13 +1336,13 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
     if (!existing.isEmpty()) {
         const QVariantMap e = existing.first().toMap();
         const QString existingId = e.value(u"id"_s).toString();
-        return savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
-                        e.value(u"content"_s).toString());
+        const QString joined = savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
+                                        e.value(u"content"_s).toString());
+        return write.end(!joined.isEmpty()) ? joined : QString();
     }
     const QString key = newId();
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
-    m_store->beginBatch();
     QString first;
     for (const QString &m : targets) {
         const QString created = m_store->create(u"plan"_s, { { u"membership_id"_s, m }, { u"group_key"_s, key },
@@ -1344,26 +1350,25 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
         if (m == own)
             first = created;
     }
-    m_store->endBatch(!first.isEmpty());
-    return first;
+    return write.end(!first.isEmpty()) ? first : QString();
 }
 
 bool DataService::deletePlan(const QString &id, bool forAll)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id })
         ok = ok && m_store->remove(u"plan"_s, copy);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QString DataService::postponePlan(const QString &id, bool forAll)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap plan = m_store->get(u"plan"_s, id);
     if (plan.isEmpty())
         return {};
     const QString target = nextLessonDate(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString());
-    m_store->beginBatch();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
         const QVariantMap p = m_store->get(u"plan"_s, copy);
@@ -1387,12 +1392,13 @@ QString DataService::postponePlan(const QString &id, bool forAll)
                  && m_store->remove(u"plan"_s, copy);
         }
     }
-    return m_store->endBatch(ok) && ok ? target : QString();
+    return write.end(ok) ? target : QString();
 }
 
 QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
                                 const QString &loaded)
 {
+    Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     const QVariantMap plan = m_store->get(u"plan"_s, planId);
     if (plan.isEmpty() || NoteFormat::normalized(noteContent).trimmed().isEmpty())
         return {};
@@ -1401,7 +1407,6 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return {};
     const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
-    m_store->beginBatch();
     const QString note = addNote(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString(), noteContent,
                                  forAll && copies.size() > 1);
     bool ok = !note.isEmpty();
@@ -1414,7 +1419,7 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
             ok = ok && m_store->update(u"plan"_s, copy, { { u"content"_s, left } });
         ok = ok && !postponePlan(planId, forAll).isEmpty();
     }
-    return m_store->endBatch(ok) && ok ? note : QString();
+    return write.end(ok) ? note : QString();
 }
 
 QVariantList DataService::pieces(const QString &membershipId, int stateFilter) const
@@ -1460,6 +1465,7 @@ QVariantList DataService::pieceCounts(const QString &membershipId) const
 
 QString DataService::addPiece(const QString &membershipId, const QVariantMap &fields, bool forAll)
 {
+    Qupil::Store::Transaction write(m_store);
     QVariantMap f = fields;
     f.insert(u"group_key"_s, newId());
     if (!f.contains(u"start_date"_s) || f.value(u"start_date"_s).toString().isEmpty())
@@ -1467,7 +1473,6 @@ QString DataService::addPiece(const QString &membershipId, const QVariantMap &fi
     if (f.value(u"state"_s).toInt() == 4 && f.value(u"end_date"_s).toString().isEmpty())
         f.insert(u"end_date"_s, todayIso());
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { membershipId };
-    m_store->beginBatch();
     QString first;
     for (const QString &m : targets) {
         f.insert(u"membership_id"_s, m);
@@ -1475,12 +1480,12 @@ QString DataService::addPiece(const QString &membershipId, const QVariantMap &fi
         if (m == membershipId)
             first = id;
     }
-    m_store->endBatch(!first.isEmpty());
-    return first;
+    return write.end(!first.isEmpty()) ? first : QString();
 }
 
 bool DataService::updatePiece(const QString &id, const QVariantMap &fields, bool forAll)
 {
+    Qupil::Store::Transaction write(m_store);
     QVariantMap f = fields;
     f.remove(u"membership_id"_s);
     f.remove(u"group_key"_s);
@@ -1489,23 +1494,22 @@ bool DataService::updatePiece(const QString &id, const QVariantMap &fields, bool
         if (current.value(u"end_date"_s).toString().isEmpty())
             f.insert(u"end_date"_s, todayIso());
     }
-    m_store->beginBatch();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"piece"_s, id) : QStringList { id })
         ok = ok && m_store->update(u"piece"_s, copy, f);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::deletePiece(const QString &id, bool forAll)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"piece"_s, id) : QStringList { id }) {
         ok = ok && m_store->remove(u"piece"_s, copy);
         for (const QVariant &v : rows(u"SELECT id FROM event_item WHERE deleted = 0 AND piece_id = ?"_s, { copy }))
             ok = ok && m_store->remove(u"event_item"_s, v.toMap().value(u"id"_s).toString());
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 QStringList DataService::composers() const
@@ -1661,19 +1665,20 @@ QVariantList DataService::pieceCopies(const QString &groupKey) const
 
 QString DataService::saveEvent(const QString &id, const QVariantMap &fields)
 {
+    Qupil::Store::Transaction write(m_store);
     if (id.isEmpty()) {
         QVariantMap f = fields;
         f.insert(u"state"_s, 0);
         m_lastId = m_store->create(u"event"_s, f);
-        return m_lastId;
+        return write.end(!m_lastId.isEmpty()) ? m_lastId : QString();
     }
     m_lastId = id;
-    return m_store->update(u"event"_s, id, fields) ? id : QString();
+    return write.end(m_store->update(u"event"_s, id, fields)) ? id : QString();
 }
 
 bool DataService::deleteEvent(const QString &id)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id, external_id FROM event_item WHERE deleted = 0 AND event_id = ?"_s, { id })) {
         const QVariantMap item = v.toMap();
@@ -1682,56 +1687,56 @@ bool DataService::deleteEvent(const QString &id)
             ok = ok && m_store->remove(u"external_piece"_s, item.value(u"external_id"_s).toString());
     }
     ok = ok && m_store->remove(u"event"_s, id);
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::addToProgramme(const QString &eventId, const QStringList &pieceIds)
 {
+    Qupil::Store::Transaction write(m_store);
     int position = scalar(u"SELECT COALESCE(MAX(position), -1) FROM event_item WHERE deleted = 0 AND event_id = ?"_s, { eventId }).toInt();
-    m_store->beginBatch();
     bool ok = true;
     for (const QString &piece : pieceIds)
         ok = ok && !m_store->create(u"event_item"_s, { { u"event_id"_s, eventId }, { u"piece_id"_s, piece },
                                                        { u"position"_s, ++position } }).isEmpty();
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::addExternal(const QString &eventId, const QVariantMap &fields)
 {
+    Qupil::Store::Transaction write(m_store);
     const int position = scalar(u"SELECT COALESCE(MAX(position), -1) FROM event_item WHERE deleted = 0 AND event_id = ?"_s, { eventId }).toInt() + 1;
-    m_store->beginBatch();
     const QString external = m_store->create(u"external_piece"_s, fields);
     const bool ok = !external.isEmpty()
                     && !m_store->create(u"event_item"_s, { { u"event_id"_s, eventId }, { u"external_id"_s, external },
                                                            { u"position"_s, position } }).isEmpty();
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::removeFromProgramme(const QString &itemId)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap item = m_store->get(u"event_item"_s, itemId);
-    m_store->beginBatch();
     bool ok = m_store->remove(u"event_item"_s, itemId);
     if (!item.value(u"external_id"_s).toString().isEmpty())
         ok = ok && m_store->remove(u"external_piece"_s, item.value(u"external_id"_s).toString());
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::reorderProgramme(const QString &, const QStringList &itemIds)
 {
-    m_store->beginBatch();
+    Qupil::Store::Transaction write(m_store);
     bool ok = true;
     for (int i = 0; i < itemIds.size(); ++i)
         ok = ok && m_store->update(u"event_item"_s, itemIds.at(i), { { u"position"_s, i } });
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 bool DataService::setEventState(const QString &id, int state, bool addActivities, bool finishPieces)
 {
+    Qupil::Store::Transaction write(m_store);
     const QVariantMap e = m_store->get(u"event"_s, id);
     if (e.isEmpty())
         return false;
-    m_store->beginBatch();
     bool ok = m_store->update(u"event"_s, id, { { u"state"_s, state } });
     if (state == 1 && (addActivities || finishPieces)) {
         for (const QVariant &v : rows(u"SELECT p.group_key, p.composer, p.title FROM event_item i JOIN piece p ON p.id = i.piece_id "
@@ -1757,7 +1762,7 @@ bool DataService::setEventState(const QString &id, int state, bool addActivities
             }
         }
     }
-    return m_store->endBatch(ok) && ok;
+    return write.end(ok);
 }
 
 // ---------------------------------------------------------------------------- notices
@@ -1849,10 +1854,11 @@ QVariantMap DataService::birthdayNote(const QString &studentId) const
 
 void DataService::greetBirthday(const QString &studentId)
 {
+    Qupil::Store::Transaction write(m_store);
     // The date of the birthday: next year's birthday shows again
     const QString date = birthdayNote(studentId).value(u"date"_s).toString();
     if (!date.isEmpty())
-        setSetting(u"birthday_greeted:"_s + studentId, date);
+        write.end(setSetting(u"birthday_greeted:"_s + studentId, date));
 }
 
 QVariantList DataService::reminders() const
@@ -2230,12 +2236,12 @@ int DataService::importCsv(const QUrl &file, bool utf8, const QVariantMap &mappi
     const auto table = Qupil::Csv::parse(readFile(file), utf8);
     if (!table)
         return 0;
+    Qupil::Store::Transaction write(m_store);   // after the file is read: the sync waits meanwhile
     auto value = [&mapping](const QStringList &row, const char *field) {
         const int column = mapping.value(QString::fromLatin1(field), -1).toInt();
         return column >= 0 && column < row.size() ? row.at(column).trimmed() : QString();
     };
     int count = 0;
-    m_store->beginBatch();
     for (const QStringList &row : table->rows) {
         const QString forename = value(row, "forename");
         const QString surname = value(row, "surname");
@@ -2255,7 +2261,6 @@ int DataService::importCsv(const QUrl &file, bool utf8, const QVariantMap &mappi
                                         { u"first_lesson"_s, todayIso() } });
         ++count;
     }
-    m_store->endBatch();
-    return count;
+    return write.end(true) ? count : 0;
 }
 

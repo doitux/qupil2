@@ -1389,6 +1389,42 @@ private slots:
         QVERIFY(!m_practice->point(pp2).value(u"private"_s).toBool());
     }
 
+    void whatBecamePrivateNoLongerGoesToTheStudent()
+    {
+        // OP-57 (S4): given in a lesson, made private afterwards. The closing keeps it, the
+        // student's files must not
+        QString lena;
+        const QString card = singleCard(u"Lena"_s, &lena);
+        const QString t = m_practice->addTask(card, lena, u"Sarabande"_s);
+        const QString stays = m_practice->addPoint(t, u"Bogeneinteilung"_s);
+        const QString goes = m_practice->addPoint(t, u"Wirkt müde"_s);
+        const QString removed = m_practice->addPoint(t, u"Doch nicht"_s);
+        const QString whole = m_practice->addTask(card, lena, u"Wettbewerb?"_s);
+        const QString inside = m_practice->addPoint(whole, u"Termin"_s);
+        const QString closed = hold(card, u"2026-11-10"_s).value(0);
+        const QVariantMap before = m_store->get(u"lesson_close"_s, closed);
+        const QVariantMap given = m_practice->currentState(lena, card);
+        QCOMPARE(m_practice->studentState(lena, card), given);   // nothing private: as it was given
+
+        QVERIFY(m_practice->setPointPrivate(goes, true));
+        QVERIFY(m_store->remove(u"task_point"_s, removed));
+        QVERIFY(m_practice->setTaskPrivate(whole, true));
+        const QVariantList shown = tasksOf(m_practice->studentState(lena, card));
+        QCOMPARE(shown.size(), 1);
+        QVERIFY(!find(pointsOf(find(shown, t)), stays).isEmpty());
+        QCOMPARE(pointsOf(find(shown, t)).size(), 1);
+        const QByteArray file = QJsonDocument::fromVariant(m_practice->studentState(lena, card)).toJson();
+        for (const QString &secret : { u"Wirkt müde"_s, u"Doch nicht"_s, u"Wettbewerb?"_s, u"Termin"_s, goes, whole, inside })
+            QVERIFY2(!file.contains(secret.toUtf8()), qPrintable(secret));
+        // The closing itself is not touched (S3)
+        QCOMPARE(m_store->get(u"lesson_close"_s, closed), before);
+        QCOMPARE(m_practice->currentState(lena, card), given);
+
+        // Public again: there again, as it was given
+        QVERIFY(m_practice->setPointPrivate(goes, false));
+        QCOMPARE(pointsOf(find(tasksOf(m_practice->studentState(lena, card)), t)).size(), 2);
+    }
+
     void changeOfLessonTakesTheCard()
     {
         // Decision 17.12.2026 (A): moved into another single lesson, the card goes along; a

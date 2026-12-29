@@ -53,7 +53,7 @@ Sheet {
                 font.weight: Font.Bold
             }
             Repeater {
-                model: card.modelData.points.filter(p => !p.priv)
+                model: card.modelData.points.filter(p => !p.priv && !p.done).concat(card.modelData.points.filter(p => !p.priv && p.done))
                 IdeaPoint {
                     required property var modelData
                     text: modelData.text
@@ -73,7 +73,7 @@ Sheet {
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
-                    model: [3, 2, 1]
+                    model: [4, 1, 2, 3]   // from little to much, as in the student's app
                     Chip {
                         required property int modelData
                         kind: "filter"
@@ -88,7 +88,7 @@ Sheet {
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
-                    model: [2, 1, 0]
+                    model: [0, 1, 2]
                     Chip {
                         required property int modelData
                         kind: "filter"

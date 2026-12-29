@@ -113,6 +113,18 @@
   "es": "Profesor añadido",
   "fr": "Professeur ajouté"
  },
+ "s.days.since": {
+  "de": "Seit der Stunde am %1",
+  "en": "Since the lesson on %1",
+  "es": "Desde la clase del %1",
+  "fr": "Depuis le cours du %1"
+ },
+ "s.days.title": {
+  "de": "An welchen Tagen hast du geübt?",
+  "en": "On which days did you practise?",
+  "es": "¿Qué días has practicado?",
+  "fr": "Quels jours as-tu travaillé ?"
+ },
  "s.demo.banner": {
   "de": "Beispiel mit ausgedachten Daten – es wird nichts gesendet.",
   "en": "Example with made-up data – nothing is sent.",
@@ -185,6 +197,12 @@
   "es": "mucho",
   "fr": "beaucoup"
  },
+ "s.fb.practiced.4": {
+  "de": "gar nicht",
+  "en": "not at all",
+  "es": "nada",
+  "fr": "pas du tout"
+ },
  "s.fb.works": {
   "de": "Klappt",
   "en": "Works",
@@ -233,6 +251,12 @@
   "es": "d MMM",
   "fr": "d MMM"
  },
+ "s.fmt.weekday": {
+  "de": "ddd",
+  "en": "ddd",
+  "es": "ddd",
+  "fr": "ddd"
+ },
  "s.fmt.weekday_short": {
   "de": "ddd, d.M.",
   "en": "ddd d MMM",
@@ -262,6 +286,24 @@
   "en": "Updated %1",
   "es": "Actualizado %1",
   "fr": "Mis à jour %1"
+ },
+ "s.lesson.ensemble": {
+  "de": "Ensemble",
+  "en": "Ensemble",
+  "es": "Conjunto",
+  "fr": "Ensemble"
+ },
+ "s.lesson.group": {
+  "de": "Gruppenunterricht",
+  "en": "Group lesson",
+  "es": "Clase en grupo",
+  "fr": "Cours collectif"
+ },
+ "s.lesson.single": {
+  "de": "Einzelunterricht",
+  "en": "Individual lesson",
+  "es": "Clase individual",
+  "fr": "Cours individuel"
  },
  "s.next.cancelled": {
   "de": "fällt aus",
@@ -413,17 +455,29 @@
   "es": "Copiado: %1",
   "fr": "Copié : %1"
  },
- "s.task.hints": {
-  "de": "%1 Hinweise",
-  "en": "%1 tips",
-  "es": "%1 consejos",
-  "fr": "%1 conseils"
+ "s.task.done_points": {
+  "de": "%1 erledigt",
+  "en": "%1 done",
+  "es": "%1 hechos",
+  "fr": "%1 de fait"
  },
  "s.task.open_since": {
   "de": "offen seit %1",
   "en": "open since %1",
   "es": "pendiente desde %1",
   "fr": "ouvert depuis le %1"
+ },
+ "s.task.paused_until": {
+  "de": "Pause bis etwa %1",
+  "en": "Paused until about %1",
+  "es": "En pausa hasta el %1 más o menos",
+  "fr": "En pause jusqu'au %1 environ"
+ },
+ "s.tasks.finished": {
+  "de": "Geschafft · %1",
+  "en": "Done · %1",
+  "es": "Conseguido · %1",
+  "fr": "Réussi · %1"
  },
  "s.tasks.from": {
   "de": "Aufgaben vom %1",
@@ -436,6 +490,18 @@
   "en": "No tasks right now.",
   "es": "Ahora no hay tareas.",
   "fr": "Pas de devoirs pour l'instant."
+ },
+ "s.tasks.paused": {
+  "de": "Pausiert · %1",
+  "en": "Paused · %1",
+  "es": "En pausa · %1",
+  "fr": "En pause · %1"
+ },
+ "s.tasks.running": {
+  "de": "Das läuft · %1",
+  "en": "What's on · %1",
+  "es": "En marcha · %1",
+  "fr": "En cours · %1"
  },
  "s.teacher_fallback": {
   "de": "deine Lehrkraft",

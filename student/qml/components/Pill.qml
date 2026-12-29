@@ -16,9 +16,6 @@ Rectangle {
     implicitHeight: 34
     radius: 17
     color: selected ? selectedColor : (area.pressed ? Theme.border : Theme.surfaceAlt)
-    Accessible.role: Accessible.Button
-    Accessible.name: text
-    Accessible.checked: selected
 
     T {
         id: label
@@ -29,10 +26,15 @@ Rectangle {
         color: pill.selected ? pill.selectedText : Theme.textSecondary
         wrapMode: Text.NoWrap
     }
-    MouseArea {
+    TapArea {
         id: area
         anchors.fill: parent
         anchors.margins: -4
+        ringRadius: 20
+        key: pill.objectName
+        name: pill.text
+        checkable: true
+        checked: pill.selected
         onClicked: pill.clicked()
     }
 }

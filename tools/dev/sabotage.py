@@ -13,6 +13,8 @@ CASES.json is a list of cases:
       "unit": { "binary": "tst_practice_history", "test": "endedLessonIsReadOnly", "expect": "…" } }
     { "name": "…", "edits": [ … ],
       "ui": { "case": "practice-lesson-flow", "size": "390x844", "step": "before the start is refused" } }
+    { "name": "…", "edits": [ { "file": "student/…", … } ],
+      "unit": { "app": "student", "binary": "tst_studentapp", "test": "…", "expect": "…" } }   (the student app's tests)
 
 The repository must be clean: the tool copies HEAD into $QUPIL_WORK/qt64test (tools/dev/qt64build.sh)
 and names that commit in its result. Each case changes the copy (never the repository), builds,
@@ -39,12 +41,21 @@ REPO = HERE.parents[1]
 WORK = Path(os.environ.get("QUPIL_WORK", "/home/claude/work"))
 TREE = WORK / "qt64test" / "src-tree"
 BUILD = WORK / "qt64test" / "build"
+STUDENT_BUILD = WORK / "qt64test" / "student-build"
 RECORD = False
 
 
-def build(target=None):
+def build(target=None, folder=None):
     cmd = ["cmake", "--build", ".", "-j2"] + (["--target", target] if target else [])
-    return subprocess.run(cmd, cwd=BUILD, capture_output=True, text=True)
+    return subprocess.run(cmd, cwd=folder or BUILD, capture_output=True, text=True)
+
+
+def student_folder():
+    """The student app's build of the copy, set up on first use (it has a build of its own)."""
+    if not (STUDENT_BUILD / "build.ninja").exists():
+        subprocess.run(["cmake", "-S", str(TREE / "student"), "-B", str(STUDENT_BUILD), "-G", "Ninja"],
+                       capture_output=True, text=True, check=True)
+    return STUDENT_BUILD
 
 
 def failures(output):
@@ -99,10 +110,11 @@ def run_case(case):
                 return f"PATTERN FOUND {current.count(edit['find'])} TIMES in {edit['file']}"
             path.write_text(current.replace(edit["find"], edit["replace"]), encoding="utf-8")
         if "unit" in case:
-            if build(case["unit"]["binary"]).returncode:
+            folder = student_folder() if case["unit"].get("app") == "student" else BUILD
+            if build(case["unit"]["binary"], folder).returncode:
                 return "BUILD FAILED"
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-            r = subprocess.run([f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=BUILD, env=env,
+            r = subprocess.run([f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=folder, env=env,
                                capture_output=True, text=True)
             if RECORD:
                 return "RECORD: " + " || ".join(failures(r.stdout))
@@ -163,6 +175,8 @@ def main():
         lines.append(line)
         bad += not ok
     restored = build()
+    if restored.returncode == 0 and any(c.get("unit", {}).get("app") == "student" for c in cases):
+        restored = build(folder=student_folder())
     lines.append(f"{count - bad} of {count} caught; build restored: {'ok' if restored.returncode == 0 else 'FAILED'}")
     print(lines[-1])
     if args.out:

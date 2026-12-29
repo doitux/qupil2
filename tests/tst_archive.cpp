@@ -5,10 +5,14 @@
 // back exactly; archiving again never loses the earlier content. Invented data only.
 
 #include <QGuiApplication>
+#include <QSemaphore>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QTranslator>
+
+#include <memory>
 
 #include "ArchiveFormat.h"
 #include "Clock.h"
@@ -80,6 +84,49 @@ private slots:
         QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
     }
 
+    void theArchiveHasWhatTheSyncJustBrought_data()
+    {
+        QTest::addColumn<bool>("ofEvent");
+        QTest::newRow("student") << false;
+        QTest::newRow("event") << true;
+    }
+
+    void theArchiveHasWhatTheSyncJustBrought()
+    {
+        // "Archivieren und löschen" while the sync writes from its own connection: archiving waits,
+        // and the archive holds what is there then. The deletion takes all of it, so a note that
+        // came during the wait would be nowhere (S1, review round 14)
+        QFETCH(bool, ofEvent);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Wintervorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        const QString tablet = u"0190a0b0-0000-7000-8000-0000000000d4"_s;
+        const qint64 time = HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0);
+        const QVariantMap note { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-01"_s }, { u"content"_s, u"Bourrée auswendig"_s } };
+        const Change came = ofEvent ? Change { tablet, 1, time, u"event"_s, event, { { u"location"_s, u"Bourrée-Saal"_s } } }
+                                    : Change { tablet, 1, time, u"note"_s, u"0190a0b0-2222-7000-8000-00000000000a"_s, note };
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            if (!other.open(m_dir.filePath(u"q.db"_s))) {
+                written.release();
+                return;
+            }
+            Store theirs(&other);
+            theirs.beginBatch();
+            const bool ok = theirs.applyRemote({ came }) == 1;
+            written.release();
+            QThread::msleep(300);
+            synced = theirs.endBatch(ok);
+        }));
+        sync->start();
+        written.acquire();
+        const QString id = ofEvent ? m_docs->archiveEvent(event) : m_docs->archiveStudent(m_student);
+        QVERIFY(sync->wait());
+        QVERIFY(synced && !id.isEmpty());
+        const QString html = TextPack::unpack(m_store->get(ofEvent ? u"event_archive"_s : u"student_archive"_s, id).value(u"content"_s).toString());
+        QVERIFY(html.contains(u"Bourrée"_s));
+    }
+
     void archivingAgainKeepsEarlierContent()
     {
         // First archive, then a new note, then archive again: the new entry has the new
@@ -121,6 +168,65 @@ private slots:
         QVERIFY(m_store->get(u"student_archive"_s, m_student).isEmpty());
         QVERIFY(q.exec(u"ALTER TABLE task_unreadable RENAME TO task"_s));
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);   // readable again: archived
+    }
+
+    void noProgrammeReplacesAnotherInTheArchive()
+    {
+        // Two events of the same day, time and title, and one archived again after its programme was
+        // emptied: every programme stays in the archive (S1, fresh check after review round 14)
+        const auto event = [this](const QString &piece) {
+            const QString id = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+            return m_data->addExternal(id, { { u"title"_s, piece } }) ? id : QString();
+        };
+        const QString one = event(u"Bourrée"_s), two = event(u"Gavotte"_s);
+        QVERIFY(!one.isEmpty() && !two.isEmpty());
+        const auto archived = [this] {
+            QStringList all;
+            for (const QVariantMap &e : m_store->select(u"event_archive"_s, u"deleted = 0"_s))
+                all << TextPack::unpack(e.value(u"content"_s).toString());
+            return all;
+        };
+        QVERIFY(!m_docs->archiveEvent(one).isEmpty());
+        QVERIFY(!m_docs->archiveEvent(two).isEmpty());
+        QCOMPARE(archived().filter(u"Bourrée"_s).size(), 1);
+        QCOMPARE(archived().filter(u"Gavotte"_s).size(), 1);
+
+        // Without a change no second entry
+        const QString again = m_docs->archiveEvent(one);
+        QVERIFY(!again.isEmpty());
+        QCOMPARE(archived().size(), 2);
+
+        const QVariantList programme = m_data->event(one).value(u"programme"_s).toList();
+        QVERIFY(m_data->removeFromProgramme(programme.first().toMap().value(u"itemId"_s).toString()));
+        QVERIFY(!m_docs->archiveEvent(one).isEmpty());
+        QCOMPARE(archived().size(), 3);
+        QCOMPARE(archived().filter(u"Bourrée"_s).size(), 1);
+    }
+
+    void aSingleRecordThatCannotBeReadStopsArchiving()
+    {
+        // Not only a list: one record read by its id, too (fresh check after review round 14)
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Bourrée"_s } }));
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"ALTER TABLE external_piece RENAME TO external_piece_unreadable"_s));
+        const QString refused = m_docs->archiveEvent(event);
+        QVERIFY(q.exec(u"ALTER TABLE external_piece_unreadable RENAME TO external_piece"_s));
+        QCOMPARE(refused, QString());
+        QVERIFY(m_store->select(u"event_archive"_s, u"deleted = 0"_s).isEmpty());
+    }
+
+    void anEventIsNotArchivedWithAFailedRead()
+    {
+        // The same for an event: "Archivieren und löschen" goes by the answer (review round 14)
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Wintervorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        QSqlQuery q(m_db->connection());
+        QVERIFY(q.exec(u"ALTER TABLE event_item RENAME TO event_item_unreadable"_s));
+        const QString refused = m_docs->archiveEvent(event);
+        QVERIFY(q.exec(u"ALTER TABLE event_item_unreadable RENAME TO event_item"_s));
+        QCOMPARE(refused, QString());
+        QVERIFY(m_store->select(u"event_archive"_s, u"deleted = 0"_s).isEmpty());
+        QVERIFY(!m_docs->archiveEvent(event).isEmpty());
     }
 
     void legacyUpkeepNeedsCheckedBackup()
@@ -249,6 +355,9 @@ private slots:
                                               { u"content"_s, u"Vibrato vorbereiten"_s } }).isEmpty());
         QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s }, { u"ended"_s, u"2026-12-01"_s },
                                                   { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000,\"read\":true}]"_s } }).isEmpty());
+        // Coupled a second time: the same question stands there too, not read there
+        QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-02"_s }, { u"ended"_s, u"2026-12-01"_s },
+                                                  { u"questions"_s, u"[{\"id\":\"q1\",\"text\":\"Welcher Fingersatz?\",\"at\":1763600000000}]"_s } }).isEmpty());
 
         QCOMPARE(m_docs->archiveStudent(m_student), m_student);
         const QString html = m_docs->archiveHtml(u"student_archive"_s, m_student);
@@ -258,6 +367,9 @@ private slots:
                                      u"Wintervorspiel"_s, u"Menuett G-Dur"_s, u"Suzuki Band 2"_s, u"Anmeldung Wettbewerb"_s,
                                      u"Vibrato vorbereiten"_s, u"Welcher Fingersatz?"_s, u"Tonleiter D-Dur"_s })
             QVERIFY2(html.contains(part), qPrintable(part));
+        // The question of both couplings once, and read
+        QCOMPARE(html.count(u"Welcher Fingersatz?"_s), 1);
+        QVERIFY(html.section(u"Welcher Fingersatz?"_s, 1).section(u"</tr>"_s, 0, 0).contains(qtTrId("common.yes").toHtmlEscaped()));
 
         const QString pdf = ArchiveFormat::standardVersion(html);
         for (const QString &kept : { u"Bourrée Takt 17–24"_s, practiced, u"Wintervorspiel"_s, u"Tonleiter D-Dur"_s,

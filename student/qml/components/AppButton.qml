@@ -19,8 +19,6 @@ Rectangle {
                    : (area.pressed ? Theme.border : Theme.surface)
     border.width: primary ? 0 : 1
     border.color: Theme.border
-    Accessible.role: Accessible.Button
-    Accessible.name: text
 
     Row {
         anchors.centerIn: parent
@@ -42,9 +40,11 @@ Rectangle {
             wrapMode: Text.NoWrap
         }
     }
-    MouseArea {
+    TapArea {
         id: area
         anchors.fill: parent
+        ringRadius: button.radius
+        name: button.text
         enabled: button.enabled
         onClicked: button.clicked()
     }

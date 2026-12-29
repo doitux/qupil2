@@ -2,6 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "Schema.h"
 
+#include <QDate>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
+
+#include <algorithm>
+
+#include "AnswerMerge.h"
+
 namespace Qupil {
 
 QStringList EntityDef::fieldNames() const
@@ -135,11 +145,15 @@ QList<EntityDef> buildEntities()
     // A student coupled with the practice book app: the folder in the teacher's Nextcloud,
     // its link (share id, token, password) and the key the booklet is sealed with (base64).
     // ended: the day the coupling ended (empty: active). questions: the student's questions
-    // as JSON. written: when the booklet was last written (ISO time, UTC).
+    // as JSON. written: what the device knew when it was written, as JSON {"after": {id of a coupling
+    // that had ended: what was switched off, asked and marked there}}; older versions leave it empty
+    // and never read it.
     list << EntityDef{ QStringLiteral("coupling"), {
         text("student_id"), text("server"), text("folder"), text("share_id"), text("token"), text("password"),
         text("key"), text("created"), text("ended"), integer("allow_feedback", 1), integer("allow_questions", 1),
         integer("receives", 1), text("questions"), text("written"),
+        // Schema 9: the student may mark the days he practised (JSON {ISO day: {on, at}})
+        since(integer("allow_days", 1), 9), since(text("practice_days"), 9),
     }, { QStringLiteral("student_id") } };
 
     // Activities outside lessons: continuous (weekly, e.g. orchestra) or single (e.g. a recital)
@@ -230,11 +244,12 @@ QList<EntityDef> buildEntities()
     }, { QStringLiteral("card_id"), QStringLiteral("student_id"), QStringLiteral("entry_id") }, 9 };
 
     // One answer of the student for one task in one round (I-12); round: the closing's id. Each
-    // answer is a record of its own that never changes (UUIDv5 of task, student, round and time,
-    // so every device that takes it in has the same record); the newest answer of a round counts.
+    // answer is a record of its own that never changes (UUIDv5 of its content, so every device that
+    // takes it in has the same record). times: when each part was said (JSON); per part the newest
+    // word of a round counts (AnswerMerge.h).
     list << EntityDef{ QStringLiteral("task_feedback"), {
         text("task_id"), text("student_id"), text("round"), integer("practised"), integer("works"), integer("done"),
-        integer("at"),
+        integer("at"), text("times"),
     }, { QStringLiteral("task_id") }, 9 };
 
     return list;
@@ -308,7 +323,9 @@ const QList<AddedField> &addedFields()
                                           { QStringLiteral("membership"), QStringLiteral("card_id"), 9 },
                                           { QStringLiteral("note"), QStringLiteral("visibility"), 9 },
                                           { QStringLiteral("student_archive"), QStringLiteral("internal_content"), 9 },
-                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 } };
+                                          { QStringLiteral("student_archive"), QStringLiteral("format_version"), 9 },
+                                          { QStringLiteral("coupling"), QStringLiteral("allow_days"), 9 },
+                                          { QStringLiteral("coupling"), QStringLiteral("practice_days"), 9 } };
     return list;
 }
 
@@ -387,6 +404,63 @@ QStringList createStatements(int version)
 bool isImmutable(const QString &entity)
 {
     return entity == QLatin1String("lesson_close") || entity == QLatin1String("task_feedback");
+}
+
+bool isJoined(const QString &entity, const QString &field)
+{
+    return entity == QLatin1String("coupling") && (field == QLatin1String("questions") || field == QLatin1String("practice_days"));
+}
+
+QString joined(const QString &field, const QString &ours, const QString &theirs)
+{
+    const QJsonDocument here = QJsonDocument::fromJson(ours.toUtf8()), there = QJsonDocument::fromJson(theirs.toUtf8());
+    const auto text = [](const QJsonDocument &doc) { return QString::fromUtf8(doc.toJson(QJsonDocument::Compact)); };
+    if (field == QLatin1String("practice_days")) {
+        // Per day the word that counts everywhere (Booklet::dayCounts)
+        if (!here.isObject() || !there.isObject())
+            return here.isObject() || (theirs.isEmpty() && !ours.isEmpty()) ? ours : theirs;
+        QJsonObject days = here.object();
+        const QJsonObject more = there.object();
+        for (auto it = more.constBegin(); it != more.constEnd(); ++it)
+            if (Booklet::dayCounts(it.value().toObject(), days.value(it.key()).toObject()))
+                days.insert(it.key(), it.value());
+        // Not for ever, and counted from the newest of them, not from today: the same on every device
+        const QDate newest = days.isEmpty() ? QDate() : QDate::fromString(days.keys().last(), Qt::ISODate);
+        for (const QString &day : days.keys())
+            if (newest.isValid() && day < newest.addDays(-Booklet::DaysKept).toString(Qt::ISODate))
+                days.remove(day);
+        return text(QJsonDocument(days));
+    }
+    // Every question once, and read is read
+    if (!here.isArray() || !there.isArray())
+        return here.isArray() || (theirs.isEmpty() && !ours.isEmpty()) ? ours : theirs;
+    const QString id = QStringLiteral("id"), read = QStringLiteral("read"), at = QStringLiteral("at");
+    QMap<QString, QJsonObject> all;
+    for (const QJsonArray &list : { here.array(), there.array() }) {
+        for (const QJsonValue &v : list) {
+            QJsonObject one = v.toObject();
+            const QString key = one.value(id).toString();
+            const auto known = all.constFind(key);
+            if (known != all.constEnd()) {
+                const bool wasRead = one.value(read).toBool() || known->value(read).toBool();
+                QJsonObject other = *known;
+                one.remove(read);
+                other.remove(read);
+                // One id says one thing; should it not, the same one on every device
+                if (text(QJsonDocument(other)) > text(QJsonDocument(one)))
+                    one = other;
+                if (wasRead)
+                    one.insert(read, true);
+            }
+            all.insert(key, one);
+        }
+    }
+    QList<QJsonObject> sorted = all.values();
+    std::stable_sort(sorted.begin(), sorted.end(), [&at](const QJsonObject &a, const QJsonObject &b) { return a.value(at).toDouble() < b.value(at).toDouble(); });
+    QJsonArray out;
+    for (const QJsonObject &one : std::as_const(sorted))
+        out.append(one);
+    return text(QJsonDocument(out));
 }
 
 } // namespace Schema

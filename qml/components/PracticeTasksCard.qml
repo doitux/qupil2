@@ -217,6 +217,40 @@ Card {
         Item { visible: (card.info.since || "") === ""; Layout.fillWidth: true }
     }
 
+    // The days the student practised since the last lesson (his app; decision 24.12.2026)
+    ColumnLayout {
+        id: practisedDays
+        readonly property var days: (card.info.practised || {}).days || []
+        objectName: "practisedDays"
+        visible: days.length > 0
+        Layout.fillWidth: true
+        spacing: 1
+        Accessible.role: Accessible.StaticText
+        Accessible.name: daysTitle.text + ", " + daysList.text
+        Text {
+            id: daysTitle
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTrId("practice.days", practisedDays.days.length)
+            color: Theme.text
+            font.family: Theme.fontFamily
+            font.pixelSize: 14
+            font.weight: Font.Bold
+            Accessible.ignored: true
+        }
+        Text {
+            id: daysList
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: qsTrId("practice.days.list").arg((card.info.practised || {}).text || "")
+                                              .arg(Data.formatDate((card.info.practised || {}).since || ""))
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            Accessible.ignored: true
+        }
+    }
+
     // Two devices closed differently: shown here only, the teacher chooses
     Rectangle {
         visible: !!card.info.conflict

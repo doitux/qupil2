@@ -10,6 +10,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
+#include <QAtomicInt>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QMap>
@@ -475,6 +478,44 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
+    void anEarlyReturnLeavesTheBatchAroundItAsItWas()
+    {
+        // A function in a batch that only looks and returns is no failure of the batch; one that
+        // wrote and then gave up takes everything with it, never a half (review round 14)
+        Database db;
+        QVERIFY(db.open(file(u"early-return.db"_s)));
+        Store store(&db);
+        const auto create = [&store](const QString &forename) {
+            return store.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, forename } });
+        };
+        {
+            Store::Transaction outer(&store);
+            QVERIFY(!create(u"Lena"_s).isEmpty());
+            {
+                Store::Transaction looked(&store);
+                QCOMPARE(store.select(u"student"_s).size(), 1);
+            }
+            QVERIFY(outer.end(true));
+        }
+        QCOMPARE(store.select(u"student"_s).size(), 1);
+        {
+            Store::Transaction outer(&store);
+            QVERIFY(!create(u"Mika"_s).isEmpty());
+            {
+                Store::Transaction gaveUp(&store);
+                QVERIFY(!create(u"Nora"_s).isEmpty());
+            }
+            QVERIFY(!outer.end(true));
+        }
+        QCOMPARE(store.select(u"student"_s).size(), 1);
+        {
+            Store::Transaction alone(&store);
+            QVERIFY(!create(u"Ole"_s).isEmpty());
+        }
+        QCOMPARE(store.select(u"student"_s).size(), 1);
+        QVERIFY(!create(u"Pia"_s).isEmpty());   // and nothing is left open
+    }
+
     void failedTransactionBeginIsNotSuccess()
     {
         Database db;
@@ -506,7 +547,9 @@ private slots:
         QSignalSpy spy(&store, &Store::dataChanged);
         store.beginBatch();
         QVERIFY(store.update(u"student"_s, id, { { u"forename"_s, u"Lea"_s } }));
+        QVERIFY(store.lastError().isEmpty());
         QVERIFY(!store.endBatch(true));
+        QVERIFY(!store.lastError().isEmpty());   // a form tells by it that nothing was saved
 
         QCOMPARE(spy.count(), 0);
         QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Lena"_s);
@@ -601,6 +644,350 @@ private slots:
         // Nothing new after a full exchange; applying twice changes nothing
         QVERIFY(sa.changesSince(sb.versionVector()).isEmpty());
         QCOMPARE(sb.applyRemote(sa.changesSince({})), 0);
+    }
+
+    void whatSeveralHeardIsPutTogether()
+    {
+        // The questions and practice days of a coupling: in whatever order the changes of three devices
+        // come in, everyone has all of it, on the productive database (docs/sync.md)
+        const auto joined = [](const QString &field, const QStringList &all) {
+            QString out;
+            for (const QString &one : all)
+                out = Schema::joined(field, out, one);
+            return out;
+        };
+        QStringList questions { u"[{\"id\":\"b\",\"text\":\"Wo?\",\"at\":20}]"_s,
+                                u"[{\"id\":\"a\",\"text\":\"Wann?\",\"at\":30,\"read\":true},{\"id\":\"b\",\"text\":\"Wo?\",\"at\":20}]"_s,
+                                u"[{\"id\":\"a\",\"text\":\"Wann?\",\"at\":30},{\"id\":\"b\",\"text\":\"Wo?\",\"at\":20,\"read\":true},{\"id\":\"c\",\"text\":\"Wie?\",\"at\":20}]"_s,
+                                QString(), u"{broken"_s };
+        QStringList days { u"{\"2026-11-17\":{\"on\":true,\"at\":5}}"_s, u"{\"2026-11-17\":{\"on\":false,\"at\":6},\"2026-11-18\":{\"on\":false,\"at\":7}}"_s,
+                           u"{\"2026-11-18\":{\"on\":true,\"at\":7},\"2026-11-19\":{\"on\":true,\"at\":1}}"_s, QString(), u"[]"_s };
+        const QString allQuestions = u"[{\"at\":20,\"id\":\"b\",\"read\":true,\"text\":\"Wo?\"},{\"at\":20,\"id\":\"c\",\"text\":\"Wie?\"},{\"at\":30,\"id\":\"a\",\"read\":true,\"text\":\"Wann?\"}]"_s;
+        const QString allDays = u"{\"2026-11-17\":{\"at\":6,\"on\":false},\"2026-11-18\":{\"at\":7,\"on\":true},\"2026-11-19\":{\"at\":1,\"on\":true}}"_s;
+        std::sort(questions.begin(), questions.end());
+        do {
+            QCOMPARE(joined(u"questions"_s, questions), allQuestions);
+            QCOMPARE(joined(u"questions"_s, { joined(u"questions"_s, questions.mid(0, 2)), joined(u"questions"_s, questions.mid(2)) }), allQuestions);
+        } while (std::next_permutation(questions.begin(), questions.end()));
+        std::sort(days.begin(), days.end());
+        do {
+            QCOMPARE(joined(u"practice_days"_s, days), allDays);
+            QCOMPARE(joined(u"practice_days"_s, { joined(u"practice_days"_s, days.mid(0, 2)), joined(u"practice_days"_s, days.mid(2)) }), allDays);
+        } while (std::next_permutation(days.begin(), days.end()));
+
+        // Days are kept 120 days, counted from the newest one: the field does not grow for ever, and
+        // it is the same in every order
+        const QString old = u"{\"2026-07-20\":{\"on\":true,\"at\":1},\"2026-07-22\":{\"on\":true,\"at\":1}}"_s;   // 122 and 120 days before the 19th
+        const QString kept = QString(allDays).insert(1, u"\"2026-07-22\":{\"at\":1,\"on\":true},"_s);
+        QCOMPARE(joined(u"practice_days"_s, days + QStringList { old }), kept);
+        QCOMPARE(joined(u"practice_days"_s, QStringList { old } + days), kept);
+        QCOMPARE(joined(u"practice_days"_s, { old, allDays, old }), kept);
+
+        // Through the sync, three devices, each of them changed without knowing the others
+        Database db[4];
+        std::unique_ptr<Store> store[4];
+        for (int i = 0; i < 4; ++i) {
+            QVERIFY(db[i].open(file(u"joined-%1.db"_s.arg(i))));
+            QCOMPARE(db[i].schemaVersion(), 8);
+            db[i].clock().setWallClock(&TestCore::fakeWall);
+            store[i] = std::make_unique<Store>(&db[i]);
+        }
+        const QString id = store[0]->create(u"coupling"_s, { { u"student_id"_s, u"s"_s } });
+        QVERIFY(store[1]->applyRemote(store[0]->changesSince({})) > 0);
+        QVERIFY(store[2]->applyRemote(store[0]->changesSince({})) > 0);
+        int device = 0;
+        for (const QString &one : { questions.at(0), questions.at(1), questions.at(2), questions.at(3), questions.at(4) })
+            if (one.startsWith(u'['))
+                QVERIFY(store[device++]->update(u"coupling"_s, id, { { u"questions"_s, one } }));
+        QCOMPARE(device, 3);
+        QVERIFY(store[1]->update(u"coupling"_s, id, { { u"token"_s, u"T"_s } }));
+        const auto from = [&](int to, int i) { return store[to]->applyRemote(store[i]->changesSince(store[to]->versionVector())) >= 0; };
+        QVERIFY(from(3, 2) && from(3, 0) && from(3, 1));   // the newest one first
+        QVERIFY(from(0, 1) && from(1, 0) && from(0, 2) && from(2, 0) && from(1, 2));
+        for (const auto &one : store) {
+            QCOMPARE(one->get(u"coupling"_s, id).value(u"questions"_s).toString(), allQuestions);
+            QCOMPARE(one->get(u"coupling"_s, id).value(u"token"_s).toString(), u"T"_s);   // every other field as before
+        }
+        QCOMPARE(store[3]->applyRemote(store[0]->changesSince({})), 0);
+        // A writer that knows less takes nothing out
+        QVERIFY(store[0]->update(u"coupling"_s, id, { { u"questions"_s, u"[]"_s } }));
+        QCOMPARE(store[0]->get(u"coupling"_s, id).value(u"questions"_s).toString(), allQuestions);
+        QVERIFY(store[0]->changesSince(store[3]->versionVector()).isEmpty());
+    }
+
+    void compactingTheLogKeepsWhatSeveralHeard()
+    {
+        // Several log rows of one record become one (compactChangeLog). A new device is built from the
+        // log alone: it has to know the same as from all the rows, also of the fields that are put
+        // together instead of replaced (review round 12). On the productive database, the ways random
+        const QString a = u"0190a0b0-0000-7000-8000-0000000000a1"_s, b = u"0190a0b0-0000-7000-8000-0000000000b2"_s;
+        const QString row = u"0190a0b0-2222-7000-8000-00000000000c"_s;
+        const auto questions = [](const QStringList &all) {   // "2r": the second one, read
+            QJsonArray list;
+            for (const QString &one : all) {
+                QJsonObject q { { u"id"_s, u"q"_s + one.left(1) }, { u"text"_s, u"Frage "_s + one.left(1) }, { u"at"_s, one.left(1).toInt() } };
+                if (one.endsWith(u'r'))
+                    q.insert(u"read"_s, true);
+                list.append(q);
+            }
+            return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
+        };
+        const auto change = [&](const QString &origin, qint64 seq, qint64 ms, const QVariantMap &fields) {
+            return Change { origin, seq, HybridClock::make(1'800'000'000'000 + ms, int(seq)), u"coupling"_s, row, fields };
+        };
+        int number = 0;
+        // What a device says after these changes, after the compaction, and a new device built from it
+        const auto check = [&](const QList<Change> &changes, QStringList *says) {
+            Database db, fresh;
+            QVERIFY(db.open(file(u"compact-%1.db"_s.arg(++number))));
+            QVERIFY(fresh.open(file(u"compact-%1.db"_s.arg(++number))));
+            QCOMPARE(db.schemaVersion(), 8);
+            Store store(&db), other(&fresh);
+            QVERIFY(store.applyRemote(changes) >= 0);
+            const auto read = [&](Store &from) {
+                const QVariantMap c = from.get(u"coupling"_s, row);
+                *says << c.value(u"questions"_s).toString() + u" "_s + c.value(u"allow_feedback"_s).toString();
+            };
+            read(store);
+            QString error;
+            QVERIFY2(db.compactChangeLog(&error), qPrintable(error));
+            read(store);
+            QVERIFY(other.applyRemote(store.changesSince({})) >= 0);
+            read(other);
+            *says << QString::number(store.changesSince({}).size());
+        };
+
+        // An earlier version on A took B's write as a whole and wrote again within two seconds
+        QStringList says;
+        check({ change(a, 10, 0, { { u"questions"_s, questions({ u"1"_s }) }, { u"allow_feedback"_s, 0 } }), change(b, 5, 500, { { u"questions"_s, questions({ u"2"_s }) } }),
+                change(a, 11, 1000, { { u"questions"_s, questions({ u"2r"_s }) }, { u"allow_feedback"_s, 1 } }) }, &says);
+        if (QTest::currentTestFailed())
+            return;
+        const QString all = Schema::joined(u"questions"_s, questions({ u"1"_s, u"2r"_s }), QString()) + u" 1"_s;
+        QCOMPARE(says, (QStringList { all, all, all, u"2"_s }));   // the switch as before: the later one
+
+        QRandomGenerator dice(12);
+        int fewer = 0;
+        for (int way = 0; way < 60; ++way) {
+            QList<Change> changes;
+            qint64 seq[2] { 0, 0 }, ms = 0;
+            for (int i = 0; i < 12; ++i) {
+                const int d = dice.bounded(2);
+                ms += dice.bounded(1500);
+                QStringList some;
+                for (int q = 1; q <= 5; ++q)
+                    if (dice.bounded(3) == 0)
+                        some << QString::number(q) + (dice.bounded(3) == 0 ? u"r"_s : QString());
+                changes << change(d == 0 ? a : b, ++seq[d], ms, { { u"questions"_s, questions(some) } });
+            }
+            says.clear();
+            check(changes, &says);
+            if (QTest::currentTestFailed())
+                return;
+            QCOMPARE(says.at(1), says.at(0));
+            QCOMPARE(says.at(2), says.at(0));
+            fewer += says.at(3).toInt() < changes.size() ? 1 : 0;
+        }
+        QVERIFY(fewer > 30);   // it was compacted
+
+        // The way it comes about: a file of an old version in the folder, later a new folder
+        MemoryFolder cloud, moved;
+        Database c, d;
+        QVERIFY(c.open(file(u"compact-c.db"_s)));
+        QVERIFY(d.open(file(u"compact-d.db"_s)));
+        Store sc(&c), sd(&d);
+        FolderSync fc(&sc, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fc.unlock(u"Geige 3/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        const auto put = [&](const QString &origin, qint64 first, const QStringList &values, qint64 ms) {
+            QJsonArray list;
+            qint64 seq = first;
+            for (const QString &value : values) {
+                list.append(QJsonArray { origin, double(seq), HybridClock::format(HybridClock::make(1'800'000'000'000 + ms, int(seq)), origin),
+                                         u"coupling"_s, row, u"questions"_s, Store::encodeValue(value) });
+                ++seq;
+                ms += 1000;
+            }
+            const QByteArray plain = qCompress(QJsonDocument(QJsonObject { { u"v"_s, 1 }, { u"changes"_s, list } }).toJson(QJsonDocument::Compact), 6);
+            const QString name = u"%1-%2.bin"_s.arg(first, 12, 10, QLatin1Char('0')).arg(seq - 1, 12, 10, QLatin1Char('0'));
+            cloud.folders.insert(u"Qupil/changes"_s);
+            cloud.folders.insert(u"Qupil/changes/"_s + origin);
+            cloud.files.insert(u"Qupil/changes/"_s + origin + u'/' + name, Crypto::seal(key, plain, (origin + u'/' + name).toUtf8()));
+        };
+        put(a, 1, { questions({ u"1"_s }), questions({ u"2r"_s }) }, 0);
+        put(b, 1, { questions({ u"2"_s }) }, 500);
+        FolderSync::Stats stats;
+        QCOMPARE(fc.run(key, u"Laptop"_s, &stats), FolderSync::Status::Ok);
+        QCOMPARE(sc.changesOf(a, 0).size(), 1);   // compacted
+        FolderSync toNew(&sc, &moved), fromNew(&sd, &moved);
+        const QByteArray newKey = toNew.unlock(u"Geige 4/4"_s, &status);
+        QCOMPARE(status, FolderSync::Status::Ok);
+        QCOMPARE(toNew.run(newKey, u"Laptop"_s, &stats), FolderSync::Status::Ok);
+        QCOMPARE(fromNew.run(fromNew.unlock(u"Geige 4/4"_s, &status), u"Tablet"_s, &stats), FolderSync::Status::Ok);
+        const QString here = sc.get(u"coupling"_s, row).value(u"questions"_s).toString();
+        QCOMPARE(here + u" 1"_s, all);
+        QCOMPARE(sd.get(u"coupling"_s, row).value(u"questions"_s).toString(), here);
+    }
+
+    void aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame()
+    {
+        // The sync writes from a second connection while the app is used. A save in the middle of it
+        // waits, and what is put together (Schema::isJoined) is put together with what the sync has
+        // brought by then, not with what was there before the wait (review round 13)
+        const QString path = file(u"twoconnections.db"_s);
+        const auto question = [](int n, bool read = false) {
+            QJsonObject q { { u"id"_s, u"q%1"_s.arg(n, 4, 10, QLatin1Char('0')) }, { u"text"_s, u"Frage"_s }, { u"at"_s, n } };
+            if (read)
+                q.insert(u"read"_s, true);
+            return q;
+        };
+        const auto text = [](const QJsonArray &list) { return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)); };
+        Database db;
+        QVERIFY(db.open(path));
+        QCOMPARE(db.schemaVersion(), 8);
+        Store store(&db);
+        const QString id = store.create(u"coupling"_s, { { u"questions"_s, text({ question(1) }) } });
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Ada"_s } });
+        const QString tablet = u"0190a0b0-0000-7000-8000-0000000000d4"_s;
+        const auto arrived = [&](int n) {
+            return Change { tablet, n, HybridClock::make(QDateTime::currentMSecsSinceEpoch(), 0), u"coupling"_s, id, { { u"questions"_s, text({ question(n + 1) }) } } };
+        };
+
+        // The sync is in the middle of its transaction
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            if (!other.open(path)) {
+                written.release();
+                return;
+            }
+            Store theirs(&other);
+            theirs.beginBatch();
+            const bool ok = theirs.applyRemote({ arrived(1) }) == 1;
+            written.release();
+            QThread::msleep(400);
+            synced = theirs.endBatch(ok);
+        }));
+        sync->start();
+        written.acquire();
+        const bool saved = store.update(u"coupling"_s, id, { { u"questions"_s, text({ question(1, true) }) } });
+        const QString error = store.lastError();
+        QVERIFY(sync->wait());
+        QVERIFY(synced);
+        QVERIFY2(saved, qPrintable(error));
+        QCOMPARE(store.get(u"coupling"_s, id).value(u"questions"_s).toString(), text({ question(1, true), question(2) }));
+
+        // Again and again, at whatever moment: every save works, nothing that came is gone, and a new
+        // device built from the log says the same
+        const int many = 150;
+        QAtomicInt failed = 0;
+        sync.reset(QThread::create([&] {
+            Database other;
+            if (!other.open(path)) {
+                failed = 1;
+                return;
+            }
+            Store theirs(&other);
+            for (int n = 2; n <= many; ++n) {
+                if (theirs.applyRemote({ arrived(n) }) < 0)
+                    failed.ref();
+                QThread::msleep(2);
+            }
+        }));
+        sync->start();
+        int saves = 0, refused = 0;
+        while (!sync->isFinished() || saves < 20) {
+            ++saves;
+            refused += store.update(u"coupling"_s, id, { { u"questions"_s, text({ question(saves % many + 1, true) }) } }) ? 0 : 1;
+            refused += store.update(u"student"_s, student, { { u"forename"_s, u"Ada %1"_s.arg(saves) } }) ? 0 : 1;
+        }
+        QVERIFY(sync->wait());
+        QCOMPARE(failed.loadRelaxed(), 0);
+        QCOMPARE(refused, 0);
+        const QString here = store.get(u"coupling"_s, id).value(u"questions"_s).toString();
+        QCOMPARE(QJsonDocument::fromJson(here.toUtf8()).array().size(), many + 1);
+        Database fresh;
+        QVERIFY(fresh.open(file(u"twoconnections-new.db"_s)));
+        Store built(&fresh);
+        QVERIFY(built.applyRemote(store.changesSince({})) > 0);
+        QCOMPARE(built.get(u"coupling"_s, id).value(u"questions"_s).toString(), here);
+    }
+
+    void aFormWithAnUnchangedFieldKeepsWhatCame()
+    {
+        // A form sends all of its fields. One the user did not change is no change, also when the
+        // sync brings another value for it while the save waits (fresh check after review round 13)
+        const QString path = file(u"unchangedfield.db"_s);
+        Database db;
+        QVERIFY(db.open(path));
+        Store store(&db);
+        const QString id = store.create(u"student"_s, { { u"forename"_s, u"Ada"_s }, { u"surname"_s, u"Muster"_s } });
+        QSemaphore written;
+        bool synced = false;
+        std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database other;
+            if (!other.open(path)) {
+                written.release();
+                return;
+            }
+            Store theirs(&other);
+            theirs.beginBatch();
+            const bool ok = theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1, HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 1000, 0),
+                                                          u"student"_s, id, { { u"surname"_s, u"Beispiel"_s } } } }) == 1;
+            written.release();
+            QThread::msleep(200);
+            synced = theirs.endBatch(ok);
+        }));
+        sync->start();
+        written.acquire();
+        const bool saved = store.update(u"student"_s, id, { { u"forename"_s, u"Ida"_s }, { u"surname"_s, u"Muster"_s } });
+        QVERIFY(sync->wait());
+        QVERIFY(synced && saved);
+        QCOMPARE(store.get(u"student"_s, id).value(u"forename"_s).toString(), u"Ida"_s);
+        QCOMPARE(store.get(u"student"_s, id).value(u"surname"_s).toString(), u"Beispiel"_s);
+    }
+
+    void aWriteOnThisDeviceIsTheNewest_data()
+    {
+        QTest::addColumn<bool>("restart");
+        QTest::newRow("at once") << false;
+        QTest::newRow("after a restart") << true;
+    }
+
+    void aWriteOnThisDeviceIsTheNewest()
+    {
+        // The clock of another device is two minutes ahead. The sync, on its own connection, brought
+        // its change; the app's connection has not heard of that time. A change made here after it
+        // counts on every device, not only on this one (fresh check after review round 13)
+        QFETCH(bool, restart);
+        const QString path = file(u"newest-%1.db"_s.arg(restart));
+        auto db = std::make_unique<Database>();
+        QVERIFY(db->open(path));
+        auto store = std::make_unique<Store>(db.get());
+        const QString id = store->create(u"student"_s, { { u"forename"_s, u"Ada"_s } });
+        {
+            Database other;
+            QVERIFY(other.open(path));
+            Store theirs(&other);
+            QCOMPARE(theirs.applyRemote({ Change { u"0190a0b0-0000-7000-8000-0000000000d4"_s, 1, HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 120000, 0),
+                                                   u"student"_s, id, { { u"forename"_s, u"Ida"_s } } } }), 1);
+        }
+        if (restart) {
+            QVERIFY(!store->create(u"student"_s, { { u"forename"_s, u"Mia"_s } }).isEmpty());   // writes the app's clock, an earlier one
+            store.reset();
+            db = std::make_unique<Database>();
+            QVERIFY(db->open(path));
+            store = std::make_unique<Store>(db.get());
+        }
+        QVERIFY(store->update(u"student"_s, id, { { u"forename"_s, u"Eva"_s } }));
+        Database fresh;
+        QVERIFY(fresh.open(file(u"newest-new-%1.db"_s.arg(restart))));
+        Store built(&fresh);
+        QVERIFY(built.applyRemote(store->changesSince({})) > 0);
+        QCOMPARE(store->get(u"student"_s, id).value(u"forename"_s).toString(), u"Eva"_s);
+        QCOMPARE(built.get(u"student"_s, id).value(u"forename"_s).toString(), u"Eva"_s);
     }
 
     void rewriteInPlace()
@@ -2082,6 +2469,15 @@ private slots:
             QVERIFY(!Schema::entity(table, 8));
             QVERIFY(Schema::entity(table, 9));
         }
+        // The student's practice days and the switch for them (decision 24.12.2026)
+        const EntityDef *coupling8 = Schema::entity(u"coupling"_s, 8);
+        const EntityDef *coupling9 = Schema::entity(u"coupling"_s, 9);
+        for (const QString &field : { u"allow_days"_s, u"practice_days"_s }) {
+            QVERIFY2(!v8.contains(field) && v9.contains(field), qPrintable(field));
+            QVERIFY(!coupling8->hasField(field, 8));
+            QVERIFY(coupling9->hasField(field, 9));
+        }
+        QVERIFY(v9.contains(u"allow_days INTEGER NOT NULL DEFAULT 1"_s));
         QVERIFY(!v8.contains(u"card_id TEXT"_s));
         QVERIFY(!v8.contains(u"visibility INTEGER"_s));
         QVERIFY(v9.contains(u"card_id TEXT NOT NULL DEFAULT ''"_s));
@@ -2642,8 +3038,11 @@ private slots:
         QCOMPARE(db.schemaVersion(), 8);
     }
 
-    void compactionAbortsOnConcurrentSchemaChange()
+    void compactionKeepsASchemaChangeOut()
     {
+        // A change to schema 9 from another connection in the middle of the compaction: it has to
+        // wait until the compaction is through, and then finds a whole log. After it nothing is
+        // compacted any more
         const QString path = file(u"v8-compact-race.db"_s);
         Database db;
         QVERIFY(db.open(path));
@@ -2653,8 +3052,7 @@ private slots:
         const QStringList changesBefore = changeLogSnapshot(db);
         QVERIFY(!changesBefore.isEmpty());
 
-        QStringList schemasAfterMigration;
-        DatabaseTestAccess::setCompactCheckHook(db, [&]() {
+        const auto toSchema9 = [&](QString *why) {
             const QString connection = u"qupil-race-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces);
             bool ok = false;
             {
@@ -2662,28 +3060,39 @@ private slots:
                 other.setDatabaseName(path);
                 if (other.open()) {
                     QSqlQuery q(other);
-                    ok = q.exec(u"PRAGMA busy_timeout = 10000"_s)
+                    ok = q.exec(u"PRAGMA busy_timeout = 100"_s)
                          && q.exec(u"ALTER TABLE change_log ADD COLUMN schema INTEGER NOT NULL DEFAULT -1"_s)
                          && q.exec(u"UPDATE change_log SET schema = seq + 3"_s)
                          && q.exec(u"UPDATE meta SET value = '9' WHERE key = 'schema_version'"_s);
-                    if (ok)
-                        schemasAfterMigration = changeLogSchemaSnapshot(other);
+                    *why = q.lastError().text();
                     other.close();
                 }
             }
             QSqlDatabase::removeDatabase(connection);
             return ok;
+        };
+        QString why, error;
+        bool cameIn = true;
+        DatabaseTestAccess::setCompactCheckHook(db, [&]() {
+            cameIn = toSchema9(&why);
+            return true;
         });
+        const bool compacted = db.compactChangeLog(&error);
+        QVERIFY(!cameIn);
+        QVERIFY2(compacted, qPrintable(error));
+        QVERIFY2(why.contains(u"locked"_s), qPrintable(why));
+        QVERIFY(!hasColumn(db, u"change_log"_s, u"schema"_s));
+        QCOMPARE(changeLogSnapshot(db), changesBefore);
+        QCOMPARE(db.meta(u"schema_version"_s), u"8"_s);
 
-        QString error;
+        // Now it comes in, and the next compaction leaves the log alone
+        QVERIFY2(toSchema9(&why), qPrintable(why));
+        const QStringList schemas = changeLogSchemaSnapshot(db.connection());
+        QVERIFY(!schemas.isEmpty());
         QVERIFY(!db.compactChangeLog(&error));
         QVERIFY(!error.isEmpty());
-        QVERIFY(!schemasAfterMigration.isEmpty());
-        QVERIFY(hasColumn(db, u"change_log"_s, u"schema"_s));
-        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemasAfterMigration);
+        QCOMPARE(changeLogSchemaSnapshot(db.connection()), schemas);
         QCOMPARE(changeLogSnapshot(db), changesBefore);
-        QCOMPARE(db.meta(u"schema_version"_s), u"9"_s);
-        QCOMPARE(db.schemaVersion(), 8);
     }
 
     void unreadableDatabaseIsKeptWithItsWal()

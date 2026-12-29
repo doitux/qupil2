@@ -135,10 +135,12 @@ Jeder größere Auftrag muss vorab enthalten:
 Vor neuer Infrastruktur ist zu prüfen, ob die Aufgabe mit den vorhandenen
 Komponenten lösbar ist. Entwickelt wird in überschaubaren, funktionsbezogenen
 Schritten; nach Möglichkeit liefert jeder Schritt einen nutzbaren
-Zwischenstand. Keine ungefragten Architektur-Nebenprojekte.
+Zwischenstand. Keine ungefragten Architektur-Nebenprojekte: Ein größerer Umbau
+wird vorgeschlagen (§4.8), nicht still begonnen – und nicht verschwiegen.
 
 Tritt ein bisher nicht erkannter Sicherheitsfehler auf, wird er im kleinsten
-angemessenen Umfang korrigiert. Erscheint stattdessen eine größere
+angemessenen Umfang korrigiert; beim zweiten Fehler derselben Art gilt §4.8,
+Punkt 2. Erscheint stattdessen eine größere
 Umgestaltung nötig, sind Ursache und einfache Alternativen zu dokumentieren und
 eine ausdrückliche Entscheidung einzuholen.
 
@@ -262,7 +264,8 @@ TextTouch) war ein Prozessfehler, kein Mangel an Tiefe.
    TextTouch; `Schema::Version` bleibt 8 und `SyncFormat::Version` bleibt 2,
    bis sie ausdrücklich freigegeben werden; offene Punkte stehen mit Stand und
    Nachweis im Bericht ihrer Phase, Prüfberichte haben Auftrag „ganzer Code“ und
-   einen Abgleich mit Belegen (§4.7). Ändert sich ein Datenweg (`src/core`,
+   einen Abgleich mit Belegen (§4.7; als Test zählen die Tests beider Apps, `tests/` und
+   `student/tests/`). Ändert sich ein Datenweg (`src/core`,
    Datenklassen in `src/app`) ohne einen Test, der diese Klasse benutzt, gibt es
    eine Warnung (Aufruf mit `--base`). Eine Regel ändert sich nur zusammen mit diesem
    Abschnitt. Eine automatische Prüfung aller Symbole auf eine Tippfunktion ist
@@ -395,7 +398,8 @@ Die Prüfung selbst hat Gegentests (`tools/dev/test_check_rules.py`): Berichte,
 die durchfallen müssen.
 
 Pflichtzeilen im Abgleich (die Regelprüfung liest diese Liste; eine neue Regel
-in §4.6 oder §4.7 bekommt hier ihren Schlüssel):
+in §4.6 bis §4.8 bekommt hier ihren Schlüssel; „Berichte ab JJJJ-MM-TT“ nimmt
+ältere aus):
 <!-- abgleich-start -->
 - `A-4.6.1` Erst suchen, dann bauen
 - `A-4.6.2` Datenpfade zuerst mit Test: roter Commit vor dem Code, roter Lauf genannt, Gegenprobe
@@ -414,6 +418,7 @@ in §4.6 oder §4.7 bekommt hier ihren Schlüssel):
 - `A-4.7-Fälle` Fünf Fälle vor dem Review
 - `A-4.7-Reparatur` Reparaturen mit Zeitpunkt- und Gegner-Gegenprobe
 - `A-4.7-Runden` Review-Runden mit festem Ende
+- `A-4.8` Grundriss geprüft: gleiche Fehler an der Ursache behoben, Umbauten vorgeschlagen (Berichte ab 2026-12-24)
 <!-- abgleich-end -->
 
 Der Reviewer antwortet mit Befunden nach §4.2. Danach gilt die Stoppregel
@@ -472,6 +477,30 @@ externe Testgruppe, Datenschutz.
 Vor jedem Commit mit Oberflächenänderungen werden neue Listen, Menüs und
 Pop-ups im Oberflächentest geöffnet, ein Eintrag markiert und das Bild
 angesehen (gewünscht 09.11.2026); die Lesbarkeitsprüfung läuft dabei mit.
+
+### 4.8 Sauberer Grundriss statt Flickwerk (Nutzerentscheidung 28.12.2026)
+
+Eine Reparatur, die nur die gemeldete Stelle schließt, ist ein Anbau. Viele davon
+machen den Code unübersichtlich, jede Änderung teurer und neue Fehler
+wahrscheinlicher. Verbindlich:
+
+1. **Kleines Aufräumen gehört zur Arbeit** und wird nicht erst erfragt: doppelte
+   Stellen zusammenlegen, Totes entfernen, Namen und Kommentare berichtigen – dort, wo
+   ohnehin geändert wird, mit unverändertem Verhalten und grünen Tests.
+2. **Beim zweiten Fehler derselben Art zuerst die Ursache.** Dann wird nicht die
+   nächste Stelle geflickt, sondern gesucht, warum der Fehler möglich ist, und an einer
+   Stelle behoben, durch die alle Wege gehen. Am besten so, dass man es nicht mehr
+   vergessen kann; geht das nicht, hält eine Regelprüfung neue Ausreißer auf.
+3. **Vor jeder Phase wird der Grundriss geprüft:** zu große Dateien und Klassen,
+   mehrfach gebaute Abläufe, Aufgaben am falschen Ort. Das Ergebnis steht im Bericht
+   der Phase davor. Ein größerer Umbau wird dem Nutzer kurz vorgeschlagen (Nutzen,
+   Dauer, Risiko), weil er Zeit kostet und Risiko bringt.
+4. **Umbau und neue Funktion nie zusammen:** Ein größerer Umbau ist ein eigener PR ohne
+   neue Funktion; die Tests bleiben inhaltlich gleich und beweisen, dass sich nichts
+   ändert.
+
+Im Abgleich jedes Berichts nennt die Zeile `A-4.8`, was davon getan und was
+vorgeschlagen wurde.
 
 ## 5. Aktuelle technische Marschrichtung (16.12.2026)
 

@@ -393,7 +393,8 @@ TESTS = {
 
 def start_tests():
     """Starts each platform test whose files changed since the commit of its last finished
-    run on main (cancelled runs do not count). Never raises: the TestFlight part goes on."""
+    run on main (cancelled runs do not count, nor runs without a free Mac: they tested
+    nothing there). Never raises: the TestFlight part goes on."""
     out = {}
     try:
         main_sha = api("GET", f"/repos/{REPO}/commits/main")["sha"]
@@ -407,7 +408,7 @@ def start_tests():
             if any(r["status"] != "completed" for r in runs):
                 entry["result"] = "running"
                 continue
-            last = next((r for r in runs if r["conclusion"] in ("success", "failure")), None)
+            last = next((r for r in runs if r["conclusion"] in ("success", "failure") and not not_acquired(r)), None)
             if last is not None:
                 entry["since"] = last["head_sha"][:7]
                 entry["last"] = last["conclusion"]

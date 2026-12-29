@@ -846,6 +846,8 @@ Item {
             detail.removal = null
             if (error === "link-works")
                 removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_link_works"))
+            else if (error === "save")   // the link may be gone already: ended once more it is noted
+                removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("booklet.error.save"))
             else if (error !== "")
                 removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_kept_offline"))
             else
@@ -1022,7 +1024,9 @@ Item {
         property var plan: ({})
         function ask(p) {
             plan = p
-            text = qsTrId((p.tasks || []).length > 0 ? "practice.prepare.discard.confirm" : "plan.discard.confirm").arg((p.when || ""))
+            // Marks of a lesson written down stay (OP-87)
+            const marks = (p.tasks || []).length > 0 && Data.discardClearsMarks(detail.currentMembership, p.date)
+            text = qsTrId(marks ? "practice.prepare.discard.confirm" : "plan.discard.confirm").arg((p.when || ""))
             open()
         }
         iconName: "trash"
