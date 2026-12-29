@@ -1798,6 +1798,33 @@ private slots:
         QVERIFY(!data.isCoupled(student) && !data.linkMayRemain(student));
     }
 
+    void aCouplingThatIsNotSavedLeavesNoLink()
+    {
+        // The link is made first, then the entry here. When the entry is refused (here: the student
+        // was deleted meanwhile), the app knows nothing of the link: it goes again (OP-112)
+        FakeCloud cloud;
+        signIn(cloud);
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QVERIFY(db.open(QDir(device.temp.path()).filePath(u"unsaved.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        QSignalSpy coupled(&service, &BookletService::coupled);
+        cloud.holdNext("/shares");
+        service.couple(student);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        QVERIFY(store.remove(u"student"_s, student));
+        cloud.release();
+        QVERIFY(waitUntil([&] { return coupled.count() == 1; }));
+        QCOMPARE(coupled.at(0).at(1).toString(), u"save"_s);
+        QVERIFY(waitUntil([&] { return cloud.links.isEmpty(); }, 5000));
+        QCOMPARE(cloud.made, 1);
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
+    }
+
     void coupledAnewNotesWhatHadEnded()
     {
         // The way of the page: couple, end, couple again. The new one says which one had ended, so it

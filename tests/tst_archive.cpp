@@ -13,6 +13,7 @@
 #include <QTranslator>
 
 #include <memory>
+#include <utility>
 
 #include "ArchiveFormat.h"
 #include "Clock.h"
@@ -214,6 +215,130 @@ private slots:
         QVERIFY(q.exec(u"ALTER TABLE external_piece_unreadable RENAME TO external_piece"_s));
         QCOMPARE(refused, QString());
         QVERIFY(m_store->select(u"event_archive"_s, u"deleted = 0"_s).isEmpty());
+    }
+
+    void anUnchangedProgrammeAcrossNewYearAddsNoCopy()
+    {
+        // The page's foot holds the year and Qupil's version, a player's age changes with a birthday:
+        // neither makes another programme (OP-114)
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        QVERIFY(m_store->update(u"student"_s, m_student, { { u"birthday"_s, u"2015-12-30"_s } }));
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false);
+        QVERIFY(m_data->addToProgramme(event, { piece }));
+        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        const QString first = m_docs->archiveEvent(event);
+        QVERIFY(!first.isEmpty());
+        Clock::pretend(QDate(2027, 1, 2), QTime(12, 0));
+        QCOMPARE(m_docs->archiveEvent(event), first);
+        QCOMPARE(m_store->select(u"event_archive"_s, u"deleted = 0"_s).size(), 1);
+        // Another programme is another entry
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
+        QVERIFY(m_docs->archiveEvent(event) != first);
+        QCOMPARE(m_store->select(u"event_archive"_s, u"deleted = 0"_s).size(), 2);
+    }
+
+    void anUnchangedStudentOnAnotherDayAddsNoCopy()
+    {
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        const QString first = m_docs->archiveStudent(m_student);
+        QVERIFY(!first.isEmpty());
+        Clock::pretend(QDate(2027, 1, 2), QTime(12, 0));
+        QCOMPARE(m_docs->archiveStudent(m_student), first);
+        QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
+    }
+
+    void twoDevicesArchiveTheSameStudent()
+    {
+        // Each device has a note the other does not know yet. Whichever archive comes last, the
+        // other stays (S1, OP-103)
+        const QString mine = m_docs->archiveStudent(m_student);
+        QVERIFY(!mine.isEmpty());
+        Database other;
+        QVERIFY(other.open(m_dir.filePath(u"tablet.db"_s)));
+        Store theirs(&other);
+        QVERIFY(theirs.applyRemote(m_store->changesSince({})) > 0);
+        {
+            // One DataService at a time
+            delete std::exchange(m_docs, nullptr);
+            delete std::exchange(m_data, nullptr);
+            DataService data(&theirs, nullptr);
+            DocumentService docs(&data, nullptr);
+            QVERIFY(!theirs.create(u"note"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-01"_s },
+                                               { u"content"_s, u"Bourrée auswendig"_s } }).isEmpty());
+            QVERIFY(!docs.archiveStudent(m_student).isEmpty());
+        }
+        m_data = new DataService(m_store, nullptr);
+        m_docs = new DocumentService(m_data, nullptr);
+        QVERIFY(!m_store->create(u"note"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-02"_s },
+                                              { u"content"_s, u"Gavotte langsam"_s } }).isEmpty());
+        QVERIFY(!m_docs->archiveStudent(m_student).isEmpty());
+        QVERIFY(m_store->applyRemote(theirs.changesSince({})) > 0);
+        QStringList all;
+        for (const QVariantMap &e : entriesOf(u"Lena"_s))
+            all << TextPack::unpack(e.value(u"content"_s).toString());
+        QVERIFY(!all.filter(u"Bourrée auswendig"_s).isEmpty());
+        QVERIFY(!all.filter(u"Gavotte langsam"_s).isEmpty());
+        QFile::remove(m_dir.filePath(u"tablet.db"_s));
+    }
+
+    void archivedAndDeletedIsOneStep_data()
+    {
+        QTest::addColumn<bool>("ofEvent");
+        QTest::newRow("student") << false;
+        QTest::newRow("event") << true;
+    }
+
+    void archivedAndDeletedIsOneStep()
+    {
+        // Between "archived" and "deleted" the sync could bring a note, which was deleted and in no
+        // archive. When the archive entry is there for others, the student is gone too (S1, OP-103)
+        QFETCH(bool, ofEvent);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-12-11"_s } });
+        const QString entity = ofEvent ? u"event"_s : u"student"_s, id = ofEvent ? event : m_student;
+        QList<int> deletedThen;
+        connect(m_store, &Store::dataChanged, this, [&] {
+            if (!m_store->select(entity + u"_archive"_s, u"deleted = 0"_s).isEmpty())
+                deletedThen << m_store->get(entity, id).value(u"deleted"_s).toInt();
+        });
+        const QString problem = ofEvent ? m_docs->archiveAndDeleteEvent(event) : m_docs->archiveAndDeleteStudent(m_student);
+        m_store->disconnect(this);
+        QCOMPARE(problem, QString());
+        QVERIFY(!deletedThen.isEmpty());
+        QVERIFY(!deletedThen.contains(0));
+    }
+
+    void whatIsNotDeletedIsNotArchivedEither()
+    {
+        // A coupled student is not deleted: the step is given up as a whole and says why
+        QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s },
+                                                  { u"share_id"_s, u"7"_s } }).isEmpty());
+        QCOMPARE(m_docs->archiveAndDeleteStudent(m_student), u"delete"_s);
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(entriesOf(u"Lena"_s).isEmpty());
+        QCOMPARE(m_docs->archiveAndDeleteStudent(u"no-such-student"_s), u"archive"_s);
+    }
+
+    void aPastProgrammeKeepsADeletedStudent()
+    {
+        // Decision of 28.12.2026 (variant A, OP-113): a past programme stays complete, with piece and
+        // name, also in its archive; from one still to come the piece goes
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString next = m_store->create(u"event"_s, { { u"title"_s, u"Frühjahrsvorspiel"_s }, { u"date"_s, u"2027-03-20"_s } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false);
+        QVERIFY(m_data->addToProgramme(past, { piece }) && m_data->addToProgramme(next, { piece }));
+        QVERIFY(m_data->deleteStudent(m_student));
+
+        const QVariantList programme = m_data->event(past).value(u"programme"_s).toList();
+        QCOMPARE(programme.size(), 1);
+        QCOMPARE(programme.first().toMap().value(u"title"_s).toString(), u"Bourrée"_s);
+        QVERIFY(programme.first().toMap().value(u"performers"_s).toString().contains(u"Lena"_s));
+        const QString html = m_docs->archiveHtml(u"event_archive"_s, m_docs->archiveEvent(past));
+        QVERIFY(html.contains(u"Bourrée"_s) && html.contains(u"Lena"_s));
+        QVERIFY(m_data->event(next).value(u"programme"_s).toList().isEmpty());
     }
 
     void anEventIsNotArchivedWithAFailedRead()

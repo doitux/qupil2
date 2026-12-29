@@ -63,6 +63,10 @@ public:
     Q_INVOKABLE QString archiveStudent(const QString &studentId);
     //! The programme as it is now; returns the archive id
     Q_INVOKABLE QString archiveEvent(const QString &eventId);
+    //! Archived as it is at that moment and deleted, both or neither: "" when done, else what
+    //! did not work: "archive" or "delete"
+    Q_INVOKABLE QString archiveAndDeleteStudent(const QString &studentId);
+    Q_INVOKABLE QString archiveAndDeleteEvent(const QString &eventId);
     /*!
         Archive entries of Qupil 1.x get the compact layout, one after the other
         in a worker thread (about a second each). In place, in the table and in

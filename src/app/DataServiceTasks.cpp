@@ -369,9 +369,11 @@ QVariantList DataService::openTasksBefore(const QString &membershipId, const QSt
     return out;
 }
 
-bool DataService::saveTasks(const QString &membershipId, const QString &date, const QVariantList &list, bool forAll)
+bool DataService::saveTasks(const QString &membershipId, const QString &date, const QVariantList &list, bool forAll,
+                            const QVariantList &loaded)
 {
     Qupil::Store::Transaction write(m_store);
+    Q_UNUSED(loaded)
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
     const QString today = Qupil::Clock::today().toString(Qt::ISODate);

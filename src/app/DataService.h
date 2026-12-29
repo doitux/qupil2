@@ -65,7 +65,8 @@ public:
         keep their notes and pieces under the old lesson name. Returns an error text
         or an empty string; the new id is in lastId.
     */
-    Q_INVOKABLE QString saveLesson(const QString &id, const QVariantMap &fields, const QStringList &studentIds);
+    Q_INVOKABLE QString saveLesson(const QString &id, const QVariantMap &fields, const QStringList &studentIds,
+                                   const QVariantMap &loaded = {}, const QStringList &studentsLoaded = {});
     Q_INVOKABLE bool deleteLesson(const QString &id);
     Q_PROPERTY(QString lastId READ lastId FINAL)
     QString lastId() const { return m_lastId; }
@@ -78,6 +79,8 @@ public:
     Q_INVOKABLE bool updateStudent(const QString &id, const QVariantMap &fields);
     //! Removes the student with lessons history, notes, pieces and activities
     Q_INVOKABLE bool deleteStudent(const QString &id);
+    //! What of the fields a form sends its user changed, against the record as the form loaded it
+    Q_INVOKABLE static QVariantMap changedFields(const QVariantMap &loaded, const QVariantMap &fields);
     //! The student has tasks, lessons or answers of schema 9: not deleted until the archive holds
     //! them (phase 5, S1)
     Q_INVOKABLE bool hasPracticeData(const QString &studentId) const;
@@ -278,7 +281,8 @@ public:
         in the list move to this date. forAll: new tasks for every student of the group
         (each their own, with its own feedback), changes to all copies.
     */
-    Q_INVOKABLE bool saveTasks(const QString &membershipId, const QString &date, const QVariantList &tasks, bool forAll);
+    Q_INVOKABLE bool saveTasks(const QString &membershipId, const QString &date, const QVariantList &tasks, bool forAll,
+                               const QVariantList &loaded = {});
     //! Done (today) or open again
     Q_INVOKABLE bool closeTask(const QString &id, bool closed);
     Q_INVOKABLE bool deleteTask(const QString &id, bool forAll);

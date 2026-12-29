@@ -629,8 +629,17 @@ bool DataService::endMembership(const QString &membershipId, const QString &less
     return write.end(m_store->update(u"membership"_s, membershipId, { { u"end_date"_s, todayIso() }, { u"previous_name"_s, lessonName } }));
 }
 
-QString DataService::saveLesson(const QString &id, const QVariantMap &input, const QStringList &studentIds)
+QVariantMap DataService::changedFields(const QVariantMap &loaded, const QVariantMap &fields)
 {
+    Q_UNUSED(loaded)
+    return fields;
+}
+
+QString DataService::saveLesson(const QString &id, const QVariantMap &input, const QStringList &studentIds,
+                                const QVariantMap &loaded, const QStringList &studentsLoaded)
+{
+    Q_UNUSED(loaded)
+    Q_UNUSED(studentsLoaded)
     Qupil::Store::Transaction write(m_store);
     QVariantMap fields = input;
     // A student's other individual lesson to keep together with this one (only a new student here)

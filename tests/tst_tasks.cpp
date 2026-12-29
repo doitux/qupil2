@@ -162,6 +162,88 @@ private slots:
         QCOMPARE(m_data->tasks(m_membership).value(0).toMap().value(u"date"_s).toString(), u"2026-11-24"_s);
     }
 
+    void theTaskEditorTouchesOnlyWhatItsUserChanged()
+    {
+        // Open in the editor: a new task and a changed hint come from the tablet meanwhile. Saved
+        // with a changed title of the other task: both stay (S1, OP-110)
+        const QString day = u"2026-11-17"_s;
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Tonleiter"_s, { u"langsam"_s }), task(u"Etüde"_s), task(u"Kanon"_s) }, false));
+        const QVariantList loaded = m_data->tasksOn(m_membership, day);
+        const auto id = [&loaded](int i) { return loaded.at(i).toMap().value(u"id"_s).toString(); };
+        QVERIFY(m_store->update(u"task"_s, id(0), { { u"hints"_s, u"Metronom 60"_s } }));
+        QVERIFY(!m_store->create(u"task"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, day }, { u"title"_s, u"Bourrée"_s } }).isEmpty());
+        // The user changed the second and took the third out
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Tonleiter"_s, { u"langsam"_s }, 0, id(0)), task(u"Etüde Nr. 3"_s, {}, 0, id(1)) },
+                                  false, loaded));
+        QStringList titles;
+        for (const QVariant &v : m_data->tasksOn(m_membership, day))
+            titles << v.toMap().value(u"title"_s).toString();
+        titles.sort();
+        QCOMPARE(titles, (QStringList { u"Bourrée"_s, u"Etüde Nr. 3"_s, u"Tonleiter"_s }));
+        QCOMPARE(m_store->get(u"task"_s, id(0)).value(u"hints"_s).toString(), u"Metronom 60"_s);
+    }
+
+    void aTaskDeletedElsewhereWhileItWasChangedStays()
+    {
+        const QString day = u"2026-11-17"_s;
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Tonleiter"_s), task(u"Etüde"_s) }, false));
+        const QVariantList loaded = m_data->tasksOn(m_membership, day);
+        const auto id = [&loaded](int i) { return loaded.at(i).toMap().value(u"id"_s).toString(); };
+        QVERIFY(m_store->remove(u"task"_s, id(0)) && m_store->remove(u"task"_s, id(1)));
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Tonleiter in Terzen"_s, {}, 0, id(0)), task(u"Etüde"_s, {}, 0, id(1)) }, false, loaded));
+        const QVariantList now = m_data->tasksOn(m_membership, day);
+        QCOMPARE(now.size(), 1);   // what was typed is there; the untouched one stays deleted
+        QCOMPARE(now.first().toMap().value(u"title"_s).toString(), u"Tonleiter in Terzen"_s);
+    }
+
+    void aFormSendsOnlyWhatItsUserChanged()
+    {
+        // OP-108: the student form is open, the tablet brings a note about the student, the form
+        // is saved with a new phone number
+        QVERIFY(m_store->update(u"student"_s, m_student, { { u"notes"_s, u"alt"_s }, { u"phone"_s, u"1"_s }, { u"rental"_s, 0 } }));
+        const QVariantMap loaded = m_data->student(m_student);
+        QVERIFY(m_store->update(u"student"_s, m_student, { { u"notes"_s, u"Neue Geige ab Januar"_s } }));
+        const QVariantMap sent = DataService::changedFields(loaded, { { u"notes"_s, u"alt"_s }, { u"phone"_s, u"2"_s }, { u"rental"_s, 0.0 } });
+        QCOMPARE(sent.keys(), QStringList { u"phone"_s });
+        QVERIFY(m_data->updateStudent(m_student, sent));
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"notes"_s).toString(), u"Neue Geige ab Januar"_s);
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"phone"_s).toString(), u"2"_s);
+        QCOMPARE(DataService::changedFields({}, sent), sent);   // a new record: everything
+    }
+
+    void theLessonFormTouchesOnlyWhatItsUserChanged()
+    {
+        // The lesson form is open; from the tablet come another room and a new student. Saved with
+        // another time: room and student stay, and the made-up name fits all of it
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 1 }, { u"start_time"_s, u"16:00"_s },
+                                                             { u"end_time"_s, u"16:45"_s }, { u"location"_s, u"Raum 1"_s }, { u"auto_name"_s, 1 }, { u"active"_s, 1 } });
+        const QString nora = addStudent(u"Nora"_s), ole = addStudent(u"Ole"_s), pia = addStudent(u"Pia"_s);
+        join(group, nora);
+        const QString oles = join(group, ole);
+        const QVariantMap loaded { { u"kind"_s, 2 }, { u"auto_name"_s, 1 }, { u"name"_s, QString() }, { u"irregular"_s, false }, { u"weekday"_s, 1 },
+                                   { u"start_time"_s, u"16:00"_s }, { u"end_time"_s, u"16:45"_s }, { u"location"_s, u"Raum 1"_s } };
+        QVERIFY(m_store->update(u"lesson"_s, group, { { u"location"_s, u"Raum 2"_s } }));
+        const QString pias = join(group, pia);
+        QVariantMap fields = loaded;
+        fields.insert(u"end_time"_s, u"17:00"_s);
+        QCOMPARE(m_data->saveLesson(group, fields, { nora }, loaded, { nora, ole }), QString());   // Ole was taken out
+        const QVariantMap now = m_store->get(u"lesson"_s, group);
+        QCOMPARE(now.value(u"location"_s).toString(), u"Raum 2"_s);
+        QCOMPARE(now.value(u"end_time"_s).toString(), u"17:00"_s);
+        QCOMPARE(now.value(u"start_time"_s).toString(), u"16:00"_s);
+        QCOMPARE(now.value(u"name"_s).toString(), m_data->autoLessonName(2, false, u"16:00"_s, u"17:00"_s, u"Raum 2"_s, { nora, pia }));
+        const QVariantMap left = m_store->get(u"membership"_s, oles), stays = m_store->get(u"membership"_s, pias);
+        QVERIFY(left.value(u"deleted"_s).toInt() == 1 || !left.value(u"end_date"_s).toString().isEmpty());
+        QVERIFY(stays.value(u"deleted"_s).toInt() == 0 && stays.value(u"end_date"_s).toString().isEmpty());
+    }
+
+    void aDeletedPlanIsNotPostponed()
+    {
+        const QString plan = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-17"_s }, { u"content"_s, u"Vibrato"_s } });
+        QVERIFY(m_store->remove(u"plan"_s, plan));
+        QCOMPARE(m_data->postponePlan(plan, false), QString());
+    }
+
     void openTasksMoveOn()
     {
         QVERIFY(m_data->saveTasks(m_membership, u"2026-11-10"_s, { task(u"Tonleiter"_s), task(u"Noten besorgen"_s, {}, 1) }, false));

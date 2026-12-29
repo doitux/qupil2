@@ -990,6 +990,18 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
     return page(qtTrId("archive.entry") + u": "_s + name, body);
 }
 
+QString DocumentService::archiveAndDeleteStudent(const QString &studentId)
+{
+    Q_UNUSED(studentId)
+    return u"not there yet"_s;
+}
+
+QString DocumentService::archiveAndDeleteEvent(const QString &eventId)
+{
+    Q_UNUSED(eventId)
+    return u"not there yet"_s;
+}
+
 QString DocumentService::archiveStudent(const QString &studentId)
 {
     Qupil::Store::Transaction write(m_data->m_store);
