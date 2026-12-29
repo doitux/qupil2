@@ -293,6 +293,8 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 **Stand 18.12.2026:** gebaut auf `feature/phase-3-lehreroberflaeche` (PR #29), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-18-phase-3-lehreroberflaeche.md`. **22.12.2026: gemergt** nach Review-Runde 17 ohne Blocker. Die Nacharbeiten (OP-56, OP-64 bis OP-80) und die vier Wünsche (OP-58 bis OP-61) folgen in PR #30. „Nur für mich“ wird mit der Freischaltung in Phase 6 eingeschaltet (Entscheidung 18.12.2026, A).
 
 ### Phase 4 – Schüler-App „Das läuft“ und Rückmeldung (3–4 Tage)
+**Stand 29.12.2026:** umgesetzt auf `feature/phase-4-schueler-app` (PR #32), Prüfbericht `.qupil-wissen/pruefberichte/2026-12-24-phase-4-schueler-app.md`; **Prüfstelle 2 bestanden** in Runde 15 ohne Blocker; Merge nach Freigabe des Nutzers.
+
 - `heft2.qupil`: je Karte die laufenden Aufgaben mit öffentlichen Punkten, Runde und „Geübt/Klappt“; pausierte und abgeschlossene Aufgaben nachrangig (D-15)
 - Abbild `heft.qupil` für alte Schüler-Apps
 - Die neue App liest `heft2` und fällt sonst auf `heft` zurück.
@@ -302,7 +304,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 **Ergebnis:** Lehrer- und Schüler-App spielen im Testmodus zusammen. Danach folgt **Prüfstelle 2**. Betroffene Grenze: S4.
 
 ### Aufräumschritt vor Phase 5 (Dauer wird vor Beginn geschätzt und vorgelegt)
-Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phase 4, kleiner PR (OP-103, OP-108, OP-110, OP-112, OP-113), dieser Schritt, dann Phase 5.
+Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phase 4, kleiner PR (OP-103, OP-108, OP-110, OP-112, OP-113, OP-114), dieser Schritt, dann Phase 5.
 - Die Datenklasse `DataService` (über 4.700 Zeilen in vier Dateien) nach Aufgaben aufteilen, zum Beispiel Schüler und Unterricht, Notizen und Planung, Veranstaltungen, Kopplung und Schüler-App.
 - `StudentDetail.qml` (2.231 Zeilen) und `ScheduleOverview.qml` (1.519) in Bausteine zerlegen, die Fenster einzeln.
 - Schreiben so aufbauen, dass der gemeinsame Schritt aus Lesen und Schreiben nicht vergessen werden kann, statt ihn nur per Regelprüfung zu fordern.

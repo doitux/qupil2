@@ -14,7 +14,7 @@ Repository `github.com/doitux/qupil2`, Branch `feature/phase-4-schueler-app`, PR
 Lehrer-App (`qml/AppDialog.qml`, `qml/components/PracticeTasksCard.qml`, `qml/editors/BookletSheet.qml`, `qml/pages/StudentDetail.qml`, `qml/idea/*`), alle Tests, die
 Werkzeuge (`tools/dev/sabotage.py`, `check-rules.py`, `sabotage-phase-4.json`), `docs/student-app.md`, `docs/tasks-model.md` und `.qupil-wissen`.
 
-Der Prüfbericht (Entwurf, inhaltlich vollständig) `.qupil-wissen/pruefauftraege/phase-4-bericht-entwurf.md` beschreibt, was sich ändert (§1), wie es gebaut ist (§2), die Vorprüfung mit
+Der Prüfbericht (Entwurf, inhaltlich vollständig) `.qupil-wissen/pruefberichte/2026-12-24-phase-4-schueler-app.md` beschreibt, was sich ändert (§1), wie es gebaut ist (§2), die Vorprüfung mit
 ihren Befunden, die Läufe (§5) und Fragen (§6).
 
 **Bitte gegen den Code prüfen und nicht als Befund melden, wenn es so ist:** Im Testmodus schreibt Qupil mit Absicht nichts in die Nextcloud. Echte Daten
