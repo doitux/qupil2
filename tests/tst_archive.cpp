@@ -625,6 +625,18 @@ private slots:
         QVERIFY(m_data->event(open).value(u"programme"_s).toList().isEmpty());   // without a day: it was still to come
     }
 
+    void aProgrammeToComeHasThePieceAgainWhenTheStudentIsBack()
+    {
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, QDate::currentDate().addDays(4).toString(Qt::ISODate) } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        QVERIFY(m_data->addToProgramme(event, { piece }) && m_data->deleteStudent(m_student));
+        QVERIFY(m_data->event(event).value(u"programme"_s).toList().isEmpty());
+        // Another device had changed the piece: both are back, and so is the piece in the programme
+        for (const auto &[entity, id] : { std::pair { u"student"_s, m_student }, { u"membership"_s, m_membership }, { u"piece"_s, piece } })
+            QVERIFY(m_store->update(entity, id, { { u"deleted"_s, 0 } }));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+    }
+
     void theListCountsWhatTheProgrammeShows()
     {
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, QDate::currentDate().addDays(4).toString(Qt::ISODate) } });

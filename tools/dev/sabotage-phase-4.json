@@ -4901,7 +4901,7 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "deletedOnTheDayOfTheEvent",
+   "test": "aProgrammeToComeHasThePieceAgainWhenTheStudentIsBack",
    "expect": "programme"
   }
  },
