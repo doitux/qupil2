@@ -148,6 +148,15 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
+    /*!
+        A student deleted on one device while another had something of theirs that was not synced
+        yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a
+        sync (not in the middle of one: the deletion may still come) such students are there
+        again, as former ones without a lesson (decision of 29.12.2026, variant A). Returns their
+        names. beginSync() before: what a new device gets with its first sync is history.
+    */
+    void beginSync();
+    QStringList bringBackHidden();
 
     //! Field values as stored in the change log ({"field": value, …})
     static QString encodeFields(const QVariantMap &fields);

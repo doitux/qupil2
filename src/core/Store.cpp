@@ -703,4 +703,13 @@ int Store::applyRemote(const QList<Change> &changes)
     return ok && committed ? applied : -1;
 }
 
+void Store::beginSync()
+{
+}
+
+QStringList Store::bringBackHidden()
+{
+    return {};
+}
+
 } // namespace Qupil

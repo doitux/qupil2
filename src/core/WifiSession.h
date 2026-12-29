@@ -93,6 +93,7 @@ struct Stats
     int applied = 0;     //!< of those, newer than what we had
     qint64 maxTime = 0;  //!< latest received time (for our clock)
     QString peerApp;     //!< the other device's Qupil (see Peer::app)
+    QStringList broughtBack;   //!< students (Store::bringBackHidden)
     int peerSchema = -1; //!< the other device's database layout; -1: an older Qupil that does not tell
 };
 
