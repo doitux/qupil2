@@ -337,6 +337,55 @@ private slots:
         QVERIFY(m_data->event(next).value(u"programme"_s).toList().isEmpty());
     }
 
+    void aPastProgrammeWhenTheStudentComesBack_data()
+    {
+        QTest::addColumn<bool>("clockAhead");
+        QTest::newRow("clocks agree") << false;
+        QTest::newRow("another device's clock is five minutes ahead") << true;
+    }
+
+    void aPastProgrammeWhenTheStudentComesBack()
+    {
+        // Deleted, back because a note came from the tablet, deleted again a day later (decision of
+        // 29.12.2026): the past programme has piece and name all the time (decision of 28.12.2026)
+        QFETCH(bool, clockAhead);
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        const QString tablet = u"0190a0b0-0000-7000-8000-0000000000d4"_s;
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        QVERIFY(m_data->addToProgramme(past, { piece }));
+        const auto programme = [&] {
+            const QVariantList all = m_data->event(past).value(u"programme"_s).toList();
+            const QVariantMap first = all.value(0).toMap();
+            return u"%1 %2 %3"_s.arg(all.size()).arg(first.value(u"title"_s).toString()).arg(int(first.value(u"performers"_s).toString().contains(u"Lena"_s)));
+        };
+        if (clockAhead) {
+            // The tablet, its clock ahead, was the last to change something of her; the sync wrote it
+            // from its own connection, so this one has not heard of that time
+            Database other;
+            QVERIFY(other.open(m_dir.filePath(u"q.db"_s)));
+            QCOMPARE(Store(&other).applyRemote({ Change { tablet, 1, HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 5 * 60 * 1000, 0), u"student"_s,
+                                                          m_student, { { u"phone"_s, u"0123"_s } } } }), 1);
+        }
+        QCOMPARE(programme(), u"1 Menuett 1"_s);
+        QVERIFY(m_data->deleteStudent(m_student));
+        QCOMPARE(programme(), u"1 Menuett 1"_s);
+
+        m_store->beginSync();
+        QCOMPARE(m_store->applyRemote({ Change { tablet, 2, HybridClock::make(QDateTime::currentMSecsSinceEpoch(), 0), u"note"_s,
+                                                 u"0190a0b0-2222-7000-8000-00000000000c"_s,
+                                                 { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-28"_s }, { u"content"_s, u"Bourrée"_s } } } }), 1);
+        QCOMPARE(m_store->bringBackHidden().size(), 1);
+        QCOMPARE(programme(), u"1 Menuett 1"_s);
+        QCOMPARE(m_store->get(u"piece"_s, piece).value(u"deleted"_s).toInt(), 0);   // hers again, at the lesson that is over
+
+        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 24 * 3600 * 1000, 0));
+        QVERIFY(m_data->deleteStudent(m_student));
+        QCOMPARE(programme(), u"1 Menuett 1"_s);
+        QVERIFY(m_docs->archiveHtml(u"event_archive"_s, m_docs->archiveEvent(past)).contains(u"Lena"_s));
+    }
+
     void aPastProgrammeNamesWhoPlayed()
     {
         // Ada's own copy of the group's piece was taken out long before she was deleted: she did not
