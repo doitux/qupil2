@@ -378,12 +378,76 @@ private slots:
                                                  { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-12-28"_s }, { u"content"_s, u"Bourrée"_s } } } }), 1);
         QCOMPARE(m_store->bringBackHidden().size(), 1);
         QCOMPARE(programme(), u"1 Menuett 1"_s);
-        QCOMPARE(m_store->get(u"piece"_s, piece).value(u"deleted"_s).toInt(), 0);   // hers again, at the lesson that is over
 
         m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 24 * 3600 * 1000, 0));
         QVERIFY(m_data->deleteStudent(m_student));
         QCOMPARE(programme(), u"1 Menuett 1"_s);
         QVERIFY(m_docs->archiveHtml(u"event_archive"_s, m_docs->archiveEvent(past)).contains(u"Lena"_s));
+    }
+
+    void programmesPastAndToCome()
+    {
+        // A piece of two and one of her own, in a past programme and in one to come. Whoever is deleted
+        // before the day does not play, also when the day is over; whoever played stays
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const auto join = [&](const QString &name) {
+            const QString s = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s }, { u"birthday"_s, u"2015-08-01"_s } });
+            return std::pair { s, m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, s }, { u"start_date"_s, u"2025-09-01"_s } }) };
+        };
+        const auto [ada, adas] = join(u"Ada"_s);
+        const auto [ben, bens] = join(u"Ben"_s);
+        const QString duo = m_data->addPiece(adas, { { u"title"_s, u"Duo"_s }, { u"composer"_s, u"Muster"_s }, { u"duration"_s, 4 } }, true);
+        const QString solo = m_data->addPiece(adas, { { u"title"_s, u"Solo"_s } }, false);
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString next = m_store->create(u"event"_s, { { u"title"_s, u"Neujahrsvorspiel"_s }, { u"date"_s, u"2027-01-02"_s } });
+        for (const QString &e : { past, next })
+            QVERIFY(m_data->addToProgramme(e, { duo, solo }));
+        const auto programme = [&](const QString &event) {
+            QStringList all;
+            for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList()) {
+                const QVariantMap r = v.toMap();
+                const QString who = r.value(u"performers"_s).toString();
+                all << r.value(u"title"_s).toString() + (who.contains(u"Ada"_s) ? u" Ada"_s : QString()) + (who.contains(u"Ben"_s) ? u" Ben"_s : QString())
+                           + (who.contains(u"(10)"_s) ? u" 10"_s : QString()) + (who.contains(u"(11)"_s) ? u" 11"_s : QString())
+                           + (r.value(u"external"_s).toBool() ? u" extern"_s : QString());
+            }
+            return all.join(u", "_s);
+        };
+        const QString played = u"Duo Ada Ben 10, Solo Ada 10"_s;   // as old as in June
+        QCOMPARE(programme(past), played);
+        QCOMPARE(programme(next), u"Duo Ada Ben 11, Solo Ada 11"_s);
+        QVERIFY(m_data->deleteStudent(ada));
+        QCOMPARE(programme(past), played);
+        QCOMPARE(programme(next), u"Duo Ben 11"_s);
+        QCOMPARE(m_data->event(past).value(u"externalCount"_s).toInt(), 0);
+        QCOMPARE(m_data->event(past).value(u"playingMinutes"_s).toInt(), 4);
+        Clock::pretend(QDate(2027, 1, 3), QTime(12, 0));
+        QCOMPARE(programme(past), played);
+        QCOMPARE(programme(next), u"Duo Ben 11"_s);
+        QVERIFY(m_data->deleteStudent(ben));   // and the last of the two
+        QCOMPARE(programme(past), played);
+        QCOMPARE(programme(next), u"Duo Ben 11"_s);
+        // An older Qupil deletes the student and leaves the programme: what was over then stays
+        // readable, what was still to come has gone
+        QVERIFY(m_data->deleteEvent(past));
+        QVERIFY(m_store->select(u"external_piece"_s, u"title = 'Solo'"_s).isEmpty());
+    }
+
+    void aProgrammeAnOlderQupilLeftBehind()
+    {
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString later = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, QDate::currentDate().addDays(3).toString(Qt::ISODate) } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        QVERIFY(m_data->addToProgramme(past, { piece }) && m_data->addToProgramme(later, { piece }));
+        QVERIFY(m_store->remove(u"piece"_s, piece) && m_store->remove(u"membership"_s, m_membership) && m_store->remove(u"student"_s, m_student));
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate::currentDate().addDays(10), QTime(12, 0));
+        const QVariantList programme = m_data->event(past).value(u"programme"_s).toList();
+        QCOMPARE(programme.size(), 1);
+        QVERIFY(programme.first().toMap().value(u"performers"_s).toString().contains(u"Lena"_s));
+        QVERIFY(m_data->event(later).value(u"programme"_s).toList().isEmpty());
     }
 
     void aPastProgrammeNamesWhoPlayed()

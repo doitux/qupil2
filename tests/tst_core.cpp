@@ -1902,6 +1902,43 @@ private slots:
         QCOMPARE(ipad.bringBackHidden(), QStringList { u"Muster"_s });
     }
 
+    void whoComesBackComesWithEverything_data()
+    {
+        QTest::addColumn<bool>("withText");
+        QTest::newRow("a changed text and a plan") << true;
+        QTest::newRow("two lessons, a note and a plan") << false;
+    }
+
+    void whoComesBackComesWithEverything()
+    {
+        // More than one reason at once: the plan is seen, too, though she is back for another; and a
+        // lesson only the iPad knew, with nothing in it, is over like the others (29.12.2026)
+        QFETCH(bool, withText);
+        Database a, b;
+        QFile::remove(file(u"all-a.db"_s));
+        QFile::remove(file(u"all-b.db"_s));
+        QVERIFY(a.open(file(u"all-a.db"_s)) && b.open(file(u"all-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString one = laptop.create(u"membership"_s, { { u"student_id"_s, lena } }), two = laptop.create(u"membership"_s, { { u"student_id"_s, lena } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        if (withText)
+            QVERIFY(ipad.update(u"student"_s, lena, { { u"notes"_s, u"neue Bratsche"_s } }));
+        else
+            QVERIFY(!ipad.create(u"note"_s, { { u"membership_id"_s, one }, { u"content"_s, u"Bourrée"_s } }).isEmpty());
+        QVERIFY(!ipad.create(u"plan"_s, { { u"membership_id"_s, two }, { u"content"_s, u"Vibrato"_s } }).isEmpty());
+        const QString fresh = ipad.create(u"membership"_s, { { u"student_id"_s, lena } });
+        QVERIFY(laptop.remove(u"membership"_s, one) && laptop.remove(u"membership"_s, two) && laptop.remove(u"student"_s, lena));
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(laptop.get(u"membership"_s, two).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(laptop.get(u"membership"_s, one).value(u"deleted"_s).toInt(), withText ? 1 : 0);
+        for (const QVariantMap &m : laptop.select(u"membership"_s, u"student_id = ?"_s, { lena }))
+            QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QVERIFY(laptop.exists(u"membership"_s, fresh));
+    }
+
     void aDeviceReplacedByTheFolderLooksFromThenOn()
     {
         MemoryFolder cloud;
