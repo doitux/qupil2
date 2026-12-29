@@ -15,6 +15,7 @@
 #include "DataService.h"
 #include "Database.h"
 #include "NextcloudShares.h"
+#include "NoteFormat.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
@@ -273,6 +274,31 @@ private slots:
         // Known as it is: taken off as always
         QVERIFY(take(plan, longer));
         QCOMPARE(text(plan), rest);
+    }
+
+    void aPointThatBeginsWithLessThan()
+    {
+        // "<f": getting louder up to forte. Each point is read on its own; taken for HTML it was
+        // empty, and the plan went with it (S1, fresh check of 29.12.2026)
+        const QString day = u"2026-11-17"_s, point = u"<f in Takt 8, dann leiser"_s;
+        const QString plan = m_data->savePlan(m_membership, {}, day, u"Etüde\n\n"_s + point, false, {});
+        QVERIFY(!m_data->planToNote(plan, u"Etüde"_s, point, false, m_store->get(u"plan"_s, plan).value(u"content"_s).toString()).isEmpty());
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(m_store->get(u"plan"_s, plan).value(u"content"_s).toString().contains(point));
+        const QVariantList tasks { QVariantMap { { u"title"_s, u"Etüde"_s }, { u"hints"_s, QStringList { u"<f in Takt 8"_s, u"<p> am Ende"_s, u"langsam"_s } } },
+                                   QVariantMap { { u"title"_s, QString() }, { u"hints"_s, QStringList { u"<b> ab Takt 9"_s } } } };
+        const QVariantList back = m_data->blocksAsTasks(m_data->tasksAsBlocks(tasks));
+        QCOMPARE(back.size(), 2);
+        QCOMPARE(back.first().toMap().value(u"hints"_s), tasks.first().toMap().value(u"hints"_s));
+        QCOMPARE(back.last().toMap().value(u"title"_s).toString() + back.last().toMap().value(u"hints"_s).toStringList().join(QString()), u"<b> ab Takt 9"_s);
+        // Private parts in such a point stay private (test mode only)
+        NoteFormat::setPrivateRanges(true);
+        const auto off = qScopeGuard([] { NoteFormat::setPrivateRanges(false); });
+        for (const QString &text : { u"<f> Takt 8 %%Mutter anrufen%%"_s, u"\\<b> Takt 8 %%Mutter anrufen%%"_s }) {
+            QVERIFY(NoteFormat::hasPrivate(text));
+            for (const QVariant &v : m_data->blocksAsTasks(u"Etüde\n\n"_s + text))
+                QVERIFY(!v.toMap().value(u"title"_s).toString().contains(u"Mutter"_s) && !v.toMap().value(u"hints"_s).toStringList().join(u' ').contains(u"Mutter"_s));
+        }
     }
 
     void theOrderOfTasksIsAChangeOnlyWhenItWasChanged()

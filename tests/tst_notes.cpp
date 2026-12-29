@@ -191,6 +191,7 @@ private slots:
         QTest::newRow("escapes") << u"2 \\* 3 = 6, C\\+\\+ und a\\=\\=b, Pfad C:\\\\Noten, x+y, a=b"_s;
         QTest::newRow("starts with <") << u"\\<3 Grüße an die Eltern"_s;
         QTest::newRow("starts with a space and <") << u" \\< 60 bpm, <b> in der Mitte"_s;
+        QTest::newRow("a line starts with <") << u"Etüde\n\\<f in Takt 8\n  \\<p> am Ende"_s;
         QTest::newRow("plus before format") << u"a\\+++unter++ und ==b\\==="_s;
         QTest::newRow("umlauts") << u"Übung für *Größe ¾* – „Präludium“ ♯ ♭"_s;
     }
@@ -206,12 +207,15 @@ private slots:
     {
         const QString text = u"2 * 3 = 6\nC++ und a==b\n<3"_s;
         const QString note = NoteFormat::fromPlainText(text);
-        QCOMPARE(note, u"2 \\* 3 = 6\nC\\+\\+ und a\\=\\=b\n<3"_s);
+        QCOMPARE(note, u"2 \\* 3 = 6\nC\\+\\+ und a\\=\\=b\n\\<3"_s);
         QCOMPARE(NoteFormat::toPlainText(note), text);
         QVERIFY(!NoteFormat::isHtml(NoteFormat::fromPlainText(u"<3 so gut"_s)));
         // Stored by an earlier Qupil without the mark: no tag, so it is no HTML and stays readable
-        for (const QString &old : { u" < 60 bpm"_s, u" <3"_s, u"< Takt 8"_s })
+        for (const QString &old : { u" < 60 bpm"_s, u" <3"_s, u"< Takt 8"_s, u"<f in Takt 8"_s, u"<mf> bis zum Ende"_s, u"<p in Takt 8, dann >f"_s })
             QCOMPARE(NoteFormat::normalized(old), old);
+        for (const QString &html : { u"<p>Etüde</p>"_s, u"\n <P style=\"margin:0\">Etüde</P>"_s, u"<!-- x --><b>Etüde</b>"_s, u"\u00a0<br />Etüde"_s,
+                                     u"<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0//EN\"><html><body><p>Etüde</p></body></html>"_s })
+            QCOMPARE(NoteFormat::normalized(html), u"Etüde"_s);
         QCOMPARE(NoteFormat::toPlainText(u"**fett** und ==rot=="_s), u"fett und rot"_s);
         QCOMPARE(NoteFormat::toPlainText(kLegacy).simplified(),
                  u"G-Dur-Tonleiter über zwei Oktaven, langsam mit Metronom (60). Bourrée: Takt 9–16 auswendig."_s);
