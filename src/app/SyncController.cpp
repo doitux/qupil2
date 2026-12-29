@@ -737,6 +737,8 @@ void SyncController::syncNow()
                 m_app->store()->notifyReset();
                 m_applyingRemote = false;
             }
+            if (!r.stats.broughtBack.isEmpty())
+                emit m_app->studentsCameBack(r.stats.broughtBack);
             if (m_app->awaitingSync()) {
                 m_app->syncArrived();
                 emit firstSyncDone();

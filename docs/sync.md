@@ -49,8 +49,8 @@ is one row with all its fields.
   and then writes begins a `Store::Transaction` before the first of both (`check_one_step` and, for the
   gate of notes and plans, `check_gate` in `tools/dev/check-rules.py` demand it). Archiving is such a
   step: the archive holds what is there when it is written. Written is only what differs from the stored
-  record at the moment of saving; a field a form sends back unchanged although it was changed elsewhere
-  while the form was open is OP-108. A write here takes over the time of the value it replaces first, so it is the newest on
+  record at the moment of saving, and a form sends only what its user changed since it was opened
+  (`DataService::changedFields`; `check_forms` demands it). A write here takes over the time of the value it replaces first, so it is the newest on
   every device, also when another device's clock is ahead.
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
@@ -227,6 +227,17 @@ then it refuses sync with that device.
 
 Automatic sync: when a paired device appears, 15 seconds after a change, every
 5 minutes and when the app comes back to the front.
+
+## Deleted here, written there
+
+A student deleted on one device while another had something of theirs that was not synced yet:
+the note would be stored at a deleted lesson and seen nowhere, and it is in no archive. When a
+sync is done – not in the middle, the deletion may still come – `Store::bringBackHidden` looks at
+what arrived (kept in `meta`, so a sync that broke off is made up for). Such a student is there
+again as a former one, without a lesson time, and Qupil says so in a window. A text that was
+changed elsewhere before the deletion was known there counts as well, on the device that deleted.
+What a new device gets with its first sync is history and stays as it is. Archive entries are
+never written over: each archiving with other content is an entry of its own.
 
 ## Code
 

@@ -4559,5 +4559,125 @@
    "test": "aCouplingThatIsNotSavedLeavesNoLink",
    "expect": "links"
   }
+ },
+ {
+  "name": "P4 N back: after a folder sync",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    s.broughtBack = m_store->bringBackHidden();",
+    "replace": "    //"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatCameAfterTheDeletionIsSeen",
+   "expect": "told.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N back: after a Wi-Fi sync",
+  "edits": [
+   {
+    "file": "src/core/WifiSession.cpp",
+    "find": "            stats->broughtBack = store->bringBackHidden();\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "wifiPairAndSync",
+   "expect": "broughtBack"
+  }
+ },
+ {
+  "name": "P4 N back: a text changed elsewhere",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return applied && text &&",
+    "replace": "return false && applied && text &&"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatCameAfterTheDeletionIsSeen",
+   "expect": "told.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N back: a plan of a deleted student",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(gone || it.key() != u\"plan\"_s)",
+    "replace": "(it.key() != u\"plan\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatCameAfterTheDeletionIsSeen",
+   "expect": "told.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N back: a lesson the deleter did not know",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "            all << u\"membership/\"_s + m.value(u\"id\"_s).toString();\n",
+    "replace": "            Q_UNUSED(m)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatCameAfterTheDeletionIsSeen",
+   "expect": "told.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N back: without a lesson time",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "            fields.insert(u\"end_date\"_s, today);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatCameAfterTheDeletionIsSeen",
+   "expect": "end_date"
+  }
+ },
+ {
+  "name": "P4 N back: the past of a new device stays",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        m_db->setMeta(kFirstSync, u\"1\"_s);",
+    "replace": "        Q_UNUSED(q)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "onlyWhatIsHiddenNowComesBack",
+   "expect": "fresh.bringBackHidden()"
+  }
+ },
+ {
+  "name": "P4 N back: also after a sync that broke off",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "    if (ok && !hidden.isEmpty()) {",
+    "replace": "    if (ok && false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "onlyWhatIsHiddenNowComesBack",
+   "expect": "again.bringBackHidden()"
+  }
  }
 ]

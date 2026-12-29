@@ -1019,6 +1019,32 @@ ApplicationWindow {
         }
     }
 
+    // A deleted student is there again because another device still had something of theirs: one
+    // after the other, to be read and not only passing by (S1, OP-103)
+    AppDialog {
+        id: studentBack
+        objectName: "studentBack"
+        property var names: []
+        function showNext() {
+            if (visible || names.length === 0)
+                return
+            const name = names[0]
+            names = names.slice(1)
+            title = qsTrId("sync.student_back.title").arg(name)
+            text = qsTrId("sync.student_back").arg(name)
+            open()
+        }
+        iconName: "archive"
+        onClosed: Qt.callLater(showNext)
+    }
+    Connections {
+        target: App
+        function onStudentsCameBack(names) {
+            studentBack.names = studentBack.names.concat(names)
+            studentBack.showNext()
+        }
+    }
+
     Connections {
         target: Sync
         function onMessage(text) { Nav.toast(text) }

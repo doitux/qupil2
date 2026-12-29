@@ -3983,6 +3983,16 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.</translation>
     </message>
+    <message id="sync.student_back.title">
+        <source>%1 is back</source>
+        <extracomment>Dialog title; %1: a student&apos;s name</extracomment>
+        <translation>%1 est de retour</translation>
+    </message>
+    <message id="sync.student_back">
+        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.</source>
+        <extracomment>%1: a student&apos;s name</extracomment>
+        <translation>Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois.</translation>
+    </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
         <translation>Le PDF n’a pas été créé : la partie interne de cette entrée d’archive n’est pas clairement marquée et pourrait se retrouver dans le PDF. L’entrée elle-même est inchangée.</translation>

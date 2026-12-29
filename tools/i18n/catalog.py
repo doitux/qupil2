@@ -2310,6 +2310,14 @@ E("archive.failed_detail", en="The archive entry could not be saved and checked.
   de="Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.",
   fr="L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.",
   es="No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.")
+E("sync.student_back.title", en="%1 is back", de="%1 ist wieder da",
+  fr="%1 est de retour", es="%1 está de vuelta", c="Dialog title; %1: a student's name")
+E("sync.student_back",
+  en="Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.",
+  de="Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen.",
+  fr="Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois.",
+  es="En otro dispositivo había todavía una entrada que no se conocía al eliminar. Para que no se pierda nada, %1 vuelve a estar en la lista de alumnos, sin horario de clase. Después de leerla, archive y elimine una vez más.",
+  c="%1: a student's name")
 E("archive.pdf_marks",
   en="The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.",
   de="Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.",

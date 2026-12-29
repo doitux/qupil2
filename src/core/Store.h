@@ -177,6 +177,8 @@ signals:
     void dataChanged(const QStringList &entities);
 
 private:
+    bool isHidden(const QVariantMap &membership) const;
+    QStringList mayBeHidden(const Change &c, bool applied) const;
     //! When a value was written and by which device (local number)
     struct Clock
     {

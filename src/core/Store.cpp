@@ -5,12 +5,14 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
+#include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QSqlRecord>
 
 #include <algorithm>
 
+#include "Clock.h"
 #include "Database.h"
 #include "Ids.h"
 #include "Schema.h"
@@ -648,6 +650,48 @@ void Store::recountHeldBack()
     m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(count));
 }
 
+namespace {
+const QString kFirstSync = u"first_sync"_s;    // begun on a device without students, not finished yet
+const QString kMayBeHidden = u"may_be_hidden"_s;   // "membership/id,note/id": looked at when the sync is done
+//! What a teacher wrote, by its lesson membership, and the field with the text
+const QHash<QString, QStringList> kWritten {
+    { u"note"_s, { u"content"_s } }, { u"piece"_s, { u"title"_s, u"composer"_s } },
+    { u"task"_s, { u"title"_s, u"hints"_s } }, { u"plan"_s, { u"content"_s } } };
+}
+
+bool Store::isHidden(const QVariantMap &membership) const
+{
+    return !membership.isEmpty()
+        && (membership.value(u"deleted"_s).toInt() != 0
+            || get(u"student"_s, membership.value(u"student_id"_s).toString()).value(u"deleted"_s).toInt() != 0);
+}
+
+//! In applyRemote: c was merged; what of it could be seen nowhere now
+QStringList Store::mayBeHidden(const Change &c, bool applied) const
+{
+    const QVariantMap row = get(c.entity, c.rowId);
+    if (c.entity == u"student"_s && row.value(u"deleted"_s).toInt() != 0) {
+        QStringList all;
+        for (const QVariantMap &m : select(u"membership"_s, u"student_id = ?"_s, { c.rowId }))   // the deleted ones come themselves
+            all << u"membership/"_s + m.value(u"id"_s).toString();
+        return all;
+    }
+    if (c.entity == u"membership"_s)
+        return isHidden(row) ? QStringList { u"membership/"_s + c.rowId } : QStringList();
+    if (!kWritten.contains(c.entity))
+        return {};
+    const QString membership = row.value(u"membership_id"_s).toString();
+    if (!isHidden(get(u"membership"_s, membership)))
+        return {};
+    if (row.value(u"deleted"_s).toInt() == 0)
+        return { u"membership/"_s + membership };
+    // Deleted here, and now a text comes that was not known here then: it is in no archive either
+    const QStringList texts = kWritten.value(c.entity);
+    const bool text = std::any_of(texts.cbegin(), texts.cend(), [&c](const QString &f) { return c.fields.contains(f); });
+    const int me = m_db->originNumber(m_db->deviceId());
+    return applied && text && clocks(c.entity, c.rowId).value(u"deleted"_s).origin == me ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
+}
+
 int Store::applyRemote(const QList<Change> &changes)
 {
     QList<Change> sorted = changes;
@@ -658,6 +702,8 @@ int Store::applyRemote(const QList<Change> &changes)
 
     int applied = 0;
     int held = 0;   // changes from a newer version this one cannot show
+    QSet<QString> hidden;
+    const bool history = !m_db->meta(kFirstSync).isEmpty();   // nothing of it comes back
     recountHeldBack();   // the count belongs to this version (before the new ones are logged)
     beginBatch();
     if (!m_batchOk) {
@@ -696,6 +742,15 @@ int Store::applyRemote(const QList<Change> &changes)
         if (!(ok = result >= 0))
             break;
         applied += result;
+        if (!history)
+            for (const QString &one : mayBeHidden(c, result > 0))
+                hidden.insert(one);
+    }
+    if (ok && !hidden.isEmpty()) {
+        // Kept until the sync is done, also over one that breaks off
+        for (const QString &one : m_db->meta(kMayBeHidden).split(u',', Qt::SkipEmptyParts))
+            hidden.insert(one);
+        ok = m_db->setMeta(kMayBeHidden, QStringList(hidden.cbegin(), hidden.cend()).join(u','));
     }
     if (ok && held > 0)
         ok = m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(heldBack() + held));
@@ -705,11 +760,61 @@ int Store::applyRemote(const QList<Change> &changes)
 
 void Store::beginSync()
 {
+    // Everything a new device gets is history, sorted out on the others long ago
+    QSqlQuery q(m_db->connection());
+    if (q.exec(u"SELECT 1 FROM student LIMIT 1"_s) && !q.next())
+        m_db->setMeta(kFirstSync, u"1"_s);
 }
 
 QStringList Store::bringBackHidden()
 {
-    return {};
+    Transaction write(this);
+    const QStringList found = m_db->meta(kMayBeHidden).split(u',', Qt::SkipEmptyParts);
+    const bool history = !m_db->meta(kFirstSync).isEmpty();
+    if (found.isEmpty() && !history)
+        return {};
+    bool ok = m_db->setMeta(kMayBeHidden, QString()) && m_db->setMeta(kFirstSync, QString());
+    QStringList names, memberships;
+    for (const QString &one : history ? QStringList() : found) {
+        const QString entity = one.section(u'/', 0, 0), id = one.section(u'/', 1);
+        if (entity == u"membership"_s) {
+            memberships << id;
+            continue;
+        }
+        const QVariantMap row = get(entity, id);
+        const QString membership = row.value(u"membership_id"_s).toString();
+        if (row.value(u"deleted"_s).toInt() != 0 && isHidden(get(u"membership"_s, membership)))
+            ok = ok && update(entity, id, { { u"deleted"_s, 0 } });
+        memberships << membership;
+    }
+    memberships.removeDuplicates();
+    for (const QString &id : std::as_const(memberships)) {
+        const QVariantMap m = get(u"membership"_s, id);
+        if (!isHidden(m))
+            continue;
+        const QString student = m.value(u"student_id"_s).toString();
+        const QVariantMap s = get(u"student"_s, student);
+        const bool gone = s.value(u"deleted"_s).toInt() != 0;
+        bool written = false;
+        for (auto it = kWritten.cbegin(); it != kWritten.cend(); ++it)   // plans go with a lesson that ends, as always
+            written = written || ((gone || it.key() != u"plan"_s)
+                                  && !select(it.key(), u"deleted = 0 AND membership_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty());
+        if (!written)
+            continue;
+        // As a former one: the time of the lesson may be somebody else's by now
+        const QString today = Qupil::Clock::today().toString(Qt::ISODate), end = m.value(u"end_date"_s).toString();
+        QVariantMap fields { { u"deleted"_s, 0 } };
+        if (end.isEmpty() || end > today) {
+            fields.insert(u"end_date"_s, today);
+            fields.insert(u"previous_name"_s, get(u"lesson"_s, m.value(u"lesson_id"_s).toString()).value(u"name"_s).toString());
+        }
+        ok = ok && update(u"membership"_s, id, fields);
+        if (gone) {
+            ok = ok && update(u"student"_s, student, { { u"deleted"_s, 0 } });
+            names << (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed();
+        }
+    }
+    return write.end(ok) ? names : QStringList();
 }
 
 } // namespace Qupil

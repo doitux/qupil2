@@ -3983,6 +3983,16 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>The archive entry could not be saved and checked. Nothing was deleted.</translation>
     </message>
+    <message id="sync.student_back.title">
+        <source>%1 is back</source>
+        <extracomment>Dialog title; %1: a student&apos;s name</extracomment>
+        <translation>%1 is back</translation>
+    </message>
+    <message id="sync.student_back">
+        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.</source>
+        <extracomment>%1: a student&apos;s name</extracomment>
+        <translation>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.</translation>
+    </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
         <translation>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</translation>

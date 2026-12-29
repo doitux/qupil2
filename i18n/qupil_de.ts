@@ -3984,6 +3984,16 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>Der Archiveintrag ließ sich nicht speichern und prüfen. Es wurde nichts gelöscht.</translation>
     </message>
+    <message id="sync.student_back.title">
+        <source>%1 is back</source>
+        <extracomment>Dialog title; %1: a student&apos;s name</extracomment>
+        <translation>%1 ist wieder da</translation>
+    </message>
+    <message id="sync.student_back">
+        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.</source>
+        <extracomment>%1: a student&apos;s name</extracomment>
+        <translation>Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen.</translation>
+    </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
         <translation>Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.</translation>

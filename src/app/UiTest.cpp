@@ -2394,6 +2394,25 @@ void UiTest::addCases()
                        m_data->remove(u"coupling"_s, m_text);
                    });
     }
+    // Deleted here while another device still had a note (OP-103): said in a window, and the
+    // student is in the list again
+    Case &back = add(u"student-back"_s, u"a deleted student another device still had a note of is there again"_s);
+    back.steps << act(u"a student is deleted, then the tablet's note comes with a sync"_s, [this] {
+                      Qupil::Store *s = m_app->store();
+                      m_other = m_data->create(u"student"_s, { { u"forename"_s, u"Uta"_s }, { u"surname"_s, u"Nachzügler"_s } });
+                      m_text = m_data->create(u"membership"_s, { { u"student_id"_s, m_other }, { u"start_date"_s, u"2024-09-01"_s } });
+                      m_data->deleteStudent(m_other);
+                      s->beginSync();
+                      s->applyRemote({ Qupil::Change { u"0190a0b0-0000-7000-8000-0000000000fd"_s, 1, m_app->database()->clock().now(), u"note"_s,
+                                                       u"0190a0b0-6666-7000-8000-000000000002"_s,
+                                                       { { u"membership_id"_s, m_text }, { u"date"_s, m_data->today() }, { u"content"_s, u"UI-Nachtrag vom Tablet"_s } } } });
+                      emit m_app->studentsCameBack(s->bringBackHidden());
+                  })
+               << see(u"button:^OK$"_s)   // dialog titles have no accessible name
+               << snap(u"student-back"_s)
+               << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
+               << openStudent(u"Uta Nachzügler"_s) << snap(u"student-back-page"_s)
+               << act(u"tidy up"_s, [this] { m_data->deleteStudent(m_other); });
     // S1: a restore whose safety backup fails replaces nothing and leaves the app usable:
     // not busy, the data open and unchanged, no work folder, a second try can start
     {
