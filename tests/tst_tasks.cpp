@@ -209,8 +209,103 @@ private slots:
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"notes"_s).toString(), u"Neue Geige ab Januar"_s);
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"phone"_s).toString(), u"2"_s);
         QCOMPARE(DataService::changedFields({}, sent), sent);   // a new record: everything
-        // A form trims what it sends: a space at the end of an old text is no change by its user
-        QVERIFY(DataService::changedFields({ { u"title"_s, u"Etüde "_s } }, { { u"title"_s, u"Etüde"_s } }).isEmpty());
+        // Compared is what the form would have sent when it was opened, so it is exact: a space counts
+        QCOMPARE(DataService::changedFields({ { u"notes"_s, u"Text "_s } }, { { u"notes"_s, u"Text"_s } }).size(), 1);
+    }
+
+    void anUnchangedNoteOrPlanIsNotWritten()
+    {
+        // The task window shows the note of the day and saves with it; the tablet's longer note and
+        // its other day stay (S1, review round 1 of PR #33)
+        const QString old = u"2026-11-17"_s, other = u"2026-11-18"_s;
+        const QString note = m_data->addNote(m_membership, old, u"Tonleiter"_s, false);
+        const QString plan = m_data->savePlan(m_membership, {}, old, u"Vibrato"_s, false, {});
+        QVERIFY(m_store->update(u"note"_s, note, { { u"content"_s, u"Tonleiter in Terzen"_s }, { u"date"_s, other } }));
+        QVERIFY(m_store->update(u"plan"_s, plan, { { u"content"_s, u"Vibrato langsam"_s }, { u"date"_s, other } }));
+        QVERIFY(m_data->updateNote(note, {}, u"Tonleiter"_s, false, u"Tonleiter"_s, false));
+        QCOMPARE(m_data->savePlan(m_membership, plan, {}, u"Vibrato"_s, false, u"Vibrato"_s), plan);
+        const auto is = [&](const QString &entity, const QString &id, const QString &text, const QString &date) {
+            const QVariantMap r = m_store->get(entity, id);
+            return r.value(u"content"_s).toString() == text && r.value(u"date"_s).toString() == date;
+        };
+        QVERIFY(is(u"note"_s, note, u"Tonleiter in Terzen"_s, other));
+        QVERIFY(is(u"plan"_s, plan, u"Vibrato langsam"_s, other));
+        // Only the day changed, only the text changed; and the last change wins as before
+        QVERIFY(m_data->updateNote(note, old, u"Tonleiter"_s, false, u"Tonleiter"_s, false));
+        QVERIFY(is(u"note"_s, note, u"Tonleiter in Terzen"_s, old));
+        QVERIFY(m_data->updateNote(note, {}, u"Etüde"_s, false, u"Tonleiter"_s, false));
+        QVERIFY(is(u"note"_s, note, u"Etüde"_s, old));
+        QCOMPARE(m_data->savePlan(m_membership, plan, {}, u"Triller"_s, false, u"Vibrato"_s), plan);
+        QVERIFY(is(u"plan"_s, plan, u"Triller"_s, other));
+    }
+
+    void theOrderOfTasksIsAChangeOnlyWhenItWasChanged()
+    {
+        const QString day = u"2026-11-17"_s;
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"A"_s), task(u"B"_s), task(u"C"_s) }, false));
+        const QVariantList loaded = m_data->tasksOn(m_membership, day);
+        const auto id = [&loaded](int i) { return loaded.at(i).toMap().value(u"id"_s).toString(); };
+        const auto titles = [&] {
+            QStringList out;
+            for (const QVariant &v : m_data->tasksOn(m_membership, day))
+                out << v.toMap().value(u"title"_s).toString();
+            return out.join(u' ');
+        };
+        // The tablet puts C first; here a hint is written, B taken out and a task added
+        QVERIFY(m_store->update(u"task"_s, id(2), { { u"position"_s, 0 } }) && m_store->update(u"task"_s, id(0), { { u"position"_s, 1 } })
+                && m_store->update(u"task"_s, id(1), { { u"position"_s, 2 } }));
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"A"_s, { u"langsam"_s }, 0, id(0)), task(u"C"_s, {}, 0, id(2)), task(u"D"_s) }, false, loaded));
+        QCOMPARE(titles(), u"C A D"_s);
+        // Moved in the window: that is a change
+        const QVariantList now = m_data->tasksOn(m_membership, day);
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"D"_s, {}, 0, now.at(2).toMap().value(u"id"_s).toString()), task(u"C"_s, {}, 0, id(2)),
+                                                       task(u"A"_s, { u"langsam"_s }, 0, id(0)) }, false, now));
+        QCOMPARE(titles(), u"D C A"_s);
+        // A new one before the others as well
+        const QVariantList then = m_data->tasksOn(m_membership, day);
+        QVariantList list { task(u"E"_s) };
+        for (const QVariant &v : then)
+            list << task(v.toMap().value(u"title"_s).toString(), v.toMap().value(u"hints"_s).toStringList(), 0, v.toMap().value(u"id"_s).toString());
+        QVERIFY(m_data->saveTasks(m_membership, day, list, false, then));
+        QCOMPARE(titles(), u"E D C A"_s);
+    }
+
+    void timesTheLessonFormProposesAreNoChange()
+    {
+        // A lesson without a time: the form proposes 14:00. The tablet makes it a regular one at
+        // 9:00, here only the room is changed (review round 1 of PR #33)
+        const QVariantMap loaded { { u"kind"_s, 2 }, { u"auto_name"_s, 0 }, { u"name"_s, u"Ensemble"_s }, { u"irregular"_s, true }, { u"weekday"_s, 1 },
+                                   { u"start_time"_s, u"14:00"_s }, { u"end_time"_s, u"14:45"_s }, { u"location"_s, u"Raum 1"_s } };
+        const auto lesson = [&] {
+            return m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"name"_s, u"Ensemble"_s }, { u"irregular"_s, 1 }, { u"weekday"_s, 1 },
+                                                  { u"location"_s, u"Raum 1"_s }, { u"active"_s, 1 } });
+        };
+        const QString id = lesson();
+        QVERIFY(m_store->update(u"lesson"_s, id, { { u"irregular"_s, 0 }, { u"start_time"_s, u"09:00"_s }, { u"end_time"_s, u"09:45"_s } }));
+        QVariantMap fields = loaded;
+        fields.insert(u"location"_s, u"Raum 2"_s);
+        QCOMPARE(m_data->saveLesson(id, fields, {}, loaded, {}), QString());
+        QVariantMap now = m_store->get(u"lesson"_s, id);
+        QCOMPARE(now.value(u"start_time"_s).toString(), u"09:00"_s);
+        QCOMPARE(now.value(u"end_time"_s).toString(), u"09:45"_s);
+        QCOMPARE(now.value(u"location"_s).toString(), u"Raum 2"_s);
+        // Made regular in the form with the proposed times: they count, an empty one would be no time
+        const QString own = lesson();
+        fields = loaded;
+        fields.insert(u"irregular"_s, false);
+        QCOMPARE(m_data->saveLesson(own, fields, {}, loaded, {}), QString());
+        now = m_store->get(u"lesson"_s, own);
+        QCOMPARE(now.value(u"start_time"_s).toString(), u"14:00"_s);
+        QCOMPARE(now.value(u"end_time"_s).toString(), u"14:45"_s);
+        // An own name left empty by Qupil 1.x: the form shows the made-up one, that is saved
+        QVERIFY(m_store->update(u"lesson"_s, own, { { u"name"_s, QString() }, { u"auto_name"_s, 0 } }));
+        QVariantMap automatic = loaded;
+        automatic.insert(u"auto_name"_s, 1);
+        automatic.insert(u"name"_s, QString());
+        fields = automatic;
+        fields.insert(u"location"_s, u"Raum 3"_s);
+        QCOMPARE(m_data->saveLesson(own, fields, {}, automatic, {}), QString());
+        QVERIFY(!m_store->get(u"lesson"_s, own).value(u"name"_s).toString().isEmpty());
     }
 
     void theLessonFormTouchesOnlyWhatItsUserChanged()

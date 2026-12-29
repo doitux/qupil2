@@ -279,6 +279,101 @@ private slots:
         QFile::remove(m_dir.filePath(u"tablet.db"_s));
     }
 
+    void differentStudentsHaveTheirOwnEntries()
+    {
+        // Two students of the same name with the same few entries (review round 1 of PR #33)
+        QStringList students;
+        for (int i = 0; i < 2; ++i)
+            students << m_store->create(u"student"_s, { { u"forename"_s, u"Alex"_s }, { u"surname"_s, u"Beispiel"_s }, { u"instrument"_s, u"Geige"_s } });
+        const QString first = m_docs->archiveStudent(students.at(0));
+        QVERIFY(!first.isEmpty());
+        QCOMPARE(m_docs->archiveStudent(students.at(0)), first);   // unchanged: the entry that is there
+        QVERIFY(m_data->deleteStudent(students.at(0)));
+        const QString second = m_docs->archiveStudent(students.at(1));
+        QVERIFY(!second.isEmpty() && second != first);
+        QCOMPARE(m_docs->archiveStudent(students.at(1)), second);
+        QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
+        // Taken out of the archive and archived again: it is there
+        QVERIFY(m_store->remove(u"student_archive"_s, second));
+        const QString again = m_docs->archiveStudent(students.at(1));
+        QCOMPARE(m_store->get(u"student_archive"_s, again).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
+    }
+
+    void anEditOfWhatWasDeletedComesBack_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::addColumn<QVariantMap>("record");
+        QTest::addColumn<QString>("text");
+        QTest::newRow("activity") << u"activity"_s << QVariantMap { { u"description"_s, u"Orchester"_s } } << u"description"_s;
+        QTest::newRow("reminder") << u"reminder"_s << QVariantMap { { u"text"_s, u"Saiten"_s }, { u"mode"_s, 2 } } << u"text"_s;
+    }
+
+    void anEditOfWhatWasDeletedComesBack()
+    {
+        // Known here and deleted with the student; its new text comes later (review round 1 of PR #33)
+        QFETCH(QString, entity);
+        QFETCH(QVariantMap, record);
+        QFETCH(QString, text);
+        record.insert(u"student_id"_s, m_student);
+        const QString id = m_store->create(entity, record), other = m_store->create(entity, record);
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"edit.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(tablet.update(entity, id, { { text, u"ab 18 Uhr"_s } }));
+        QVERIFY(m_data->deleteStudent(m_student));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden().size(), 1);
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(entity, id).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(entity, id).value(text).toString(), u"ab 18 Uhr"_s);
+        QCOMPARE(m_store->get(entity, other).value(u"deleted"_s).toInt(), 1);   // nothing new in it: it is in the archive
+        QFile::remove(m_dir.filePath(u"edit.db"_s));
+    }
+
+    void anotherEditComesAfterTheStudentIsBack()
+    {
+        // Three devices one after another: a new note brings the student back, then the tablet
+        // brings its edits of what went with the student. What had been taken out on purpose stays out
+        const auto note = [&](const QString &text) {
+            return m_store->create(u"note"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-03"_s }, { u"content"_s, text } });
+        };
+        const QString scale = note(u"Tonleiter"_s), onPurpose = note(u"Irrtum"_s);
+        const QString activity = m_store->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Orchester"_s } });
+        const QString plan = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-10"_s }, { u"content"_s, u"Vibrato"_s } });
+        Database d, e;
+        QVERIFY(d.open(m_dir.filePath(u"back-tablet.db"_s)) && e.open(m_dir.filePath(u"back-phone.db"_s)));
+        Store tablet(&d), phone(&e);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0 && phone.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(tablet.update(u"note"_s, scale, { { u"content"_s, u"Tonleiter in Terzen"_s } }));
+        QVERIFY(tablet.update(u"note"_s, onPurpose, { { u"content"_s, u"Irrtum."_s } }));
+        QVERIFY(tablet.update(u"activity"_s, activity, { { u"description"_s, u"Orchester ab 18 Uhr"_s } }));
+        QVERIFY(tablet.update(u"plan"_s, plan, { { u"content"_s, u"Vibrato langsam"_s } }));
+        QVERIFY(!phone.create(u"note"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-04"_s }, { u"content"_s, u"Bourrée"_s } }).isEmpty());
+        QVERIFY(m_store->remove(u"note"_s, onPurpose));
+        QVERIFY(m_data->deleteStudent(m_student));
+        const auto sync = [&](Store &from) {
+            m_store->beginSync();
+            const bool ok = m_store->applyRemote(from.changesSince({})) > 0;
+            return ok ? m_store->bringBackHidden() : QStringList { u"failed"_s };
+        };
+        QCOMPARE(sync(phone).size(), 1);
+        QCOMPARE(m_store->get(u"note"_s, scale).value(u"deleted"_s).toInt(), 1);   // nothing new in it yet
+        QCOMPARE(sync(tablet).size(), 1);   // told again: there is more to read
+        const auto there = [&](const QString &entity, const QString &id) { return m_store->get(entity, id).value(u"deleted"_s).toInt() == 0; };
+        QVERIFY(there(u"note"_s, scale) && there(u"activity"_s, activity) && there(u"plan"_s, plan) && there(u"membership"_s, m_membership));
+        QVERIFY(!there(u"note"_s, onPurpose));
+        // Taken out now, on purpose: another edit does not bring it back
+        QVERIFY(m_store->remove(u"note"_s, scale));
+        QVERIFY(tablet.update(u"note"_s, scale, { { u"content"_s, u"Tonleiter in Sexten"_s } }));
+        QVERIFY(sync(tablet).isEmpty());
+        QVERIFY(!there(u"note"_s, scale));
+        QFile::remove(m_dir.filePath(u"back-tablet.db"_s));
+        QFile::remove(m_dir.filePath(u"back-phone.db"_s));
+    }
+
     void archivedAndDeletedIsOneStep_data()
     {
         QTest::addColumn<bool>("ofEvent");
@@ -436,31 +531,37 @@ private slots:
 
     void deletedOnTheDayOfTheEvent_data()
     {
-        QTest::addColumn<QString>("time");
+        QTest::addColumn<int>("minutes");   // the event began that long before the deletion
+        QTest::addColumn<bool>("timed");
         QTest::addColumn<bool>("played");
-        QTest::newRow("in the evening, it was in the afternoon") << u"16:00"_s << true;
-        QTest::newRow("in the evening, no time given") << QString() << true;
-        QTest::newRow("before it began") << u"21:00"_s << false;
+        QTest::newRow("it began before") << 120 << true << true;
+        QTest::newRow("no time given") << 0 << false << true;
+        QTest::newRow("before it began") << -120 << true << false;
     }
 
     void deletedOnTheDayOfTheEvent()
     {
-        // The event is not marked as finished yet (fresh check of 29.12.2026)
-        QFETCH(QString, time);
+        // The event is not marked as finished yet (fresh check of 29.12.2026). Deleted before it
+        // began, the student did not play, the next day neither (review round 1 of PR #33)
+        QFETCH(int, minutes);
+        QFETCH(bool, timed);
         QFETCH(bool, played);
         const auto now = qScopeGuard([] { Clock::pretend({}); });
-        const QDate today = QDate::currentDate();
-        Clock::pretend(today, QTime(20, 0));
-        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, today.toString(Qt::ISODate) }, { u"time"_s, time } });
+        const QDateTime begin = QDateTime::currentDateTime().addSecs(-60 * minutes);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, begin.date().toString(Qt::ISODate) },
+                                                            { u"time"_s, timed ? begin.toString(u"HH:mm"_s) : QString() } });
         const QString open = m_store->create(u"event"_s, { { u"title"_s, u"Irgendwann"_s } });
         const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
         QVERIFY(m_data->addToProgramme(event, { piece }) && m_data->addToProgramme(open, { piece }));
         QVERIFY(m_data->deleteStudent(m_student));
-        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), played ? 1 : 0);
-        // Never final: finished the next day, in doubt the piece is there
-        Clock::pretend(today.addDays(1), QTime(12, 0));
+        const auto shown = [&] { return m_data->event(event).value(u"programme"_s).toList().size(); };
+        QCOMPARE(shown(), played ? 1 : 0);
+        Clock::pretend(QDate::currentDate().addDays(2), QTime(12, 0));
+        QCOMPARE(shown(), played ? 1 : 0);
         QVERIFY(m_data->setEventState(event, 1, false, false) && m_data->setEventState(open, 1, false, false));
-        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        QCOMPARE(shown(), played ? 1 : 0);
+        const QString archived = m_docs->archiveEvent(event);
+        QCOMPARE(TextPack::unpack(m_store->get(u"event_archive"_s, archived).value(u"content"_s).toString()).contains(u"Menuett"_s), played);
         QVERIFY(m_data->event(open).value(u"programme"_s).toList().isEmpty());   // without a day: it was still to come
     }
 
@@ -525,8 +626,13 @@ private slots:
             QCOMPARE(after.first().toMap().value(key), before.first().toMap().value(key));
         QCOMPARE(m_store->select(u"external_piece"_s).size(), 1);
         QCOMPARE(m_docs->archiveEvent(event), archived);
+        // As an older Qupil takes Ben's piece out: with every item that names it (review round 1 of PR #33)
+        for (const QVariantMap &i : m_store->select(u"event_item"_s, u"deleted = 0 AND piece_id = ?"_s, { piece }))
+            QVERIFY(m_store->remove(u"event_item"_s, i.value(u"id"_s).toString()));
         QVERIFY(m_data->deletePiece(piece, false));
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().first().toMap().value(u"performers"_s), before.first().toMap().value(u"performers"_s));
+        QCOMPARE(m_data->event(event).value(u"externalCount"_s).toInt(), 0);
         QFile::remove(m_dir.filePath(u"second.db"_s));
     }
 
