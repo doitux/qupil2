@@ -239,6 +239,42 @@ private slots:
         QVERIFY(is(u"plan"_s, plan, u"Triller"_s, other));
     }
 
+    void whatThePlanGotMeanwhileIsNotTakenOff_data()
+    {
+        QTest::addColumn<QString>("way");
+        QTest::addColumn<QString>("rest");
+        for (const char *way : { "note", "tasks", "finish" })
+            for (const char *rest : { "", "Etüde" })
+                QTest::addRow("%s, rest '%s'", way, rest) << QString::fromLatin1(way) << QString::fromUtf8(rest);
+    }
+
+    void whatThePlanGotMeanwhileIsNotTakenOff()
+    {
+        // The window made its note or tasks of the plan as it knew it. The tablet added a point:
+        // nobody saw it here, so the plan stays (S1, fresh check of 29.12.2026)
+        QFETCH(QString, way);
+        QFETCH(QString, rest);
+        const QString day = u"2026-11-17"_s, loaded = u"Tonleiter"_s, longer = u"Tonleiter\n\n**Vibrato**\nTakt 5"_s;
+        const auto take = [&](const QString &plan, const QString &known) {
+            return way == u"note"_s ? !m_data->planToNote(plan, u"Tonleiter"_s, rest, false, known).isEmpty()
+                 : way == u"tasks"_s ? m_data->planToTasks(plan, u"Tonleiter"_s, rest, false, {}, known) : m_data->finishPlan(plan, rest, false, known);
+        };
+        const auto text = [&](const QString &plan) {
+            const QVariantMap p = m_store->get(u"plan"_s, plan);
+            return p.value(u"deleted"_s).toInt() != 0 ? QString() : p.value(u"content"_s).toString();
+        };
+        const QString plan = m_data->savePlan(m_membership, {}, day, loaded, false, {});
+        QVERIFY(m_store->update(u"plan"_s, plan, { { u"content"_s, longer } }));
+        QVERIFY(take(plan, loaded));
+        QCOMPARE(text(plan), longer);
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"date"_s).toString(), day);
+        if (way != u"finish"_s)   // what was written here is there as well
+            QVERIFY(!m_data->notes(m_membership).isEmpty() || !m_data->tasksOn(m_membership, day).isEmpty());
+        // Known as it is: taken off as always
+        QVERIFY(take(plan, longer));
+        QCOMPARE(text(plan), rest);
+    }
+
     void theOrderOfTasksIsAChangeOnlyWhenItWasChanged()
     {
         const QString day = u"2026-11-17"_s;

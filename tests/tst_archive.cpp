@@ -300,6 +300,30 @@ private slots:
         QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
     }
 
+    void theEntryOfADeletedStudentIsItsOwn()
+    {
+        // Archived before without deleting. The tablet takes that entry out of the archive, here the
+        // student is archived with the same content and deleted: there is an entry (S1, fresh check of 29.12.2026)
+        const QString first = m_docs->archiveStudent(m_student);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString programme = m_docs->archiveEvent(event);
+        QVERIFY(!first.isEmpty() && !programme.isEmpty());
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"entry.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QCOMPARE(m_docs->archiveAndDeleteStudent(m_student), QString());
+        QCOMPARE(m_docs->archiveAndDeleteEvent(event), QString());
+        QCOMPARE(entriesOf(u"Lena"_s).size(), 1);   // and not two of the same
+        QCOMPARE(m_store->select(u"event_archive"_s, u"deleted = 0"_s).size(), 1);
+        QVERIFY(tablet.remove(u"student_archive"_s, first) && tablet.remove(u"event_archive"_s, programme));
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0 && tablet.applyRemote(m_store->changesSince({})) > 0);
+        QCOMPARE(entriesOf(u"Lena"_s).size(), 1);
+        QCOMPARE(tablet.select(u"student_archive"_s, u"deleted = 0"_s).size(), 1);
+        QCOMPARE(m_store->select(u"event_archive"_s, u"deleted = 0"_s).size(), 1);
+        QFile::remove(m_dir.filePath(u"entry.db"_s));
+    }
+
     void anEditOfWhatWasDeletedComesBack_data()
     {
         QTest::addColumn<QString>("entity");
