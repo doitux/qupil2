@@ -324,6 +324,41 @@ private slots:
         QFile::remove(m_dir.filePath(u"entry.db"_s));
     }
 
+    void theEntryOfADeletedOneIsNobodyElses()
+    {
+        // The tablet archives an event as well, without knowing of the archive here, and takes it
+        // out again. An older Qupil 2 writes its longer archive of a student into the entry with the
+        // student's id. Neither may take what was archived here before the deletion, or the other way round
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString old = m_docs->studentArchiveHtml(m_student);
+        QCOMPARE(m_store->create(u"student_archive"_s, { { u"id"_s, m_student }, { u"forename"_s, u"Lena"_s }, { u"surname"_s, u"Muster"_s },
+                                                         { u"content"_s, TextPack::pack(old) } }), m_student);
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"others.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QCOMPARE(m_docs->archiveAndDeleteEvent(event), QString());
+        QCOMPARE(m_docs->archiveAndDeleteStudent(m_student), QString());
+        {
+            delete std::exchange(m_docs, nullptr);
+            delete std::exchange(m_data, nullptr);
+            DataService data(&tablet, nullptr);
+            DocumentService docs(&data, nullptr);
+            const QString theirs = docs.archiveEvent(event);
+            QVERIFY(!theirs.isEmpty() && tablet.remove(u"event_archive"_s, theirs));
+            QVERIFY(tablet.update(u"student_archive"_s, m_student, { { u"content"_s, TextPack::pack(old + u"<p>Gavotte langsam</p>"_s) } }));
+        }
+        m_data = new DataService(m_store, nullptr);
+        m_docs = new DocumentService(m_data, nullptr);
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
+        QCOMPARE(m_store->select(u"event_archive"_s, u"deleted = 0"_s).size(), 1);
+        QStringList all;
+        for (const QVariantMap &e : entriesOf(u"Lena"_s))
+            all << TextPack::unpack(e.value(u"content"_s).toString());
+        QVERIFY(!all.filter(u"Gavotte langsam"_s).isEmpty());
+        QFile::remove(m_dir.filePath(u"others.db"_s));
+    }
+
     void anEditOfWhatWasDeletedComesBack_data()
     {
         QTest::addColumn<QString>("entity");
