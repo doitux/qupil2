@@ -4247,7 +4247,7 @@
   "unit": {
    "binary": "tst_archive",
    "test": "twoDevicesArchiveTheSameStudent",
-   "expect": "Gavotte langsam"
+   "expect": "all.filter"
   }
  },
  {

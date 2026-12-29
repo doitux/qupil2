@@ -331,7 +331,7 @@ private slots:
         // student's id. Neither may take what was archived here before the deletion, or the other way round
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
         const QString old = m_docs->studentArchiveHtml(m_student);
-        QCOMPARE(m_store->create(u"student_archive"_s, { { u"id"_s, m_student }, { u"forename"_s, u"Lena"_s }, { u"surname"_s, u"Muster"_s },
+        QCOMPARE(m_store->create(u"student_archive"_s, { { u"id"_s, m_student }, { u"forename"_s, u"Lena"_s }, { u"surname"_s, m_store->get(u"student"_s, m_student).value(u"surname"_s) },
                                                          { u"content"_s, TextPack::pack(old) } }), m_student);
         Database d;
         QVERIFY(d.open(m_dir.filePath(u"others.db"_s)));
