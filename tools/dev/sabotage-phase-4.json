@@ -4331,7 +4331,7 @@
    {
     "file": "src/app/DocumentService.cpp",
     "find": "        id = store->create(entity, entry);\n",
-    "replace": "        const QString fixed = u\"0190a0b0-3333-7000-8000-000000000001\"_s;\n        QVariantMap withId = entry;\n        withId.insert(u\"id\"_s, fixed);\n        id = (store->get(entity, fixed).isEmpty() ? !store->create(entity, withId).isEmpty() : store->update(entity, fixed, entry)) ? fixed : QString();\n"
+    "replace": "        const QString fixed = u\"0190a0b0-3333-7000-8000-000000000001\"_s;\n        QVariantMap withId = entry;\n        withId.insert(u\"id\"_s, fixed);\n        entry.remove(u\"id\"_s);\n        id = (store->get(entity, fixed).isEmpty() ? !store->create(entity, withId).isEmpty() : store->update(entity, fixed, entry)) ? fixed : QString();\n"
    }
   ],
   "unit": {

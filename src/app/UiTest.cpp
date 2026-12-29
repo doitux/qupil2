@@ -4725,12 +4725,17 @@ void UiTest::addCases()
                 << act(u"the tablet's plan and note come"_s, [this, drafts, elsewhere] {
                        drafts->append(drafts->value(1));
                        drafts->last().insert(u"content"_s, u"UI-Getippt"_s);
-                       m_app->store()->update(u"plan"_s, m_other, { { u"content"_s, u"UI-Vibrato Takt 5"_s } });
+                       m_app->store()->update(u"plan"_s, m_other, { { u"content"_s, u"UI-Vibrato Takt 5"_s },
+                                                                    { u"date"_s, Qupil::Clock::today().addDays(-56).toString(Qt::ISODate) } });
                        elsewhere(u"UI-**Tonleiter** in Oktaven"_s);
                    })
                 << gone(u"^Notiz speichern$"_s) << restore(0)
                 << see(u"^Planung speichern$"_s) << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)
-                << check(u"the tablet's plan is there"_s, [this] { return m_data->get(u"plan"_s, m_other).value(u"content"_s).toString() == u"UI-Vibrato Takt 5"_s; })
+                << check(u"the tablet's plan is there"_s, [this] {
+                       const QVariantMap p = m_data->get(u"plan"_s, m_other);
+                       return p.value(u"content"_s).toString() == u"UI-Vibrato Takt 5"_s
+                              && p.value(u"date"_s).toString() == Qupil::Clock::today().addDays(-56).toString(Qt::ISODate);
+                   })
                 << restore(1) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
                 << check(u"the tablet's note is there after the draft"_s, [is] { return is(u"UI-**Tonleiter** in Oktaven"_s); })
                 << restore(2) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)

@@ -593,9 +593,10 @@ private slots:
         QTest::addColumn<int>("minutes");   // the event began that long before the deletion
         QTest::addColumn<bool>("timed");
         QTest::addColumn<bool>("played");
-        QTest::newRow("it began before") << 120 << true << true;
+        // Minutes, so that both are on the same day (two hours were not, late in the evening)
+        QTest::newRow("it began before") << 3 << true << true;
         QTest::newRow("no time given") << 0 << false << true;
-        QTest::newRow("before it began") << -120 << true << false;
+        QTest::newRow("before it began") << -3 << true << false;
     }
 
     void deletedOnTheDayOfTheEvent()
@@ -692,6 +693,11 @@ private slots:
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().first().toMap().value(u"performers"_s), before.first().toMap().value(u"performers"_s));
         QCOMPARE(m_data->event(event).value(u"externalCount"_s).toInt(), 0);
+        // She is back with her piece, and it is taken out: what was played was played
+        const QString hers = m_store->select(u"event_item"_s, u"deleted = 0 AND event_id = ?"_s, { event }).value(0).value(u"piece_id"_s).toString();
+        QVERIFY(!hers.isEmpty() && hers != piece && m_store->update(u"piece"_s, hers, { { u"deleted"_s, 0 } }));
+        QVERIFY(m_data->deletePiece(hers, false));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
         QFile::remove(m_dir.filePath(u"second.db"_s));
     }
 
