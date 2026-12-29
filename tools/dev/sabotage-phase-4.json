@@ -4050,8 +4050,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "        m_db->clock().observe(known.time);\n",
-    "replace": "        Q_UNUSED(known)\n"
+    "find": "    for (const Clock &known : before)\n        m_db->clock().observe(known.time);\n",
+    "replace": "    for (const Clock &known : before)\n        Q_UNUSED(known)\n"
    }
   ],
   "unit": {
@@ -4843,6 +4843,36 @@
    "binary": "tst_tasks",
    "test": "aFormSendsOnlyWhatItsUserChanged",
    "expect": "changedFields"
+  }
+ },
+ {
+  "name": "P4 N back: with the pieces of a programme",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "            if (deletedTogether(u\"piece\"_s, q.value(0).toString(), u\"student\"_s, student))",
+    "replace": "            if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeWhenTheStudentComesBack",
+   "expect": "programme()"
+  }
+ },
+ {
+  "name": "P4 N deleted at one time, whatever the clocks say",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    m_store->hear(u\"student\"_s, id);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeWhenTheStudentComesBack",
+   "expect": "programme()"
   }
  }
 ]

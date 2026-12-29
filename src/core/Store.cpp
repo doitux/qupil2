@@ -714,6 +714,12 @@ QStringList Store::mayBeHidden(const Change &c, bool applied) const
     return applied && has(kWritten.value(c.entity)) && deletedHere(c.entity, c.rowId) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
+void Store::hear(const QString &entity, const QString &id)
+{
+    for (const Clock &known : clocks(entity, id))
+        m_db->clock().observe(known.time);
+}
+
 bool Store::deletedHere(const QString &entity, const QString &id) const
 {
     return clocks(entity, id).value(u"deleted"_s).origin == m_db->originNumber(m_db->deviceId());
@@ -816,11 +822,39 @@ QStringList Store::bringBackHidden()
         return {};
     bool ok = m_db->setMeta(kMayBeHidden, QString()) && m_db->setMeta(kFirstSync, QString());
     QStringList names, memberships;
+    const QString today = Qupil::Clock::today().toString(Qt::ISODate);
+    const auto asFormer = [&](const QVariantMap &m) {   // the time of the lesson may be somebody else's by now
+        const QString end = m.value(u"end_date"_s).toString();
+        QVariantMap fields { { u"deleted"_s, 0 } };
+        if (end.isEmpty() || end > today) {
+            fields.insert(u"end_date"_s, today);
+            fields.insert(u"previous_name"_s, get(u"lesson"_s, m.value(u"lesson_id"_s).toString()).value(u"name"_s).toString());
+        }
+        ok = ok && update(u"membership"_s, m.value(u"id"_s).toString(), fields);
+    };
     const auto bringBack = [&](const QString &student) {
         const QVariantMap s = get(u"student"_s, student);
         if (s.isEmpty() || s.value(u"deleted"_s).toInt() == 0)
             return;
+        // With the pieces that went with the student and stand in a programme: it stays complete, now
+        // and when the student is deleted again (decision of 28.12.2026)
+        QSqlQuery q(m_db->connection());
+        q.prepare(u"SELECT p.id, p.membership_id FROM piece p JOIN membership m ON m.id = p.membership_id "
+                  u"WHERE m.student_id = ? AND p.deleted <> 0 AND EXISTS (SELECT 1 FROM event_item i LEFT JOIN piece o ON o.id = i.piece_id "
+                  u"WHERE i.deleted = 0 AND (i.piece_id = p.id OR (p.group_key <> '' AND o.group_key = p.group_key)))"_s);
+        q.addBindValue(student);
+        ok = ok && q.exec();
+        QList<std::pair<QString, QString>> played;
+        while (ok && q.next())
+            if (deletedTogether(u"piece"_s, q.value(0).toString(), u"student"_s, student))
+                played << std::pair { q.value(0).toString(), q.value(1).toString() };
+        q.finish();
         ok = ok && update(u"student"_s, student, { { u"deleted"_s, 0 } });
+        for (const auto &[piece, membership] : std::as_const(played)) {
+            ok = ok && update(u"piece"_s, piece, { { u"deleted"_s, 0 } });
+            if (const QVariantMap m = get(u"membership"_s, membership); m.value(u"deleted"_s).toInt() != 0)
+                asFormer(m);
+        }
         names << (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed();
     };
     for (const QString &one : history ? QStringList() : found) {
@@ -853,14 +887,7 @@ QStringList Store::bringBackHidden()
                                   && !select(it.key(), u"deleted = 0 AND membership_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty());
         if (!written)
             continue;
-        // As a former one: the time of the lesson may be somebody else's by now
-        const QString today = Qupil::Clock::today().toString(Qt::ISODate), end = m.value(u"end_date"_s).toString();
-        QVariantMap fields { { u"deleted"_s, 0 } };
-        if (end.isEmpty() || end > today) {
-            fields.insert(u"end_date"_s, today);
-            fields.insert(u"previous_name"_s, get(u"lesson"_s, m.value(u"lesson_id"_s).toString()).value(u"name"_s).toString());
-        }
-        ok = ok && update(u"membership"_s, id, fields);
+        asFormer(m);
         bringBack(student);
     }
     if (!names.isEmpty()) {   // until they were told: the sync may still fail, or Qupil be closed

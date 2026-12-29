@@ -148,6 +148,8 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
+    //! This connection's clock hears the times of a record (the sync may have written it from its own)
+    void hear(const QString &entity, const QString &id);
     //! Both are deleted, and it was one step (within a minute, on one device)
     bool deletedTogether(const QString &entity, const QString &id, const QString &otherEntity, const QString &otherId) const;
     /*!

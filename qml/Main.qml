@@ -1040,6 +1040,7 @@ ApplicationWindow {
     Connections {
         target: App
         function onPhaseChanged() { App.tellStudentsBack() }   // (does nothing before the data are open)
+        Component.onCompleted: Qt.callLater(App.tellStudentsBack)   // open already
         function onStudentsCameBack(names) {
             studentBack.names = studentBack.names.concat(names)
             studentBack.showNext()

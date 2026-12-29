@@ -959,6 +959,11 @@ bool DataService::deleteStudent(const QString &id)
     // student who has them stays, so nothing is lost (S1, review round 2)
     if (hasPracticeData(id))
         return false;
+    // All of it at one time, also when another device's clock was ahead: a past programme knows by it
+    // which pieces went with the student (Store::deletedTogether)
+    m_store->hear(u"student"_s, id);
+    for (const QVariant &v : rows(u"SELECT p.id FROM piece p JOIN membership m ON m.id = p.membership_id WHERE p.deleted = 0 AND m.student_id = ?"_s, { id }))
+        m_store->hear(u"piece"_s, v.toMap().value(u"id"_s).toString());
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {
         const QString membership = v.toMap().value(u"id"_s).toString();
