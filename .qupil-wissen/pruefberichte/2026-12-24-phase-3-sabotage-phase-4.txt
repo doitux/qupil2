@@ -308,3 +308,6 @@ caught       N11 a correction changes which lesson of the day was the last  (clo
 305 of 306 caught; build restored: ok
 
 Einzeln wiederholt, im vollen Lauf blieb die Oberfläche in einem früheren Schritt stehen:
+Sabotage check 2026-12-29 16:18, commit 25bc1a0d, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R7 UI the old task editor asks the gate before writing  (UI practice-private-note) – caught at step 92: no task from a plan marked private meanwhile
+1 of 1 caught; build restored: ok

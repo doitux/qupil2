@@ -327,3 +327,6 @@ caught       P4 N an event not here yet loses nothing  (anEventNotYetHereLosesNo
 324 of 325 caught; build restored: ok
 
 Einzeln wiederholt, nachdem der Fall auf das Gruppenstück gerichtet war:
+Sabotage check 2026-12-29 16:12, commit 25bc1a0d, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 N a past programme is written in  (whatWasShownIsWrittenIn) – caught: Compared values are not the same Actual   (after.first().toMap().value(key)) : QVariant(QString,Ben) Expected (before.first().toMap().value(key)): QVariant(QStr
+1 of 1 caught; build restored: ok
