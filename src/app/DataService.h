@@ -598,6 +598,7 @@ private:
     QString performers(const QString &groupKey, const QString &onDate) const;
     QString performerLine(const QVariantList &people, const QString &onDate) const;
     static bool isPast(const QVariantMap &event);
+    QVariantMap programmeRow(const QVariantMap &event, const QVariantMap &item) const;
     bool keepProgrammes(const QString &studentId);
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first

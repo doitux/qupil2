@@ -498,7 +498,7 @@ private slots:
         m_data = new DataService(m_store, nullptr);
         m_docs = new DocumentService(m_data, nullptr);
         QVERIFY(m_data->deleteStudent(m_student));
-        QVERIFY(m_store->applyRemote(theirs.changesSince({})) > 0);
+        QVERIFY(m_store->applyRemote(theirs.changesSince({})) >= 0);   // the same entry, nothing new
         const QVariantList after = m_data->event(event).value(u"programme"_s).toList();
         QCOMPARE(after.size(), 1);
         for (const QString &key : { u"title"_s, u"duration"_s, u"performers"_s })

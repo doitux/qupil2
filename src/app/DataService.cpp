@@ -3,6 +3,7 @@
 #include "DataService.h"
 #include "Practice.h"
 
+#include <QUuid>
 #include <QCollator>
 #include <QFile>
 #include <QColor>
@@ -1548,7 +1549,7 @@ bool DataService::deletePiece(const QString &id, bool forAll)
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"piece"_s, id) : QStringList { id }) {
         ok = ok && m_store->remove(u"piece"_s, copy);
-        for (const QVariant &v : rows(u"SELECT id FROM event_item WHERE deleted = 0 AND piece_id = ?"_s, { copy }))
+        for (const QVariant &v : rows(u"SELECT id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?"_s, { copy }))
             ok = ok && m_store->remove(u"event_item"_s, v.toMap().value(u"id"_s).toString());
     }
     return write.end(ok);
@@ -1611,15 +1612,19 @@ QString DataService::performerLine(const QVariantList &people, const QString &on
 
 bool DataService::isPast(const QVariantMap &event)
 {
-    const QString date = event.value(u"date"_s).toString();
-    return event.value(u"state"_s).toInt() == 1 || (!date.isEmpty() && date < todayIso());   // finished, or its day is over
+    if (event.value(u"state"_s).toInt() == 1)
+        return true;   // finished
+    // Begun counts as well: who is deleted in the evening has played in the afternoon
+    const QString date = event.value(u"date"_s).toString(), time = event.value(u"time"_s).toString();
+    return !date.isEmpty() && (date < todayIso() || (date == todayIso() && time <= Qupil::Clock::now().toString(u"HH:mm"_s)));
 }
 
 /*!
     Before a student's records go (decision of 28.12.2026, variant A): a past programme stays complete.
     What was played is written into it once, with the names and ages of that day, so it no longer
     depends on the student – also when he comes back, is deleted again, or on a device with an older
-    Qupil. From a programme still to come the piece goes, unless others play it too.
+    Qupil. From a programme still to come the piece goes, unless others play it too: event() leaves
+    it out by the day of the deletion, so that this is never final.
 */
 bool DataService::keepProgrammes(const QString &studentId)
 {
@@ -1637,21 +1642,29 @@ bool DataService::keepProgrammes(const QString &studentId)
             continue;   // two copies of the student, in two lessons
         done.insert(id);
         const QVariantMap e = m_store->get(u"event"_s, item.value(u"event_id"_s).toString());
-        const QVariantMap piece = m_store->get(u"piece"_s, item.value(u"own_id"_s).toString());
         if (isPast(e)) {
-            const QString played = m_store->create(u"external_piece"_s, {
-                { u"composer"_s, piece.value(u"composer"_s) }, { u"title"_s, piece.value(u"title"_s) }, { u"genre"_s, piece.value(u"genre"_s) },
-                { u"duration"_s, piece.value(u"duration"_s) },
-                { u"performer"_s, performers(item.value(u"group_key"_s).toString(), e.value(u"date"_s).toString()).replace(u" · "_s, u"\n"_s) } });
-            ok = ok && !played.isEmpty() && m_store->update(u"event_item"_s, id, { { u"external_id"_s, played } });
+            const QVariantMap shown = programmeRow(e, m_store->get(u"event_item"_s, id));
+            // One id for one item: two devices that delete the same student write it in once
+            const QString written = QUuid::createUuidV5(QUuid(u"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e001"_s), id).toString(QUuid::WithoutBraces);
+            QVariantMap fields { { u"composer"_s, shown.value(u"composer"_s) }, { u"title"_s, shown.value(u"title"_s) }, { u"genre"_s, shown.value(u"genre"_s) },
+                                 { u"duration"_s, shown.value(u"duration"_s) }, { u"deleted"_s, 0 },
+                                 { u"performer"_s, shown.value(u"performers"_s).toString().replace(u" · "_s, u"\n"_s) } };
+            if (m_store->exists(u"external_piece"_s, written)) {
+                ok = ok && m_store->update(u"external_piece"_s, written, fields);
+            } else {
+                fields.remove(u"deleted"_s);
+                fields.insert(u"id"_s, written);
+                ok = ok && !m_store->create(u"external_piece"_s, fields).isEmpty();
+            }
+            ok = ok && m_store->update(u"event_item"_s, id, { { u"external_id"_s, written } });
             continue;
         }
         const QVariantList others = rows(u"SELECT p.id FROM piece p JOIN membership m ON m.id = p.membership_id WHERE p.deleted = 0 "
                                          u"AND p.group_key <> '' AND p.group_key = ? AND m.student_id <> ? ORDER BY p.id LIMIT 1"_s,
                                          { item.value(u"group_key"_s), studentId });
-        if (others.isEmpty())
-            ok = ok && m_store->remove(u"event_item"_s, id);
-        else if (item.value(u"piece_id"_s) == item.value(u"own_id"_s))
+        if (others.isEmpty() && e.value(u"date"_s).toString().isEmpty())
+            ok = ok && m_store->remove(u"event_item"_s, id);   // without a day nothing tells later that it was still to come
+        else if (!others.isEmpty() && item.value(u"piece_id"_s) == item.value(u"own_id"_s))
             ok = ok && m_store->update(u"event_item"_s, id, { { u"piece_id"_s, others.first().toMap().value(u"id"_s) } });
     }
     return write.end(ok);
@@ -1669,59 +1682,68 @@ QVariantList DataService::events() const
     return out;
 }
 
+//! One line of a programme as it is shown; empty if there is nothing to show
+QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &item) const
+{
+    const QString date = e.value(u"date"_s).toString();
+    const QString playedOn = isPast(e) ? date : QString();
+    QVariantMap row { { u"itemId"_s, item.value(u"id"_s) } };
+    const QString external = item.value(u"external_id"_s).toString();
+    if (!external.isEmpty()) {
+        const QVariantMap x = m_store->get(u"external_piece"_s, external);
+        if (x.isEmpty() || x.value(u"deleted"_s).toInt())
+            return {};
+        // With a piece as well: a student's, written in when the student was deleted (keepProgrammes)
+        const bool fromOutside = item.value(u"piece_id"_s).toString().isEmpty();
+        row.insert(u"external"_s, fromOutside);
+        row.insert(u"composer"_s, x.value(u"composer"_s));
+        row.insert(u"title"_s, x.value(u"title"_s));
+        row.insert(u"genre"_s, x.value(u"genre"_s));
+        row.insert(u"duration"_s, x.value(u"duration"_s));
+        row.insert(u"performers"_s, x.value(u"performer"_s).toString().split(u'\n', Qt::SkipEmptyParts).join(u" · "_s));
+    } else {
+        QVariantMap p = m_store->get(u"piece"_s, item.value(u"piece_id"_s).toString());
+        QString names;
+        if (p.value(u"deleted"_s).toInt() != 0) {
+            // Deleted by an older Qupil or meanwhile on another device, the programme was left as it
+            // was: played by others too, it is theirs; else what was over then stays, with the name
+            const QVariantList others = rows(u"SELECT * FROM piece WHERE deleted = 0 AND group_key = ? AND group_key <> '' ORDER BY id LIMIT 1"_s,
+                                             { p.value(u"group_key"_s) });
+            const QVariantMap s = m_store->get(u"student"_s, m_store->get(u"membership"_s, p.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString());
+            if (!others.isEmpty())
+                p = others.first().toMap();
+            else if (isPast(e) && !s.isEmpty() && (date.isEmpty() || m_store->deletedOn(u"piece"_s, p.value(u"id"_s).toString()).toString(Qt::ISODate) >= date))
+                names = performerLine({ s }, playedOn);
+            else
+                return {};
+        }
+        if (p.isEmpty())
+            return {};
+        row.insert(u"external"_s, false);
+        row.insert(u"pieceId"_s, p.value(u"id"_s));
+        row.insert(u"composer"_s, p.value(u"composer"_s));
+        row.insert(u"title"_s, p.value(u"title"_s));
+        row.insert(u"genre"_s, p.value(u"genre"_s));
+        row.insert(u"duration"_s, p.value(u"duration"_s));
+        row.insert(u"performers"_s, names.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn) : names);
+    }
+    return row;
+}
+
 QVariantMap DataService::event(const QString &id) const
 {
     QVariantMap e = m_store->get(u"event"_s, id);
     if (e.isEmpty() || e.value(u"deleted"_s).toInt() != 0)
         return {};
-    const QString date = e.value(u"date"_s).toString();
-    const QString playedOn = isPast(e) ? date : QString();
     QVariantList programme;
     int playing = 0;
     int externals = 0;
     for (const QVariant &v : rows(u"SELECT * FROM event_item WHERE deleted = 0 AND event_id = ? ORDER BY position, id"_s, { id })) {
         const QVariantMap item = v.toMap();
-        QVariantMap row { { u"itemId"_s, item.value(u"id"_s) } };
-        const QString external = item.value(u"external_id"_s).toString();
-        if (!external.isEmpty()) {
-            const QVariantMap x = m_store->get(u"external_piece"_s, external);
-            if (x.isEmpty() || x.value(u"deleted"_s).toInt())
-                continue;
-            // With a piece as well: a student's, written in when the student was deleted (keepProgrammes)
-            const bool fromOutside = item.value(u"piece_id"_s).toString().isEmpty();
-            row.insert(u"external"_s, fromOutside);
-            row.insert(u"composer"_s, x.value(u"composer"_s));
-            row.insert(u"title"_s, x.value(u"title"_s));
-            row.insert(u"genre"_s, x.value(u"genre"_s));
-            row.insert(u"duration"_s, x.value(u"duration"_s));
-            row.insert(u"performers"_s, x.value(u"performer"_s).toString().split(u'\n', Qt::SkipEmptyParts).join(u" · "_s));
-            externals += fromOutside ? 1 : 0;
-        } else {
-            QVariantMap p = m_store->get(u"piece"_s, item.value(u"piece_id"_s).toString());
-            QString names;
-            if (p.value(u"deleted"_s).toInt() != 0) {
-                // Deleted by an older Qupil or meanwhile on another device, the programme was left as it
-                // was: played by others too, it is theirs; else what was over then stays, with the name
-                const QVariantList others = rows(u"SELECT * FROM piece WHERE deleted = 0 AND group_key = ? AND group_key <> '' ORDER BY id LIMIT 1"_s,
-                                                 { p.value(u"group_key"_s) });
-                const QVariantMap s = m_store->get(u"student"_s, m_store->get(u"membership"_s, p.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString());
-                if (!others.isEmpty())
-                    p = others.first().toMap();
-                else if (isPast(e) && !s.isEmpty() && (date.isEmpty() || m_store->deletedOn(u"piece"_s, p.value(u"id"_s).toString()).toString(Qt::ISODate) >= date))
-                    names = performerLine({ s }, playedOn);
-                else
-                    continue;
-            }
-            if (p.isEmpty())
-                continue;
-            row.insert(u"external"_s, false);
-            row.insert(u"pieceId"_s, p.value(u"id"_s));
-            row.insert(u"composer"_s, p.value(u"composer"_s));
-            row.insert(u"title"_s, p.value(u"title"_s));
-            row.insert(u"genre"_s, p.value(u"genre"_s));
-            row.insert(u"duration"_s, p.value(u"duration"_s));
-            row.insert(u"performers"_s, names.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn) : names);
-        }
+        QVariantMap row = programmeRow(e, item);
+        if (row.isEmpty())
+            continue;
+        externals += row.value(u"external"_s).toBool() ? 1 : 0;
         playing += row.value(u"duration"_s).toInt();
         row.insert(u"position"_s, programme.size() + 1);
         programme << row;

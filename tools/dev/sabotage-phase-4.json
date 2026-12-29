@@ -4771,36 +4771,6 @@
   }
  },
  {
-  "name": "P4 N as old as on that day",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "e.value(u\"date\"_s).toString()).replace(u\" · \"_s",
-    "replace": "QString()).replace(u\" · \"_s"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "programmesPastAndToCome",
-   "expect": "programme(past)"
-  }
- },
- {
-  "name": "P4 N from one still to come the piece goes",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "            ok = ok && m_store->remove(u\"event_item\"_s, id);\n        else if",
-    "replace": "            Q_UNUSED(others)\n        else if"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "programmesPastAndToCome",
-   "expect": "event_item"
-  }
- },
- {
   "name": "P4 N others play it on",
   "edits": [
    {
@@ -4861,21 +4831,6 @@
   }
  },
  {
-  "name": "P4 N a finished event is past",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "return event.value(u\"state\"_s).toInt() == 1 || (!date",
-    "replace": "return (!date"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "aPastProgrammeNamesWhoPlayed",
-   "expect": "played"
-  }
- },
- {
   "name": "P4 N back: a plan though back for another reason",
   "edits": [
    {
@@ -4903,6 +4858,126 @@
    "binary": "tst_core",
    "test": "whoComesBackComesWithEverything",
    "expect": "end_date"
+  }
+ },
+ {
+  "name": "P4 N as old as on that day",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    const QString playedOn = isPast(e) ? date : QString();",
+    "replace": "    const QString playedOn;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "programmesPastAndToCome",
+   "expect": "programme(past)"
+  }
+ },
+ {
+  "name": "P4 N a finished event is past",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (event.value(u\"state\"_s).toInt() == 1)\n        return true;   // finished\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeNamesWhoPlayed",
+   "expect": "played"
+  }
+ },
+ {
+  "name": "P4 N begun today is past",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": " || (date == todayIso() && time <= Qupil::Clock::now().toString(u\"HH:mm\"_s)))",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "deletedOnTheDayOfTheEvent",
+   "expect": "played ? 1 : 0"
+  }
+ },
+ {
+  "name": "P4 N leaving a programme to come is not final",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (others.isEmpty() && e.value(u\"date\"_s).toString().isEmpty())",
+    "replace": "if (others.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "deletedOnTheDayOfTheEvent",
+   "expect": "programme"
+  }
+ },
+ {
+  "name": "P4 N without a day the piece goes",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (others.isEmpty() && e.value(u\"date\"_s).toString().isEmpty())",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "deletedOnTheDayOfTheEvent",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N written in is what was shown",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "const QVariantMap shown = programmeRow(e, m_store->get(u\"event_item\"_s, id));",
+    "replace": "QVariantMap shown = programmeRow(e, m_store->get(u\"event_item\"_s, id));\n            shown.insert(u\"title\"_s, m_store->get(u\"piece\"_s, item.value(u\"own_id\"_s).toString()).value(u\"title\"_s));"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "before.first()"
+  }
+ },
+ {
+  "name": "P4 N written in once",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "QUuid::createUuidV5(QUuid(u\"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e001\"_s), id).toString",
+    "replace": "QUuid::createUuid().toString"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "external_piece"
+  }
+ },
+ {
+  "name": "P4 N another copy taken out leaves the entry",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "u\"SELECT id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?\"_s",
+    "replace": "u\"SELECT id FROM event_item WHERE deleted = 0 AND piece_id = ?\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "programme"
   }
  }
 ]
