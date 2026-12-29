@@ -4674,7 +4674,8 @@ void UiTest::addCases()
         const auto is = [this](const QString &text) { return m_data->get(u"note"_s, m_text).value(u"content"_s).toString() == text; };
         c.steps << act(u"a note of today, the student coupled"_s, [this] {
                        m_membership = runningMembership();
-                       m_text = m_data->addNote(m_membership, m_data->today(), u"UI-**Tonleiter**"_s, false);
+                       // Written by hand in Qupil 1.x: the window would write it "UI-**Tonleiter**", its user changed nothing
+                       m_text = m_data->addNote(m_membership, m_data->today(), u"UI-**Ton****leiter**"_s, false);
                        m_other = m_data->create(u"coupling"_s, { { u"student_id"_s, m_data->get(u"membership"_s, m_membership).value(u"student_id"_s) },
                                                                  { u"created"_s, m_data->today() } });
                    })

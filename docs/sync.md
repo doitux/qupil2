@@ -235,13 +235,19 @@ the note would be stored at a deleted lesson and seen nowhere, and it is in no a
 sync is done – not in the middle, the deletion may still come – `Store::bringBackHidden` looks at
 what arrived (kept in `meta`, so a sync that broke off is made up for). Such a student is there
 again as a former one, without a lesson time, and Qupil says so in a window. A text that was
-changed elsewhere before the deletion was known there counts as well, on the device that deleted.
+changed elsewhere before the deletion was known there counts as well, on the device that deleted,
+also when the student is back already for another reason: that device remembers what went with the
+student (`gone_with/…` in `meta`), so that something deleted on purpose before or after stays deleted.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
-of an `event_item` that keeps its `piece_id`. Both together mean "a student's piece, written in";
-an `external_id` alone is a contribution from outside.
+of an `event_item` whose `piece_id` names the deleted student's own piece (nobody can take that one
+out any more, an older Qupil neither). Both together mean "a student's piece, written in"; an
+`external_id` alone is a contribution from outside. Past is what had begun when the student was
+deleted.
 What a new device gets with its first sync is history and stays as it is. Archive entries are
-never written over: each archiving with other content is an entry of its own.
+never written over: each archiving with other content is an entry of its own. The id of an entry is
+made of the student (or event) and the content, so the same archiving on two devices is one entry
+and two students of one name have two.
 
 ## Code
 
