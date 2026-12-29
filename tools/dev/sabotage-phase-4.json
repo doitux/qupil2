@@ -4766,8 +4766,8 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "aPastProgrammeWhenTheStudentComesBack",
-   "expect": "programme()"
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "before.first()"
   }
  },
  {
