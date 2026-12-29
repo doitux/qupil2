@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #pragma once
 
+#include <QDate>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -148,10 +149,8 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
-    //! This connection's clock hears the times of a record (the sync may have written it from its own)
-    void hear(const QString &entity, const QString &id);
-    //! Both are deleted, and it was one step (within a minute, on one device)
-    bool deletedTogether(const QString &entity, const QString &id, const QString &otherEntity, const QString &otherId) const;
+    //! The day a deleted record was deleted
+    QDate deletedOn(const QString &entity, const QString &id) const;
     /*!
         A student deleted on one device while another had something of theirs that was not synced
         yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a

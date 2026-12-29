@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #include "Store.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -714,21 +715,15 @@ QStringList Store::mayBeHidden(const Change &c, bool applied) const
     return applied && has(kWritten.value(c.entity)) && deletedHere(c.entity, c.rowId) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
-void Store::hear(const QString &entity, const QString &id)
+QDate Store::deletedOn(const QString &entity, const QString &id) const
 {
-    for (const Clock &known : clocks(entity, id))
-        m_db->clock().observe(known.time);
+    const Clock clock = clocks(entity, id).value(u"deleted"_s);
+    return clock.isNull() ? QDate() : QDateTime::fromMSecsSinceEpoch(HybridClock::msOf(clock.time)).date();
 }
 
 bool Store::deletedHere(const QString &entity, const QString &id) const
 {
     return clocks(entity, id).value(u"deleted"_s).origin == m_db->originNumber(m_db->deviceId());
-}
-
-bool Store::deletedTogether(const QString &entity, const QString &id, const QString &otherEntity, const QString &otherId) const
-{
-    const Clock a = clocks(entity, id).value(u"deleted"_s), b = clocks(otherEntity, otherId).value(u"deleted"_s);
-    return !a.isNull() && a.origin == b.origin && std::abs(HybridClock::msOf(a.time) - HybridClock::msOf(b.time)) < 60 * 1000;
 }
 
 //! At the student, not at a lesson: an activity, a reminder, a coupling whose link still works (D-33)
@@ -836,28 +831,28 @@ QStringList Store::bringBackHidden()
         const QVariantMap s = get(u"student"_s, student);
         if (s.isEmpty() || s.value(u"deleted"_s).toInt() == 0)
             return;
-        // With the pieces that went with the student and stand in a programme: it stays complete, now
-        // and when the student is deleted again (decision of 28.12.2026)
-        QSqlQuery q(m_db->connection());
-        q.prepare(u"SELECT p.id, p.membership_id FROM piece p JOIN membership m ON m.id = p.membership_id "
-                  u"WHERE m.student_id = ? AND p.deleted <> 0 AND EXISTS (SELECT 1 FROM event_item i LEFT JOIN piece o ON o.id = i.piece_id "
-                  u"WHERE i.deleted = 0 AND (i.piece_id = p.id OR (p.group_key <> '' AND o.group_key = p.group_key)))"_s);
-        q.addBindValue(student);
-        ok = ok && q.exec();
-        QList<std::pair<QString, QString>> played;
-        while (ok && q.next())
-            if (deletedTogether(u"piece"_s, q.value(0).toString(), u"student"_s, student))
-                played << std::pair { q.value(0).toString(), q.value(1).toString() };
-        q.finish();
         ok = ok && update(u"student"_s, student, { { u"deleted"_s, 0 } });
-        for (const auto &[piece, membership] : std::as_const(played)) {
-            ok = ok && update(u"piece"_s, piece, { { u"deleted"_s, 0 } });
-            if (const QVariantMap m = get(u"membership"_s, membership); m.value(u"deleted"_s).toInt() != 0)
-                asFormer(m);
-        }
+        // Also a lesson only the other device knew: a former student has no time in the timetable
+        for (const QVariantMap &m : select(u"membership"_s, u"student_id = ? AND (end_date = '' OR end_date > ?)"_s, { student, today }))
+            asFormer(m);
         names << (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed();
     };
-    for (const QString &one : history ? QStringList() : found) {
+    // Who was deleted when this began: brought back for one reason, the others count as before
+    QSet<QString> deleted;
+    const auto wasDeleted = [&](const QString &student) {
+        if (get(u"student"_s, student).value(u"deleted"_s).toInt() != 0)
+            deleted.insert(student);
+        return deleted.contains(student);
+    };
+    const QStringList reasons = history ? QStringList() : found;
+    for (const QString &one : reasons) {
+        const QString entity = one.section(u'/', 0, 0), id = one.section(u'/', 1);
+        if (entity == u"membership"_s || entity == u"text"_s || entity == u"student"_s)
+            wasDeleted(entity == u"membership"_s ? get(entity, id).value(u"student_id"_s).toString() : id);
+        else
+            wasDeleted(get(u"membership"_s, get(entity, id).value(u"membership_id"_s).toString()).value(u"student_id"_s).toString());
+    }
+    for (const QString &one : reasons) {
         const QString entity = one.section(u'/', 0, 0), id = one.section(u'/', 1);
         if (entity == u"membership"_s) {
             memberships << id;
@@ -877,10 +872,10 @@ QStringList Store::bringBackHidden()
     memberships.removeDuplicates();
     for (const QString &id : std::as_const(memberships)) {
         const QVariantMap m = get(u"membership"_s, id);
+        const QString student = m.value(u"student_id"_s).toString();
+        const bool gone = wasDeleted(student);
         if (!isHidden(m))
             continue;
-        const QString student = m.value(u"student_id"_s).toString();
-        const bool gone = get(u"student"_s, student).value(u"deleted"_s).toInt() != 0;
         bool written = false;
         for (auto it = kWritten.cbegin(); it != kWritten.cend(); ++it)   // plans go with a lesson that ends, as always
             written = written || ((gone || it.key() != u"plan"_s)

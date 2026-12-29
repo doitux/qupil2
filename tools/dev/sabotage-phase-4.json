@@ -4311,21 +4311,6 @@
   }
  },
  {
-  "name": "P4 N as old as on that day",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "const int age = ageOn(p.value(u\"birthday\"_s).toString(), playedOn);",
-    "replace": "const int age = ageOn(p.value(u\"birthday\"_s).toString());"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "anUnchangedProgrammeAcrossNewYearAddsNoCopy",
-   "expect": "first"
-  }
- },
- {
   "name": "P4 N the day of archiving is not the content",
   "edits": [
    {
@@ -4393,51 +4378,6 @@
    "binary": "tst_archive",
    "test": "archivedAndDeletedIsOneStep",
    "expect": "deletedThen"
-  }
- },
- {
-  "name": "P4 N a past programme keeps the piece",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "else if (!past || !ofDeletedStudent(p.value(u\"membership_id\"_s).toString()))",
-    "replace": "else"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "aPastProgrammeKeepsADeletedStudent",
-   "expect": "programme.size()"
-  }
- },
- {
-  "name": "P4 N a past programme keeps the name",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "(s.deleted = 1 AND ? = 1)",
-    "replace": "(s.deleted = 1 AND ? = 2)"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "aPastProgrammeKeepsADeletedStudent",
-   "expect": "Lena"
-  }
- },
- {
-  "name": "P4 N from one still to come the piece goes",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "else if (!past || !ofDeletedStudent",
-    "replace": "else if (!ofDeletedStudent"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "aPastProgrammeKeepsADeletedStudent",
-   "expect": "isEmpty()"
   }
  },
  {
@@ -4801,36 +4741,6 @@
   }
  },
  {
-  "name": "P4 N a past programme names only who played",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "                && !m_store->deletedTogether(u\"piece\"_s, p.value(u\"piece_id\"_s).toString(), u\"student\"_s, student)))",
-    "replace": "                && student.isEmpty()))"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "aPastProgrammeNamesWhoPlayed",
-   "expect": "performers"
-  }
- },
- {
-  "name": "P4 N a finished event is past",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "e.value(u\"state\"_s).toInt() == 1 || (!date",
-    "replace": "(!date"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "aPastProgrammeNamesWhoPlayed",
-   "expect": "played"
-  }
- },
- {
   "name": "P4 N a space at the end is no change",
   "edits": [
    {
@@ -4846,12 +4756,12 @@
   }
  },
  {
-  "name": "P4 N back: with the pieces of a programme",
+  "name": "P4 N a past programme is written in",
   "edits": [
    {
-    "file": "src/core/Store.cpp",
-    "find": "            if (deletedTogether(u\"piece\"_s, q.value(0).toString(), u\"student\"_s, student))",
-    "replace": "            if (false)"
+    "file": "src/app/DataService.cpp",
+    "find": "        if (isPast(e)) {\n",
+    "replace": "        if (false) {\n"
    }
   ],
   "unit": {
@@ -4861,18 +4771,138 @@
   }
  },
  {
-  "name": "P4 N deleted at one time, whatever the clocks say",
+  "name": "P4 N as old as on that day",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    m_store->hear(u\"student\"_s, id);\n",
-    "replace": ""
+    "find": "e.value(u\"date\"_s).toString()).replace(u\" · \"_s",
+    "replace": "QString()).replace(u\" · \"_s"
    }
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "aPastProgrammeWhenTheStudentComesBack",
-   "expect": "programme()"
+   "test": "programmesPastAndToCome",
+   "expect": "programme(past)"
+  }
+ },
+ {
+  "name": "P4 N from one still to come the piece goes",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            ok = ok && m_store->remove(u\"event_item\"_s, id);\n        else if",
+    "replace": "            Q_UNUSED(others)\n        else if"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "programmesPastAndToCome",
+   "expect": "programme(next)"
+  }
+ },
+ {
+  "name": "P4 N others play it on",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            ok = ok && m_store->update(u\"event_item\"_s, id, { { u\"piece_id\"_s, others.first().toMap().value(u\"id\"_s) } });",
+    "replace": "            ok = ok && m_store->remove(u\"event_item\"_s, id);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "programmesPastAndToCome",
+   "expect": "programme(next)"
+  }
+ },
+ {
+  "name": "P4 N written in is not from outside",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "const bool fromOutside = item.value(u\"piece_id\"_s).toString().isEmpty();",
+    "replace": "const bool fromOutside = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "programmesPastAndToCome",
+   "expect": "programme(past)"
+  }
+ },
+ {
+  "name": "P4 N an older Qupil's programme: what was over",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "else if (isPast(e) && !s.isEmpty() &&",
+    "replace": "else if (false && !s.isEmpty() &&"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aProgrammeAnOlderQupilLeftBehind",
+   "expect": "programme.size()"
+  }
+ },
+ {
+  "name": "P4 N an older Qupil's programme: what was to come",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(date.isEmpty() || m_store->deletedOn(u\"piece\"_s, p.value(u\"id\"_s).toString()).toString(Qt::ISODate) >= date)",
+    "replace": "true"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aProgrammeAnOlderQupilLeftBehind",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N a finished event is past",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "return event.value(u\"state\"_s).toInt() == 1 || (!date",
+    "replace": "return (!date"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPastProgrammeNamesWhoPlayed",
+   "expect": "played"
+  }
+ },
+ {
+  "name": "P4 N back: a plan though back for another reason",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        return deleted.contains(student);",
+    "replace": "        return get(u\"student\"_s, student).value(u\"deleted\"_s).toInt() != 0;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whoComesBackComesWithEverything",
+   "expect": "two"
+  }
+ },
+ {
+  "name": "P4 N back: no lesson is left running",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        for (const QVariantMap &m : select(u\"membership\"_s, u\"student_id = ? AND (end_date = '' OR end_date > ?)\"_s, { student, today }))\n            asFormer(m);\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whoComesBackComesWithEverything",
+   "expect": "end_date"
   }
  }
 ]
