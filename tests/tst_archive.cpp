@@ -337,6 +337,41 @@ private slots:
         QVERIFY(m_data->event(next).value(u"programme"_s).toList().isEmpty());
     }
 
+    void aPastProgrammeNamesWhoPlayed()
+    {
+        // Ada's own copy of the group's piece was taken out long before she was deleted: she did not
+        // play it. And an event that is finished is past, also without a date or on the same day
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 5, 1), QTime(12, 0));
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const auto join = [&](const QString &name) {
+            const QString s = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s } });
+            return std::pair { s, m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, s }, { u"start_date"_s, u"2025-09-01"_s } }) };
+        };
+        const auto [ada, adas] = join(u"Ada"_s);
+        const auto [ben, bens] = join(u"Ben"_s);
+        const QString piece = m_data->addPiece(bens, { { u"title"_s, u"Kanon"_s } }, true);
+        const QString key = m_store->get(u"piece"_s, piece).value(u"group_key"_s).toString();
+        const QString copy = m_store->select(u"piece"_s, u"membership_id = ? AND group_key = ?"_s, { adas, key }).value(0).value(u"id"_s).toString();
+        QVERIFY(!copy.isEmpty());
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString own = m_data->addPiece(adas, { { u"title"_s, u"Menuett"_s } }, false);
+        const QString undated = m_store->create(u"event"_s, { { u"title"_s, u"Hauskonzert"_s }, { u"state"_s, 1 } });
+        QVERIFY(m_data->addToProgramme(past, { piece }) && m_data->addToProgramme(undated, { own }));
+        QVERIFY(m_data->deletePiece(copy, false));
+        QTest::qWait(5);
+        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        QVERIFY(m_store->update(u"student"_s, ada, { { u"phone"_s, u"1"_s } }));
+        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 3600 * 1000, 0));   // an hour later
+        QVERIFY(m_data->deleteStudent(ada));
+        const QString performers = m_data->event(past).value(u"programme"_s).toList().value(0).toMap().value(u"performers"_s).toString();
+        QVERIFY2(performers.contains(u"Ben"_s) && !performers.contains(u"Ada"_s), qPrintable(performers));
+        const QVariantMap played = m_data->event(undated).value(u"programme"_s).toList().value(0).toMap();
+        QCOMPARE(played.value(u"title"_s).toString(), u"Menuett"_s);
+        QVERIFY(played.value(u"performers"_s).toString().contains(u"Ada"_s));
+        Q_UNUSED(ben)
+    }
+
     void anEventIsNotArchivedWithAFailedRead()
     {
         // The same for an event: "Archivieren und löschen" goes by the answer (review round 14)

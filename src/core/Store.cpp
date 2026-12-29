@@ -817,4 +817,9 @@ QStringList Store::bringBackHidden()
     return write.end(ok) ? names : QStringList();
 }
 
+QStringList Store::takeBroughtBack()
+{
+    return {};
+}
+
 } // namespace Qupil

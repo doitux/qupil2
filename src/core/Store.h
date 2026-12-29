@@ -157,6 +157,8 @@ public:
     */
     void beginSync();
     QStringList bringBackHidden();
+    //! The names of all brought back that were not told yet; told from now on
+    QStringList takeBroughtBack();
 
     //! Field values as stored in the change log ({"field": value, …})
     static QString encodeFields(const QVariantMap &fields);

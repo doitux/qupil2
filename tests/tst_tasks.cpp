@@ -209,6 +209,8 @@ private slots:
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"notes"_s).toString(), u"Neue Geige ab Januar"_s);
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"phone"_s).toString(), u"2"_s);
         QCOMPARE(DataService::changedFields({}, sent), sent);   // a new record: everything
+        // A form trims what it sends: a space at the end of an old text is no change by its user
+        QVERIFY(DataService::changedFields({ { u"title"_s, u"Etüde "_s } }, { { u"title"_s, u"Etüde"_s } }).isEmpty());
     }
 
     void theLessonFormTouchesOnlyWhatItsUserChanged()
