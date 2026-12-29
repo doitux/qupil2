@@ -421,6 +421,7 @@ private slots:
         QVERIFY(m_data->deleteStudent(ada));
         QCOMPARE(programme(past), played);
         QCOMPARE(programme(next), u"Duo Ben 11"_s);
+        QCOMPARE(m_store->select(u"event_item"_s, u"event_id = ?"_s, { next }).size(), 1);   // gone, not only left out
         QCOMPARE(m_data->event(past).value(u"externalCount"_s).toInt(), 0);
         QCOMPARE(m_data->event(past).value(u"playingMinutes"_s).toInt(), 4);
         Clock::pretend(QDate(2027, 1, 3), QTime(12, 0));

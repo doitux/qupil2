@@ -4797,7 +4797,7 @@
   "unit": {
    "binary": "tst_archive",
    "test": "programmesPastAndToCome",
-   "expect": "programme(next)"
+   "expect": "event_item"
   }
  },
  {
