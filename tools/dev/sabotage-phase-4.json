@@ -3990,8 +3990,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "changes(entity, get(entity, id), wanted)",
-    "replace": "changes(entity, current, wanted)"
+    "find": "    const QVariantMap now = get(entity, id);\n    QVariantMap changed",
+    "replace": "    const QVariantMap now = current;\n    QVariantMap changed"
    }
   ],
   "unit": {
@@ -4150,8 +4150,8 @@
    },
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "    QVariantList same;\n    for (const QVariant &v : entries)",
-    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    QVariantList same;\n    for (const QVariant &v : entries)"
+    "find": "    const QString id = storeArchive(u\"event_archive\"_s, eventId,",
+    "replace": "    Qupil::Store::Transaction write(m_data->m_store);\n    const QString id = storeArchive(u\"event_archive\"_s, eventId,"
    }
   ],
   "unit": {
@@ -4540,8 +4540,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "const bool written = applied && (answered || has(",
-    "replace": "const bool written = false && applied && (answered || has("
+    "find": "const bool lost = news && deleted",
+    "replace": "const bool lost = false && news && deleted"
    }
   ],
   "unit": {
@@ -4555,8 +4555,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "(gone || it.key() != u\"plan\"_s)",
-    "replace": "(it.key() != u\"plan\"_s)"
+    "find": "(gone || one != u\"plan\"_s)",
+    "replace": "(one != u\"plan\"_s)"
    }
   ],
   "unit": {
@@ -4645,7 +4645,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "(applied && has(kStudentTexts) && deletedHere(c.entity, c.rowId) ? u\"text/\"_s : u\"student/\"_s)",
+    "find": "(news && deletedHere(c.entity, c.rowId) ? u\"text/\"_s : u\"student/\"_s)",
     "replace": "u\"student/\"_s"
    }
   ],
@@ -4701,12 +4701,12 @@
   }
  },
  {
-  "name": "P4 N back: only for a written text",
+  "name": "P4 N back: only for what the archive shows",
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "(applied && has(kStudentTexts) && deletedHere",
-    "replace": "(applied && deletedHere"
+    "find": "(news && deletedHere(c.entity",
+    "replace": "(applied && deletedHere(c.entity"
    }
   ],
   "unit": {
@@ -5035,8 +5035,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "has((ofLesson ? kWritten : kOwnWriting).value(c.entity))",
-    "replace": "has(kWritten.value(c.entity))"
+    "find": "QStringList { c.entity + u'/' + c.rowId } : QStringList();\n}",
+    "replace": "QStringList { ofLesson ? c.entity + u'/' + c.rowId : QString() } : QStringList();\n}"
    }
   ],
   "unit": {
@@ -5050,8 +5050,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return written && (hidden || goneWith(student, c.entity, c.rowId))",
-    "replace": "return written && hidden"
+    "find": "return lost && (hidden || goneWith(student, c.entity, c.rowId))",
+    "replace": "return lost && hidden"
    }
   ],
   "unit": {
@@ -5450,8 +5450,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "    if (c.entity == u\"coupling\"_s && answered && hidden",
-    "replace": "    if (false && c.entity == u\"coupling\"_s && answered && hidden"
+    "find": "if (c.entity == u\"coupling\"_s && news && hidden",
+    "replace": "if (false && c.entity == u\"coupling\"_s && news && hidden"
    }
   ],
   "unit": {
@@ -5465,8 +5465,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "const bool written = applied && (answered || has(",
-    "replace": "const bool written = applied && (has("
+    "find": "if (field == u\"feedback\"_s) {",
+    "replace": "if (field == u\"feedback\"_s) {\n            continue;"
    }
   ],
   "unit": {
@@ -5480,7 +5480,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return !answersBefore.contains(one); });",
+    "find": "return !before.contains(one); });",
     "replace": "return !one.isEmpty(); });"
    }
   ],
@@ -5495,8 +5495,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "answered && hidden && deletedHere(u\"student\"_s, student))",
-    "replace": "answered && hidden)"
+    "find": "news && hidden && deletedHere(u\"student\"_s, student))",
+    "replace": "news && hidden)"
    }
   ],
   "unit": {
@@ -5608,6 +5608,126 @@
    "case": "lesson-elsewhere",
    "size": "390x844",
    "step": "16:00 to 17:00"
+  }
+ },
+ {
+  "name": "P4 N back: the list holds what the archive shows",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "\"phone\", \"mobile\", \"birthday\"",
+    "replace": "\"phone\", \"birthday\""
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatTheArchiveShowsIsInTheList",
+   "expect": "student/mobile"
+  }
+ },
+ {
+  "name": "P4 N back: a day or an end is news too",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"title\", \"composer\", \"genre\", \"duration\", \"start_date\", \"end_date\", \"state\" })",
+    "replace": "fieldList({ \"title\", \"composer\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatTheArchiveShowsBringsTheStudentBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: lent music",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "news && !deleted && deletedHere(u\"student\"_s, student) ?",
+    "replace": "false ?"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatTheArchiveShowsBringsTheStudentBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: the end of a lesson",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "const bool withStudent = lost && (",
+    "replace": "const bool withStudent = false && ("
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatTheArchiveShowsBringsTheStudentBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N together: day and time are one change",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "for (const QStringList &group : Schema::together(entity))",
+    "replace": "for (const QStringList &group : QList<QStringList>())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N together: the lesson",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"irregular\", \"weekday\", \"start_time\", \"end_time\" })",
+    "replace": "fieldList({ \"irregular\", \"start_time\", \"end_time\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N together: the event",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"date\", \"time\" })",
+    "replace": "fieldList({ \"time\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N together: the activity",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"continuous\", \"weekday\", \"time\", \"date\", \"end_date\" })",
+    "replace": "fieldList({ \"continuous\", \"time\", \"date\", \"end_date\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
   }
  }
 ]

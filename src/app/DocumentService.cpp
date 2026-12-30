@@ -734,17 +734,10 @@ QString DocumentService::archiveEvent(const QString &eventId, bool last)
     // As for a student: a read that failed must not look like "nothing there" (S1)
     const int failedBefore = m_data->failedReads();
     const QString html = programmeHtml(eventId);
-    const QVariantList entries = m_data->eventArchive();
     if (m_data->failedReads() != failedBefore) {
         qWarning("Archive: a read failed, the event is not archived");
         return {};
     }
-    const bool alone = m_data->rows(u"SELECT id FROM event WHERE title = ? AND date = ? AND time = ?"_s,
-                                    { e.value(u"title"_s), e.value(u"date"_s), e.value(u"time"_s) }).size() == 1;
-    QVariantList same;
-    for (const QVariant &v : entries)
-        if (alone && v.toMap().value(u"title"_s).toString() == title)
-            same << v;
     const QString id = storeArchive(u"event_archive"_s, eventId, { { u"title"_s, title } }, html, last);
     return write.end(!id.isEmpty()) ? id : QString();
 }

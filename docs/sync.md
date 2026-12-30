@@ -34,6 +34,10 @@ is one row with all its fields.
 * Merging is per field: the newer write wins (larger `time`, the larger device id
   on a tie). Different fields of the same student changed on two devices both
   survive.
+* Fields that only make sense together are written together: when one of them changes, the store
+  writes all of them with the same time (`Schema::together`: the day and the times of a lesson, the
+  date and the time of an event, when an activity takes place). The last change then counts as a
+  whole on every device. An older Qupil still sends the one field.
 * Two fields are put together instead, whoever wrote last: `coupling.questions` (every question once,
   read is read) and `coupling.practice_days` (per day the word that counts, `Booklet::dayCounts`). They
   hold what several devices of the teacher heard from a student, and nothing is ever taken out of them
@@ -234,12 +238,15 @@ A student deleted on one device while another had something of theirs that was n
 the note would be stored at a deleted lesson and seen nowhere, and it is in no archive. When a
 sync is done – not in the middle, the deletion may still come – `Store::bringBackHidden` looks at
 what arrived (kept in `meta`, so a sync that broke off is made up for). Such a student is there
-again as a former one, without a lesson time, and Qupil says so in a window. A text that was
-changed elsewhere before the deletion was known there counts as well, on the device that deleted,
-also when the student is back already for another reason: that device remembers what went with the
-student (`gone_with/…` in `meta`), so that something deleted on purpose before or after stays deleted.
-A question or an answer to a task that another device had read from the booklet counts as such a text,
-a question also in a coupling that has ended; read or sent again is nothing new.
+again as a former one, without a lesson time, and Qupil says so in a window. On the device that
+deleted, everything counts that the archive would show and that was not known there at the deletion
+(`Schema::archived`: texts, but also a phone number, the end of a piece, lent music); `applyRemote`
+compares what the archive would show before and after a change, so what is sent again or emptied is
+nothing new. A test changes each field and looks whether the archive shows it, so a field added
+later cannot be forgotten. It counts also when the student is back already for another reason: that
+device remembers what went with the student (`gone_with/…` in `meta`), so that something deleted on
+purpose before or after stays deleted. A question or an answer to a task that another device had
+read from the booklet counts too, a question also in a coupling that has ended.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
 of an `event_item` of its own in place of the old one: an older Qupil that takes out another

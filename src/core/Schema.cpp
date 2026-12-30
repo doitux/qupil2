@@ -411,6 +411,48 @@ bool isJoined(const QString &entity, const QString &field)
     return entity == QLatin1String("coupling") && (field == QLatin1String("questions") || field == QLatin1String("practice_days"));
 }
 
+static QStringList fieldList(std::initializer_list<const char *> names)
+{
+    QStringList out;
+    for (const char *name : names)
+        out << QString::fromLatin1(name);
+    return out;
+}
+
+const QList<QStringList> &together(const QString &entity)
+{
+    static const QHash<QString, QList<QStringList>> all {
+        { QStringLiteral("lesson"), { fieldList({ "irregular", "weekday", "start_time", "end_time" }) } },
+        { QStringLiteral("event"), { fieldList({ "date", "time" }) } },
+        { QStringLiteral("activity"), { fieldList({ "continuous", "weekday", "time", "date", "end_date" }) } },
+    };
+    static const QList<QStringList> none;
+    const auto it = all.constFind(entity);
+    return it == all.constEnd() ? none : *it;
+}
+
+const QStringList &archived(const QString &entity)
+{
+    static const QHash<QString, QStringList> all {
+        { QStringLiteral("student"),
+          fieldList({ "forename", "surname", "address", "email", "phone", "mobile", "birthday", "mother_name", "mother_phone", "mother_note",
+                      "father_name", "father_phone", "father_note", "first_lesson", "instrument", "instrument_size", "rental", "rental_desc",
+                      "rental_since", "notes" }) },
+        { QStringLiteral("membership"), fieldList({ "start_date", "end_date", "previous_name" }) },
+        { QStringLiteral("note"), fieldList({ "date", "content" }) },
+        { QStringLiteral("piece"), fieldList({ "title", "composer", "genre", "duration", "start_date", "end_date", "state" }) },
+        { QStringLiteral("task"), fieldList({ "title", "hints", "kind", "date", "since", "closed", "feedback" }) },
+        { QStringLiteral("plan"), fieldList({ "date", "content" }) },
+        { QStringLiteral("activity"), fieldList({ "description", "continuous", "weekday", "time", "date", "end_date", "single_kind" }) },
+        { QStringLiteral("reminder"), fieldList({ "text" }) },
+        { QStringLiteral("coupling"), fieldList({ "questions" }) },
+        { QStringLiteral("library_item"), fieldList({ "lent_to" }) },
+    };
+    static const QStringList none;
+    const auto it = all.constFind(entity);
+    return it == all.constEnd() ? none : *it;
+}
+
 QString joined(const QString &field, const QString &ours, const QString &theirs)
 {
     const QJsonDocument here = QJsonDocument::fromJson(ours.toUtf8()), there = QJsonDocument::fromJson(theirs.toUtf8());

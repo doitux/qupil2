@@ -22,6 +22,7 @@
 #include "DocumentService.h"
 #include "LegacyFixture.h"
 #include "LegacyImporter.h"
+#include "Schema.h"
 #include "Store.h"
 #include "TextPack.h"
 
@@ -298,6 +299,58 @@ private slots:
         const QString again = m_docs->archiveStudent(students.at(1));
         QCOMPARE(m_store->get(u"student_archive"_s, again).value(u"deleted"_s).toInt(), 0);
         QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
+    }
+
+    void whatTheArchiveShowsIsInTheList()
+    {
+        // Schema::archived is the list the sync goes by: each field of theirs the archive shows must be
+        // in it, also one added later. Found by changing one after the other and looking at the archive
+        m_store->update(u"student"_s, m_student, { { u"rental"_s, 1 } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s }, { u"duration"_s, 3 } }, false);
+        const QHash<QString, QStringList> ids {
+            { u"student"_s, { m_student } }, { u"membership"_s, { m_membership } }, { u"piece"_s, { piece } },
+            { u"note"_s, { m_data->addNote(m_membership, u"2026-11-03"_s, u"Tonleiter"_s, false) } },
+            { u"plan"_s, { m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-10"_s }, { u"content"_s, u"Vibrato"_s } }) } },
+            { u"task"_s, { m_store->create(u"task"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-03"_s }, { u"title"_s, u"Etüde"_s } }) } },
+            { u"activity"_s, { m_store->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Orchester"_s }, { u"continuous"_s, 1 } }),
+                               m_store->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Vorspiel"_s } }) } },
+            { u"reminder"_s, { m_store->create(u"reminder"_s, { { u"student_id"_s, m_student }, { u"mode"_s, 2 }, { u"text"_s, u"Saiten"_s } }) } },
+            { u"coupling"_s, { m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"ended"_s, u"2026-11-01"_s } }) } },
+            { u"library_item"_s, { m_store->create(u"library_item"_s, { { u"title"_s, u"Duette"_s }, { u"lent_to"_s, m_student } }) } } };
+        // Whose it is, and what is somebody else's too: the music itself stays in the library
+        const QStringList apart { u"membership/student_id"_s, u"membership/lesson_id"_s, u"note/membership_id"_s, u"piece/membership_id"_s,
+                                  u"plan/membership_id"_s, u"task/membership_id"_s, u"activity/student_id"_s, u"reminder/student_id"_s,
+                                  u"reminder/mode"_s, u"coupling/student_id"_s, u"library_item/author"_s, u"library_item/title"_s,
+                                  u"library_item/lent_since"_s };   // comes with lent_to
+        const auto other = [](const Qupil::FieldDef &f, const QVariant &now) -> QVariant {
+            if (f.type == u"INTEGER"_s)
+                return now.toInt() == 1 ? 0 : 1;
+            if (f.name == u"feedback"_s)
+                return u"{\"practiced\":3,\"works\":2,\"done\":true,\"at\":1}"_s;
+            if (f.name == u"questions"_s)
+                return u"[{\"id\":\"q1\",\"text\":\"Wie?\",\"at\":1,\"read\":false}]"_s;
+            if (f.name.contains(u"date"_s) || f.name.contains(u"since"_s) || f.name == u"closed"_s || f.name == u"birthday"_s || f.name == u"first_lesson"_s)
+                return u"2026-09-09"_s;
+            return f.name == u"time"_s ? u"17:17"_s : u"Zz "_s + f.name;
+        };
+        int shown = 0;
+        for (auto it = ids.cbegin(); it != ids.cend(); ++it) {
+            for (const QString &id : it.value()) {
+                for (const Qupil::FieldDef &f : Qupil::Schema::entity(it.key())->fields) {
+                    if (!Qupil::Schema::entity(it.key())->hasField(f.name, 8))
+                        continue;
+                    const QVariant now = m_store->get(it.key(), id).value(f.name);
+                    const QString before = m_docs->studentArchiveHtml(m_student);   // anew: a question once asked stays
+                    QVERIFY(m_store->update(it.key(), id, { { f.name, other(f, now) } }));
+                    const bool seen = m_docs->studentArchiveHtml(m_student) != before;
+                    QVERIFY(m_store->update(it.key(), id, { { f.name, now } }));
+                    const QString name = it.key() + u'/' + f.name;
+                    shown += seen;
+                    QVERIFY2(!seen || apart.contains(name) || Qupil::Schema::archived(it.key()).contains(f.name), qPrintable(name));
+                }
+            }
+        }
+        QVERIFY2(shown > 45, qPrintable(QString::number(shown)));
     }
 
     void whatTheArchiveShowsBringsTheStudentBack_data()

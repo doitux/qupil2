@@ -356,7 +356,15 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
     // Once more in the transaction: the sync may have written from its own connection since, and
     // putting together with what was there before would take out again what it brought
     beginBatch();
-    const QVariantMap changed = changes(entity, get(entity, id), wanted);
+    const QVariantMap now = get(entity, id);
+    QVariantMap changed = changes(entity, now, wanted);
+    // Fields that only make sense together are one change with one time: the last one counts as a
+    // whole, on every device, instead of a day of one and an hour of the other
+    for (const QStringList &group : Schema::together(entity))
+        if (std::any_of(group.cbegin(), group.cend(), [&changed](const QString &f) { return changed.contains(f); }))
+            for (const QString &f : group)
+                if (!changed.contains(f))
+                    changed.insert(f, now.value(f));
     const bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
     touched(entity);
     return endBatch(ok) && ok;
@@ -657,14 +665,9 @@ const QString kFirstSync = u"first_sync"_s;    // begun on a device without stud
 const QString kMayBeHidden = u"may_be_hidden"_s;   // "membership/id,note/id": looked at when the sync is done
 const QString kBroughtBack = u"brought_back"_s;    // names, one per line, until they were told
 const QString kGoneWith = u"gone_with/"_s;         // + student: "after-until,…", the times of each deletion here
-//! What a teacher wrote, and the fields with the text: at a lesson membership …
-const QHash<QString, QStringList> kWritten {
-    { u"note"_s, { u"content"_s } }, { u"piece"_s, { u"title"_s, u"composer"_s } },
-    { u"task"_s, { u"title"_s, u"hints"_s } }, { u"plan"_s, { u"content"_s } } };
-//! … at the student, or in the student form
-const QHash<QString, QStringList> kOwnWriting {
-    { u"activity"_s, { u"description"_s } }, { u"reminder"_s, { u"text"_s } }, { u"coupling"_s, {} } };
-const QStringList kStudentTexts { u"notes"_s, u"mother_note"_s, u"father_note"_s, u"rental_desc"_s };
+//! Records at a lesson membership, and at the student
+const QStringList kOfLesson { u"note"_s, u"piece"_s, u"task"_s, u"plan"_s };
+const QStringList kOfStudent { u"activity"_s, u"reminder"_s, u"coupling"_s };
 }
 
 bool Store::isHidden(const QVariantMap &membership) const
@@ -674,69 +677,101 @@ bool Store::isHidden(const QVariantMap &membership) const
             || get(u"student"_s, membership.value(u"student_id"_s).toString()).value(u"deleted"_s).toInt() != 0);
 }
 
-//! What the student said from the booklet, as far as this change speaks of it: the ids of the questions
-//! of all couplings, the answer to the task. Read or sent again is not said anew (as in the archive)
-QStringList Store::answers(const Change &c) const
+//! The record of this change, or whose it is, is deleted. Nearly always nobody is: one look, before
+//! anything is read (60,000 changes at once)
+bool Store::ofSomebodyDeleted(const Change &c) const
 {
-    QStringList all;
-    if (c.entity == u"task"_s && c.fields.contains(u"feedback"_s)) {
-        const QJsonObject o = QJsonDocument::fromJson(get(c.entity, c.rowId).value(u"feedback"_s).toString().toUtf8()).object();
-        all << u"%1 %2 %3"_s.arg(o.value(u"practiced"_s).toInt()).arg(o.value(u"works"_s).toInt()).arg(int(o.value(u"done"_s).toBool()));
-    } else if (c.entity == u"coupling"_s && c.fields.contains(u"questions"_s)) {
-        const QString student = c.fields.value(u"student_id"_s, get(c.entity, c.rowId).value(u"student_id"_s)).toString();
-        for (const QVariantMap &one : select(c.entity, u"student_id = ?"_s, { student }))
-            for (const QJsonValue &q : QJsonDocument::fromJson(one.value(u"questions"_s).toString().toUtf8()).array())
-                if (const QString id = q.toObject().value(u"id"_s).toString(); !all.contains(id))
-                    all << id;
+    QString sql;
+    QVariant id = c.rowId;
+    if (c.entity == u"student"_s)
+        sql = u"SELECT 1 FROM student WHERE id = ? AND deleted <> 0"_s;
+    else if (c.entity == u"membership"_s)
+        sql = u"SELECT 1 FROM membership c LEFT JOIN student s ON s.id = c.student_id WHERE c.id = ? AND (c.deleted <> 0 OR s.deleted <> 0)"_s;
+    else if (kOfLesson.contains(c.entity))
+        sql = u"SELECT 1 FROM %1 c JOIN membership m ON m.id = c.membership_id LEFT JOIN student s ON s.id = m.student_id "
+              u"WHERE c.id = ? AND (c.deleted <> 0 OR m.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity);
+    else if (kOfStudent.contains(c.entity))
+        sql = u"SELECT 1 FROM %1 c JOIN student s ON s.id = c.student_id WHERE c.id = ? AND (c.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity);
+    else if (c.entity == u"library_item"_s && !c.fields.value(u"lent_to"_s).toString().isEmpty()) {
+        sql = u"SELECT 1 FROM student WHERE id = ? AND deleted <> 0"_s;
+        id = c.fields.value(u"lent_to"_s);
+    } else {
+        return false;
     }
-    return all;
+    QSqlQuery q(m_db->connection());
+    q.prepare(sql);
+    q.addBindValue(id);
+    return q.exec() && q.next();
+}
+
+//! What the archive would show of the fields this change speaks of. Of a question its id, wherever it
+//! is, of an answer what the archive says: read or sent again they are nothing new
+QStringList Store::shownInArchive(const Change &c) const
+{
+    QStringList out;
+    const QStringList fields = Schema::archived(c.entity);
+    if (std::none_of(fields.cbegin(), fields.cend(), [&c](const QString &f) { return c.fields.contains(f); }) || !ofSomebodyDeleted(c))
+        return out;
+    const QVariantMap row = get(c.entity, c.rowId);
+    for (const QString &field : fields) {
+        const QString value = row.value(field).toString();
+        if (!c.fields.contains(field) || value.isEmpty())
+            continue;
+        if (field == u"feedback"_s) {
+            const QJsonObject o = QJsonDocument::fromJson(value.toUtf8()).object();
+            for (const QString &said : { u"practiced"_s, u"works"_s })
+                if (o.value(said).toInt() > 0)
+                    out << u"%1=%2"_s.arg(said).arg(o.value(said).toInt());
+            if (o.value(u"done"_s).toBool())
+                out << u"done"_s;
+        } else if (field == u"questions"_s) {
+            for (const QVariantMap &one : select(c.entity, u"student_id = ?"_s, { row.value(u"student_id"_s) }))
+                for (const QJsonValue &q : QJsonDocument::fromJson(one.value(field).toString().toUtf8()).array())
+                    out << q.toObject().value(u"id"_s).toString();
+        } else {
+            out << field + u'=' + value;
+        }
+    }
+    return out;
 }
 
 //! In applyRemote: c was merged; what of it could be seen nowhere now
-QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList &answersBefore) const
+QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList &before) const
 {
-    const bool ofLesson = kWritten.contains(c.entity), ofStudent = kOwnWriting.contains(c.entity);
-    if (!ofLesson && !ofStudent && c.entity != u"student"_s && c.entity != u"membership"_s)
+    if (Schema::archived(c.entity).isEmpty() || !ofSomebodyDeleted(c))
         return {};
-    const auto has = [&c](const QStringList &texts) {
-        return std::any_of(texts.cbegin(), texts.cend(), [&c](const QString &f) { return c.fields.contains(f); });
-    };
-    // Nearly always nobody is deleted: one look, before anything is read (60,000 changes at once)
-    if (ofLesson || ofStudent) {
-        QSqlQuery q(m_db->connection());
-        q.prepare(ofLesson ? u"SELECT 1 FROM %1 c JOIN membership m ON m.id = c.membership_id LEFT JOIN student s ON s.id = m.student_id "
-                             u"WHERE c.id = ? AND (c.deleted <> 0 OR m.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity)
-                           : u"SELECT 1 FROM %1 c JOIN student s ON s.id = c.student_id WHERE c.id = ? AND (c.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity));
-        q.addBindValue(c.rowId);
-        if (!q.exec() || !q.next())
-            return {};
-    }
+    const QStringList after = applied ? shownInArchive(c) : before;
+    const bool news = std::any_of(after.cbegin(), after.cend(), [&](const QString &one) { return !before.contains(one); });
     const QVariantMap row = get(c.entity, c.rowId);
+    const bool deleted = row.value(u"deleted"_s).toInt() != 0;
     if (c.entity == u"student"_s) {
-        if (row.value(u"deleted"_s).toInt() == 0)
-            return {};
-        // Deleted here, and now a text comes that was not known here then
-        QStringList all { (applied && has(kStudentTexts) && deletedHere(c.entity, c.rowId) ? u"text/"_s : u"student/"_s) + c.rowId };
+        // Deleted here, and now something comes that was not known here then
+        QStringList all { (news && deletedHere(c.entity, c.rowId) ? u"text/"_s : u"student/"_s) + c.rowId };
         for (const QVariantMap &m : select(u"membership"_s, u"student_id = ?"_s, { c.rowId }))   // the deleted ones come themselves
             all << u"membership/"_s + m.value(u"id"_s).toString();
         return all;
     }
-    if (c.entity == u"membership"_s)
-        return isHidden(row) ? QStringList { u"membership/"_s + c.rowId } : QStringList();
-    const QVariantMap membership = ofLesson ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : QVariantMap();
-    const QString student = (ofLesson ? membership : row).value(u"student_id"_s).toString();
-    const bool hidden = ofLesson ? isHidden(membership) : get(u"student"_s, student).value(u"deleted"_s).toInt() != 0;
-    const QStringList said = applied ? answers(c) : answersBefore;
-    const bool answered = std::any_of(said.cbegin(), said.cend(), [&](const QString &one) { return !answersBefore.contains(one); });
-    // A coupling is ended, not deleted: a question in it that was not known here when the student was
-    if (c.entity == u"coupling"_s && answered && hidden && deletedHere(u"student"_s, student))
+    if (c.entity == u"library_item"_s) {
+        const QString student = row.value(u"lent_to"_s).toString();
+        return news && !deleted && deletedHere(u"student"_s, student) ? QStringList { u"text/"_s + student } : QStringList();
+    }
+    const bool ofLesson = kOfLesson.contains(c.entity);
+    const QVariantMap membership = ofLesson ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : c.entity == u"membership"_s ? row : QVariantMap();
+    const QString student = (membership.isEmpty() ? row : membership).value(u"student_id"_s).toString();
+    const bool hidden = !membership.isEmpty() ? isHidden(membership) : get(u"student"_s, student).value(u"deleted"_s).toInt() != 0;
+    // A coupling is ended, not deleted
+    if (c.entity == u"coupling"_s && news && hidden && deletedHere(u"student"_s, student))
         return { u"text/"_s + student };
-    if (row.value(u"deleted"_s).toInt() == 0)
-        return !hidden ? QStringList() : QStringList { ofLesson ? u"membership/"_s + membership.value(u"id"_s).toString() : u"student/"_s + student };
-    // Deleted here, and now a text comes that was not known here then: it is in no archive either.
+    // Deleted here, and now something comes that was not known here then: it is in no archive either.
     // Also when the student is back already: what is seen of them says nothing of this one
-    const bool written = applied && (answered || has((ofLesson ? kWritten : kOwnWriting).value(c.entity))) && deletedHere(c.entity, c.rowId);
-    return written && (hidden || goneWith(student, c.entity, c.rowId)) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
+    const bool lost = news && deleted && deletedHere(c.entity, c.rowId);
+    if (c.entity == u"membership"_s) {
+        const bool withStudent = lost && (get(u"student"_s, student).value(u"deleted"_s).toInt() != 0 || goneWith(student, c.entity, c.rowId));
+        return withStudent ? QStringList { u"lesson/"_s + c.rowId } : hidden ? QStringList { u"membership/"_s + c.rowId } : QStringList();
+    }
+    if (!deleted)
+        return !hidden ? QStringList() : QStringList { ofLesson ? u"membership/"_s + membership.value(u"id"_s).toString() : u"student/"_s + student };
+    return lost && (hidden || goneWith(student, c.entity, c.rowId)) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
 QDateTime Store::deletedAt(const QString &entity, const QString &id) const
@@ -824,7 +859,7 @@ int Store::applyRemote(const QList<Change> &changes)
                 break;
             }
         }
-        const QStringList before = history ? QStringList() : answers(c);
+        const QStringList before = history ? QStringList() : shownInArchive(c);
         const int result = merge(def, c, origin);
         if (!(ok = result >= 0))
             break;
@@ -897,8 +932,8 @@ QStringList Store::bringBackHidden()
     const auto studentOf = [&](const QString &entity, const QString &id) {
         if (entity == u"text"_s || entity == u"student"_s)
             return id;
-        const QVariantMap row = get(entity, id);
-        return (kWritten.contains(entity) ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : row).value(u"student_id"_s).toString();
+        const QVariantMap row = get(entity == u"lesson"_s ? u"membership"_s : entity, id);
+        return (kOfLesson.contains(entity) ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : row).value(u"student_id"_s).toString();
     };
     for (const QString &one : reasons)
         wasDeleted(studentOf(one.section(u'/', 0, 0), one.section(u'/', 1)));
@@ -913,7 +948,16 @@ QStringList Store::bringBackHidden()
                 bringBack(id);
             continue;
         }
-        // One record of theirs with a new text: it is there again, whether the student is back or not
+        if (entity == u"lesson"_s) {   // its days, name or end
+            const QVariantMap m = get(u"membership"_s, id);
+            if (m.value(u"deleted"_s).toInt() == 0)
+                continue;
+            asFormer(m);
+            bringBack(m.value(u"student_id"_s).toString());
+            tell(get(u"student"_s, m.value(u"student_id"_s).toString()));
+            continue;
+        }
+        // One record of theirs with something new: it is there again, whether the student is back or not
         const QString student = studentOf(entity, id);
         const QVariantMap row = get(entity, id);
         const bool withStudent = wasDeleted(student) || goneWith(student, entity, id);
@@ -925,7 +969,7 @@ QStringList Store::bringBackHidden()
             bringBack(student);
             tell(get(u"student"_s, student));
         }
-        if (kWritten.contains(entity))
+        if (kOfLesson.contains(entity))
             memberships << row.value(u"membership_id"_s).toString();
     }
     memberships.removeDuplicates();
@@ -936,9 +980,9 @@ QStringList Store::bringBackHidden()
         if (!isHidden(m))
             continue;
         bool written = false;
-        for (auto it = kWritten.cbegin(); it != kWritten.cend(); ++it)   // plans go with a lesson that ends, as always
-            written = written || ((gone || it.key() != u"plan"_s)
-                                  && !select(it.key(), u"deleted = 0 AND membership_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty());
+        for (const QString &one : kOfLesson)   // plans go with a lesson that ends, as always
+            written = written || ((gone || one != u"plan"_s)
+                                  && !select(one, u"deleted = 0 AND membership_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty());
         if (!written)
             continue;
         asFormer(m);
