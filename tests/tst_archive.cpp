@@ -599,6 +599,11 @@ private slots:
         QVERIFY(tablet.update(u"task"_s, task, { { u"feedback"_s, uR"({"practiced":1,"at":2})"_s } }));
         QVERIFY(remove());
         QVERIFY(sync(*m_store, tablet).isEmpty());
+        Database p;
+        const QString phoneFile = u"phone-"_s + file;
+        QVERIFY(p.open(m_dir.filePath(phoneFile)));
+        Store phone(&p);   // knows of the deletion, not of what comes now
+        QVERIFY(phone.applyRemote(m_store->changesSince({})) > 0);
 
         QVERIFY(what == u"question"_s
                     ? tablet.update(u"coupling"_s, coupling, { { u"questions"_s, uR"([{"id":"q1","text":"Welcher Bogen?","at":1},{"id":"q2","text":"Welche Saiten?","at":2}])"_s } })
@@ -612,9 +617,12 @@ private slots:
         QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
         QVERIFY(sync(tablet, *m_store).isEmpty());
         QVERIFY(sync(*m_store, tablet).isEmpty());
-        for (Store *s : { m_store, &tablet })
+        // New to the phone, but it was not the one that deleted: archived long ago
+        QVERIFY(sync(phone, *m_store).isEmpty());
+        for (Store *s : { m_store, &tablet, &phone })
             QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
         QFile::remove(m_dir.filePath(file));
+        QFile::remove(m_dir.filePath(phoneFile));
     }
 
     void theEntryOfADeletedStudentIsItsOwn()

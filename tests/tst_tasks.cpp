@@ -291,6 +291,10 @@ private slots:
         QCOMPARE(back.size(), 2);
         QCOMPARE(back.first().toMap().value(u"hints"_s), tasks.first().toMap().value(u"hints"_s));
         QCOMPARE(back.last().toMap().value(u"title"_s).toString() + back.last().toMap().value(u"hints"_s).toStringList().join(QString()), u"<b> ab Takt 9"_s);
+        // The very first thing of a plan, and closed again: only the mark says that it is text
+        const QString loud = u"<b>forte</b> ab Takt 9"_s;
+        const QVariantMap alone = m_data->blocksAsTasks(m_data->tasksAsBlocks({ QVariantMap { { u"title"_s, QString() }, { u"hints"_s, QStringList { loud } } } })).value(0).toMap();
+        QCOMPARE(alone.value(u"title"_s).toString() + alone.value(u"hints"_s).toStringList().join(QString()), loud);
         // Written like that by an earlier Qupil, without the mark (review round 2 of PR #33)
         for (const QString &line : { u"<b> ab Takt 9"_s, u"<p> am Ende"_s, u"<b>forte</b>"_s, u"<i>"_s }) {
             const QString old = u"**Etüde**\n"_s + line;
