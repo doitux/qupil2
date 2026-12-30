@@ -699,6 +699,7 @@ private slots:
         if (what == u"external"_s) {
             const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
             QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest }, { u"position"_s, 2 } }).isEmpty());
+            QVERIFY(tablet.update(u"event"_s, event, { { u"state"_s, 1 } }));   // and it was finished there: it is, then
             expected << u"Gavotte"_s;
         } else if (what == u"piece"_s) {
             const QString piece = tablet.create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"title"_s, u"Gigue"_s } });
@@ -735,6 +736,8 @@ private slots:
             shown << v.toMap().value(u"title"_s).toString();
         QCOMPARE(shown, expected);
         QCOMPARE(m_data->event(event).value(u"title"_s).toString(), title);
+        for (const Store *s : { m_store, &tablet })
+            QCOMPARE(s->get(u"event"_s, event).value(u"state"_s).toInt(), what == u"external"_s ? 1 : 0);
         QCOMPARE(tablet.select(u"event_item"_s, u"event_id = ?"_s, { event }).size(), expected.size());
         // Archived and deleted once more: it stays deleted, on both
         QVERIFY(remove());
@@ -837,8 +840,6 @@ private slots:
         QVERIFY(older.remove(u"event_item"_s, items.at(1).value(u"id"_s).toString()));
         QTest::qSleep(700);
         QVERIFY(older.remove(u"event_item"_s, items.at(2).value(u"id"_s).toString()) && older.remove(u"event"_s, event));
-        QSqlQuery q(d.connection());
-        QVERIFY(q.exec(u"UPDATE change_log SET data = '{\"deleted\":1}' WHERE entity = 'event' AND data LIKE '{\"deleted\":1,%'"_s) && q.numRowsAffected() == 1);
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
@@ -971,17 +972,13 @@ private slots:
         Store older(&d);
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
         QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
-        const auto asOlderQupil = [&] {   // this one says a little more when it deletes an event
-            QSqlQuery q(d.connection());
-            return q.exec(u"UPDATE change_log SET data = '{\"deleted\":1}' WHERE entity = 'event' AND data LIKE '{\"deleted\":1,%'"_s) && q.numRowsAffected() > 0;
-        };
         // An old, slow device: the whole step takes longer than somebody needs to confirm something
         static qint64 slow = 0;
         slow = QDateTime::currentMSecsSinceEpoch() + 1000;
         d.clock().setWallClock([] { return slow += 60; });
         for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
             QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
-        QVERIFY(older.remove(u"event"_s, event) && asOlderQupil());
+        QVERIFY(older.remove(u"event"_s, event));
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
@@ -990,7 +987,7 @@ private slots:
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
         for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
             QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
-        QVERIFY(older.remove(u"event"_s, event) && asOlderQupil());
+        QVERIFY(older.remove(u"event"_s, event));
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList());

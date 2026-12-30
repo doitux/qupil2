@@ -5915,13 +5915,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    return m_store->remove(u\"event\"_s, id);\n}\n\nbool DataService::addToProgramme",
-    "replace": "    bool ok = true;\n    for (const QVariantMap &item : m_store->select(u\"event_item\"_s, u\"event_id = ?\"_s, { id }))\n        ok = ok && m_store->remove(u\"event_item\"_s, item.value(u\"id\"_s).toString());\n    QThread::msleep(600);\n    return ok && m_store->remove(u\"event\"_s, id);\n}\n\nbool DataService::addToProgramme"
-   },
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "#include \"Schema.h\"\n",
-    "replace": "#include \"Schema.h\"\n#include <QThread>\n"
+    "find": "    return write.end(setSetting(u\"event_left\"_s, newId()) && m_store->remove(u\"event\"_s, id));",
+    "replace": "    bool ok = true;\n    for (const QVariantMap &item : m_store->select(u\"event_item\"_s, u\"event_id = ?\"_s, { id }))\n        ok = ok && m_store->remove(u\"event_item\"_s, item.value(u\"id\"_s).toString());\n    return write.end(ok && setSetting(u\"event_left\"_s, newId()) && m_store->remove(u\"event\"_s, id));"
    }
   ],
   "unit": {
@@ -6594,9 +6589,9 @@
   "name": "P4 N event back: this Qupil says that it left the programme",
   "edits": [
    {
-    "file": "src/core/Store.cpp",
-    "find": "|| !q.next() || decodeFields(q.value(1).toString()).keys() != alone)",
-    "replace": "|| !q.next())"
+    "file": "src/app/DataService.cpp",
+    "find": "write.end(setSetting(u\"event_left\"_s, newId()) && m_store",
+    "replace": "write.end(m_store"
    }
   ],
   "unit": {

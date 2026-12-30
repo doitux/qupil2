@@ -435,9 +435,7 @@ const QList<QStringList> &together(const QString &entity)
 
 const QStringList &saysToo(const QString &entity, const QString &field)
 {
-    static const QStringList none, rented { QStringLiteral("rental") }, whole { QStringLiteral("state") };
-    if (entity == QLatin1String("event") && field == QLatin1String("deleted"))
-        return whole;   // tells it from an older Qupil, which removed the programme as well (Store::removedWithEvent)
+    static const QStringList none, rented { QStringLiteral("rental") };
     return entity == QLatin1String("student") && (field == QLatin1String("rental_desc") || field == QLatin1String("rental_since")) ? rented : none;
 }
 

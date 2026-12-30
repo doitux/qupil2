@@ -1892,8 +1892,10 @@ bool DataService::deleteEvent(const QString &id)
 {
     // Its programme stays under it, seen nowhere: when the event has to come back (another device had
     // added something, Store::bringBackHidden), it is whole on every device, and what was taken out of it
-    // before is still taken out
-    return m_store->remove(u"event"_s, id);
+    // before is still taken out. The setting only stands in between in the log: the sign for the others
+    // that a piece taken out just before did not go with the event (Store::removedWithEvent)
+    Qupil::Store::Transaction write(m_store);
+    return write.end(setSetting(u"event_left"_s, newId()) && m_store->remove(u"event"_s, id));
 }
 
 bool DataService::addToProgramme(const QString &eventId, const QStringList &pieceIds)

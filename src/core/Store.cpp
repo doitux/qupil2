@@ -878,18 +878,18 @@ bool Store::playedByADeletedStudent(const QVariantMap &item) const
 
 //! An older Qupil removes the programme item by item, and right after it the event, nothing in between:
 //! what it removed so, items and what guests play. Somebody who takes out a piece and then deletes the
-//! event has to confirm that first, that takes longer
+//! event has to confirm that first, that takes longer; and this Qupil, which leaves the programme under
+//! its event, writes something in between (DataService::deleteEvent)
 QStringList Store::removedWithEvent(const QString &event) const
 {
     QStringList out;
     const Clock its = clocks(u"event"_s, event).value(u"deleted"_s);
     QSqlQuery q(m_db->connection());
-    q.prepare(u"SELECT seq, data FROM change_log WHERE origin = ? AND entity = 'event' AND row_id = ? AND time = ?"_s);
+    q.prepare(u"SELECT seq FROM change_log WHERE origin = ? AND entity = 'event' AND row_id = ? AND time = ?"_s);
     for (const QVariant &v : QVariantList { its.origin, event, its.time })
         q.addBindValue(v);
-    const QStringList alone { u"deleted"_s };
-    if (!q.exec() || !q.next() || decodeFields(q.value(1).toString()).keys() != alone)
-        return out;   // this Qupil leaves the programme under it, and says so (Schema::saysToo)
+    if (!q.exec() || !q.next())
+        return out;
     const qint64 seq = q.value(0).toLongLong();
     q.prepare(u"SELECT entity, row_id, time, data FROM change_log WHERE origin = ? AND seq < ? ORDER BY seq DESC"_s);
     q.addBindValue(its.origin);
@@ -898,7 +898,7 @@ QStringList Store::removedWithEvent(const QString &event) const
         return out;
     for (qint64 last = its.time; q.next(); last = q.value(2).toLongLong()) {
         const QString entity = q.value(0).toString(), id = q.value(1).toString();
-        const bool removal = (entity == u"event_item"_s || entity == u"external_piece"_s) && decodeFields(q.value(3).toString()).keys() == alone;
+        const bool removal = (entity == u"event_item"_s || entity == u"external_piece"_s) && decodeFields(q.value(3).toString()).keys() == QStringList { u"deleted"_s };
         if (!removal || HybridClock::msOf(last) - HybridClock::msOf(q.value(2).toLongLong()) >= 500)
             break;
         out << id;

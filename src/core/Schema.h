@@ -91,8 +91,7 @@ bool isJoined(const QString &entity, const QString &field);
 const QList<QStringList> &together(const QString &entity);
 
 //! What a change of this field says as well: a new description of a rented instrument says that one is
-//! rented. Written along with the same time; the other fields stay changes of their own. The deletion of
-//! an event says its state: the sign that its programme was left under it
+//! rented. Written along with the same time; the other fields stay changes of their own.
 const QStringList &saysToo(const QString &entity, const QString &field);
 
 //! The fields the archive of a student or an event shows (DocumentService::studentArchiveHtml and
