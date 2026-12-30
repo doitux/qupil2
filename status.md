@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2026-12-29 22:05
 
-**Build 68 gestartet**
+**Build 68 fehlgeschlagen**
 
-- Build 68 (Commit 5ef8309): queued, Upload: -, Testtext: -
+- Build 68 (Commit 5ef8309): failure, Upload: -, Testtext: -, per Re-run neu gestartet
 - https://github.com/doitux/qupil2/actions/runs/52657800648
 - Seit Build 67 (Commit 76bb382)
 

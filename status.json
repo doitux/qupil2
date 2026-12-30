@@ -646,19 +646,22 @@
     "tools/dev/check-rules.py",
     "tools/dev/local-test.sh"
   ],
-  "result": "started",
+  "result": "upload_failed",
   "build": {
     "number": 68,
     "run_id": 52657800648,
     "sha": "5ef830905993a54dec31ce2c233d8361ad772e2b",
     "url": "https://github.com/doitux/qupil2/actions/runs/52657800648",
     "created": "2026-12-30T01:50:13Z",
-    "status": "queued",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "failure",
+    "attempt": 2,
+    "rerun": true,
+    "upload": null,
+    "whats_new": null
   },
-  "written": "2026-12-30T02:50:24+01:00",
-  "headline": "Build 68 gestartet",
+  "written": "2026-12-30T03:21:05+01:00",
+  "headline": "Build 68 fehlgeschlagen",
   "student": {
     "since": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
     "since_build": 61,
