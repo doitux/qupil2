@@ -252,12 +252,16 @@ purpose before or after stays deleted. A question or an answer to a task that an
 read from the booklet counts too, a question also in a coupling that has ended. A reminder that went
 with its student or lesson here, but had become somebody else's on another device, is there again
 without them; so is one of a deleted lesson with a new text.
-The same holds for an event that was archived and deleted: when another device had added a piece, or
-changed what the programme shows, the event is in the list again with its whole programme, and Qupil
-says so. What was taken out of the programme before stays out.
+The same holds for an event that was archived and deleted. Its programme is not removed with it but
+stays under it, seen nowhere; so when the device that deleted it learns of a piece another had added,
+or of another title, it only has to bring back the event, and every device has it whole. What was
+taken out of the programme before stays out. An older Qupil removes the programme item by item, in the
+same moment as the event: then the first device that still has something of it brings all of that back.
+A piece put in a programme elsewhere, whose student was deleted here, brings the student back: their
+archive does not say that they play. (A group's piece named by the copy of another player does not.)
 A plan that became a note or tasks, or was joined with the next one, is there again when another device
-had added something to it: nobody deleted that (for a year;
-a device that was away longer adds to a deleted plan). A plan deleted on purpose stays deleted. What is left
+had added something to it: nobody deleted that
+(`taken_over/…` in `meta`). A plan deleted on purpose stays deleted. What is left
 of a plan is a new one for the next lesson, not the old one written over.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`

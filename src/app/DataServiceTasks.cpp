@@ -988,7 +988,8 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
     const QString left = NoteFormat::normalized(rest), key = Qupil::newId();
-    const qint64 before = m_store->lastTime();
+    const QVariantMap plan = m_store->get(u"plan"_s, planId);
+    const QString next = nextLessonDate(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString());
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId }) {
         // Changed since the window loaded it: a point nobody saw there would be gone (S1). It stays
@@ -997,9 +998,9 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
             continue;
         // What is left is a plan of its own: written over the old one it would take away what another
         // device has added there and is not known here yet
-        ok = ok && (left.trimmed().isEmpty() || planNext(copy, left, key)) && m_store->remove(u"plan"_s, copy);
+        ok = ok && (left.trimmed().isEmpty() || planNext(copy, next, left, key)) && m_store->remove(u"plan"_s, copy) && m_store->rememberTakenOver(copy);
     }
-    return write.end(ok && m_store->rememberTakenOver(before));
+    return write.end(ok);
 }
 
 bool DataService::appendToNote(const QString &membershipId, const QString &date, const QString &text, bool forAll)

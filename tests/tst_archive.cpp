@@ -766,6 +766,7 @@ private slots:
         const auto itemAt = [&](int position) { return m_store->select(u"event_item"_s, u"position = ?"_s, { position }).value(0).value(u"id"_s).toString(); };
         const QString outThere = itemAt(2);
         QVERIFY(m_data->removeFromProgramme(itemAt(1)));   // the march, here
+        QTest::qSleep(600);   // to the menu, "Delete" and "Yes"
         QFile::remove(m_dir.filePath(u"order-b.db"_s));
         QFile::remove(m_dir.filePath(u"order-c.db"_s));
         Database d, e;
@@ -803,7 +804,8 @@ private slots:
         };
         const QStringList whole { u"Menuett"_s, u"Gavotte"_s };
         receive(phone, { from(*m_store, *m_db), from(tablet, d) });
-        QVERIFY(titles(phone).isEmpty() || titles(phone) == whole);   // never with a part only
+        if (!titles(phone).isEmpty())   // never with a part only
+            QCOMPARE(titles(phone), whole);
         if (relayFirst)
             receive(*m_store, { from(phone, e), from(tablet, d) });
         else
@@ -817,6 +819,24 @@ private slots:
         for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList())
             shown << v.toMap().value(u"title"_s).toString();
         QCOMPARE(shown, whole);
+    }
+
+    void aPieceAddedAndTakenOutAgain()
+    {
+        // On the tablet, before the sync: nothing is new when it is done
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QFile::remove(m_dir.filePath(u"again.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"again.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
+        const QString item = tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest } });
+        QVERIFY(tablet.remove(u"event_item"_s, item) && tablet.remove(u"external_piece"_s, guest));
+        QVERIFY(m_data->deleteEvent(event));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList());
     }
 
     void anEventWithoutStudentsIsNoFirstSync()

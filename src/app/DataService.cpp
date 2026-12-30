@@ -678,7 +678,10 @@ QVariantMap DataService::saveForm(const QString &entity, const QString &id, cons
     for (const QString &field : changed.keys())
         for (const QString &f : Qupil::Schema::saysToo(entity, field))
             changed.insert(f, fields.value(f));   // as the window shows it
-    return write.end(m_store->update(entity, id, changed)) ? refused({}) : refused(m_store->lastError());
+    if (write.end(m_store->update(entity, id, changed)))
+        return refused({});
+    qWarning("Form: %s not saved: %s", qPrintable(entity), qPrintable(m_store->lastError()));
+    return refused(qtTrId("booklet.error.save"));
 }
 
 QString DataService::saveLesson(const QString &id, const QVariantMap &input, const QStringList &students,
@@ -1468,12 +1471,11 @@ QVariantMap DataService::planOn(const QString &membershipId, const QString &date
                 QVariantList(all.cbegin(), all.cend()) << date << except).value(0).toMap();
 }
 
-//! Plans \a text for the lesson after the plan's: in the plan that is there, or a new one of \a groupKey
-bool DataService::planNext(const QString &planId, const QString &text, const QString &groupKey)
+//! Plans \a text for the lesson of that day: in the plan that is there, or a new one of \a groupKey
+bool DataService::planNext(const QString &planId, const QString &target, const QString &text, const QString &groupKey)
 {
     Qupil::Store::Transaction write(m_store);
-    const QVariantMap p = m_store->get(u"plan"_s, planId);
-    const QString membership = p.value(u"membership_id"_s).toString(), target = nextLessonDate(membership, p.value(u"date"_s).toString());
+    const QString membership = m_store->get(u"plan"_s, planId).value(u"membership_id"_s).toString();
     if (const QVariantMap there = planOn(membership, target, planId); !there.isEmpty())
         return write.end(m_store->update(u"plan"_s, there.value(u"id"_s).toString(),
                                          { { u"content"_s, NoteFormat::joined(there.value(u"content"_s).toString(), text) } }));
@@ -1488,7 +1490,6 @@ QString DataService::postponePlan(const QString &id, bool forAll)
     if (plan.isEmpty() || plan.value(u"deleted"_s).toInt() != 0)
         return {};
     const QString target = nextLessonDate(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString());
-    const qint64 before = m_store->lastTime();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
         const QVariantMap p = m_store->get(u"plan"_s, copy);
@@ -1502,10 +1503,10 @@ QString DataService::postponePlan(const QString &id, bool forAll)
                 fields.insert(u"membership_id"_s, own);
             ok = ok && m_store->update(u"plan"_s, copy, fields);
         } else {
-            ok = ok && planNext(copy, p.value(u"content"_s).toString(), {}) && m_store->remove(u"plan"_s, copy);
+            ok = ok && planNext(copy, target, p.value(u"content"_s).toString(), {}) && m_store->remove(u"plan"_s, copy) && m_store->rememberTakenOver(copy);
         }
     }
-    return write.end(ok && m_store->rememberTakenOver(before)) ? target : QString();
+    return write.end(ok) ? target : QString();
 }
 
 QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,
@@ -1710,8 +1711,8 @@ bool DataService::keepProgrammes(const QString &studentId)
             continue;   // two copies of the student, in two lessons
         done.insert(id);
         const QVariantMap e = m_store->get(u"event"_s, item.value(u"event_id"_s).toString());
-        if (e.isEmpty())
-            continue;   // not here yet, its sync was broken off: nothing tells whether it is past
+        if (e.isEmpty() || e.value(u"deleted"_s).toInt() != 0)
+            continue;   // not here yet, its sync was broken off: nothing tells whether it is past. Or deleted
         if (isPast(e)) {
             const QVariantMap shown = programmeRow(e, m_store->get(u"event_item"_s, id));
             // One id for one item: two devices that delete the same student write it in once
@@ -1877,17 +1878,10 @@ QVariantList DataService::pieceCopies(const QString &groupKey) const
 
 bool DataService::deleteEvent(const QString &id)
 {
-    Qupil::Store::Transaction write(m_store);
-    const qint64 before = m_store->lastTime();
-    bool ok = true;
-    for (const QVariant &v : rows(u"SELECT id, external_id FROM event_item WHERE deleted = 0 AND event_id = ?"_s, { id })) {
-        const QVariantMap item = v.toMap();
-        ok = ok && m_store->remove(u"event_item"_s, item.value(u"id"_s).toString());
-        if (!item.value(u"external_id"_s).toString().isEmpty())
-            ok = ok && m_store->remove(u"external_piece"_s, item.value(u"external_id"_s).toString());
-    }
-    ok = ok && m_store->remove(u"event"_s, id);
-    return write.end(ok && m_store->rememberGoneWith(id, before));
+    // Its programme stays under it, seen nowhere: when the event has to come back (another device had
+    // added something, Store::bringBackHidden), it is whole on every device, and what was taken out of it
+    // before is still taken out
+    return m_store->remove(u"event"_s, id);
 }
 
 bool DataService::addToProgramme(const QString &eventId, const QStringList &pieceIds)

@@ -153,11 +153,11 @@ public:
     QDateTime deletedAt(const QString &entity, const QString &id) const;
     //! The time of the last change known here
     qint64 lastTime() const;
-    //! What was deleted after that time went with this student (lesson, event): not taken out on purpose
+    //! What was deleted after that time went with this student (or lesson): not taken out on purpose
     bool rememberGoneWith(const QString &student, qint64 after);
     //! The same for plans that became a note or tasks, or were joined with the next one: nobody deleted
-    //! what another device had added to them (kept for a year)
-    bool rememberTakenOver(qint64 after);
+    //! what another device had added to them. After removing it
+    bool rememberTakenOver(const QString &plan);
     /*!
         A student deleted on one device while another had something of theirs that was not synced
         yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a
@@ -169,6 +169,8 @@ public:
     QStringList bringBackHidden();
     //! The names of all students (or events) brought back that were not told yet; told from now on
     QStringList takeBroughtBack(bool events = false);
+    //! Something is there again since the views were loaded, also when nobody has to be told
+    bool takeViewsOutdated();
 
     //! Field values as stored in the change log ({"field": value, …})
     static QString encodeFields(const QVariantMap &fields);
@@ -191,6 +193,8 @@ signals:
 private:
     bool isHidden(const QVariantMap &membership) const;
     bool wasTakenOver(const QString &entity, const QString &id) const;
+    bool playedByADeletedStudent(const QVariantMap &item) const;
+    bool wentWithEvent(const QString &entity, const QString &id, const QString &event) const;
     bool ofSomebodyDeleted(const Change &c) const;
     QString eventOf(const QString &entity, const QString &id) const;
     QStringList shownInArchive(const Change &c) const;

@@ -519,7 +519,7 @@ private slots:
         connect(d.app->store(), &Store::dataChanged, this, [&] { ++loaded; });
         d.app->tellStudentsBack();
         QCOMPARE(loaded, 0);
-        QVERIFY(d.app->database()->setMeta(u"brought_back"_s, u"Lena Muster"_s));
+        QVERIFY(d.app->database()->setMeta(u"brought_back"_s, u"Lena Muster"_s) && d.app->database()->setMeta(u"views_outdated"_s, u"1"_s));
         d.app->tellStudentsBack();
         QCOMPARE(told, QStringList { u"Lena Muster"_s });
         QCOMPARE(loaded, 1);
@@ -527,7 +527,7 @@ private slots:
         QStringList events;
         connect(d.app.get(), &AppController::eventsCameBack, this, [&](const QStringList &titles) { events = titles; });
         told.clear();
-        QVERIFY(d.app->database()->setMeta(u"events_back"_s, u"Vorspiel"_s));
+        QVERIFY(d.app->database()->setMeta(u"events_back"_s, u"Vorspiel"_s) && d.app->database()->setMeta(u"views_outdated"_s, u"1"_s));
         d.app->tellStudentsBack();
         d.app->tellStudentsBack();   // once
         QCOMPARE(events, QStringList { u"Vorspiel"_s });
