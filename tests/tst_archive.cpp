@@ -766,7 +766,6 @@ private slots:
         const auto itemAt = [&](int position) { return m_store->select(u"event_item"_s, u"position = ?"_s, { position }).value(0).value(u"id"_s).toString(); };
         const QString outThere = itemAt(2);
         QVERIFY(m_data->removeFromProgramme(itemAt(1)));   // the march, here
-        QTest::qSleep(600);   // to the menu, "Delete" and "Yes"
         QFile::remove(m_dir.filePath(u"order-b.db"_s));
         QFile::remove(m_dir.filePath(u"order-c.db"_s));
         Database d, e;
@@ -825,15 +824,14 @@ private slots:
     {
         QTest::addColumn<bool>("student");
         QTest::newRow("a student and then the event") << true;
-        QTest::newRow("a piece and, after a look, the event") << false;
+        QTest::newRow("a piece and then the event") << false;
     }
     void twoDeletionsInARowAreNoOlderQupil()
     {
         // The clock of another device is ahead: until then all that is written here has nearly the same time
         // (fresh check of 30.12.2026)
         QFETCH(bool, student);
-        if (student)
-            m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 120'000, 0));
+        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 120'000, 0));
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
         QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Menuett"_s } }));
         QVERIFY(m_data->addToProgramme(event, { m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false) }));
@@ -842,12 +840,10 @@ private slots:
         QVERIFY(d.open(m_dir.filePath(u"ahead.db"_s)));
         Store tablet(&d);
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
-        if (student) {
+        if (student)
             QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
-        } else {
+        else
             QVERIFY(m_data->removeFromProgramme(m_store->select(u"event_item"_s, u"position = 1"_s).value(0).value(u"id"_s).toString()));
-            QTest::qSleep(600);
-        }
         QVERIFY(m_data->deleteEvent(event));
         tablet.beginSync();
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
@@ -883,6 +879,13 @@ private slots:
             QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
             QVERIFY(m_store->update(u"event"_s, event, { { u"deleted"_s, 0 } }));   // as after a sync
         }
+        QCOMPARE(names(), both);
+        // Named by mistake and taken out: a copy deleted by itself, the student is still there
+        const QString cleo = m_store->create(u"student"_s, { { u"forename"_s, u"Cleo"_s } });
+        const QString hers = m_store->create(u"piece"_s, { { u"membership_id"_s, m_store->create(u"membership"_s, { { u"student_id"_s, cleo }, { u"start_date"_s, u"2025-09-01"_s } }) },
+                                                           { u"group_key"_s, key }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(names().contains(u"Cleo"_s));
+        QVERIFY(m_data->deletePiece(hers, false));
         QCOMPARE(names(), both);
         // Still to come, she does not play
         QVERIFY(m_store->update(u"event"_s, event, { { u"date"_s, Clock::today().addDays(30).toString(Qt::ISODate) } }));
@@ -943,13 +946,17 @@ private slots:
         Store older(&d);
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
         QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
+        const auto asOlderQupil = [&] {   // this one says a little more when it deletes an event
+            QSqlQuery q(d.connection());
+            return q.exec(u"UPDATE change_log SET data = '{\"deleted\":1}' WHERE entity = 'event' AND data LIKE '{\"deleted\":1,%'"_s) && q.numRowsAffected() > 0;
+        };
         // An old, slow device: the whole step takes longer than somebody needs to confirm something
         static qint64 slow = 0;
         slow = QDateTime::currentMSecsSinceEpoch() + 1000;
         d.clock().setWallClock([] { return slow += 60; });
         for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
             QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
-        QVERIFY(older.remove(u"event"_s, event));
+        QVERIFY(older.remove(u"event"_s, event) && asOlderQupil());
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
@@ -958,7 +965,7 @@ private slots:
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
         for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
             QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
-        QVERIFY(older.remove(u"event"_s, event));
+        QVERIFY(older.remove(u"event"_s, event) && asOlderQupil());
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList());
