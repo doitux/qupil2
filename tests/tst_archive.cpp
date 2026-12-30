@@ -746,6 +746,36 @@ private slots:
         QFile::remove(m_dir.filePath(file));
     }
 
+    void anEventBroughtBackElsewhereIsWhole()
+    {
+        // The tablet brought it back for its own piece and took that out again: here what went with the
+        // event is there again, the event is not empty
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Menuett"_s } }) && m_data->addExternal(event, { { u"title"_s, u"Marsch"_s } }));
+        // Taken out on purpose before: that stays out
+        const QString out = m_store->select(u"event_item"_s, u"position = 1"_s, {}).value(0).value(u"id"_s).toString();
+        QVERIFY(m_data->removeFromProgramme(out));
+        QFile::remove(m_dir.filePath(u"whole.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"whole.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
+        const QString late = tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest }, { u"position"_s, 2 } });
+        QVERIFY(m_docs->archiveAndDeleteEvent(event).isEmpty());
+        tablet.beginSync();
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QCOMPARE(tablet.bringBackHidden(), QStringList { u"Vorspiel"_s });
+        QVERIFY(tablet.remove(u"event_item"_s, late) && tablet.remove(u"external_piece"_s, guest));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        m_store->bringBackHidden();
+        QStringList titles;
+        for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList())
+            titles << v.toMap().value(u"title"_s).toString();
+        QCOMPARE(titles, QStringList { u"Menuett"_s });
+    }
+
     void lentMusicIsSeenWhereItWasLent()
     {
         // The other device, an older Qupil, deleted without looking for what it did not know

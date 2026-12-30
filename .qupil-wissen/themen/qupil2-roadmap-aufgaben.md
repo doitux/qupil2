@@ -310,7 +310,8 @@ Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phas
 - Schreiben so aufbauen, dass der gemeinsame Schritt aus Lesen und Schreiben nicht vergessen werden kann, statt ihn nur per Regelprüfung zu fordern.
 - Kommentare, die nur auf Prüfrunden verweisen, auf den Grund kürzen.
 - Vorher eine Bestandsaufnahme mit Vorschlag; danach verhindert eine Regelprüfung, dass Dateien wieder unbemerkt zu groß werden.
-- Keine neuen Funktionen, keine Änderung an gespeicherten Daten; die Tests bleiben inhaltlich gleich.
+- Einzige Änderung am Verhalten, als eigener PR: Planungen und Notizen, an die Qupil etwas anhängt, beim Abgleich Punkt für Punkt zusammenführen (OP-120, Entscheidung vom 30.12.2026).
+- Sonst keine neuen Funktionen, keine Änderung an gespeicherten Daten; die Tests bleiben inhaltlich gleich.
 - Danach die Gegenproben (584, fast drei Stunden je Runde) durchsehen: Eine fällt nur weg, wenn ihr Fehler nicht mehr möglich ist oder eine andere ihn nachweislich findet, nie nur wegen der Zeit. Dem Nutzer mit der Bestandsaufnahme vorlegen, ob zwischen den Runden nur die betroffenen laufen und alle vor dem Merge (Nachfrage des Nutzers am 28.12.2026; bis dahin laufen in jeder Runde alle).
 
 **Ergebnis:** Die App verhält sich genau wie vorher, der Code ist kleiner aufgeteilt und leichter zu ändern.

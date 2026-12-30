@@ -5027,7 +5027,7 @@
   "unit": {
    "binary": "tst_archive",
    "test": "whatWasShownIsWrittenIn",
-   "expect": "externalCount"
+   "expect": "played.size()"
   }
  },
  {
@@ -5397,7 +5397,7 @@
   "unit": {
    "binary": "tst_tasks",
    "test": "aPointThatBeginsWithLessThan",
-   "expect": "deleted"
+   "expect": "left.size()"
   }
  },
  {
@@ -5966,8 +5966,8 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "aLateProgrammeItemBringsTheEventBack",
-   "expect": "shown"
+   "test": "anEventBroughtBackElsewhereIsWhole",
+   "expect": "titles"
   }
  },
  {
@@ -6156,7 +6156,7 @@
    {
     "file": "src/app/DocumentService.cpp",
     "find": "composer + u\": \"_s) + row.value(u\"title\"_s).toString() };",
-    "replace": "composer + u\": \"_s) + m_data->get(u\"piece\"_s, m_data->get(u\"event_item\"_s, v.toMap().value(u\"id\"_s).toString()).value(u\"piece_id\"_s).toString()).value(u\"title\"_s).toString() };"
+    "replace": "composer + u\": \"_s) + m_data->m_store->get(u\"piece\"_s, m_data->m_store->get(u\"event_item\"_s, v.toMap().value(u\"id\"_s).toString()).value(u\"piece_id\"_s).toString()).value(u\"title\"_s).toString() };"
    }
   ],
   "unit": {
