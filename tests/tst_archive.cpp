@@ -469,6 +469,39 @@ private slots:
         QCOMPARE(m_store->get(u"reminder"_s, id).value(u"deleted"_s).toInt(), 1);
     }
 
+    void aReminderWithANewTextStaysWithoutItsLesson()
+    {
+        // The same for one whose text alone was changed: no archive has it. Sent again as it was, or given
+        // to everybody and back, it is nothing new (fresh check of 30.12.2026)
+        const QString lesson = m_store->create(u"lesson"_s, { { u"name"_s, u"Mo 14:00"_s } });
+        const QString max = m_store->create(u"student"_s, { { u"forename"_s, u"Max"_s } });
+        const auto reminder = [&](const QVariantMap &whose) {
+            QVariantMap f = whose;
+            f.insert(u"text"_s, u"Saiten"_s);
+            return m_store->create(u"reminder"_s, f);
+        };
+        const QString changed = reminder({ { u"mode"_s, 3 }, { u"lesson_id"_s, lesson } }), same = reminder({ { u"mode"_s, 3 }, { u"lesson_id"_s, lesson } }),
+                      back = reminder({ { u"mode"_s, 2 }, { u"student_id"_s, max } });
+        QFile::remove(m_dir.filePath(u"text.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"text.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(tablet.update(u"reminder"_s, changed, { { u"text"_s, u"Notenständer"_s } }));
+        QVERIFY(tablet.update(u"reminder"_s, same, { { u"sound"_s, 1 } }));
+        QVERIFY(tablet.update(u"reminder"_s, back, { { u"mode"_s, 0 }, { u"student_id"_s, QString() } }));
+        QVERIFY(tablet.update(u"reminder"_s, back, { { u"mode"_s, 2 }, { u"student_id"_s, max } }));
+        QVERIFY(m_data->deleteLesson(lesson));
+        QVERIFY(m_data->deleteStudent(max));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList());
+        QCOMPARE(m_store->get(u"reminder"_s, changed).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"reminder"_s, changed).value(u"text"_s).toString(), u"Notenständer"_s);
+        QCOMPARE(m_store->get(u"reminder"_s, same).value(u"deleted"_s).toInt(), 1);
+        QCOMPARE(m_store->get(u"reminder"_s, back).value(u"deleted"_s).toInt(), 1);
+    }
+
     void nothingNewBringsNobodyBack()
     {
         // The next lesson moves an open task on: the archive says the same day as before; lent and given
