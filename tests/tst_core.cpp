@@ -1852,6 +1852,9 @@ private slots:
             // Whose it is: at a lesson on the tablet, Ben's on the laptop (review round 3 of PR #33)
             QTest::newRow("reminder" + order) << u"reminder"_s << QVariantMap { { u"mode"_s, 2 }, { u"student_id"_s, u"anna"_s }, { u"lesson_id"_s, QString() } }
                 << QVariantMap { { u"mode"_s, 3 }, { u"student_id"_s, QString() }, { u"lesson_id"_s, u"ensemble"_s } } << QVariantMap { { u"student_id"_s, u"ben"_s } } << first;
+            // Given back on the tablet, another one rented later on the laptop: it is rented
+            QTest::newRow("rental" + order) << u"student"_s << QVariantMap { { u"rental"_s, 1 }, { u"rental_desc"_s, u"Geige 3/4"_s }, { u"rental_since"_s, u"2025-09-01"_s } }
+                << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental_desc"_s, u"Geige 4/4"_s } } << first;
             QTest::newRow("loan" + order) << u"library_item"_s << QVariantMap { { u"lent_to"_s, u"anna"_s }, { u"lent_since"_s, u"2026-10-01"_s } }
                 << QVariantMap { { u"lent_to"_s, u"clara"_s }, { u"lent_since"_s, u"2026-11-01"_s } } << QVariantMap { { u"lent_to"_s, u"ben"_s } } << first;
         }

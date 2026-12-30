@@ -460,6 +460,47 @@ private slots:
         QVERIFY(!m_data->saveForm(entity, id, loaded, fields).value(u"error"_s).toString().isEmpty());
     }
 
+    void anInstrumentRentedAnewIsRented()
+    {
+        // Given back on the tablet while the form here shows it as rented and gets another description:
+        // rented, or nothing would show it. And neither text takes the other along (fresh check of 30.12.2026)
+        const QVariantMap loaded { { u"rental"_s, 1 }, { u"rental_desc"_s, u"Geige 3/4"_s }, { u"rental_since"_s, u"2025-09-01"_s }, { u"notes"_s, QString() } };
+        QVERIFY(m_store->update(u"student"_s, m_student, loaded));
+        QVERIFY(m_store->update(u"student"_s, m_student, { { u"rental"_s, 0 }, { u"rental_since"_s, u"2026-10-01"_s } }));
+        QVariantMap fields = loaded;
+        fields.insert(u"notes"_s, u"Probe"_s);
+        QCOMPARE(m_data->saveForm(u"student"_s, m_student, loaded, fields).value(u"error"_s).toString(), QString());
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"rental"_s).toInt(), 0);
+        fields.insert(u"rental_desc"_s, u"Geige 4/4"_s);
+        QCOMPARE(m_data->saveForm(u"student"_s, m_student, loaded, fields).value(u"error"_s).toString(), QString());
+        const QVariantMap s = m_store->get(u"student"_s, m_student);
+        QCOMPARE(s.value(u"rental"_s).toInt(), 1);
+        QCOMPARE(s.value(u"rental_desc"_s).toString(), u"Geige 4/4"_s);
+        QCOMPARE(s.value(u"rental_since"_s).toString(), u"2026-10-01"_s);
+    }
+
+    void aGroupsPieceIsInEveryBooklet()
+    {
+        // The programme names one copy of a group's piece: both play, both read of it (fresh check of 30.12.2026)
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 }, { u"irregular"_s, 1 } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        QStringList members;
+        for (const QString &s : { m_student, ben })
+            members << m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, s }, { u"start_date"_s, u"2025-09-01"_s } });
+        const QString duo = m_data->addPiece(members.first(), { { u"title"_s, u"Duo"_s } }, true);
+        const QString solo = m_data->addPiece(members.first(), { { u"title"_s, u"Solo"_s } }, false);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
+        QVERIFY(m_data->addToProgramme(event, { duo, solo }));
+        const auto played = [&](const QString &student) {
+            QStringList out;
+            for (const QJsonValue &e : m_data->bookletContent(student).value(u"events"_s).toArray())
+                out << e.toObject().value(u"contribution"_s).toString();
+            return out;
+        };
+        QCOMPARE(played(m_student), QStringList({ u"Duo"_s, u"Solo"_s }));
+        QCOMPARE(played(ben), QStringList { u"Duo"_s });
+    }
+
     void timesTheLessonFormProposesAreNoChange()
     {
         // A lesson without a time: the form proposes 14:00. The tablet makes it a regular one at

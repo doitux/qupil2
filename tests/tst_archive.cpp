@@ -553,6 +553,63 @@ private slots:
         QCOMPARE(m_store->bringBackHidden(), QStringList());
     }
 
+    void aPointAddedToAPlanThatWasTakenOver_data()
+    {
+        QTest::addColumn<QString>("way");
+        QTest::addColumn<bool>("changed");
+        for (const char *way : { "note", "tasks", "postponed", "deleted" })
+            for (const bool changed : { true, false })
+                QTest::addRow("%s, %s", way, changed ? "with a point more" : "as it was") << QString::fromLatin1(way) << changed;
+    }
+    void aPointAddedToAPlanThatWasTakenOver()
+    {
+        // The laptop makes a note of the plan; the tablet had added a point it does not know. Nobody
+        // deleted that point, so the plan is there again (S1, fresh check of 30.12.2026). Deleted on purpose
+        // it stays deleted
+        QFETCH(QString, way);
+        QFETCH(bool, changed);
+        const QString text = u"Tonleiter"_s, longer = u"Tonleiter\n\n**Vibrato**\nTakt 5"_s, day = u"2026-11-17"_s;
+        const QString plan = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, day }, { u"content"_s, text } });
+        QFile::remove(m_dir.filePath(u"plan.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"plan.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        if (changed)
+            QVERIFY(tablet.update(u"plan"_s, plan, { { u"content"_s, longer } }));
+        if (way == u"note"_s)
+            QVERIFY(!m_data->planToNote(plan, text, QString(), false, text).isEmpty());
+        else if (way == u"tasks"_s)
+            QVERIFY(m_data->planToTasks(plan, text, QString(), false, {}, text));
+        else if (way == u"deleted"_s)
+            QVERIFY(m_data->deletePlan(plan, false));
+        else
+            QVERIFY(!m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, m_data->nextLessonDate(m_membership, day) }, { u"content"_s, u"Etüde"_s } }).isEmpty()
+                    && !m_data->postponePlan(plan, false).isEmpty());
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
+        const auto sync = [](Store &into, const Store &from) {
+            into.beginSync();
+            into.applyRemote(from.changesSince({}));
+            return into.bringBackHidden();
+        };
+        for (int i = 0; i < 2; ++i) {
+            QCOMPARE(sync(*m_store, tablet), QStringList());   // nobody was gone: nothing to tell
+            QCOMPARE(sync(tablet, *m_store), QStringList());
+        }
+        for (const Store *s : { m_store, &tablet }) {
+            const QVariantMap p = s->get(u"plan"_s, plan);
+            QCOMPARE(p.value(u"deleted"_s).toInt(), changed && way != u"deleted"_s ? 0 : 1);
+            QCOMPARE(p.value(u"content"_s).toString(), changed ? longer : text);
+        }
+        // Taken over once more, with the point: it stays gone
+        if (changed && way == u"note"_s) {
+            QVERIFY(!m_data->planToNote(plan, longer, QString(), false, longer).isEmpty());
+            sync(tablet, *m_store);
+            sync(*m_store, tablet);
+            QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
+        }
+    }
+
     void aNewLessonAloneBringsTheStudentBack()
     {
         // Added to a lesson on the tablet, nothing written there yet: the archive does not know it
