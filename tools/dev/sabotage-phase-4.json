@@ -4240,8 +4240,13 @@
   "edits": [
    {
     "file": "src/app/DocumentService.cpp",
-    "find": "!same.contains(entry) && ArchiveFormat::sameContent(stored(entry), html))",
-    "replace": "!same.contains(entry))"
+    "find": "    if (known && ArchiveFormat::sameContent(stored(own), html))",
+    "replace": "    if (known)"
+   },
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    QString own = idOf(n++);",
+    "replace": "    QString own = idOf(n++);\n    if (const auto all = store->select(entity, u\"deleted = 0\"_s); !all.isEmpty())\n        own = all.first().value(u\"id\"_s).toString();"
    }
   ],
   "unit": {
@@ -4535,8 +4540,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "const bool written = applied && has(",
-    "replace": "const bool written = false && applied && has("
+    "find": "const bool written = applied && (answered || has(",
+    "replace": "const bool written = false && applied && (answered || has("
    }
   ],
   "unit": {
@@ -5015,14 +5020,14 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "{ { u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } }",
-    "replace": "{ { u\"external_id\"_s, written } }"
+    "find": "{ u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } }",
+    "replace": "{ u\"external_id\"_s, written } }"
    }
   ],
   "unit": {
    "binary": "tst_archive",
    "test": "whatWasShownIsWrittenIn",
-   "expect": "programme"
+   "expect": "externalCount"
   }
  },
  {
@@ -5092,21 +5097,6 @@
     "file": "src/app/DocumentService.cpp",
     "find": "u\"%1\\n%2\\n\"_s.arg(of).arg(n)",
     "replace": "u\"%1\\n%2\\n\"_s.arg(QString()).arg(n)"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "differentStudentsHaveTheirOwnEntries",
-   "expect": "second != first"
-  }
- },
- {
-  "name": "P4 N an older entry only with one student of that name",
-  "edits": [
-   {
-    "file": "src/app/DocumentService.cpp",
-    "find": "                                           u\"AND (SELECT COUNT(*) FROM student WHERE forename = ? AND surname = ?) = 1 ORDER BY id\"_s,",
-    "replace": "                                           u\"AND (SELECT COUNT(*) FROM student WHERE forename = ? AND surname = ?) > 0 ORDER BY id\"_s,"
    }
   ],
   "unit": {
@@ -5360,8 +5350,13 @@
   "edits": [
    {
     "file": "src/app/NoteFormat.cpp",
-    "find": "        u\"(?:\\\\s+[a-z:-]+\\\\s*=[^>]*)?\\\\s*/?>)\"_s,",
-    "replace": "        u\"[^>]*>)\"_s,"
+    "find": "u\"(?:\\\\s+[a-z:-]+\\\\s*=[^>]*)?\\\\s*\"_s;",
+    "replace": "u\"[^>]*\"_s;"
+   },
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "    return tag.hasMatch() && note.indexOf(",
+    "replace": "    return tag.hasMatch() || note.indexOf("
    }
   ],
   "unit": {
@@ -5390,14 +5385,229 @@
   "edits": [
    {
     "file": "src/app/NoteFormat.cpp",
-    "find": "    return tag.match(note).hasMatch();",
-    "replace": "    return tag.match(note).hasMatch() || note.trimmed().startsWith(u'<');"
+    "find": "    if (whole.match(note).hasMatch())",
+    "replace": "    if (whole.match(note).hasMatch() || note.trimmed().startsWith(u'<'))"
+   },
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "            line.insert(first - line.cbegin(), u'\\\\');",
+    "replace": "            continue;"
    }
   ],
   "unit": {
    "binary": "tst_tasks",
    "test": "aPointThatBeginsWithLessThan",
    "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N a tag that is not closed is text",
+  "edits": [
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "    return tag.hasMatch() && note.indexOf(",
+    "replace": "    return tag.hasMatch() || note.indexOf("
+   }
+  ],
+  "unit": {
+   "binary": "tst_notes",
+   "test": "plainText",
+   "expect": "normalized(old)"
+  }
+ },
+ {
+  "name": "P4 N a line taken out of a note is marked",
+  "edits": [
+   {
+    "file": "src/app/NoteFormat.cpp",
+    "find": "            line.insert(first - line.cbegin(), u'\\\\');",
+    "replace": "            continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPointThatBeginsWithLessThan",
+   "expect": "line"
+  }
+ },
+ {
+  "name": "P4 N an entry of the same name is nobody's",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "    if (store->exists(entity, of) && store->get(entity, of)",
+    "replace": "    for (const QVariantMap &one : store->select(entity, u\"deleted = 0\"_s))\n        if (ArchiveFormat::sameContent(stored(one.value(u\"id\"_s).toString()), html))\n            same << one.value(u\"id\"_s).toString();\n    if (store->exists(entity, of) && store->get(entity, of)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aRenamedStudentKeepsTheirEntry",
+   "expect": "own != entry"
+  }
+ },
+ {
+  "name": "P4 N back: a question not known at the deletion",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "    if (c.entity == u\"coupling\"_s && answered && hidden",
+    "replace": "    if (false && c.entity == u\"coupling\"_s && answered && hidden"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateAnswerBringsTheStudentBack",
+   "expect": "sync(*m_store, tablet)"
+  }
+ },
+ {
+  "name": "P4 N back: an answer not known at the deletion",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "const bool written = applied && (answered || has(",
+    "replace": "const bool written = applied && (has("
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateAnswerBringsTheStudentBack",
+   "expect": "sync(*m_store, tablet)"
+  }
+ },
+ {
+  "name": "P4 N back: read or sent again is nothing new",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return !answersBefore.contains(one); });",
+    "replace": "return !one.isEmpty(); });"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateAnswerBringsTheStudentBack",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N back: only where the student was deleted",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "answered && hidden && deletedHere(u\"student\"_s, student))",
+    "replace": "answered && hidden)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateAnswerBringsTheStudentBack",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N day and time are one appointment",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (here != shown && there != shown && here != there)",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aTimeChangedHereAndElsewhereIsNotMixed",
+   "expect": "c.refused"
+  }
+ },
+ {
+  "name": "P4 N the same appointment on both is none to ask for",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "there != shown && here != there)",
+    "replace": "there != shown)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aTimeChangedHereAndElsewhereIsNotMixed",
+   "expect": "c.refused"
+  }
+ },
+ {
+  "name": "P4 N the written-in item is one of its own",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            const QString place = QUuid::createUuidV5(QUuid(u\"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e002\"_s), id).toString(QUuid::WithoutBraces);\n            if (!m_store->exists(u\"event_item\"_s, place))",
+    "replace": "            const QString place = id;\n            ok = ok && m_store->update(u\"event_item\"_s, id, { { u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } });\n            if (ok)\n                continue;\n            if (!m_store->exists(u\"event_item\"_s, place))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "programme"
+  }
+ },
+ {
+  "name": "P4 N an earlier task that stays behind is no order",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        else if (newOne || shown.value(id).value(u\"date\"_s).toString() < date)",
+    "replace": "        else if (newOne || std::any_of(loaded.cbegin(), loaded.cend(), [&](const QVariant &l) { return l.toMap().value(u\"date\"_s).toString() < date; }))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "theOrderOfTasksIsAChangeOnlyWhenItWasChanged",
+   "expect": "A C D"
+  }
+ },
+ {
+  "name": "P4 N UI a draft of an earlier Qupil is one of its own",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "                noteId = planId = \"\"\n",
+    "replace": "                rest = \"\"\n"
+   }
+  ],
+  "ui": {
+   "case": "tasks-note-elsewhere",
+   "size": "390x844",
+   "step": "the newer note stays, the draft is a note of its own"
+  }
+ },
+ {
+  "name": "P4 N UI a failed write keeps the window",
+  "edits": [
+   {
+    "file": "qml/editors/NoteEditor.qml",
+    "find": "        if (reason === \"\")\n            notSaved()\n        else\n            Nav.toast(text)",
+    "replace": "        Nav.toast(text)"
+   }
+  ],
+  "ui": {
+   "case": "tasks-note-elsewhere",
+   "size": "390x844",
+   "step": "see \"^Notiz speichern$\""
+  }
+ },
+ {
+  "name": "P4 N UI the window shows the new appointment",
+  "edits": [
+   {
+    "file": "qml/editors/LessonEditor.qml",
+    "find": "                draft = Object.assign({}, draft, when)\n",
+    "replace": "                draft = Object.assign({}, draft)\n"
+   }
+  ],
+  "ui": {
+   "case": "lesson-elsewhere",
+   "size": "390x844",
+   "step": "16:00 to 17:00"
   }
  }
 ]
