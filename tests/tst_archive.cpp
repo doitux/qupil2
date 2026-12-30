@@ -823,8 +823,15 @@ private slots:
         QCOMPARE(shown, whole);
     }
 
+    void anOlderQupilWhereAPieceWasTakenOutBefore_data()
+    {
+        QTest::addColumn<bool>("between");
+        QTest::newRow("something else in between") << true;
+        QTest::newRow("a moment before") << false;
+    }
     void anOlderQupilWhereAPieceWasTakenOutBefore()
     {
+        QFETCH(bool, between);
         // A second before the event, or with something else in between: that was on purpose
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
         for (const QString &title : { u"Menuett"_s, u"Marsch"_s, u"Walzer"_s })
@@ -836,9 +843,11 @@ private slots:
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
         QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
         const auto items = older.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s);
-        QVERIFY(older.remove(u"event_item"_s, items.at(0).value(u"id"_s).toString()) && older.update(u"student"_s, m_student, { { u"phone"_s, u"1"_s } }));
-        QVERIFY(older.remove(u"event_item"_s, items.at(1).value(u"id"_s).toString()));
-        QTest::qSleep(700);
+        QVERIFY(older.remove(u"event_item"_s, items.at(0).value(u"id"_s).toString()) && older.remove(u"event_item"_s, items.at(1).value(u"id"_s).toString()));
+        if (between)
+            QVERIFY(older.update(u"student"_s, m_student, { { u"phone"_s, u"1"_s } }));
+        else
+            QTest::qSleep(700);
         QVERIFY(older.remove(u"event_item"_s, items.at(2).value(u"id"_s).toString()) && older.remove(u"event"_s, event));
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);

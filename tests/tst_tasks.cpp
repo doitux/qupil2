@@ -478,6 +478,8 @@ private slots:
     {
         // Two copies of a group's plan, one moved to another day by itself: put off for all, both go to the
         // lesson that was meant (review round 4 of PR #33)
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 11, 10), QTime(12, 0));   // both days are still to come
         const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 }, { u"weekday"_s, 1 }, { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s } });
         QStringList members;
         for (const QString &s : { m_student, m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } }) })
@@ -1060,7 +1062,7 @@ private slots:
     {
         QVERIFY(m_data->bookletContent(m_student).isEmpty());   // not coupled
         m_store->update(u"student"_s, m_student, { { u"instrument"_s, u"Viola"_s }, { u"notes"_s, u"privat"_s },
-                                                   { u"mother_phone"_s, u"0123"_s } });
+                                                   { u"mother_phone"_s, u"0123 / Test-Nummer"_s } });
         m_data->setSetting(u"booklet_teacher_name"_s, u"Frau Rau"_s);
         QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"created"_s, u"2026-11-01"_s },
                                                   { u"allow_questions"_s, 0 } }).isEmpty());
@@ -1096,7 +1098,7 @@ private slots:
         // Nothing private
         const QByteArray json = QJsonDocument(b).toJson();
         QVERIFY(!json.contains("müde"));
-        QVERIFY(!json.contains("0123"));
+        QVERIFY(!json.contains("Test-Nummer"));   // no digits alone: an id can have them by chance
         QVERIFY(!json.contains("privat"));
     }
 };
