@@ -248,7 +248,7 @@ device remembers what went with the student (`gone_with/…` in `meta`), so that
 purpose before or after stays deleted. A question or an answer to a task that another device had
 read from the booklet counts too, a question also in a coupling that has ended. A reminder that went
 with its student or lesson here, but had become somebody else's on another device, is there again
-without them.
+without them; so is one of a deleted lesson with a new text.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
 of an `event_item` of its own in place of the old one: an older Qupil that takes out another

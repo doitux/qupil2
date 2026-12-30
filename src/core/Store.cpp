@@ -691,7 +691,7 @@ bool Store::ofSomebodyDeleted(const Change &c) const
         sql = u"SELECT 1 FROM %1 c JOIN membership m ON m.id = c.membership_id LEFT JOIN student s ON s.id = m.student_id "
               u"WHERE c.id = ? AND (c.deleted <> 0 OR m.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity);
     else if (kOfStudent.contains(c.entity))
-        sql = u"SELECT 1 FROM %1 c JOIN student s ON s.id = c.student_id WHERE c.id = ? AND (c.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity);
+        sql = u"SELECT 1 FROM %1 c LEFT JOIN student s ON s.id = c.student_id WHERE c.id = ? AND (c.deleted <> 0 OR s.deleted <> 0)"_s.arg(c.entity);
     else if (c.entity == u"library_item"_s && !c.fields.value(u"lent_to"_s).toString().isEmpty()) {
         sql = u"SELECT 1 FROM student WHERE id = ? AND deleted <> 0"_s;
         id = c.fields.value(u"lent_to"_s);
@@ -750,15 +750,16 @@ QString Store::reminderOf(const Change &c) const
 //! In applyRemote: c was merged; what of it could be seen nowhere now
 QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList &before, const QString &ownerBefore) const
 {
-    // A reminder that went with its student or lesson, and is somebody else's now: it stays, they do not
-    if (!ownerBefore.isEmpty() && reminderOf(c) != ownerBefore)
-        return { u"moved/"_s + c.rowId };
     if (Schema::archived(c.entity).isEmpty() || !ofSomebodyDeleted(c))
         return {};
     const QStringList after = applied ? shownInArchive(c) : before;
     const bool news = std::any_of(after.cbegin(), after.cend(), [&](const QString &one) { return !before.contains(one); });
     const QVariantMap row = get(c.entity, c.rowId);
     const bool deleted = row.value(u"deleted"_s).toInt() != 0;
+    // A reminder that went with its student or lesson, and is somebody else's now: it stays, they do
+    // not. With a new text also without its lesson, which has no archive
+    if (!ownerBefore.isEmpty() && (reminderOf(c) != ownerBefore || (news && row.value(u"mode"_s).toInt() == 3)))
+        return { u"moved/"_s + c.rowId };
     if (c.entity == u"student"_s) {
         // Deleted here, and now something comes that was not known here then
         QStringList all { (news && deletedHere(c.entity, c.rowId) ? u"text/"_s : u"student/"_s) + c.rowId };
@@ -962,11 +963,13 @@ QStringList Store::bringBackHidden()
             memberships << id;
             continue;
         }
-        if (entity == u"moved"_s) {   // unless it was deleted over there afterwards
+        if (entity == u"moved"_s) {   // unless it was deleted over there afterwards, or is theirs again
             const QVariantMap r = get(u"reminder"_s, id);
-            if (r.value(u"deleted"_s).toInt() != 0 && deletedHere(u"reminder"_s, id)) {
+            const bool ofStudent = r.value(u"mode"_s).toInt() == 2;
+            if (r.value(u"deleted"_s).toInt() != 0 && deletedHere(u"reminder"_s, id)
+                && !(ofStudent && goneWith(r.value(u"student_id"_s).toString(), u"reminder"_s, id))) {
                 ok = ok && update(u"reminder"_s, id, { { u"deleted"_s, 0 } });
-                if (r.value(u"mode"_s).toInt() == 2)
+                if (ofStudent)
                     bringBack(r.value(u"student_id"_s).toString());
             }
             continue;

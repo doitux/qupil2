@@ -5765,8 +5765,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "if (!ownerBefore.isEmpty() && reminderOf(c) != ownerBefore)",
-    "replace": "if (false)"
+    "find": "(reminderOf(c) != ownerBefore || (news",
+    "replace": "(false || (news"
    }
   ],
   "unit": {
@@ -5795,7 +5795,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "                if (r.value(u\"mode\"_s).toInt() == 2)\n                    bringBack",
+    "find": "                if (ofStudent)\n                    bringBack",
     "replace": "                if (false)\n                    bringBack"
    }
   ],
@@ -5810,8 +5810,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "!= 0 && deletedHere(u\"reminder\"_s, id)) {",
-    "replace": "!= 0) {"
+    "find": "!= 0 && deletedHere(u\"reminder\"_s, id)\n",
+    "replace": "!= 0\n"
    }
   ],
   "unit": {
@@ -5833,6 +5833,51 @@
    "binary": "tst_core",
    "test": "theEndOfAnActivityIsAChangeOfItsOwn",
    "expect": "end_date"
+  }
+ },
+ {
+  "name": "P4 N back: a new text of a lesson's reminder",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(news && row.value(u\"mode\"_s).toInt() == 3)",
+    "replace": "false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderWithANewTextStaysWithoutItsLesson",
+   "expect": "changed)"
+  }
+ },
+ {
+  "name": "P4 N back: a lesson's reminder only with a new text",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(news && row.value(u\"mode\"_s).toInt() == 3)",
+    "replace": "(row.value(u\"mode\"_s).toInt() == 3)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderWithANewTextStaysWithoutItsLesson",
+   "expect": "same)"
+  }
+ },
+ {
+  "name": "P4 N back: a reminder that is theirs again",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "                && !(ofStudent && goneWith(",
+    "replace": "                && !(false && goneWith("
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderWithANewTextStaysWithoutItsLesson",
+   "expect": "bringBackHidden"
   }
  }
 ]
