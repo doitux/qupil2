@@ -396,6 +396,70 @@ private slots:
         }
     }
 
+    void aFormShowsWhatWasChangedElsewhere_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::addColumn<QVariantMap>("loaded");
+        QTest::addColumn<QVariantMap>("theirs");
+        QTest::addColumn<QVariantMap>("ours");
+        QTest::addColumn<QStringList>("now");       // refused: what the form is told
+        const QVariantMap event { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-13"_s }, { u"time"_s, u"18:00"_s }, { u"location"_s, u"Aula"_s } };
+        const QVariantMap activity { { u"description"_s, u"Orchester"_s }, { u"continuous"_s, 1 }, { u"weekday"_s, 1 }, { u"time"_s, u"17:00"_s }, { u"end_date"_s, QString() } };
+        const QVariantMap reminder { { u"text"_s, u"Noten"_s }, { u"mode"_s, 2 }, { u"student_id"_s, u"anna"_s }, { u"lesson_id"_s, QString() }, { u"sound"_s, 0 } };
+        QTest::newRow("event: day there, hour here") << u"event"_s << event << QVariantMap { { u"date"_s, u"2026-06-20"_s } } << QVariantMap { { u"time"_s, u"17:00"_s } }
+                                                     << QStringList { u"date"_s, u"time"_s };
+        QTest::newRow("event: day there, place here") << u"event"_s << event << QVariantMap { { u"date"_s, u"2026-06-20"_s } } << QVariantMap { { u"location"_s, u"Saal"_s } } << QStringList();
+        QTest::newRow("event: place there, hour here") << u"event"_s << event << QVariantMap { { u"location"_s, u"Saal"_s } } << QVariantMap { { u"time"_s, u"17:00"_s } } << QStringList();
+        QTest::newRow("event: the same on both") << u"event"_s << event << QVariantMap { { u"time"_s, u"17:00"_s } } << QVariantMap { { u"time"_s, u"17:00"_s } } << QStringList();
+        QTest::newRow("activity: day there, hour here") << u"activity"_s << activity << QVariantMap { { u"weekday"_s, 4 } } << QVariantMap { { u"time"_s, u"19:00"_s } }
+                                                        << QStringList { u"weekday"_s, u"time"_s };
+        QTest::newRow("activity: ended there, hour here") << u"activity"_s << activity << QVariantMap { { u"end_date"_s, u"2026-12-20"_s } } << QVariantMap { { u"time"_s, u"19:00"_s } } << QStringList();
+        QTest::newRow("reminder: a lesson's there, Ben's here") << u"reminder"_s << reminder << QVariantMap { { u"mode"_s, 3 }, { u"student_id"_s, QString() }, { u"lesson_id"_s, u"ensemble"_s } }
+                                                               << QVariantMap { { u"student_id"_s, u"ben"_s } } << QStringList { u"mode"_s, u"student_id"_s, u"lesson_id"_s };
+        QTest::newRow("reminder: a lesson's there, the text here") << u"reminder"_s << reminder << QVariantMap { { u"mode"_s, 3 }, { u"student_id"_s, QString() }, { u"lesson_id"_s, u"ensemble"_s } }
+                                                                  << QVariantMap { { u"text"_s, u"Saiten"_s }, { u"sound"_s, 1 } } << QStringList();
+    }
+    void aFormShowsWhatWasChangedElsewhere()
+    {
+        // One window stays open over a sync: a mix of both is what nobody saw (review round 3 of PR #33)
+        QFETCH(QString, entity);
+        QFETCH(QVariantMap, loaded);
+        QFETCH(QVariantMap, theirs);
+        QFETCH(QVariantMap, ours);
+        QFETCH(QStringList, now);
+        const QString id = m_store->create(entity, loaded);
+        QVERIFY(m_store->update(entity, id, theirs));
+        const QVariantMap before = m_store->get(entity, id);
+        QVariantMap fields = loaded, shown = loaded;
+        for (auto it = ours.cbegin(); it != ours.cend(); ++it)
+            fields.insert(it.key(), it.value());
+        QVariantMap answer = m_data->saveForm(entity, id, loaded, fields);
+        QCOMPARE(answer.value(u"error"_s).toString().isEmpty(), now.isEmpty());
+        if (!now.isEmpty()) {
+            QCOMPARE(m_store->get(entity, id), before);   // nothing of the form is written
+            const QVariantMap told = answer.value(u"now"_s).toMap();
+            QCOMPARE(told.size(), now.size());
+            for (const QString &f : now) {
+                QCOMPARE(told.value(f).toString(), before.value(f).toString());
+                fields.insert(f, told.value(f));
+                shown.insert(f, told.value(f));
+            }
+            // Looked at, changed and saved again
+            ours = entity == u"reminder"_s ? QVariantMap { { u"mode"_s, 2 }, { u"student_id"_s, u"ben"_s }, { u"lesson_id"_s, QString() } } : ours;
+            for (auto it = ours.cbegin(); it != ours.cend(); ++it)
+                fields.insert(it.key(), it.value());
+            QCOMPARE(m_data->saveForm(entity, id, shown, fields).value(u"error"_s).toString(), QString());
+            for (auto it = ours.cbegin(); it != ours.cend(); ++it)
+                theirs.insert(it.key(), it.value());
+        }
+        for (const QVariantMap &changed : { theirs, ours })
+            for (auto it = changed.cbegin(); it != changed.cend(); ++it)
+                QCOMPARE(m_store->get(entity, id).value(it.key()).toString(), it.value().toString());
+        // Deleted elsewhere meanwhile: said, and what was typed stays in the window
+        QVERIFY(m_store->remove(entity, id));
+        QVERIFY(!m_data->saveForm(entity, id, loaded, fields).value(u"error"_s).toString().isEmpty());
+    }
+
     void timesTheLessonFormProposesAreNoChange()
     {
         // A lesson without a time: the form proposes 14:00. The tablet makes it a regular one at

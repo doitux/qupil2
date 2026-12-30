@@ -1849,6 +1849,11 @@ private slots:
                 << QVariantMap { { u"date"_s, u"2026-06-20"_s }, { u"time"_s, u"11:00"_s } } << QVariantMap { { u"time"_s, u"17:00"_s } } << first;
             QTest::newRow("activity" + order) << u"activity"_s << QVariantMap { { u"continuous"_s, 1 }, { u"weekday"_s, 1 }, { u"time"_s, u"18:00"_s } }
                 << QVariantMap { { u"weekday"_s, 4 }, { u"time"_s, u"10:00"_s } } << QVariantMap { { u"time"_s, u"19:00"_s } } << first;
+            // Whose it is: at a lesson on the tablet, Ben's on the laptop (review round 3 of PR #33)
+            QTest::newRow("reminder" + order) << u"reminder"_s << QVariantMap { { u"mode"_s, 2 }, { u"student_id"_s, u"anna"_s }, { u"lesson_id"_s, QString() } }
+                << QVariantMap { { u"mode"_s, 3 }, { u"student_id"_s, QString() }, { u"lesson_id"_s, u"ensemble"_s } } << QVariantMap { { u"student_id"_s, u"ben"_s } } << first;
+            QTest::newRow("loan" + order) << u"library_item"_s << QVariantMap { { u"lent_to"_s, u"anna"_s }, { u"lent_since"_s, u"2026-10-01"_s } }
+                << QVariantMap { { u"lent_to"_s, u"clara"_s }, { u"lent_since"_s, u"2026-11-01"_s } } << QVariantMap { { u"lent_to"_s, u"ben"_s } } << first;
         }
     }
     void whatBelongsTogetherIsChangedTogether()

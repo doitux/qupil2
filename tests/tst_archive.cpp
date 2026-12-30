@@ -4,6 +4,7 @@
 // Archiving a student (D-29, I-20, S1): an entry counts only when it was stored and reads
 // back exactly; archiving again never loses the earlier content. Invented data only.
 
+#include <QRegularExpression>
 #include <QGuiApplication>
 #include <QSemaphore>
 #include <QSqlQuery>
@@ -359,6 +360,7 @@ private slots:
         QTest::addColumn<QVariantMap>("change");
         const auto row = [](const char *name, const QString &entity, const QVariantMap &change) { QTest::newRow(name) << entity << change; };
         row("a new phone number", u"student"_s, { { u"phone"_s, u"0123"_s } });
+        row("rented once more", u"student"_s, { { u"rental"_s, 1 } });   // its description is there already
         row("the day of birth", u"student"_s, { { u"birthday"_s, u"2015-04-01"_s } });
         row("a rented instrument", u"student"_s, { { u"rental"_s, 1 }, { u"rental_since"_s, u"2026-10-01"_s } });
         row("the time of an activity", u"activity"_s, { { u"time"_s, u"18:00"_s } });
@@ -376,6 +378,7 @@ private slots:
         QFETCH(QString, entity);
         QFETCH(QVariantMap, change);
         QHash<QString, QString> ids { { u"student"_s, m_student }, { u"membership"_s, m_membership } };
+        QVERIFY(m_store->update(u"student"_s, m_student, { { u"rental_desc"_s, u"Geige 3/4"_s } }));
         ids.insert(u"activity"_s, m_store->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Orchester"_s }, { u"continuous"_s, 1 } }));
         ids.insert(u"piece"_s, m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false));
         ids.insert(u"note"_s, m_data->addNote(m_membership, u"2026-11-03"_s, u"Tonleiter"_s, false));
@@ -516,10 +519,120 @@ private slots:
         QVERIFY(tablet.update(u"task"_s, task, { { u"date"_s, u"2026-11-10"_s }, { u"since"_s, u"2026-11-03"_s } }));
         QVERIFY(tablet.update(u"library_item"_s, music, { { u"lent_to"_s, m_student } }));
         QVERIFY(tablet.update(u"library_item"_s, music, { { u"lent_to"_s, QString() } }));
+        // An instrument that is not rented: the archive does not show it (review round 3 of PR #33)
+        QVERIFY(tablet.update(u"student"_s, m_student, { { u"rental_desc"_s, u"Geige 3/4"_s }, { u"rental_since"_s, u"2026-11-01"_s } }));
         QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList());
+    }
+
+    void aNewLessonAloneBringsTheStudentBack()
+    {
+        // Added to a lesson on the tablet, nothing written there yet: the archive does not know it
+        // (review round 3 of PR #33). One without anything that was known brings nobody back
+        const QString max = m_store->create(u"student"_s, { { u"forename"_s, u"Max"_s } });
+        const QString known = m_store->create(u"membership"_s, { { u"lesson_id"_s, m_store->create(u"lesson"_s, { { u"name"_s, u"Mo 14:00"_s } }) },
+                                                                 { u"student_id"_s, max }, { u"start_date"_s, u"2025-09-01"_s } });
+        const QString lesson = m_store->create(u"lesson"_s, { { u"name"_s, u"Di 15:00"_s } });
+        QFile::remove(m_dir.filePath(u"lesson.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"lesson.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        const auto sync = [&] {
+            m_store->beginSync();
+            m_store->applyRemote(tablet.changesSince({}));
+            return m_store->bringBackHidden();
+        };
+        QVERIFY(m_docs->archiveAndDeleteStudent(max).isEmpty());
+        QVERIFY(tablet.update(u"membership"_s, known, { { u"shared_key"_s, u"zusammen"_s } }));
+        QCOMPARE(sync(), QStringList());
+        const QString late = tablet.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, max }, { u"start_date"_s, u"2026-12-01"_s } });
+        QCOMPARE(sync(), QStringList { u"Max"_s });
+        QCOMPARE(m_store->get(u"student"_s, max).value(u"deleted"_s).toInt(), 0);
+        const QVariantMap m = m_store->get(u"membership"_s, late);
+        QCOMPARE(m.value(u"previous_name"_s).toString(), u"Di 15:00"_s);
+        QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QVERIFY(m_docs->studentArchiveHtml(max).contains(u"Di 15:00"_s));
+        QVERIFY(m_docs->archiveAndDeleteStudent(max).isEmpty());
+        QCOMPARE(sync(), QStringList());
+    }
+
+    void aLateProgrammeItemBringsTheEventBack_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<bool>("tabletFirst");
+        for (const QString &what : { u"external"_s, u"piece"_s, u"title"_s, u"text"_s, u"order"_s, u"nothing"_s })
+            for (const bool first : { false, true })
+                QTest::newRow(qPrintable(what + (first ? u", the tablet syncs first"_s : u", the laptop syncs first"_s))) << what << first;
+    }
+    void aLateProgrammeItemBringsTheEventBack()
+    {
+        // As for a student (user's decision of 30.12.2026, variant A): the event is there again, whole,
+        // and is archived once more
+        QFETCH(QString, what);
+        QFETCH(bool, tabletFirst);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Menuett"_s }, { u"performer"_s, u"Gast"_s } }));
+        QVERIFY(m_data->addToProgramme(event, { m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false) }));
+        const QString file = u"event-%1.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).remove(u' ').remove(u','));
+        QFile::remove(m_dir.filePath(file));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(file)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        const auto first = tablet.select(u"external_piece"_s, {}, {}).value(0).value(u"id"_s).toString();
+        QStringList expected { u"Menuett"_s, u"Bourrée"_s };
+        QString title = u"Vorspiel"_s;
+        if (what == u"external"_s) {
+            const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
+            QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest }, { u"position"_s, 2 } }).isEmpty());
+            expected << u"Gavotte"_s;
+        } else if (what == u"piece"_s) {
+            const QString piece = tablet.create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"title"_s, u"Gigue"_s } });
+            QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"piece_id"_s, piece }, { u"position"_s, 2 } }).isEmpty());
+            expected << u"Gigue"_s;
+        } else if (what == u"title"_s) {
+            QVERIFY(tablet.update(u"event"_s, event, { { u"title"_s, title = u"Sommervorspiel"_s } }));
+        } else if (what == u"text"_s) {
+            QVERIFY(tablet.update(u"external_piece"_s, first, { { u"title"_s, u"Menuett in G"_s } }));
+            expected.first() = u"Menuett in G"_s;
+        } else if (what == u"order"_s) {
+            QVERIFY(tablet.update(u"event_item"_s, tablet.select(u"event_item"_s, {}, {}).value(0).value(u"id"_s).toString(), { { u"position"_s, 5 } }));
+        }
+        const auto remove = [&] { return m_docs->archiveAndDeleteEvent(event).isEmpty(); };
+        const auto sync = [](Store &into, const Store &from) {
+            into.beginSync();
+            into.applyRemote(from.changesSince({}));
+            return into.bringBackHidden();
+        };
+        QVERIFY(remove());
+        QStringList told;
+        for (int i = 0; i < 4; ++i)
+            told += (i % 2 == 0) == tabletFirst ? sync(tablet, *m_store) : sync(*m_store, tablet);
+        const bool back = what != u"nothing"_s && what != u"order"_s;
+        told.removeDuplicates();
+        QCOMPARE(told, back ? QStringList { title } : QStringList());
+        for (const Store *s : { m_store, &tablet })
+            QCOMPARE(s->get(u"event"_s, event).value(u"deleted"_s).toInt(), back ? 0 : 1);
+        QCOMPARE(m_store->select(u"event_archive"_s, {}, {}).size(), 1);   // the first entry stays
+        if (!back)
+            return;
+        QStringList shown;
+        for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList())
+            shown << v.toMap().value(u"title"_s).toString();
+        QCOMPARE(shown, expected);
+        QCOMPARE(m_data->event(event).value(u"title"_s).toString(), title);
+        QCOMPARE(tablet.select(u"event_item"_s, u"event_id = ?"_s, { event }).size(), expected.size());
+        // Archived and deleted once more: it stays deleted, on both
+        QVERIFY(remove());
+        for (int i = 0; i < 4; ++i)
+            QCOMPARE((i % 2 == 0) == tabletFirst ? sync(tablet, *m_store) : sync(*m_store, tablet), QStringList());
+        for (const Store *s : { m_store, &tablet })
+            QCOMPARE(s->get(u"event"_s, event).value(u"deleted"_s).toInt(), 1);
+        QCOMPARE(m_store->select(u"event_archive"_s, {}, {}).size(), 2);
+        QFile::remove(m_dir.filePath(file));
     }
 
     void lentMusicIsSeenWhereItWasLent()
@@ -1032,6 +1145,13 @@ private slots:
             QCOMPARE(after.first().toMap().value(key), before.first().toMap().value(key));
         QCOMPARE(m_store->select(u"external_piece"_s).size(), 1);
         QCOMPARE(m_docs->archiveEvent(event), archived);
+        // What was played is the same everywhere: in Ben's archive and in the performance that is
+        // noted for him (review round 3 of PR #33)
+        QVERIFY2(!m_docs->studentArchiveHtml(ben).contains(QRegularExpression(u">\\s*Duo\\s*<"_s)), qPrintable(m_docs->studentArchiveHtml(ben)));
+        QVERIFY(m_data->setEventState(event, 1, true, false));
+        const QList<QVariantMap> played = m_store->select(u"activity"_s, u"student_id = ?"_s, { ben });
+        QCOMPARE(played.size(), 1);
+        QVERIFY2(played.first().value(u"description"_s).toString().endsWith(u"Duo, 2. Satz"_s), qPrintable(played.first().value(u"description"_s).toString()));
         // As an older Qupil takes Ben's piece out: with every item that names it (review round 1 of PR #33)
         for (const QVariantMap &i : m_store->select(u"event_item"_s, u"deleted = 0 AND piece_id = ?"_s, { piece }))
             QVERIFY(m_store->remove(u"event_item"_s, i.value(u"id"_s).toString()));

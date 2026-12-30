@@ -82,6 +82,10 @@ public:
     //! Removes the student with lessons history, notes, pieces and activities
     Q_INVOKABLE bool deleteStudent(const QString &id);
     //! What of the fields a form sends its user changed, against the record as the form loaded it
+    /*! Saves what the user of a form changed (OP-108): \a loaded is what it would have sent when it was
+        opened. Returns "error" (empty: saved) and, when fields that belong together (Schema::together)
+        were changed here and elsewhere, "now": those of the record, for the form to show */
+    Q_INVOKABLE QVariantMap saveForm(const QString &entity, const QString &id, const QVariantMap &loaded, const QVariantMap &fields);
     Q_INVOKABLE static QVariantMap changedFields(const QVariantMap &loaded, const QVariantMap &fields);
     //! The student has tasks, lessons or answers of schema 9: not deleted until the archive holds
     //! them (phase 5, S1)

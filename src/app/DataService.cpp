@@ -651,6 +651,11 @@ QVariantMap DataService::changedFields(const QVariantMap &loaded, const QVariant
     return changed;
 }
 
+QVariantMap DataService::saveForm(const QString &entity, const QString &id, const QVariantMap &loaded, const QVariantMap &fields)
+{
+    return { { u"error"_s, m_store->update(entity, id, changedFields(loaded, fields)) ? QString() : m_store->lastError() } };
+}
+
 QString DataService::saveLesson(const QString &id, const QVariantMap &input, const QStringList &students,
                                 const QVariantMap &loaded, const QStringList &studentsLoaded)
 {
