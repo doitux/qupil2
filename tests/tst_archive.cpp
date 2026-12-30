@@ -354,6 +354,32 @@ private slots:
         QVERIFY2(shown > 45, qPrintable(QString::number(shown)));
     }
 
+    void whatTheArchiveOfAnEventShowsIsInTheList()
+    {
+        // The same for an event and its programme
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Menuett"_s } }));
+        QVERIFY(m_data->addToProgramme(event, { m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false) }));
+        const auto items = m_store->select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s);
+        const QList<QPair<QString, QString>> records { { u"event"_s, event }, { u"event_item"_s, items.at(0).value(u"id"_s).toString() },
+                                                       { u"event_item"_s, items.at(1).value(u"id"_s).toString() },
+                                                       { u"external_piece"_s, items.at(0).value(u"external_id"_s).toString() } };
+        const QStringList apart { u"event_item/event_id"_s, u"event_item/position"_s };   // whose it is; the order alone loses nothing
+        int shown = 0;
+        for (const auto &[entity, id] : records) {
+            for (const Qupil::FieldDef &f : Qupil::Schema::entity(entity)->fields) {
+                const QVariant now = m_store->get(entity, id).value(f.name);
+                const QString before = m_docs->programmeHtml(event);
+                QVERIFY(m_store->update(entity, id, { { f.name, f.type == u"INTEGER"_s ? QVariant(now.toInt() + 7) : f.name == u"date"_s ? QVariant(u"2026-09-09"_s) : QVariant(u"Zz "_s + f.name) } }));
+                const bool seen = m_docs->programmeHtml(event) != before;
+                QVERIFY(m_store->update(entity, id, { { f.name, now } }));
+                shown += seen;
+                QVERIFY2(!seen || apart.contains(entity + u'/' + f.name) || Qupil::Schema::archived(entity).contains(f.name), qPrintable(entity + u'/' + f.name));
+            }
+        }
+        QVERIFY2(shown > 11, qPrintable(QString::number(shown)));
+    }
+
     void whatTheArchiveShowsBringsTheStudentBack_data()
     {
         QTest::addColumn<QString>("entity");

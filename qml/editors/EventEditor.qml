@@ -41,7 +41,12 @@ Sheet {
         }
     }
     onAccepted: {
-        const id = Data.saveEvent(eventId, Data.changedFields(loaded, fields()))
+        if (eventId) {
+            if (saveForm(editor, "event", eventId))
+                saved(eventId)
+            return
+        }
+        const id = Data.create("event", fields())
         if (id)
             saved(id)
         else

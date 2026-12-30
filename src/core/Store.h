@@ -153,7 +153,7 @@ public:
     QDateTime deletedAt(const QString &entity, const QString &id) const;
     //! The time of the last change known here
     qint64 lastTime() const;
-    //! What was deleted after that time went with this student (or lesson): not taken out on purpose
+    //! What was deleted after that time went with this student (lesson, event): not taken out on purpose
     bool rememberGoneWith(const QString &student, qint64 after);
     /*!
         A student deleted on one device while another had something of theirs that was not synced
@@ -164,8 +164,8 @@ public:
     */
     void beginSync();
     QStringList bringBackHidden();
-    //! The names of all brought back that were not told yet; told from now on
-    QStringList takeBroughtBack();
+    //! The names of all students (or events) brought back that were not told yet; told from now on
+    QStringList takeBroughtBack(bool events = false);
 
     //! Field values as stored in the change log ({"field": value, …})
     static QString encodeFields(const QVariantMap &fields);
@@ -188,6 +188,7 @@ signals:
 private:
     bool isHidden(const QVariantMap &membership) const;
     bool ofSomebodyDeleted(const Change &c) const;
+    QString eventOf(const QString &entity, const QString &id) const;
     QStringList shownInArchive(const Change &c) const;
     QString reminderOf(const Change &c) const;
     QStringList mayBeHidden(const Change &c, bool applied, const QStringList &before, const QString &ownerBefore) const;

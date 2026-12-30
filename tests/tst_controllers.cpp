@@ -523,6 +523,16 @@ private slots:
         d.app->tellStudentsBack();
         QCOMPARE(told, QStringList { u"Lena Muster"_s });
         QCOMPARE(loaded, 1);
+        // An event is told as one, not as a student (round 3)
+        QStringList events;
+        connect(d.app.get(), &AppController::eventsCameBack, this, [&](const QStringList &titles) { events = titles; });
+        told.clear();
+        QVERIFY(d.app->database()->setMeta(u"events_back"_s, u"Vorspiel"_s));
+        d.app->tellStudentsBack();
+        d.app->tellStudentsBack();   // once
+        QCOMPARE(events, QStringList { u"Vorspiel"_s });
+        QCOMPARE(told, QStringList());
+        QCOMPARE(loaded, 2);
     }
 
     void initTestCase()

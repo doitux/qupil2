@@ -5879,5 +5879,335 @@
    "test": "aReminderWithANewTextStaysWithoutItsLesson",
    "expect": "bringBackHidden"
   }
+ },
+ {
+  "name": "P4 N event back: what is still there under a deleted event",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "external.isEmpty() || get(u\"external_piece\"_s, external)",
+    "replace": "false && get(u\"external_piece\"_s, external)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "told"
+  }
+ },
+ {
+  "name": "P4 N event back: changed there, deleted here",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(unknown ? u\"programme/\"_s : u\"event/\"_s)",
+    "replace": "(false ? u\"programme/\"_s : u\"event/\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "told"
+  }
+ },
+ {
+  "name": "P4 N event back: only when something is new",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "{ (unknown ? u\"programme/\"_s : u\"event/\"_s) + event }",
+    "replace": "{ (deletedHere(u\"event\"_s, event) ? u\"programme/\"_s : u\"event/\"_s) + event }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "told"
+  }
+ },
+ {
+  "name": "P4 N event back: with its whole programme",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "ok = ok && update(u\"event_item\"_s, items.at(i), { { u\"deleted\"_s, 0 } });",
+    "replace": "ok = ok && true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "shown"
+  }
+ },
+ {
+  "name": "P4 N event back: what the guests play too",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "                ok = ok && update(u\"external_piece\"_s, externals.at(i), { { u\"deleted\"_s, 0 } });",
+    "replace": "                ok = ok && true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "shown"
+  }
+ },
+ {
+  "name": "P4 N event back: also when the other device brought it back",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "bool wanted = e.value(u\"deleted\"_s).toInt() == 0 || (",
+    "replace": "bool wanted = false || ("
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "shown"
+  }
+ },
+ {
+  "name": "P4 N event back: what went with it is remembered",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "return write.end(ok && m_store->rememberGoneWith(id, before));\n}\n\nbool DataService::addToProgramme",
+    "replace": "return write.end(ok && before >= 0);\n}\n\nbool DataService::addToProgramme"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "shown"
+  }
+ },
+ {
+  "name": "P4 N event back: the list holds what the archive of an event shows",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "\"organizer\", \"accompanist\" }) }",
+    "replace": "\"organizer\" }) }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatTheArchiveOfAnEventShowsIsInTheList",
+   "expect": "event/accompanist"
+  }
+ },
+ {
+  "name": "P4 N event back: told as an event",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "emit eventsCameBack(events);",
+    "replace": "emit studentsCameBack(events);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "whoWasBroughtBackIsInTheListAtOnce",
+   "expect": "events"
+  }
+ },
+ {
+  "name": "P4 N back: a new lesson with nothing in it",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (news && !deleted && hidden && deletedHere(u\"student\"_s, student))",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aNewLessonAloneBringsTheStudentBack",
+   "expect": "sync()"
+  }
+ },
+ {
+  "name": "P4 N back: an instrument that is not rented is nothing new",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!value.isEmpty() && row.value(u\"rental\"_s).toInt() == 1)",
+    "replace": "!value.isEmpty())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "nothingNewBringsNobodyBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: rented once more",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (said && field != u\"rental\"_s",
+    "replace": "if (said && c.fields.contains(field) && field != u\"rental\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatTheArchiveShowsBringsTheStudentBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N together: whose a reminder is",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"mode\", \"student_id\", \"lesson_id\" })",
+    "replace": "fieldList({ \"student_id\", \"lesson_id\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N together: to whom and since when music is lent",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"lent_to\", \"lent_since\" })",
+    "replace": "fieldList({ \"lent_to\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N form: changed here and elsewhere is asked",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (!changedFields(of(loaded, group), now).isEmpty() && !changedFields(here, now).isEmpty())",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aFormShowsWhatWasChangedElsewhere",
+   "expect": "now.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N form: the same on both is not asked",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": " && !changedFields(here, now).isEmpty())",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aFormShowsWhatWasChangedElsewhere",
+   "expect": "now.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N form: a change elsewhere alone is not asked",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (changedFields(of(loaded, group), of(fields, group)).isEmpty())\n            continue;",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aFormShowsWhatWasChangedElsewhere",
+   "expect": "now.isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N form: a deleted record is said",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (record.isEmpty() || record.value(u\"deleted\"_s).toInt() != 0)\n        return refused",
+    "replace": "if (record.isEmpty())\n        return refused"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aFormShowsWhatWasChangedElsewhere",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "P4 N programme: the student's archive shows what was played",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "composer + u\": \"_s) + row.value(u\"title\"_s).toString() };",
+    "replace": "composer + u\": \"_s) + m_data->get(u\"piece\"_s, m_data->get(u\"event_item\"_s, v.toMap().value(u\"id\"_s).toString()).value(u\"piece_id\"_s).toString()).value(u\"title\"_s).toString() };"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "studentArchiveHtml"
+  }
+ },
+ {
+  "name": "P4 N programme: the performance noted is what was played",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "QVariantMap piece = programmeRow(e, v.toMap());",
+    "replace": "QVariantMap piece = m_store->get(u\"piece\"_s, v.toMap().value(u\"piece_id\"_s).toString());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasShownIsWrittenIn",
+   "expect": "description"
+  }
+ },
+ {
+  "name": "P4 UI a form shows what was changed elsewhere",
+  "edits": [
+   {
+    "file": "qml/components/Sheet.qml",
+    "find": "        editor.draft = Object.assign({}, editor.draft, answer.now)\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "forms-elsewhere",
+   "size": "390x844",
+   "step": "the 20th at 17:00"
+  }
+ },
+ {
+  "name": "P4 UI an event that is back is told as one",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "        function onEventsCameBack(titles) { studentBack.tell(titles, true) }\n",
+    "replace": ""
+   }
+  ],
+  "ui": {
+   "case": "event-back",
+   "size": "390x844",
+   "step": "button:^OK$"
+  }
  }
 ]

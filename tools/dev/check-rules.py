@@ -599,7 +599,9 @@ def check_one_step():
 # the rest while it was open. And a save that did not work is never taken for one that did.
 
 FORM_DRAFT = re.compile(r"\bproperty var draft\b")
-FORM_SAVE = re.compile(r"\bData\.(update|updateStudent|updatePiece|saveEvent|saveLesson)\s*\(")
+FORM_SAVE = re.compile(r"\bData\.(update|updateStudent|updatePiece|saveForm|saveLesson)\s*\(")
+# Sheet.saveForm: asks for what belongs together (day and time, whose a reminder is) as well
+FORM_BY_SHEET = re.compile(r"(?<![.\w])saveForm\s*\(")
 
 
 def check_forms():
@@ -608,11 +610,15 @@ def check_forms():
         name = path.relative_to(ROOT).as_posix()
         if not FORM_DRAFT.search(text):
             continue
-        saves = FORM_SAVE.search(text)
+        saves = FORM_SAVE.search(text) or FORM_BY_SHEET.search(text)
         if saves and not re.search(r"\bloaded = [^\n]*\bfields\(\)", text):
             fail("Formular", name, "loaded is not what the form would have sent when it was opened (loaded = fields()): what it "
                                    "proposed or trimmed would count as a change by its user")
         for m in FORM_SAVE.finditer(text):
+            if m.group(1) in ("update", "saveForm"):
+                fail("Formular", name, f"Data.{m.group(1)}(…) in a form – saveForm(editor, …) of Sheet.qml, which shows what was "
+                                       "changed elsewhere of fields that belong together (Schema::together)")
+                continue
             depth, end = 1, m.end()
             while end < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[end], 0)

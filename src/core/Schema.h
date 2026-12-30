@@ -90,8 +90,9 @@ bool isJoined(const QString &entity, const QString &field);
 //! Fields that only make sense together, as the day and the times of a lesson: changed together
 const QList<QStringList> &together(const QString &entity);
 
-//! The fields the archive of a student shows (DocumentService::studentArchiveHtml): what is new in one
-//! of them and was not known when the student was deleted is in no archive (S1). A test compares the two
+//! The fields the archive of a student or an event shows (DocumentService::studentArchiveHtml and
+//! programmeHtml): what is new in one of them and was not known when they were deleted is in no archive
+//! (S1). A test compares them
 const QStringList &archived(const QString &entity);
 //! \a ours and \a theirs in such a field; the same whichever comes first
 QString joined(const QString &field, const QString &ours, const QString &theirs);

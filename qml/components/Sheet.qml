@@ -115,6 +115,17 @@ Popup {
         refused = true
         Nav.toast(text || qsTrId("booklet.error.save"))
     }
+    //! Saves what was changed in the form of a stored record, for its handler of accepted(): editor has
+    //! draft, loaded and fields(). Changed elsewhere meanwhile, day and time are shown as they are now
+    function saveForm(editor, entity, id) {
+        const answer = Data.saveForm(entity, id, editor.loaded, editor.fields())
+        if (answer.error === "")
+            return true
+        editor.draft = Object.assign({}, editor.draft, answer.now)
+        editor.loaded = Object.assign({}, editor.loaded, answer.now)
+        notSaved(answer.error)
+        return false
+    }
     //! Scrolls the editor so that item is in view
     function reveal(item) {
         const top = item.mapToItem(flick.contentItem, 0, 0).y - 24

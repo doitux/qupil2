@@ -1353,10 +1353,13 @@ void AppController::tellStudentsBack()
 {
     if (m_phase != Ready || !m_store)
         return;
-    if (const QStringList names = m_store->takeBroughtBack(); !names.isEmpty()) {
+    const QStringList names = m_store->takeBroughtBack(), events = m_store->takeBroughtBack(true);
+    if (!names.isEmpty() || !events.isEmpty())
         m_store->notifyReset();   // brought back by the sync's own connection, perhaps by one that brought nothing else
+    if (!names.isEmpty())
         emit studentsCameBack(names);
-    }
+    if (!events.isEmpty())
+        emit eventsCameBack(events);
 }
 
 void AppController::syncArrived()

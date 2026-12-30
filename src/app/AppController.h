@@ -318,6 +318,7 @@ public:
 signals:
     //! Deleted here or elsewhere, but another device still had something of theirs (Store::bringBackHidden)
     void studentsCameBack(const QStringList &names);
+    void eventsCameBack(const QStringList &titles);
     void keyboardHeightChanged();
     void testModeChanged();
     void testModeErrorChanged();

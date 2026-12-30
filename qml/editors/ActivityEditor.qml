@@ -43,7 +43,9 @@ Sheet {
         }
     }
     onAccepted: {
-        if (activityId ? !Data.update("activity", activityId, Data.changedFields(loaded, fields())) : Data.create("activity", fields()) === "")
+        if (activityId)
+            saveForm(editor, "activity", activityId)
+        else if (Data.create("activity", fields()) === "")
             notSaved()
     }
 

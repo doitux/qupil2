@@ -2414,6 +2414,25 @@ void UiTest::addCases()
                << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
                << openStudent(u"Uta Nachzügler"_s) << snap(u"student-back-page"_s)
                << act(u"tidy up"_s, [this] { m_data->deleteStudent(m_other); });
+    // An event likewise, with its whole programme (user's decision of 30.12.2026)
+    Case &eventBack = add(u"event-back"_s, u"a deleted event another device had added a piece to is there again"_s);
+    eventBack.steps << act(u"an event is deleted, then the tablet's piece comes with a sync"_s, [this] {
+                           Qupil::Store *s = m_app->store();
+                           m_text = m_data->create(u"event"_s, { { u"title"_s, u"UI-Adventsvorspiel"_s }, { u"date"_s, u"2026-12-06"_s }, { u"time"_s, u"16:00"_s } });
+                           m_data->addExternal(m_text, { { u"title"_s, u"UI-Menuett"_s } });
+                           m_data->deleteEvent(m_text);
+                           s->beginSync();
+                           const QString guest = u"0190a0b0-6666-7000-8000-000000000003"_s, tablet = u"0190a0b0-0000-7000-8000-0000000000fd"_s;
+                           const qint64 now = m_app->database()->clock().now();
+                           s->applyRemote({ Qupil::Change { tablet, 2, now, u"external_piece"_s, guest, { { u"title"_s, u"UI-Gavotte"_s } } },
+                                            Qupil::Change { tablet, 3, now + 1, u"event_item"_s, u"0190a0b0-6666-7000-8000-000000000004"_s,
+                                                            { { u"event_id"_s, m_text }, { u"external_id"_s, guest }, { u"position"_s, 1 } } } });
+                           s->bringBackHidden();
+                           m_app->tellStudentsBack();
+                       })
+                    << see(u"button:^OK$"_s) << snap(u"event-back"_s) << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
+                    << tab(u"Veranstaltungen"_s) << tap(u"^UI-Adventsvorspiel$"_s) << see(u"UI-Menuett"_s) << see(u"UI-Gavotte"_s) << snap(u"event-back-page"_s)
+                    << backIfThere(u"^Veranstaltungen$"_s) << act(u"tidy up"_s, [this] { m_data->deleteEvent(m_text); });
     // S1: a restore whose safety backup fails replaces nothing and leaves the app usable:
     // not busy, the data open and unchanged, no work folder, a second try can start
     {
@@ -4821,6 +4840,52 @@ void UiTest::addCases()
                 << tap(u"edit:^Ende$"_s) << typeTime(u"17:00"_s) << tap(u"^Speichern$"_s) << gone(u"combobox:^Wochentag$"_s)
                 << check(u"16:00 to 17:00"_s, [lesson] { return lesson().value(u"start_time"_s) == u"16:00"_s && lesson().value(u"end_time"_s) == u"17:00"_s; })
                 << act(u"tidy up"_s, [this] { m_data->deleteLesson(m_text); });
+    }
+    // The same for an event, an activity and a reminder: one window stays open over a sync (round 3)
+    {
+        Case &c = add(u"forms-elsewhere"_s, u"an event, an activity and a reminder changed on another device while their window is open"_s);
+        const auto edit = [this](const QString &name, const QVariantList &args) {
+            QVariant sheet;
+            QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, name));
+            if (auto *editor = sheet.value<QObject *>())
+                QMetaObject::invokeMethod(editor, "edit", Q_ARG(QVariant, args.at(0)), Q_ARG(QVariant, args.at(1)), Q_ARG(QVariant, args.at(2)));
+        };
+        c.steps << act(u"an event on 13 June at 18:00"_s, [this] {
+                       m_text = m_data->create(u"event"_s, { { u"title"_s, u"UI-Sommervorspiel"_s }, { u"date"_s, u"2027-06-13"_s }, { u"time"_s, u"18:00"_s } });
+                   })
+                << tab(u"Veranstaltungen"_s) << tap(u"^UI-Sommervorspiel$"_s) << tap(u"^Veranstaltung bearbeiten$"_s) << see(u"edit:^Uhrzeit$"_s)
+                << act(u"the tablet moves it to the 20th"_s, [this] { m_app->store()->update(u"event"_s, m_text, { { u"date"_s, u"2027-06-20"_s } }); })
+                << tap(u"edit:^Uhrzeit$"_s) << typeTime(u"17:00"_s) << tap(u"^Speichern$"_s)
+                << see(u"^Tag oder Uhrzeit wurden inzwischen"_s) << snap(u"event-elsewhere"_s)
+                << check(u"nothing is saved"_s, [this] { return m_data->get(u"event"_s, m_text).value(u"time"_s) == u"18:00"_s; })
+                << tap(u"edit:^Uhrzeit$"_s) << typeTime(u"17:00"_s) << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
+                << check(u"the 20th at 17:00"_s, [this] {
+                       const QVariantMap e = m_data->get(u"event"_s, m_text);
+                       return e.value(u"date"_s) == u"2027-06-20"_s && e.value(u"time"_s) == u"17:00"_s;
+                   })
+                << backIfThere(u"^Veranstaltungen$"_s)
+                << act(u"an activity, opened, and moved on the tablet"_s, [this, edit] {
+                       m_data->deleteEvent(m_text);
+                       m_other = m_data->students(QString()).first().toMap().value(u"id"_s).toString();
+                       m_text = m_data->create(u"activity"_s, { { u"student_id"_s, m_other }, { u"continuous"_s, 1 }, { u"description"_s, u"UI-Orchester"_s },
+                                                                { u"weekday"_s, 1 }, { u"time"_s, u"17:00"_s }, { u"date"_s, u"2026-09-01"_s } });
+                       edit(u"activity"_s, { m_other, m_text, true });
+                       m_app->store()->update(u"activity"_s, m_text, { { u"weekday"_s, 4 } });
+                   })
+                << tap(u"edit:^Uhrzeit$"_s) << typeTime(u"19:00"_s) << tap(u"^Speichern$"_s) << see(u"^Tag oder Uhrzeit wurden inzwischen"_s)
+                << check(u"nothing is saved"_s, [this] { return m_data->get(u"activity"_s, m_text).value(u"time"_s) == u"17:00"_s; })
+                << tap(u"^Abbrechen$"_s) << gone(u"^Speichern$"_s)
+                << act(u"a reminder of a student, opened, and made one for every lesson on the tablet"_s, [this, edit] {
+                       m_data->remove(u"activity"_s, m_text);
+                       m_text = m_data->create(u"reminder"_s, { { u"mode"_s, 2 }, { u"student_id"_s, m_other }, { u"text"_s, u"UI-Saiten"_s } });
+                       edit(u"reminder"_s, { m_text, QString(), QString() });
+                       m_app->store()->update(u"reminder"_s, m_text, { { u"mode"_s, 1 }, { u"student_id"_s, QString() } });
+                   })
+                << tap(u"^Erinnerung nur bei Programmstart"_s) << tap(u"^Speichern$"_s) << see(u"^Wann diese Erinnerung kommt, wurde inzwischen"_s) << snap(u"reminder-elsewhere"_s)
+                << check(u"nothing is saved"_s, [this] { return m_data->get(u"reminder"_s, m_text).value(u"mode"_s).toInt() == 1; })
+                << tap(u"^Erinnerung nur bei Programmstart"_s) << tap(u"^Speichern$"_s) << gone(u"^Speichern$"_s)
+                << check(u"when Qupil starts"_s, [this] { return m_data->get(u"reminder"_s, m_text).value(u"mode"_s).toInt() == 0; })
+                << act(u"tidy up"_s, [this] { m_data->remove(u"reminder"_s, m_text); });
     }
     // Practice book: tasks of a coupled student typed with the keyboard. Enter in the title
     // goes to a hint, Enter in a hint makes the next one, Enter in an empty hint a new task

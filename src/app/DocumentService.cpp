@@ -910,16 +910,22 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
     // Recitals and events the student took part in (through their pieces, group copies too)
     QList<QStringList> events;
     for (const QVariant &v : m_data->rows(
-             u"SELECT DISTINCT e.date, e.title, p.composer, p.title AS piece FROM event_item i "
+             u"SELECT DISTINCT i.id, i.event_id FROM event_item i "
              u"JOIN event e ON e.id = i.event_id AND e.deleted = 0 "
              u"JOIN piece p ON p.id = i.piece_id "
              u"WHERE i.deleted = 0 AND (p.membership_id IN (SELECT id FROM membership WHERE student_id = ?) "
              u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE group_key <> '' AND membership_id IN "
-             u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date"_s, { studentId, studentId })) {
-        const QVariantMap e = v.toMap();
-        const QString composer = e.value(u"composer"_s).toString();
-        events << QStringList { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"title"_s).toString(),
-                                (composer.isEmpty() ? QString() : composer + u": "_s) + e.value(u"piece"_s).toString() };
+             u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date, e.id, i.position, i.id"_s, { studentId, studentId })) {
+        // As the programme shows it: a piece written in is not what the repertoire says today
+        const QVariantMap e = m_data->get(u"event"_s, v.toMap().value(u"event_id"_s).toString());
+        const QVariantMap row = m_data->programmeRow(e, m_data->get(u"event_item"_s, v.toMap().value(u"id"_s).toString()));
+        if (row.isEmpty())
+            continue;
+        const QString composer = row.value(u"composer"_s).toString();
+        const QStringList line { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"title"_s).toString(),
+                                 (composer.isEmpty() ? QString() : composer + u": "_s) + row.value(u"title"_s).toString() };
+        if (!events.contains(line))
+            events << line;
     }
     if (!events.isEmpty())
         body += u"<h2>"_s + esc(qtTrId("archive.doc.events")) + u"</h2>"_s

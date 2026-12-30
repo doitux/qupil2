@@ -915,7 +915,7 @@ def _(root):
 
 FORM = ("Sheet {\n    property var draft: ({})\n    property var loaded: ({})\n    function edit(id) {\n        loaded = fields()\n    }\n"
         "    onAccepted: {\n"
-        "        if (!Data.update(\"task\", id, Data.changedFields(loaded, fields)))\n            notSaved()\n    }\n}\n")
+        "        if (!Data.updateStudent(id, Data.changedFields(loaded, fields)))\n            notSaved()\n    }\n}\n")
 
 
 def form_repo(root, qml):
@@ -928,6 +928,22 @@ def form_repo(root, qml):
 @case("a form that saves what was changed and looks at the answer passes", "")
 def _(root):
     return form_repo(root, FORM)
+
+
+@case("a form that saves with the sheet passes", "")
+def _(root):
+    return form_repo(root, FORM.replace("if (!Data.updateStudent(id, Data.changedFields(loaded, fields)))\n            notSaved()", "saveForm(editor, \"event\", id)"))
+
+
+@case("a form that writes past the sheet fails", "saveForm(editor, …) of Sheet.qml")
+def _(root):
+    return form_repo(root, FORM.replace("Data.updateStudent(id, ", "Data.update(\"event\", id, "))
+
+
+@case("a form saved with the sheet needs what it would have sent", "loaded is not what the form would have sent")
+def _(root):
+    return form_repo(root, FORM.replace("if (!Data.updateStudent(id, Data.changedFields(loaded, fields)))\n            notSaved()", "saveForm(editor, \"event\", id)")
+                               .replace("loaded = fields()", "loaded = draft"))
 
 
 @case("a form that sends its whole draft fails", "sends the whole draft")

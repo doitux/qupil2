@@ -425,6 +425,8 @@ const QList<QStringList> &together(const QString &entity)
         { QStringLiteral("lesson"), { fieldList({ "irregular", "weekday", "start_time", "end_time" }) } },
         { QStringLiteral("event"), { fieldList({ "date", "time" }) } },
         { QStringLiteral("activity"), { fieldList({ "weekday", "time" }) } },
+        { QStringLiteral("reminder"), { fieldList({ "mode", "student_id", "lesson_id" }) } },
+        { QStringLiteral("library_item"), { fieldList({ "lent_to", "lent_since" }) } },
     };
     static const QList<QStringList> none;
     const auto it = all.constFind(entity);
@@ -447,6 +449,10 @@ const QStringList &archived(const QString &entity)
         { QStringLiteral("reminder"), fieldList({ "text" }) },
         { QStringLiteral("coupling"), fieldList({ "questions" }) },
         { QStringLiteral("library_item"), fieldList({ "lent_to" }) },
+        // Of an event (DocumentService::programmeHtml)
+        { QStringLiteral("event"), fieldList({ "title", "date", "time", "location", "organizer", "accompanist" }) },
+        { QStringLiteral("event_item"), fieldList({ "piece_id", "external_id" }) },
+        { QStringLiteral("external_piece"), fieldList({ "composer", "title", "genre", "duration", "performer" }) },
     };
     static const QStringList none;
     const auto it = all.constFind(entity);

@@ -37,6 +37,7 @@
 #include "Csv.h"
 #include "LanguageManager.h"
 #include "NoteFormat.h"
+#include "Schema.h"
 #include "Store.h"
 
 using namespace Qt::StringLiterals;
@@ -653,7 +654,28 @@ QVariantMap DataService::changedFields(const QVariantMap &loaded, const QVariant
 
 QVariantMap DataService::saveForm(const QString &entity, const QString &id, const QVariantMap &loaded, const QVariantMap &fields)
 {
-    return { { u"error"_s, m_store->update(entity, id, changedFields(loaded, fields)) ? QString() : m_store->lastError() } };
+    Qupil::Store::Transaction write(m_store);
+    const auto refused = [](const QString &why, const QVariantMap &now = {}) { return QVariantMap { { u"error"_s, why }, { u"now"_s, now } }; };
+    const QVariantMap record = m_store->get(entity, id);
+    if (record.isEmpty() || record.value(u"deleted"_s).toInt() != 0)
+        return refused(qtTrId("booklet.error.save"));
+    QVariantMap changed = changedFields(loaded, fields);
+    const auto of = [](const QVariantMap &m, const QStringList &group) {
+        QVariantMap out;
+        for (const QString &f : group)
+            out.insert(f, m.value(f));
+        return out;
+    };
+    for (const QStringList &group : Qupil::Schema::together(entity)) {
+        if (changedFields(of(loaded, group), of(fields, group)).isEmpty())
+            continue;
+        // Changed here: all of them go as they are in the window, or the window shows the new ones first
+        const QVariantMap here = of(fields, group), now = of(record, group);
+        if (!changedFields(of(loaded, group), now).isEmpty() && !changedFields(here, now).isEmpty())
+            return refused(entity == u"reminder"_s ? qtTrId("reminder.changed_elsewhere") : qtTrId("event.time_changed"), now);
+        changed.insert(here);
+    }
+    return write.end(m_store->update(entity, id, changed)) ? refused({}) : refused(m_store->lastError());
 }
 
 QString DataService::saveLesson(const QString &id, const QVariantMap &input, const QStringList &students,
@@ -1840,22 +1862,10 @@ QVariantList DataService::pieceCopies(const QString &groupKey) const
     return out;
 }
 
-QString DataService::saveEvent(const QString &id, const QVariantMap &fields)
-{
-    Qupil::Store::Transaction write(m_store);
-    if (id.isEmpty()) {
-        QVariantMap f = fields;
-        f.insert(u"state"_s, 0);
-        m_lastId = m_store->create(u"event"_s, f);
-        return write.end(!m_lastId.isEmpty()) ? m_lastId : QString();
-    }
-    m_lastId = id;
-    return write.end(m_store->update(u"event"_s, id, fields)) ? id : QString();
-}
-
 bool DataService::deleteEvent(const QString &id)
 {
     Qupil::Store::Transaction write(m_store);
+    const qint64 before = m_store->lastTime();
     bool ok = true;
     for (const QVariant &v : rows(u"SELECT id, external_id FROM event_item WHERE deleted = 0 AND event_id = ?"_s, { id })) {
         const QVariantMap item = v.toMap();
@@ -1864,7 +1874,7 @@ bool DataService::deleteEvent(const QString &id)
             ok = ok && m_store->remove(u"external_piece"_s, item.value(u"external_id"_s).toString());
     }
     ok = ok && m_store->remove(u"event"_s, id);
-    return write.end(ok);
+    return write.end(ok && m_store->rememberGoneWith(id, before));
 }
 
 bool DataService::addToProgramme(const QString &eventId, const QStringList &pieceIds)
@@ -1916,9 +1926,13 @@ bool DataService::setEventState(const QString &id, int state, bool addActivities
         return false;
     bool ok = m_store->update(u"event"_s, id, { { u"state"_s, state } });
     if (state == 1 && (addActivities || finishPieces)) {
-        for (const QVariant &v : rows(u"SELECT p.group_key, p.composer, p.title FROM event_item i JOIN piece p ON p.id = i.piece_id "
+        for (const QVariant &v : rows(u"SELECT i.*, p.group_key FROM event_item i JOIN piece p ON p.id = i.piece_id "
                                       u"WHERE i.deleted = 0 AND i.event_id = ?"_s, { id })) {
-            const QVariantMap piece = v.toMap();
+            // What was played is what the programme shows (programmeRow); the piece says who has it
+            QVariantMap piece = programmeRow(e, v.toMap());
+            if (piece.isEmpty())
+                continue;
+            piece.insert(u"group_key"_s, v.toMap().value(u"group_key"_s));
             const QString key = piece.value(u"group_key"_s).toString();
             const QVariantList copies = rows(
                 u"SELECT p.id, m.student_id, l.kind FROM piece p JOIN membership m ON m.id = p.membership_id "

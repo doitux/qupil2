@@ -1021,19 +1021,23 @@ ApplicationWindow {
         }
     }
 
-    // A deleted student is there again because another device still had something of theirs: one
+    // A deleted student or event is there again because another device still had something of it: one
     // after the other, to be read and not only passing by (S1, OP-103)
     AppDialog {
         id: studentBack
         objectName: "studentBack"
-        property var names: []
+        property var waiting: []   // { name, event }
+        function tell(names, event) {
+            waiting = waiting.concat(names.map(name => ({ name: name, event: event })))
+            showNext()
+        }
         function showNext() {
-            if (visible || names.length === 0)
+            if (visible || waiting.length === 0)
                 return
-            const name = names[0]
-            names = names.slice(1)
-            title = qsTrId("sync.student_back.title").arg(name)
-            text = qsTrId("sync.student_back").arg(name)
+            const next = waiting[0]
+            waiting = waiting.slice(1)
+            title = qsTrId("sync.student_back.title").arg(next.name)
+            text = next.event ? qsTrId("sync.event_back") : qsTrId("sync.student_back").arg(next.name)
             open()
         }
         iconName: "archive"
@@ -1043,10 +1047,8 @@ ApplicationWindow {
         target: App
         function onPhaseChanged() { App.tellStudentsBack() }   // (does nothing before the data are open)
         Component.onCompleted: Qt.callLater(App.tellStudentsBack)   // open already
-        function onStudentsCameBack(names) {
-            studentBack.names = studentBack.names.concat(names)
-            studentBack.showNext()
-        }
+        function onStudentsCameBack(names) { studentBack.tell(names, false) }
+        function onEventsCameBack(titles) { studentBack.tell(titles, true) }
     }
 
     Connections {

@@ -664,10 +664,13 @@ namespace {
 const QString kFirstSync = u"first_sync"_s;    // begun on a device without students, not finished yet
 const QString kMayBeHidden = u"may_be_hidden"_s;   // "membership/id,note/id": looked at when the sync is done
 const QString kBroughtBack = u"brought_back"_s;    // names, one per line, until they were told
+const QString kEventsBack = u"events_back"_s;      // the same for events
 const QString kGoneWith = u"gone_with/"_s;         // + student: "after-until,…", the times of each deletion here
 //! Records at a lesson membership, and at the student
 const QStringList kOfLesson { u"note"_s, u"piece"_s, u"task"_s, u"plan"_s };
 const QStringList kOfStudent { u"activity"_s, u"reminder"_s, u"coupling"_s };
+//! An event with its programme
+const QStringList kOfEvent { u"event"_s, u"event_item"_s, u"external_piece"_s };
 }
 
 bool Store::isHidden(const QVariantMap &membership) const
@@ -695,6 +698,9 @@ bool Store::ofSomebodyDeleted(const Change &c) const
     else if (c.entity == u"library_item"_s && !c.fields.value(u"lent_to"_s).toString().isEmpty()) {
         sql = u"SELECT 1 FROM student WHERE id = ? AND deleted <> 0"_s;
         id = c.fields.value(u"lent_to"_s);
+    } else if (kOfEvent.contains(c.entity)) {
+        sql = u"SELECT 1 FROM event WHERE id = ? AND deleted <> 0"_s;
+        id = eventOf(c.entity, c.rowId);
     } else {
         return false;
     }
@@ -702,6 +708,17 @@ bool Store::ofSomebodyDeleted(const Change &c) const
     q.prepare(sql);
     q.addBindValue(id);
     return q.exec() && q.next();
+}
+
+//! The event of a programme's item or of what a guest plays; empty while the item is not here yet
+QString Store::eventOf(const QString &entity, const QString &id) const
+{
+    if (entity == u"event"_s)
+        return id;
+    QSqlQuery q(m_db->connection());
+    q.prepare(u"SELECT event_id FROM event_item WHERE %1 = ? ORDER BY deleted LIMIT 1"_s.arg(entity == u"event_item"_s ? u"id"_s : u"external_id"_s));
+    q.addBindValue(id);
+    return q.exec() && q.next() ? q.value(0).toString() : QString();
 }
 
 //! What the archive would show of the fields this change speaks of. Of a question its id, wherever it
@@ -715,6 +732,13 @@ QStringList Store::shownInArchive(const Change &c) const
     const QVariantMap row = get(c.entity, c.rowId);
     for (const QString &field : fields) {
         const QString value = row.value(field).toString();
+        if (c.entity == u"student"_s && field.startsWith(u"rental"_s)) {
+            // Shown only of an instrument that is rented; rented once more, what was there is shown again
+            const bool said = std::any_of(fields.cbegin(), fields.cend(), [&c](const QString &f) { return f.startsWith(u"rental"_s) && c.fields.contains(f); });
+            if (said && field != u"rental"_s && !value.isEmpty() && row.value(u"rental"_s).toInt() == 1)
+                out << field + u'=' + value;
+            continue;
+        }
         if (!c.fields.contains(field) || value.isEmpty())
             continue;
         if (field == u"feedback"_s) {
@@ -767,6 +791,13 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
             all << u"membership/"_s + m.value(u"id"_s).toString();
         return all;
     }
+    if (kOfEvent.contains(c.entity)) {
+        // Deleted here with its event, and changed over there: not known. Else what counts is, when
+        // the sync is done, whether something of the programme is still there under a deleted event
+        const QString event = eventOf(c.entity, c.rowId);
+        const bool unknown = news && deleted && deletedHere(c.entity, c.rowId) && (c.entity == u"event"_s || goneWith(event, c.entity, c.rowId));
+        return { (unknown ? u"programme/"_s : u"event/"_s) + event };
+    }
     if (c.entity == u"library_item"_s) {
         return news ? QStringList { u"student/"_s + row.value(u"lent_to"_s).toString() } : QStringList();   // when it is still lent then
     }
@@ -781,6 +812,9 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
     // Also when the student is back already: what is seen of them says nothing of this one
     const bool lost = news && deleted && deletedHere(c.entity, c.rowId);
     if (c.entity == u"membership"_s) {
+        // A lesson that began, unknown here then: also with nothing written in it yet
+        if (news && !deleted && hidden && deletedHere(u"student"_s, student))
+            return { u"lesson/"_s + c.rowId };
         const bool withStudent = lost && (get(u"student"_s, student).value(u"deleted"_s).toInt() != 0 || goneWith(student, c.entity, c.rowId));
         return withStudent ? QStringList { u"lesson/"_s + c.rowId } : hidden ? QStringList { u"membership/"_s + c.rowId } : QStringList();
     }
@@ -941,6 +975,41 @@ QStringList Store::bringBackHidden()
             asFormer(m);
         tell(s);
     };
+    QStringList events;
+    const auto eventBack = [&](const QString &id, bool unknown) {
+        const QVariantMap e = get(u"event"_s, id);
+        if (e.isEmpty())
+            return;
+        bool wanted = e.value(u"deleted"_s).toInt() == 0 || (unknown && deletedHere(u"event"_s, id));
+        for (const QVariantMap &item : select(u"event_item"_s, u"event_id = ?"_s, { id })) {
+            const QString external = item.value(u"external_id"_s).toString();
+            wanted = wanted || external.isEmpty() || get(u"external_piece"_s, external).value(u"deleted"_s).toInt() == 0;
+        }
+        if (!wanted)
+            return;
+        if (e.value(u"deleted"_s).toInt() != 0) {
+            ok = ok && update(u"event"_s, id, { { u"deleted"_s, 0 } });
+            events << e.value(u"title"_s).toString();
+        }
+        // The whole programme: what went with the event here, not what was taken out before. Also when
+        // the other device brought it back, which does not know what that was
+        QSqlQuery q(m_db->connection());
+        q.prepare(u"SELECT id, external_id FROM event_item WHERE event_id = ? AND deleted <> 0"_s);
+        q.addBindValue(id);
+        QStringList items, externals;
+        for (ok = q.exec() && ok; ok && q.next();) {
+            items << q.value(0).toString();
+            externals << q.value(1).toString();
+        }
+        q.finish();
+        for (int i = 0; i < items.size(); ++i) {
+            if (!deletedHere(u"event_item"_s, items.at(i)) || !goneWith(id, u"event_item"_s, items.at(i)))
+                continue;
+            ok = ok && update(u"event_item"_s, items.at(i), { { u"deleted"_s, 0 } });
+            if (!externals.at(i).isEmpty())
+                ok = ok && update(u"external_piece"_s, externals.at(i), { { u"deleted"_s, 0 } });
+        }
+    };
     // Who was deleted when this began: brought back for one reason, the others count as before
     QSet<QString> deleted;
     const auto wasDeleted = [&](const QString &student) {
@@ -979,9 +1048,13 @@ QStringList Store::bringBackHidden()
                 bringBack(id);
             continue;
         }
+        if (entity == u"event"_s || entity == u"programme"_s) {
+            eventBack(id, entity == u"programme"_s);
+            continue;
+        }
         if (entity == u"lesson"_s) {   // its days, name or end
             const QVariantMap m = get(u"membership"_s, id);
-            if (m.value(u"deleted"_s).toInt() == 0)
+            if (!isHidden(m))
                 continue;
             asFormer(m);
             bringBack(m.value(u"student_id"_s).toString());
@@ -1023,15 +1096,20 @@ QStringList Store::bringBackHidden()
         const QString before = m_db->meta(kBroughtBack);
         ok = ok && m_db->setMeta(kBroughtBack, (before.isEmpty() ? QString() : before + u'\n') + names.join(u'\n'));
     }
-    return write.end(ok) ? names : QStringList();
+    if (!events.isEmpty()) {
+        const QString before = m_db->meta(kEventsBack);
+        ok = ok && m_db->setMeta(kEventsBack, (before.isEmpty() ? QString() : before + u'\n') + events.join(u'\n'));
+    }
+    return write.end(ok) ? names + events : QStringList();
 }
 
-QStringList Store::takeBroughtBack()
+QStringList Store::takeBroughtBack(bool events)
 {
+    const QString key = events ? kEventsBack : kBroughtBack;
     Transaction write(this);
-    QStringList names = m_db->meta(kBroughtBack).split(u'\n', Qt::SkipEmptyParts);
+    QStringList names = m_db->meta(key).split(u'\n', Qt::SkipEmptyParts);
     names.removeDuplicates();
-    return names.isEmpty() || !write.end(m_db->setMeta(kBroughtBack, QString())) ? QStringList() : names;
+    return names.isEmpty() || !write.end(m_db->setMeta(key, QString())) ? QStringList() : names;
 }
 
 } // namespace Qupil

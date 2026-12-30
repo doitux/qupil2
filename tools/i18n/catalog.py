@@ -353,6 +353,18 @@ E("lesson.time_changed",
   fr="Le jour ou l’heure de ce cours ont été modifiés entre-temps sur un autre appareil. Le nouvel horaire est maintenant affiché ici. Veuillez le vérifier et enregistrer de nouveau.",
   es="El día o la hora de esta clase se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.",
   c="Message in the lesson window; nothing was saved yet")
+E("event.time_changed",
+  en="The day or time was changed on another device meanwhile. The new one is shown here now. Please check it and save again.",
+  de="Tag oder Uhrzeit wurden inzwischen auf einem anderen Gerät geändert. Hier steht jetzt der neue Termin. Bitte prüfen und noch einmal speichern.",
+  fr="Le jour ou l’heure ont été modifiés entre-temps sur un autre appareil. Le nouvel horaire est maintenant affiché ici. Veuillez le vérifier et enregistrer de nouveau.",
+  es="El día o la hora se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.",
+  c="Message in the window of an event or an activity; nothing was saved yet")
+E("reminder.changed_elsewhere",
+  en="When this reminder comes was changed on another device meanwhile. The new choice is shown here now. Please check it and save again.",
+  de="Wann diese Erinnerung kommt, wurde inzwischen auf einem anderen Gerät geändert. Hier steht jetzt die neue Auswahl. Bitte prüfen und noch einmal speichern.",
+  fr="Le moment de ce rappel a été modifié entre-temps sur un autre appareil. Le nouveau choix est maintenant affiché ici. Veuillez le vérifier et enregistrer de nouveau.",
+  es="El momento de este recordatorio se ha cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora la nueva elección. Compruébela y guarde de nuevo.",
+  c="Message in the reminder window; nothing was saved yet")
 E("lesson.individual_one_student",
   old="You can not assign more than one student to an individual lesson \nPlease change the number of students to save!",
   en="An individual lesson can only have one student. Please change the number of students to save.",
@@ -2317,13 +2329,19 @@ E("archive.failed_detail", en="The archive entry could not be saved and checked.
   fr="L’entrée d’archive n’a pas pu être enregistrée et vérifiée. Rien n’a été supprimé.",
   es="No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.")
 E("sync.student_back.title", en="%1 is back", de="%1 ist wieder da",
-  fr="%1 est de retour", es="%1 está de vuelta", c="Dialog title; %1: a student's name")
+  fr="%1 est de retour", es="%1 está de vuelta", c="Dialog title; %1: a student's name or the title of an event")
 E("sync.student_back",
   en="Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.",
   de="Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen. Fragen und Antworten aus dem Übeheft stehen dann im Archiv.",
   fr="Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois. Les questions et réponses du cahier d’exercices se trouvent ensuite dans l’archive.",
   es="En otro dispositivo había todavía una entrada que no se conocía al eliminar. Para que no se pierda nada, %1 vuelve a estar en la lista de alumnos, sin horario de clase. Después de leerla, archive y elimine una vez más. Las preguntas y respuestas del cuaderno de práctica estarán entonces en el archivo.",
   c="%1: a student's name")
+E("sync.event_back",
+  en="Another device had changed something in this event that was not known here when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.",
+  de="Auf einem anderen Gerät war an dieser Veranstaltung etwas geändert, das beim Löschen nicht bekannt war. Damit nichts verloren geht, steht sie mit ihrem Programm wieder in der Liste. Nach dem Lesen bitte noch einmal archivieren und löschen.",
+  fr="Sur un autre appareil, quelque chose avait été modifié dans cet événement, inconnu au moment de la suppression. Pour que rien ne se perde, il figure de nouveau dans la liste avec son programme. Après lecture, veuillez archiver et supprimer encore une fois.",
+  es="En otro dispositivo se había cambiado algo de este evento que no se conocía al eliminar. Para que no se pierda nada, vuelve a estar en la lista con su programa. Después de leerlo, archive y elimine una vez más.",
+  c="Dialog; the title says which event is back")
 E("archive.pdf_marks",
   en="The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.",
   de="Die PDF wurde nicht erstellt: Der interne Teil dieses Archiveintrags ist nicht eindeutig markiert und könnte sonst in die PDF gelangen. Der Eintrag selbst ist unverändert.",

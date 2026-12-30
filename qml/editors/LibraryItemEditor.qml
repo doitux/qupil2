@@ -47,7 +47,9 @@ Sheet {
                          publisher: (draft.publisher || "").trim(), number: Math.max(0, parseInt(draft.number) || 0) }
     }
     onAccepted: {
-        if (itemId ? !Data.update("library_item", itemId, Data.changedFields(loaded, fields())) : Data.create("library_item", fields()) === "")
+        if (itemId)
+            saveForm(editor, "library_item", itemId)
+        else if (Data.create("library_item", fields()) === "")
             notSaved()
     }
 

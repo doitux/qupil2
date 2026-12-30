@@ -667,6 +667,16 @@
         <extracomment>Message in the lesson window; nothing was saved yet</extracomment>
         <translation>El día o la hora de esta clase se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.</translation>
     </message>
+    <message id="event.time_changed">
+        <source>The day or time was changed on another device meanwhile. The new one is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the window of an event or an activity; nothing was saved yet</extracomment>
+        <translation>El día o la hora se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.</translation>
+    </message>
+    <message id="reminder.changed_elsewhere">
+        <source>When this reminder comes was changed on another device meanwhile. The new choice is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the reminder window; nothing was saved yet</extracomment>
+        <translation>El momento de este recordatorio se ha cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora la nueva elección. Compruébela y guarde de nuevo.</translation>
+    </message>
     <message id="lesson.individual_one_student">
         <source>An individual lesson can only have one student. Please change the number of students to save.</source>
         <translation>Una clase individual solo puede tener un alumno. Cambie el número de alumnos para guardar.</translation>
@@ -3990,13 +4000,18 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
     </message>
     <message id="sync.student_back.title">
         <source>%1 is back</source>
-        <extracomment>Dialog title; %1: a student&apos;s name</extracomment>
+        <extracomment>Dialog title; %1: a student&apos;s name or the title of an event</extracomment>
         <translation>%1 está de vuelta</translation>
     </message>
     <message id="sync.student_back">
         <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
         <extracomment>%1: a student&apos;s name</extracomment>
         <translation>En otro dispositivo había todavía una entrada que no se conocía al eliminar. Para que no se pierda nada, %1 vuelve a estar en la lista de alumnos, sin horario de clase. Después de leerla, archive y elimine una vez más. Las preguntas y respuestas del cuaderno de práctica estarán entonces en el archivo.</translation>
+    </message>
+    <message id="sync.event_back">
+        <source>Another device had changed something in this event that was not known here when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</source>
+        <extracomment>Dialog; the title says which event is back</extracomment>
+        <translation>En otro dispositivo se había cambiado algo de este evento que no se conocía al eliminar. Para que no se pierda nada, vuelve a estar en la lista con su programa. Después de leerlo, archive y elimine una vez más.</translation>
     </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>

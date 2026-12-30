@@ -54,7 +54,9 @@ Sheet {
                          lesson_id: draft.mode === 3 ? draft.lesson_id : "", sound: draft.sound ? 1 : 0 }
     }
     onAccepted: {
-        if (reminderId ? !Data.update("reminder", reminderId, Data.changedFields(loaded, fields())) : Data.create("reminder", fields()) === "")
+        if (reminderId)
+            saveForm(editor, "reminder", reminderId)
+        else if (Data.create("reminder", fields()) === "")
             notSaved()
     }
 
