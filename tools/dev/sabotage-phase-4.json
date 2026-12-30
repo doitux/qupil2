@@ -6391,8 +6391,8 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "twoDeletionsInARowAreNoOlderQupil",
-   "expect": "bringBackHidden"
+   "test": "anOlderQupilWhereAPieceWasTakenOutBefore",
+   "expect": "size()"
   }
  },
  {
@@ -6511,8 +6511,8 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "twoDeletionsInARowAreNoOlderQupil",
-   "expect": "bringBackHidden"
+   "test": "anOlderQupilWhereAPieceWasTakenOutBefore",
+   "expect": "size()"
   }
  },
  {
@@ -6550,8 +6550,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(!playedAt.isValid() || !until.isValid() || until < playedAt)",
-    "replace": "true"
+    "find": "(p.value(u\"gone\"_s).toInt() != 0 && (p.value(u\"with_them\"_s).toInt() == 0 || !playedAt",
+    "replace": "(p.value(u\"gone\"_s).toInt() != 0 && (true || !playedAt"
    }
   ],
   "unit": {
@@ -6565,14 +6565,44 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(!playedAt.isValid() || !until.isValid() || until < playedAt)",
-    "replace": "false"
+    "find": "== 0 || !playedAt.isValid() || !until.isValid() || until < playedAt)",
+    "replace": "== 0)"
    }
   ],
   "unit": {
    "binary": "tst_archive",
    "test": "whoPlayedIsNamedWhenTheEventIsBack",
    "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: a copy deleted by itself is not named",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(p.value(u\"with_them\"_s).toInt() == 0 || !playedAt",
+    "replace": "(!playedAt"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whoPlayedIsNamedWhenTheEventIsBack",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N event back: this Qupil says that it left the programme",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "|| !q.next() || decodeFields(q.value(1).toString()).keys() != alone)",
+    "replace": "|| !q.next())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "twoDeletionsInARowAreNoOlderQupil",
+   "expect": "bringBackHidden"
   }
  }
 ]

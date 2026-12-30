@@ -255,8 +255,9 @@ without them; so is one of a deleted lesson with a new text.
 The same holds for an event that was archived and deleted. Its programme is not removed with it but
 stays under it, seen nowhere; so when the device that deleted it learns of a piece another had added,
 or of another title, it only has to bring back the event, and every device has it whole. What was
-taken out of the programme before stays out. An older Qupil removes the programme item by item, in the
-same moment as the event: then the first device that still has something of it brings all of that back.
+taken out of the programme before stays out. An older Qupil removes the programme item by item, right
+before the event (`Store::removedWithEvent` finds them in the log; this one writes the `state` of the
+event along with its deletion, so nobody takes it for an older one): then the first device that still has something of it brings all of that back.
 A piece put in a programme elsewhere, whose student was deleted here, brings the student back: their
 archive does not say that they play. (A group's piece named by the copy of another player does not.)
 A plan that became a note or tasks, or was joined with the next one, is there again when another device

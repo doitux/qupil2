@@ -1650,17 +1650,18 @@ QVariantList DataService::loans(const QString &studentId) const
 QString DataService::performers(const QString &groupKey, const QString &onDate, const QDateTime &playedAt) const
 {
     // Everyone who has a copy of this piece, also students who left the lesson. And of a programme that
-    // is past those who had it then: whose copy, or who themselves were deleted later
+    // is past those who had it then and were deleted later. (A copy deleted by itself: named by mistake)
     QVariantList people;
     QSet<QString> seen;
     for (const QVariant &v : rows(
-             u"SELECT s.id, s.forename, s.surname, s.birthday, s.instrument, p.id AS copy, (p.deleted <> 0 OR s.deleted <> 0) AS gone FROM piece p "
+             u"SELECT s.id, s.forename, s.surname, s.birthday, s.instrument, p.id AS copy, (p.deleted <> 0 OR s.deleted <> 0) AS gone, "
+             u"(m.deleted <> 0 OR s.deleted <> 0) AS with_them FROM piece p "
              u"JOIN membership m ON m.id = p.membership_id JOIN student s ON s.id = m.student_id "
              u"WHERE p.group_key = ? AND p.group_key <> '' ORDER BY s.surname COLLATE NOCASE, s.forename, s.id"_s, { groupKey })) {
         const QVariantMap p = v.toMap();
         const QString copy = p.value(u"copy"_s).toString(), student = p.value(u"id"_s).toString();
         const QDateTime until = p.value(u"gone"_s).toInt() != 0 ? m_store->deletedAt(u"piece"_s, copy) : QDateTime();
-        if (seen.contains(student) || (p.value(u"gone"_s).toInt() != 0 && (!playedAt.isValid() || !until.isValid() || until < playedAt)))
+        if (seen.contains(student) || (p.value(u"gone"_s).toInt() != 0 && (p.value(u"with_them"_s).toInt() == 0 || !playedAt.isValid() || !until.isValid() || until < playedAt)))
             continue;
         seen.insert(student);
         people << p;

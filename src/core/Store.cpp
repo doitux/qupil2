@@ -884,15 +884,21 @@ QStringList Store::removedWithEvent(const QString &event) const
     QStringList out;
     const Clock its = clocks(u"event"_s, event).value(u"deleted"_s);
     QSqlQuery q(m_db->connection());
-    q.prepare(u"SELECT entity, row_id, time, data FROM change_log WHERE origin = ? AND seq < (SELECT seq FROM change_log "
-              u"WHERE origin = ? AND entity = 'event' AND row_id = ? AND time = ?) ORDER BY seq DESC"_s);
-    for (const QVariant &v : QVariantList { its.origin, its.origin, event, its.time })
+    q.prepare(u"SELECT seq, data FROM change_log WHERE origin = ? AND entity = 'event' AND row_id = ? AND time = ?"_s);
+    for (const QVariant &v : QVariantList { its.origin, event, its.time })
         q.addBindValue(v);
+    const QStringList alone { u"deleted"_s };
+    if (!q.exec() || !q.next() || decodeFields(q.value(1).toString()).keys() != alone)
+        return out;   // this Qupil leaves the programme under it, and says so (Schema::saysToo)
+    const qint64 seq = q.value(0).toLongLong();
+    q.prepare(u"SELECT entity, row_id, time, data FROM change_log WHERE origin = ? AND seq < ? ORDER BY seq DESC"_s);
+    q.addBindValue(its.origin);
+    q.addBindValue(seq);
     if (!q.exec())
         return out;
     for (qint64 last = its.time; q.next(); last = q.value(2).toLongLong()) {
         const QString entity = q.value(0).toString(), id = q.value(1).toString();
-        const bool removal = (entity == u"event_item"_s || entity == u"external_piece"_s) && decodeFields(q.value(3).toString()).keys() == QStringList { u"deleted"_s };
+        const bool removal = (entity == u"event_item"_s || entity == u"external_piece"_s) && decodeFields(q.value(3).toString()).keys() == alone;
         if (!removal || HybridClock::msOf(last) - HybridClock::msOf(q.value(2).toLongLong()) >= 500)
             break;
         out << id;

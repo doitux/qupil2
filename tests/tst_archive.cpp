@@ -820,6 +820,31 @@ private slots:
         QCOMPARE(shown, whole);
     }
 
+    void anOlderQupilWhereAPieceWasTakenOutBefore()
+    {
+        // A second before the event, or with something else in between: that was on purpose
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        for (const QString &title : { u"Menuett"_s, u"Marsch"_s, u"Walzer"_s })
+            QVERIFY(m_data->addExternal(event, { { u"title"_s, title } }));
+        QFile::remove(m_dir.filePath(u"before.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"before.db"_s)));
+        Store older(&d);
+        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
+        const auto items = older.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s);
+        QVERIFY(older.remove(u"event_item"_s, items.at(0).value(u"id"_s).toString()) && older.update(u"student"_s, m_student, { { u"phone"_s, u"1"_s } }));
+        QVERIFY(older.remove(u"event_item"_s, items.at(1).value(u"id"_s).toString()));
+        QTest::qSleep(700);
+        QVERIFY(older.remove(u"event_item"_s, items.at(2).value(u"id"_s).toString()) && older.remove(u"event"_s, event));
+        QSqlQuery q(d.connection());
+        QVERIFY(q.exec(u"UPDATE change_log SET data = '{\"deleted\":1}' WHERE entity = 'event' AND data LIKE '{\"deleted\":1,%'"_s) && q.numRowsAffected() == 1);
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 2);   // the waltz and the gavotte
+    }
+
     void twoDeletionsInARowAreNoOlderQupil_data()
     {
         QTest::addColumn<bool>("student");
