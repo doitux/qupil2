@@ -201,8 +201,8 @@ Für iOS relevante Dateien:
 - tools/dev/check-rules.py
 - tools/dev/local-test.sh
 
-Schüler-App (Qupil Üben): **Build 85 gestartet**
-- Build 85 (Commit 5ef8309): queued, Upload: -, Testtext: -
+Schüler-App (Qupil Üben): **Build 85 fehlgeschlagen**
+- Build 85 (Commit 5ef8309): failure, Upload: failure, Testtext: skipped, per Re-run neu gestartet
 - https://github.com/doitux/qupil2/actions/runs/52657766541
 - Seit Build 61 (Commit c7950d4)
 - Für die Schüler-App relevante Dateien:

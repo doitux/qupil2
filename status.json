@@ -660,7 +660,7 @@
     "upload": null,
     "whats_new": null
   },
-  "written": "2026-12-30T03:21:05+01:00",
+  "written": "2026-12-30T03:46:46+01:00",
   "headline": "Build 68 fehlgeschlagen",
   "student": {
     "since": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
@@ -690,17 +690,20 @@
       "student/src/StudentApp.cpp",
       "student/src/StudentApp.h"
     ],
-    "result": "started",
+    "result": "upload_failed",
     "build": {
       "number": 85,
       "run_id": 52657766541,
       "sha": "5ef830905993a54dec31ce2c233d8361ad772e2b",
       "url": "https://github.com/doitux/qupil2/actions/runs/52657766541",
       "created": "2026-12-30T01:49:58Z",
-      "status": "queued",
-      "conclusion": null,
-      "attempt": 1
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 2,
+      "rerun": true,
+      "upload": "failure",
+      "whats_new": "skipped"
     },
-    "headline": "Build 85 gestartet"
+    "headline": "Build 85 fehlgeschlagen"
   }
 }
