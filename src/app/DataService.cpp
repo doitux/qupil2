@@ -1620,7 +1620,8 @@ QStringList DataService::composers() const
 {
     QStringList out;
     for (const QVariant &v : rows(u"SELECT composer FROM piece WHERE deleted = 0 AND composer <> '' UNION "
-                                  u"SELECT composer FROM external_piece WHERE deleted = 0 AND composer <> '' "
+                                  u"SELECT x.composer FROM external_piece x JOIN event_item i ON i.external_id = x.id AND i.deleted = 0 "
+                                  u"JOIN event e ON e.id = i.event_id AND e.deleted = 0 WHERE x.deleted = 0 AND x.composer <> '' "
                                   u"ORDER BY 1 COLLATE NOCASE"_s))
         out << v.toMap().value(u"composer"_s).toString();
     return out;
@@ -1646,14 +1647,24 @@ QVariantList DataService::loans(const QString &studentId) const
 
 // ---------------------------------------------------------------------------- events
 
-QString DataService::performers(const QString &groupKey, const QString &onDate) const
+QString DataService::performers(const QString &groupKey, const QString &onDate, const QDateTime &playedAt) const
 {
-    // Everyone who has a copy of this piece, also students who left the lesson
-    const QVariantList people = rows(
-        u"SELECT DISTINCT s.id, s.forename, s.surname, s.birthday, s.instrument FROM piece p "
-        u"JOIN membership m ON m.id = p.membership_id JOIN student s ON s.id = m.student_id "
-        u"WHERE p.deleted = 0 AND s.deleted = 0 AND p.group_key = ? ORDER BY s.surname COLLATE NOCASE, s.forename"_s,
-        { groupKey });
+    // Everyone who has a copy of this piece, also students who left the lesson. And of a programme that
+    // is past those who had it then: whose copy, or who themselves were deleted later
+    QVariantList people;
+    QSet<QString> seen;
+    for (const QVariant &v : rows(
+             u"SELECT s.id, s.forename, s.surname, s.birthday, s.instrument, p.id AS copy, (p.deleted <> 0 OR s.deleted <> 0) AS gone FROM piece p "
+             u"JOIN membership m ON m.id = p.membership_id JOIN student s ON s.id = m.student_id "
+             u"WHERE p.group_key = ? AND p.group_key <> '' ORDER BY s.surname COLLATE NOCASE, s.forename, s.id"_s, { groupKey })) {
+        const QVariantMap p = v.toMap();
+        const QString copy = p.value(u"copy"_s).toString(), student = p.value(u"id"_s).toString();
+        const QDateTime until = p.value(u"gone"_s).toInt() != 0 ? m_store->deletedAt(u"piece"_s, copy) : QDateTime();
+        if (seen.contains(student) || (p.value(u"gone"_s).toInt() != 0 && (!playedAt.isValid() || !until.isValid() || until < playedAt)))
+            continue;
+        seen.insert(student);
+        people << p;
+    }
     return performerLine(people, onDate);
 }
 
@@ -1803,7 +1814,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
         row.insert(u"title"_s, p.value(u"title"_s));
         row.insert(u"genre"_s, p.value(u"genre"_s));
         row.insert(u"duration"_s, p.value(u"duration"_s));
-        row.insert(u"performers"_s, names.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn) : names);
+        row.insert(u"performers"_s, names.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn, isPast(e) ? beginOf(e) : QDateTime()) : names);
     }
     return row;
 }

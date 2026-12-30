@@ -6355,8 +6355,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "if (left && removed)",
-    "replace": "if (removed)"
+    "find": "if (left && !removedWithEvent(id).isEmpty())",
+    "replace": "if (!removedWithEvent(id).isEmpty())"
    }
   ],
   "unit": {
@@ -6370,7 +6370,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "if (left && removed)",
+    "find": "if (left && !removedWithEvent(id).isEmpty())",
     "replace": "if (left)"
    }
   ],
@@ -6385,14 +6385,14 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "HybridClock::msOf(its.time) - HybridClock::msOf(mine.time) < 500",
-    "replace": "its.time > 0"
+    "find": "if (!removal || HybridClock::msOf(last) - HybridClock::msOf(q.value(2).toLongLong()) >= 500)",
+    "replace": "if (!removal)"
    }
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "anEventIsBackWholeInEveryOrder",
-   "expect": "whole"
+   "test": "twoDeletionsInARowAreNoOlderQupil",
+   "expect": "bringBackHidden"
   }
  },
  {
@@ -6445,8 +6445,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "one = item.value(u\"deleted\"_s).toInt() == 0 && playedByADeletedStudent(item) ?",
-    "replace": "one = playedByADeletedStudent(item) ?"
+    "find": "one = item.value(u\"deleted\"_s).toInt() == 0 && playedBy",
+    "replace": "one = playedBy"
    }
   ],
   "unit": {
@@ -6498,6 +6498,81 @@
    "binary": "tst_tasks",
    "test": "aFormShowsWhatWasChangedElsewhere",
    "expect": "booklet.error.save"
+  }
+ },
+ {
+  "name": "P4 N event back: only what was removed right before it",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (!removal || HybridClock",
+    "replace": "if ((!removal && out.isEmpty() && last == 0) || HybridClock"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "twoDeletionsInARowAreNoOlderQupil",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: a piece in a programme that is deleted there",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": " && (isThere(u\"event\"_s, event) || deletedHere(u\"event\"_s, event)) ?",
+    "replace": " ?"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aProgrammeWithAPieceOfADeletedStudent",
+   "expect": "told"
+  }
+ },
+ {
+  "name": "P4 N back: an item that names another copy now is nothing new",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "news && c.fields.contains(u\"event_id\"_s) && row",
+    "replace": "news && row"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aGroupsPieceWhosePlayersAreDeletedOnTwoDevices",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N programme: who had the piece then",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(!playedAt.isValid() || !until.isValid() || until < playedAt)",
+    "replace": "true"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whoPlayedIsNamedWhenTheEventIsBack",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: who is gone before it begins does not play",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(!playedAt.isValid() || !until.isValid() || until < playedAt)",
+    "replace": "false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whoPlayedIsNamedWhenTheEventIsBack",
+   "expect": "names()"
   }
  }
 ]

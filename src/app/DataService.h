@@ -597,7 +597,7 @@ private:
     QStringList groupCopies(const QString &entity, const QString &id) const;
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
     //! onDate: the day the ages are of (empty: today)
-    QString performers(const QString &groupKey, const QString &onDate) const;
+    QString performers(const QString &groupKey, const QString &onDate, const QDateTime &playedAt = {}) const;
     QString performerLine(const QVariantList &people, const QString &onDate) const;
     static bool isPast(const QVariantMap &event);
     static QDateTime beginOf(const QVariantMap &event);

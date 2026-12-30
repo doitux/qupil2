@@ -807,9 +807,10 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
         QStringList all;
         if (get(u"event"_s, event).value(u"deleted"_s).toInt() != 0)
             all << (news && deletedHere(u"event"_s, event) ? u"late/"_s + c.entity + u':' + c.rowId : u"event/"_s + event);
-        // A piece in a programme whose student was deleted here: their archive does not say that they
-        // play. (With an external_id it was written in when they were deleted, see keepProgrammes)
-        if (c.entity == u"event_item"_s && news && row.value(u"external_id"_s).toString().isEmpty() && playedByADeletedStudent(row))
+        // A piece put in a programme whose student was deleted here: their archive does not say that they
+        // play. (Not when an item only names another player's copy now, or has an external_id: that is
+        // keepProgrammes, on a device where somebody was deleted)
+        if (c.entity == u"event_item"_s && news && c.fields.contains(u"event_id"_s) && row.value(u"external_id"_s).toString().isEmpty() && playedByADeletedStudent(row))
             all << u"plays/"_s + c.rowId;
         return all;
     }
@@ -875,12 +876,28 @@ bool Store::playedByADeletedStudent(const QVariantMap &item) const
     return p.value(u"deleted"_s).toInt() != 0 && deletedHere(u"piece"_s, piece) && goneWith(student, u"piece"_s, piece);
 }
 
-//! An older Qupil removes the programme item by item, and then the event, all in one step. Somebody who
-//! takes out a piece and then deletes the event has to confirm that first: longer than this
-bool Store::wentWithEvent(const QString &entity, const QString &id, const QString &event) const
+//! An older Qupil removes the programme item by item, and right after it the event, nothing in between:
+//! what it removed so, items and what guests play. Somebody who takes out a piece and then deletes the
+//! event has to confirm that first, that takes longer
+QStringList Store::removedWithEvent(const QString &event) const
 {
-    const Clock mine = clocks(entity, id).value(u"deleted"_s), its = clocks(u"event"_s, event).value(u"deleted"_s);
-    return !mine.isNull() && mine.origin == its.origin && its.time > mine.time && HybridClock::msOf(its.time) - HybridClock::msOf(mine.time) < 500;
+    QStringList out;
+    const Clock its = clocks(u"event"_s, event).value(u"deleted"_s);
+    QSqlQuery q(m_db->connection());
+    q.prepare(u"SELECT entity, row_id, time, data FROM change_log WHERE origin = ? AND seq < (SELECT seq FROM change_log "
+              u"WHERE origin = ? AND entity = 'event' AND row_id = ? AND time = ?) ORDER BY seq DESC"_s);
+    for (const QVariant &v : QVariantList { its.origin, its.origin, event, its.time })
+        q.addBindValue(v);
+    if (!q.exec())
+        return out;
+    for (qint64 last = its.time; q.next(); last = q.value(2).toLongLong()) {
+        const QString entity = q.value(0).toString(), id = q.value(1).toString();
+        const bool removal = (entity == u"event_item"_s || entity == u"external_piece"_s) && decodeFields(q.value(3).toString()).keys() == QStringList { u"deleted"_s };
+        if (!removal || HybridClock::msOf(last) - HybridClock::msOf(q.value(2).toLongLong()) >= 500)
+            break;
+        out << id;
+    }
+    return out;
 }
 
 bool Store::goneWith(const QString &student, const QString &entity, const QString &id) const
@@ -1036,7 +1053,8 @@ QStringList Store::bringBackHidden()
         for (ok = q.exec() && ok; ok && q.next();)
             gone << std::pair(q.value(0).toString(), q.value(1).toString());
         q.finish();
-        gone.removeIf([&](const auto &item) { return !wentWithEvent(u"event_item"_s, item.first, id); });
+        const QStringList with = removedWithEvent(id);
+        gone.removeIf([&](const auto &item) { return !with.contains(item.first); });
         ok = ok && update(u"event"_s, id, { { u"deleted"_s, 0 } });
         for (const auto &[item, external] : gone)
             ok = ok && update(u"event_item"_s, item, { { u"deleted"_s, 0 } }) && (external.isEmpty() || update(u"external_piece"_s, external, { { u"deleted"_s, 0 } }));
@@ -1054,7 +1072,8 @@ QStringList Store::bringBackHidden()
     for (QString &one : reasons)   // still in the programme when the sync is done: then it is about the piece
         if (one.startsWith(u"plays/"_s)) {
             const QVariantMap item = get(u"event_item"_s, one.section(u'/', 1));
-            one = item.value(u"deleted"_s).toInt() == 0 && playedByADeletedStudent(item) ? u"piece/"_s + item.value(u"piece_id"_s).toString() : QString();
+            const QString event = item.value(u"event_id"_s).toString();   // deleted here it comes back as well, for the same item
+            one = item.value(u"deleted"_s).toInt() == 0 && playedByADeletedStudent(item) && (isThere(u"event"_s, event) || deletedHere(u"event"_s, event)) ? u"piece/"_s + item.value(u"piece_id"_s).toString() : QString();
         }
     reasons.removeAll(QString());
     reasons.removeDuplicates();
@@ -1092,7 +1111,7 @@ QStringList Store::bringBackHidden()
         if (entity == u"late"_s) {   // unless it was taken out over there afterwards, or the event deleted there
             const QString what = id.section(u':', 0, 0), row = id.section(u':', 1), event = eventOf(what, row);
             const QString external = get(what, row).value(u"external_id"_s).toString();
-            const bool shown = what == u"event"_s || wentWithEvent(what, row, event)
+            const bool shown = what == u"event"_s || removedWithEvent(event).contains(row)
                 || (isThere(what, row) && (external.isEmpty() || isThere(u"external_piece"_s, external)));
             if (shown && get(u"event"_s, event).value(u"deleted"_s).toInt() != 0 && deletedHere(u"event"_s, event))
                 eventBack(event);
@@ -1101,16 +1120,8 @@ QStringList Store::bringBackHidden()
         if (entity == u"event"_s) {   // deleted elsewhere: by an older Qupil, and something of it is left?
             if (get(entity, id).value(u"deleted"_s).toInt() == 0 || deletedHere(entity, id))
                 continue;
-            QSqlQuery q(m_db->connection());
-            q.prepare(u"SELECT id, deleted FROM event_item WHERE event_id = ?"_s);
-            q.addBindValue(id);
-            bool left = false, removed = false;
-            for (ok = q.exec() && ok; ok && q.next();) {
-                left = left || q.value(1).toInt() == 0;
-                removed = removed || (q.value(1).toInt() != 0 && wentWithEvent(u"event_item"_s, q.value(0).toString(), id));
-            }
-            q.finish();
-            if (left && removed)
+            const bool left = !select(u"event_item"_s, u"event_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty();
+            if (left && !removedWithEvent(id).isEmpty())
                 eventBack(id);
             continue;
         }

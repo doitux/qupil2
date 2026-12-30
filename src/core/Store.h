@@ -194,7 +194,7 @@ private:
     bool isHidden(const QVariantMap &membership) const;
     bool wasTakenOver(const QString &entity, const QString &id) const;
     bool playedByADeletedStudent(const QVariantMap &item) const;
-    bool wentWithEvent(const QString &entity, const QString &id, const QString &event) const;
+    QStringList removedWithEvent(const QString &event) const;
     bool ofSomebodyDeleted(const Change &c) const;
     QString eventOf(const QString &entity, const QString &id) const;
     QStringList shownInArchive(const Change &c) const;

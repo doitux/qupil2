@@ -1633,7 +1633,7 @@ private slots:
         // Ada's own copy of the group's piece was taken out long before she was deleted: she did not
         // play it. And an event that is finished is past, also without a date or on the same day
         const auto now = qScopeGuard([] { Clock::pretend({}); });
-        Clock::pretend(QDate(2026, 5, 1), QTime(12, 0));
+        const QDate today = QDate::currentDate();   // the times of the deletions are real ones
         const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
         const auto join = [&](const QString &name) {
             const QString s = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s } });
@@ -1645,15 +1645,15 @@ private slots:
         const QString key = m_store->get(u"piece"_s, piece).value(u"group_key"_s).toString();
         const QString copy = m_store->select(u"piece"_s, u"membership_id = ? AND group_key = ?"_s, { adas, key }).value(0).value(u"id"_s).toString();
         QVERIFY(!copy.isEmpty());
-        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, today.addDays(1).toString(Qt::ISODate) } });
         const QString own = m_data->addPiece(adas, { { u"title"_s, u"Menuett"_s } }, false);
         const QString undated = m_store->create(u"event"_s, { { u"title"_s, u"Hauskonzert"_s }, { u"state"_s, 1 } });
         QVERIFY(m_data->addToProgramme(past, { piece }) && m_data->addToProgramme(undated, { own }));
         QVERIFY(m_data->deletePiece(copy, false));
         QTest::qWait(5);
-        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        Clock::pretend(today.addDays(30), QTime(12, 0));
         QVERIFY(m_store->update(u"student"_s, ada, { { u"phone"_s, u"1"_s } }));
-        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 3600 * 1000, 0));   // an hour later
+        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + qint64(30) * 24 * 3600 * 1000, 0));   // a month later
         QVERIFY(m_data->deleteStudent(ada));
         const QString performers = m_data->event(past).value(u"programme"_s).toList().value(0).toMap().value(u"performers"_s).toString();
         QVERIFY2(performers.contains(u"Ben"_s) && !performers.contains(u"Ada"_s), qPrintable(performers));
