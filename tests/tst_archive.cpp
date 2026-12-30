@@ -557,7 +557,7 @@ private slots:
     {
         QTest::addColumn<QString>("way");
         QTest::addColumn<bool>("changed");
-        for (const char *way : { "note", "tasks", "postponed", "deleted" })
+        for (const char *way : { "note", "tasks", "note, rest", "tasks, rest", "note, rest joined", "postponed", "deleted" })
             for (const bool changed : { true, false })
                 QTest::addRow("%s, %s", way, changed ? "with a point more" : "as it was") << QString::fromLatin1(way) << changed;
     }
@@ -568,7 +568,12 @@ private slots:
         // it stays deleted
         QFETCH(QString, way);
         QFETCH(bool, changed);
-        const QString text = u"Tonleiter"_s, longer = u"Tonleiter\n\n**Vibrato**\nTakt 5"_s, day = u"2026-11-17"_s;
+        const QString rest = way.contains(u"rest"_s) ? u"Etüde"_s : QString(), day = u"2026-11-17"_s;
+        const QString text = u"Tonleiter"_s + (rest.isEmpty() ? QString() : u"\n\nEtüde"_s), longer = text + u"\n\n**Vibrato**\nTakt 5"_s;
+        const QString next = m_data->nextLessonDate(m_membership, day);
+        const auto another = [&] {
+            return !m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, next }, { u"content"_s, u"Bogen"_s } }).isEmpty();
+        };
         const QString plan = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, day }, { u"content"_s, text } });
         QFile::remove(m_dir.filePath(u"plan.db"_s));
         Database d;
@@ -577,15 +582,16 @@ private slots:
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
         if (changed)
             QVERIFY(tablet.update(u"plan"_s, plan, { { u"content"_s, longer } }));
-        if (way == u"note"_s)
-            QVERIFY(!m_data->planToNote(plan, text, QString(), false, text).isEmpty());
-        else if (way == u"tasks"_s)
-            QVERIFY(m_data->planToTasks(plan, text, QString(), false, {}, text));
+        if (way.endsWith(u"joined"_s))
+            QVERIFY(another());
+        if (way.startsWith(u"note"_s))
+            QVERIFY(!m_data->planToNote(plan, u"Tonleiter"_s, rest, false, text).isEmpty());
+        else if (way.startsWith(u"tasks"_s))
+            QVERIFY(m_data->planToTasks(plan, u"Tonleiter"_s, rest, false, {}, text));
         else if (way == u"deleted"_s)
             QVERIFY(m_data->deletePlan(plan, false));
         else
-            QVERIFY(!m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, m_data->nextLessonDate(m_membership, day) }, { u"content"_s, u"Etüde"_s } }).isEmpty()
-                    && !m_data->postponePlan(plan, false).isEmpty());
+            QVERIFY(another() && !m_data->postponePlan(plan, false).isEmpty());
         QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
         const auto sync = [](Store &into, const Store &from) {
             into.beginSync();
@@ -600,6 +606,11 @@ private slots:
             const QVariantMap p = s->get(u"plan"_s, plan);
             QCOMPARE(p.value(u"deleted"_s).toInt(), changed && way != u"deleted"_s ? 0 : 1);
             QCOMPARE(p.value(u"content"_s).toString(), changed ? longer : text);
+            if (!rest.isEmpty()) {   // what is left is planned for the next lesson
+                const auto left = s->select(u"plan"_s, u"date = ?"_s, { next });
+                QCOMPARE(left.size(), 1);
+                QCOMPARE(left.first().value(u"content"_s).toString(), way.endsWith(u"joined"_s) ? u"Bogen\n\nEtüde"_s : u"Etüde"_s);
+            }
         }
         // Taken over once more, with the point: it stays gone
         if (changed && way == u"note"_s) {
@@ -608,6 +619,23 @@ private slots:
             sync(*m_store, tablet);
             QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
         }
+    }
+
+    void aPlanOnlyMovedElsewhereStaysTakenOver()
+    {
+        // Moved to another day on the tablet, no point more: what it says is in the note
+        const QString plan = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-17"_s }, { u"content"_s, u"Tonleiter"_s } });
+        QFile::remove(m_dir.filePath(u"moved-plan.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"moved-plan.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(tablet.update(u"plan"_s, plan, { { u"date"_s, u"2026-11-24"_s } }));
+        QVERIFY(!m_data->planToNote(plan, u"Tonleiter"_s, QString(), false, u"Tonleiter"_s).isEmpty());
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
+        m_store->bringBackHidden();
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
     }
 
     void aNewLessonAloneBringsTheStudentBack()

@@ -501,6 +501,14 @@ private slots:
         };
         QCOMPARE(played(m_student), QStringList({ u"Duo"_s, u"Solo"_s }));
         QCOMPARE(played(ben), QStringList { u"Duo"_s });
+        // Written at one copy for one of them: the other does not read it (S4)
+        QVERIFY(m_data->updatePiece(duo, { { u"title"_s, u"Duo, nur leere Saiten"_s } }, false));
+        QCOMPARE(played(m_student).first(), u"Duo, nur leere Saiten"_s);
+        QCOMPARE(played(ben), QStringList { u"Duo"_s });
+        // In two lessons: the event is there once
+        QVERIFY(!m_store->create(u"piece"_s, { { u"membership_id"_s, m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, ben }, { u"start_date"_s, u"2025-10-01"_s } }) },
+                                               { u"group_key"_s, m_store->get(u"piece"_s, duo).value(u"group_key"_s) }, { u"title"_s, u"Duo"_s }, { u"state"_s, 1 } }).isEmpty());
+        QCOMPARE(played(ben), QStringList { u"Duo"_s });
     }
 
     void timesTheLessonFormProposesAreNoChange()
