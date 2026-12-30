@@ -533,6 +533,11 @@ private slots:
         QCOMPARE(events, QStringList { u"Vorspiel"_s });
         QCOMPARE(told, QStringList());
         QCOMPARE(loaded, 2);
+        // Something of theirs alone, a plan: nobody is told, and it is there at once (round 4)
+        QVERIFY(d.app->database()->setMeta(u"views_outdated"_s, u"1"_s));
+        d.app->tellStudentsBack();
+        d.app->tellStudentsBack();
+        QCOMPARE(loaded, 3);
     }
 
     void initTestCase()

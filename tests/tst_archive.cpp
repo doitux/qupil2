@@ -746,34 +746,206 @@ private slots:
         QFile::remove(m_dir.filePath(file));
     }
 
-    void anEventBroughtBackElsewhereIsWhole()
+    void anEventIsBackWholeInEveryOrder_data()
     {
-        // The tablet brought it back for its own piece and took that out again: here what went with the
-        // event is there again, the event is not empty
+        QTest::addColumn<bool>("relayFirst");
+        QTest::addColumn<bool>("archived");
+        for (const bool relay : { false, true })
+            for (const bool archived : { true, false })
+                QTest::addRow("%s, %s", relay ? "what the third device says comes first" : "the piece comes first", archived ? "archived" : "only deleted") << relay << archived;
+    }
+    void anEventIsBackWholeInEveryOrder()
+    {
+        // Three devices; the changes of each come in their own package, in any order, as from the folder and
+        // over Wi-Fi (review round 4 of PR #33). What was taken out on purpose stays out, wherever that was
+        QFETCH(bool, relayFirst);
+        QFETCH(bool, archived);
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
-        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Menuett"_s } }) && m_data->addExternal(event, { { u"title"_s, u"Marsch"_s } }));
-        // Taken out on purpose before: that stays out
-        const QString out = m_store->select(u"event_item"_s, u"position = 1"_s, {}).value(0).value(u"id"_s).toString();
-        QVERIFY(m_data->removeFromProgramme(out));
-        QFile::remove(m_dir.filePath(u"whole.db"_s));
+        for (const QString &title : { u"Menuett"_s, u"Marsch"_s, u"Walzer"_s })
+            QVERIFY(m_data->addExternal(event, { { u"title"_s, title } }));
+        const auto itemAt = [&](int position) { return m_store->select(u"event_item"_s, u"position = ?"_s, { position }).value(0).value(u"id"_s).toString(); };
+        const QString outThere = itemAt(2);
+        QVERIFY(m_data->removeFromProgramme(itemAt(1)));   // the march, here
+        QFile::remove(m_dir.filePath(u"order-b.db"_s));
+        QFile::remove(m_dir.filePath(u"order-c.db"_s));
+        Database d, e;
+        QVERIFY(d.open(m_dir.filePath(u"order-b.db"_s)) && e.open(m_dir.filePath(u"order-c.db"_s)));
+        Store tablet(&d), phone(&e);
+        for (Store *s : { &tablet, &phone })
+            QVERIFY(s->applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(tablet.remove(u"event_item"_s, outThere));   // the waltz, there
+        QTest::qSleep(2);
+        const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
+        QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest }, { u"position"_s, 3 } }).isEmpty());
+        QTest::qSleep(2);
+        QVERIFY(archived ? m_docs->archiveAndDeleteEvent(event).isEmpty() : m_data->deleteEvent(event));
+        const auto from = [](const Store &s, const Database &whose) {
+            QList<Change> out;
+            for (const Change &c : s.changesSince({}))
+                if (c.origin == whose.deviceId())
+                    out << c;
+            return out;
+        };
+        const auto receive = [](Store &into, const QList<QList<Change>> &packages) {
+            into.beginSync();
+            for (const QList<Change> &p : packages)
+                into.applyRemote(p);
+            return into.bringBackHidden();
+        };
+        const auto titles = [&](const Store &s) {
+            QStringList out;
+            if (s.get(u"event"_s, event).value(u"deleted"_s).toInt() != 0)
+                return out;
+            for (const QVariantMap &item : s.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s))
+                if (const QVariantMap x = s.get(u"external_piece"_s, item.value(u"external_id"_s).toString()); x.value(u"deleted"_s).toInt() == 0)
+                    out << x.value(u"title"_s).toString();
+            return out;
+        };
+        const QStringList whole { u"Menuett"_s, u"Gavotte"_s };
+        receive(phone, { from(*m_store, *m_db), from(tablet, d) });
+        QVERIFY(titles(phone).isEmpty() || titles(phone) == whole);   // never with a part only
+        if (relayFirst)
+            receive(*m_store, { from(phone, e), from(tablet, d) });
+        else
+            receive(*m_store, { from(tablet, d), from(phone, e) });
+        QCOMPARE(titles(*m_store), whole);
+        for (Store *s : { &tablet, &phone }) {
+            receive(*s, { from(*m_store, *m_db), from(phone, e), from(tablet, d) });
+            QCOMPARE(titles(*s), whole);
+        }
+        QStringList shown;
+        for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList())
+            shown << v.toMap().value(u"title"_s).toString();
+        QCOMPARE(shown, whole);
+    }
+
+    void anEventWithoutStudentsIsNoFirstSync()
+    {
+        // Qupil used only for an event with guests so far: that is not a new device (review round 4 of PR #33)
+        for (const char *name : { "guests-a.db", "guests-b.db", "guests-new.db" })
+            QFile::remove(m_dir.filePath(QString::fromLatin1(name)));
+        Database a, b, n;
+        QVERIFY(a.open(m_dir.filePath(u"guests-a.db"_s)) && b.open(m_dir.filePath(u"guests-b.db"_s)) && n.open(m_dir.filePath(u"guests-new.db"_s)));
+        Store laptop(&a), tablet(&b), fresh(&n);
+        const QString event = laptop.create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(tablet.applyRemote(laptop.changesSince({})) > 0);
+        const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
+        QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest } }).isEmpty());
+        QVERIFY(laptop.remove(u"event"_s, event));
+        // A new device has its settings at most: what it gets was sorted out on the others
+        QVERIFY(!fresh.create(u"setting"_s, { { u"id"_s, u"booklet_teacher_name"_s }, { u"value"_s, u"Muster"_s } }).isEmpty());
+        fresh.beginSync();
+        QCOMPARE(n.meta(u"first_sync"_s), u"1"_s);
+        laptop.beginSync();
+        QCOMPARE(a.meta(u"first_sync"_s), QString());
+        QVERIFY(laptop.applyRemote(tablet.changesSince({})) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Vorspiel"_s });
+        QCOMPARE(laptop.get(u"event"_s, event).value(u"deleted"_s).toInt(), 0);
+    }
+
+    void anEventAnOlderQupilDeletedIsWhole()
+    {
+        // It takes the programme out with the event, item by item, and does not look for what it did not know
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        for (const QString &title : { u"Menuett"_s, u"Marsch"_s })
+            QVERIFY(m_data->addExternal(event, { { u"title"_s, title } }));
+        QFile::remove(m_dir.filePath(u"old-event.db"_s));
         Database d;
-        QVERIFY(d.open(m_dir.filePath(u"whole.db"_s)));
+        QVERIFY(d.open(m_dir.filePath(u"old-event.db"_s)));
+        Store older(&d);
+        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
+        for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
+            QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
+        QVERIFY(older.remove(u"event"_s, event));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 3);
+        // The same without anything it did not know: deleted is deleted
+        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
+        for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
+            QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
+        QVERIFY(older.remove(u"event"_s, event));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList());
+    }
+
+    void aProgrammeWithAPieceOfADeletedStudent_data()
+    {
+        QTest::addColumn<QString>("date");
+        QTest::addColumn<bool>("tabletFirst");
+        QTest::addColumn<QString>("then");   // on the tablet, before the sync
+        for (const QString &date : { u"2026-06-20"_s, u"2027-06-19"_s })
+            for (const bool first : { false, true })
+                for (const char *then : { "", "taken out again" })
+                    QTest::addRow("%s, %s syncs first %s", qPrintable(date), first ? "tablet" : "laptop", then) << date << first << QString::fromLatin1(then);
+    }
+    void aProgrammeWithAPieceOfADeletedStudent()
+    {
+        // The tablet puts a piece in a programme whose student the laptop has deleted: the archive does not
+        // say that they play, and nothing shows it (review round 4 of PR #33)
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        Clock::pretend(QDate(2026, 12, 30), QTime(12, 0));
+        QFETCH(QString, date);
+        QFETCH(bool, tabletFirst);
+        QFETCH(QString, then);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, date } });
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false);
+        QFile::remove(m_dir.filePath(u"plays.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"plays.db"_s)));
         Store tablet(&d);
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
-        const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
-        const QString late = tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest }, { u"position"_s, 2 } });
-        QVERIFY(m_docs->archiveAndDeleteEvent(event).isEmpty());
-        tablet.beginSync();
+        const QString item = tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"piece_id"_s, piece }, { u"position"_s, 0 } });
+        if (!then.isEmpty())
+            QVERIFY(tablet.remove(u"event_item"_s, item));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        const auto sync = [](Store &into, const Store &from) {
+            into.beginSync();
+            into.applyRemote(from.changesSince({}));
+            return into.bringBackHidden();
+        };
+        QStringList told;
+        for (int i = 0; i < 4; ++i)
+            told += (i % 2 == 0) == tabletFirst ? sync(tablet, *m_store) : sync(*m_store, tablet);
+        QCOMPARE(told, then.isEmpty() ? QStringList { u"Lena Beispiel"_s } : QStringList());
+        for (const Store *s : { m_store, &tablet })
+            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), then.isEmpty() ? 0 : 1);
+        if (!then.isEmpty())
+            return;
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().value(0).toMap().value(u"title"_s).toString(), u"Bourrée"_s);
+        QVERIFY(m_docs->studentArchiveHtml(m_student).contains(u"Vorspiel"_s));
+        // Archived and deleted once more: as decided for programmes, and nobody is back
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QCOMPARE(sync(tablet, *m_store) + sync(*m_store, tablet) + sync(tablet, *m_store), QStringList());
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), date < u"2026-12-30"_s ? 1 : 0);
+    }
+
+    void aPlanTakenOverLongAgo()
+    {
+        // The tablet lay in a drawer for two years with its point (review round 4 of PR #33)
+        static qint64 later = 0;
+        const QString plan = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-17"_s }, { u"content"_s, u"Tonleiter"_s } });
+        const QString other = m_store->create(u"plan"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-24"_s }, { u"content"_s, u"Etüde"_s } });
+        QFile::remove(m_dir.filePath(u"drawer.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"drawer.db"_s)));
+        Store tablet(&d);
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
-        QCOMPARE(tablet.bringBackHidden(), QStringList { u"Vorspiel"_s });
-        QVERIFY(tablet.remove(u"event_item"_s, late) && tablet.remove(u"external_piece"_s, guest));
+        QVERIFY(tablet.update(u"plan"_s, plan, { { u"content"_s, u"Tonleiter\n\nVibrato"_s } }));
+        QVERIFY(!m_data->planToNote(plan, u"Tonleiter"_s, QString(), false, u"Tonleiter"_s).isEmpty());
+        later = QDateTime::currentMSecsSinceEpoch() + qint64(730) * 24 * 3600 * 1000;
+        m_db->clock().setWallClock([] { return later; });
+        QVERIFY(!m_data->planToNote(other, u"Etüde"_s, QString(), false, u"Etüde"_s).isEmpty());
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
         m_store->bringBackHidden();
-        QStringList titles;
-        for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList())
-            titles << v.toMap().value(u"title"_s).toString();
-        QCOMPARE(titles, QStringList { u"Menuett"_s });
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"plan"_s, other).value(u"deleted"_s).toInt(), 1);
+        // The open page has to show it, though nobody is told (the sync that brought it may have ended before)
+        QCOMPARE(m_db->meta(u"views_outdated"_s), u"1"_s);
     }
 
     void lentMusicIsSeenWhereItWasLent()
@@ -1162,9 +1334,10 @@ private slots:
         QVERIFY(m_data->deleteStudent(ben));   // and the last of the two
         QCOMPARE(programme(past), played);
         QCOMPARE(programme(next), u"Duo Ben 11"_s);
-        // Nothing is left of what was written in when the event goes
+        // Deleted, nothing shows it any more; what it was made of stays with it
         QVERIFY(m_data->deleteEvent(past));
-        QVERIFY(m_store->select(u"external_piece"_s, u"title = 'Solo'"_s).isEmpty());
+        QVERIFY(m_data->event(past).isEmpty());
+        QCOMPARE(m_store->select(u"event_item"_s, u"event_id = ?"_s, { past }).size(), 2);
     }
 
     void deletedOnTheDayOfTheEvent_data()

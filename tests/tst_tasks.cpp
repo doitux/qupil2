@@ -6,6 +6,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSqlQuery>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -460,9 +461,35 @@ private slots:
         for (const QVariantMap &changed : { theirs, ours })
             for (auto it = changed.cbegin(); it != changed.cend(); ++it)
                 QCOMPARE(m_store->get(entity, id).value(it.key()).toString(), it.value().toString());
+        // It cannot be written: said in the user's words, not in those of the database (review round 4 of PR #33)
+        QSqlQuery q(m_store->database()->connection());
+        QVERIFY(q.exec(u"CREATE TRIGGER full BEFORE UPDATE ON %1 BEGIN SELECT RAISE(ABORT, 'disk full'); END"_s.arg(entity)));
+        QVariantMap more = fields;
+        more.insert(entity == u"event"_s ? u"location"_s : entity == u"activity"_s ? u"description"_s : u"text"_s, u"Neu"_s);
+        QCOMPARE(m_data->saveForm(entity, id, fields, more).value(u"error"_s).toString(), qtTrId("booklet.error.save"));
+        QVERIFY(q.exec(u"DROP TRIGGER full"_s));
+        QCOMPARE(m_data->saveForm(entity, id, fields, more).value(u"error"_s).toString(), QString());
         // Deleted elsewhere meanwhile: said, and what was typed stays in the window
         QVERIFY(m_store->remove(entity, id));
         QVERIFY(!m_data->saveForm(entity, id, loaded, fields).value(u"error"_s).toString().isEmpty());
+    }
+
+    void aCopyOnAnotherDayGoesToTheSameLesson()
+    {
+        // Two copies of a group's plan, one moved to another day by itself: put off for all, both go to the
+        // lesson that was meant (review round 4 of PR #33)
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 }, { u"weekday"_s, 1 }, { u"start_time"_s, u"15:00"_s }, { u"end_time"_s, u"15:45"_s } });
+        QStringList members;
+        for (const QString &s : { m_student, m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } }) })
+            members << m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, s }, { u"start_date"_s, u"2025-09-01"_s } });
+        const QString first = m_data->savePlan(members.first(), {}, u"2026-11-17"_s, u"Duo"_s, true, {});
+        const QString second = m_store->select(u"plan"_s, u"membership_id = ?"_s, { members.last() }).value(0).value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"plan"_s, second, { { u"date"_s, u"2026-12-08"_s } }));
+        const QString target = m_data->nextLessonDate(members.first(), u"2026-11-17"_s);
+        const QString there = m_store->create(u"plan"_s, { { u"membership_id"_s, members.last() }, { u"date"_s, target }, { u"content"_s, u"Bogen"_s } });
+        QCOMPARE(m_data->postponePlan(first, true), target);
+        QCOMPARE(m_store->get(u"plan"_s, there).value(u"content"_s).toString(), u"Bogen\nDuo"_s);
+        QCOMPARE(m_store->select(u"plan"_s, u"membership_id = ?"_s, { members.last() }).size(), 1);
     }
 
     void anInstrumentRentedAnewIsRented()
