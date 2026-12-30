@@ -5537,7 +5537,7 @@ void UiTest::addCases()
                 << act(u"the student has a birthday today"_s, [this] {
                        const QString student = m_data->membershipInfo(m_membership).value(u"student_id"_s).toString();
                        m_oldBirthday = m_data->student(student).value(u"birthday"_s).toString();
-                       m_data->updateStudent(student, { { u"birthday"_s,
+                       m_data->update(u"student"_s, student, { { u"birthday"_s,
                                                           Qupil::Clock::today().addYears(-12).toString(Qt::ISODate) } });
                    })
                 << check(u"the birthday shows"_s, [this] {
@@ -5554,7 +5554,7 @@ void UiTest::addCases()
                 << snap(u"plan-icon-coming"_s)
                 << act(u"remove the plan and the birthday again"_s, [this] {
                        m_data->deletePlan(m_text, false);
-                       m_data->updateStudent(m_data->membershipInfo(m_membership).value(u"student_id"_s).toString(),
+                       m_data->update(u"student"_s, m_data->membershipInfo(m_membership).value(u"student_id"_s).toString(),
                                              { { u"birthday"_s, m_oldBirthday } });
                    })
                 << check(u"the clipboard is gone"_s, [this, plannedNow, clipboardShown] {

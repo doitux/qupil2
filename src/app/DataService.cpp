@@ -675,6 +675,9 @@ QVariantMap DataService::saveForm(const QString &entity, const QString &id, cons
             return refused(entity == u"reminder"_s ? qtTrId("reminder.changed_elsewhere") : qtTrId("event.time_changed"), now);
         changed.insert(here);
     }
+    for (const QString &field : changed.keys())
+        for (const QString &f : Qupil::Schema::saysToo(entity, field))
+            changed.insert(f, fields.value(f));   // as the window shows it
     return write.end(m_store->update(entity, id, changed)) ? refused({}) : refused(m_store->lastError());
 }
 
@@ -985,11 +988,6 @@ QString DataService::createStudent(const QVariantMap &fields)
     if (!f.contains(u"first_lesson"_s))
         f.insert(u"first_lesson"_s, todayIso());
     return m_store->create(u"student"_s, f);
-}
-
-bool DataService::updateStudent(const QString &id, const QVariantMap &fields)
-{
-    return m_store->update(u"student"_s, id, fields);
 }
 
 bool DataService::deleteStudent(const QString &id)
@@ -1469,6 +1467,7 @@ QString DataService::postponePlan(const QString &id, bool forAll)
     if (plan.isEmpty() || plan.value(u"deleted"_s).toInt() != 0)
         return {};
     const QString target = nextLessonDate(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString());
+    const qint64 before = m_store->lastTime();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, id) : QStringList { id }) {
         const QVariantMap p = m_store->get(u"plan"_s, copy);
@@ -1492,7 +1491,7 @@ QString DataService::postponePlan(const QString &id, bool forAll)
                  && m_store->remove(u"plan"_s, copy);
         }
     }
-    return write.end(ok) ? target : QString();
+    return write.end(ok && m_store->rememberTakenOver(before)) ? target : QString();
 }
 
 QString DataService::planToNote(const QString &planId, const QString &noteContent, const QString &rest, bool forAll,

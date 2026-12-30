@@ -46,8 +46,9 @@ ColumnLayout {
         return out
     }
     function save() {
-        if (!Data.updateStudent(studentId, Data.changedFields(loaded, fields()))) {
-            Nav.toast(qsTrId("booklet.error.save"))
+        const answer = Data.saveForm("student", studentId, loaded, fields())
+        if (answer.error !== "") {
+            Nav.toast(answer.error)
             return
         }
         load()   // with what came from other devices meanwhile

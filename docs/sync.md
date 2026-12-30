@@ -38,7 +38,8 @@ is one row with all its fields.
   writes all of them with the same time (`Schema::together`: the day and the times of a lesson, the
   date and the time of an event, the weekday and the time of an activity but not its end, whose a
   reminder is, to whom and since when music is lent). The last change then counts as a
-  whole on every device. A form that stayed open over a sync asks: when both sides changed such
+  whole on every device. A new
+  description of a rented instrument says that one is rented (`Schema::saysToo`). A form that stayed open over a sync asks: when both sides changed such
   fields, nothing is saved, and the form shows the new ones first (`DataService::saveForm`). An older Qupil still sends the one field.
 * Two fields are put together instead, whoever wrote last: `coupling.questions` (every question once,
   read is read) and `coupling.practice_days` (per day the word that counts, `Booklet::dayCounts`). They
@@ -254,6 +255,9 @@ without them; so is one of a deleted lesson with a new text.
 The same holds for an event that was archived and deleted: when another device had added a piece, or
 changed what the programme shows, the event is in the list again with its whole programme, and Qupil
 says so. What was taken out of the programme before stays out.
+A plan that became a note or tasks, or was joined with the next one, is there again when another device
+had added something to it: nobody deleted that (for a year;
+a device that was away longer adds to a deleted plan). A plan deleted on purpose stays deleted.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
 of an `event_item` of its own in place of the old one: an older Qupil that takes out another

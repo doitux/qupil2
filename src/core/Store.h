@@ -155,6 +155,9 @@ public:
     qint64 lastTime() const;
     //! What was deleted after that time went with this student (lesson, event): not taken out on purpose
     bool rememberGoneWith(const QString &student, qint64 after);
+    //! The same for plans that became a note or tasks, or were joined with the next one: nobody deleted
+    //! what another device had added to them (kept for a year)
+    bool rememberTakenOver(qint64 after);
     /*!
         A student deleted on one device while another had something of theirs that was not synced
         yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a
@@ -187,6 +190,7 @@ signals:
 
 private:
     bool isHidden(const QVariantMap &membership) const;
+    bool wasTakenOver(const QString &entity, const QString &id) const;
     bool ofSomebodyDeleted(const Change &c) const;
     QString eventOf(const QString &entity, const QString &id) const;
     QStringList shownInArchive(const Change &c) const;

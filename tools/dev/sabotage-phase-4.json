@@ -5050,8 +5050,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return lost && (hidden || goneWith(student, c.entity, c.rowId))",
-    "replace": "return lost && hidden"
+    "find": "return lost && (hidden || goneWith(student, c.entity, c.rowId) || wasTakenOver",
+    "replace": "return lost && (hidden || wasTakenOver"
    }
   ],
   "unit": {
@@ -6208,6 +6208,111 @@
    "case": "event-back",
    "size": "390x844",
    "step": "button:^OK$"
+  }
+ },
+ {
+  "name": "P4 N plan back: finished is not deleted",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "return write.end(ok && m_store->rememberTakenOver(before));",
+    "replace": "return write.end(ok && before >= 0);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPointAddedToAPlanThatWasTakenOver",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N plan back: joined with the next one is not deleted",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "return write.end(ok && m_store->rememberTakenOver(before)) ? target",
+    "replace": "return write.end(ok && before >= 0) ? target"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPointAddedToAPlanThatWasTakenOver",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N plan back: only what was taken over",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return entity == u\"plan\"_s && goneWith(kTakenOver, entity, id);",
+    "replace": "return entity == u\"plan\"_s && !id.isEmpty();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPointAddedToAPlanThatWasTakenOver",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N plan back: also with the student there",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(!withStudent && !wasTakenOver(entity, id) && ",
+    "replace": "(!withStudent && "
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPointAddedToAPlanThatWasTakenOver",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N together: a new description says rented",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "for (const QString &f : Schema::saysToo(entity, field))",
+    "replace": "for (const QString &f : QStringList())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatBelongsTogetherIsChangedTogether",
+   "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N form: rented as the window shows it",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "for (const QString &f : Qupil::Schema::saysToo(entity, field))",
+    "replace": "for (const QString &f : QStringList())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "anInstrumentRentedAnewIsRented",
+   "expect": "rental"
+  }
+ },
+ {
+  "name": "P4 N programme: in the booklet of all who play",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "(own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key))) \"\n                                      u\"ORDER BY e.date, e.time, i",
+    "replace": "(own.id = p.id)) \"\n                                      u\"ORDER BY e.date, e.time, i"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aGroupsPieceIsInEveryBooklet",
+   "expect": "played(ben)"
   }
  }
 ]

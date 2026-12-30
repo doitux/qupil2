@@ -90,6 +90,10 @@ bool isJoined(const QString &entity, const QString &field);
 //! Fields that only make sense together, as the day and the times of a lesson: changed together
 const QList<QStringList> &together(const QString &entity);
 
+//! What a change of this field says as well: a new description of a rented instrument says that one is
+//! rented. Written along with the same time; the other fields stay changes of their own
+const QStringList &saysToo(const QString &entity, const QString &field);
+
 //! The fields the archive of a student or an event shows (DocumentService::studentArchiveHtml and
 //! programmeHtml): what is new in one of them and was not known when they were deleted is in no archive
 //! (S1). A test compares them

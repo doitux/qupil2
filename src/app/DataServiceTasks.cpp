@@ -862,9 +862,10 @@ QJsonObject DataService::bookletFrame(const QVariantMap &c, const QStringList &m
     if (!memberships.isEmpty()) {
         for (const QVariant &v : rows(u"SELECT e.date, e.time, e.title, e.location, p.title AS piece FROM event e "
                                       u"JOIN event_item i ON i.event_id = e.id AND i.deleted = 0 "
-                                      u"JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 "
-                                      u"WHERE e.deleted = 0 AND e.state = 0 AND e.date >= ? AND p.membership_id IN (%1) "
-                                      u"ORDER BY e.date, e.time"_s.arg(placeholders(memberships.size())),
+                                      u"JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 "   // names one copy of a group's
+                                      u"WHERE e.deleted = 0 AND e.state = 0 AND e.date >= ? AND EXISTS (SELECT 1 FROM piece own WHERE own.deleted = 0 "
+                                      u"AND own.membership_id IN (%1) AND (own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key))) "
+                                      u"ORDER BY e.date, e.time, i.position, i.id"_s.arg(placeholders(memberships.size())),
                                       QVariantList { todayIso } + QVariantList(memberships.cbegin(), memberships.cend()))) {
             const QVariantMap e = v.toMap();
             events.append(QJsonObject { { u"date"_s, e.value(u"date"_s).toString() }, { u"time"_s, e.value(u"time"_s).toString() },
@@ -982,6 +983,7 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
     const QString left = NoteFormat::normalized(rest);
+    const qint64 before = m_store->lastTime();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId }) {
         // Changed since the window loaded it: a point nobody saw there would be gone (S1). It stays
@@ -991,7 +993,7 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
         ok = ok && (left.trimmed().isEmpty() ? m_store->remove(u"plan"_s, copy)
                                              : m_store->update(u"plan"_s, copy, { { u"content"_s, left } }) && !postponePlan(copy, false).isEmpty());
     }
-    return write.end(ok);
+    return write.end(ok && m_store->rememberTakenOver(before));
 }
 
 bool DataService::appendToNote(const QString &membershipId, const QString &date, const QString &text, bool forAll)

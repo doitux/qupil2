@@ -78,7 +78,6 @@ public:
     Q_INVOKABLE QVariantList students(const QString &filter = {}) const;
     Q_INVOKABLE QVariantMap student(const QString &id) const;
     Q_INVOKABLE QString createStudent(const QVariantMap &fields);
-    Q_INVOKABLE bool updateStudent(const QString &id, const QVariantMap &fields);
     //! Removes the student with lessons history, notes, pieces and activities
     Q_INVOKABLE bool deleteStudent(const QString &id);
     //! What of the fields a form sends its user changed, against the record as the form loaded it

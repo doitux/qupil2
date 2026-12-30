@@ -433,6 +433,12 @@ const QList<QStringList> &together(const QString &entity)
     return it == all.constEnd() ? none : *it;
 }
 
+const QStringList &saysToo(const QString &entity, const QString &field)
+{
+    static const QStringList none, rented { QStringLiteral("rental") };
+    return entity == QLatin1String("student") && (field == QLatin1String("rental_desc") || field == QLatin1String("rental_since")) ? rented : none;
+}
+
 const QStringList &archived(const QString &entity)
 {
     static const QHash<QString, QStringList> all {

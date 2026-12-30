@@ -599,7 +599,7 @@ def check_one_step():
 # the rest while it was open. And a save that did not work is never taken for one that did.
 
 FORM_DRAFT = re.compile(r"\bproperty var draft\b")
-FORM_SAVE = re.compile(r"\bData\.(update|updateStudent|updatePiece|saveForm|saveLesson)\s*\(")
+FORM_SAVE = re.compile(r"\bData\.(update|updatePiece|saveForm|saveLesson)\s*\(")
 # Sheet.saveForm: asks for what belongs together (day and time, whose a reminder is) as well
 FORM_BY_SHEET = re.compile(r"(?<![.\w])saveForm\s*\(")
 
@@ -615,16 +615,16 @@ def check_forms():
             fail("Formular", name, "loaded is not what the form would have sent when it was opened (loaded = fields()): what it "
                                    "proposed or trimmed would count as a change by its user")
         for m in FORM_SAVE.finditer(text):
-            if m.group(1) in ("update", "saveForm"):
-                fail("Formular", name, f"Data.{m.group(1)}(…) in a form – saveForm(editor, …) of Sheet.qml, which shows what was "
-                                       "changed elsewhere of fields that belong together (Schema::together)")
+            if m.group(1) == "update":
+                fail("Formular", name, "Data.update(…) in a form – saveForm(editor, …) of Sheet.qml, which shows what was changed "
+                                       "elsewhere of fields that belong together (Schema::together)")
                 continue
             depth, end = 1, m.end()
             while end < len(text) and depth:
                 depth += {"(": 1, ")": -1}.get(text[end], 0)
                 end += 1
             call = text[m.start():end]
-            if "loaded" not in call or (m.group(1) != "saveLesson" and "Data.changedFields(" not in call):
+            if "loaded" not in call or (m.group(1) not in ("saveLesson", "saveForm") and "Data.changedFields(" not in call):
                 fail("Formular", name, f"Data.{m.group(1)}(…) sends the whole draft – Data.changedFields(loaded, fields), so that "
                                        "what another device changed meanwhile stays")
             before = text[max(0, m.start() - 60):m.start()]

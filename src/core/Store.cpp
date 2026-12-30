@@ -365,6 +365,10 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
             for (const QString &f : group)
                 if (!changed.contains(f))
                     changed.insert(f, now.value(f));
+    for (const QString &field : changed.keys())
+        for (const QString &f : Schema::saysToo(entity, field))
+            if (!changed.contains(f))
+                changed.insert(f, now.value(f));
     const bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
     touched(entity);
     return endBatch(ok) && ok;
@@ -664,6 +668,7 @@ namespace {
 const QString kFirstSync = u"first_sync"_s;    // begun on a device without students, not finished yet
 const QString kMayBeHidden = u"may_be_hidden"_s;   // "membership/id,note/id": looked at when the sync is done
 const QString kBroughtBack = u"brought_back"_s;    // names, one per line, until they were told
+const QString kTakenOver = u"plans"_s;             // for kGoneWith
 const QString kEventsBack = u"events_back"_s;      // the same for events
 const QString kGoneWith = u"gone_with/"_s;         // + student: "after-until,…", the times of each deletion here
 //! Records at a lesson membership, and at the student
@@ -820,7 +825,7 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
     }
     if (!deleted)
         return !hidden ? QStringList() : QStringList { ofLesson ? u"membership/"_s + membership.value(u"id"_s).toString() : u"student/"_s + student };
-    return lost && (hidden || goneWith(student, c.entity, c.rowId)) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
+    return lost && (hidden || goneWith(student, c.entity, c.rowId) || wasTakenOver(c.entity, c.rowId)) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
 QDateTime Store::deletedAt(const QString &entity, const QString &id) const
@@ -838,6 +843,22 @@ bool Store::rememberGoneWith(const QString &student, qint64 after)
 {
     const QString key = kGoneWith + student, before = m_db->meta(key);
     return m_db->setMeta(key, (before.isEmpty() ? QString() : before + u',') + u"%1-%2"_s.arg(after).arg(lastTime()));
+}
+
+bool Store::rememberTakenOver(qint64 after)
+{
+    // One after the other in one list, lesson by lesson: a year of it, no device is away longer
+    const qint64 oldest = HybridClock::make(HybridClock::msOf(lastTime()) - qint64(365) * 24 * 3600 * 1000, 0);
+    QStringList kept;
+    for (const QString &span : m_db->meta(kGoneWith + kTakenOver).split(u',', Qt::SkipEmptyParts))
+        if (span.section(u'-', 1).toLongLong() > oldest)
+            kept << span;
+    return m_db->setMeta(kGoneWith + kTakenOver, kept.join(u',')) && rememberGoneWith(kTakenOver, after);
+}
+
+bool Store::wasTakenOver(const QString &entity, const QString &id) const
+{
+    return entity == u"plan"_s && goneWith(kTakenOver, entity, id);
 }
 
 bool Store::goneWith(const QString &student, const QString &entity, const QString &id) const
@@ -1065,7 +1086,7 @@ QStringList Store::bringBackHidden()
         const QString student = studentOf(entity, id);
         const QVariantMap row = get(entity, id);
         const bool withStudent = wasDeleted(student) || goneWith(student, entity, id);
-        if (row.value(u"deleted"_s).toInt() == 0 || (!withStudent && !isHidden(get(u"membership"_s, row.value(u"membership_id"_s).toString()))))
+        if (row.value(u"deleted"_s).toInt() == 0 || (!withStudent && !wasTakenOver(entity, id) && !isHidden(get(u"membership"_s, row.value(u"membership_id"_s).toString()))))
             continue;
         ok = ok && update(entity, id, { { u"deleted"_s, 0 } });
         if (withStudent) {

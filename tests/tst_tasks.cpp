@@ -206,7 +206,7 @@ private slots:
         QVERIFY(m_store->update(u"student"_s, m_student, { { u"notes"_s, u"Neue Geige ab Januar"_s } }));
         const QVariantMap sent = DataService::changedFields(loaded, { { u"notes"_s, u"alt"_s }, { u"phone"_s, u"2"_s }, { u"rental"_s, 0.0 } });
         QCOMPARE(sent.keys(), QStringList { u"phone"_s });
-        QVERIFY(m_data->updateStudent(m_student, sent));
+        QVERIFY(m_data->update(u"student"_s, m_student, sent));
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"notes"_s).toString(), u"Neue Geige ab Januar"_s);
         QCOMPARE(m_store->get(u"student"_s, m_student).value(u"phone"_s).toString(), u"2"_s);
         QCOMPARE(DataService::changedFields({}, sent), sent);   // a new record: everything
@@ -491,6 +491,8 @@ private slots:
         const QString solo = m_data->addPiece(members.first(), { { u"title"_s, u"Solo"_s } }, false);
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
         QVERIFY(m_data->addToProgramme(event, { duo, solo }));
+        for (const QString &s : { m_student, ben })
+            QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, s }, { u"created"_s, u"2026-01-01"_s } }).isEmpty());
         const auto played = [&](const QString &student) {
             QStringList out;
             for (const QJsonValue &e : m_data->bookletContent(student).value(u"events"_s).toArray())
