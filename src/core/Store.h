@@ -153,7 +153,7 @@ public:
     QDateTime deletedAt(const QString &entity, const QString &id) const;
     //! The time of the last change known here
     qint64 lastTime() const;
-    //! What was deleted after that time went with this student: it was not taken out on purpose
+    //! What was deleted after that time went with this student (or lesson): not taken out on purpose
     bool rememberGoneWith(const QString &student, qint64 after);
     /*!
         A student deleted on one device while another had something of theirs that was not synced
@@ -189,7 +189,8 @@ private:
     bool isHidden(const QVariantMap &membership) const;
     bool ofSomebodyDeleted(const Change &c) const;
     QStringList shownInArchive(const Change &c) const;
-    QStringList mayBeHidden(const Change &c, bool applied, const QStringList &before) const;
+    QString reminderOf(const Change &c) const;
+    QStringList mayBeHidden(const Change &c, bool applied, const QStringList &before, const QString &ownerBefore) const;
     bool deletedHere(const QString &entity, const QString &id) const;
     bool goneWith(const QString &student, const QString &entity, const QString &id) const;
     bool hasOwnWriting(const QString &student) const;

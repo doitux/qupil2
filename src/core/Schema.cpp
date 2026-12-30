@@ -424,7 +424,7 @@ const QList<QStringList> &together(const QString &entity)
     static const QHash<QString, QList<QStringList>> all {
         { QStringLiteral("lesson"), { fieldList({ "irregular", "weekday", "start_time", "end_time" }) } },
         { QStringLiteral("event"), { fieldList({ "date", "time" }) } },
-        { QStringLiteral("activity"), { fieldList({ "continuous", "weekday", "time", "date", "end_date" }) } },
+        { QStringLiteral("activity"), { fieldList({ "weekday", "time" }) } },
     };
     static const QList<QStringList> none;
     const auto it = all.constFind(entity);

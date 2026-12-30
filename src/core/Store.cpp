@@ -724,6 +724,10 @@ QStringList Store::shownInArchive(const Change &c) const
                     out << u"%1=%2"_s.arg(said).arg(o.value(said).toInt());
             if (o.value(u"done"_s).toBool())
                 out << u"done"_s;
+        } else if (c.entity == u"task"_s && (field == u"date"_s || field == u"since"_s)) {
+            // The day it was given: the next lesson moves the task on, and that is no news
+            const QString since = row.value(u"since"_s).toString();
+            out << u"given="_s + (since.isEmpty() ? row.value(u"date"_s).toString() : since);
         } else if (field == u"questions"_s) {
             for (const QVariantMap &one : select(c.entity, u"student_id = ?"_s, { row.value(u"student_id"_s) }))
                 for (const QJsonValue &q : QJsonDocument::fromJson(one.value(field).toString().toUtf8()).array())
@@ -735,9 +739,20 @@ QStringList Store::shownInArchive(const Change &c) const
     return out;
 }
 
-//! In applyRemote: c was merged; what of it could be seen nowhere now
-QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList &before) const
+//! Whose the reminder of this change is: a student, a lesson, or "" (everybody's)
+QString Store::reminderOf(const Change &c) const
 {
+    const QVariantMap row = get(c.entity, c.rowId);
+    const int mode = row.value(u"mode"_s).toInt();
+    return mode == 2 ? row.value(u"student_id"_s).toString() : mode == 3 ? row.value(u"lesson_id"_s).toString() : QString();
+}
+
+//! In applyRemote: c was merged; what of it could be seen nowhere now
+QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList &before, const QString &ownerBefore) const
+{
+    // A reminder that went with its student or lesson, and is somebody else's now: it stays, they do not
+    if (!ownerBefore.isEmpty() && reminderOf(c) != ownerBefore)
+        return { u"moved/"_s + c.rowId };
     if (Schema::archived(c.entity).isEmpty() || !ofSomebodyDeleted(c))
         return {};
     const QStringList after = applied ? shownInArchive(c) : before;
@@ -752,8 +767,7 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
         return all;
     }
     if (c.entity == u"library_item"_s) {
-        const QString student = row.value(u"lent_to"_s).toString();
-        return news && !deleted && deletedHere(u"student"_s, student) ? QStringList { u"text/"_s + student } : QStringList();
+        return news ? QStringList { u"student/"_s + row.value(u"lent_to"_s).toString() } : QStringList();   // when it is still lent then
     }
     const bool ofLesson = kOfLesson.contains(c.entity);
     const QVariantMap membership = ofLesson ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : c.entity == u"membership"_s ? row : QVariantMap();
@@ -805,11 +819,13 @@ bool Store::deletedHere(const QString &entity, const QString &id) const
     return clocks(entity, id).value(u"deleted"_s).origin == m_db->originNumber(m_db->deviceId());
 }
 
-//! At the student, not at a lesson: an activity, a reminder, a coupling whose link still works (D-33)
+//! At the student, not at a lesson: an activity, a reminder, lent music, a coupling whose link still
+//! works (D-33)
 bool Store::hasOwnWriting(const QString &student) const
 {
     return !select(u"activity"_s, u"student_id = ?"_s, { student }, u"id LIMIT 1"_s).isEmpty()
         || !select(u"reminder"_s, u"student_id = ? AND mode = 2"_s, { student }, u"id LIMIT 1"_s).isEmpty()
+        || !select(u"library_item"_s, u"lent_to = ?"_s, { student }, u"id LIMIT 1"_s).isEmpty()
         || !select(u"coupling"_s, u"student_id = ? AND (ended = '' OR share_id <> '')"_s, { student }, u"id LIMIT 1"_s).isEmpty();
 }
 
@@ -860,12 +876,15 @@ int Store::applyRemote(const QList<Change> &changes)
             }
         }
         const QStringList before = history ? QStringList() : shownInArchive(c);
+        QString owner = history || c.entity != u"reminder"_s ? QString() : reminderOf(c);
+        if (!owner.isEmpty() && !goneWith(owner, c.entity, c.rowId))
+            owner.clear();
         const int result = merge(def, c, origin);
         if (!(ok = result >= 0))
             break;
         applied += result;
         if (!history)
-            for (const QString &one : mayBeHidden(c, result > 0, before))
+            for (const QString &one : mayBeHidden(c, result > 0, before, owner))
                 hidden.insert(one);
     }
     if (ok && !hidden.isEmpty()) {
@@ -932,7 +951,7 @@ QStringList Store::bringBackHidden()
     const auto studentOf = [&](const QString &entity, const QString &id) {
         if (entity == u"text"_s || entity == u"student"_s)
             return id;
-        const QVariantMap row = get(entity == u"lesson"_s ? u"membership"_s : entity, id);
+        const QVariantMap row = get(entity == u"lesson"_s ? u"membership"_s : entity == u"moved"_s ? u"reminder"_s : entity, id);
         return (kOfLesson.contains(entity) ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : row).value(u"student_id"_s).toString();
     };
     for (const QString &one : reasons)
@@ -941,6 +960,15 @@ QStringList Store::bringBackHidden()
         const QString entity = one.section(u'/', 0, 0), id = one.section(u'/', 1);
         if (entity == u"membership"_s) {
             memberships << id;
+            continue;
+        }
+        if (entity == u"moved"_s) {   // unless it was deleted over there afterwards
+            const QVariantMap r = get(u"reminder"_s, id);
+            if (r.value(u"deleted"_s).toInt() != 0 && deletedHere(u"reminder"_s, id)) {
+                ok = ok && update(u"reminder"_s, id, { { u"deleted"_s, 0 } });
+                if (r.value(u"mode"_s).toInt() == 2)
+                    bringBack(r.value(u"student_id"_s).toString());
+            }
             continue;
         }
         if (entity == u"text"_s || entity == u"student"_s) {

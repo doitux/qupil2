@@ -457,7 +457,13 @@ private slots:
             QCOMPARE(r.value(u"mode"_s).toInt(), f.value(u"mode"_s).toInt());
             QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), ofLesson ? 0 : 1);
         }
-        // Taken out over there afterwards: stays out
+        // Somebody else's once more and then taken out over there, both unknown here: stays out
+        const QString third = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        QVERIFY(m_store->update(u"reminder"_s, id, { { u"mode"_s, 2 }, { u"student_id"_s, third } }));
+        sync(tablet, *m_store);
+        QVERIFY(tablet.update(u"reminder"_s, id, { { u"mode"_s, 0 }, { u"student_id"_s, QString() } }));
+        QVERIFY(m_data->deleteStudent(third));
+        QTest::qSleep(2);
         QVERIFY(tablet.remove(u"reminder"_s, id));
         sync(*m_store, tablet);
         QCOMPARE(m_store->get(u"reminder"_s, id).value(u"deleted"_s).toInt(), 1);
@@ -486,18 +492,19 @@ private slots:
     void lentMusicIsSeenWhereItWasLent()
     {
         // The other device, an older Qupil, deleted without looking for what it did not know
+        const QString max = m_store->create(u"student"_s, { { u"forename"_s, u"Max"_s } });   // nothing else of theirs
         const QString music = m_store->create(u"library_item"_s, { { u"title"_s, u"Duette"_s } });
         QFile::remove(m_dir.filePath(u"older.db"_s));
         Database d;
         QVERIFY(d.open(m_dir.filePath(u"older.db"_s)));
         Store older(&d);
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
-        QVERIFY(m_store->update(u"library_item"_s, music, { { u"lent_to"_s, m_student } }));
-        QVERIFY(older.remove(u"student"_s, m_student));
+        QVERIFY(m_store->update(u"library_item"_s, music, { { u"lent_to"_s, max } }));
+        QVERIFY(older.remove(u"student"_s, max));
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(older.changesSince({})) >= 0);
         QCOMPARE(m_store->bringBackHidden().size(), 1);
-        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"student"_s, max).value(u"deleted"_s).toInt(), 0);
     }
 
     void aRenamedStudentKeepsTheirEntry()

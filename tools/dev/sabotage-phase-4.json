@@ -5080,8 +5080,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "return write.end(ok && m_store->rememberGoneWith(id, before));",
-    "replace": "return write.end(ok);"
+    "find": "    ok = ok && m_store->remove(u\"student\"_s, id);\n    return write.end(ok && m_store->rememberGoneWith(id, before));",
+    "replace": "    ok = ok && m_store->remove(u\"student\"_s, id);\n    return write.end(ok);"
    }
   ],
   "unit": {
@@ -5645,8 +5645,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "news && !deleted && deletedHere(u\"student\"_s, student) ?",
-    "replace": "false ?"
+    "find": "return news ? QStringList { u\"student/\"_s + row.value(u\"lent_to\"_s)",
+    "replace": "return false ? QStringList { u\"student/\"_s + row.value(u\"lent_to\"_s)"
    }
   ],
   "unit": {
@@ -5720,14 +5720,119 @@
   "edits": [
    {
     "file": "src/core/Schema.cpp",
-    "find": "fieldList({ \"continuous\", \"weekday\", \"time\", \"date\", \"end_date\" })",
-    "replace": "fieldList({ \"continuous\", \"time\", \"date\", \"end_date\" })"
+    "find": "fieldList({ \"weekday\", \"time\" })",
+    "replace": "fieldList({ \"time\" })"
    }
   ],
   "unit": {
    "binary": "tst_core",
    "test": "whatBelongsTogetherIsChangedTogether",
    "expect": "value(it.key())"
+  }
+ },
+ {
+  "name": "P4 N back: lent music where it was lent",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        || !select(u\"library_item\"_s, u\"lent_to",
+    "replace": "        || false && !select(u\"library_item\"_s, u\"lent_to"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "lentMusicIsSeenWhereItWasLent",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: a task moved on is nothing new",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(field == u\"date\"_s || field == u\"since\"_s)",
+    "replace": "(field == u\"none\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "nothingNewBringsNobodyBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N back: a reminder that is somebody else's now",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (!ownerBefore.isEmpty() && reminderOf(c) != ownerBefore)",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderGivenElsewhereStaysWithoutTheStudent",
+   "expect": "u\"deleted\""
+  }
+ },
+ {
+  "name": "P4 N back: a reminder of a deleted lesson",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    return write.end(ok && m_store->rememberGoneWith(id, before));\n}\n\n// ---------------------------------------------------------------------------- students",
+    "replace": "    return write.end(ok && before >= 0);\n}\n\n// ---------------------------------------------------------------------------- students"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderGivenElsewhereStaysWithoutTheStudent",
+   "expect": "u\"deleted\""
+  }
+ },
+ {
+  "name": "P4 N back: with the reminder its new student",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "                if (r.value(u\"mode\"_s).toInt() == 2)\n                    bringBack",
+    "replace": "                if (false)\n                    bringBack"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderGivenElsewhereStaysWithoutTheStudent",
+   "expect": "back"
+  }
+ },
+ {
+  "name": "P4 N back: a reminder deleted elsewhere stays deleted",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!= 0 && deletedHere(u\"reminder\"_s, id)) {",
+    "replace": "!= 0) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aReminderGivenElsewhereStaysWithoutTheStudent",
+   "expect": "u\"deleted\""
+  }
+ },
+ {
+  "name": "P4 N together: the end of an activity is a change of its own",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"weekday\", \"time\" })",
+    "replace": "fieldList({ \"weekday\", \"time\", \"end_date\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "theEndOfAnActivityIsAChangeOfItsOwn",
+   "expect": "end_date"
   }
  }
 ]

@@ -757,6 +757,7 @@ bool DataService::deleteLesson(const QString &id)
 {
     Qupil::Store::Transaction write(m_store);
     const QString name = m_store->get(u"lesson"_s, id).value(u"name"_s).toString();
+    const qint64 before = m_store->lastTime();
     bool ok = true;
     for (const QVariant &v : activeMembers(id))
         ok = ok && endMembership(v.toMap().value(u"membership_id"_s).toString(), name);
@@ -766,7 +767,7 @@ bool DataService::deleteLesson(const QString &id)
     // With history (ended memberships) the lesson stays as inactive record
     const int history = scalar(u"SELECT COUNT(*) FROM membership WHERE deleted = 0 AND lesson_id = ?"_s, { id }).toInt();
     ok = ok && (history > 0 ? m_store->update(u"lesson"_s, id, { { u"active"_s, 0 } }) : m_store->remove(u"lesson"_s, id));
-    return write.end(ok);
+    return write.end(ok && m_store->rememberGoneWith(id, before));
 }
 
 // ---------------------------------------------------------------------------- students
