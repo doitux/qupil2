@@ -291,6 +291,16 @@ private slots:
         QCOMPARE(back.size(), 2);
         QCOMPARE(back.first().toMap().value(u"hints"_s), tasks.first().toMap().value(u"hints"_s));
         QCOMPARE(back.last().toMap().value(u"title"_s).toString() + back.last().toMap().value(u"hints"_s).toStringList().join(QString()), u"<b> ab Takt 9"_s);
+        // Written like that by an earlier Qupil, without the mark (review round 2 of PR #33)
+        for (const QString &line : { u"<b> ab Takt 9"_s, u"<p> am Ende"_s, u"<b>forte</b>"_s, u"<i>"_s }) {
+            const QString old = u"**Etüde**\n"_s + line;
+            QCOMPARE(m_data->blocksAsTasks(old).value(0).toMap().value(u"hints"_s).toStringList(), QStringList { line });
+            QCOMPARE(NoteFormat::toPlainText(m_data->blocks(u"Etüde\n"_s + line).value(1).toMap().value(u"text"_s).toString()), line);
+            const QString kept = m_data->savePlan(m_membership, {}, u"2026-12-01"_s, u"Etüde\n"_s + line, false, {});
+            const QString note = m_data->planToNote(kept, m_data->blocks(u"Etüde\n"_s + line).value(1).toMap().value(u"text"_s).toString(), {}, false,
+                                                    m_store->get(u"plan"_s, kept).value(u"content"_s).toString());
+            QCOMPARE(NoteFormat::toPlainText(m_store->get(u"note"_s, note).value(u"content"_s).toString()), line);
+        }
         // Private parts in such a point stay private (test mode only)
         NoteFormat::setPrivateRanges(true);
         const auto off = qScopeGuard([] { NoteFormat::setPrivateRanges(false); });
@@ -318,6 +328,20 @@ private slots:
                 && m_store->update(u"task"_s, id(1), { { u"position"_s, 2 } }));
         QVERIFY(m_data->saveTasks(m_membership, day, { task(u"A"_s, { u"langsam"_s }, 0, id(0)), task(u"C"_s, {}, 0, id(2)), task(u"D"_s) }, false, loaded));
         QCOMPARE(titles(), u"C A D"_s);
+        // One of an earlier lesson, done now, does not come along: it says nothing about the order
+        {
+            QVariantList withEarlier { task(u"Früher"_s, {}, 0, u"earlier"_s) };
+            QVariantMap earlier = withEarlier.first().toMap();
+            earlier.insert(u"date"_s, u"2026-11-10"_s);
+            withEarlier = QVariantList { earlier } + m_data->tasksOn(m_membership, day);
+            const QString a = withEarlier.at(2).toMap().value(u"id"_s).toString(), c = withEarlier.at(1).toMap().value(u"id"_s).toString(),
+                          last = withEarlier.at(3).toMap().value(u"id"_s).toString();
+            const QVariantList list { task(u"C"_s, {}, 0, c), task(u"A"_s, { u"langsam"_s }, 0, a), task(u"D"_s, {}, 0, last) };
+            QVERIFY(m_store->update(u"task"_s, a, { { u"position"_s, 0 } }) && m_store->update(u"task"_s, c, { { u"position"_s, 1 } }));
+            QVERIFY(m_data->saveTasks(m_membership, day, list, false, withEarlier));
+            QCOMPARE(titles(), u"A C D"_s);
+            QVERIFY(m_store->update(u"task"_s, a, { { u"position"_s, 1 } }) && m_store->update(u"task"_s, c, { { u"position"_s, 0 } }));
+        }
         // Moved in the window: that is a change
         const QVariantList now = m_data->tasksOn(m_membership, day);
         QVERIFY(m_data->saveTasks(m_membership, day, { task(u"D"_s, {}, 0, now.at(2).toMap().value(u"id"_s).toString()), task(u"C"_s, {}, 0, id(2)),
@@ -330,6 +354,42 @@ private slots:
             list << task(v.toMap().value(u"title"_s).toString(), v.toMap().value(u"hints"_s).toStringList(), 0, v.toMap().value(u"id"_s).toString());
         QVERIFY(m_data->saveTasks(m_membership, day, list, false, then));
         QCOMPARE(titles(), u"E D C A"_s);
+    }
+
+    void aTimeChangedHereAndElsewhereIsNotMixed()
+    {
+        // The tablet moved the lesson from 14:00 to 16:00, here it is made longer in a form that still
+        // shows 14:00: 16:00 to 15:00 is no lesson, and 13:00 to 15:00 none anybody wanted (review round 2 of PR #33)
+        const QVariantMap loaded { { u"kind"_s, 2 }, { u"auto_name"_s, 0 }, { u"name"_s, u"Ensemble"_s }, { u"irregular"_s, false }, { u"weekday"_s, 1 },
+                                   { u"start_time"_s, u"14:00"_s }, { u"end_time"_s, u"14:45"_s }, { u"location"_s, u"Raum 1"_s } };
+        struct Case { QVariantMap theirs, ours; bool refused; };
+        for (const Case &c : { Case { { { u"start_time"_s, u"16:00"_s }, { u"end_time"_s, u"16:45"_s } }, { { u"end_time"_s, u"15:00"_s } }, true },
+                               Case { { { u"start_time"_s, u"13:00"_s }, { u"end_time"_s, u"13:45"_s } }, { { u"end_time"_s, u"15:00"_s } }, true },
+                               Case { { { u"weekday"_s, 3 } }, { { u"start_time"_s, u"13:45"_s } }, true },
+                               Case { { { u"irregular"_s, 1 }, { u"start_time"_s, QString() }, { u"end_time"_s, QString() } }, { { u"end_time"_s, u"15:00"_s } }, true },
+                               Case { { { u"end_time"_s, u"15:00"_s } }, { { u"end_time"_s, u"15:00"_s } }, false },   // the same on both
+                               Case { { { u"start_time"_s, u"16:00"_s }, { u"end_time"_s, u"16:45"_s } }, { { u"location"_s, u"Raum 2"_s } }, false },
+                               Case { { { u"location"_s, u"Raum 3"_s } }, { { u"end_time"_s, u"15:00"_s } }, false } }) {
+            QVariantMap record = loaded;
+            record.insert(u"irregular"_s, 0);
+            record.insert(u"active"_s, 1);
+            const QString id = m_store->create(u"lesson"_s, record);
+            QVERIFY(m_store->update(u"lesson"_s, id, c.theirs));
+            const QVariantMap before = m_store->get(u"lesson"_s, id);
+            QVariantMap fields = loaded;
+            for (auto it = c.ours.cbegin(); it != c.ours.cend(); ++it)
+                fields.insert(it.key(), it.value());
+            const QString result = m_data->saveLesson(id, fields, {}, loaded, {});
+            QCOMPARE(!result.isEmpty(), c.refused);
+            const QVariantMap now = m_store->get(u"lesson"_s, id);
+            if (c.refused) {
+                QCOMPARE(now, before);   // nothing of the form is written
+                continue;
+            }
+            for (const QVariantMap &changed : { c.theirs, c.ours })
+                for (auto it = changed.cbegin(); it != changed.cend(); ++it)
+                    QCOMPARE(now.value(it.key()).toString(), it.value().toString());
+        }
     }
 
     void timesTheLessonFormProposesAreNoChange()

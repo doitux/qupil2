@@ -300,6 +300,83 @@ private slots:
         QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
     }
 
+    void aRenamedStudentKeepsTheirEntry()
+    {
+        // Archived as "Alex", corrected to "Alexander". Another student is called Alex now, with the
+        // same few entries: the name does not tell whose an entry is (review round 2 of PR #33)
+        const auto alex = [&] { return m_store->create(u"student"_s, { { u"forename"_s, u"Alex"_s }, { u"surname"_s, u"Beispiel"_s }, { u"instrument"_s, u"Geige"_s } }); };
+        const QString first = alex(), entry = m_docs->archiveStudent(first);
+        QVERIFY(!entry.isEmpty() && m_store->update(u"student"_s, first, { { u"forename"_s, u"Alexander"_s } }));
+        const QString second = alex(), own = m_docs->archiveStudent(second);
+        QVERIFY(!own.isEmpty() && own != entry);
+        QCOMPARE(m_docs->archiveAndDeleteStudent(second), QString());
+        QCOMPARE(m_store->get(u"student_archive"_s, entry).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
+        // An event moved to another day, and a new one on the old day
+        const auto recital = [&] { return m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } }); };
+        const QString june = recital(), programme = m_docs->archiveEvent(june);
+        QVERIFY(!programme.isEmpty() && m_store->update(u"event"_s, june, { { u"date"_s, u"2026-07-04"_s } }));
+        QCOMPARE(m_docs->archiveAndDeleteEvent(recital()), QString());
+        QCOMPARE(m_store->get(u"event_archive"_s, programme).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->select(u"event_archive"_s, u"deleted = 0"_s).size(), 2);
+    }
+
+    void aLateAnswerBringsTheStudentBack_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<bool>("tabletFirst");
+        for (const char *what : { "question", "feedback" })
+            for (const bool first : { false, true })
+                QTest::addRow("%s, %s", what, first ? "the tablet syncs first" : "the laptop syncs first") << QString::fromLatin1(what) << first;
+    }
+
+    void aLateAnswerBringsTheStudentBack()
+    {
+        // The tablet stored a question and an answer to a task from the booklet. The laptop, without
+        // them, ended the coupling, archived and deleted: they are in no archive (S1, review round 2 of PR #33)
+        QFETCH(QString, what);
+        QFETCH(bool, tabletFirst);
+        const QString known = uR"([{"id":"q1","text":"Welcher Bogen?","at":1}])"_s;
+        const QString coupling = m_store->create(u"coupling"_s, { { u"student_id"_s, m_student }, { u"share_id"_s, u"7"_s }, { u"created"_s, u"2026-10-01"_s },
+                                                                  { u"questions"_s, known } });
+        const QString task = m_store->create(u"task"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-03"_s }, { u"title"_s, u"Tonleiter"_s },
+                                                          { u"feedback"_s, uR"({"practiced":1,"at":1})"_s } });
+        Database d;
+        const QString file = u"answer-%1-%2.db"_s.arg(what).arg(int(tabletFirst));
+        QVERIFY(d.open(m_dir.filePath(file)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        const auto sync = [](Store &to, Store &from) {
+            to.beginSync();
+            return to.applyRemote(from.changesSince({})) >= 0 ? to.bringBackHidden() : QStringList { u"failed"_s };
+        };
+        const auto remove = [&] {
+            return m_store->update(u"coupling"_s, coupling, { { u"ended"_s, u"2026-12-20"_s }, { u"share_id"_s, QString() } })
+                   && m_docs->archiveAndDeleteStudent(m_student).isEmpty();
+        };
+        // Only read there, or the same answer again: nothing new
+        QVERIFY(tablet.update(u"coupling"_s, coupling, { { u"questions"_s, uR"([{"id":"q1","text":"Welcher Bogen?","at":1,"read":true}])"_s } }));
+        QVERIFY(tablet.update(u"task"_s, task, { { u"feedback"_s, uR"({"practiced":1,"at":2})"_s } }));
+        QVERIFY(remove());
+        QVERIFY(sync(*m_store, tablet).isEmpty());
+
+        QVERIFY(what == u"question"_s
+                    ? tablet.update(u"coupling"_s, coupling, { { u"questions"_s, uR"([{"id":"q1","text":"Welcher Bogen?","at":1},{"id":"q2","text":"Welche Saiten?","at":2}])"_s } })
+                    : tablet.update(u"task"_s, task, { { u"feedback"_s, uR"({"practiced":3,"works":2,"at":3})"_s } }));
+        if (tabletFirst)
+            QVERIFY(sync(tablet, *m_store).isEmpty());
+        QCOMPARE(sync(*m_store, tablet).size(), 1);
+        const QString html = m_docs->studentArchiveHtml(m_student);
+        QVERIFY(what == u"question"_s ? html.contains(u"Welche Saiten?"_s) : m_store->get(u"task"_s, task).value(u"deleted"_s).toInt() == 0);
+        // Read, archived and deleted again: it stays, and the tablet follows
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QVERIFY(sync(tablet, *m_store).isEmpty());
+        QVERIFY(sync(*m_store, tablet).isEmpty());
+        for (Store *s : { m_store, &tablet })
+            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
+        QFile::remove(m_dir.filePath(file));
+    }
+
     void theEntryOfADeletedStudentIsItsOwn()
     {
         // Archived before without deleting. The tablet takes that entry out of the archive, here the
@@ -677,6 +754,15 @@ private slots:
         const QVariantList before = m_data->event(event).value(u"programme"_s).toList();
         QCOMPARE(before.size(), 1);
 
+        // An older Qupil, offline since then, takes Ben's piece out of his repertoire: its items go
+        // along, by their old ids (review round 2 of PR #33)
+        Database offline;
+        QVERIFY(offline.open(m_dir.filePath(u"offline.db"_s)));
+        Store older(&offline);
+        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
+        for (const QVariantMap &i : older.select(u"event_item"_s, u"deleted = 0 AND piece_id = ?"_s, { piece }))
+            QVERIFY(older.remove(u"event_item"_s, i.value(u"id"_s).toString()));
+        QVERIFY(older.remove(u"piece"_s, piece));
         // Another device deletes her as well, from the same state
         Database other;
         QVERIFY(other.open(m_dir.filePath(u"second.db"_s)));
@@ -710,6 +796,14 @@ private slots:
         QVERIFY(!hers.isEmpty() && hers != piece && m_store->update(u"piece"_s, hers, { { u"deleted"_s, 0 } }));
         QVERIFY(m_data->deletePiece(hers, false));
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        QVERIFY(m_store->applyRemote(older.changesSince({})) >= 0 && older.applyRemote(m_store->changesSince({})) > 0);
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        QCOMPARE(older.select(u"event_item"_s, u"deleted = 0 AND event_id = ?"_s, { event }).size(), 1);
+        // Taken out of the programme on purpose it goes
+        QVERIFY(m_data->removeFromProgramme(m_data->event(event).value(u"programme"_s).toList().first().toMap().value(u"itemId"_s).toString()));
+        QVERIFY(m_store->applyRemote(older.changesSince({})) >= 0);
+        QVERIFY(m_data->event(event).value(u"programme"_s).toList().isEmpty());
+        QFile::remove(m_dir.filePath(u"offline.db"_s));
         QFile::remove(m_dir.filePath(u"second.db"_s));
     }
 
