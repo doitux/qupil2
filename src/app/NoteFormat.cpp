@@ -223,14 +223,18 @@ QString write(QList<Line> lines)
 
 bool isHtml(const QString &note)
 {
-    // What Qupil 1.x and Qt wrote: a known tag, closed. Not "< 60 bpm", "<3" or "<f in Takt 8" (louder
-    // up to forte): read as HTML such a point was empty, and gone when it was saved (S1)
-    static const QRegularExpression tag(
-        u"^\\s*<(?:!DOCTYPE|!--|\\?xml|/?(?:html|head|body|meta|style|title|p|br|b|i|u|s|em|strong|span|div|font|center|big|small|"
-        u"strike|del|ins|link|sub|sup|h[1-6]|hr|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|a|img|pre|code|tt|blockquote)"
-        u"(?:\\s+[a-z:-]+\\s*=[^>]*)?\\s*/?>)"_s,
-        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
-    return tag.match(note).hasMatch();
+    // What Qupil 1.x and Qt wrote: a document, or a known tag that is closed again. Not "< 60 bpm",
+    // "<3", "<f in Takt 8" (louder up to forte) or "<b> ab Takt 9": read as HTML such a point lost
+    // its beginning or was empty, and gone when it was saved (S1)
+    static const QString attributes = u"(?:\\s+[a-z:-]+\\s*=[^>]*)?\\s*"_s;
+    static const auto options = QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption;
+    static const QRegularExpression whole(u"^\\s*<(?:!DOCTYPE|!--|\\?xml|(?:html|head|body)%1>|(?:br|hr|img|meta|link)%1/?>)"_s.arg(attributes), options);
+    static const QRegularExpression opened(u"^\\s*<(style|title|p|b|i|u|s|em|strong|span|div|font|center|big|small|strike|del|ins|sub|sup|h[1-6]|"
+                                           u"ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|a|pre|code|tt|blockquote)%1>"_s.arg(attributes), options);
+    if (whole.match(note).hasMatch())
+        return true;
+    const QRegularExpressionMatch tag = opened.match(note);
+    return tag.hasMatch() && note.indexOf(u"</"_s + tag.captured(1), tag.capturedEnd(), Qt::CaseInsensitive) >= 0;
 }
 
 QString fromDocument(const QTextDocument &document)
@@ -348,7 +352,11 @@ QString Block::text() const
 
 QList<Block> blocks(const QString &note)
 {
-    const QStringList lines = normalized(note).split(u'\n');
+    QStringList lines = normalized(note).split(u'\n');
+    // Each becomes a text of its own: marked, so that none is taken for HTML (as in writeLine)
+    for (QString &line : lines)
+        if (const auto first = std::find_if_not(line.cbegin(), line.cend(), [](QChar c) { return c.isSpace(); }); first != line.cend() && *first == u'<')
+            line.insert(first - line.cbegin(), u'\\');
     const auto blank = [](const QString &line) { return line.trimmed().isEmpty(); };
     // Blocks only when an empty line stands between two lines with text
     bool grouped = false;

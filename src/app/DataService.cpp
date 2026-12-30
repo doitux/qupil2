@@ -666,6 +666,18 @@ QString DataService::saveLesson(const QString &id, const QVariantMap &input, con
         if (now.isEmpty() || now.value(u"deleted"_s).toInt() != 0)
             return qtTrId("booklet.error.save");
         const QVariantMap changed = changedFields(loaded, fields);
+        // The day and the time are one appointment: changed here and elsewhere, a mix of both is one
+        // nobody wanted, or ends before it begins (review round 2 of PR #33). The form shows the new one
+        const auto appointment = [&loaded](const QVariantMap &m, bool proposed) {
+            const bool irregular = m.value(u"irregular"_s).toBool();
+            QStringList parts { irregular ? u"irregular"_s : QString::number(m.value(u"weekday"_s).toInt()) };
+            for (const QString &time : { u"start_time"_s, u"end_time"_s })
+                parts << (irregular ? QString() : proposed && m.value(time).toString().isEmpty() ? loaded.value(time).toString() : m.value(time).toString());
+            return parts;
+        };
+        const QStringList shown = appointment(loaded, false), here = appointment(fields, false), there = appointment(now, true);
+        if (here != shown && there != shown && here != there)
+            return qtTrId("lesson.time_changed");
         for (auto it = fields.begin(); it != fields.end(); ++it)
             if (!changed.contains(it.key()))
                 it.value() = now.value(it.key());
@@ -1646,7 +1658,7 @@ bool DataService::keepProgrammes(const QString &studentId)
     Qupil::Store::Transaction write(m_store);
     bool ok = true;
     QSet<QString> done;
-    for (const QVariant &v : rows(u"SELECT DISTINCT i.id, i.event_id, i.piece_id, own.id AS own_id, own.group_key FROM event_item i "
+    for (const QVariant &v : rows(u"SELECT DISTINCT i.id, i.event_id, i.piece_id, i.position, own.id AS own_id, own.group_key FROM event_item i "
                                   u"JOIN piece p ON p.id = i.piece_id "
                                   u"JOIN piece own ON own.deleted = 0 AND (own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key)) "
                                   u"JOIN membership m ON m.id = own.membership_id "
@@ -1673,9 +1685,14 @@ bool DataService::keepProgrammes(const QString &studentId)
                 fields.insert(u"id"_s, written);
                 ok = ok && !m_store->create(u"external_piece"_s, fields).isEmpty();
             }
-            // The piece it names is the deleted student's own: another player's could still be taken
-            // out, and an older Qupil takes every item that names it along
-            ok = ok && m_store->update(u"event_item"_s, id, { { u"external_id"_s, written }, { u"piece_id"_s, item.value(u"own_id"_s) } });
+            // As an item of its own, in place of the old one: an older Qupil that takes out another
+            // player's piece takes every item that names it along, by its id, also one that was offline
+            // since then. So the piece it names is the deleted student's own
+            const QString place = QUuid::createUuidV5(QUuid(u"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e002"_s), id).toString(QUuid::WithoutBraces);
+            if (!m_store->exists(u"event_item"_s, place))
+                ok = ok && !m_store->create(u"event_item"_s, { { u"id"_s, place }, { u"event_id"_s, item.value(u"event_id"_s) }, { u"position"_s, item.value(u"position"_s) },
+                                                               { u"external_id"_s, written }, { u"piece_id"_s, item.value(u"own_id"_s) } }).isEmpty();
+            ok = ok && m_store->remove(u"event_item"_s, id);
             continue;
         }
         const QVariantList others = rows(u"SELECT p.id FROM piece p JOIN membership m ON m.id = p.membership_id WHERE p.deleted = 0 "

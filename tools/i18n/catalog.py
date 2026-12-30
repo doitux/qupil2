@@ -347,6 +347,12 @@ E("lesson.delete.confirm", old="Do you really want to delete the selected lesson
   en="Do you really want to delete the selected lesson?",
   fr="Voulez-vous vraiment supprimer le cours sélectionné ?",
   es="¿Seguro que desea eliminar la clase seleccionada?")
+E("lesson.time_changed",
+  en="The day or time of this lesson was changed on another device meanwhile. The new one is shown here now. Please check it and save again.",
+  de="Tag oder Uhrzeit dieses Unterrichts wurden inzwischen auf einem anderen Gerät geändert. Hier steht jetzt der neue Termin. Bitte prüfen und noch einmal speichern.",
+  fr="Le jour ou l’heure de ce cours ont été modifiés entre-temps sur un autre appareil. Le nouvel horaire est maintenant affiché ici. Veuillez le vérifier et enregistrer de nouveau.",
+  es="El día o la hora de esta clase se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.",
+  c="Message in the lesson window; nothing was saved yet")
 E("lesson.individual_one_student",
   old="You can not assign more than one student to an individual lesson \nPlease change the number of students to save!",
   en="An individual lesson can only have one student. Please change the number of students to save.",
@@ -2313,10 +2319,10 @@ E("archive.failed_detail", en="The archive entry could not be saved and checked.
 E("sync.student_back.title", en="%1 is back", de="%1 ist wieder da",
   fr="%1 est de retour", es="%1 está de vuelta", c="Dialog title; %1: a student's name")
 E("sync.student_back",
-  en="Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.",
-  de="Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen.",
-  fr="Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois.",
-  es="En otro dispositivo había todavía una entrada que no se conocía al eliminar. Para que no se pierda nada, %1 vuelve a estar en la lista de alumnos, sin horario de clase. Después de leerla, archive y elimine una vez más.",
+  en="Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.",
+  de="Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen. Fragen und Antworten aus dem Übeheft stehen dann im Archiv.",
+  fr="Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois. Les questions et réponses du cahier d’exercices se trouvent ensuite dans l’archive.",
+  es="En otro dispositivo había todavía una entrada que no se conocía al eliminar. Para que no se pierda nada, %1 vuelve a estar en la lista de alumnos, sin horario de clase. Después de leerla, archive y elimine una vez más. Las preguntas y respuestas del cuaderno de práctica estarán entonces en el archivo.",
   c="%1: a student's name")
 E("archive.pdf_marks",
   en="The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.",

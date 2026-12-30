@@ -391,8 +391,6 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
     // Else the numbers stay, another device may have ordered them anew; a new one comes last
     QStringList before, after;
     bool ordered = loaded.isEmpty();
-    for (const QVariant &v : loaded)
-        ordered = ordered || v.toMap().value(u"date"_s).toString() < date;   // one of an earlier lesson moves on to this one
     bool newOne = false;
     for (const QVariant &v : list) {
         const QVariantMap in = v.toMap();
@@ -401,8 +399,8 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         const QString id = in.value(u"id"_s).toString();
         if (!shown.contains(id))
             newOne = true;
-        else if (newOne)
-            ordered = true;
+        else if (newOne || shown.value(id).value(u"date"_s).toString() < date)
+            ordered = true;   // one of an earlier lesson moves on to this one
         else
             after << id;
     }

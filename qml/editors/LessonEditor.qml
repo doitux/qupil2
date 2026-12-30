@@ -61,9 +61,7 @@ Sheet {
             const l = Data.lesson(id)
             // An own name left empty (e.g. from Qupil 1.x) would block saving: use the automatic name
             const ownName = l.auto_name === 0 && (l.name || "").trim() !== ""
-            draft = { kind: l.kind, auto_name: ownName ? 0 : 1, name: l.name, irregular: l.irregular === 1,
-                      weekday: l.weekday, start_time: l.start_time || "14:00", end_time: l.end_time || "14:45",
-                      location: l.location }
+            draft = Object.assign({ kind: l.kind, auto_name: ownName ? 0 : 1, name: l.name, location: l.location }, appointment(l))
             loaded = fields()   // with the times it proposes: they are no change by its user
             members = (l.students || []).map(s => s.id)
             membersBefore = members.slice()
@@ -120,6 +118,10 @@ Sheet {
         nameField.forceActiveFocus()
         shake.restart()
     }
+    //! Day and time of a stored lesson, with the times proposed for one that has none
+    function appointment(l) {
+        return { irregular: l.irregular === 1, weekday: l.weekday, start_time: l.start_time || "14:00", end_time: l.end_time || "14:45" }
+    }
     function fields() {
         return { kind: draft.kind, auto_name: draft.auto_name, name: (draft.name || "").trim(), irregular: draft.irregular,
                  weekday: draft.weekday, start_time: draft.start_time, end_time: draft.end_time, location: draft.location || "" }
@@ -130,6 +132,12 @@ Sheet {
             sent.keep_together_with = togetherWith.id
         const result = Data.saveLesson(lessonId, sent, members, loaded, membersBefore)
         if (result !== "") {
+            // Moved on another device meanwhile: that day and time are shown, the rest stays as typed
+            if (result === qsTrId("lesson.time_changed")) {
+                const when = appointment(Data.lesson(lessonId))
+                draft = Object.assign({}, draft, when)
+                loaded = Object.assign({}, loaded, when)
+            }
             notSaved(result)
             return   // the lesson was not saved: neither is its card's setting (review round 2)
         }

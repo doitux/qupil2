@@ -4740,12 +4740,87 @@ void UiTest::addCases()
                 << check(u"the tablet's note is there after the draft"_s, [is] { return is(u"UI-**Tonleiter** in Oktaven"_s); })
                 << restore(2) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
                 << check(u"what was typed in the draft is saved"_s, [is] { return is(u"UI-Getippt"_s); })
+                // Drafts of a Qupil that did not note what it had loaded: another text is one of its own
+                // and the newer one stays, the same text changes nothing (review round 2 of PR #33)
+                << act(u"the drafts as an earlier Qupil kept them"_s, [this, drafts] {
+                       for (QVariantMap &d : *drafts)
+                           d.remove(u"loaded"_s);
+                       m_count = int(m_data->notes(m_membership).size());
+                   })
+                << restore(1) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the newer note stays, the draft is a note of its own"_s, [this, is] {
+                       const QVariantList all = m_data->notes(m_membership);
+                       bool own = false;
+                       for (const QVariant &v : all)
+                           if (const QVariantMap n = v.toMap(); n.value(u"id"_s) != m_text && n.value(u"content"_s).toString().contains(u"Sexten"_s)) {
+                               own = true;
+                               m_data->deleteNote(n.value(u"id"_s).toString(), false);
+                           }
+                       return own && is(u"UI-Getippt"_s) && all.size() == m_count + 1;
+                   })
+                << act(u"the tablet moves the note to another day"_s, [this] {
+                       m_app->store()->update(u"note"_s, m_text, { { u"date"_s, Qupil::Clock::today().addDays(-7).toString(Qt::ISODate) } });
+                   })
+                << restore(2) << see(u"^Notiz speichern$"_s) << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the same text changes nothing, not the day either"_s, [this] {
+                       return m_data->notes(m_membership).size() == m_count
+                              && m_data->get(u"note"_s, m_text).value(u"date"_s).toString() == Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
+                   })
+                << restore(0) << see(u"^Planung speichern$"_s) << tap(u"^Planung speichern$"_s) << gone(u"^Planung speichern$"_s)
+                << check(u"the longer plan stays, the draft as well"_s, [this] {
+                       QStringList texts;
+                       for (const QVariant &v : m_data->plans(m_membership))
+                           if (const QVariantMap p = v.toMap(); p.value(u"content"_s).toString().contains(u"UI-Vibrato"_s)) {
+                               texts << p.value(u"content"_s).toString();
+                               if (p.value(u"id"_s) != m_other)
+                                   m_data->deletePlan(p.value(u"id"_s).toString(), false);
+                           }
+                       return texts.contains(u"UI-Vibrato Takt 5"_s) && texts.join(u'\n').count(u"UI-Vibrato"_s) == 2;
+                   })
+                // Not written for another reason than the gate (a full disk): the window stays with the text
+                << act(u"the note opened, and nothing can be written"_s, [this, noteEditor] {
+                       QMetaObject::invokeMethod(noteEditor(), "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, m_text));
+                       QSqlQuery q(m_app->database()->connection());
+                       q.exec(u"CREATE TEMP TRIGGER ui_full BEFORE UPDATE ON note BEGIN SELECT RAISE(ABORT, 'full'); END"_s);
+                   })
+                << see(u"^Notiz speichern$"_s) << type(u" und mehr"_s) << tap(u"^Notiz speichern$"_s) << wait(400)
+                << see(u"^Notiz speichern$"_s)
+                << act(u"room again"_s, [this] {
+                       QSqlQuery q(m_app->database()->connection());
+                       q.exec(u"DROP TRIGGER ui_full"_s);
+                   })
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << check(u"the text is saved"_s, [this] { return m_data->get(u"note"_s, m_text).value(u"content"_s).toString().contains(u"und mehr"_s); })
                 << act(u"tidy up"_s, [this] {
                        m_data->deleteNote(m_text, false);
                        m_data->deletePlan(m_other, false);
                        for (const QVariant &v : m_data->tasksOn(m_membership, m_data->today()))
                            m_data->deleteTask(v.toMap().value(u"id"_s).toString(), false);
                    });
+    }
+    // The day and time of a lesson changed here and on the tablet: not mixed, the window shows the
+    // new ones and asks (review round 2 of PR #33)
+    {
+        Case &c = add(u"lesson-elsewhere"_s, u"a lesson moved on another device while its times are changed here"_s);
+        const auto lesson = [this] { return m_data->get(u"lesson"_s, m_text); };
+        c.steps << act(u"a lesson at 14:00, opened"_s, [this] {
+                       m_text = m_data->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 }, { u"auto_name"_s, 0 }, { u"name"_s, u"UI-Ensemble"_s }, { u"weekday"_s, 1 },
+                                                              { u"start_time"_s, u"14:00"_s }, { u"end_time"_s, u"14:45"_s } });
+                       QVariant sheet;
+                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"lesson"_s));
+                       if (auto *editor = sheet.value<QObject *>())
+                           QMetaObject::invokeMethod(editor, "edit", Q_ARG(QVariant, m_text), Q_ARG(QVariant, -1));
+                   })
+                << see(u"combobox:^Wochentag$"_s)
+                << act(u"the tablet moves it to 16:00"_s, [this] {
+                       m_app->store()->update(u"lesson"_s, m_text, { { u"start_time"_s, u"16:00"_s }, { u"end_time"_s, u"16:45"_s } });
+                   })
+                << tap(u"edit:^Ende$"_s) << typeTime(u"15:00"_s) << tap(u"^Speichern$"_s)
+                << see(u"^Tag oder Uhrzeit dieses Unterrichts wurden inzwischen"_s) << snap(u"lesson-elsewhere"_s)
+                << check(u"nothing is saved"_s, [lesson] { return lesson().value(u"start_time"_s) == u"16:00"_s && lesson().value(u"end_time"_s) == u"16:45"_s; })
+                << tap(u"edit:^Ende$"_s) << typeTime(u"17:00"_s) << tap(u"^Speichern$"_s) << gone(u"combobox:^Wochentag$"_s)
+                << check(u"16:00 to 17:00"_s, [lesson] { return lesson().value(u"start_time"_s) == u"16:00"_s && lesson().value(u"end_time"_s) == u"17:00"_s; })
+                << act(u"tidy up"_s, [this] { m_data->deleteLesson(m_text); });
     }
     // Practice book: tasks of a coupled student typed with the keyboard. Enter in the title
     // goes to a hint, Enter in a hint makes the next one, Enter in an empty hint a new task

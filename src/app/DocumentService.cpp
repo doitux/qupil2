@@ -745,7 +745,7 @@ QString DocumentService::archiveEvent(const QString &eventId, bool last)
     for (const QVariant &v : entries)
         if (alone && v.toMap().value(u"title"_s).toString() == title)
             same << v;
-    const QString id = storeArchive(u"event_archive"_s, eventId, same, { { u"title"_s, title } }, html, last);
+    const QString id = storeArchive(u"event_archive"_s, eventId, { { u"title"_s, title } }, html, last);
     return write.end(!id.isEmpty()) ? id : QString();
 }
 
@@ -1006,13 +1006,15 @@ QString DocumentService::archiveAndDeleteEvent(const QString &eventId)
     return write.end(m_data->deleteEvent(eventId)) ? QString() : u"delete"_s;
 }
 
-QString DocumentService::storeArchive(const QString &entity, const QString &of, const QVariantList &there, const QVariantMap &fields,
+QString DocumentService::storeArchive(const QString &entity, const QString &of, const QVariantMap &fields,
                                       const QString &html, bool last)
 {
     // An entry is never written over: other content is another entry – an earlier state, another
     // event of that name, another device's archive of the same student (S1). The same content of the
     // same student again is the entry that is there: its id is made of both, on every device. Two
-    // students of one name have one each, whatever is written about them (review round 1 of PR #33).
+    // students of one name have one each, whatever is written about them (review round 1 of PR #33); an
+    // entry whose id does not tell whose it is stays alone, the name says nothing: it can have been
+    // corrected since (round 2). Better one entry too many.
     // Before it is deleted it gets an entry of its own, in place of one that is there: another
     // device may have taken that one out of the archive already, and then there would be none
     Qupil::Store *store = m_data->m_store;
@@ -1031,9 +1033,8 @@ QString DocumentService::storeArchive(const QString &entity, const QString &of, 
     QStringList same;
     if (known && ArchiveFormat::sameContent(stored(own), html))
         same << own;
-    for (const QVariant &v : there)
-        if (const QString entry = v.toMap().value(u"id"_s).toString(); !same.contains(entry) && ArchiveFormat::sameContent(stored(entry), html))
-            same << entry;
+    if (store->exists(entity, of) && store->get(entity, of).value(u"deleted"_s).toInt() == 0 && ArchiveFormat::sameContent(stored(of), html))
+        same << of;   // an older Qupil 2's
     QString id = last ? QString() : same.value(0);
     if (m_data->failedReads() != failedBefore) {
         qWarning("Archive: an entry cannot be read, nothing is archived");
@@ -1074,10 +1075,6 @@ QString DocumentService::archiveStudent(const QString &studentId, bool last)
     }
     const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
                                { u"archived_on"_s, m_data->today() } };
-    // Entries made before their id told whose they are: with one student of that name, also counting the deleted
-    const QVariantList same = m_data->rows(u"SELECT id FROM student_archive WHERE deleted = 0 AND forename = ? AND surname = ? "
-                                           u"AND (SELECT COUNT(*) FROM student WHERE forename = ? AND surname = ?) = 1 ORDER BY id"_s,
-                                           { s.value(u"forename"_s), s.value(u"surname"_s), s.value(u"forename"_s), s.value(u"surname"_s) });
-    const QString id = storeArchive(u"student_archive"_s, studentId, same, fields, html, last);
+    const QString id = storeArchive(u"student_archive"_s, studentId, fields, html, last);
     return write.end(!id.isEmpty()) ? id : QString();
 }

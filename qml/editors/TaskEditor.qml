@@ -276,8 +276,10 @@ Sheet {
         }
         // Done in an earlier lesson: closed where it was, it does not come along
         for (let i = 0; i < tasks.count; ++i)
-            if (tasks.get(i).carried && tasks.get(i).done)
-                Data.closeTask(tasks.get(i).tid, true)
+            if (tasks.get(i).carried && tasks.get(i).done && !Data.closeTask(tasks.get(i).tid, true)) {
+                editor.notSaved()
+                return
+            }
         const list = taskList(true)
         const all = editor.forAll && editor.groupSize > 1
         if (editor.planMode) {

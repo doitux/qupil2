@@ -959,7 +959,9 @@ ApplicationWindow {
         Accessible.name: toast.show ? toast.text : ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        // Over the big button of a sheet on a phone it swallowed the next tap on Save, and behind the
+        // keyboard nobody saw it
+        anchors.bottomMargin: 24 + (Nav.openSheets > 0 && window.width < 720 ? 76 : 0) + Nav.keyboardInset
         width: Math.min(toastText.implicitWidth + 40 + (undoButton.visible ? undoButton.implicitWidth + 12 : 0), parent.width - 40)
         height: Math.max(toastText.implicitHeight + 24, undoButton.visible ? 48 : 0)
         radius: 14

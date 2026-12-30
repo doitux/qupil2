@@ -674,8 +674,26 @@ bool Store::isHidden(const QVariantMap &membership) const
             || get(u"student"_s, membership.value(u"student_id"_s).toString()).value(u"deleted"_s).toInt() != 0);
 }
 
+//! What the student said from the booklet, as far as this change speaks of it: the ids of the questions
+//! of all couplings, the answer to the task. Read or sent again is not said anew (as in the archive)
+QStringList Store::answers(const Change &c) const
+{
+    QStringList all;
+    if (c.entity == u"task"_s && c.fields.contains(u"feedback"_s)) {
+        const QJsonObject o = QJsonDocument::fromJson(get(c.entity, c.rowId).value(u"feedback"_s).toString().toUtf8()).object();
+        all << u"%1 %2 %3"_s.arg(o.value(u"practiced"_s).toInt()).arg(o.value(u"works"_s).toInt()).arg(int(o.value(u"done"_s).toBool()));
+    } else if (c.entity == u"coupling"_s && c.fields.contains(u"questions"_s)) {
+        const QString student = c.fields.value(u"student_id"_s, get(c.entity, c.rowId).value(u"student_id"_s)).toString();
+        for (const QVariantMap &one : select(c.entity, u"student_id = ?"_s, { student }))
+            for (const QJsonValue &q : QJsonDocument::fromJson(one.value(u"questions"_s).toString().toUtf8()).array())
+                if (const QString id = q.toObject().value(u"id"_s).toString(); !all.contains(id))
+                    all << id;
+    }
+    return all;
+}
+
 //! In applyRemote: c was merged; what of it could be seen nowhere now
-QStringList Store::mayBeHidden(const Change &c, bool applied) const
+QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList &answersBefore) const
 {
     const bool ofLesson = kWritten.contains(c.entity), ofStudent = kOwnWriting.contains(c.entity);
     if (!ofLesson && !ofStudent && c.entity != u"student"_s && c.entity != u"membership"_s)
@@ -708,11 +726,16 @@ QStringList Store::mayBeHidden(const Change &c, bool applied) const
     const QVariantMap membership = ofLesson ? get(u"membership"_s, row.value(u"membership_id"_s).toString()) : QVariantMap();
     const QString student = (ofLesson ? membership : row).value(u"student_id"_s).toString();
     const bool hidden = ofLesson ? isHidden(membership) : get(u"student"_s, student).value(u"deleted"_s).toInt() != 0;
+    const QStringList said = applied ? answers(c) : answersBefore;
+    const bool answered = std::any_of(said.cbegin(), said.cend(), [&](const QString &one) { return !answersBefore.contains(one); });
+    // A coupling is ended, not deleted: a question in it that was not known here when the student was
+    if (c.entity == u"coupling"_s && answered && hidden && deletedHere(u"student"_s, student))
+        return { u"text/"_s + student };
     if (row.value(u"deleted"_s).toInt() == 0)
         return !hidden ? QStringList() : QStringList { ofLesson ? u"membership/"_s + membership.value(u"id"_s).toString() : u"student/"_s + student };
     // Deleted here, and now a text comes that was not known here then: it is in no archive either.
     // Also when the student is back already: what is seen of them says nothing of this one
-    const bool written = applied && has((ofLesson ? kWritten : kOwnWriting).value(c.entity)) && deletedHere(c.entity, c.rowId);
+    const bool written = applied && (answered || has((ofLesson ? kWritten : kOwnWriting).value(c.entity))) && deletedHere(c.entity, c.rowId);
     return written && (hidden || goneWith(student, c.entity, c.rowId)) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
@@ -801,12 +824,13 @@ int Store::applyRemote(const QList<Change> &changes)
                 break;
             }
         }
+        const QStringList before = history ? QStringList() : answers(c);
         const int result = merge(def, c, origin);
         if (!(ok = result >= 0))
             break;
         applied += result;
         if (!history)
-            for (const QString &one : mayBeHidden(c, result > 0))
+            for (const QString &one : mayBeHidden(c, result > 0, before))
                 hidden.insert(one);
     }
     if (ok && !hidden.isEmpty()) {

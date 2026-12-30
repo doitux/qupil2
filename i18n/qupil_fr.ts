@@ -662,6 +662,11 @@
         <source>Do you really want to delete the selected lesson?</source>
         <translation>Voulez-vous vraiment supprimer le cours sélectionné ?</translation>
     </message>
+    <message id="lesson.time_changed">
+        <source>The day or time of this lesson was changed on another device meanwhile. The new one is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the lesson window; nothing was saved yet</extracomment>
+        <translation>Le jour ou l’heure de ce cours ont été modifiés entre-temps sur un autre appareil. Le nouvel horaire est maintenant affiché ici. Veuillez le vérifier et enregistrer de nouveau.</translation>
+    </message>
     <message id="lesson.individual_one_student">
         <source>An individual lesson can only have one student. Please change the number of students to save.</source>
         <translation>Un cours individuel ne peut compter qu’un seul élève. Veuillez modifier le nombre d’élèves pour enregistrer.</translation>
@@ -3989,9 +3994,9 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>%1 est de retour</translation>
     </message>
     <message id="sync.student_back">
-        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.</source>
+        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
         <extracomment>%1: a student&apos;s name</extracomment>
-        <translation>Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois.</translation>
+        <translation>Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois. Les questions et réponses du cahier d’exercices se trouvent ensuite dans l’archive.</translation>
     </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>

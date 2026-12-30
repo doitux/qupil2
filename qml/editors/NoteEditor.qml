@@ -91,6 +91,13 @@ Sheet {
     //! then nothing of it is written, another device may have changed it meanwhile (S1)
     function textToSave(stored) { return formatter.markup() === loadedNote ? stored : formatter.markup() }
     function dayToSave() { return date === loadedDate ? "" : date }
+    //! Refused at the gate (OP-54) the window closes with the reason; not written, it stays with the text
+    function refuse(reason, text) {
+        if (reason === "")
+            notSaved()
+        else
+            Nav.toast(text)
+    }
     function changed() {
         return formatter.markup() !== loadedNote || (withTasks && lessonTasks.snapshot() !== loadedTasks)
     }
@@ -345,9 +352,23 @@ Sheet {
             loadedPlan = d.loaded.plan
             loadedDate = d.loaded.date
         }
+        if (!d.loaded && (noteId || planId)) {
+            // Kept by a Qupil that did not note what it had loaded: whether its text was typed or is
+            // only older than the stored one, nobody can tell. The same: nothing changed. Another: both
+            // stay, the draft becomes one of its own (S1, review round 2 of PR #33)
+            const there = Data.get(planId ? "plan" : "note", planId || noteId)
+            if ((there.content || "") === d.content) {
+                loadedNote = d.content
+                loadedStored = noteId ? there.content : ""
+                loadedPlan = planId ? there.content : ""
+                date = loadedDate = there.date || date
+            } else {
+                noteId = planId = ""
+            }
+        }
         noteText.text = Data.noteHtml(d.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
-        if (d.loaded && d.content === d.loaded.note)
+        if ((noteId || planId) && d.content === loadedNote)
             loadedNote = formatter.markup()   // untouched, also if it is written a little differently now
         // The line above the text (as for a note started from an older one), with "Clear"
         copiedText = qsTrId("note.draft_restored").arg(d.savedOn ? Data.formatDate(d.savedOn) : "").arg(d.savedAt || "")
@@ -408,8 +429,8 @@ Sheet {
                 savedPlan = Data.savePlan(membershipId, planId, planId ? dayToSave() : date, planId ? textToSave(loadedPlan) : content, shared, loadedPlan)
                 if (savedPlan === "") {
                     // A new plan goes into the one of that day: only its copies can refuse
-                    Nav.toast(planId === "" || Data.gateRefusal("plan", planId, shared, loadedPlan, false) === "copy"
-                              ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
+                    const why = planId !== "" ? Data.gateRefusal("plan", planId, shared, loadedPlan, false) : App.testMode && shared ? "copy" : ""
+                    refuse(why, why === "copy" ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
                     return
                 }
             } else if (fromPlanId) {
@@ -417,15 +438,16 @@ Sheet {
                 savedNote = noteId === "" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
                           : Data.planIntoNote(fromPlanId, noteId, content, rest, fromPlanLoaded, loadedStored, loadedPrivate) ? noteId : ""
                 if (savedNote === "") {
-                    Nav.toast(qsTrId("note.from_plan.failed"))
+                    refuse(Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded, false)
+                           || (noteId !== "" ? Data.gateRefusal("note", noteId, false, loadedStored, loadedPrivate) : ""), qsTrId("note.from_plan.failed"))
                     return
                 }
             }
             else if (noteId)
             {
                 if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {
-                    Nav.toast(Data.gateRefusal("note", noteId, shared, loadedStored, loadedPrivate) === "copy"
-                              ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
+                    const why = Data.gateRefusal("note", noteId, shared, loadedStored, loadedPrivate)
+                    refuse(why, why === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
                     return   // nothing of the window is saved; opened again, it shows the new state
                 }
             }

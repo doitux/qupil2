@@ -238,16 +238,20 @@ again as a former one, without a lesson time, and Qupil says so in a window. A t
 changed elsewhere before the deletion was known there counts as well, on the device that deleted,
 also when the student is back already for another reason: that device remembers what went with the
 student (`gone_with/…` in `meta`), so that something deleted on purpose before or after stays deleted.
+A question or an answer to a task that another device had read from the booklet counts as such a text,
+a question also in a coupling that has ended; read or sent again is nothing new.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
-of an `event_item` whose `piece_id` names the deleted student's own piece (nobody can take that one
-out any more, an older Qupil neither). Both together mean "a student's piece, written in"; an
+of an `event_item` of its own in place of the old one: an older Qupil that takes out another
+player's piece deletes the items it knows, by their id. Its `piece_id` names the deleted student's
+own piece. Both together mean "a student's piece, written in"; an
 `external_id` alone is a contribution from outside. Past is what had begun when the student was
 deleted.
 What a new device gets with its first sync is history and stays as it is. Archive entries are
 never written over: each archiving with other content is an entry of its own. The id of an entry is
 made of the student (or event) and the content, so the same archiving on two devices is one entry
-and two students of one name have two.
+and two students of one name have two. Archived and deleted at once, each device makes an entry with
+an id of its own: deleted on two devices, there are two of the same (none could be missing).
 
 ## Code
 

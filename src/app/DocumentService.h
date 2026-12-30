@@ -129,9 +129,9 @@ signals:
 private:
     QUrl writeAndOpen(const QString &html, const QString &baseName, bool landscape);
     void convertNext();
-    //! of: the archived student or event; there: older entries of that name if they can only be theirs;
-    //! last: it is deleted next. The id of the new entry or of the one with this content
-    QString storeArchive(const QString &entity, const QString &of, const QVariantList &there, const QVariantMap &fields, const QString &html, bool last);
+    //! of: the archived student or event; last: it is deleted next. The id of the new entry or of the
+    //! one with this content
+    QString storeArchive(const QString &entity, const QString &of, const QVariantMap &fields, const QString &html, bool last);
     QString archiveStudent(const QString &studentId, bool last);
     QString archiveEvent(const QString &eventId, bool last);
 

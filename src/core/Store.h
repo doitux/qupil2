@@ -187,7 +187,8 @@ signals:
 
 private:
     bool isHidden(const QVariantMap &membership) const;
-    QStringList mayBeHidden(const Change &c, bool applied) const;
+    QStringList mayBeHidden(const Change &c, bool applied, const QStringList &answersBefore) const;
+    QStringList answers(const Change &c) const;
     bool deletedHere(const QString &entity, const QString &id) const;
     bool goneWith(const QString &student, const QString &entity, const QString &id) const;
     bool hasOwnWriting(const QString &student) const;

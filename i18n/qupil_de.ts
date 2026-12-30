@@ -662,6 +662,11 @@
         <source>Do you really want to delete the selected lesson?</source>
         <translation>Möchten Sie den ausgewählten Unterricht wirklich löschen?</translation>
     </message>
+    <message id="lesson.time_changed">
+        <source>The day or time of this lesson was changed on another device meanwhile. The new one is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the lesson window; nothing was saved yet</extracomment>
+        <translation>Tag oder Uhrzeit dieses Unterrichts wurden inzwischen auf einem anderen Gerät geändert. Hier steht jetzt der neue Termin. Bitte prüfen und noch einmal speichern.</translation>
+    </message>
     <message id="lesson.individual_one_student">
         <source>An individual lesson can only have one student. Please change the number of students to save.</source>
         <translation>Sie können einem Einzelunterricht nicht mehr als einen Schüler zuweisen.
@@ -3990,9 +3995,9 @@ Vorher legt Qupil ein Backup an, das Sie gleich danach wiederherstellen können.
         <translation>%1 ist wieder da</translation>
     </message>
     <message id="sync.student_back">
-        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more.</source>
+        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
         <extracomment>%1: a student&apos;s name</extracomment>
-        <translation>Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen.</translation>
+        <translation>Auf einem anderen Gerät gab es noch einen Eintrag, der beim Löschen nicht bekannt war. Damit nichts verloren geht, steht %1 wieder in der Schülerliste, ohne Unterrichtstermin. Nach dem Lesen bitte noch einmal archivieren und löschen. Fragen und Antworten aus dem Übeheft stehen dann im Archiv.</translation>
     </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>
