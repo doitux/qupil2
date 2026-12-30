@@ -609,7 +609,7 @@ private slots:
             if (!rest.isEmpty()) {   // what is left is planned for the next lesson
                 const auto left = s->select(u"plan"_s, u"date = ?"_s, { next });
                 QCOMPARE(left.size(), 1);
-                QCOMPARE(left.first().value(u"content"_s).toString(), way.endsWith(u"joined"_s) ? u"Bogen\n\nEtüde"_s : u"Etüde"_s);
+                QCOMPARE(left.first().value(u"content"_s).toString(), way.endsWith(u"joined"_s) ? u"Bogen\nEtüde"_s : u"Etüde"_s);
             }
         }
         // Taken over once more, with the point: it stays gone

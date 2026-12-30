@@ -860,14 +860,19 @@ QJsonObject DataService::bookletFrame(const QVariantMap &c, const QStringList &m
     // Coming events the student plays in (with the piece)
     QJsonArray events;
     if (!memberships.isEmpty()) {
-        for (const QVariant &v : rows(u"SELECT e.date, e.time, e.title, e.location, p.title AS piece FROM event e "
-                                      u"JOIN event_item i ON i.event_id = e.id AND i.deleted = 0 "
-                                      u"JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 "   // names one copy of a group's
-                                      u"WHERE e.deleted = 0 AND e.state = 0 AND e.date >= ? AND EXISTS (SELECT 1 FROM piece own WHERE own.deleted = 0 "
-                                      u"AND own.membership_id IN (%1) AND (own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key))) "
-                                      u"ORDER BY e.date, e.time, i.position, i.id"_s.arg(placeholders(memberships.size())),
-                                      QVariantList { todayIso } + QVariantList(memberships.cbegin(), memberships.cend()))) {
+        // The item names one copy of a group's piece. Each reads what their own says: another's may have
+        // been written for them alone (S4)
+        QString last;
+        for (const QVariant &v : rows(u"SELECT i.id AS item, e.date, e.time, e.title, e.location, own.title AS piece FROM event e "
+                                      u"JOIN event_item i ON i.event_id = e.id AND i.deleted = 0 JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 "
+                                      u"JOIN piece own ON own.deleted = 0 AND own.membership_id IN (%1) "
+                                      u"AND (own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key)) "
+                                      u"WHERE e.deleted = 0 AND e.state = 0 AND e.date >= ? "
+                                      u"ORDER BY e.date, e.time, i.position, i.id, (own.id = p.id) DESC, own.id"_s.arg(placeholders(memberships.size())),
+                                      QVariantList(memberships.cbegin(), memberships.cend()) << todayIso)) {
             const QVariantMap e = v.toMap();
+            if (e.value(u"item"_s).toString() == std::exchange(last, e.value(u"item"_s).toString()))
+                continue;   // a copy in each of two lessons
             events.append(QJsonObject { { u"date"_s, e.value(u"date"_s).toString() }, { u"time"_s, e.value(u"time"_s).toString() },
                                         { u"name"_s, e.value(u"title"_s).toString() },
                                         { u"place"_s, e.value(u"location"_s).toString() },
@@ -982,7 +987,7 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
     Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return false;
-    const QString left = NoteFormat::normalized(rest);
+    const QString left = NoteFormat::normalized(rest), key = Qupil::newId();
     const qint64 before = m_store->lastTime();
     bool ok = true;
     for (const QString &copy : forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId }) {
@@ -990,8 +995,9 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
         // as it is, at worst with a point that is in the note or a task by now
         if (NoteFormat::normalized(m_store->get(u"plan"_s, copy).value(u"content"_s).toString()) != NoteFormat::normalized(loaded))
             continue;
-        ok = ok && (left.trimmed().isEmpty() ? m_store->remove(u"plan"_s, copy)
-                                             : m_store->update(u"plan"_s, copy, { { u"content"_s, left } }) && !postponePlan(copy, false).isEmpty());
+        // What is left is a plan of its own: written over the old one it would take away what another
+        // device has added there and is not known here yet
+        ok = ok && (left.trimmed().isEmpty() || planNext(copy, left, key)) && m_store->remove(u"plan"_s, copy);
     }
     return write.end(ok && m_store->rememberTakenOver(before));
 }

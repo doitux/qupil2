@@ -273,7 +273,11 @@ private slots:
             QVERIFY(!m_data->notes(m_membership).isEmpty() || !m_data->tasksOn(m_membership, day).isEmpty());
         // Known as it is: taken off as always
         QVERIFY(take(plan, longer));
-        QCOMPARE(text(plan), rest);
+        QCOMPARE(text(plan), QString());
+        // What is left is a plan of its own for the next lesson
+        const auto left = m_store->select(u"plan"_s, u"date = ?"_s, { m_data->nextLessonDate(m_membership, day) });
+        QCOMPARE(left.size(), rest.isEmpty() ? 0 : 1);
+        QCOMPARE(left.value(0).value(u"content"_s).toString(), rest);
     }
 
     void aPointThatBeginsWithLessThan()
@@ -283,8 +287,9 @@ private slots:
         const QString day = u"2026-11-17"_s, point = u"<f in Takt 8, dann leiser"_s;
         const QString plan = m_data->savePlan(m_membership, {}, day, u"Etüde\n\n"_s + point, false, {});
         QVERIFY(!m_data->planToNote(plan, u"Etüde"_s, point, false, m_store->get(u"plan"_s, plan).value(u"content"_s).toString()).isEmpty());
-        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 0);
-        QVERIFY(m_store->get(u"plan"_s, plan).value(u"content"_s).toString().contains(point));
+        const auto left = m_store->select(u"plan"_s, u"date = ?"_s, { m_data->nextLessonDate(m_membership, day) });
+        QCOMPARE(left.size(), 1);
+        QVERIFY(left.first().value(u"content"_s).toString().contains(point));
         const QVariantList tasks { QVariantMap { { u"title"_s, u"Etüde"_s }, { u"hints"_s, QStringList { u"<f in Takt 8"_s, u"<p> am Ende"_s, u"langsam"_s } } },
                                    QVariantMap { { u"title"_s, QString() }, { u"hints"_s, QStringList { u"<b> ab Takt 9"_s } } } };
         const QVariantList back = m_data->blocksAsTasks(m_data->tasksAsBlocks(tasks));

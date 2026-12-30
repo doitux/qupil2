@@ -1460,6 +1460,27 @@ bool DataService::deletePlan(const QString &id, bool forAll)
     return write.end(ok);
 }
 
+//! The plan for the lesson of that day, but not \a except
+QVariantMap DataService::planOn(const QString &membershipId, const QString &date, const QString &except) const
+{
+    const QStringList all = together(membershipId);
+    return rows(u"SELECT id, content FROM plan WHERE deleted = 0 AND membership_id IN (%1) AND date = ? AND id <> ? LIMIT 1"_s.arg(placeholders(all.size())),
+                QVariantList(all.cbegin(), all.cend()) << date << except).value(0).toMap();
+}
+
+//! Plans \a text for the lesson after the plan's: in the plan that is there, or a new one of \a groupKey
+bool DataService::planNext(const QString &planId, const QString &text, const QString &groupKey)
+{
+    Qupil::Store::Transaction write(m_store);
+    const QVariantMap p = m_store->get(u"plan"_s, planId);
+    const QString membership = p.value(u"membership_id"_s).toString(), target = nextLessonDate(membership, p.value(u"date"_s).toString());
+    if (const QVariantMap there = planOn(membership, target, planId); !there.isEmpty())
+        return write.end(m_store->update(u"plan"_s, there.value(u"id"_s).toString(),
+                                         { { u"content"_s, NoteFormat::joined(there.value(u"content"_s).toString(), text) } }));
+    return write.end(!m_store->create(u"plan"_s, { { u"membership_id"_s, membershipOn(membership, target) }, { u"group_key"_s, groupKey },
+                                                   { u"date"_s, target }, { u"content"_s, text } }).isEmpty());
+}
+
 QString DataService::postponePlan(const QString &id, bool forAll)
 {
     Qupil::Store::Transaction write(m_store);
@@ -1473,11 +1494,7 @@ QString DataService::postponePlan(const QString &id, bool forAll)
         const QVariantMap p = m_store->get(u"plan"_s, copy);
         // A plan for that lesson already: the points go there
         const QString membership = p.value(u"membership_id"_s).toString();
-        const QStringList all = together(membership);
-        const QVariantList there = rows(u"SELECT id, content FROM plan WHERE deleted = 0 AND membership_id IN (%1) AND date = ? AND id <> ? LIMIT 1"_s
-                                            .arg(placeholders(all.size())),
-                                        QVariantList(all.cbegin(), all.cend()) << target << copy);
-        if (there.isEmpty()) {
+        if (planOn(membership, target, copy).isEmpty()) {
             // Lessons kept together: Monday's plan moved to Thursday is Thursday's
             QVariantMap fields { { u"date"_s, target } };
             const QString own = membershipOn(membership, target);
@@ -1485,10 +1502,7 @@ QString DataService::postponePlan(const QString &id, bool forAll)
                 fields.insert(u"membership_id"_s, own);
             ok = ok && m_store->update(u"plan"_s, copy, fields);
         } else {
-            const QVariantMap t = there.first().toMap();
-            ok = ok && m_store->update(u"plan"_s, t.value(u"id"_s).toString(),
-                                       { { u"content"_s, NoteFormat::joined(t.value(u"content"_s).toString(), p.value(u"content"_s).toString()) } })
-                 && m_store->remove(u"plan"_s, copy);
+            ok = ok && planNext(copy, p.value(u"content"_s).toString(), {}) && m_store->remove(u"plan"_s, copy);
         }
     }
     return write.end(ok && m_store->rememberTakenOver(before)) ? target : QString();

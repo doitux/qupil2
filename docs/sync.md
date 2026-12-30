@@ -257,7 +257,8 @@ changed what the programme shows, the event is in the list again with its whole 
 says so. What was taken out of the programme before stays out.
 A plan that became a note or tasks, or was joined with the next one, is there again when another device
 had added something to it: nobody deleted that (for a year;
-a device that was away longer adds to a deleted plan). A plan deleted on purpose stays deleted.
+a device that was away longer adds to a deleted plan). A plan deleted on purpose stays deleted. What is left
+of a plan is a new one for the next lesson, not the old one written over.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
 of an `event_item` of its own in place of the old one: an older Qupil that takes out another

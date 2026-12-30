@@ -5050,8 +5050,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return lost && (hidden || goneWith(student, c.entity, c.rowId) || wasTakenOver",
-    "replace": "return lost && (hidden || wasTakenOver"
+    "find": "return lost && (hidden || goneWith(student, c.entity, c.rowId) || (",
+    "replace": "return lost && (hidden || ("
    }
   ],
   "unit": {
@@ -6305,8 +6305,68 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "(own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key))) \"\n                                      u\"ORDER BY e.date, e.time, i",
-    "replace": "(own.id = p.id)) \"\n                                      u\"ORDER BY e.date, e.time, i"
+    "find": "own.membership_id IN (%1) \"\n                                      u\"AND (own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key)) \"",
+    "replace": "own.membership_id IN (%1) \"\n                                      u\"AND own.id = p.id \""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aGroupsPieceIsInEveryBooklet",
+   "expect": "played(ben)"
+  }
+ },
+ {
+  "name": "P4 N plan back: only with a point more",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(point && wasTakenOver",
+    "replace": "(wasTakenOver"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPlanOnlyMovedElsewhereStaysTakenOver",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N plan back: the rest is a plan of its own",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "(left.trimmed().isEmpty() || planNext(copy, left, key)) && m_store->remove(u\"plan\"_s, copy);",
+    "replace": "(left.trimmed().isEmpty() ? m_store->remove(u\"plan\"_s, copy) : m_store->update(u\"plan\"_s, copy, { { u\"content\"_s, left } }) && !postponePlan(copy, false).isEmpty());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPointAddedToAPlanThatWasTakenOver",
+   "expect": "p.value"
+  }
+ },
+ {
+  "name": "P4 N programme: the booklet says what the student's own copy says",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "own.title AS piece",
+    "replace": "p.title AS piece"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aGroupsPieceIsInEveryBooklet",
+   "expect": "played(ben)"
+  }
+ },
+ {
+  "name": "P4 N programme: once in the booklet of a student with two lessons",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (e.value(u\"item\"_s).toString() == std::exchange(last, e.value(u\"item\"_s).toString()))",
+    "replace": "if (false && last.isEmpty())"
    }
   ],
   "unit": {

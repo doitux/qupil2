@@ -640,6 +640,7 @@ GATE = "gateAllows("
 GATE_NOT_NEEDED = {
     "addNote": "a new note: nothing was loaded (a copy's source is asked with sourceNowPrivate)",
     "postponePlan": "moves a plan to the next lesson; joins texts read now, nothing from a window",
+    "planNext": "the next lesson's plan for postponePlan (a text read now) and finishPlan (asked the gate for its plan); joined with the text there as it is now",
     "setNoteVisibility": "writes only the switch the window changed, never a text",
     "keepNotePrivate": "only makes private (the safe direction)",
     "appendToNote": "adds a block to the note of the day as it is now (planToTasks asked the gate for its plan); updateNote asks the gate again",

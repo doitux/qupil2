@@ -825,7 +825,9 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
     }
     if (!deleted)
         return !hidden ? QStringList() : QStringList { ofLesson ? u"membership/"_s + membership.value(u"id"_s).toString() : u"student/"_s + student };
-    return lost && (hidden || goneWith(student, c.entity, c.rowId) || wasTakenOver(c.entity, c.rowId)) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
+    // A plan taken over with another day over there: what it says is in the note
+    const bool point = std::any_of(after.cbegin(), after.cend(), [&](const QString &one) { return one.startsWith(u"content="_s) && !before.contains(one); });
+    return lost && (hidden || goneWith(student, c.entity, c.rowId) || (point && wasTakenOver(c.entity, c.rowId))) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
 QDateTime Store::deletedAt(const QString &entity, const QString &id) const
