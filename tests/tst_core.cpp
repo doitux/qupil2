@@ -1879,6 +1879,23 @@ private slots:
             for (auto it = expected.cbegin(); it != expected.cend(); ++it)
                 QCOMPARE(s->get(entity, id).value(it.key()).toString(), it.value().toString());
     }
+    void theEndOfAnActivityIsAChangeOfItsOwn()
+    {
+        // Ended on the tablet, then another time on the laptop that does not know: it has ended
+        Database a, b;
+        QFile::remove(file(u"end-a.db"_s));
+        QFile::remove(file(u"end-b.db"_s));
+        QVERIFY(a.open(file(u"end-a.db"_s)) && b.open(file(u"end-b.db"_s)));
+        Store laptop(&a), tablet(&b);
+        const QString id = laptop.create(u"activity"_s, { { u"continuous"_s, 1 }, { u"weekday"_s, 1 }, { u"time"_s, u"17:00"_s } });
+        QVERIFY(tablet.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(tablet.update(u"activity"_s, id, { { u"end_date"_s, u"2026-12-20"_s } }));
+        QTest::qSleep(2);
+        QVERIFY(laptop.update(u"activity"_s, id, { { u"time"_s, u"17:15"_s } }));
+        QVERIFY(laptop.applyRemote(tablet.changesSince({})) >= 0);
+        QCOMPARE(laptop.get(u"activity"_s, id).value(u"end_date"_s).toString(), u"2026-12-20"_s);
+        QCOMPARE(laptop.get(u"activity"_s, id).value(u"time"_s).toString(), u"17:15"_s);
+    }
     void whatBelongsToTheStudentBringsThemBack_data()
     {
         QTest::addColumn<QString>("what");

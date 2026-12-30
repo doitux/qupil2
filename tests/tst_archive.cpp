@@ -403,6 +403,103 @@ private slots:
         QFile::remove(m_dir.filePath(file));
     }
 
+    void aReminderGivenElsewhereStaysWithoutTheStudent_data()
+    {
+        QTest::addColumn<bool>("ofLesson");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<bool>("newText");
+        for (const bool ofLesson : { false, true })
+            for (const QString &to : { u"all"_s, u"lesson"_s, u"student"_s, u"deleted student"_s })
+                for (const bool text : { false, true })
+                    QTest::newRow(qPrintable(u"%1 to %2%3"_s.arg(ofLesson ? u"lesson"_s : u"student"_s, to, text ? u", new text"_s : QString()))) << ofLesson << to << text;
+    }
+
+    void aReminderGivenElsewhereStaysWithoutTheStudent()
+    {
+        // The reminder of a student (or of a lesson) is made one for somebody else on the tablet; the laptop
+        // does not know and deletes it with the first (fresh check of 30.12.2026)
+        QFETCH(bool, ofLesson);
+        QFETCH(QString, to);
+        QFETCH(bool, newText);
+        QString other;
+        const QString max = m_store->create(u"student"_s, { { u"forename"_s, u"Max"_s }, { u"surname"_s, u"Beispiel"_s } });
+        const QString first = m_store->create(u"lesson"_s, { { u"name"_s, u"Mo 14:00"_s } }), second = m_store->create(u"lesson"_s, { { u"name"_s, u"Di 15:00"_s } });
+        const QString id = m_store->create(u"reminder"_s, { { u"mode"_s, ofLesson ? 3 : 2 }, { u"student_id"_s, ofLesson ? QString() : m_student },
+                                                            { u"lesson_id"_s, ofLesson ? first : QString() }, { u"text"_s, u"Saiten"_s } });
+        QFile::remove(m_dir.filePath(u"moved.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"moved.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVariantMap f { { u"mode"_s, to == u"all"_s ? 0 : to == u"lesson"_s ? 3 : 2 }, { u"student_id"_s, to.endsWith(u"student"_s) ? max : QString() },
+                        { u"lesson_id"_s, to == u"lesson"_s ? second : QString() } };
+        if (newText)
+            f.insert(u"text"_s, u"Notenständer mitbringen"_s);
+        QVERIFY(tablet.update(u"reminder"_s, id, f));
+        if (ofLesson)
+            QVERIFY(m_data->deleteLesson(first));
+        else
+            QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        if (to == u"deleted student"_s)
+            QVERIFY(m_data->deleteStudent(max));
+        const auto sync = [](Store &into, const Store &from) {
+            into.beginSync();
+            into.applyRemote(from.changesSince({}));
+            return into.bringBackHidden();
+        };
+        const QStringList back = sync(*m_store, tablet);
+        QCOMPARE(back, to == u"deleted student"_s ? QStringList { u"Max Beispiel"_s } : QStringList());
+        sync(tablet, *m_store);
+        for (const Store *s : { m_store, &tablet }) {
+            const QVariantMap r = s->get(u"reminder"_s, id);
+            QCOMPARE(r.value(u"deleted"_s).toInt(), 0);
+            QCOMPARE(r.value(u"text"_s).toString(), newText ? u"Notenständer mitbringen"_s : u"Saiten"_s);
+            QCOMPARE(r.value(u"mode"_s).toInt(), f.value(u"mode"_s).toInt());
+            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), ofLesson ? 0 : 1);
+        }
+        // Taken out over there afterwards: stays out
+        QVERIFY(tablet.remove(u"reminder"_s, id));
+        sync(*m_store, tablet);
+        QCOMPARE(m_store->get(u"reminder"_s, id).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void nothingNewBringsNobodyBack()
+    {
+        // The next lesson moves an open task on: the archive says the same day as before; lent and given
+        // back before the sync is not lent (fresh check of 30.12.2026)
+        const QString task = m_store->create(u"task"_s, { { u"membership_id"_s, m_membership }, { u"date"_s, u"2026-11-03"_s }, { u"title"_s, u"Etüde"_s } });
+        const QString music = m_store->create(u"library_item"_s, { { u"title"_s, u"Duette"_s } });
+        QFile::remove(m_dir.filePath(u"same.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"same.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(tablet.update(u"task"_s, task, { { u"date"_s, u"2026-11-10"_s }, { u"since"_s, u"2026-11-03"_s } }));
+        QVERIFY(tablet.update(u"library_item"_s, music, { { u"lent_to"_s, m_student } }));
+        QVERIFY(tablet.update(u"library_item"_s, music, { { u"lent_to"_s, QString() } }));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList());
+    }
+
+    void lentMusicIsSeenWhereItWasLent()
+    {
+        // The other device, an older Qupil, deleted without looking for what it did not know
+        const QString music = m_store->create(u"library_item"_s, { { u"title"_s, u"Duette"_s } });
+        QFile::remove(m_dir.filePath(u"older.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"older.db"_s)));
+        Store older(&d);
+        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(m_store->update(u"library_item"_s, music, { { u"lent_to"_s, m_student } }));
+        QVERIFY(older.remove(u"student"_s, m_student));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(older.changesSince({})) >= 0);
+        QCOMPARE(m_store->bringBackHidden().size(), 1);
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+    }
+
     void aRenamedStudentKeepsTheirEntry()
     {
         // Archived as "Alex", corrected to "Alexander". Another student is called Alex now, with the
