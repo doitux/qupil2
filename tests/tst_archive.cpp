@@ -300,6 +300,56 @@ private slots:
         QCOMPARE(m_store->select(u"student_archive"_s, u"deleted = 0 AND forename = 'Alex'"_s).size(), 2);
     }
 
+    void whatTheArchiveShowsBringsTheStudentBack_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::addColumn<QVariantMap>("change");
+        const auto row = [](const char *name, const QString &entity, const QVariantMap &change) { QTest::newRow(name) << entity << change; };
+        row("a new phone number", u"student"_s, { { u"phone"_s, u"0123"_s } });
+        row("the day of birth", u"student"_s, { { u"birthday"_s, u"2015-04-01"_s } });
+        row("a rented instrument", u"student"_s, { { u"rental"_s, 1 }, { u"rental_since"_s, u"2026-10-01"_s } });
+        row("the time of an activity", u"activity"_s, { { u"time"_s, u"18:00"_s } });
+        row("the end of a piece", u"piece"_s, { { u"state"_s, 4 }, { u"end_date"_s, u"2026-11-30"_s } });
+        row("the day of a note", u"note"_s, { { u"date"_s, u"2026-11-04"_s } });
+        row("the end of the lesson", u"membership"_s, { { u"end_date"_s, u"2026-11-30"_s }, { u"previous_name"_s, u"Di 14:00"_s } });
+        row("lent music", u"library_item"_s, {});
+        row("nothing: sent again", u""_s, {});
+    }
+
+    void whatTheArchiveShowsBringsTheStudentBack()
+    {
+        // Not a list of texts: whatever the archive would show and did not know at the deletion counts
+        // (S1, fresh check of 30.12.2026). Lent music would look as if it were here
+        QFETCH(QString, entity);
+        QFETCH(QVariantMap, change);
+        QHash<QString, QString> ids { { u"student"_s, m_student }, { u"membership"_s, m_membership } };
+        ids.insert(u"activity"_s, m_store->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Orchester"_s }, { u"continuous"_s, 1 } }));
+        ids.insert(u"piece"_s, m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false));
+        ids.insert(u"note"_s, m_data->addNote(m_membership, u"2026-11-03"_s, u"Tonleiter"_s, false));
+        ids.insert(u"library_item"_s, m_store->create(u"library_item"_s, { { u"title"_s, u"Etüden"_s } }));
+        if (entity == u"library_item"_s)
+            change = { { u"lent_to"_s, m_student }, { u"lent_since"_s, u"2026-11-01"_s } };
+        Database d;
+        const QString file = u"shows-%1.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).remove(u' ').remove(u':'));
+        QVERIFY(d.open(m_dir.filePath(file)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        if (!entity.isEmpty())
+            QVERIFY(tablet.update(entity, ids.value(entity), change));
+        else   // a colour of the timetable or a setting is in no archive; the same number again is nothing new
+            QVERIFY(tablet.update(u"student"_s, m_student, { { u"recital_interval"_s, 3 } }));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
+        QCOMPARE(m_store->bringBackHidden().size(), entity.isEmpty() ? 0 : 1);
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), entity.isEmpty() ? 1 : 0);
+        for (auto it = change.cbegin(); it != change.cend(); ++it)
+            QCOMPARE(m_store->get(entity, ids.value(entity)).value(it.key()).toString(), it.value().toString());
+        if (!entity.isEmpty())
+            QCOMPARE(m_store->get(entity, ids.value(entity)).value(u"deleted"_s).toInt(), 0);
+        QFile::remove(m_dir.filePath(file));
+    }
+
     void aRenamedStudentKeepsTheirEntry()
     {
         // Archived as "Alex", corrected to "Alexander". Another student is called Alex now, with the

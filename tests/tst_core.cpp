@@ -1833,6 +1833,52 @@ private slots:
             QVERIFY2(there.exists(u"note"_s, id), qPrintable(id));
     }
 
+    void whatBelongsTogetherIsChangedTogether_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::addColumn<QVariantMap>("record");
+        QTest::addColumn<QVariantMap>("moved");
+        QTest::addColumn<QVariantMap>("changed");
+        QTest::addColumn<bool>("tabletFirst");
+        for (const bool first : { false, true }) {
+            const QByteArray order = first ? ", the tablet syncs first" : ", the laptop syncs first";
+            QTest::newRow("lesson" + order) << u"lesson"_s
+                << QVariantMap { { u"weekday"_s, 1 }, { u"start_time"_s, u"14:00"_s }, { u"end_time"_s, u"14:45"_s } }
+                << QVariantMap { { u"weekday"_s, 3 }, { u"start_time"_s, u"16:00"_s }, { u"end_time"_s, u"16:45"_s } } << QVariantMap { { u"end_time"_s, u"15:00"_s } } << first;
+            QTest::newRow("event" + order) << u"event"_s << QVariantMap { { u"date"_s, u"2026-06-13"_s }, { u"time"_s, u"18:00"_s } }
+                << QVariantMap { { u"date"_s, u"2026-06-20"_s }, { u"time"_s, u"11:00"_s } } << QVariantMap { { u"time"_s, u"17:00"_s } } << first;
+            QTest::newRow("activity" + order) << u"activity"_s << QVariantMap { { u"continuous"_s, 1 }, { u"weekday"_s, 1 }, { u"time"_s, u"18:00"_s } }
+                << QVariantMap { { u"weekday"_s, 4 }, { u"time"_s, u"10:00"_s } } << QVariantMap { { u"time"_s, u"19:00"_s } } << first;
+        }
+    }
+    void whatBelongsTogetherIsChangedTogether()
+    {
+        // Moved on the tablet, then made longer on the laptop that does not know it yet: the last change
+        // counts as a whole, not Thursday 16:00 to 15:00 (fresh check of 30.12.2026)
+        QFETCH(QString, entity);
+        QFETCH(QVariantMap, record);
+        QFETCH(QVariantMap, moved);
+        QFETCH(QVariantMap, changed);
+        QFETCH(bool, tabletFirst);
+        Database a, b;
+        QFile::remove(file(u"group-a.db"_s));
+        QFile::remove(file(u"group-b.db"_s));
+        QVERIFY(a.open(file(u"group-a.db"_s)) && b.open(file(u"group-b.db"_s)));
+        Store laptop(&a), tablet(&b);
+        const QString id = laptop.create(entity, record);
+        QVERIFY(tablet.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(tablet.update(entity, id, moved));
+        QTest::qSleep(2);
+        QVERIFY(laptop.update(entity, id, changed));
+        for (const bool toTablet : { tabletFirst, !tabletFirst })
+            QVERIFY((toTablet ? tablet.applyRemote(laptop.changesSince({})) : laptop.applyRemote(tablet.changesSince({}))) >= 0);
+        QVariantMap expected = record;
+        for (auto it = changed.cbegin(); it != changed.cend(); ++it)
+            expected.insert(it.key(), it.value());
+        for (const Store *s : { &laptop, &tablet })
+            for (auto it = expected.cbegin(); it != expected.cend(); ++it)
+                QCOMPARE(s->get(entity, id).value(it.key()).toString(), it.value().toString());
+    }
     void whatBelongsToTheStudentBringsThemBack_data()
     {
         QTest::addColumn<QString>("what");
@@ -1874,10 +1920,10 @@ private slots:
             QCOMPARE(later.takeBroughtBack(), QStringList { u"Lena Muster"_s });
             QVERIFY(later.takeBroughtBack().isEmpty());
         }
-        // Only a phone number: nothing written, the student stays deleted
+        // Only what no archive shows: the student stays deleted
         QVERIFY(laptop.remove(u"student"_s, lena));
         ipad.beginSync();
-        QVERIFY(ipad.update(u"student"_s, lena, { { u"phone"_s, u"0123"_s } }));
+        QVERIFY(ipad.update(u"student"_s, lena, { { u"recital_interval"_s, 3 } }));
         for (const char *table : { "activity", "reminder", "coupling" })
             for (const QVariantMap &r : laptop.select(QLatin1StringView(table)))
                 QVERIFY(laptop.remove(QLatin1StringView(table), r.value(u"id"_s).toString()));
