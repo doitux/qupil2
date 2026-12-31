@@ -2140,6 +2140,45 @@ private slots:
         QCOMPARE(laptop.get(u"note"_s, note).value(u"content"_s).toString(), u"Tonleiter in Terzen"_s);
     }
 
+    void aBackupIsNotAskedForWhatCameAfterIt_data()
+    {
+        QTest::addColumn<bool>("laptopFirst");
+        QTest::newRow("the deletion comes first") << true;
+        QTest::newRow("the change comes first") << false;
+    }
+    void aBackupIsNotAskedForWhatCameAfterIt()
+    {
+        // A backup of the laptop. Then the iPad changes a note, the laptop knows of it and deletes Lena and the
+        // recital: nothing is unknown. The backup is loaded on another device: both stay deleted, in whichever
+        // order the changes come (check before review round 9)
+        QFETCH(bool, laptopFirst);
+        const QString name = laptopFirst ? u"after-1-%1.db"_s : u"after-2-%1.db"_s;
+        Database a, b, c;
+        QVERIFY(a.open(file(name.arg(u"a"_s))) && b.open(file(name.arg(u"b"_s))));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        const QString note = laptop.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Tonleiter"_s } });
+        const QString recital = laptop.create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(a.verifiedBackupTo(file(name.arg(u"c"_s))));
+        QTest::qWait(5);
+        QVERIFY(ipad.update(u"note"_s, note, { { u"content"_s, u"Tonleiter in Terzen"_s } }) && ipad.update(u"event"_s, recital, { { u"location"_s, u"Saal"_s } }));
+        const QList<Change> changes = ipad.changesSince(laptop.versionVector());
+        QVERIFY(laptop.applyRemote(changes) > 0);
+        QVERIFY(laptop.remove(u"note"_s, note) && laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena) && laptop.removeWhole(u"event"_s, recital));
+        QVERIFY(c.open(file(name.arg(u"c"_s))) && c.resetDeviceId());
+        Store loaded(&c);
+        loaded.beginSync();
+        QList<Change> own;
+        for (const Change &one : laptop.changesSince(loaded.versionVector()))
+            if (one.origin == a.deviceId())
+                own << one;
+        QVERIFY(loaded.applyRemote(laptopFirst ? own : changes) > 0 && loaded.applyRemote(laptopFirst ? changes : own) >= 0);
+        QVERIFY(loaded.bringBackHidden().isEmpty());
+        QVERIFY(loaded.get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0 && loaded.get(u"event"_s, recital).value(u"deleted"_s).toInt() != 0);
+    }
+
     void onlyWhatIsHiddenNowComesBack()
     {
         // An interrupted sync looks again at its next end; a new device takes the past as it is; a
