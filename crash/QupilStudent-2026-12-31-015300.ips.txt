@@ -1,0 +1,32 @@
+captured: 2026-12-31 01:49:19.1012 +0000  launched: 2026-12-31 01:47:18.8484 +0000
+exception: {"codes": "0x0000000000000000, 0x0000000000000000", "rawCodes": [0, 0], "type": "EXC_CRASH", "signal": "SIGKILL"}
+termination: {"code": 2343432205, "flags": 6, "namespace": "FRONTBOARD", "reasons": ["<RBSTerminateContext| domain:10 code:0x8BADF00D explanation:scene-update watchdog transgression: app<de.qupil.student((null))>:14166 exhausted real (wall clock) time allowance of 10.00 seconds", "ProcessVisibility: Background", "ProcessState: Running", "WatchdogEvent: scene-update", "WatchdogVisibility: Background", "WatchdogCPUStatistics: (", "\"Elapsed total CPU time (seconds): 31.190 (user 19.240, system 11.950), 100% CPU\",", "\"Elapsed application CPU time (seconds): 1.024, 3% CPU\"", ") reportType:CrashLog maxTerminationResistance:Interactive>"]}
+thread 0 (of 10 ):
+    ? 0x104b2b260
+    CoreFoundation _CFRuntimeCreateInstance
+    CoreFoundation CFStringCreateMutable
+    CoreFoundation _CFStringCreateWithFormatAndArgumentsReturningMetadata
+    CoreFoundation CFStringCreateWithFormatAndArguments
+    CoreFoundation CFStringCreateWithFormat
+    CoreFoundation -[NSObject(NSObject) description]
+    UIKitCore -[_UIBackgroundTaskInfo description]
+    UIKitCore _doAddBackgroundTask
+    UIKitCore _UIApplicationBeginBackgroundTaskWithExpirationHandler
+    UIKitCore -[_UIAssetManager _clearCachedResources:]
+    CoreFoundation __CFNOTIFICATIONCENTER_IS_CALLING_OUT_TO_AN_OBSERVER__
+    CoreFoundation ___CFXRegistrationPost_block_invoke
+    CoreFoundation _CFXRegistrationPost
+    CoreFoundation _CFXNotificationPost
+    Foundation -[NSNotificationCenter postNotificationName:object:userInfo:]
+    UIKitCore __47-[UIApplication _applicationDidEnterBackground]_block_invoke
+    UIKitCore +[UIViewController _performWithoutDeferringTransitionsAllowingAnimation:actions:]
+    UIKitCore -[UIApplication _applicationDidEnterBackground]
+    UIKitCore __101-[_UISceneLifecycleMultiplexer _evalTransitionToSettings:fromSettings:forceExit:withTransitionStore:]_block_invoke_2
+    UIKitCore _UIScenePerformActionsWithLifecycleActionMask
+    UIKitCore __101-[_UISceneLifecycleMultiplexer _evalTransitionToSettings:fromSettings:forceExit:withTransitionStore:]_block_invoke
+    UIKitCore -[_UISceneLifecycleMultiplexer _performBlock:withApplicationOfDeactivationReasons:fromReasons:]
+    UIKitCore -[_UISceneLifecycleMultiplexer _evalTransitionToSettings:fromSettings:forceExit:withTransitionStore:]
+    UIKitCore -[_UISceneLifecycleMultiplexer uiScene:transitionedFromState:withTransitionContext:]
+    UIKitCore __186-[_UIWindowSceneFBSSceneTransitionContextDrivenLifecycleSettingsDiffAction _performActionsForUIScene:withUpdatedFBSScene:settingsDiff:fromSettings:transitionContext:lifecycleActionType:]_block_invoke
+    UIKitCore +[BSAnimationSettings(UIKit) tryAnimatingWithSettings:fromCurrentState:actions:completion:]
+    UIKitCore _UISceneSettingsDiffActionPerformChangesWithTransitionContextAndCompletion
