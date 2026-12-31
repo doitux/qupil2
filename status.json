@@ -643,19 +643,22 @@
     "tools/dev/check-rules.py",
     "tools/dev/local-test.sh"
   ],
-  "result": "started",
+  "result": "uploaded",
   "build": {
     "number": 69,
     "run_id": 52879980504,
     "sha": "5ef830905993a54dec31ce2c233d8361ad772e2b",
     "url": "https://github.com/doitux/qupil2/actions/runs/52879980504",
     "created": "2026-12-31T01:37:18Z",
-    "status": "in_progress",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "rerun": false,
+    "upload": "success",
+    "whats_new": "success"
   },
-  "written": "2026-12-31T02:37:29+01:00",
-  "headline": "Build 69 gestartet",
+  "written": "2026-12-31T02:56:39+01:00",
+  "headline": "Build 69 hochgeladen",
   "student": {
     "since": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
     "since_build": 61,

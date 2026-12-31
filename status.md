@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2026-12-30 22:05
 
-**Build 69 gestartet**
+**Build 69 hochgeladen**
 
-- Build 69 (Commit 5ef8309): in_progress, Upload: -, Testtext: -
+- Build 69 (Commit 5ef8309): success, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/52879980504
 - Seit Build 67 (Commit 76bb382)
 
