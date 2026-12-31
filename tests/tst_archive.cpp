@@ -1769,6 +1769,7 @@ private slots:
         // before the day does not play, also when the day is over; whoever played stays
         const auto now = qScopeGuard([] { Clock::pretend({}); });
         Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        m_db->clock().setWallClock([] { return Clock::now().toMSecsSinceEpoch(); });   // what is written has that time too
         const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
         const auto join = [&](const QString &name) {
             const QString s = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s }, { u"birthday"_s, u"2015-08-01"_s } });

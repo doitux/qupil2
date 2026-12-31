@@ -1824,7 +1824,11 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
     const qint64 then = playedAt(e);
     QVariantMap row { { u"itemId"_s, item.value(u"id"_s) } };
     const QString external = item.value(u"external_id"_s).toString();
-    if (!external.isEmpty()) {
+    // Written in for a student who was deleted (keepProgrammes): that is about what was over then. An event that
+    // was put off meanwhile and began later, or is still to come, is played by who has the piece
+    const bool putOff = !external.isEmpty() && !item.value(u"piece_id"_s).toString().isEmpty()
+        && (then == 0 || (beginOf(e).isValid() && m_store->writtenAt(u"external_piece"_s, external, u"performer"_s) < then));
+    if (!external.isEmpty() && !putOff) {
         const QVariantMap x = m_store->get(u"external_piece"_s, external);
         if (x.isEmpty() || x.value(u"deleted"_s).toInt())
             return {};
@@ -1850,7 +1854,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
                 p = others.first().toMap();
             else if (!all.isEmpty())
                 names = all;   // nobody of the group is left
-            else if (then != 0 && !s.isEmpty() && m_store->writtenAt(u"piece"_s, p.value(u"id"_s).toString(), u"deleted"_s) >= then)
+            else if (then != 0 && !s.isEmpty() && (p.value(u"deleted"_s).toInt() == Qupil::Store::Whole || s.value(u"deleted"_s).toInt() == 1) && m_store->writtenAt(u"piece"_s, p.value(u"id"_s).toString(), u"deleted"_s) >= then)
                 names = performerLine({ s }, playedOn);
             else
                 return {};

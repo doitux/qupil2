@@ -7129,5 +7129,80 @@
    "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
    "expect": "there"
   }
+ },
+ {
+  "name": "P4 N deleted for one: the others keep theirs",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "            for (const QString &copy : forAll ? groupCopies(u\"task\"_s, id) : QStringList())\n                kept.insert(copy);\n            continue;",
+    "replace": "            continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aTaskDeletedForOneStaysForTheOthers",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N a closed copy stays in its lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (!stays && !closedThere && ",
+    "replace": "if (!stays && "
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aClosedCopyStaysInItsLesson",
+   "expect": "date"
+  }
+ },
+ {
+  "name": "P4 N taken out on two devices: nobody plays it",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "!s.isEmpty() && (p.value(u\"deleted\"_s).toInt() == Qupil::Store::Whole || s.value(u\"deleted\"_s).toInt() == 1) && ",
+    "replace": "!s.isEmpty() && "
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPieceTakenOutOnTwoDevicesIsOut",
+   "expect": "programme.size()"
+  }
+ },
+ {
+  "name": "P4 N put off: still to come",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "&& (then == 0 || (beginOf(e).isValid()",
+    "replace": "&& ((beginOf(e).isValid()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPostponedEventIsStillToCome",
+   "expect": "withoutHer()"
+  }
+ },
+ {
+  "name": "P4 N put off: it took place later",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "&& (then == 0 || (beginOf(e).isValid() && m_store->writtenAt(u\"external_piece\"_s, external, u\"performer\"_s) < then))",
+    "replace": "&& then == 0"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPostponedEventIsStillToCome",
+   "expect": "withoutHer()"
+  }
  }
 ]

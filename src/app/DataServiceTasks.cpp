@@ -442,8 +442,12 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         const QVariantMap existing = id.isEmpty() ? QVariantMap() : m_store->get(u"task"_s, id);
         const bool there = !existing.isEmpty() && existing.value(u"deleted"_s).toInt() == 0;
         // Deleted elsewhere meanwhile: what was typed is not lost, it becomes a new task
-        if (!id.isEmpty() && !there && !(typed && shown.contains(id)))
+        if (!id.isEmpty() && !there && !(typed && shown.contains(id))) {
+            // For one of the group alone: the window still has the task, so the others keep theirs
+            for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList())
+                kept.insert(copy);
             continue;
+        }
         if (there) {
             for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList { id }) {
                 QVariantMap f = changed;
@@ -451,7 +455,9 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                 // An open task of an earlier lesson moves on to this one
                 if (stays && copy != id)
                     f.remove(u"closed"_s);   // the others are still at it
-                if (!stays && c.value(u"date"_s).toString() < date) {
+                // (also closed by another of the group: it stays in the lesson it was closed in)
+                const bool closedThere = !c.value(u"closed"_s).toString().isEmpty() && copy != id;
+                if (!stays && !closedThere && c.value(u"date"_s).toString() < date) {
                     f.insert(u"date"_s, date);
                     if (c.value(u"since"_s).toString().isEmpty())
                         f.insert(u"since"_s, c.value(u"date"_s));
