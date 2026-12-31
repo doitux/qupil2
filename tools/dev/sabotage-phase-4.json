@@ -4965,8 +4965,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "u\"SELECT id, event_id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?\"_s",
-    "replace": "u\"SELECT id, event_id FROM event_item WHERE deleted = 0 AND piece_id = ?\"_s"
+    "find": "WHERE i.deleted = 0 AND i.external_id = '' AND (p.id = ?",
+    "replace": "WHERE i.deleted = 0 AND (p.id = ?"
    }
   ],
   "unit": {
@@ -6910,8 +6910,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "ok = ok && (goes ? m_store->remove(u\"event_item\"_s, item)",
-    "replace": "ok = ok && (true ? m_store->remove(u\"event_item\"_s, item)"
+    "find": "        else if (copies.contains(item.value(u\"piece_id\"_s).toString()))\n            ok = ok && m_store->update(u\"event_item\"_s, itemId, { { u\"piece_id\"_s, other.value(u\"id\"_s) } });",
+    "replace": "        else if (copies.contains(item.value(u\"piece_id\"_s).toString()))\n            ok = ok && m_store->remove(u\"event_item\"_s, itemId);"
    }
   ],
   "unit": {
@@ -6925,8 +6925,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "ok = ok && (goes ? m_store->remove(u\"event_item\"_s, item)",
-    "replace": "ok = ok && (false ? m_store->remove(u\"event_item\"_s, item)"
+    "find": "if (other.isEmpty() || (over",
+    "replace": "if ((over"
    }
   ],
   "unit": {
@@ -6985,8 +6985,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "AND (c.id = ? OR (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?)))",
-    "replace": "AND (c.id = ? OR ? <> '')"
+    "find": "u\"AND (c.id = ? OR %2)\"_s.arg(entity, kInLessonNow)",
+    "replace": "u\"AND (c.id = ? OR ? <> '')\"_s.arg(entity)"
    }
   ],
   "unit": {
@@ -7000,8 +7000,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "AND (c.id = ? OR (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?)))",
-    "replace": "AND (c.id = ? OR 1 = 1) AND (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?))"
+    "find": "u\"AND (c.id = ? OR %2)\"_s.arg(entity, kInLessonNow)",
+    "replace": "u\"AND (c.id = ? OR 1 = 1) AND %2\"_s.arg(entity, kInLessonNow)"
    }
   ],
   "unit": {
@@ -7015,8 +7015,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "|| (forAll && other.value(u\"now\"_s)",
-    "replace": "|| (false && other.value(u\"now\"_s)"
+    "find": "const bool over = played && other",
+    "replace": "const bool over = false && other"
    }
   ],
   "unit": {
@@ -7030,14 +7030,74 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "other.value(u\"now\"_s).toInt() == 0 && !isPast(m_store->get(u\"event\"_s, v.toMap().value(u\"event_id\"_s).toString())));",
-    "replace": "other.value(u\"now\"_s).toInt() == 0);"
+    "find": "(over && !isPast(m_store->get(u\"event\"_s, item.value(u\"event_id\"_s).toString())))",
+    "replace": "over"
    }
   ],
   "unit": {
    "binary": "tst_tasks",
    "test": "aPieceDeletedForAllLeavesTheProgrammesToCome",
    "expect": "past.size()"
+  }
+ },
+ {
+  "name": "P4 N deleted: whichever copy the item names",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(p.id = ? OR (p.group_key <> '' AND p.group_key = ?))\"_s, { id, key }",
+    "replace": "(p.id = ? AND ? <> '-')\"_s, { id, key }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPieceOfWhoLeftDoesNotKeepAProgrammeToCome",
+   "expect": "size()"
+  }
+ },
+ {
+  "name": "P4 N for all: who came back",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "AND n.student_id = m.student_id AND n.lesson_id = m.lesson_id \"",
+    "replace": "AND n.id = m.id \""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "whoCameBackIsInTheGroup",
+   "expect": "state"
+  }
+ },
+ {
+  "name": "P4 N made private for all: also at who left",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (forAll && changedToPrivate(content, loaded))",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "whatIsMadePrivateForAllIsPrivateAtWhoLeftToo",
+   "expect": "publicText"
+  }
+ },
+ {
+  "name": "P4 N made private for all: only the text shown here",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (!copies.contains(copy) && NoteFormat::normalized(m_store->get(u\"note\"_s, copy).value(u\"content\"_s).toString()) == NoteFormat::normalized(loaded))",
+    "replace": "if (!copies.contains(copy))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "whatIsMadePrivateForAllIsPrivateAtWhoLeftToo",
+   "expect": "Eigenes"
   }
  }
 ]

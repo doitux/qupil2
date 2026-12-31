@@ -1170,13 +1170,17 @@ int DataService::groupSize(const QString &membershipId) const
     return activeMembershipsOfSameLesson(membershipId).size();
 }
 
+//! Of the membership m: is its student in that lesson now, also with another membership (left and came back)?
+static const QString kInLessonNow = u"EXISTS (SELECT 1 FROM membership n WHERE n.deleted = 0 AND n.student_id = m.student_id AND n.lesson_id = m.lesson_id "
+                                    u"AND (n.end_date = '' OR n.end_date > ?))"_s;
+
 //! The copies "for all" means: of those who are in the lesson now, as its window counts them (groupSize),
 //! and this one. What is written at somebody who left stays as it was (decision of 31.12.2026)
 QStringList DataService::groupCopies(const QString &entity, const QString &id) const
 {
     QStringList out;
     for (const QVariant &v : rows(u"SELECT c.id FROM %1 c JOIN membership m ON m.id = c.membership_id WHERE c.deleted = 0 AND c.group_key <> '' AND c.group_key = ? "
-                                  u"AND (c.id = ? OR (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?)))"_s.arg(entity),
+                                  u"AND (c.id = ? OR %2)"_s.arg(entity, kInLessonNow),
                                   { m_store->get(entity, id).value(u"group_key"_s), id, todayIso() }))
         out << v.toMap().value(u"id"_s).toString();
     return out.isEmpty() ? QStringList { id } : out;
@@ -1264,7 +1268,13 @@ bool DataService::updateNote(const QString &id, const QString &date, const QStri
     Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"note"_s, id, forAll, loaded, loadedPrivate))
         return false;
-    return write.end(writeChanged(u"note"_s, forAll ? groupCopies(u"note"_s, id) : QStringList { id }, date, content, loaded));
+    QStringList copies = forAll ? groupCopies(u"note"_s, id) : QStringList { id };
+    // What becomes "Nur für mich" is meant so everywhere: also at who left, while it is the text shown here (S4)
+    if (forAll && changedToPrivate(content, loaded))
+        for (const QString &copy : everyCopy(u"note"_s, id))
+            if (!copies.contains(copy) && NoteFormat::normalized(m_store->get(u"note"_s, copy).value(u"content"_s).toString()) == NoteFormat::normalized(loaded))
+                copies << copy;
+    return write.end(writeChanged(u"note"_s, copies, date, content, loaded));
 }
 
 bool DataService::deleteNote(const QString &id, bool forAll)
@@ -1610,20 +1620,27 @@ bool DataService::deletePiece(const QString &id, bool forAll)
     Qupil::Store::Transaction write(m_store);
     bool ok = true;
     const QStringList copies = forAll ? groupCopies(u"piece"_s, id) : QStringList { id };
+    const QString key = m_store->get(u"piece"_s, id).value(u"group_key"_s).toString();
+    const auto left = [&] {   // who has one, those of the lesson first
+        return rows(u"SELECT p.id, %1 AS now FROM piece p JOIN membership m ON m.id = p.membership_id "
+                    u"WHERE p.deleted = 0 AND p.group_key <> '' AND p.group_key = ? ORDER BY now DESC, p.id"_s.arg(kInLessonNow), { todayIso(), key }).value(0).toMap();
+    };
+    const bool played = left().value(u"now"_s).toInt() != 0;
     for (const QString &copy : copies)
         ok = ok && m_store->remove(u"piece"_s, copy);
-    for (const QString &copy : copies) {
-        // The programme names one copy of a group's piece: it is the piece of all who have one. Another's
-        // copy takes its place; the item goes with the last one. Deleted for all, what somebody who left
-        // still has keeps it only where it was played
-        const QVariantMap other = rows(u"SELECT p.id, (m.end_date = '' OR m.end_date > ?) AS now FROM piece p JOIN membership m ON m.id = p.membership_id "
-                                       u"WHERE p.deleted = 0 AND p.group_key <> '' AND p.group_key = ? ORDER BY now DESC, p.id LIMIT 1"_s,
-                                       { todayIso(), m_store->get(u"piece"_s, copy).value(u"group_key"_s) }).value(0).toMap();
-        for (const QVariant &v : rows(u"SELECT id, event_id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?"_s, { copy })) {
-            const QString item = v.toMap().value(u"id"_s).toString();
-            const bool goes = other.isEmpty() || (forAll && other.value(u"now"_s).toInt() == 0 && !isPast(m_store->get(u"event"_s, v.toMap().value(u"event_id"_s).toString())));
-            ok = ok && (goes ? m_store->remove(u"event_item"_s, item) : m_store->update(u"event_item"_s, item, { { u"piece_id"_s, other.value(u"id"_s) } }));
-        }
+    // The programme names one copy of a group's piece: it is the piece of all who have one. Another's copy
+    // takes its place; the item goes with the last one. When nobody of the lesson has it any more, who left
+    // keeps it only where it was played
+    const QVariantMap other = left();
+    const bool over = played && other.value(u"now"_s).toInt() == 0;
+    for (const QVariant &v : rows(u"SELECT i.id, i.event_id, i.piece_id FROM event_item i JOIN piece p ON p.id = i.piece_id "
+                                  u"WHERE i.deleted = 0 AND i.external_id = '' AND (p.id = ? OR (p.group_key <> '' AND p.group_key = ?))"_s, { id, key })) {
+        const QVariantMap item = v.toMap();
+        const QString itemId = item.value(u"id"_s).toString();
+        if (other.isEmpty() || (over && !isPast(m_store->get(u"event"_s, item.value(u"event_id"_s).toString()))))
+            ok = ok && m_store->remove(u"event_item"_s, itemId);
+        else if (copies.contains(item.value(u"piece_id"_s).toString()))
+            ok = ok && m_store->update(u"event_item"_s, itemId, { { u"piece_id"_s, other.value(u"id"_s) } });
     }
     return write.end(ok);
 }
