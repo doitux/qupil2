@@ -595,6 +595,7 @@ private:
     bool isActiveMember(const QString &lessonId, const QString &studentId) const;
     QVariantMap lessonSummary(const QVariantMap &row, bool withDetails) const;
     QStringList groupCopies(const QString &entity, const QString &id) const;
+    QStringList everyCopy(const QString &entity, const QString &id) const;
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
     //! onDate: the day the ages are of (empty: today)
     QString performers(const QString &groupKey, const QString &onDate, qint64 playedAt = 0) const;

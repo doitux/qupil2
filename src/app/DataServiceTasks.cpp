@@ -340,8 +340,7 @@ QVariantList DataService::tasks(const QString &membershipId) const
         t.insert(u"feedback"_s, feedbackMap(t.value(u"feedback"_s).toString()));
         if (t.value(u"since"_s).toString().isEmpty())
             t.insert(u"since"_s, t.value(u"date"_s));
-        const QString key = t.value(u"group_key"_s).toString();
-        t.insert(u"shared"_s, key.isEmpty() ? 1 : scalar(u"SELECT COUNT(*) FROM task WHERE deleted = 0 AND group_key = ?"_s, { key }).toInt());
+        t.insert(u"shared"_s, int(groupCopies(u"task"_s, t.value(u"id"_s).toString()).size()));
         out << t;
     }
     return out;

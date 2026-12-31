@@ -479,7 +479,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "    if (onlyForMe && groupCopies(u\"note\"_s, id).size() > 1)\n        return false;\n",
+    "find": "    if (onlyForMe && everyCopy(u\"note\"_s, id).size() > 1)\n        return false;\n",
     "replace": ""
    }
   ],

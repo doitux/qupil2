@@ -4965,8 +4965,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "u\"SELECT id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?\"_s",
-    "replace": "u\"SELECT id FROM event_item WHERE deleted = 0 AND piece_id = ?\"_s"
+    "find": "u\"SELECT id, event_id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?\"_s",
+    "replace": "u\"SELECT id, event_id FROM event_item WHERE deleted = 0 AND piece_id = ?\"_s"
    }
   ],
   "unit": {
@@ -6910,8 +6910,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(other.isEmpty() ? m_store->remove(u\"event_item\"_s, item)",
-    "replace": "(true ? m_store->remove(u\"event_item\"_s, item)"
+    "find": "ok = ok && (goes ? m_store->remove(u\"event_item\"_s, item)",
+    "replace": "ok = ok && (true ? m_store->remove(u\"event_item\"_s, item)"
    }
   ],
   "unit": {
@@ -6925,8 +6925,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(other.isEmpty() ? m_store->remove(u\"event_item\"_s, item)",
-    "replace": "(false ? m_store->remove(u\"event_item\"_s, item)"
+    "find": "ok = ok && (goes ? m_store->remove(u\"event_item\"_s, item)",
+    "replace": "ok = ok && (false ? m_store->remove(u\"event_item\"_s, item)"
    }
   ],
   "unit": {
@@ -6978,6 +6978,66 @@
    "binary": "tst_tasks",
    "test": "aPieceFinishedBeforeKeepsItsEnd",
    "expect": "end_date"
+  }
+ },
+ {
+  "name": "P4 N for all: not who left",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "AND (c.id = ? OR (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?)))",
+    "replace": "AND (c.id = ? OR ? <> '')"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "forAllMeansWhoIsInTheGroupNow",
+   "expect": "shared"
+  }
+ },
+ {
+  "name": "P4 N for all: the one it is opened at",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "AND (c.id = ? OR (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?)))",
+    "replace": "AND (c.id = ? OR 1 = 1) AND (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "forAllMeansWhoIsInTheGroupNow",
+   "expect": "shared"
+  }
+ },
+ {
+  "name": "P4 N deleted for all: it leaves a programme to come",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "|| (forAll && other.value(u\"now\"_s)",
+    "replace": "|| (false && other.value(u\"now\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPieceDeletedForAllLeavesTheProgrammesToCome",
+   "expect": "size()"
+  }
+ },
+ {
+  "name": "P4 N deleted for all: what was played stays",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "other.value(u\"now\"_s).toInt() == 0 && !isPast(m_store->get(u\"event\"_s, v.toMap().value(u\"event_id\"_s).toString())));",
+    "replace": "other.value(u\"now\"_s).toInt() == 0);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPieceDeletedForAllLeavesTheProgrammesToCome",
+   "expect": "past.size()"
   }
  }
 ]

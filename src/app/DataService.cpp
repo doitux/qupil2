@@ -1170,13 +1170,23 @@ int DataService::groupSize(const QString &membershipId) const
     return activeMembershipsOfSameLesson(membershipId).size();
 }
 
+//! The copies "for all" means: of those who are in the lesson now, as its window counts them (groupSize),
+//! and this one. What is written at somebody who left stays as it was (decision of 31.12.2026)
 QStringList DataService::groupCopies(const QString &entity, const QString &id) const
 {
-    const QString key = m_store->get(entity, id).value(u"group_key"_s).toString();
-    if (key.isEmpty())
-        return { id };
     QStringList out;
-    for (const QVariant &v : rows(u"SELECT id FROM %1 WHERE deleted = 0 AND group_key = ?"_s.arg(entity), { key }))
+    for (const QVariant &v : rows(u"SELECT c.id FROM %1 c JOIN membership m ON m.id = c.membership_id WHERE c.deleted = 0 AND c.group_key <> '' AND c.group_key = ? "
+                                  u"AND (c.id = ? OR (m.deleted = 0 AND (m.end_date = '' OR m.end_date > ?)))"_s.arg(entity),
+                                  { m_store->get(entity, id).value(u"group_key"_s), id, todayIso() }))
+        out << v.toMap().value(u"id"_s).toString();
+    return out.isEmpty() ? QStringList { id } : out;
+}
+
+//! Every copy, also of those who left
+QStringList DataService::everyCopy(const QString &entity, const QString &id) const
+{
+    QStringList out;
+    for (const QVariant &v : rows(u"SELECT id FROM %1 WHERE deleted = 0 AND group_key <> '' AND group_key = ?"_s.arg(entity), { m_store->get(entity, id).value(u"group_key"_s) }))
         out << v.toMap().value(u"id"_s).toString();
     return out.isEmpty() ? QStringList { id } : out;
 }
@@ -1191,8 +1201,7 @@ QVariantList DataService::notes(const QString &membershipId) const
     QVariantList out;
     for (const QVariant &v : rows(sql, QVariantList(all.cbegin(), all.cend()))) {
         QVariantMap m = v.toMap();
-        const QString key = m.value(u"group_key"_s).toString();
-        m.insert(u"shared"_s, key.isEmpty() ? 1 : scalar(u"SELECT COUNT(*) FROM note WHERE deleted = 0 AND group_key = ?"_s, { key }).toInt());
+        m.insert(u"shared"_s, int(groupCopies(u"note"_s, m.value(u"id"_s).toString()).size()));
         out << m;
     }
     return out;
@@ -1300,8 +1309,7 @@ QVariantList DataService::plans(const QString &membershipId) const
         QVariantMap p = v.toMap();
         const QString start = startOf(p.value(u"membership_id"_s).toString());
         const QTime startTime = QTime::fromString(start, u"hh:mm"_s);
-        const QString key = p.value(u"group_key"_s).toString();
-        p.insert(u"shared"_s, key.isEmpty() ? 1 : scalar(u"SELECT COUNT(*) FROM plan WHERE deleted = 0 AND group_key = ?"_s, { key }).toInt());
+        p.insert(u"shared"_s, int(groupCopies(u"plan"_s, p.value(u"id"_s).toString()).size()));
         // Blocks (heading and lines), or one per line; points: their headings as plain text
         const QVariantList list = blocks(p.value(u"content"_s).toString());
         // The points lie open on the timetable and the lesson page: nothing "Nur für mich" in them
@@ -1536,8 +1544,7 @@ QVariantList DataService::pieces(const QString &membershipId, int stateFilter) c
     QVariantList out;
     for (const QVariant &v : rows(sql, binds)) {
         QVariantMap m = v.toMap();
-        const QString key = m.value(u"group_key"_s).toString();
-        m.insert(u"shared"_s, key.isEmpty() ? 1 : scalar(u"SELECT COUNT(*) FROM piece WHERE deleted = 0 AND group_key = ?"_s, { key }).toInt());
+        m.insert(u"shared"_s, int(groupCopies(u"piece"_s, m.value(u"id"_s).toString()).size()));
         out << m;
     }
     return out;
@@ -1607,12 +1614,15 @@ bool DataService::deletePiece(const QString &id, bool forAll)
         ok = ok && m_store->remove(u"piece"_s, copy);
     for (const QString &copy : copies) {
         // The programme names one copy of a group's piece: it is the piece of all who have one. Another's
-        // copy takes its place; the item goes with the last one
-        const QString other = rows(u"SELECT id FROM piece WHERE deleted = 0 AND group_key <> '' AND group_key = ? ORDER BY id LIMIT 1"_s,
-                                   { m_store->get(u"piece"_s, copy).value(u"group_key"_s) }).value(0).toMap().value(u"id"_s).toString();
-        for (const QVariant &v : rows(u"SELECT id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?"_s, { copy })) {
+        // copy takes its place; the item goes with the last one. Deleted for all, what somebody who left
+        // still has keeps it only where it was played
+        const QVariantMap other = rows(u"SELECT p.id, (m.end_date = '' OR m.end_date > ?) AS now FROM piece p JOIN membership m ON m.id = p.membership_id "
+                                       u"WHERE p.deleted = 0 AND p.group_key <> '' AND p.group_key = ? ORDER BY now DESC, p.id LIMIT 1"_s,
+                                       { todayIso(), m_store->get(u"piece"_s, copy).value(u"group_key"_s) }).value(0).toMap();
+        for (const QVariant &v : rows(u"SELECT id, event_id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?"_s, { copy })) {
             const QString item = v.toMap().value(u"id"_s).toString();
-            ok = ok && (other.isEmpty() ? m_store->remove(u"event_item"_s, item) : m_store->update(u"event_item"_s, item, { { u"piece_id"_s, other } }));
+            const bool goes = other.isEmpty() || (forAll && other.value(u"now"_s).toInt() == 0 && !isPast(m_store->get(u"event"_s, v.toMap().value(u"event_id"_s).toString())));
+            ok = ok && (goes ? m_store->remove(u"event_item"_s, item) : m_store->update(u"event_item"_s, item, { { u"piece_id"_s, other.value(u"id"_s) } }));
         }
     }
     return write.end(ok);
