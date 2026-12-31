@@ -1270,21 +1270,12 @@ bool DataService::updateNote(const QString &id, const QString &date, const QStri
         return false;
     const QStringList copies = forAll ? groupCopies(u"note"_s, id) : QStringList { id };
     bool ok = writeChanged(u"note"_s, copies, date, content, loaded);
-    // At who left nothing is written over. But what was open and is made "Nur für mich" here must not stay
-    // open there (S4): where the same words are, their own text is private as a whole (as keepNotePrivate)
-    if (NoteFormat::privateRanges() && (forAll || groupCopies(u"note"_s, id).size() == 1)) {
-        const QString before = NoteFormat::publicText(NoteFormat::normalized(loaded)).simplified();
-        QStringList hidden;
-        for (const QString &part : NoteFormat::privateParts(NoteFormat::normalized(content)))
-            if (const QString words = part.simplified(); !words.isEmpty() && before.contains(words))
-                hidden << words;
-        for (const QString &copy : hidden.isEmpty() ? QStringList() : everyCopy(u"note"_s, id)) {
-            const QString own = NoteFormat::normalized(m_store->get(u"note"_s, copy).value(u"content"_s).toString());
-            const QString open = NoteFormat::publicText(own).simplified();
-            if (!copies.contains(copy) && std::any_of(hidden.cbegin(), hidden.cend(), [&open](const QString &words) { return open.contains(words); }))
-                ok = ok && m_store->update(u"note"_s, copy, { { u"content"_s, NoteFormat::markedPrivate(own) } });
-        }
-    }
+    // At who left nothing is written over. But something is made "Nur für mich" here, and there it may stand
+    // open, perhaps in other words (S4): their own text is private as a whole then (as keepNotePrivate)
+    if (changedToPrivate(content, loaded) && (forAll || copies.size() == groupCopies(u"note"_s, id).size()))
+        for (const QString &copy : everyCopy(u"note"_s, id))
+            if (!copies.contains(copy))
+                ok = ok && m_store->update(u"note"_s, copy, { { u"content"_s, NoteFormat::markedPrivate(NoteFormat::normalized(m_store->get(u"note"_s, copy).value(u"content"_s).toString())) } });
     return write.end(ok);
 }
 

@@ -2740,16 +2740,15 @@ private slots:
             const char *who = alone ? ", one is left" : "";
             QTest::addRow("the same text%s", who) << loaded << u"Bogen"_s << u"Mutter krank"_s << true << alone;
             QTest::addRow("another text with the same words%s", who) << u"Mutter krank\n\nTonleiter G"_s << u"Bogen"_s << u"Mutter krank"_s << true << alone;
-            QTest::addRow("a text without them%s", who) << u"Eigenes"_s << u"Bogen"_s << u"Mutter krank"_s << false << alone;
-            QTest::addRow("a new remark, the words are in a text of their own%s", who) << u"Ben anrufen"_s << u"Neues Thema"_s << u"Ben anrufen"_s << false << alone;
-            QTest::addRow("a new remark, private from the start%s", who) << loaded << u"Neues Thema"_s << u"Ben anrufen"_s << false << alone;
+            QTest::addRow("said in more words%s", who) << loaded << u"Bogen"_s << u"Mutter ist krank, bitte anrufen"_s << true << alone;
+            QTest::addRow("nothing new is private%s", who) << loaded << u"Bogen neu"_s << QString() << false << alone;
         }
     }
     void whatIsMadePrivateIsPrivateAtWhoLeftToo()
     {
-        // "For all" is who is in the group now, and the text of who left is never written over. Only what was
-        // open and is made "Nur für mich" must not stay open there: their own text is private then (S4, fresh
-        // check of 31.12.2026)
+        // "For all" is who is in the group now, and the text of who left is never written over. But when
+        // something of the note is made "Nur für mich", it may stand there in other words: their own text is
+        // private as a whole then, no word of it is lost (S4, fresh check of 31.12.2026)
         QFETCH(QString, hers);
         QFETCH(QString, open);
         QFETCH(QString, priv);
@@ -2768,7 +2767,7 @@ private slots:
         QVERIFY(m_store->update(u"membership"_s, members.at(1), { { u"end_date"_s, u"2026-11-30"_s } }));
         QVERIFY(!alone || m_store->update(u"membership"_s, members.at(2), { { u"end_date"_s, u"2026-11-30"_s } }));
         QVERIFY(m_store->update(u"note"_s, at(1).value(u"id"_s).toString(), { { u"content"_s, hers } }));
-        QVERIFY(m_data->updateNote(note, {}, open + u"\n\n"_s + m_data->markedPrivate(priv), !alone, loaded, false));
+        QVERIFY(m_data->updateNote(note, {}, open + (priv.isEmpty() ? QString() : u"\n\n"_s + m_data->markedPrivate(priv)), !alone, loaded, false));
         QVERIFY(NoteFormat::publicText(at(0).value(u"content"_s).toString()).contains(open));
         const QString there = at(1).value(u"content"_s).toString();
         QCOMPARE(there, NoteFormat::normalized(hidden ? NoteFormat::markedPrivate(NoteFormat::normalized(hers)) : hers));

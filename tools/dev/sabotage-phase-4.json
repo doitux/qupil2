@@ -7075,8 +7075,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "hidden.isEmpty() ? QStringList() : everyCopy(u\"note\"_s, id)",
-    "replace": "true ? QStringList() : everyCopy(u\"note\"_s, id)"
+    "find": "if (changedToPrivate(content, loaded) && (forAll || copies.size() == groupCopies(u\"note\"_s, id).size()))",
+    "replace": "if (false)"
    }
   ],
   "unit": {
@@ -7090,8 +7090,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "if (NoteFormat::privateRanges() && (forAll || groupCopies(u\"note\"_s, id).size() == 1))",
-    "replace": "if (NoteFormat::privateRanges() && forAll)"
+    "find": "if (changedToPrivate(content, loaded) && (forAll || copies.size() == groupCopies(u\"note\"_s, id).size()))",
+    "replace": "if (changedToPrivate(content, loaded) && forAll)"
    }
   ],
   "unit": {
@@ -7101,27 +7101,12 @@
   }
  },
  {
-  "name": "P4 N made private: only what was open before",
+  "name": "P4 N made private: only when something new is",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "const QString before = NoteFormat::publicText(NoteFormat::normalized(loaded)).simplified();",
-    "replace": "const QString before = NoteFormat::toPlainText(NoteFormat::normalized(loaded + u\"\\n\"_s + content)).remove(u'%').simplified();"
-   }
-  ],
-  "unit": {
-   "binary": "tst_practice_history",
-   "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
-   "expect": "there"
-  }
- },
- {
-  "name": "P4 N made private: only where the words are",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "std::any_of(hidden.cbegin(), hidden.cend(), [&open](const QString &words) { return open.contains(words); })",
-    "replace": "!open.isEmpty()"
+    "find": "if (changedToPrivate(content, loaded) && (forAll || copies.size() == groupCopies(u\"note\"_s, id).size()))",
+    "replace": "if (NoteFormat::privateRanges() && (forAll || copies.size() == groupCopies(u\"note\"_s, id).size()))"
    }
   ],
   "unit": {
@@ -7135,8 +7120,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "{ { u\"content\"_s, NoteFormat::markedPrivate(own) } }",
-    "replace": "{ { u\"content\"_s, NoteFormat::normalized(content) } }"
+    "find": "NoteFormat::markedPrivate(NoteFormat::normalized(m_store->get(u\"note\"_s, copy).value(u\"content\"_s).toString())) } });",
+    "replace": "NoteFormat::normalized(content) } });"
    }
   ],
   "unit": {
