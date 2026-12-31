@@ -657,7 +657,7 @@
     "upload": "success",
     "whats_new": "success"
   },
-  "written": "2026-12-31T02:56:39+01:00",
+  "written": "2026-12-31T03:23:24+01:00",
   "headline": "Build 69 hochgeladen",
   "student": {
     "since": "c7950d46fd44d699a7daee4bf829c5e4cd552c49",
@@ -687,17 +687,20 @@
       "student/src/StudentApp.cpp",
       "student/src/StudentApp.h"
     ],
-    "result": "started",
+    "result": "uploaded",
     "build": {
       "number": 86,
       "run_id": 52879945589,
       "sha": "5ef830905993a54dec31ce2c233d8361ad772e2b",
       "url": "https://github.com/doitux/qupil2/actions/runs/52879945589",
       "created": "2026-12-31T01:37:02Z",
-      "status": "queued",
-      "conclusion": null,
-      "attempt": 1
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 2,
+      "rerun": true,
+      "upload": "success",
+      "whats_new": "success"
     },
-    "headline": "Build 86 gestartet"
+    "headline": "Build 86 hochgeladen"
   }
 }
