@@ -516,6 +516,19 @@ private slots:
         QCOMPARE(m_data->notes(cleo).size(), 1);
     }
 
+    void theLastCopyOfWhoLeftTakesTheItemAlong()
+    {
+        // Only Ben has the piece, and he left: deleted, it is out of the programme to come, with its item
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString ben = join(group, addStudent(u"Ben"_s));
+        const QString piece = m_data->addPiece(ben, { { u"title"_s, u"Duo"_s } }, false);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
+        QVERIFY(m_data->addToProgramme(event, { piece }));
+        QVERIFY(m_store->update(u"membership"_s, ben, { { u"end_date"_s, Clock::today().addDays(-3).toString(Qt::ISODate) } }));
+        QVERIFY(m_data->deletePiece(piece, false));
+        QCOMPARE(m_store->select(u"event_item"_s, u"deleted = 0"_s).size(), 0);
+    }
+
     void aPieceFinishedBeforeKeepsItsEnd()
     {
         // "Finish the pieces" of an event: one that was finished in July was not finished today

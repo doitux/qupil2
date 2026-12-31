@@ -5032,7 +5032,7 @@
   "unit": {
    "binary": "tst_archive",
    "test": "whatWasShownIsWrittenIn",
-   "expect": "played.size()"
+   "expect": "programme"
   }
  },
  {
@@ -6916,7 +6916,7 @@
   ],
   "unit": {
    "binary": "tst_tasks",
-   "test": "aGroupsPieceStaysInTheProgramme",
+   "test": "theLastCopyOfWhoLeftTakesTheItemAlong",
    "expect": "size()"
   }
  },

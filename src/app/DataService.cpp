@@ -1180,7 +1180,8 @@ static const QString kInLessonNow = u"EXISTS (SELECT 1 FROM membership n WHERE n
                                     u"AND (n.end_date = '' OR n.end_date > ?))"_s;
 
 //! The copies "for all" means: of those who are in the lesson now and have it, as the window counts them
-//! (reached), and this one. Who is new since gets nothing old: that somebody has none may be meant so. What is written at somebody who left stays as it was (decision of 31.12.2026)
+//! (reached), and this one. Who is new since gets nothing old: that somebody has none may be meant so.
+//! What is written at somebody who left stays as it was (decisions of 31.12.2026)
 QStringList DataService::groupCopies(const QString &entity, const QString &id) const
 {
     QStringList out;

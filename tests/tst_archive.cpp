@@ -1901,7 +1901,8 @@ private slots:
         QCOMPARE(shown(), played ? 1 : 0);
         const QString archived = m_docs->archiveEvent(event);
         QCOMPARE(TextPack::unpack(m_store->get(u"event_archive"_s, archived).value(u"content"_s).toString()).contains(u"Menuett"_s), played);
-        QVERIFY(m_data->event(open).value(u"programme"_s).toList().isEmpty());   // without a day: it was still to come
+        QVERIFY(m_data->event(open).value(u"programme"_s).toList().isEmpty());   // without a day: it was still to come,
+        QVERIFY(m_store->select(u"event_item"_s, u"event_id = ?"_s, { open }).isEmpty());   // so it is not kept either
     }
 
     void aProgrammeToComeHasThePieceAgainWhenTheStudentIsBack()
@@ -1993,6 +1994,9 @@ private slots:
         const QList<QVariantMap> played = m_store->select(u"activity"_s, u"student_id = ?"_s, { ben });
         QCOMPARE(played.size(), 1);
         QVERIFY2(played.first().value(u"description"_s).toString().endsWith(u"Duo, 2. Satz"_s), qPrintable(played.first().value(u"description"_s).toString()));
+        // She is back and hers is taken out while Ben has his: the entry does not name his from then on
+        const QString named = m_store->select(u"event_item"_s, u"deleted = 0 AND event_id = ?"_s, { event }).value(0).value(u"piece_id"_s).toString();
+        QVERIFY(m_store->update(u"piece"_s, named, { { u"deleted"_s, 0 } }) && m_data->deletePiece(named, false));
         // As an older Qupil takes Ben's piece out: with every item that names it (review round 1 of PR #33)
         for (const QVariantMap &i : m_store->select(u"event_item"_s, u"deleted = 0 AND piece_id = ?"_s, { piece }))
             QVERIFY(m_store->remove(u"event_item"_s, i.value(u"id"_s).toString()));
