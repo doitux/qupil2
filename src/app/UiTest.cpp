@@ -4843,6 +4843,19 @@ void UiTest::addCases()
     }
     // The same for an event, an activity and a reminder: one window stays open over a sync (round 3)
     {
+        Case &c = add(u"event-finish-elsewhere"_s, u"an event deleted on another device while its page asks whether to finish it"_s);
+        c.steps << act(u"an event with a student's piece"_s, [this] {
+                       m_other = m_data->students(QString()).first().toMap().value(u"id"_s).toString();
+                       m_text = m_data->create(u"event"_s, { { u"title"_s, u"UI-Hauskonzert"_s }, { u"date"_s, u"2026-06-13"_s } });
+                       m_data->addExternal(m_text, { { u"title"_s, u"UI-Polonaise"_s }, { u"performer"_s, u"Gast"_s } });
+                   })
+                << tab(u"Veranstaltungen"_s) << tap(u"^UI-Hauskonzert$"_s) << see(u"UI-Polonaise"_s) << tap(u"button:^Durchgeführt$"_s) << see(u"button:^OK$"_s)
+                << act(u"the tablet deletes it"_s, [this] { m_data->deleteEvent(m_text); })
+                << gone(u"button:^OK$"_s) << snap(u"event-finish-elsewhere"_s)
+                << check(u"it is not finished"_s, [this] { return m_app->store()->get(u"event"_s, m_text).value(u"state"_s).toInt() == 0; })
+                << backIfThere(u"^Veranstaltungen$"_s);
+    }
+    {
         Case &c = add(u"forms-elsewhere"_s, u"an event, an activity and a reminder changed on another device while their window is open"_s);
         const auto edit = [this](const QString &name, const QVariantList &args) {
             QVariant sheet;

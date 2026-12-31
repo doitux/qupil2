@@ -823,69 +823,6 @@ private slots:
         QCOMPARE(shown, whole);
     }
 
-    void anOlderQupilWhereAPieceWasTakenOutBefore_data()
-    {
-        QTest::addColumn<bool>("between");
-        QTest::newRow("something else in between") << true;
-        QTest::newRow("a moment before") << false;
-    }
-    void anOlderQupilWhereAPieceWasTakenOutBefore()
-    {
-        QFETCH(bool, between);
-        // A second before the event, or with something else in between: that was on purpose
-        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
-        for (const QString &title : { u"Menuett"_s, u"Marsch"_s, u"Walzer"_s })
-            QVERIFY(m_data->addExternal(event, { { u"title"_s, title } }));
-        QFile::remove(m_dir.filePath(u"before.db"_s));
-        Database d;
-        QVERIFY(d.open(m_dir.filePath(u"before.db"_s)));
-        Store older(&d);
-        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
-        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
-        const auto items = older.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s);
-        QVERIFY(older.remove(u"event_item"_s, items.at(0).value(u"id"_s).toString()) && older.remove(u"event_item"_s, items.at(1).value(u"id"_s).toString()));
-        if (between)
-            QVERIFY(older.update(u"student"_s, m_student, { { u"phone"_s, u"1"_s } }));
-        else
-            QTest::qSleep(700);
-        QVERIFY(older.remove(u"event_item"_s, items.at(2).value(u"id"_s).toString()) && older.remove(u"event"_s, event));
-        m_store->beginSync();
-        QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
-        QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
-        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 2);   // the waltz and the gavotte
-    }
-
-    void twoDeletionsInARowAreNoOlderQupil_data()
-    {
-        QTest::addColumn<bool>("student");
-        QTest::newRow("a student and then the event") << true;
-        QTest::newRow("a piece and then the event") << false;
-    }
-    void twoDeletionsInARowAreNoOlderQupil()
-    {
-        // The clock of another device is ahead: until then all that is written here has nearly the same time
-        // (fresh check of 30.12.2026)
-        QFETCH(bool, student);
-        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 120'000, 0));
-        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
-        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Menuett"_s } }));
-        QVERIFY(m_data->addToProgramme(event, { m_data->addPiece(m_membership, { { u"title"_s, u"Bourrée"_s } }, false) }));
-        QFile::remove(m_dir.filePath(u"ahead.db"_s));
-        Database d;
-        QVERIFY(d.open(m_dir.filePath(u"ahead.db"_s)));
-        Store tablet(&d);
-        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
-        if (student)
-            QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
-        else
-            QVERIFY(m_data->removeFromProgramme(m_store->select(u"event_item"_s, u"position = 1"_s).value(0).value(u"id"_s).toString()));
-        QVERIFY(m_data->deleteEvent(event));
-        tablet.beginSync();
-        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
-        QCOMPARE(tablet.bringBackHidden(), QStringList());
-        QCOMPARE(tablet.get(u"event"_s, event).value(u"deleted"_s).toInt(), 1);
-    }
-
     void whoPlayedIsNamedWhenTheEventIsBack_data()
     {
         QTest::addColumn<bool>("older");
@@ -969,37 +906,43 @@ private slots:
         QCOMPARE(laptop.get(u"event"_s, event).value(u"deleted"_s).toInt(), 0);
     }
 
-    void anEventAnOlderQupilDeletedIsWhole()
+    void anEventAnOlderQupilDeletedStaysDeleted_data()
     {
-        // It takes the programme out with the event, item by item, and does not look for what it did not know
+        QTest::addColumn<QString>("change");
+        QTest::addColumn<bool>("updated");
+        for (const bool updated : { false, true })
+            for (const char *change : { "a new piece", "another title", "a piece taken out" })
+                QTest::addRow("%s%s", change, updated ? ", the older one has the update by now" : "") << QString::fromLatin1(change) << updated;
+    }
+    void anEventAnOlderQupilDeletedStaysDeleted()
+    {
+        // It takes the programme out with the event and does not say what it knew: nothing is guessed, deleted
+        // is deleted (user's decision of 31.12.2026, variant A, OP-119)
+        QFETCH(QString, change);
+        QFETCH(bool, updated);
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
-        for (int i = 1; i <= 12; ++i)
-            QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Stück %1"_s.arg(i) } }));
+        for (const QString &title : { u"Menuett"_s, u"Marsch"_s })
+            QVERIFY(m_data->addExternal(event, { { u"title"_s, title } }));
         QFile::remove(m_dir.filePath(u"old-event.db"_s));
         Database d;
         QVERIFY(d.open(m_dir.filePath(u"old-event.db"_s)));
         Store older(&d);
         QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
-        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
-        // An old, slow device: the whole step takes longer than somebody needs to confirm something
-        static qint64 slow = 0;
-        slow = QDateTime::currentMSecsSinceEpoch() + 1000;
-        d.clock().setWallClock([] { return slow += 60; });
-        for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
+        const auto items = older.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s);
+        if (change == u"a new piece"_s)
+            QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Gavotte"_s } }));
+        else if (change == u"another title"_s)
+            QVERIFY(m_store->update(u"event"_s, event, { { u"title"_s, u"Sommervorspiel"_s } }));
+        else
+            QVERIFY(m_data->removeFromProgramme(items.at(0).value(u"id"_s).toString()));
+        for (const QVariantMap &item : items)
             QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
         QVERIFY(older.remove(u"event"_s, event));
-        m_store->beginSync();
-        QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
-        QCOMPARE(m_store->bringBackHidden(), QStringList { u"Vorspiel"_s });
-        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 13);
-        // The same without anything it did not know: deleted is deleted
-        QVERIFY(older.applyRemote(m_store->changesSince({})) > 0);
-        for (const QVariantMap &item : older.select(u"event_item"_s, u"event_id = ?"_s, { event }))
-            QVERIFY(older.remove(u"event_item"_s, item.value(u"id"_s).toString()) && older.remove(u"external_piece"_s, item.value(u"external_id"_s).toString()));
-        QVERIFY(older.remove(u"event"_s, event));
-        m_store->beginSync();
-        QVERIFY(m_store->applyRemote(older.changesSince({})) > 0);
-        QCOMPARE(m_store->bringBackHidden(), QStringList());
+        Store &here = updated ? older : *m_store, &there = updated ? *m_store : older;
+        here.beginSync();
+        QVERIFY(here.applyRemote(there.changesSince({})) >= 0);
+        QCOMPARE(here.bringBackHidden(), QStringList());
+        QVERIFY(here.get(u"event"_s, event).value(u"deleted"_s).toInt() != 0);
     }
 
     void aProgrammeWithAPieceOfADeletedStudent_data()
@@ -1074,6 +1017,130 @@ private slots:
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
         QCOMPARE(m_store->bringBackHidden(), QStringList());
+    }
+
+    void anEventDeletedElsewhereIsNotFinished()
+    {
+        // Its page asks "finish?" while the deletion comes from another device: the programme is still under
+        // the event, but nobody gets an activity, and no piece is finished (review round 5 of PR #33)
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString piece = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"group_key"_s, u"solo"_s }, { u"title"_s, u"Menuett"_s } });
+        QVERIFY(m_data->addToProgramme(event, { piece }) && m_data->deleteEvent(event));
+        QVERIFY(!m_data->setEventState(event, 1, true, true));
+        QCOMPARE(m_store->get(u"event"_s, event).value(u"state"_s).toInt(), 0);
+        QVERIFY(m_store->select(u"activity"_s).isEmpty());
+        QVERIFY(m_store->get(u"piece"_s, piece).value(u"state"_s).toInt() != 4);
+    }
+
+    void aRemovedPlayerDoesNotReturn_data()
+    {
+        QTest::addColumn<QString>("then");
+        QTest::newRow("the student is deleted later") << u"student"_s;
+        QTest::newRow("and is there again") << u"back"_s;
+        QTest::newRow("the lesson is taken away as a mistake") << u"lesson"_s;
+    }
+    void aRemovedPlayerDoesNotReturn()
+    {
+        // Lena did not play the group's piece, her copy was taken out. What becomes of her afterwards says
+        // nothing about that day (review round 5 of PR #33)
+        QFETCH(QString, then);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
+        const QString trio = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString hers = m_store->create(u"membership"_s, { { u"lesson_id"_s, trio }, { u"student_id"_s, m_student }, { u"start_date"_s, Clock::today().toString(Qt::ISODate) } });
+        QStringList copies;
+        for (const QString &m : { bens, hers })
+            copies << m_store->create(u"piece"_s, { { u"membership_id"_s, m }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(m_data->addToProgramme(event, { copies.first() }));
+        const auto names = [&] { return m_data->event(event).value(u"programme"_s).toList().value(0).toMap().value(u"performers"_s).toString(); };
+        QVERIFY(names().contains(u"Lena"_s));
+        QVERIFY(m_data->deletePiece(copies.last(), false));
+        const QString before = names();
+        QVERIFY(before.contains(u"Ben"_s) && !before.contains(u"Lena"_s));
+        if (then == u"lesson"_s) {
+            QVERIFY(m_data->deleteLesson(trio));
+            QVERIFY(m_store->get(u"membership"_s, hers).value(u"deleted"_s).toInt() != 0);
+        } else {
+            QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        }
+        QVERIFY(then != u"back"_s || m_store->update(u"student"_s, m_student, { { u"deleted"_s, 0 } }));
+        QCOMPARE(names(), before);
+    }
+
+    void aFinishedProgrammeNamesWhoPlayed_data()
+    {
+        QTest::addColumn<QString>("date");
+        QTest::addColumn<bool>("group");
+        QTest::addColumn<bool>("all");
+        const QString later = Clock::today().addDays(30).toString(Qt::ISODate);
+        QTest::newRow("no day, a group's piece") << QString() << true << false;
+        QTest::newRow("no day, nobody of the group is left") << QString() << true << true;
+        QTest::newRow("no day, one student's piece") << QString() << false << false;
+        QTest::newRow("a day to come, a group's piece") << later << true << false;
+        QTest::newRow("a day to come, nobody of the group is left") << later << true << true;
+        QTest::newRow("a day to come, one student's piece") << later << false << false;
+        QTest::newRow("a day that is past, nobody of the group is left") << u"2026-06-20"_s << true << true;
+    }
+    void aFinishedProgrammeNamesWhoPlayed()
+    {
+        // Finished is past, whatever its day says. The event was deleted when the students were, so nothing
+        // was written in, and is there again (user's decision of 28.12.2026, review round 5 of PR #33)
+        QFETCH(QString, date);
+        QFETCH(bool, group);
+        QFETCH(bool, all);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, date } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
+        const QString hers = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"group_key"_s, group ? u"duo"_s : u"solo"_s }, { u"title"_s, u"Duo"_s } });
+        if (group)
+            QVERIFY(!m_store->create(u"piece"_s, { { u"membership_id"_s, bens }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } }).isEmpty());
+        QVERIFY(m_data->addToProgramme(event, { hers }) && m_data->setEventState(event, 1, false, false));
+        const auto names = [&] { return m_data->event(event).value(u"programme"_s).toList().value(0).toMap().value(u"performers"_s).toString(); };
+        const QString before = names();
+        QVERIFY(before.contains(u"Lena"_s) && before.contains(u"Ben"_s) == group);
+        QTest::qWait(5);
+        QVERIFY(m_data->deleteEvent(event));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QVERIFY(!all || m_docs->archiveAndDeleteStudent(ben).isEmpty());
+        QVERIFY(m_store->update(u"event"_s, event, { { u"deleted"_s, 0 } }));   // as after a sync
+        QCOMPARE(names(), before);
+    }
+
+    void whoLeftBeforeItWasFinishedDidNotPlay()
+    {
+        // Without a day: who was deleted before the event was finished is not among them
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
+        QStringList copies;
+        for (const QString &m : { bens, m_membership })
+            copies << m_store->create(u"piece"_s, { { u"membership_id"_s, m }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(m_data->addToProgramme(event, { copies.first() }));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QTest::qWait(5);
+        QVERIFY(m_data->setEventState(event, 1, false, false));
+        const QString names = m_data->event(event).value(u"programme"_s).toList().value(0).toMap().value(u"performers"_s).toString();
+        QVERIFY2(names.contains(u"Ben"_s) && !names.contains(u"Lena"_s), qPrintable(names));
+    }
+
+    void aLessonThatIsThereAgainIsShown()
+    {
+        // The student was never away, so nobody is told; the open page has to show it all the same
+        const QString trio = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString hers = m_store->create(u"membership"_s, { { u"lesson_id"_s, trio }, { u"student_id"_s, m_student }, { u"start_date"_s, Clock::today().toString(Qt::ISODate) } });
+        QFile::remove(m_dir.filePath(u"lesson.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"lesson.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(m_data->deleteLesson(trio));
+        QVERIFY(!tablet.create(u"note"_s, { { u"membership_id"_s, hers }, { u"date"_s, u"2026-11-17"_s }, { u"content"_s, u"Etüde"_s } }).isEmpty());
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList());
+        QCOMPARE(m_store->get(u"membership"_s, hers).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_db->meta(u"views_outdated"_s), u"1"_s);
     }
 
     void composersOfADeletedEventAreNotOffered()

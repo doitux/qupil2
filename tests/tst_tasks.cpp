@@ -198,6 +198,32 @@ private slots:
         QCOMPARE(now.first().toMap().value(u"title"_s).toString(), u"Tonleiter in Terzen"_s);
     }
 
+    void anEarlierTaskTakenAlongElsewhereIsNotDeleted_data()
+    {
+        QTest::addColumn<bool>("done");
+        QTest::newRow("done") << true;
+        QTest::newRow("not taken along") << false;
+    }
+    void anEarlierTaskTakenAlongElsewhereIsNotDeleted()
+    {
+        // The editor of today's lesson is open with an open task of an earlier one. The iPad's change comes:
+        // the task is today's now. Then it is ticked off here, or taken out of the window: neither says
+        // "delete" (review round 5 of PR #33)
+        QFETCH(bool, done);
+        const QString day = u"2026-11-17"_s;
+        QVERIFY(m_data->saveTasks(m_membership, u"2026-11-10"_s, { task(u"Tonleiter"_s) }, false));
+        const QVariantList loaded = m_data->openTasksBefore(m_membership, day);
+        QCOMPARE(loaded.size(), 1);
+        const QString id = loaded.first().toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"task"_s, id, { { u"date"_s, day }, { u"since"_s, u"2026-11-10"_s } }));
+        QVERIFY(!done || m_data->closeTask(id, true));
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Etüde"_s) }, false, loaded));
+        const QVariantMap t = m_store->get(u"task"_s, id);
+        QCOMPARE(t.value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(t.value(u"title"_s).toString(), u"Tonleiter"_s);
+        QCOMPARE(!t.value(u"closed"_s).toString().isEmpty(), done);
+    }
+
     void aFormSendsOnlyWhatItsUserChanged()
     {
         // OP-108: the student form is open, the tablet brings a note about the student, the form
