@@ -1,6 +1,6 @@
 # Prüfbericht Phase 4, Nacharbeiten: nichts Verstecktes nach dem Löschen, Formulare, vergangene Programme
 
-Datum: 29.12. und 30.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 4 (zwei Prüfer, fünf Blocker), siehe „Prüfrunde 4“.
+Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 5 (zwei Prüfer, sechs verschiedene Blocker), siehe „Prüfrunde 5“.
 
 **Dieser PR ändert Wege auf echten Daten (Schema 8).** Das Schema und das Format des Abgleichs bleiben gleich.
 
@@ -23,7 +23,8 @@ Datum: 29.12. und 30.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `mai
 - `Schema::archived` nennt die Felder, die das Archiv eines Schülers zeigt. `applyRemote` vergleicht vor und nach jeder fremden Änderung, was das Archiv zeigen würde (`Store::shownInArchive`); nur Neues zählt. Diese eine Tabelle ersetzt drei Einzellisten. Der Test `whatTheArchiveShowsIsInTheList` ändert jedes Feld und sieht nach, ob das Archiv es zeigt: Ein später ergänztes Feld fällt damit auf.
 - `Schema::together` nennt Felder, die eine Änderung sind. `Store::update` schreibt dann alle mit derselben Zeit; am Zusammenführen und am Format ändert sich nichts. `Schema::saysToo` ist die einseitige Form: Eine neue Beschreibung eines Leihinstruments sagt, dass es geliehen ist.
 - `Sheet.saveForm` und `DataService::saveForm` sind der eine Weg, auf dem Veranstaltung, Aktivität, Erinnerung, Bibliothek und Schülerformular speichern; `check_forms` lehnt `Data.update` in einem Formular ab. Der Unterricht behält seine eigene Prüfung, weil er Uhrzeiten vorschlägt.
-- Veranstaltungen: Beim Löschen wird nur die Veranstaltung als gelöscht markiert, ihr Programm bleibt unsichtbar darunter stehen. Kommt sie zurück, ist sie auf jedem Gerät ganz, in jeder Reihenfolge. Zuständig ist das Gerät, das gelöscht hat (`late/…` in `mayBeHidden`). Ein älteres Qupil nimmt das Programm Stück für Stück mit; `Store::removedWithEvent` findet das im Änderungsprotokoll. `plays/…` steht für ein Stück eines hier gelöschten Schülers, das anderswo in ein Programm kam.
+- **Warum etwas gelöscht ist, steht dabei:** `deleted` = 1 heißt „für sich entfernt“, 2 (`Store::Whole`) heißt „als Ganzes“: eine Veranstaltung, deren Programm unsichtbar unter ihr stehen bleibt, oder ein Schüler mit den Stücken, die mit ihm gingen. Ein älteres Qupil schreibt überall 1 und liest alles außer 0 als gelöscht; Schema und Format bleiben gleich.
+- Veranstaltungen: Kommt eine zurück, ist sie auf jedem Gerät ganz, in jeder Reihenfolge. Zuständig ist das Gerät, das gelöscht hat (`late/…` in `mayBeHidden`). Was ein älteres Qupil gelöscht hat, bleibt gelöscht (Entscheidung vom 31.12.2026, OP-119). `plays/…` steht für ein Stück eines hier gelöschten Schülers, das anderswo in ein Programm kam.
 - `DataService::programmeRow` ist die eine Quelle dafür, was gespielt wurde.
 - `Store::rememberTakenOver` merkt sich je Planung, dass sie übernommen und nicht gelöscht wurde, ohne Frist.
 - `Store::beginSync`: Neu ist ein Gerät nur, wenn dort außer Einstellungen und Instrumenten nichts steht.
@@ -31,11 +32,11 @@ Datum: 29.12. und 30.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `mai
 - **Laufende Nummer:** Damit schreibt der Abgleich erstmals eigene Änderungen dieses Geräts von seiner eigenen Verbindung aus. `Database::nextLocalSeq` liest die Nummer deshalb in der Transaktion aus dem Protokoll; eine doppelte wäre ein Fehler statt eines stillen Verlusts.
 - `DocumentService::storeArchive` ist die eine Stelle für neue Archiveinträge; `ArchiveFormat::contentOnly` lässt Fußzeile und Archivierungstag außer Acht. Die Kennung entsteht aus Schüler (oder Veranstaltung) und Inhalt. Vor dem Löschen entsteht immer ein neuer Eintrag mit zufälliger Kennung, der den gleichen älteren ersetzt: Den alten könnte ein anderes Gerät schon aus dem Archiv genommen haben. Wiederverwendet oder ersetzt wird nur, was die Kennung dieses Schülers trägt; nach dem Namen sucht nichts mehr.
 - **Formulare, gemeinsame Ursache:** Verglichen wird jetzt überall mit dem, was das Formular beim Öffnen selbst gesendet hätte (`loaded = fields()`), nicht mit dem Datensatz. Vorgaben und Kürzungen zählen damit nie als Änderung. `DataService::changedFields` vergleicht genau, `DataService::writeChanged` tut dasselbe für Notizen und Planungen, `finishPlan` lässt jede Planung stehen, deren Text nicht der geladene ist. Die Regelprüfung `check_forms` verlangt `fields()` und das Ansehen der Antwort von jedem Formular.
-- `DataService::keepProgrammes` trägt ein vergangenes Programm beim Löschen des Schülers einmal fest ein: genau das, was es zeigte (`programmeRow` dient dem Anzeigen und dem Eintragen), als eigener Programmpunkt mit `external_piece`, beide mit fester Kennung aus dem alten Punkt, damit zwei Geräte es nur einmal eintragen und ein älteres Qupil, das länger offline war, ihn nicht kennt und nicht mitnimmt. Er nennt als `piece_id` das eigene, gelöschte Stück des Schülers: Er gilt deshalb nicht als „extern“, und auch ein älteres Qupil nimmt ihn mit keinem anderen Stück mit. Ob gespielt wurde, entscheidet der Zeitpunkt des Löschens gegen den Beginn (`beginOf`, `Store::deletedAt`). Aus einem kommenden Programm wird das Stück ausgeblendet und nicht gelöscht, oder es zeigt auf die Kopie eines anderen Mitspielers; nur ohne Datum wird der Punkt entfernt. Der erste Anlauf verglich Löschzeiten; nach dem zweiten Fund daran ist er ersetzt (Leitlinien §4.8, Punkt 2).
+- `DataService::keepProgrammes` trägt ein vergangenes Programm beim Löschen des Schülers einmal fest ein: genau das, was es zeigte (`programmeRow` dient dem Anzeigen und dem Eintragen), als eigener Programmpunkt mit `external_piece`, beide mit fester Kennung aus dem alten Punkt, damit zwei Geräte es nur einmal eintragen und ein älteres Qupil, das länger offline war, ihn nicht kennt und nicht mitnimmt. Er nennt als `piece_id` das eigene, gelöschte Stück des Schülers: Er gilt deshalb nicht als „extern“, und auch ein älteres Qupil nimmt ihn mit keinem anderen Stück mit. Ob gespielt wurde, entscheidet der Zeitpunkt des Löschens gegen den Beginn, bei einer abgeschlossenen Veranstaltung ohne oder mit künftigem Datum gegen den Abschluss (`playedAt`). Aus einem kommenden Programm wird das Stück ausgeblendet und nicht gelöscht, oder es zeigt auf die Kopie eines anderen Mitspielers; nur ohne Datum wird der Punkt entfernt. Der erste Anlauf verglich Löschzeiten; nach dem zweiten Fund daran ist er ersetzt (Leitlinien §4.8, Punkt 2).
 
 ## 3. Tests zuerst
 
-Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
+Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
 
 ## Prüfrunde 1 (29.12.2026, Stand `8f6cd5d5`)
 
@@ -95,7 +96,7 @@ Beide Prüfer haben den Code gelesen, keiner hat gebaut; einer hat zwei Blocker 
 |---|---|---|---|
 | Ohne einen einzigen Schüler galt jedes Gerät als neu, nichts wurde zurückgeholt | Blocker (S1) | neu ist nur, wo außer Einstellungen nichts steht | `anEventWithoutStudentsIsNoFirstSync` |
 | Bei drei Geräten kam die Veranstaltung je nach Reihenfolge nur mit dem neuen Stück zurück | Blocker im Zweifel (S1) | das Programm bleibt unter der gelöschten Veranstaltung | `anEventIsBackWholeInEveryOrder` |
-| Auf dem Gerät, das nicht gelöscht hatte, kam sie ohne das alte Programm zurück | Blocker im Zweifel (S1) | ebenso | `anEventIsBackWholeInEveryOrder`, `anEventAnOlderQupilDeletedIsWhole` |
+| Auf dem Gerät, das nicht gelöscht hatte, kam sie ohne das alte Programm zurück | Blocker im Zweifel (S1) | ebenso | `anEventIsBackWholeInEveryOrder` |
 | Ein Stück eines gelöschten Schülers, anderswo in ein Programm eingetragen, stand nirgends | Blocker im Zweifel (S1) | der Schüler ist wieder da (Entscheidung vom 29.12.2026) | `aProgrammeWithAPieceOfADeletedStudent` |
 | Der Schutz übernommener Planungen endete nach einem Jahr | Blocker im Zweifel (S1) | keine Frist mehr | `aPlanTakenOverLongAgo` |
 | Ein anderswo bewusst entferntes Stück kam mit zurück | Später, sofort behoben | ebenso durch den neuen Aufbau | `anEventIsBackWholeInEveryOrder` |
@@ -104,6 +105,20 @@ Beide Prüfer haben den Code gelesen, keiner hat gebaut; einer hat zwei Blocker 
 | Eine Kopie einer Planung an einem anderen Tag ging in die falsche Stunde | Später, sofort behoben | ein Zieltag für alle Kopien | `aCopyOnAnotherDayGoesToTheSameLesson` |
 
 Der Nutzer fragte dazu, ob solche Reste nie gelöscht werden. Gelöschtes wird in Qupil von Anfang an nur markiert, damit die anderen Geräte davon erfahren. Das endgültige Entfernen steht jetzt als OP-121 vor der Freigabe für echte Schülerdaten.
+
+## Prüfrunde 5 (30.12.2026, Stand `036ada93`)
+
+Beide Prüfer haben den Code gelesen, keiner hat gebaut. Alle Befunde stimmten; jeder, der nicht nur ein älteres Qupil betraf, war vor der Reparatur im roten Test zu sehen. Ihre gemeinsame Ursache nennt ein Prüfer selbst: Aus dem jetzigen Zustand wurde auf die Absicht geschlossen. Deshalb steht jetzt in den Daten, warum etwas gelöscht ist, und das Raten ist entfernt (Leitlinien §4.8).
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Eine mitgenommene Aufgabe, inzwischen anderswo in die heutige Stunde übernommen, wurde beim Abhaken gelöscht | Blocker (Regel Y, S1) | was der Editor aus einer früheren Stunde geladen hat, löscht er nie | `anEarlierTaskTakenAlongElsewhereIsNotDeleted` |
+| „Als durchgeführt markieren“ bei einer anderswo gelöschten Veranstaltung legte Aktivitäten an und beendete Werke | Blocker (Regel Y) | abgelehnt; das Fenster schließt, wenn die Veranstaltung weg ist | `anEventDeletedElsewhereIsNotFinished`, UI `event-finish-elsewhere` |
+| Ein bewusst herausgenommener Mitspieler stand nach dem Löschen des Schülers wieder im vergangenen Programm | Blocker im Zweifel (OP-113), auch mit einem Gerät | das Stück sagt, ob es mit dem Schüler ging | `aRemovedPlayerDoesNotReturn` |
+| In abgeschlossenen Veranstaltungen ohne oder mit künftigem Datum, oder wenn niemand der Gruppe mehr da ist, fehlten Mitspieler | Blocker im Zweifel (OP-113, S1) | es zählt, wann abgeschlossen wurde; alle Kopien werden gefragt | `aFinishedProgrammeNamesWhoPlayed`, `whoLeftBeforeItWasFinishedDidNotPlay` |
+| Löscht ein **älteres** Qupil eine Veranstaltung: Änderungen an Titel oder Beitrag bleiben unsichtbar (beide Prüfer), ein bewusst entferntes Stück kommt zurück, und ab 500 ms Pause fehlt ein Teil des Programms | drei Blocker im Zweifel (S1) | dem Nutzer vorgelegt; Entscheidung vom 31.12.2026, Variante A: Was ein älteres Qupil gelöscht hat, bleibt gelöscht, das Raten ist entfernt; der TestFlight-Text bittet, alle Geräte zu aktualisieren | `anEventAnOlderQupilDeletedStaysDeleted`, OP-119 |
+| Ein zurückgeholter Unterricht war nicht gleich zu sehen | Später, sofort behoben | die Ansichten laden neu | `aLessonThatIsThereAgainIsShown` |
+| Scheitert das Abhaken der Planung am Schreiben, sagt das Fenster „anderswo geändert“; noch einmal übernommen, gibt es die Aufgaben doppelt | Später | neu OP-122 | OP-122 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 
 ## Vorprüfung durch einen frischen Agenten
 
@@ -161,12 +176,22 @@ Nach dem neuen Aufbau zu Prüfrunde 4:
 |---|---|---|---|
 | Wurde der Schüler gelöscht, während die Veranstaltung gelöscht war, fehlte sein Name bei einem Gruppenstück | im Zweifel (S1) | ein vergangenes Programm nennt auch, wer danach mit seinem Stück gelöscht wurde | `whoPlayedIsNamedWhenTheEventIsBack` |
 | Die erste Fassung davon nannte auch, wen man bewusst herausgenommen hatte | Blocker (Regel Y), nur im Zwischenstand | nur, wer mit dem Schüler oder Unterricht gelöscht wurde | `whoPlayedIsNamedWhenTheEventIsBack` |
-| Ein älteres Qupil wurde an der Zeit erkannt: falsch, wenn eine Uhr vorgeht oder das Gerät langsam ist | Später, sofort behoben | am Änderungsprotokoll; dieses Qupil schreibt ein Zeichen dazwischen | `twoDeletionsInARowAreNoOlderQupil`, `anEventAnOlderQupilDeletedIsWhole`, `anOlderQupilWhereAPieceWasTakenOutBefore` |
+| Ein älteres Qupil wurde an der Zeit erkannt: falsch, wenn eine Uhr vorgeht oder das Gerät langsam ist | Später, sofort behoben | am Änderungsprotokoll; seit Prüfrunde 5 wird gar nicht mehr geraten | `anEventAnOlderQupilDeletedStaysDeleted` |
 | Fehlalarme bei Stücken gelöschter Schüler | Später, sofort behoben | nur neu eingetragene Stücke in einer vorhandenen Veranstaltung | `aProgrammeWithAPieceOfADeletedStudent`, `aGroupsPieceWhosePlayersAreDeletedOnTwoDevices` |
 | Komponisten gelöschter Veranstaltungen wurden weiter vorgeschlagen | Kleinigkeit, sofort behoben | nur aus vorhandenen | `composersOfADeletedEventAreNotOffered` |
 | Das erste Zeichen schrieb ein Feld der Veranstaltung mit: Abgeschlossen wurde wieder „geplant“ | Später, nur im Zwischenstand | eine eigene Einstellung als Zeichen | `aLateProgrammeItemBringsTheEventBack` |
 
-**Letzte Prüfung (30.12., am Stand `595da7cb`):** kein Blocker. Der letzte Fund der Tabelle ist danach in `036ada93` behoben; diesen Commit hat kein Agent mehr geprüft.
+**Letzte Prüfung (30.12., am Stand `595da7cb`):** kein Blocker. Der letzte Fund der Tabelle ist danach in `036ada93` behoben.
+
+Nach den Reparaturen zu Prüfrunde 5:
+
+| Fund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Etwas schon Gelöschtes noch einmal gelöscht: Der Grund (1 oder 2) wurde überschrieben, ein Name fehlte dann | Später, sofort behoben | Gelöschtes bleibt, wie es ist | `deletedAgainItStaysAsItWas` |
+| Zwei Geräte schließen dieselbe Veranstaltung ab: Auftritte doppelt | Später, auch auf `main`; nichts geht verloren | eine feste Kennung überschrieb eine Korrektur und ist wieder zurückgenommen; bekannte Grenze | OP-116 |
+| Drei Fälle nur bei offenem Fenster oder zwei Geräten vor dem Abgleich | Später | aufgeschrieben | OP-116 |
+
+**Letzte Prüfung (31.12., am Stand `4f23cb2a`):** kein Blocker, nichts Falsches gefunden (gelesen).
 
 **Bewusst auf der sicheren Seite:** Endet der Unterricht auf dem einen Gerät und löscht das andere den Schüler vor dem Abgleich, kommt er mit Hinweis zurück, weil das Ende im Archiv fehlt. Dem Nutzer gesagt am 30.12.2026.
 
@@ -174,11 +199,11 @@ Nach dem neuen Aufbau zu Prüfrunde 4:
 
 ## 4. Läufe
 
-Code-Commit `036ada93`, danach nur geschärfte Tests (`78ae04dd`), Unterlagen.
+Code-Commit `4f23cb2a`, danach nur ein weiterer Test (`6b1c5850`), Unterlagen.
 
-- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 38 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün. Zwei der acht Reihen brachen beim ersten Mal mit einem Absturz ab und waren in der Wiederholung grün; Stapel gibt es davon nicht. Der Wechsel auf Qt 6.8 ist der nächste PR.
-- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 4 (`53f56ed9`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 79 von 79 erkannt, von 430 in der Liste. Phase 3: 3 von 3 erkannt, von 306. 76 davon im Lauf, drei in der Wiederholung (`78ae04dd`): Bei einem war nur die erwartete Meldung veraltet, zwei Tests waren zu schwach und sind geschärft. Ausgaben: `.qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-5.txt`.
-- **CI auf `036ada93`:** Regeln, Linux, Sanitizer, Windows, macOS, Android, iOS (build check) und Textlänge grün. Einer der beiden Sanitizer-Läufe war rot: `bookletContent` sucht die Telefonnummer „0123“ im Übeheft und traf zufällig die Ziffern einer Kennung; der Test sucht jetzt etwas Eindeutiges.
+- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 39 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün, auf `3fde73ca`. Danach hat sich nur geändert, wie die Zeiten für vergangene Programme verglichen werden; auf `4f23cb2a` liefen alle Testprogramme und die Fälle zu Veranstaltungen und gelöschten Schülern noch einmal, grün.
+- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 5 (`af6603f1`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 74 von 74 erkannt, von 438 in der Liste. Phase 3: 1 von 1 erkannt, von 306. Im ersten Lauf waren es 70 von 73, im zweiten 40 von 41. Bei den nicht erkannten Fällen fehlte zweimal ein Test (Stück ohne Gruppe; nur das löschende Gerät entscheidet), beide sind jetzt da (`6b1c5850`); beim dritten steht die Prüfung an zwei Stellen, die Sabotage nimmt jetzt beide weg. Ausgaben: `.qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-6.txt`.
+- **CI auf `4f23cb2a`:** Regeln, Linux, Sanitizer, Windows, macOS, Android, iOS (build check) und Textlänge grün. Auf dem Stand davor (`3fde73ca`) war einer von zwei Windows-Läufen rot: Löschen und Abschließen fielen in dieselbe Millisekunde. Das kann auch sonst vorkommen, wenn die Uhr eines anderen Geräts vorgeht; verglichen wird jetzt die genaue Änderungszeit (`4f23cb2a`).
 
 **Nicht geprüft:** echte Geräte, eine echte Nextcloud, VoiceOver und TalkBack.
 
@@ -227,8 +252,8 @@ Neu auf der Liste: OP-115 (Phase 6) und OP-116 (Phase 5), bekannte Grenzen ohne 
 | `A-S4` | Nichts Privates nach außen | Ein Link ohne Kopplung wird wieder entfernt; ein gelöschter Schüler mit offenem Link kommt zurück, damit man ihn beenden kann; im Übeheft steht der Titel der eigenen Kopie eines Gruppenstücks | `aGroupsPieceIsInEveryBooklet`, `aCouplingThatIsNotSavedLeavesNoLink`, `whatBelongsToTheStudentBringsThemBack` |
 | `A-S5` | Fremde Dateien löschen nichts | Zurückgeholt wird nur ergänzend, gelöscht nichts; ein neues Gerät deutet Vergangenes nicht um | `onlyWhatIsHiddenNowComesBack`, `cloudFaultsDeleteNothing` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §5 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | Abschnitt „Vorprüfung durch einen frischen Agenten“ | `onlyWhatIsHiddenNowComesBack`, `whatCameAfterTheDeletionIsSeen` |
 | `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Prüfrunden 1 bis 4 und der Vorprüfungen mit Test vor der Reparatur und Sabotagefällen „P4 N“; beide Reihenfolgen der Geräte | `whatCameAfterTheDeletionIsSeen`, `aPastProgrammeWhenTheStudentComesBack` |
 | `A-4.7-Runden` | Review-Runden mit festem Ende | Dies ist der Stand für Runde 5; Leitplanke B und Regel Y gelten; Merge nur nach einer Runde ohne Blocker | `.qupil-wissen/pruefauftraege/phase-4-nacharbeiten-runde-5.md` |
