@@ -761,9 +761,10 @@ E("task.for_all", src="Tasks for all %n students",
   de=["Aufgaben für %n Schüler", "Aufgaben für alle %n Schüler"],
   fr=["Devoirs pour %n élève", "Devoirs pour les %n élèves"],
   es=["Tareas para %n alumno", "Tareas para los %n alumnos"])
-E("task.for_all_hint", en="Each student gets their own and answers for themselves",
-  de="Jeder bekommt eigene Aufgaben und gibt eigene Rückmeldung",
-  fr="Chacun reçoit les siens et répond pour lui-même", es="Cada uno recibe las suyas y responde por sí mismo")
+E("task.for_all_hint", en="Each student gets their own and answers for themselves. What is changed is changed for those who have it.",
+  de="Jeder bekommt eigene Aufgaben und gibt eigene Rückmeldung. Geändertes gilt bei allen, die die Aufgabe haben.",
+  fr="Chacun reçoit les siens et répond pour lui-même. Une modification vaut pour ceux qui ont ce devoir.",
+  es="Cada uno recibe las suyas y responde por sí mismo. Un cambio vale para quienes tienen la tarea.")
 E("task.plan_hint", en="Planned as tasks: after the lesson, what was covered becomes the student's tasks.",
   de="Als Aufgaben geplant: Nach der Stunde wird, was dran war, zu den Aufgaben des Schülers.",
   fr="Préparé en devoirs : après le cours, ce qui a été travaillé devient les devoirs de l’élève.",
@@ -792,6 +793,12 @@ E("note.save_for_all", src="Save for all %n students",
   fr=["Enregistrer pour %n élève", "Enregistrer pour les %n élèves"],
   es=["Guardar para %n alumno", "Guardar para los %n alumnos"],
   c="Switch in the note editor of group lessons.")
+E("note.change_for_all", src="Change for all %n students who have it",
+  en=["Change for %n student who has it", "Change for all %n students who have it"],
+  de=["Bei %n Schüler mit diesem Eintrag ändern", "Bei allen %n Schülern mit diesem Eintrag ändern"],
+  fr=["Modifier pour %n élève qui l’a", "Modifier pour les %n élèves qui l’ont"],
+  es=["Cambiar para %n alumno que lo tiene", "Cambiar para los %n alumnos que lo tienen"],
+  c="Switch in the editor of a group's note, plan or piece that is there already: who joined the group later has none.")
 E("note.save_for_all_hint", en="The default can be changed in the settings",
   de="Voreinstellung in den Einstellungen", fr="Valeur par défaut modifiable dans les paramètres",
   es="El valor predeterminado se puede cambiar en los ajustes")

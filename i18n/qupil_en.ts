@@ -1392,8 +1392,8 @@
         </translation>
     </message>
     <message id="task.for_all_hint">
-        <source>Each student gets their own and answers for themselves</source>
-        <translation>Each student gets their own and answers for themselves</translation>
+        <source>Each student gets their own and answers for themselves. What is changed is changed for those who have it.</source>
+        <translation>Each student gets their own and answers for themselves. What is changed is changed for those who have it.</translation>
     </message>
     <message id="task.plan_hint">
         <source>Planned as tasks: after the lesson, what was covered becomes the student&apos;s tasks.</source>
@@ -1458,6 +1458,14 @@
         <translation>
             <numerusform>Save for %n student</numerusform>
             <numerusform>Save for all %n students</numerusform>
+        </translation>
+    </message>
+    <message id="note.change_for_all" numerus="yes">
+        <source>Change for all %n students who have it</source>
+        <extracomment>Switch in the editor of a group&apos;s note, plan or piece that is there already: who joined the group later has none.</extracomment>
+        <translation>
+            <numerusform>Change for %n student who has it</numerusform>
+            <numerusform>Change for all %n students who have it</numerusform>
         </translation>
     </message>
     <message id="note.save_for_all_hint">

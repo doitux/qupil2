@@ -495,6 +495,26 @@ private slots:
         }
     }
 
+    void whoIsNewGetsNothingOld()
+    {
+        // Cleo joins later: the window of what is there says 2 and changes 2; something new is for all 3
+        // (user's decision of 31.12.2026, review round 7 of PR #33)
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-10"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        const QString note = m_data->addNote(anna, day, u"Vibrato"_s, true), piece = m_data->addPiece(anna, { { u"title"_s, u"Duo"_s } }, true);
+        const QString plan = m_data->savePlan(anna, {}, day, u"Etüde"_s, true, {});
+        const QString cleo = join(group, addStudent(u"Cleo"_s));
+        QCOMPARE(m_data->groupSize(anna), 3);
+        QCOMPARE(m_data->reached(u"note"_s, note), 2);
+        QCOMPARE(m_data->reached(u"piece"_s, piece), 2);
+        QCOMPARE(m_data->reached(u"plan"_s, plan), 2);
+        QVERIFY(m_data->updateNote(note, {}, u"Triller"_s, true, u"Vibrato"_s, false) && m_data->updatePiece(piece, { { u"title"_s, u"Duett"_s } }, true));
+        QVERIFY(m_data->notes(cleo).isEmpty() && m_data->pieces(cleo).isEmpty() && m_data->plans(cleo).isEmpty());
+        QCOMPARE(m_data->notes(ben).value(0).toMap().value(u"content"_s).toString(), u"Triller"_s);
+        QCOMPARE(m_data->reached(u"note"_s, m_data->addNote(anna, u"2026-11-17"_s, u"Neu"_s, true)), 3);
+        QCOMPARE(m_data->notes(cleo).size(), 1);
+    }
+
     void aPieceFinishedBeforeKeepsItsEnd()
     {
         // "Finish the pieces" of an event: one that was finished in July was not finished today

@@ -64,6 +64,9 @@ Sheet {
     property string rest
 
     readonly property int groupSize: info.groupSize || 1
+    //! Whom "for all" reaches: a new note or plan the group, one that is there those who have it
+    readonly property bool changes: plan ? planId !== "" : noteId !== ""
+    readonly property int reached: !changes ? groupSize : plan ? Data.reached("plan", planId) : Data.reached("note", noteId)
     //! A single lesson (a group with one student now is still a group: its notes are for all, phase 7)
     readonly property bool singleLesson: info.kind === 1
     //! Qupil is quitting: the editor closing then keeps its draft
@@ -416,7 +419,7 @@ Sheet {
     onAccepted: {
         // Stored compactly: **bold**, *italic*, ++underlined++, ==marked==
         const content = formatter.markup()
-        const shared = forAll && groupSize > 1
+        const shared = forAll && reached > 1
         let savedNote = noteId
         let savedPlan = planId
         // A copy of a note made private or deleted meanwhile is kept private (S4, review round 6)
@@ -788,8 +791,8 @@ Sheet {
     }
 
     SwitchRow {
-        visible: editor.groupSize > 1
-        text: qsTrId("note.save_for_all", editor.groupSize)
+        visible: editor.reached > 1
+        text: editor.changes ? qsTrId("note.change_for_all", editor.reached) : qsTrId("note.save_for_all", editor.reached)
         hint: qsTrId("note.save_for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
@@ -808,9 +811,9 @@ Sheet {
                 if (!Data.discardPreparation(editor.membershipId, editor.date, editor.planId))
                     Nav.toast(qsTrId("practice.prepare.failed"))
             } else if (editor.plan)
-                Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
+                Data.deletePlan(editor.planId, editor.forAll && editor.reached > 1)
             else
-                Data.deleteNote(editor.noteId, editor.forAll && editor.groupSize > 1)
+                Data.deleteNote(editor.noteId, editor.forAll && editor.reached > 1)
             editor.dismiss()
         }
     }

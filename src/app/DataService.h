@@ -191,6 +191,8 @@ public:
     Q_INVOKABLE bool deletePiece(const QString &id, bool forAll);
     //! How many students currently share notes/pieces of this membership's lesson
     Q_INVOKABLE int groupSize(const QString &membershipId) const;
+    //! Whom "for all" reaches when this note, plan or piece is changed or deleted: who has it, not who is new since
+    Q_INVOKABLE int reached(const QString &entity, const QString &id) const;
     Q_INVOKABLE QStringList composers() const;
 
     Q_INVOKABLE QVariantList activities(const QString &studentId) const;

@@ -22,6 +22,8 @@ Sheet {
     property bool showError: false
 
     readonly property int groupSize: info.groupSize || 1
+    //! Whom "for all" reaches: a new piece the group, one that is there those who have it
+    readonly property int reached: pieceId === "" ? groupSize : Data.reached("piece", pieceId)
     readonly property var genres: { if (Data.revision < 0) return undefined; return Data.listSetting("genres") }
     readonly property var composers: { if (Data.revision < 0) return undefined; return Data.composers() }
 
@@ -58,7 +60,7 @@ Sheet {
         }
     }
     onAccepted: {
-        const all = forAll && groupSize > 1
+        const all = forAll && reached > 1
         if (pieceId ? !Data.updatePiece(pieceId, Data.changedFields(loaded, fields()), all) : Data.addPiece(membershipId, fields(), all) === "")
             notSaved()
     }
@@ -135,8 +137,8 @@ Sheet {
         }
     }
     SwitchRow {
-        visible: editor.groupSize > 1
-        text: qsTrId("note.save_for_all", editor.groupSize)
+        visible: editor.reached > 1
+        text: editor.pieceId === "" ? qsTrId("note.save_for_all", editor.reached) : qsTrId("note.change_for_all", editor.reached)
         hint: qsTrId("note.save_for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
@@ -148,7 +150,7 @@ Sheet {
         iconName: "trash"
         text: qsTrId("piece.delete")
         onClicked: {
-            Data.deletePiece(editor.pieceId, editor.forAll && editor.groupSize > 1)
+            Data.deletePiece(editor.pieceId, editor.forAll && editor.reached > 1)
             editor.dismiss()
         }
     }

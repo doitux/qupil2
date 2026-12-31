@@ -1170,12 +1170,17 @@ int DataService::groupSize(const QString &membershipId) const
     return activeMembershipsOfSameLesson(membershipId).size();
 }
 
+int DataService::reached(const QString &entity, const QString &id) const
+{
+    return int(groupCopies(entity, id).size());
+}
+
 //! Of the membership m: is its student in that lesson now, also with another membership (left and came back)?
 static const QString kInLessonNow = u"EXISTS (SELECT 1 FROM membership n WHERE n.deleted = 0 AND n.student_id = m.student_id AND n.lesson_id = m.lesson_id "
                                     u"AND (n.end_date = '' OR n.end_date > ?))"_s;
 
-//! The copies "for all" means: of those who are in the lesson now, as its window counts them (groupSize),
-//! and this one. What is written at somebody who left stays as it was (decision of 31.12.2026)
+//! The copies "for all" means: of those who are in the lesson now and have it, as the window counts them
+//! (reached), and this one. Who is new since gets nothing old: that somebody has none may be meant so. What is written at somebody who left stays as it was (decision of 31.12.2026)
 QStringList DataService::groupCopies(const QString &entity, const QString &id) const
 {
     QStringList out;

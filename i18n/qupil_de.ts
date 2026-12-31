@@ -1393,8 +1393,8 @@ Bitte ändern Sie die Schüleranzahl um zu speichern!</translation>
         </translation>
     </message>
     <message id="task.for_all_hint">
-        <source>Each student gets their own and answers for themselves</source>
-        <translation>Jeder bekommt eigene Aufgaben und gibt eigene Rückmeldung</translation>
+        <source>Each student gets their own and answers for themselves. What is changed is changed for those who have it.</source>
+        <translation>Jeder bekommt eigene Aufgaben und gibt eigene Rückmeldung. Geändertes gilt bei allen, die die Aufgabe haben.</translation>
     </message>
     <message id="task.plan_hint">
         <source>Planned as tasks: after the lesson, what was covered becomes the student&apos;s tasks.</source>
@@ -1459,6 +1459,14 @@ Bitte ändern Sie die Schüleranzahl um zu speichern!</translation>
         <translation>
             <numerusform>Für %n Schüler speichern</numerusform>
             <numerusform>Für alle %n Schüler speichern</numerusform>
+        </translation>
+    </message>
+    <message id="note.change_for_all" numerus="yes">
+        <source>Change for all %n students who have it</source>
+        <extracomment>Switch in the editor of a group&apos;s note, plan or piece that is there already: who joined the group later has none.</extracomment>
+        <translation>
+            <numerusform>Bei %n Schüler mit diesem Eintrag ändern</numerusform>
+            <numerusform>Bei allen %n Schülern mit diesem Eintrag ändern</numerusform>
         </translation>
     </message>
     <message id="note.save_for_all_hint">

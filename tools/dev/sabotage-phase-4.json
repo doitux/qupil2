@@ -7204,5 +7204,20 @@
    "test": "aPostponedEventIsStillToCome",
    "expect": "withoutHer()"
   }
+ },
+ {
+  "name": "P4 N for all: who is new is not counted at what is there",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    return int(groupCopies(entity, id).size());",
+    "replace": "    return groupSize(m_store->get(entity, id).value(u\"membership_id\"_s).toString());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "whoIsNewGetsNothingOld",
+   "expect": "reached"
+  }
  }
 ]

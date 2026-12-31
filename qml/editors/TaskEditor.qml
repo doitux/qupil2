@@ -32,6 +32,8 @@ Sheet {
     property string noteId
     property bool privateOpen: false
     readonly property int groupSize: info.groupSize || 1
+    //! Whom "for all" reaches: new tasks and a new plan the group, a plan that is there those who have it
+    readonly property int reached: planMode && planId !== "" ? Data.reached("plan", planId) : groupSize
     //! Task and hint that last had the focus (the bar adds there)
     property int currentTask: -1
     //! The tasks as loaded: saving writes what was changed and deletes only what was shown (OP-110)
@@ -264,7 +266,7 @@ Sheet {
     onAccepted: {
         // Before anything is written, at the gate the saves pass as well (decision 19.12.2026): a
         // plan or note deleted or marked "Nur für mich" elsewhere meanwhile – nothing is saved
-        const shared = editor.forAll && editor.groupSize > 1
+        const shared = editor.forAll && editor.reached > 1
         const planRefused = fromPlanId !== "" ? Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded, false)
                           : planMode && planId !== "" ? Data.gateRefusal("plan", planId, shared, planLoaded, false) : ""
         if (planRefused !== "") {
@@ -277,7 +279,7 @@ Sheet {
             return
         }
         const list = taskList()
-        const all = editor.forAll && editor.groupSize > 1
+        const all = editor.forAll && editor.reached > 1
         if (editor.planMode) {
             const written = planContent(), there = editor.planId !== ""
             const content = there && written === editor.planShown ? editor.planLoaded : written
@@ -367,8 +369,8 @@ Sheet {
     }
 
     SwitchRow {
-        visible: editor.groupSize > 1
-        text: qsTrId("task.for_all", editor.groupSize)
+        visible: editor.reached > 1
+        text: editor.planMode && editor.planId !== "" ? qsTrId("note.change_for_all", editor.reached) : qsTrId("task.for_all", editor.reached)
         hint: qsTrId("task.for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
@@ -687,7 +689,7 @@ Sheet {
         text: qsTrId("plan.discard")
         focusPolicy: Qt.TabFocus
         onClicked: {
-            Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
+            Data.deletePlan(editor.planId, editor.forAll && editor.reached > 1)
             editor.dismiss()
         }
     }

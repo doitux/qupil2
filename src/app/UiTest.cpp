@@ -4903,6 +4903,42 @@ void UiTest::addCases()
     // Practice book: tasks of a coupled student typed with the keyboard. Enter in the title
     // goes to a hint, Enter in a hint makes the next one, Enter in an empty hint a new task
     {
+        Case &c = add(u"group-who-has-it"_s, u"a group's note from before somebody joined: its window counts who has it, a new note is for all"_s);
+        auto ids = std::make_shared<QStringList>();
+        const auto open = [this](const QString &note) {
+            QVariant sheet;
+            QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
+            QMetaObject::invokeMethod(sheet.value<QObject *>(), "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, note));
+        };
+        c.steps << act(u"a group of two, a note for both, then a third joins"_s, [this, ids] {
+                       const auto create = [this, ids](const QString &entity, const QVariantMap &fields) {
+                           const QString id = m_data->create(entity, fields);
+                           *ids << entity + u'/' + id;
+                           return id;
+                       };
+                       ids->clear();
+                       const QString lesson = create(u"lesson"_s, { { u"kind"_s, 2 }, { u"name"_s, u"UI-Trio"_s }, { u"active"_s, 1 }, { u"irregular"_s, 1 } });
+                       const auto join = [&](const QString &name) {
+                           return create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"UI-Trio"_s } }) },
+                                                            { u"start_date"_s, u"2026-01-01"_s } });
+                       };
+                       m_membership = join(u"UI-Anna"_s);
+                       join(u"UI-Ben"_s);
+                       m_text = m_data->addNote(m_membership, m_data->today(), u"UI-Vibrato"_s, true);
+                       join(u"UI-Cleo"_s);
+                   })
+                << act(u"open that note"_s, [this, open] { open(m_text); })
+                << see(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s) << snap(u"group-who-has-it"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s)
+                << act(u"a new one"_s, [open] { open(QString()); })
+                << see(u"^Für alle 3 Schüler speichern$"_s) << tap(u"^Abbrechen$"_s) << gone(u"^Für alle 3 Schüler speichern$"_s)
+                << act(u"all of it away again"_s, [this, ids] {
+                       m_data->deleteNote(m_text, true);
+                       for (const QString &one : std::as_const(*ids))
+                           m_data->remove(one.section(u'/', 0, 0), one.section(u'/', 1));
+                   });
+    }
+    {
         Case &c = add(u"tasks-done-edited"_s, u"a task of an earlier lesson: its hint is changed and it is ticked off in one go, both are saved"_s);
         c.steps << act(u"an open task of last week, the student coupled"_s, [this] {
                        m_membership = runningMembership();
