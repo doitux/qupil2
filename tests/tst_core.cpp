@@ -2028,6 +2028,62 @@ private slots:
         QCOMPARE(b.meta(u"first_sync"_s), QString());
     }
 
+    void aDeletionAfterABrokenOffFirstSync()
+    {
+        // A new device, its first sync breaks off, the teacher works with what is there and deletes Lena. What
+        // the rest of the sync brings of her was not in her archive: she is back. Whom the others deleted long
+        // ago stays deleted, and that Mika has a note as well changes nothing (review round 8 of PR #33)
+        Database a, b, c;
+        QVERIFY(a.open(file(u"first-a.db"_s)) && b.open(file(u"first-b.db"_s)) && c.open(file(u"first-c.db"_s)));
+        Store laptop(&a), ipad(&b);
+        QStringList students, memberships, notes;
+        for (const QString &name : { u"Muster"_s, u"Beispiel"_s, u"Probe"_s }) {
+            students << laptop.create(u"student"_s, { { u"surname"_s, name } });
+            memberships << laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, students.last() } });
+            notes << laptop.create(u"note"_s, { { u"membership_id"_s, memberships.last() }, { u"content"_s, u"Tonleiter"_s } });
+        }
+        const QList<Change> first = laptop.changesSince({});
+        QVERIFY(ipad.applyRemote(first) > 0);
+        for (const QString &n : notes)
+            QVERIFY(ipad.update(u"note"_s, n, { { u"content"_s, u"Tonleiter in Terzen"_s } }));
+        QVERIFY(laptop.remove(u"note"_s, notes.at(1)) && laptop.remove(u"membership"_s, memberships.at(1)) && laptop.remove(u"student"_s, students.at(1)));
+        {
+            Store fresh(&c);
+            fresh.beginSync();
+            QVERIFY(fresh.applyRemote(first) > 0);   // here it breaks off
+        }
+        Store fresh(&c);   // Qupil was started again
+        QVERIFY(fresh.remove(u"note"_s, notes.at(0)) && fresh.remove(u"membership"_s, memberships.at(0)) && fresh.remove(u"student"_s, students.at(0)));
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) >= 0 && fresh.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(fresh.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(fresh.get(u"note"_s, notes.at(0)).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(fresh.get(u"note"_s, notes.at(0)).value(u"content"_s).toString(), u"Tonleiter in Terzen"_s);
+        QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
+        QCOMPARE(fresh.get(u"student"_s, students.at(2)).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(fresh.bringBackHidden().isEmpty());
+    }
+
+    void oneWritesUnderWhomTheOthersDeletedInTheFirstSync()
+    {
+        // The new device has written something of its own meanwhile, and deleted somebody. A note left under a
+        // student the others deleted is still history
+        Database a, c;
+        QVERIFY(a.open(file(u"past-a.db"_s)) && c.open(file(u"past-c.db"_s)));
+        Store laptop(&a), fresh(&c);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }), mika = laptop.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0 && fresh.remove(u"student"_s, mika));
+        QVERIFY(!laptop.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Gavotte"_s } }).isEmpty());
+        QVERIFY(!laptop.create(u"activity"_s, { { u"student_id"_s, lena }, { u"description"_s, u"Vorspiel"_s } }).isEmpty());
+        QVERIFY(laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena));
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(fresh.bringBackHidden().isEmpty());
+        QVERIFY(fresh.get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0 && fresh.get(u"student"_s, mika).value(u"deleted"_s).toInt() != 0);
+    }
+
     void onlyWhatIsHiddenNowComesBack()
     {
         // An interrupted sync looks again at its next end; a new device takes the past as it is; a

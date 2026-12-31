@@ -597,6 +597,21 @@ private slots:
         QVERIFY(m_data->tasksOn(cleo, day).isEmpty());
     }
 
+    void aKindChangedReachesWhoStillHasTheTask()
+    {
+        // As above, only the kind was changed: to do instead of to practise (review round 8 of PR #33)
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-17"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Saiten kaufen"_s) }, true));
+        const QVariantList loaded = m_data->tasksOn(anna, day);
+        const QString hers = loaded.value(0).toMap().value(u"id"_s).toString(), his = m_data->tasksOn(ben, day).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->remove(u"task"_s, hers));
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Saiten kaufen"_s, {}, 1, hers) }, true, loaded));
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"kind"_s).toInt(), 1);
+        QCOMPARE(m_data->tasksOn(anna, day).value(0).toMap().value(u"kind"_s).toInt(), 1);
+    }
+
     void aNoteFromOnesPlanIsForAllWhenSaid()
     {
         // The plan is Anna's alone; the window of the note from it says "for all 2" and is switched on
