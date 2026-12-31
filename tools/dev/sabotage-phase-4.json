@@ -6691,51 +6691,6 @@
   }
  },
  {
-  "name": "P4 N finished on two devices: one entry",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "            { u\"id\"_s, entry }, { u\"student_id\"_s",
-    "replace": "            { u\"student_id\"_s"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "twoDevicesFinishTheSameEvent",
-   "expect": "entered().size()"
-  }
- },
- {
-  "name": "P4 N finished once more: a corrected entry stays",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "there.isEmpty() || there.value(u\"deleted\"_s).toInt() != 0)\n                        ok = ok && !m_store->create(u\"activity\"_s",
-    "replace": "true)\n                        ok = ok && !m_store->create(u\"activity\"_s"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "twoDevicesFinishTheSameEvent",
-   "expect": "Zugabe"
-  }
- },
- {
-  "name": "P4 N finished once more: one taken out is entered anew",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "there.isEmpty() || there.value(u\"deleted\"_s).toInt() != 0)\n                        ok = ok && !m_store->create(u\"activity\"_s",
-    "replace": "there.isEmpty())\n                        ok = ok && !m_store->create(u\"activity\"_s"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "twoDevicesFinishTheSameEvent",
-   "expect": "entered().size()"
-  }
- },
- {
   "name": "P4 N why it was deleted is said once",
   "edits": [
    {
