@@ -1268,13 +1268,24 @@ bool DataService::updateNote(const QString &id, const QString &date, const QStri
     Qupil::Store::Transaction write(m_store);   // the gate and the write in one
     if (!gateAllows(u"note"_s, id, forAll, loaded, loadedPrivate))
         return false;
-    QStringList copies = forAll ? groupCopies(u"note"_s, id) : QStringList { id };
-    // What becomes "Nur für mich" is meant so everywhere: also at who left, while it is the text shown here (S4)
-    if (forAll && changedToPrivate(content, loaded))
-        for (const QString &copy : everyCopy(u"note"_s, id))
-            if (!copies.contains(copy) && NoteFormat::normalized(m_store->get(u"note"_s, copy).value(u"content"_s).toString()) == NoteFormat::normalized(loaded))
-                copies << copy;
-    return write.end(writeChanged(u"note"_s, copies, date, content, loaded));
+    const QStringList copies = forAll ? groupCopies(u"note"_s, id) : QStringList { id };
+    bool ok = writeChanged(u"note"_s, copies, date, content, loaded);
+    // At who left nothing is written over. But what was open and is made "Nur für mich" here must not stay
+    // open there (S4): where the same words are, their own text is private as a whole (as keepNotePrivate)
+    if (NoteFormat::privateRanges() && (forAll || groupCopies(u"note"_s, id).size() == 1)) {
+        const QString before = NoteFormat::publicText(NoteFormat::normalized(loaded)).simplified();
+        QStringList hidden;
+        for (const QString &part : NoteFormat::privateParts(NoteFormat::normalized(content)))
+            if (const QString words = part.simplified(); !words.isEmpty() && before.contains(words))
+                hidden << words;
+        for (const QString &copy : hidden.isEmpty() ? QStringList() : everyCopy(u"note"_s, id)) {
+            const QString own = NoteFormat::normalized(m_store->get(u"note"_s, copy).value(u"content"_s).toString());
+            const QString open = NoteFormat::publicText(own).simplified();
+            if (!copies.contains(copy) && std::any_of(hidden.cbegin(), hidden.cend(), [&open](const QString &words) { return open.contains(words); }))
+                ok = ok && m_store->update(u"note"_s, copy, { { u"content"_s, NoteFormat::markedPrivate(own) } });
+        }
+    }
+    return write.end(ok);
 }
 
 bool DataService::deleteNote(const QString &id, bool forAll)

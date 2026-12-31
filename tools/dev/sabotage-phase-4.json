@@ -7071,33 +7071,78 @@
   }
  },
  {
-  "name": "P4 N made private for all: also at who left",
+  "name": "P4 N made private: also at who left",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "if (forAll && changedToPrivate(content, loaded))",
-    "replace": "if (false)"
+    "find": "hidden.isEmpty() ? QStringList() : everyCopy(u\"note\"_s, id)",
+    "replace": "true ? QStringList() : everyCopy(u\"note\"_s, id)"
    }
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "whatIsMadePrivateForAllIsPrivateAtWhoLeftToo",
-   "expect": "publicText"
+   "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
+   "expect": "there"
   }
  },
  {
-  "name": "P4 N made private for all: only the text shown here",
+  "name": "P4 N made private: also when one is left",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "if (!copies.contains(copy) && NoteFormat::normalized(m_store->get(u\"note\"_s, copy).value(u\"content\"_s).toString()) == NoteFormat::normalized(loaded))",
-    "replace": "if (!copies.contains(copy))"
+    "find": "if (NoteFormat::privateRanges() && (forAll || groupCopies(u\"note\"_s, id).size() == 1))",
+    "replace": "if (NoteFormat::privateRanges() && forAll)"
    }
   ],
   "unit": {
    "binary": "tst_practice_history",
-   "test": "whatIsMadePrivateForAllIsPrivateAtWhoLeftToo",
-   "expect": "Eigenes"
+   "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
+   "expect": "there"
+  }
+ },
+ {
+  "name": "P4 N made private: only what was open before",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "const QString before = NoteFormat::publicText(NoteFormat::normalized(loaded)).simplified();",
+    "replace": "const QString before = NoteFormat::toPlainText(NoteFormat::normalized(loaded + u\"\\n\"_s + content)).remove(u'%').simplified();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
+   "expect": "there"
+  }
+ },
+ {
+  "name": "P4 N made private: only where the words are",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "std::any_of(hidden.cbegin(), hidden.cend(), [&open](const QString &words) { return open.contains(words); })",
+    "replace": "!open.isEmpty()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
+   "expect": "there"
+  }
+ },
+ {
+  "name": "P4 N made private: their own text stays",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "{ { u\"content\"_s, NoteFormat::markedPrivate(own) } }",
+    "replace": "{ { u\"content\"_s, NoteFormat::normalized(content) } }"
+   }
+  ],
+  "unit": {
+   "binary": "tst_practice_history",
+   "test": "whatIsMadePrivateIsPrivateAtWhoLeftToo",
+   "expect": "there"
   }
  }
 ]

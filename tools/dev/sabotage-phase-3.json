@@ -1389,8 +1389,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    QStringList copies =",
-    "replace": "    QStringList copies ="
+    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    const QStringList copies =",
+    "replace": "    const QStringList copies ="
    }
   ],
   "unit": {

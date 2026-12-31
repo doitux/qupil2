@@ -2741,6 +2741,7 @@ private slots:
             QTest::addRow("the same text%s", who) << loaded << u"Bogen"_s << u"Mutter krank"_s << true << alone;
             QTest::addRow("another text with the same words%s", who) << u"Mutter krank\n\nTonleiter G"_s << u"Bogen"_s << u"Mutter krank"_s << true << alone;
             QTest::addRow("a text without them%s", who) << u"Eigenes"_s << u"Bogen"_s << u"Mutter krank"_s << false << alone;
+            QTest::addRow("a new remark, the words are in a text of their own%s", who) << u"Ben anrufen"_s << u"Neues Thema"_s << u"Ben anrufen"_s << false << alone;
             QTest::addRow("a new remark, private from the start%s", who) << loaded << u"Neues Thema"_s << u"Ben anrufen"_s << false << alone;
         }
     }
