@@ -308,6 +308,90 @@ private slots:
         QCOMPARE(events().size(), 0);
     }
 
+    void aGroupsPieceStaysInTheProgramme_data()
+    {
+        QTest::addColumn<int>("days");
+        QTest::addColumn<int>("named");   // whose copy is taken out: the one the item names, or another
+        for (const int days : { -20, 20 })
+            for (const int named : { 0, 1 })
+                QTest::addRow("%s, %s", days < 0 ? "past" : "to come", named == 0 ? "the copy the item names" : "another copy") << days << named;
+    }
+    void aGroupsPieceStaysInTheProgramme()
+    {
+        // One of three does not play: their copy is taken out. The item names one of the copies, by chance
+        // (fresh check of 31.12.2026)
+        QFETCH(int, days);
+        QFETCH(int, named);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        QStringList members;
+        for (const QString &name : { u"Anna"_s, u"Ben"_s, u"Cleo"_s })
+            members << join(group, addStudent(name));
+        const QString first = m_data->addPiece(members.first(), { { u"title"_s, u"Trio"_s } }, true);
+        const QString key = m_store->get(u"piece"_s, first).value(u"group_key"_s).toString();
+        const auto copyOf = [&](int i) { return m_store->select(u"piece"_s, u"group_key = ? AND membership_id = ?"_s, { key, members.at(i) }).value(0).value(u"id"_s).toString(); };
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(days).toString(Qt::ISODate) } });
+        QVERIFY(m_data->addToProgramme(event, { first }));
+        QVERIFY(m_data->deletePiece(copyOf(named), false));
+        const auto programme = [&] { return m_data->event(event).value(u"programme"_s).toList(); };
+        QCOMPARE(programme().size(), 1);
+        const QString names = programme().first().toMap().value(u"performers"_s).toString();
+        QCOMPARE(names.contains(u"Anna"_s), named != 0);
+        QCOMPARE(names.contains(u"Ben"_s), named != 1);
+        QVERIFY(names.contains(u"Cleo"_s));
+        // The last ones: now nobody plays it
+        QVERIFY(m_data->deletePiece(copyOf(2), false) && m_data->deletePiece(copyOf(1 - named), false));
+        QCOMPARE(programme().size(), 0);
+        QCOMPARE(m_store->select(u"event_item"_s, u"deleted = 0"_s).size(), 0);
+    }
+
+    void aPlanForAllReachesEverybody_data()
+    {
+        QTest::addColumn<bool>("note");
+        QTest::addColumn<int>("who");   // who has one of their own on that day
+        for (const bool note : { false, true })
+            for (const int who : { 0, 1, 3 })
+                QTest::addRow("%s, %s", note ? "the private part of a plan, into the note" : "a new plan", who == 0 ? "the one it is written at has one" : who == 1 ? "another has one" : "nobody has one") << note << who;
+    }
+    void aPlanForAllReachesEverybody()
+    {
+        // Who has a plan (or a note) of their own on that day gets it added there, the others get a new one.
+        // Before, only the one with their own got anything (fresh check of 31.12.2026)
+        QFETCH(bool, note);
+        QFETCH(int, who);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-17"_s;
+        QStringList members;
+        for (const QString &name : { u"Anna"_s, u"Ben"_s, u"Cleo"_s })
+            members << join(group, addStudent(name));
+        const QString table = note ? u"note"_s : u"plan"_s;
+        if (who < 3)
+            QVERIFY(!m_store->create(table, { { u"membership_id"_s, members.at(who) }, { u"date"_s, day }, { u"content"_s, u"Eigenes"_s } }).isEmpty());
+        if (note) {   // as planToTasks does with what is marked private
+            const QString plan = m_data->savePlan(members.first(), {}, day, u"Etüde"_s, true, {});
+            QVERIFY(m_data->planToTasks(plan, u"Etüde"_s, {}, true, u"Vibrato"_s, u"Etüde"_s));
+        } else {
+            const QString id = m_data->savePlan(members.first(), {}, day, u"Vibrato"_s, true, {});
+            QCOMPARE(m_store->get(u"plan"_s, id).value(u"membership_id"_s).toString(), members.first());
+        }
+        for (int i = 0; i < 3; ++i) {
+            const auto there = m_store->select(table, u"deleted = 0 AND membership_id = ? AND date = ?"_s, { members.at(i), day });
+            QCOMPARE(there.size(), 1);
+            QVERIFY(there.first().value(u"content"_s).toString().contains(u"Vibrato"_s));
+            QCOMPARE(there.first().value(u"content"_s).toString().contains(u"Eigenes"_s), i == who);
+        }
+    }
+
+    void aPieceFinishedBeforeKeepsItsEnd()
+    {
+        // "Finish the pieces" of an event: one that was finished in July was not finished today
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s }, { u"state"_s, 4 }, { u"end_date"_s, u"2026-07-01"_s } }, false);
+        const QString other = m_data->addPiece(m_membership, { { u"title"_s, u"Marsch"_s }, { u"state"_s, 3 } }, false);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(m_data->addToProgramme(event, { piece, other }) && m_data->setEventState(event, 1, false, true));
+        QCOMPARE(m_store->get(u"piece"_s, piece).value(u"end_date"_s).toString(), u"2026-07-01"_s);
+        QCOMPARE(m_store->get(u"piece"_s, other).value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QCOMPARE(m_store->get(u"piece"_s, other).value(u"state"_s).toInt(), 4);
+    }
+
     void aFormSendsOnlyWhatItsUserChanged()
     {
         // OP-108: the student form is open, the tablet brings a note about the student, the form
