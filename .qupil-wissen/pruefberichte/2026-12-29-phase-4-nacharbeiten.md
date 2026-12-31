@@ -1,6 +1,6 @@
 # Prüfbericht Phase 4, Nacharbeiten: nichts Verstecktes nach dem Löschen, Formulare, vergangene Programme
 
-Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 6 (ein Prüfer ohne Befund, einer mit vier Blockern), siehe „Prüfrunde 6“.
+Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 7 (zwei Prüfer mit je zwei Blockern), siehe „Prüfrunde 7“.
 
 **Dieser PR ändert Wege auf echten Daten (Schema 8).** Das Schema und das Format des Abgleichs bleiben gleich.
 
@@ -36,7 +36,7 @@ Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `mai
 
 ## 3. Tests zuerst
 
-Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
+Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
 
 ## Prüfrunde 1 (29.12.2026, Stand `8f6cd5d5`)
 
@@ -146,6 +146,30 @@ Ein Prüfer hatte keinen Befund, der andere vier Blocker. Beide haben gelesen, n
 | „Stücke beenden“ gab schon beendeten Stücken ein neues Enddatum | Später, sofort behoben | beendete behalten ihren Tag | `aPieceFinishedBeforeKeepsItsEnd` |
 | Hin- und zurückgetauschte Reihenfolge holt die Veranstaltung zurück; begrenzte Notizliste übersieht im Aufgabenfenster die Notiz eines alten Tages; „erledigt“, geändert und anderswo gelöscht, mit „für alle“ | Später, nichts geht verloren | aufgeschrieben | OP-116 |
 
+## Prüfrunde 7 (31.12.2026, Stand `471b0202`)
+
+Zwei Prüfer, je zwei Blocker. Alle vier stimmten, nachgewiesen im roten Test (`60d28511`) oder im Code. Zwei davon wurden dem Nutzer vorgelegt.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Eine Aufgabe nur bei einer Schülerin anderswo gelöscht: Speichern „für alle“ im noch offenen Fenster löschte sie auch beim Mitschüler | Blocker (S1) | das Fenster zeigt sie noch, also behalten die anderen ihre; herausgenommen heißt nur, was im Fenster fehlt | `aTaskDeletedForOneStaysForTheOthers` |
+| „Für alle 3 Schüler speichern“, geändert wurden nur die zwei, die den Eintrag haben | Blocker im Zweifel, ein Gerät | dem Nutzer vorgelegt; Entscheidung vom 31.12.2026, Variante A: Bei Vorhandenem zählt das Fenster, wer es hat, und sagt „Bei allen 2 Schülern mit diesem Eintrag ändern“; Neues geht an alle (`DataService::reached`) | `whoIsNewGetsNothingOld`, UI `group-who-has-it` |
+| Korrekturen am vergangenen Programm (Reihenfolge, herausgenommen) von einem anderen Gerät gingen verloren, wenn der Schüler hier gelöscht worden war | Blocker (Entscheidung vom 28.12.2026) | dem Nutzer vorgelegt; Entscheidung vom 31.12.2026, Variante A: Der Programmpunkt bleibt derselbe Datensatz und bekommt nur den festgeschriebenen Text dazu | `whatIsChangedInAPastProgrammeArrives` |
+| Ein Mitspieler, auf zwei Geräten herausgenommen, stand wieder im Programm | Blocker im Zweifel | genannt wird nur, wer mit dem Schüler gelöscht wurde, nicht wer herausgenommen war | `aPieceTakenOutOnTwoDevicesIsOut` |
+| Eine beim Mitschüler schon erledigte Kopie wanderte mit in die nächste Stunde | Später, sofort behoben | sie bleibt in ihrer Stunde | `aClosedCopyStaysInItsLesson` |
+| Eine verschobene Veranstaltung nannte im kommenden Programm noch den gelöschten Schüler | Später, sofort behoben | Festgeschriebenes gilt nur für das, was damals vorbei war | `aPostponedEventIsStillToCome` |
+| OP-116 nennt Tests, die es noch nicht gibt | Später | in OP-116, OP-123 und OP-124 steht jetzt „noch zu schreiben“ | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+
+**Gegenprüfung vor Runde 8 (frischer Agent, 31.12.2026)**, rote Tests in `8a9c3c80`:
+
+| Fund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Dieselbe Notiz oder dasselbe Stück noch einmal geöffnet: Die Zahl im Fenster war die vom ersten Mal | Blocker (Regel Y), durch die Reparatur davor entstanden | die Zahl folgt jeder Änderung, auch bei offenem Fenster. (Der UI-Fall kam mit der Reparatur, nicht davor) | UI `group-who-has-it` |
+| Notiz aus der Planung einer einzelnen Schülerin, „für alle 3“ eingeschaltet: Nur sie bekam die Notiz | Blocker (Regel Y), auch auf `main` | der Schalter gilt so, wie er dasteht | `aNoteFromOnesPlanIsForAllWhenSaid` |
+| Aufgabe anderswo bei einer gelöscht und hier geändert: Beim Mitschüler entstand sie neu, seine Rückmeldung war weg | Blocker im Zweifel (S1) | wer sie noch hat, behält dieselbe Aufgabe mit dem neuen Text; neu entsteht sie nur, wo sie fehlt | `whatWasTypedReachesWhoStillHasTheTask` |
+| Schülerin hier gelöscht, das Gruppenstück auf einem nicht abgeglichenen Gerät für alle gelöscht: Das vergangene Programm war leer, nach einem Abgleich dazwischen nicht | Blocker (Entscheidung vom 28.12.2026), durch die Reparatur davor entstanden | der Punkt eines vergangenen Programms wird nicht mehr gelöscht, nur nicht gezeigt | `aPieceDeletedElsewhereStaysInAPastProgramme`, `aGroupsPieceStaysInTheProgramme` |
+| Kleineres, ohne Verlust gespeicherter Inhalte | Später | aufgeschrieben | OP-116, OP-119 |
+
 ## Vorprüfung durch einen frischen Agenten
 
 Ein frischer Agent hat den Stand mehrmals geprüft, nach jeder Reparatur neu: vor Runde 1 6 Blocker (einer sicher, fünf im Zweifel) und 11 kleinere Punkte, nach den Reparaturen zu Runde 1 noch 6 Blocker (einer sicher, fünf im Zweifel), davon vier auch auf `main`; alle behoben. Bekannte Grenzen stehen in OP-115 und OP-116, ein Fund auf `main` in OP-117.
@@ -221,7 +245,9 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 **Nach den Reparaturen zu Prüfrunde 6** hat derselbe Agent jede Änderung geprüft und den ganzen PR noch einmal durchsucht. Was er fand und wie es behoben ist, steht oben unter „Durchgang durch den ganzen PR“.
 
-**Letzte Prüfung (31.12., am Stand `471b0202`):** kein Blocker (gelesen).
+**Prüfung am Stand `471b0202`:** kein Blocker (gelesen).
+
+**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Letzte Prüfung (31.12., am Stand `bc29b17e`, nur diese Reparaturen):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
 
 **Bewusst auf der sicheren Seite:** Endet der Unterricht auf dem einen Gerät und löscht das andere den Schüler vor dem Abgleich, kommt er mit Hinweis zurück, weil das Ende im Archiv fehlt. Dem Nutzer gesagt am 30.12.2026.
 
@@ -229,11 +255,11 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 ## 4. Läufe
 
-Code-Commit `471b0202`, danach nur zwei Änderungen an Tests (`bc93556c`, `d2031bc8`), Unterlagen.
+Code-Commit `bc29b17e`, danach nur geschärfte Tests und ein Kommentar (`a67156d6`), Unterlagen.
 
-- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 40 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün. Beim ersten Mal war `card-long-texts` in beiden Größen rot, weil der neue Fall `tasks-done-edited` seine Aufgabe nicht weggeräumt hatte; mit `bc93556c` liefen beide Reihen noch einmal, grün.
-- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 6 (`10a1c725`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 77 von 77 erkannt, von 464 in der Liste. Phase 3: 13 von 13 erkannt, von 306. Kein Fall blieb unerkannt. Ausgaben: `.qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-7.txt`.
-- **CI auf `471b0202`:** Regeln, Sanitizer, Android, iOS (build check) und Textlänge grün. Linux, Windows und macOS waren rot, nur wegen zweier Tests: `tasks-done-edited` räumte seine Aufgabe nicht weg, dadurch scheiterten vier Fälle danach (behoben in `bc93556c`); unter Windows fielen in `whatWasDeletedThereAfterwardsStaysDeleted` „davor“ und „danach“ in dieselbe Millisekunde (behoben in `d2031bc8`). Auf `d2031bc8`, mit demselben Code: alles grün, auch Linux, Windows, macOS, Android und iOS.
+- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 41 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün.
+- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 7 (`ccaf9eb6`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 46 von 46 erkannt, von 475 in der Liste. Phase 3: 12 von 12 erkannt, von 306. Beim ersten Lauf blieben in Phase 4 drei Fälle unerkannt und einer fiel mit anderer Meldung auf: In drei Fällen schützt inzwischen eine zweite Stelle dasselbe, sodass der Test das Fehlen der ersten nicht mehr sah. Drei Tests sind geschärft, einer davon neu (`theLastCopyOfWhoLeftTakesTheItemAlong`), danach wurden alle vier erkannt (`a67156d6`). In Phase 3 wurde der letzte Fall wiederholt, weil währenddessen schon ein anderer Lauf begonnen hatte. Ausgaben: `.qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-8.txt`.
+- **CI auf `bc29b17e`:** alles grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Von den zwei gleichen Android-Läufen brach einer ab, weil der Maven-Server Downloads ablehnte (429), der andere ist grün. Der letzte Commit ändert nur Tests, einen Kommentar und Unterlagen; sein Lauf steht im PR.
 
 **Nicht geprüft:** echte Geräte, eine echte Nextcloud, VoiceOver und TalkBack.
 
@@ -282,9 +308,9 @@ Neu auf der Liste: OP-115 (Phase 6) und OP-116 (Phase 5), bekannte Grenzen ohne 
 | `A-S4` | Nichts Privates nach außen | Ein Link ohne Kopplung wird wieder entfernt; ein gelöschter Schüler mit offenem Link kommt zurück, damit man ihn beenden kann; im Übeheft steht der Titel der eigenen Kopie eines Gruppenstücks | `aGroupsPieceIsInEveryBooklet`, `aCouplingThatIsNotSavedLeavesNoLink`, `whatBelongsToTheStudentBringsThemBack` |
 | `A-S5` | Fremde Dateien löschen nichts | Zurückgeholt wird nur ergänzend, gelöscht nichts; ein neues Gerät deutet Vergangenes nicht um | `onlyWhatIsHiddenNowComesBack`, `cloudFaultsDeleteNothing` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §5 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124, OP-125, OP-126 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124, OP-125, OP-126 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | Abschnitt „Vorprüfung durch einen frischen Agenten“ | `onlyWhatIsHiddenNowComesBack`, `whatCameAfterTheDeletionIsSeen` |
 | `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Prüfrunden 1 bis 4 und der Vorprüfungen mit Test vor der Reparatur und Sabotagefällen „P4 N“; beide Reihenfolgen der Geräte | `whatCameAfterTheDeletionIsSeen`, `aPastProgrammeWhenTheStudentComesBack` |
 | `A-4.7-Runden` | Review-Runden mit festem Ende | Dies ist der Stand für Runde 5; Leitplanke B und Regel Y gelten; Merge nur nach einer Runde ohne Blocker | `.qupil-wissen/pruefauftraege/phase-4-nacharbeiten-runde-5.md` |
-| `A-4.8` | Grundriss geprüft | Formulare und Archiv haben je eine zentrale Stelle bekommen, statt jede Stelle einzeln zu flicken; beim zweiten Fehler derselben Art (Runde 1, Befund 2) ist die gemeinsame Ursache behoben, dazu eine Regelprüfung für alle Formulare; in Runde 2 sind drei Einzellisten beim Zurückholen durch eine Tabelle im Schema ersetzt, die ein Test mit dem Archiv vergleicht; in Runde 3 speichern fünf Formulare auf einem gemeinsamen Weg, das Programm hat eine Quelle für alle Leser, und die Suche ging über ganze Listen statt über Fundstellen; in Runde 4 bleibt das Programm unter seiner gelöschten Veranstaltung, statt sich zu merken, was mit ihr ging; der größere Umbau bleibt der Aufräumschritt vor Phase 5 | `src/app/DocumentService.cpp`, `src/core/Schema.cpp`, `tools/dev/check-rules.py` |
+| `A-4.8` | Grundriss geprüft | Formulare und Archiv haben je eine zentrale Stelle bekommen, statt jede Stelle einzeln zu flicken; beim zweiten Fehler derselben Art (Runde 1, Befund 2) ist die gemeinsame Ursache behoben, dazu eine Regelprüfung für alle Formulare; in Runde 2 sind drei Einzellisten beim Zurückholen durch eine Tabelle im Schema ersetzt, die ein Test mit dem Archiv vergleicht; in Runde 3 speichern fünf Formulare auf einem gemeinsamen Weg, das Programm hat eine Quelle für alle Leser, und die Suche ging über ganze Listen statt über Fundstellen; in Runde 4 bleibt das Programm unter seiner gelöschten Veranstaltung, statt sich zu merken, was mit ihr ging; nach Runde 7 nutzen Zahl, Speichern und Löschen „für alle“ bei Vorhandenem dieselbe Stelle. Noch nicht an der Wurzel: vergangene Programme werden immer neu ausgerechnet (OP-125) und Gruppeneinträge sind einzelne Kopien (OP-126); der größere Umbau bleibt der Aufräumschritt vor Phase 5 | `src/app/DocumentService.cpp`, `src/core/Schema.cpp`, `tools/dev/check-rules.py` |
