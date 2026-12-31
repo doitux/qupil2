@@ -1124,6 +1124,7 @@ private slots:
         Store tablet(&d);
         QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
         QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QTest::qWait(5);   // afterwards: a fast computer does both in one millisecond
         const QString entity = what == u"lesson"_s ? u"membership"_s : what, id = ids.value(what);
         const QVariantMap change = what == u"note"_s ? QVariantMap { { u"content"_s, u"Etüde"_s } } : what == u"activity"_s ? QVariantMap { { u"description"_s, u"Chor"_s } }
                                    : what == u"lesson"_s ? QVariantMap { { u"end_date"_s, u"2026-11-30"_s } } : QVariantMap { { u"phone"_s, u"0123"_s } };
