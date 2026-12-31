@@ -156,8 +156,6 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
-    //! writtenAt() as a time of day; invalid if the record is not there
-    QDateTime changedAt(const QString &entity, const QString &id, const QString &field) const;
     //! The time of the last change known here
     qint64 lastTime() const;
     //! What was deleted after that time went with this student (or lesson): not taken out on purpose

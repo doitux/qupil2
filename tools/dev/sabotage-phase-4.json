@@ -4795,14 +4795,14 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "else if (then.isValid() && !s.isEmpty() &&",
+    "find": "else if (then != 0 && !s.isEmpty() &&",
     "replace": "else if (false && !s.isEmpty() &&"
    }
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "aProgrammeAnOlderQupilLeftBehind",
-   "expect": "programme.size()"
+   "test": "aPieceOutsideAnyGroupKeepsItsName",
+   "expect": "title"
   }
  },
  {
@@ -4810,7 +4810,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "m_store->changedAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s) >= then",
+    "find": "m_store->writtenAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s) >= then",
     "replace": "true"
    }
   ],
@@ -5005,8 +5005,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "m_store->changedAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s) >= then",
-    "replace": "m_store->changedAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s).date() >= then.date()"
+    "find": "Qupil::HybridClock::make(begin.toMSecsSinceEpoch(), 0)",
+    "replace": "Qupil::HybridClock::make(QDateTime(begin.date(), QTime(0, 0)).toMSecsSinceEpoch(), 0)"
    }
   ],
   "unit": {
@@ -6337,6 +6337,11 @@
     "file": "src/core/Store.cpp",
     "find": ".toInt() == Whole && deletedHere(u\"event\"_s, event))\n            all <<",
     "replace": ".toInt() == Whole)\n            all <<"
+   },
+   {
+    "file": "src/core/Store.cpp",
+    "find": ".toInt() == Whole && deletedHere(u\"event\"_s, event))\n                eventBack(event);",
+    "replace": ".toInt() == Whole)\n                eventBack(event);"
    }
   ],
   "unit": {
@@ -6485,8 +6490,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(p.value(u\"gone\"_s).toInt() != 0 && (p.value(u\"with_them\"_s).toInt() == 0 || !playedAt",
-    "replace": "(p.value(u\"gone\"_s).toInt() != 0 && (true || !playedAt"
+    "find": "(p.value(u\"with_them\"_s).toInt() == 0 || playedAt == 0",
+    "replace": "(true || playedAt == 0"
    }
   ],
   "unit": {
@@ -6500,7 +6505,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "== 0 || !playedAt.isValid() || !until.isValid() || until < playedAt)",
+    "find": "== 0 || playedAt == 0 || until < playedAt)",
     "replace": "== 0)"
    }
   ],
@@ -6515,8 +6520,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(p.value(u\"with_them\"_s).toInt() == 0 || !playedAt",
-    "replace": "(!playedAt"
+    "find": "(p.value(u\"with_them\"_s).toInt() == 0 || playedAt == 0",
+    "replace": "(playedAt == 0"
    }
   ],
   "unit": {
@@ -6532,6 +6537,11 @@
     "file": "src/core/Store.cpp",
     "find": ".toInt() == Whole && deletedHere(u\"event\"_s, event))\n            all <<",
     "replace": ".toInt() != 0 && deletedHere(u\"event\"_s, event))\n            all <<"
+   },
+   {
+    "file": "src/core/Store.cpp",
+    "find": ".toInt() == Whole && deletedHere(u\"event\"_s, event))\n                eventBack(event);",
+    "replace": ".toInt() != 0 && deletedHere(u\"event\"_s, event))\n                eventBack(event);"
    }
   ],
   "unit": {
@@ -6590,8 +6600,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "!begin.isValid() ? finished :",
-    "replace": "!begin.isValid() ? begin :"
+    "find": ", finished) : finished;",
+    "replace": ", finished) : 0;"
    }
   ],
   "unit": {
@@ -6605,8 +6615,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "!begin.isValid() ? finished : std::min(begin, finished)",
-    "replace": "!begin.isValid() ? finished : begin"
+    "find": "std::min(Qupil::HybridClock::make(begin.toMSecsSinceEpoch(), 0), finished)",
+    "replace": "Qupil::HybridClock::make(begin.toMSecsSinceEpoch(), 0)"
    }
   ],
   "unit": {
@@ -6635,8 +6645,13 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "|| !until.isValid() || until < playedAt)",
-    "replace": "|| !until.isValid())"
+    "find": "|| playedAt == 0 || until < playedAt)",
+    "replace": "|| playedAt == 0)"
+   },
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "m_store->writtenAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s) >= then",
+    "replace": "true"
    }
   ],
   "unit": {
@@ -6703,6 +6718,21 @@
    "binary": "tst_archive",
    "test": "deletedAgainItStaysAsItWas",
    "expect": "Whole"
+  }
+ },
+ {
+  "name": "P4 N deleted and finished in one millisecond",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "u\"state\"_s) : std::numeric_limits<qint64>::max();",
+    "replace": "u\"state\"_s) / 65536 * 65536 : std::numeric_limits<qint64>::max();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whoLeftBeforeItWasFinishedDidNotPlay",
+   "expect": "Lena"
   }
  }
 ]

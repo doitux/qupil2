@@ -852,12 +852,6 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
     return lost && (hidden || goneWith(student, c.entity, c.rowId) || (point && wasTakenOver(c.entity, c.rowId))) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
-QDateTime Store::changedAt(const QString &entity, const QString &id, const QString &field) const
-{
-    const qint64 time = writtenAt(entity, id, field);
-    return time == 0 ? QDateTime() : QDateTime::fromMSecsSinceEpoch(HybridClock::msOf(time));
-}
-
 qint64 Store::lastTime() const
 {
     return m_db->clock().last();

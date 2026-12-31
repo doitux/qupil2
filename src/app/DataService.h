@@ -597,10 +597,10 @@ private:
     QStringList groupCopies(const QString &entity, const QString &id) const;
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
     //! onDate: the day the ages are of (empty: today)
-    QString performers(const QString &groupKey, const QString &onDate, const QDateTime &playedAt = {}) const;
+    QString performers(const QString &groupKey, const QString &onDate, qint64 playedAt = 0) const;
     QString performerLine(const QVariantList &people, const QString &onDate) const;
     static bool isPast(const QVariantMap &event);
-    QDateTime playedAt(const QVariantMap &event) const;
+    qint64 playedAt(const QVariantMap &event) const;
     bool writeChanged(const QString &entity, const QStringList &copies, const QString &date, const QString &content, const QString &loaded);
     QVariantMap programmeRow(const QVariantMap &event, const QVariantMap &item) const;
     QVariantMap planOn(const QString &membershipId, const QString &date, const QString &except) const;

@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <limits>
 
 #include "Birthday.h"
 #include "Clock.h"
@@ -1648,7 +1649,7 @@ QVariantList DataService::loans(const QString &studentId) const
 
 // ---------------------------------------------------------------------------- events
 
-QString DataService::performers(const QString &groupKey, const QString &onDate, const QDateTime &playedAt) const
+QString DataService::performers(const QString &groupKey, const QString &onDate, qint64 playedAt) const
 {
     // Everyone who has a copy of this piece, also students who left the lesson. And of a programme that
     // is past those who had it then and were deleted later, with their pieces (Store::Whole). A copy
@@ -1656,14 +1657,14 @@ QString DataService::performers(const QString &groupKey, const QString &onDate, 
     QVariantList people;
     QSet<QString> seen;
     for (const QVariant &v : rows(
-             u"SELECT s.id, s.forename, s.surname, s.birthday, s.instrument, p.id AS copy, (p.deleted <> 0 OR s.deleted <> 0) AS gone, "
+             u"SELECT s.id, s.forename, s.surname, s.birthday, s.instrument, p.id AS copy, p.deleted AS copy_gone, (p.deleted <> 0 OR s.deleted <> 0) AS gone, "
              u"(p.deleted = 2 OR s.deleted = 1) AS with_them FROM piece p "
              u"JOIN membership m ON m.id = p.membership_id JOIN student s ON s.id = m.student_id "
              u"WHERE p.group_key = ? AND p.group_key <> '' ORDER BY s.surname COLLATE NOCASE, s.forename, s.id"_s, { groupKey })) {
         const QVariantMap p = v.toMap();
         const QString copy = p.value(u"copy"_s).toString(), student = p.value(u"id"_s).toString();
-        const QDateTime until = p.value(u"gone"_s).toInt() != 0 ? m_store->changedAt(u"piece"_s, copy, u"deleted"_s) : QDateTime();
-        if (seen.contains(student) || (p.value(u"gone"_s).toInt() != 0 && (p.value(u"with_them"_s).toInt() == 0 || !playedAt.isValid() || !until.isValid() || until < playedAt)))
+        const qint64 until = p.value(u"gone"_s).toInt() != 0 && p.value(u"copy_gone"_s).toInt() != 0 ? m_store->writtenAt(u"piece"_s, copy, u"deleted"_s) : 0;
+        if (seen.contains(student) || (p.value(u"gone"_s).toInt() != 0 && (p.value(u"with_them"_s).toInt() == 0 || playedAt == 0 || until < playedAt)))
             continue;
         seen.insert(student);
         people << p;
@@ -1703,14 +1704,15 @@ bool DataService::isPast(const QVariantMap &event)
 }
 
 //! Who was there then has played. Of an event that is finished, without a day or with one to come: when
-//! it was finished
-QDateTime DataService::playedAt(const QVariantMap &event) const
+//! it was finished. 0: not yet. As the changes are timed (Store::writtenAt), so that two of them in one
+//! millisecond have an order, as when the clock of another device is ahead
+qint64 DataService::playedAt(const QVariantMap &event) const
 {
     if (!isPast(event))
-        return {};
+        return 0;
     const QDateTime begin = beginOf(event);
-    const QDateTime finished = event.value(u"state"_s).toInt() == 1 ? m_store->changedAt(u"event"_s, event.value(u"id"_s).toString(), u"state"_s) : QDateTime();
-    return !finished.isValid() ? begin : !begin.isValid() ? finished : std::min(begin, finished);
+    const qint64 finished = event.value(u"state"_s).toInt() == 1 ? m_store->writtenAt(u"event"_s, event.value(u"id"_s).toString(), u"state"_s) : std::numeric_limits<qint64>::max();
+    return begin.isValid() ? std::min(Qupil::HybridClock::make(begin.toMSecsSinceEpoch(), 0), finished) : finished;
 }
 
 /*!
@@ -1790,7 +1792,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
 {
     const QString date = e.value(u"date"_s).toString();
     const QString playedOn = isPast(e) ? date : QString();
-    const QDateTime then = playedAt(e);
+    const qint64 then = playedAt(e);
     QVariantMap row { { u"itemId"_s, item.value(u"id"_s) } };
     const QString external = item.value(u"external_id"_s).toString();
     if (!external.isEmpty()) {
@@ -1819,7 +1821,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
                 p = others.first().toMap();
             else if (!all.isEmpty())
                 names = all;   // nobody of the group is left
-            else if (then.isValid() && !s.isEmpty() && m_store->changedAt(u"piece"_s, p.value(u"id"_s).toString(), u"deleted"_s) >= then)
+            else if (then != 0 && !s.isEmpty() && m_store->writtenAt(u"piece"_s, p.value(u"id"_s).toString(), u"deleted"_s) >= then)
                 names = performerLine({ s }, playedOn);
             else
                 return {};
