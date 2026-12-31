@@ -1143,6 +1143,55 @@ private slots:
         QCOMPARE(m_db->meta(u"views_outdated"_s), u"1"_s);
     }
 
+    void twoDevicesFinishTheSameEvent()
+    {
+        // Both before the sync: one activity each, and finished once more it is not entered again
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
+        QStringList copies;
+        for (const QString &m : { bens, m_membership })
+            copies << m_store->create(u"piece"_s, { { u"membership_id"_s, m }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(m_data->addToProgramme(event, { copies.first() }));
+        QFile::remove(m_dir.filePath(u"finish.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"finish.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        {
+            delete std::exchange(m_docs, nullptr);
+            delete std::exchange(m_data, nullptr);
+            DataService there(&tablet, nullptr);
+            QVERIFY(there.setEventState(event, 1, true, false));
+        }
+        m_data = new DataService(m_store, nullptr);
+        m_docs = new DocumentService(m_data, nullptr);
+        QVERIFY(m_data->setEventState(event, 1, true, false));
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
+        const auto entered = [&] { return m_store->select(u"activity"_s, u"deleted = 0"_s); };
+        QCOMPARE(entered().size(), 2);
+        // One was corrected, one taken out: entered again on purpose it is there, the corrected one stays as it is
+        const QString first = entered().at(0).value(u"id"_s).toString(), second = entered().at(1).value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"activity"_s, first, { { u"description"_s, u"Zugabe"_s } }) && m_store->remove(u"activity"_s, second));
+        QVERIFY(m_data->setEventState(event, 0, false, false) && m_data->setEventState(event, 1, true, false));
+        QCOMPARE(entered().size(), 2);
+        QCOMPARE(m_store->get(u"activity"_s, first).value(u"description"_s).toString(), u"Zugabe"_s);
+    }
+
+    void deletedAgainItStaysAsItWas()
+    {
+        // The piece went with its student, on another device; the window for the piece is still open here
+        const QString piece = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"title"_s, u"Menuett"_s } });
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QCOMPARE(m_store->get(u"piece"_s, piece).value(u"deleted"_s).toInt(), Store::Whole);
+        QVERIFY(m_data->deletePiece(piece, false) && m_store->removeWhole(u"student"_s, m_student));
+        QCOMPARE(m_store->get(u"piece"_s, piece).value(u"deleted"_s).toInt(), Store::Whole);
+        // And the other way round: taken out by itself
+        const QString other = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"title"_s, u"Marsch"_s } });
+        QVERIFY(m_store->remove(u"piece"_s, other) && m_store->removeWhole(u"piece"_s, other));
+        QCOMPARE(m_store->get(u"piece"_s, other).value(u"deleted"_s).toInt(), 1);
+    }
+
     void composersOfADeletedEventAreNotOffered()
     {
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s } });
