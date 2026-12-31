@@ -1788,14 +1788,10 @@ bool DataService::keepProgrammes(const QString &studentId)
                 fields.insert(u"id"_s, written);
                 ok = ok && !m_store->create(u"external_piece"_s, fields).isEmpty();
             }
-            // As an item of its own, in place of the old one: an older Qupil that takes out another
-            // player's piece takes every item that names it along, by its id, also one that was offline
-            // since then. So the piece it names is the deleted student's own
-            const QString place = QUuid::createUuidV5(QUuid(u"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e002"_s), id).toString(QUuid::WithoutBraces);
-            if (!m_store->exists(u"event_item"_s, place))
-                ok = ok && !m_store->create(u"event_item"_s, { { u"id"_s, place }, { u"event_id"_s, item.value(u"event_id"_s) }, { u"position"_s, item.value(u"position"_s) },
-                                                               { u"external_id"_s, written }, { u"piece_id"_s, item.value(u"own_id"_s) } }).isEmpty();
-            ok = ok && m_store->remove(u"event_item"_s, id);
+            // It stays the same item, so what another device changes at it (its place, taken out) arrives. It names
+            // the deleted student's own piece: an older Qupil that takes out another player's takes every item that
+            // names that one along. (One that was offline since then knows it by its id: OP-119)
+            ok = ok && m_store->update(u"event_item"_s, id, { { u"external_id"_s, written }, { u"piece_id"_s, item.value(u"own_id"_s) } });
             continue;
         }
         const QVariantList others = rows(u"SELECT p.id FROM piece p JOIN membership m ON m.id = p.membership_id WHERE p.deleted = 0 "

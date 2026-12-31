@@ -1903,8 +1903,8 @@ private slots:
         const QVariantList before = m_data->event(event).value(u"programme"_s).toList();
         QCOMPARE(before.size(), 1);
 
-        // An older Qupil, offline since then, takes Ben's piece out of his repertoire: its items go
-        // along, by their old ids (review round 2 of PR #33)
+        // An older Qupil, offline since then, takes Ben's piece out of his repertoire: its items go along, by
+        // their ids. What it deleted is deleted, the entry too (OP-119, user's decision of 31.12.2026)
         Database offline;
         QVERIFY(offline.open(m_dir.filePath(u"offline.db"_s)));
         Store older(&offline);
@@ -1953,11 +1953,6 @@ private slots:
         QVERIFY(m_data->deletePiece(hers, false));
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
         QVERIFY(m_store->applyRemote(older.changesSince({})) >= 0 && older.applyRemote(m_store->changesSince({})) > 0);
-        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
-        QCOMPARE(older.select(u"event_item"_s, u"deleted = 0 AND event_id = ?"_s, { event }).size(), 1);
-        // Taken out of the programme on purpose it goes
-        QVERIFY(m_data->removeFromProgramme(m_data->event(event).value(u"programme"_s).toList().first().toMap().value(u"itemId"_s).toString()));
-        QVERIFY(m_store->applyRemote(older.changesSince({})) >= 0);
         QVERIFY(m_data->event(event).value(u"programme"_s).toList().isEmpty());
         QFile::remove(m_dir.filePath(u"offline.db"_s));
         QFile::remove(m_dir.filePath(u"second.db"_s));

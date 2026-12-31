@@ -269,11 +269,10 @@ had added something to it: nobody deleted that
 of a plan is a new one for the next lesson, not the old one written over.
 A past programme does not depend on the student's records: when a student is deleted, what the
 programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
-of an `event_item` of its own in place of the old one: an older Qupil that takes out another
-player's piece deletes the items it knows, by their id. Its `piece_id` names the deleted student's
-own piece. Both together mean "a student's piece, written in"; an
+of the same `event_item`, so what another device changes at the item arrives. Its `piece_id` names the
+deleted student's own piece. Both together mean "a student's piece, written in"; an
 `external_id` alone is a contribution from outside. Past is what had begun when the student was
-deleted.
+deleted; an event that was put off after that does not show it.
 What a new device gets with its first sync is history and stays as it is. Archive entries are
 never written over: each archiving with other content is an entry of its own. The id of an entry is
 made of the student (or event) and the content, so the same archiving on two devices is one entry

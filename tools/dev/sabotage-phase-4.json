@@ -5541,21 +5541,6 @@
   }
  },
  {
-  "name": "P4 N the written-in item is one of its own",
-  "edits": [
-   {
-    "file": "src/app/DataService.cpp",
-    "find": "            const QString place = QUuid::createUuidV5(QUuid(u\"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e002\"_s), id).toString(QUuid::WithoutBraces);\n            if (!m_store->exists(u\"event_item\"_s, place))",
-    "replace": "            const QString place = id;\n            ok = ok && m_store->update(u\"event_item\"_s, id, { { u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } });\n            if (ok)\n                continue;\n            if (!m_store->exists(u\"event_item\"_s, place))"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "whatWasShownIsWrittenIn",
-   "expect": "programme"
-  }
- },
- {
   "name": "P4 N an earlier task that stays behind is no order",
   "edits": [
    {
@@ -6745,8 +6730,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (!stays && c.value(u\"date\"_s)",
-    "replace": "if (c.value(u\"date\"_s)"
+    "find": "if (!stays && !closedThere && c.value",
+    "replace": "if (!closedThere && c.value"
    }
   ],
   "unit": {
@@ -7218,6 +7203,21 @@
    "binary": "tst_tasks",
    "test": "whoIsNewGetsNothingOld",
    "expect": "reached"
+  }
+ },
+ {
+  "name": "P4 N the written-in item is the same one",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            ok = ok && m_store->update(u\"event_item\"_s, id, { { u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } });\n            continue;",
+    "replace": "            ok = ok && !m_store->create(u\"event_item\"_s, { { u\"event_id\"_s, item.value(u\"event_id\"_s) }, { u\"position\"_s, item.value(u\"position\"_s) }, { u\"external_id\"_s, written }, { u\"piece_id\"_s, item.value(u\"own_id\"_s) } }).isEmpty() && m_store->remove(u\"event_item\"_s, id);\n            continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatIsChangedInAPastProgrammeArrives",
+   "expect": "shown"
   }
  }
 ]
