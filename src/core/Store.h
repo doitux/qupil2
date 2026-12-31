@@ -206,8 +206,10 @@ private:
     QString reminderOf(const Change &c) const;
     QStringList mayBeHidden(const Change &c, bool applied, const QStringList &before, const QString &ownerBefore) const;
     bool deletedHere(const QString &entity, const QString &id) const;
-    bool hasDeleted() const;
-    bool isOfDeletedHere(const QString &reason) const;
+    bool isFromHere(int origin) const;
+    bool hasWritten() const;
+    bool writtenHere(const QString &entity, const QString &id) const;
+    bool isAboutWrittenHere(const QString &reason) const;
     bool goneWith(const QString &student, const QString &entity, const QString &id) const;
     bool hasOwnWriting(const QString &student) const;
     //! When a value was written and by which device (local number)

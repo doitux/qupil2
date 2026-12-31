@@ -2096,7 +2096,7 @@ private slots:
         // others deleted her long ago: she is back with it, as after every other sync (check after review round 8)
         QFETCH(QString, entity);
         Database a, c;
-        QVERIFY(a.open(file(u"wrote-a.db"_s)) && c.open(file(u"wrote-c.db"_s)));
+        QVERIFY(a.open(file(u"wrote-a-%1.db"_s.arg(entity))) && c.open(file(u"wrote-c-%1.db"_s.arg(entity))));
         Store laptop(&a), fresh(&c);
         QStringList students, memberships;
         for (const QString &name : { u"Muster"_s, u"Beispiel"_s }) {

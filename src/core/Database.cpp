@@ -1299,8 +1299,11 @@ bool Database::verifiedBackupTo(const QString &file, QString *error, QByteArray 
 bool Database::resetDeviceId()
 {
     m_localSeq = 0;
+    // What was written here before is still from here (Store::isFromHere)
+    const QString before = meta(u"device_ids_before"_s);
+    const bool kept = m_deviceId.isEmpty() || setMeta(u"device_ids_before"_s, (before.isEmpty() ? QString() : before + u',') + m_deviceId);
     m_deviceId = newId();
-    const bool ok = setMeta(u"device_id"_s, m_deviceId);
+    const bool ok = setMeta(u"device_id"_s, m_deviceId) && kept;
     if (connection().tables().contains(u"origin"_s))
         m_localOrigin = originNumber(m_deviceId);
     return ok;

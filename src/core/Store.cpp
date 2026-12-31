@@ -898,7 +898,7 @@ bool Store::goneWith(const QString &student, const QString &entity, const QStrin
 
 bool Store::deletedHere(const QString &entity, const QString &id) const
 {
-    return clocks(entity, id).value(u"deleted"_s).origin == m_db->originNumber(m_db->deviceId());
+    return isFromHere(clocks(entity, id).value(u"deleted"_s).origin);
 }
 
 //! At the student, not at a lesson: an activity, a reminder, lent music, a coupling whose link still
@@ -922,9 +922,9 @@ int Store::applyRemote(const QList<Change> &changes)
     int applied = 0;
     int held = 0;   // changes from a newer version this one cannot show
     QSet<QString> hidden;
-    // What a new device gets first is history: of it only comes back what was deleted here meanwhile, after
-    // a first sync that broke off
-    const bool first = !m_db->meta(kFirstSync).isEmpty(), history = first && !hasDeleted();
+    // What a new device gets first is history: of it only comes back who was written about or deleted here
+    // meanwhile, after a first sync that broke off
+    const bool first = !m_db->meta(kFirstSync).isEmpty(), history = first && !hasWritten();
     recountHeldBack();   // the count belongs to this version (before the new ones are logged)
     beginBatch();
     if (!m_batchOk) {
@@ -969,7 +969,7 @@ int Store::applyRemote(const QList<Change> &changes)
         applied += result;
         if (!history)
             for (const QString &one : mayBeHidden(c, result > 0, before, owner))
-                if (!first || isOfDeletedHere(one))
+                if (!first || isAboutWrittenHere(one))
                     hidden.insert(one);
     }
     if (ok && !hidden.isEmpty()) {
@@ -984,22 +984,52 @@ int Store::applyRemote(const QList<Change> &changes)
     return ok && committed ? applied : -1;
 }
 
-//! Has this device deleted anything itself?
-bool Store::hasDeleted() const
+//! Of this device, also from before a backup was loaded (Database::resetDeviceId)
+bool Store::isFromHere(int origin) const
 {
-    QSqlQuery q(m_db->connection());
-    q.prepare(u"SELECT 1 FROM field_clock WHERE field = 'deleted' AND origin = ? AND entity NOT IN ('setting', 'instrument') LIMIT 1"_s);
-    q.addBindValue(m_db->originNumber(m_db->deviceId()));
-    return !q.exec() || q.next();   // in doubt it is looked at
+    if (origin == 0 || origin == m_db->originNumber(m_db->deviceId()))
+        return origin != 0;
+    const QStringList before = m_db->meta(u"device_ids_before"_s).split(u',', Qt::SkipEmptyParts);
+    return std::any_of(before.cbegin(), before.cend(), [&](const QString &id) { return m_db->originNumber(id) == origin; });
 }
 
-//! A reason of mayBeHidden: about a student or lesson deleted here? (The other reasons ask themselves)
-bool Store::isOfDeletedHere(const QString &reason) const
+//! Has anything been written or deleted here? (Settings and instruments are there from the start)
+bool Store::hasWritten() const
+{
+    QSqlQuery q(m_db->connection());
+    if (!q.exec(u"SELECT DISTINCT origin FROM field_clock WHERE entity NOT IN ('setting', 'instrument')"_s))
+        return true;   // in doubt it is looked at
+    while (q.next())
+        if (isFromHere(q.value(0).toInt()))
+            return true;
+    return false;
+}
+
+bool Store::writtenHere(const QString &entity, const QString &id) const
+{
+    const QHash<QString, Clock> all = clocks(entity, id);
+    return std::any_of(all.cbegin(), all.cend(), [this](const Clock &c) { return isFromHere(c.origin); });
+}
+
+//! A reason of mayBeHidden: about a student or lesson of whom something was written or deleted here? (The
+//! other reasons ask themselves)
+bool Store::isAboutWrittenHere(const QString &reason) const
 {
     const QString entity = reason.section(u'/', 0, 0), id = reason.section(u'/', 1);
-    if (entity == u"student"_s)
-        return deletedHere(entity, id);
-    return entity != u"membership"_s || deletedHere(entity, id) || deletedHere(u"student"_s, get(entity, id).value(u"student_id"_s).toString());
+    const bool ofLesson = entity == u"membership"_s;
+    if (entity != u"student"_s && !ofLesson)
+        return true;
+    const auto any = [this](const QString &what, const QString &where, const QString &of) {
+        const QList<QVariantMap> all = select(what, where, { of });
+        return std::any_of(all.cbegin(), all.cend(), [&](const QVariantMap &row) { return writtenHere(what, row.value(u"id"_s).toString()); });
+    };
+    if (writtenHere(entity, id))
+        return true;
+    if (ofLesson)
+        return writtenHere(u"student"_s, get(entity, id).value(u"student_id"_s).toString())
+            || std::any_of(kOfLesson.cbegin(), kOfLesson.cend(), [&](const QString &what) { return any(what, u"membership_id = ?"_s, id); });
+    return any(u"activity"_s, u"student_id = ?"_s, id) || any(u"reminder"_s, u"student_id = ?"_s, id)
+        || any(u"library_item"_s, u"lent_to = ?"_s, id) || any(u"coupling"_s, u"student_id = ?"_s, id);
 }
 
 void Store::beginSync()

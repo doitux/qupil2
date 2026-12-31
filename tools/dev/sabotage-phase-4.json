@@ -7300,7 +7300,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "history = first && !hasDeleted();",
+    "find": "history = first && !hasWritten();",
     "replace": "history = first;"
    }
   ],
@@ -7315,7 +7315,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "if (!first || isOfDeletedHere(one))",
+    "find": "if (!first || isAboutWrittenHere(one))",
     "replace": "if (true)"
    }
   ],
@@ -7338,6 +7338,51 @@
    "binary": "tst_tasks",
    "test": "aKindChangedReachesWhoStillHasTheTask",
    "expect": "kind"
+  }
+ },
+ {
+  "name": "P4 N a broken-off first sync: a note written here brings its student back",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "any(what, u\"membership_id = ?\"_s, id); });",
+    "replace": "false; });"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatWasWrittenAfterABrokenOffFirstSync",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N a broken-off first sync: an activity written here as well",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return any(u\"activity\"_s, u\"student_id = ?\"_s, id) || any(u\"reminder\"_s",
+    "replace": "return any(u\"reminder\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatWasWrittenAfterABrokenOffFirstSync",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N a loaded backup knows what was deleted here",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "m_deviceId.isEmpty() || setMeta(u\"device_ids_before\"_s,",
+    "replace": "m_deviceId.isEmpty() || setMeta(u\"device_ids\"_s,"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aLoadedBackupKnowsWhatWasDeletedHere",
+   "expect": "bringBackHidden"
   }
  }
 ]
