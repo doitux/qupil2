@@ -380,6 +380,51 @@ private slots:
         }
     }
 
+    void aPieceOfWhoLeftDoesNotKeepAProgrammeToCome_data()
+    {
+        QTest::addColumn<bool>("forAll");
+        QTest::addColumn<bool>("namesWhoLeft");
+        for (const bool all : { false, true })
+            for (const bool left : { false, true })
+                QTest::addRow("%s, the item names %s", all ? "for all" : "the last one alone", left ? "who left" : "who is there") << all << left;
+    }
+    void aPieceOfWhoLeftDoesNotKeepAProgrammeToCome()
+    {
+        // Whichever copy the item names: nobody of the group has the piece any more, so it is in no programme
+        // to come, and stays where it was played (fresh check of 31.12.2026)
+        QFETCH(bool, forAll);
+        QFETCH(bool, namesWhoLeft);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        const QString annas = m_data->addPiece(anna, { { u"title"_s, u"Duo"_s } }, true);
+        const QString bens = m_store->select(u"piece"_s, u"membership_id = ?"_s, { ben }).value(0).value(u"id"_s).toString();
+        QStringList events;
+        for (const int days : { -20, 20 }) {
+            events << m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(days).toString(Qt::ISODate) } });
+            QVERIFY(m_data->addToProgramme(events.last(), { namesWhoLeft ? annas : bens }));
+        }
+        QVERIFY(m_store->update(u"membership"_s, anna, { { u"end_date"_s, Clock::today().addDays(-5).toString(Qt::ISODate) } }));
+        QVERIFY(m_data->deletePiece(bens, forAll));
+        QCOMPARE(m_data->event(events.last()).value(u"programme"_s).toList().size(), 0);
+        QCOMPARE(m_data->event(events.first()).value(u"programme"_s).toList().size(), 1);
+    }
+
+    void whoCameBackIsInTheGroup()
+    {
+        // Cleo left and is there again, with a membership of her own: "for all" is for her too, also what she
+        // had from the first time (fresh check of 31.12.2026)
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString cleo = addStudent(u"Cleo"_s), anna = join(group, addStudent(u"Anna"_s)), first = join(group, cleo);
+        const QString piece = m_data->addPiece(anna, { { u"title"_s, u"Duo"_s }, { u"state"_s, 1 } }, true);
+        const QString hers = m_store->select(u"piece"_s, u"membership_id = ?"_s, { first }).value(0).value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"membership"_s, first, { { u"end_date"_s, u"2026-10-01"_s } }));
+        QVERIFY(m_data->updatePiece(piece, { { u"state"_s, 2 } }, true));
+        QCOMPARE(m_store->get(u"piece"_s, hers).value(u"state"_s).toInt(), 1);
+        QVERIFY(!join(group, cleo).isEmpty());
+        QVERIFY(m_data->updatePiece(piece, { { u"state"_s, 3 } }, true));
+        QCOMPARE(m_store->get(u"piece"_s, hers).value(u"state"_s).toInt(), 3);
+    }
+
     void aPieceDeletedForAllLeavesTheProgrammesToCome()
     {
         // Cleo left and keeps her copy: she played it in June, and will not play it alone next month
