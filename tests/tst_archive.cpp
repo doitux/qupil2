@@ -364,7 +364,7 @@ private slots:
         const QList<QPair<QString, QString>> records { { u"event"_s, event }, { u"event_item"_s, items.at(0).value(u"id"_s).toString() },
                                                        { u"event_item"_s, items.at(1).value(u"id"_s).toString() },
                                                        { u"external_piece"_s, items.at(0).value(u"external_id"_s).toString() } };
-        const QStringList apart { u"event_item/event_id"_s, u"event_item/position"_s };   // whose it is; the order alone loses nothing
+        const QStringList apart { u"event_item/event_id"_s };   // whose it is
         int shown = 0;
         for (const auto &[entity, id] : records) {
             for (const Qupil::FieldDef &f : Qupil::Schema::entity(entity)->fields) {
@@ -674,7 +674,7 @@ private slots:
     {
         QTest::addColumn<QString>("what");
         QTest::addColumn<bool>("tabletFirst");
-        for (const QString &what : { u"external"_s, u"piece"_s, u"title"_s, u"text"_s, u"order"_s, u"nothing"_s })
+        for (const QString &what : { u"external"_s, u"piece"_s, u"title"_s, u"text"_s, u"order"_s, u"numbers"_s, u"nothing"_s })
             for (const bool first : { false, true })
                 QTest::newRow(qPrintable(what + (first ? u", the tablet syncs first"_s : u", the laptop syncs first"_s))) << what << first;
     }
@@ -711,7 +711,15 @@ private slots:
             QVERIFY(tablet.update(u"external_piece"_s, first, { { u"title"_s, u"Menuett in G"_s } }));
             expected.first() = u"Menuett in G"_s;
         } else if (what == u"order"_s) {
-            QVERIFY(tablet.update(u"event_item"_s, tablet.select(u"event_item"_s, {}, {}).value(0).value(u"id"_s).toString(), { { u"position"_s, 5 } }));
+            // The programme is what is played in which order (review round 6 of PR #33)
+            const auto items = tablet.select(u"event_item"_s, {}, {}, u"position"_s);
+            QVERIFY(tablet.update(u"event_item"_s, items.at(1).value(u"id"_s).toString(), { { u"position"_s, 0 } }));
+            QVERIFY(tablet.update(u"event_item"_s, items.at(0).value(u"id"_s).toString(), { { u"position"_s, 1 } }));
+            expected = { u"Bourrée"_s, u"Menuett"_s };
+        } else if (what == u"numbers"_s) {   // other numbers, the same order
+            const auto items = tablet.select(u"event_item"_s, {}, {}, u"position"_s);
+            QVERIFY(tablet.update(u"event_item"_s, items.at(1).value(u"id"_s).toString(), { { u"position"_s, 5 } }));
+            QVERIFY(tablet.update(u"event_item"_s, items.at(0).value(u"id"_s).toString(), { { u"position"_s, 2 } }));
         }
         const auto remove = [&] { return m_docs->archiveAndDeleteEvent(event).isEmpty(); };
         const auto sync = [](Store &into, const Store &from) {
@@ -723,7 +731,7 @@ private slots:
         QStringList told;
         for (int i = 0; i < 4; ++i)
             told += (i % 2 == 0) == tabletFirst ? sync(tablet, *m_store) : sync(*m_store, tablet);
-        const bool back = what != u"nothing"_s && what != u"order"_s;
+        const bool back = what != u"nothing"_s && what != u"numbers"_s;
         told.removeDuplicates();
         QCOMPARE(told, back ? QStringList { title } : QStringList());
         for (const Store *s : { m_store, &tablet })
@@ -1066,6 +1074,74 @@ private slots:
         }
         QVERIFY(then != u"back"_s || m_store->update(u"student"_s, m_student, { { u"deleted"_s, 0 } }));
         QCOMPARE(names(), before);
+    }
+
+    void aRemovedPlayerIsAskedForAnotherRecital()
+    {
+        // Her copy of the group's piece was taken out: the event is not hers, in no list
+        QVERIFY(m_store->update(u"student"_s, m_student, { { u"recital_interval"_s, 1 }, { u"first_lesson"_s, u"2024-09-01"_s } }));
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
+        QStringList copies;
+        for (const QString &m : { bens, m_membership })
+            copies << m_store->create(u"piece"_s, { { u"membership_id"_s, m }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(m_data->addToProgramme(event, { copies.first() }));
+        const auto asked = [&] {
+            const QVariantList all = m_data->recitalCandidates();
+            return std::any_of(all.cbegin(), all.cend(), [&](const QVariant &v) { return v.toMap().value(u"id"_s).toString() == m_student; });
+        };
+        QVERIFY(!asked());
+        QVERIFY(m_docs->studentArchiveHtml(m_student).contains(u"Vorspiel"_s));
+        QVERIFY(m_data->deletePiece(copies.last(), false));
+        QVERIFY(asked());
+        QVERIFY(!m_docs->studentArchiveHtml(m_student).contains(u"Vorspiel"_s));
+    }
+
+    void whatWasDeletedThereAfterwardsStaysDeleted_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("how");
+        for (const QString &what : { u"note"_s, u"activity"_s, u"lesson"_s, u"student"_s })
+            for (const QString &how : { u"in one package"_s, u"in two packages"_s, u"the sync broke off between"_s })
+                QTest::newRow(qPrintable(what + u", "_s + how)) << what << how;
+    }
+    void whatWasDeletedThereAfterwardsStaysDeleted()
+    {
+        // The laptop archives and deletes the student. The tablet does not know, changes something of theirs and
+        // then deletes that on purpose: the last word is "deleted" (review round 6 of PR #33)
+        QFETCH(QString, what);
+        QFETCH(QString, how);
+        const QString trio = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString second = m_store->create(u"membership"_s, { { u"lesson_id"_s, trio }, { u"student_id"_s, m_student }, { u"start_date"_s, u"2025-09-01"_s } });
+        const QHash<QString, QString> ids { { u"note"_s, m_data->addNote(m_membership, u"2026-11-03"_s, u"Tonleiter"_s, false) },
+                                            { u"activity"_s, m_store->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Orchester"_s }, { u"continuous"_s, 1 } }) },
+                                            { u"lesson"_s, second }, { u"student"_s, m_student } };
+        const QString file = u"afterwards-%1.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).remove(u' ').remove(u','));
+        QFile::remove(m_dir.filePath(file));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(file)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        const QString entity = what == u"lesson"_s ? u"membership"_s : what, id = ids.value(what);
+        const QVariantMap change = what == u"note"_s ? QVariantMap { { u"content"_s, u"Etüde"_s } } : what == u"activity"_s ? QVariantMap { { u"description"_s, u"Chor"_s } }
+                                   : what == u"lesson"_s ? QVariantMap { { u"end_date"_s, u"2026-11-30"_s } } : QVariantMap { { u"phone"_s, u"0123"_s } };
+        QVERIFY(tablet.update(entity, id, change));
+        const auto edited = tablet.changesOf(d.deviceId(), 0);
+        QVERIFY(tablet.remove(entity, id));
+        const auto all = tablet.changesOf(d.deviceId(), 0);
+        QCOMPARE(all.size(), edited.size() + 1);
+        m_store->beginSync();
+        if (how != u"in one package"_s)
+            QVERIFY(m_store->applyRemote(edited) >= 0);
+        if (how == u"the sync broke off between"_s)
+            m_store->beginSync();
+        QVERIFY(m_store->applyRemote(all) >= 0);
+        QCOMPARE(m_store->bringBackHidden(), QStringList());
+        QVERIFY(m_store->get(entity, id).value(u"deleted"_s).toInt() != 0);
+        QVERIFY(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt() != 0);
+        QFile::remove(m_dir.filePath(file));
     }
 
     void aFinishedProgrammeNamesWhoPlayed_data()

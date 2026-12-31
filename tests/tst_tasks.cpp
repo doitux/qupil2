@@ -224,6 +224,71 @@ private slots:
         QCOMPARE(!t.value(u"closed"_s).toString().isEmpty(), done);
     }
 
+    void anEarlierTaskEditedAndDoneKeepsBoth_data()
+    {
+        QTest::addColumn<QString>("title");
+        QTest::addColumn<QStringList>("hints");
+        QTest::addColumn<bool>("movedElsewhere");
+        for (const bool moved : { false, true }) {
+            const char *by = moved ? ", taken along on another device meanwhile" : "";
+            QTest::addRow("another hint%s", by) << u"Tonleiter"_s << QStringList { u"Metronom 80"_s } << moved;
+            QTest::addRow("another title%s", by) << u"Tonleiter in Terzen"_s << QStringList { u"langsam"_s } << moved;
+            QTest::addRow("nothing else%s", by) << u"Tonleiter"_s << QStringList { u"langsam"_s } << moved;
+            QTest::addRow("emptied%s", by) << QString() << QStringList() << moved;
+        }
+    }
+    void anEarlierTaskEditedAndDoneKeepsBoth()
+    {
+        // Changed and ticked off in one window: it stays in the lesson it was given in, closed, with what was
+        // typed. One device is enough (review round 6 of PR #33)
+        QFETCH(QString, title);
+        QFETCH(QStringList, hints);
+        QFETCH(bool, movedElsewhere);
+        const QString given = u"2026-11-10"_s, day = u"2026-11-17"_s;
+        QVERIFY(m_data->saveTasks(m_membership, given, { task(u"Tonleiter"_s, { u"langsam"_s }) }, false));
+        const QVariantList loaded = m_data->openTasksBefore(m_membership, day);
+        const QString id = loaded.value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(!movedElsewhere || m_store->update(u"task"_s, id, { { u"date"_s, day }, { u"since"_s, given } }));
+        QVERIFY(m_store->update(u"task"_s, id, { { u"kind"_s, 1 } }));   // changed elsewhere, untouched here
+        QVariantMap done = task(title, hints, 0, id);
+        done.insert(u"closed"_s, true);
+        done.insert(u"stays"_s, true);
+        QVERIFY(m_data->saveTasks(m_membership, day, { done, task(u"Etüde"_s) }, false, loaded));
+        const QVariantMap t = m_store->get(u"task"_s, id);
+        QCOMPARE(t.value(u"title"_s).toString(), title.isEmpty() ? u"Tonleiter"_s : title);
+        QCOMPARE(t.value(u"hints"_s).toString(), hints.isEmpty() ? u"langsam"_s : hints.join(u'\n'));
+        QCOMPARE(t.value(u"kind"_s).toInt(), 1);
+        QCOMPARE(t.value(u"closed"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QCOMPARE(t.value(u"date"_s).toString(), movedElsewhere ? day : given);
+        QCOMPARE(t.value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m_store->select(u"task"_s, u"deleted = 0"_s).size(), 2);
+    }
+
+    void aRestoredGroupEventIsInTheRemainingPlayersBooklet()
+    {
+        // The item names Ada's copy. She was deleted while the event was; the event is there again: Ben plays,
+        // and reads of it, with his own title (review round 6 of PR #33)
+        const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 }, { u"irregular"_s, 1 } });
+        const QString ada = addStudent(u"Ada"_s), ben = addStudent(u"Ben"_s);
+        const QString adas = join(lesson, ada), bens = join(lesson, ben);
+        const QString hers = m_store->create(u"piece"_s, { { u"membership_id"_s, adas }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo, nur für Ada"_s } });
+        const QString his = m_store->create(u"piece"_s, { { u"membership_id"_s, bens }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
+        QVERIFY(m_data->addToProgramme(event, { hers }));
+        QVERIFY(!m_store->create(u"coupling"_s, { { u"student_id"_s, ben }, { u"created"_s, u"2026-01-01"_s } }).isEmpty());
+        QVERIFY(m_data->deleteEvent(event) && m_data->deleteStudent(ada));
+        const auto events = [&] { return m_data->bookletContent(ben).value(u"events"_s).toArray(); };
+        QCOMPARE(events().size(), 0);
+        QVERIFY(m_store->update(u"event"_s, event, { { u"deleted"_s, 0 } }));   // as after a sync
+        const QVariantList programme = m_data->event(event).value(u"programme"_s).toList();
+        QCOMPARE(programme.size(), 1);
+        QCOMPARE(programme.first().toMap().value(u"pieceId"_s).toString(), his);
+        QCOMPARE(events().size(), 1);
+        QCOMPARE(events().first().toObject().value(u"contribution"_s).toString(), u"Duo"_s);
+        QVERIFY(m_store->remove(u"piece"_s, his));   // nobody plays it now
+        QCOMPARE(events().size(), 0);
+    }
+
     void aFormSendsOnlyWhatItsUserChanged()
     {
         // OP-108: the student form is open, the tablet brings a note about the student, the form

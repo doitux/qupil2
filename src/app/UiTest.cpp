@@ -4903,6 +4903,27 @@ void UiTest::addCases()
     // Practice book: tasks of a coupled student typed with the keyboard. Enter in the title
     // goes to a hint, Enter in a hint makes the next one, Enter in an empty hint a new task
     {
+        Case &c = add(u"tasks-done-edited"_s, u"a task of an earlier lesson: its hint is changed and it is ticked off in one go, both are saved"_s);
+        c.steps << act(u"an open task of last week, the student coupled"_s, [this] {
+                       m_membership = runningMembership();
+                       m_data->saveTasks(m_membership, Qupil::Clock::today().addDays(-7).toString(Qt::ISODate),
+                                         { QVariantMap { { u"title"_s, u"UI-Tonleiter"_s }, { u"hints"_s, QStringList { u"UI-langsam"_s } }, { u"kind"_s, 0 } } }, false);
+                       m_other = m_data->create(u"coupling"_s, { { u"student_id"_s, m_data->get(u"membership"_s, m_membership).value(u"student_id"_s) },
+                                                                 { u"created"_s, m_data->today() } });
+                   })
+                << tab(u"Stundenplan"_s) << tap(u"^Aufgaben$"_s) << see(u"^Weitere Aufgabe$"_s)
+                << tap(u"edit:^Hinweis$"_s) << clearField() << type(u"UI-Metronom 80"_s)
+                << tap(u"^Erledigt$"_s, u"tick it off"_s) << snap(u"tasks-done-edited"_s)
+                << tap(u"^Speichern$"_s) << gone(u"^Weitere Aufgabe$"_s)
+                << check(u"the new hint is saved, the task is closed where it was"_s, [this] {
+                       const auto tasks = m_app->store()->select(u"task"_s, u"deleted = 0 AND title = ?"_s, { u"UI-Tonleiter"_s });
+                       return tasks.size() == 1 && tasks.first().value(u"hints"_s).toString() == u"UI-Metronom 80"_s
+                              && tasks.first().value(u"closed"_s).toString() == m_data->today()
+                              && tasks.first().value(u"date"_s).toString() == Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
+                   })
+                << act(u"not coupled any more"_s, [this] { m_data->remove(u"coupling"_s, m_other); });
+    }
+    {
         Case &c = add(u"tasks-enter"_s, u"tasks of a coupled student with the keyboard: title, hints, next task"_s);
         c.steps << act(u"couple the student of the running lesson"_s, [this] {
                        m_membership = runningMembership();
