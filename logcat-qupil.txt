@@ -1,0 +1,88 @@
+12-31 02:01:15.289   550  1055 I ActivityManager: Force stopping de.qupil.student appid=10126 user=0: from pid 2376
+12-31 02:01:15.291   989   989 D CarrierSvcBindHelper: onHandleForceStop: [de.qupil.student]
+12-31 02:01:15.332   550  1055 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW cat=[android.intent.category.BROWSABLE] dat=https://qupil.de/... flg=0x10000000 cmp=de.qupil.student/.StudentActivity} from uid 2000
+12-31 02:01:15.369   550  2288 D CoreBackPreview: Window{10820cc u0 Splash Screen de.qupil.student}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d04422a, mPriority=0}
+12-31 02:01:15.378   550   579 I ActivityManager: Start proc 2385:de.qupil.student/u0a126 for next-top-activity {de.qupil.student/de.qupil.student.StudentActivity}
+12-31 02:01:15.422  2385  2385 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:15.422  2385  2385 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:15.479  2385  2385 V GraphicsEnvironment: ANGLE Developer option for 'de.qupil.student' set to: 'default'
+12-31 02:01:15.479  2385  2385 V GraphicsEnvironment: ANGLE GameManagerService for de.qupil.student: false
+12-31 02:01:15.517  2385  2385 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:15.517  2385  2385 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:15.590  2385  2385 I QupilStudent: a link came in (kept until the app is ready)
+12-31 02:01:15.595   550   846 D CoreBackPreview: Window{3ac4df u0 de.qupil.student/de.qupil.student.StudentActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@982fbf5, mPriority=0}
+12-31 02:01:15.745   550   567 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:15.747   550   567 I ActivityTaskManager: Displayed de.qupil.student/.StudentActivity: +410ms
+12-31 02:01:15.765   550   875 W InputManager-JNI: Input channel object '10820cc Splash Screen de.qupil.student (client)' was disposed without first being removed with the input manager!
+12-31 02:01:15.765   550   846 D CoreBackPreview: Window{10820cc u0 Splash Screen de.qupil.student EXITING}: Setting back callback null
+12-31 02:01:15.841  2385  2404 I default : Qupil student: link received, teacher added
+12-31 02:01:16.528  2385  2404 I default : Qupil student: started (1 teacher(s))
+12-31 02:01:20.133   550  2425 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW cat=[android.intent.category.BROWSABLE] dat=https://qupil.de/... flg=0x10000000 cmp=de.qupil.student/.StudentActivity} from uid 2000
+12-31 02:01:20.138  2385  2385 I QupilStudent: a link came in
+12-31 02:01:20.230  2385  2404 I default : Qupil student: link received, teacher added
+12-31 02:01:21.183   550   784 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW cat=[android.intent.category.BROWSABLE] dat=qupil-student: flg=0x10000000 cmp=de.qupil.student/.StudentActivity} from uid 2000
+12-31 02:01:21.184  2385  2385 I QupilStudent: a link came in
+12-31 02:01:21.258  2385  2404 I default : Qupil student: link received, teacher added
+12-31 02:01:21.581  2385  2463 D ProfileInstaller: Installing profile for de.qupil.student
+12-31 02:01:24.263   550   875 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW cat=[android.intent.category.BROWSABLE] dat=https://qupil.de/... flg=0x10000000 cmp=de.qupil.student/.StudentActivity} from uid 2000
+12-31 02:01:24.301  2385  2385 I QupilStudent: a link came in
+12-31 02:01:24.309  2385  2404 I default : Qupil student: link received, teacher added
+12-31 02:01:24.377   550   567 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:26.628   550   610 I ActivityManager: Force stopping de.qupil.student appid=10126 user=0: from pid 2510
+12-31 02:01:26.629   550   610 I ActivityManager: Killing 2385:de.qupil.student/u0a126 (adj 0): stop de.qupil.student due to from pid 2510
+12-31 02:01:26.634   550   610 W ActivityTaskManager: Force removing ActivityRecord{ce25570 u0 de.qupil.student/.StudentActivity} t9 f}}: app died, no saved state
+12-31 02:01:26.644   550   610 W WindowManager: Exception thrown during dispatchAppVisibility Window{3ac4df u0 de.qupil.student/de.qupil.student.StudentActivity}
+12-31 02:01:26.645   550   610 W InputManager-JNI: Input channel object '3ac4df de.qupil.student/de.qupil.student.StudentActivity (client)' was disposed without first being removed with the input manager!
+12-31 02:01:26.656   550  1055 V ActivityManager: Got obituary of 2385:de.qupil.student
+12-31 02:01:26.664   989   989 D CarrierSvcBindHelper: onHandleForceStop: [de.qupil.student]
+12-31 02:01:26.704   550  1055 I ActivityManager: Force stopping de.qupil.student appid=10126 user=0: clear data
+12-31 02:01:26.708   550   578 I ActivityManager: Force stopping de.qupil.student appid=10126 user=-1: clearApplicationUserData
+12-31 02:01:26.718  1360  1383 I MediaProvider: Invalidating LocalCallingIdentity cache for package de.qupil.student. Reason: op android:read_external_storage
+12-31 02:01:26.725  1360  1383 I MediaProvider: Invalidating LocalCallingIdentity cache for package de.qupil.student. Reason: op android:read_external_storage
+12-31 02:01:26.772   989   989 D CarrierSvcBindHelper: onHandleForceStop: [de.qupil.student]
+12-31 02:01:26.811  1360  1701 D MediaProvider: Deleted 0 Android/media items belonging to de.qupil.student on /data/user/0/com.android.providers.media.module/databases/external.db
+12-31 02:01:26.826   550   845 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=de.qupil.student/.StudentActivity} from uid 2000
+12-31 02:01:26.856   550   579 I ActivityManager: Start proc 2539:de.qupil.student/u0a126 for next-top-activity {de.qupil.student/de.qupil.student.StudentActivity}
+12-31 02:01:26.859   550   610 D CoreBackPreview: Window{28378d1 u0 Splash Screen de.qupil.student}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@8b85e37, mPriority=0}
+12-31 02:01:26.902  2539  2539 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:26.902  2539  2539 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:26.948  2539  2539 V GraphicsEnvironment: ANGLE Developer option for 'de.qupil.student' set to: 'default'
+12-31 02:01:26.948  2539  2539 V GraphicsEnvironment: ANGLE GameManagerService for de.qupil.student: false
+12-31 02:01:26.984  2539  2539 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:26.984  2539  2539 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:27.049   550   610 D CoreBackPreview: Window{349b935 u0 de.qupil.student/de.qupil.student.StudentActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@40cef3b, mPriority=0}
+12-31 02:01:27.135   550   567 W ziparchive: Unable to open '/data/app/~~JaCYK2-DZcH6PdxWpS6EwA==/de.qupil.student-cMusPLzg_2ic3TzpKGaxBA==/base.dm': No such file or directory
+12-31 02:01:27.135   550   567 I ActivityTaskManager: Displayed de.qupil.student/.StudentActivity: +308ms
+12-31 02:01:27.150   550   845 D CoreBackPreview: Window{28378d1 u0 Splash Screen de.qupil.student EXITING}: Setting back callback null
+12-31 02:01:27.156   550   875 W InputManager-JNI: Input channel object '28378d1 Splash Screen de.qupil.student (client)' was disposed without first being removed with the input manager!
+12-31 02:01:27.641  2539  2560 I default : Qupil student: started (0 teacher(s))
+12-31 02:01:32.602  2539  2569 D ProfileInstaller: Installing profile for de.qupil.student
+12-31 02:01:37.570   550  1055 I ActivityTaskManager: START u0 {act=com.google.zxing.client.android.SCAN flg=0x4080000 cmp=de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity (has extras)} from uid 10126
+12-31 02:01:37.591  2539  2539 I QupilStudent: scanner opened
+12-31 02:01:37.628   484  1388 I CameraService: CameraService::connect call (PID -1 "de.qupil.student", camera ID 1) and Camera API version 1
+12-31 02:01:37.637   550  1055 D CoreBackPreview: Window{ba66db u0 de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ec60451, mPriority=0}
+12-31 02:01:37.640   484  1388 I Camera2ClientBase: Camera 1: Opened. Client: de.qupil.student (PID 2539, UID 10126)
+12-31 02:01:37.836   550   567 I ActivityTaskManager: Displayed de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity: +258ms
+12-31 02:01:38.278   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:38.363   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:39.096   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.262   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.590   484  1388 I Camera2ClientBase: Closed Camera 1. Client was: de.qupil.student (PID 2539, UID 10126)
+12-31 02:01:43.596   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.601  2539  2539 I QupilStudent: scanner closed: no code
+12-31 02:01:43.602  2539  2560 I default : Qupil student: scanner closed, no code
+12-31 02:01:43.632   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.663   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.713   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.779   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.887   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.930   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:43.962   434   434 D CompositionEngine: Layer: de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity#190 had an out of bounds transparent region
+12-31 02:01:44.005   550   845 D CoreBackPreview: Window{ba66db u0 de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity}: Setting back callback null
+12-31 02:01:44.005   550   845 W InputManager-JNI: Input channel object 'ba66db de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity (client)' was disposed without first being removed with the input manager!
+12-31 02:01:44.007   550   845 W InputManager-JNI: Input channel object 'Letterbox_left_ActivityRecord{5fffa60 u0 de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity} t10} (client)' was disposed without first being removed with the input manager!
+12-31 02:01:44.007   550   845 W InputManager-JNI: Input channel object 'Letterbox_top_ActivityRecord{5fffa60 u0 de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity} t10} (client)' was disposed without first being removed with the input manager!
+12-31 02:01:44.007   550   845 W InputManager-JNI: Input channel object 'Letterbox_right_ActivityRecord{5fffa60 u0 de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity} t10} (client)' was disposed without first being removed with the input manager!
+12-31 02:01:44.007   550   845 W InputManager-JNI: Input channel object 'Letterbox_bottom_ActivityRecord{5fffa60 u0 de.qupil.student/com.journeyapps.barcodescanner.CaptureActivity} t10} (client)' was disposed without first being removed with the input manager!
+12-31 02:01:48.889  2539  2539 I QupilStudent: keyboard: 775 px
+12-31 02:01:54.997  2539  2539 I QupilStudent: keyboard: 0 px
