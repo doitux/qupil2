@@ -553,6 +553,47 @@ private slots:
         QCOMPARE(m_data->tasksOn(ben, day).size(), taken ? 1 : 2);
     }
 
+    void whatWasTypedReachesWhoStillHasTheTask_data()
+    {
+        QTest::addColumn<bool>("earlier");
+        QTest::newRow("of this lesson") << false;
+        QTest::newRow("of an earlier lesson") << true;
+    }
+    void whatWasTypedReachesWhoStillHasTheTask()
+    {
+        // As above, and here its title was changed: Ben's task gets it and stays the same one, with what he
+        // answered. Anna gets hers anew; Cleo, who joined later, nothing old (check before review round 8 of PR #33)
+        QFETCH(bool, earlier);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-17"_s, given = earlier ? u"2026-11-10"_s : day;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(anna, given, { task(u"Tonleiter"_s) }, true));
+        const QString cleo = join(group, addStudent(u"Cleo"_s));
+        const QVariantList loaded = earlier ? m_data->openTasksBefore(anna, day) : m_data->tasksOn(anna, day);
+        const QString hers = loaded.value(0).toMap().value(u"id"_s).toString(), his = m_data->tasksOn(ben, given).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->remove(u"task"_s, hers));
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Tonleiter in Terzen"_s, {}, 0, hers) }, true, loaded));
+        const QVariantMap kept = m_store->get(u"task"_s, his);
+        QCOMPARE(kept.value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(kept.value(u"title"_s).toString(), u"Tonleiter in Terzen"_s);
+        QCOMPARE(kept.value(u"date"_s).toString(), day);
+        QCOMPARE(m_store->select(u"task"_s, u"membership_id = ?"_s, { ben }).size(), 1);
+        const QVariantList anew = m_data->tasksOn(anna, day);
+        QCOMPARE(anew.size(), 1);
+        QCOMPARE(m_store->get(u"task"_s, anew.first().toMap().value(u"id"_s).toString()).value(u"group_key"_s), kept.value(u"group_key"_s));
+        QVERIFY(m_data->tasksOn(cleo, day).isEmpty());
+    }
+
+    void aNoteFromOnesPlanIsForAllWhenSaid()
+    {
+        // The plan is Anna's alone; the window of the note from it says "for all 2" and is switched on
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-17"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        const QString plan = m_data->savePlan(anna, {}, day, u"Etüde"_s, false, {});
+        QVERIFY(!m_data->planToNote(plan, u"Etüde"_s, QString(), true, u"Etüde"_s).isEmpty());
+        QCOMPARE(m_data->notes(anna).size(), 1);
+        QCOMPARE(m_data->notes(ben).size(), 1);
+    }
+
     void aClosedCopyStaysInItsLesson()
     {
         // Ben is done with it, Anna takes hers along to the next lesson, for all: his stays where it was closed

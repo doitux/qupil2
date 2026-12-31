@@ -1350,6 +1350,59 @@ private slots:
         QCOMPARE(order(tablet), order(*m_store));
     }
 
+    void aPieceDeletedElsewhereStaysInAPastProgramme_data()
+    {
+        QTest::addColumn<bool>("synced");
+        QTest::newRow("the tablet knows of the student") << true;
+        QTest::newRow("the tablet was offline") << false;
+    }
+    void aPieceDeletedElsewhereStaysInAPastProgramme()
+    {
+        // Anna is deleted here, the duo she played with Ben is written in. On the tablet the duo is deleted for all,
+        // before or after the sync: the past programme is the same either way (check before review round 8 of PR #33)
+        QFETCH(bool, synced);
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s }, { u"surname"_s, u"Probe"_s } });
+        const QString his = m_store->create(u"membership"_s, { { u"lesson_id"_s, m_store->get(u"membership"_s, m_membership).value(u"lesson_id"_s) }, { u"student_id"_s, ben }, { u"start_date"_s, u"2026-01-01"_s } });
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString hers = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        const QString other = m_store->create(u"piece"_s, { { u"membership_id"_s, his }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(m_data->addToProgramme(event, { hers }));
+        QFile::remove(m_dir.filePath(u"duo.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"duo.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QTest::qWait(5);
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QVERIFY(!synced || tablet.applyRemote(m_store->changesSince({})) > 0);
+        QTest::qWait(5);
+        const auto programme = [&event](const DataService &on) { return on.event(event).value(u"programme"_s).toList(); };
+        const auto on = [&](Store *store, const std::function<void(DataService &)> &what) {   // one at a time
+            delete std::exchange(m_docs, nullptr);
+            delete std::exchange(m_data, nullptr);
+            {
+                DataService one(store, nullptr);
+                what(one);
+            }
+            m_data = new DataService(m_store, nullptr);
+            m_docs = new DocumentService(m_data, nullptr);
+        };
+        bool deleted = false;
+        QVariantList afterwards;
+        on(&tablet, [&](DataService &there) {
+            deleted = there.deletePiece(other, true) && (synced || there.deletePiece(hers, true));
+            afterwards = programme(there);
+        });
+        QVERIFY(deleted);
+        QCOMPARE(afterwards.size(), synced ? 1 : 0);   // deleted by hand: not shown there any more
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0 && tablet.applyRemote(m_store->changesSince({})) >= 0);
+        on(&tablet, [&](DataService &there) { afterwards = programme(there); });
+        for (const QVariantList &shown : { programme(*m_data), afterwards }) {
+            QCOMPARE(shown.size(), 1);
+            QCOMPARE(shown.first().toMap().value(u"title"_s).toString(), u"Duo"_s);
+        }
+    }
+
     void aPostponedEventIsStillToCome_data()
     {
         QTest::addColumn<bool>("group");
