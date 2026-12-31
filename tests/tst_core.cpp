@@ -2084,6 +2084,62 @@ private slots:
         QVERIFY(fresh.get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0 && fresh.get(u"student"_s, mika).value(u"deleted"_s).toInt() != 0);
     }
 
+    void whatWasWrittenAfterABrokenOffFirstSync_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::newRow("a note") << u"note"_s;
+        QTest::newRow("an activity") << u"activity"_s;
+    }
+    void whatWasWrittenAfterABrokenOffFirstSync()
+    {
+        // A new device, its first sync breaks off, the teacher writes something for Lena. The rest brings that the
+        // others deleted her long ago: she is back with it, as after every other sync (check after review round 8)
+        QFETCH(QString, entity);
+        Database a, c;
+        QVERIFY(a.open(file(u"wrote-a.db"_s)) && c.open(file(u"wrote-c.db"_s)));
+        Store laptop(&a), fresh(&c);
+        QStringList students, memberships;
+        for (const QString &name : { u"Muster"_s, u"Beispiel"_s }) {
+            students << laptop.create(u"student"_s, { { u"surname"_s, name } });
+            memberships << laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, students.last() } });
+        }
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);   // here it breaks off
+        const QString own = entity == u"note"_s ? fresh.create(entity, { { u"membership_id"_s, memberships.at(0) }, { u"content"_s, u"Gavotte"_s } })
+                                                : fresh.create(entity, { { u"student_id"_s, students.at(0) }, { u"description"_s, u"Vorspiel"_s } });
+        // Of Mika something was left over there as well: that is history
+        QVERIFY(!laptop.create(u"activity"_s, { { u"student_id"_s, students.at(1) }, { u"description"_s, u"Konzert"_s } }).isEmpty());
+        for (int i : { 0, 1 })
+            QVERIFY(laptop.remove(u"membership"_s, memberships.at(i)) && laptop.remove(u"student"_s, students.at(i)));
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);
+        QCOMPARE(fresh.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(fresh.get(entity, own).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(fresh.get(u"student"_s, students.at(0)).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
+    }
+
+    void aLoadedBackupKnowsWhatWasDeletedHere()
+    {
+        // The laptop deleted Lena, then its backup is loaded: it is a new device for the others. The note
+        // that was changed on the iPad before is not in her archive: she is back all the same
+        Database a, b;
+        QVERIFY(a.open(file(u"loaded-a.db"_s)) && b.open(file(u"loaded-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        const QString note = laptop.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Tonleiter"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(ipad.update(u"note"_s, note, { { u"content"_s, u"Tonleiter in Terzen"_s } }));
+        QVERIFY(laptop.remove(u"note"_s, note) && laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena));
+        QVERIFY(a.resetDeviceId() && a.resetDeviceId());   // loaded twice
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(laptop.get(u"note"_s, note).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(laptop.get(u"note"_s, note).value(u"content"_s).toString(), u"Tonleiter in Terzen"_s);
+    }
+
     void onlyWhatIsHiddenNowComesBack()
     {
         // An interrupted sync looks again at its next end; a new device takes the past as it is; a
