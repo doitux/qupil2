@@ -341,7 +341,8 @@ private slots:
         // The last ones: now nobody plays it
         QVERIFY(m_data->deletePiece(copyOf(2), false) && m_data->deletePiece(copyOf(1 - named), false));
         QCOMPARE(programme().size(), 0);
-        QCOMPARE(m_store->select(u"event_item"_s, u"deleted = 0"_s).size(), 0);
+        // The item of a past event is only not shown: another device may have written in what was played
+        QCOMPARE(m_store->select(u"event_item"_s, u"deleted = 0"_s).size(), days < 0 ? 1 : 0);
     }
 
     void aPlanForAllReachesEverybody_data()

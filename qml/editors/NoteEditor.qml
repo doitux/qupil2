@@ -66,7 +66,11 @@ Sheet {
     readonly property int groupSize: info.groupSize || 1
     //! Whom "for all" reaches: a new note or plan the group, one that is there those who have it
     readonly property bool changes: plan ? planId !== "" : noteId !== ""
-    readonly property int reached: !changes ? groupSize : plan ? Data.reached("plan", planId) : Data.reached("note", noteId)
+    readonly property int reached: {
+        if (!changes || Data.revision < 0)
+            return groupSize
+        return plan ? Data.reached("plan", planId) : Data.reached("note", noteId)
+    }
     //! A single lesson (a group with one student now is still a group: its notes are for all, phase 7)
     readonly property bool singleLesson: info.kind === 1
     //! Qupil is quitting: the editor closing then keeps its draft

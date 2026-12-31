@@ -1419,8 +1419,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return {};\n    const QStringList copies",
-    "replace": "    const QStringList copies"
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return {};\n    const QString note = addNote(plan",
+    "replace": "    const QString note = addNote(plan"
    },
    {
     "file": "src/app/DataServiceTasks.cpp",

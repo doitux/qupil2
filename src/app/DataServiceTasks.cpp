@@ -441,15 +441,19 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         }
         const QVariantMap existing = id.isEmpty() ? QVariantMap() : m_store->get(u"task"_s, id);
         const bool there = !existing.isEmpty() && existing.value(u"deleted"_s).toInt() == 0;
-        // Deleted elsewhere meanwhile: what was typed is not lost, it becomes a new task
-        if (!id.isEmpty() && !there && !(typed && shown.contains(id))) {
-            // For one of the group alone: the window still has the task, so the others keep theirs
-            for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList())
+        QStringList copies = existing.isEmpty() ? QStringList() : forAll ? groupCopies(u"task"_s, id) : QStringList { id };
+        if (!there)
+            copies.removeAll(id);
+        // Deleted elsewhere meanwhile, for this one of the group alone: the window still has the task, so the
+        // others keep theirs. What was typed is not lost: they get it, and here it becomes a new task
+        const bool anew = !there && (id.isEmpty() || (typed && shown.contains(id)));
+        if (!there && !anew) {
+            for (const QString &copy : std::as_const(copies))
                 kept.insert(copy);
             continue;
         }
-        if (there) {
-            for (const QString &copy : forAll ? groupCopies(u"task"_s, id) : QStringList { id }) {
+        if (!copies.isEmpty()) {
+            for (const QString &copy : std::as_const(copies)) {
                 QVariantMap f = changed;
                 const QVariantMap c = m_store->get(u"task"_s, copy);
                 // An open task of an earlier lesson moves on to this one
@@ -471,12 +475,15 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                 ok = ok && m_store->update(u"task"_s, copy, f);
                 kept.insert(copy);
             }
-            continue;
         }
-        const QString key = targets.size() > 1 ? Qupil::newId() : QString();
+        if (!anew)
+            continue;
+        // Others of the group have it: only here it is missing, and it belongs to theirs
+        const QStringList without = copies.isEmpty() ? targets : QStringList { own };
+        const QString key = !copies.isEmpty() ? existing.value(u"group_key"_s).toString() : targets.size() > 1 ? Qupil::newId() : QString();
         if (!fields.contains(u"position"_s))
             fields.insert(u"position"_s, position++);
-        for (const QString &m : targets) {
+        for (const QString &m : without) {
             QVariantMap f = fields;
             f.insert(u"membership_id"_s, m);
             f.insert(u"group_key"_s, key);

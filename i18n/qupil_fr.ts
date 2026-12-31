@@ -1392,8 +1392,8 @@
         </translation>
     </message>
     <message id="task.for_all_hint">
-        <source>Each student gets their own and answers for themselves. What is changed is changed for those who have it.</source>
-        <translation>Chacun reçoit les siens et répond pour lui-même. Une modification vaut pour ceux qui ont ce devoir.</translation>
+        <source>Each student gets their own and answers for themselves. What is changed is changed for those who already have it.</source>
+        <translation>Chacun reçoit les siens et répond pour lui-même. Une modification vaut pour ceux qui l’ont déjà.</translation>
     </message>
     <message id="task.plan_hint">
         <source>Planned as tasks: after the lesson, what was covered becomes the student&apos;s tasks.</source>

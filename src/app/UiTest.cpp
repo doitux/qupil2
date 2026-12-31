@@ -4923,12 +4923,20 @@ void UiTest::addCases()
                                                             { u"start_date"_s, u"2026-01-01"_s } });
                        };
                        m_membership = join(u"UI-Anna"_s);
-                       join(u"UI-Ben"_s);
+                       m_other = join(u"UI-Ben"_s);
                        m_text = m_data->addNote(m_membership, m_data->today(), u"UI-Vibrato"_s, true);
                        join(u"UI-Cleo"_s);
                    })
                 << act(u"open that note"_s, [this, open] { open(m_text); })
                 << see(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s) << snap(u"group-who-has-it"_s)
+                << tap(u"^Abbrechen$"_s) << gone(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s)
+                << act(u"Ben leaves, the same note is opened again"_s, [this, open] {
+                       m_data->update(u"membership"_s, m_other, { { u"end_date"_s, u"2026-01-02"_s } });
+                       open(m_text);
+                   })
+                << see(u"^Notiz löschen$"_s) << gone(u"Eintrag ändern$"_s)
+                << act(u"with the window open Ben is back"_s, [this] { m_data->update(u"membership"_s, m_other, { { u"end_date"_s, QString() } }); })
+                << see(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s)
                 << tap(u"^Abbrechen$"_s) << gone(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s)
                 << act(u"a new one"_s, [open] { open(QString()); })
                 << see(u"^Für alle 3 Schüler speichern$"_s) << tap(u"^Abbrechen$"_s) << gone(u"^Für alle 3 Schüler speichern$"_s)

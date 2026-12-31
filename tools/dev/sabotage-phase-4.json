@@ -4470,8 +4470,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "!(typed && shown.contains(id))",
-    "replace": "true"
+    "find": "(id.isEmpty() || (typed && shown.contains(id)))",
+    "replace": "id.isEmpty()"
    }
   ],
   "unit": {
@@ -6895,8 +6895,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "        else if (copies.contains(item.value(u\"piece_id\"_s).toString()))\n            ok = ok && m_store->update(u\"event_item\"_s, itemId, { { u\"piece_id\"_s, other.value(u\"id\"_s) } });",
-    "replace": "        else if (copies.contains(item.value(u\"piece_id\"_s).toString()))\n            ok = ok && m_store->remove(u\"event_item\"_s, itemId);"
+    "find": "        else if (!other.isEmpty() && copies.contains(item.value(u\"piece_id\"_s).toString()))\n            ok = ok && m_store->update(u\"event_item\"_s, itemId, { { u\"piece_id\"_s, other.value(u\"id\"_s) } });",
+    "replace": "        else if (!other.isEmpty() && copies.contains(item.value(u\"piece_id\"_s).toString()))\n            ok = ok && m_store->remove(u\"event_item\"_s, itemId);"
    }
   ],
   "unit": {
@@ -6910,8 +6910,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "if (other.isEmpty() || (over",
-    "replace": "if ((over"
+    "find": "if ((other.isEmpty() || over) &&",
+    "replace": "if (over &&"
    }
   ],
   "unit": {
@@ -7015,8 +7015,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(over && !isPast(m_store->get(u\"event\"_s, item.value(u\"event_id\"_s).toString())))",
-    "replace": "over"
+    "find": "(other.isEmpty() || over) && !isPast(m_store->get(u\"event\"_s, item.value(u\"event_id\"_s).toString()))",
+    "replace": "other.isEmpty() || over"
    }
   ],
   "unit": {
@@ -7120,7 +7120,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "            for (const QString &copy : forAll ? groupCopies(u\"task\"_s, id) : QStringList())\n                kept.insert(copy);\n            continue;",
+    "find": "            for (const QString &copy : std::as_const(copies))\n                kept.insert(copy);\n            continue;",
     "replace": "            continue;"
    }
   ],
@@ -7218,6 +7218,81 @@
    "binary": "tst_archive",
    "test": "whatIsChangedInAPastProgrammeArrives",
    "expect": "shown"
+  }
+ },
+ {
+  "name": "P4 N typed: who has the task keeps it",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        if (!there)\n            copies.removeAll(id);",
+    "replace": "        if (!there)\n            copies.clear();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "whatWasTypedReachesWhoStillHasTheTask",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N typed: only who lost it gets it anew",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "copies.isEmpty() ? targets : QStringList { own };",
+    "replace": "targets;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "whatWasTypedReachesWhoStillHasTheTask",
+   "expect": "size()"
+  }
+ },
+ {
+  "name": "P4 N typed: the new copy belongs to the others",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "!copies.isEmpty() ? existing.value(u\"group_key\"_s).toString() : targets",
+    "replace": "targets"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "whatWasTypedReachesWhoStillHasTheTask",
+   "expect": "group_key"
+  }
+ },
+ {
+  "name": "P4 N a note from one's plan is for all when said",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "plan.value(u\"date\"_s).toString(), noteContent, forAll);",
+    "replace": "plan.value(u\"date\"_s).toString(), noteContent, forAll && groupCopies(u\"plan\"_s, planId).size() > 1);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aNoteFromOnesPlanIsForAllWhenSaid",
+   "expect": "notes(ben)"
+  }
+ },
+ {
+  "name": "P4 N a piece deleted elsewhere: the item of a past event stays",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if ((other.isEmpty() || over) && !isPast(m_store->get(u\"event\"_s, item.value(u\"event_id\"_s).toString())))",
+    "replace": "if (other.isEmpty() || (over && !isPast(m_store->get(u\"event\"_s, item.value(u\"event_id\"_s).toString()))))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPieceDeletedElsewhereStaysInAPastProgramme",
+   "expect": "shown.size()"
   }
  }
 ]

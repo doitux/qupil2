@@ -33,7 +33,7 @@ Sheet {
     property bool privateOpen: false
     readonly property int groupSize: info.groupSize || 1
     //! Whom "for all" reaches: new tasks and a new plan the group, a plan that is there those who have it
-    readonly property int reached: planMode && planId !== "" ? Data.reached("plan", planId) : groupSize
+    readonly property int reached: planMode && planId !== "" && Data.revision >= 0 ? Data.reached("plan", planId) : groupSize
     //! Task and hint that last had the focus (the bar adds there)
     property int currentTask: -1
     //! The tasks as loaded: saving writes what was changed and deletes only what was shown (OP-110)
@@ -371,7 +371,7 @@ Sheet {
     SwitchRow {
         visible: editor.reached > 1
         text: editor.planMode && editor.planId !== "" ? qsTrId("note.change_for_all", editor.reached) : qsTrId("task.for_all", editor.reached)
-        hint: qsTrId("task.for_all_hint")
+        hint: editor.planMode ? qsTrId("note.save_for_all_hint") : qsTrId("task.for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
     }

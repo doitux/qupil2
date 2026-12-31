@@ -1539,9 +1539,7 @@ QString DataService::planToNote(const QString &planId, const QString &noteConten
     // a (public) note – the gate (S1/S4, rounds 6)
     if (!gateAllows(u"plan"_s, planId, forAll, loaded, false))
         return {};
-    const QStringList copies = forAll ? groupCopies(u"plan"_s, planId) : QStringList { planId };
-    const QString note = addNote(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString(), noteContent,
-                                 forAll && copies.size() > 1);
+    const QString note = addNote(plan.value(u"membership_id"_s).toString(), plan.value(u"date"_s).toString(), noteContent, forAll);
     return write.end(!note.isEmpty() && finishPlan(planId, rest, forAll, loaded)) ? note : QString();
 }
 
@@ -1637,16 +1635,17 @@ bool DataService::deletePiece(const QString &id, bool forAll)
         ok = ok && m_store->remove(u"piece"_s, copy);
     // The programme names one copy of a group's piece: it is the piece of all who have one. Another's copy
     // takes its place; the item goes with the last one. When nobody of the lesson has it any more, who left
-    // keeps it only where it was played
+    // keeps it only where it was played. An item of a past event stays, not shown (programmeRow): another device
+    // may have written in there what a deleted student played, and the programme stays complete then
     const QVariantMap other = left();
     const bool over = played && other.value(u"now"_s).toInt() == 0;
     for (const QVariant &v : rows(u"SELECT i.id, i.event_id, i.piece_id FROM event_item i JOIN piece p ON p.id = i.piece_id "
                                   u"WHERE i.deleted = 0 AND i.external_id = '' AND (p.id = ? OR (p.group_key <> '' AND p.group_key = ?))"_s, { id, key })) {
         const QVariantMap item = v.toMap();
         const QString itemId = item.value(u"id"_s).toString();
-        if (other.isEmpty() || (over && !isPast(m_store->get(u"event"_s, item.value(u"event_id"_s).toString()))))
+        if ((other.isEmpty() || over) && !isPast(m_store->get(u"event"_s, item.value(u"event_id"_s).toString())))
             ok = ok && m_store->remove(u"event_item"_s, itemId);
-        else if (copies.contains(item.value(u"piece_id"_s).toString()))
+        else if (!other.isEmpty() && copies.contains(item.value(u"piece_id"_s).toString()))
             ok = ok && m_store->update(u"event_item"_s, itemId, { { u"piece_id"_s, other.value(u"id"_s) } });
     }
     return write.end(ok);
