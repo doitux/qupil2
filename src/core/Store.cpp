@@ -772,6 +772,12 @@ QStringList Store::shownInArchive(const Change &c) const
             // The day it was given: the next lesson moves the task on, and that is no news
             const QString since = row.value(u"since"_s).toString();
             out << u"given="_s + (since.isEmpty() ? row.value(u"date"_s).toString() : since);
+        } else if (c.entity == u"event_item"_s && field == u"position"_s) {
+            // What is played after what; other numbers for the same order are nothing new
+            QStringList order;
+            for (const QVariantMap &item : select(c.entity, u"deleted = 0 AND event_id = ?"_s, { row.value(u"event_id"_s) }, u"position, id"_s))
+                order << item.value(u"id"_s).toString();
+            out << u"order="_s + order.join(u' ');
         } else if (field == u"questions"_s) {
             for (const QVariantMap &one : select(c.entity, u"student_id = ?"_s, { row.value(u"student_id"_s) }))
                 for (const QJsonValue &q : QJsonDocument::fromJson(one.value(field).toString().toUtf8()).array())
@@ -1036,6 +1042,8 @@ QStringList Store::bringBackHidden()
             deleted.insert(student);
         return deleted.contains(student);
     };
+    // A reason says what was new when it came. The sync may have brought the deletion of just that after it:
+    // each one asks once more whether it is still this device that deleted (deletedHere)
     QStringList reasons = history ? QStringList() : found;
     for (QString &one : reasons)   // still in the programme when the sync is done: then it is about the piece
         if (one.startsWith(u"plays/"_s)) {
@@ -1072,7 +1080,7 @@ QStringList Store::bringBackHidden()
             continue;
         }
         if (entity == u"text"_s || entity == u"student"_s) {
-            if (entity == u"text"_s || hasOwnWriting(id))
+            if (entity == u"text"_s ? deletedHere(u"student"_s, id) : hasOwnWriting(id))
                 bringBack(id);
             continue;
         }
@@ -1086,7 +1094,7 @@ QStringList Store::bringBackHidden()
         }
         if (entity == u"lesson"_s) {   // its days, name or end
             const QVariantMap m = get(u"membership"_s, id);
-            if (!isHidden(m))
+            if (!isHidden(m) || (m.value(u"deleted"_s).toInt() != 0 && !deletedHere(u"membership"_s, id)))
                 continue;
             asFormer(m);
             bringBack(m.value(u"student_id"_s).toString());
@@ -1097,7 +1105,7 @@ QStringList Store::bringBackHidden()
         const QString student = studentOf(entity, id);
         const QVariantMap row = get(entity, id);
         const bool withStudent = wasDeleted(student) || goneWith(student, entity, id);
-        if (row.value(u"deleted"_s).toInt() == 0 || (!withStudent && !wasTakenOver(entity, id) && !isHidden(get(u"membership"_s, row.value(u"membership_id"_s).toString()))))
+        if (row.value(u"deleted"_s).toInt() == 0 || !deletedHere(entity, id) || (!withStudent && !wasTakenOver(entity, id) && !isHidden(get(u"membership"_s, row.value(u"membership_id"_s).toString()))))
             continue;
         ok = ok && update(entity, id, { { u"deleted"_s, 0 } });
         changed = true;

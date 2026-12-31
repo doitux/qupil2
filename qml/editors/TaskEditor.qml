@@ -95,22 +95,24 @@ Sheet {
         privateOpen = noteId !== ""
         currentTask = -1
     }
-    //! The tasks of the window, without empty ones
-    function taskList(skipDone) {
+    //! The tasks of the window, without empty ones. "stays": of an earlier lesson and done, it is closed there
+    //! with what was changed in it (DataService::saveTasks)
+    function taskList() {
         const list = []
         for (let i = 0; i < tasks.count; ++i) {
             const t = tasks.get(i)
             const hints = []
             for (let h = 0; h < t.hints.count; ++h)
                 hints.push(t.hints.get(h).text)
-            if ((skipDone && t.carried && t.done) || (t.title.trim() === "" && hints.every(h => h.trim() === "")))
+            const stays = t.carried && t.done
+            if (!stays && t.title.trim() === "" && hints.every(h => h.trim() === ""))
                 continue
-            list.push({ id: t.tid, title: t.title, hints: hints, kind: t.kind, closed: t.done })
+            list.push({ id: t.tid, title: t.title, hints: hints, kind: t.kind, closed: t.done, stays: stays })
         }
         return list
     }
     function planContent() {
-        return [Data.tasksAsBlocks(taskList(false))].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
+        return [Data.tasksAsBlocks(taskList())].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
     }
     //! The plan of a coupled student, as tasks
     function editPlan(membership, id) {
@@ -274,13 +276,7 @@ Sheet {
             Nav.toast(noteRefused === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
             return
         }
-        // Done in an earlier lesson: closed where it was, it does not come along
-        for (let i = 0; i < tasks.count; ++i)
-            if (tasks.get(i).carried && tasks.get(i).done && !Data.closeTask(tasks.get(i).tid, true)) {
-                editor.notSaved()
-                return
-            }
-        const list = taskList(true)
+        const list = taskList()
         const all = editor.forAll && editor.groupSize > 1
         if (editor.planMode) {
             const written = planContent(), there = editor.planId !== ""

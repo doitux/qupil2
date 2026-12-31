@@ -264,6 +264,25 @@ private slots:
         QCOMPARE(m_store->select(u"task"_s, u"deleted = 0"_s).size(), 2);
     }
 
+    void anEarlierGroupTaskDoneByOneStaysOpenForTheOthers()
+    {
+        // As before: "done" is said of the student the window is open for, a new hint is for all of them
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"weekday"_s, 3 }, { u"start_time"_s, u"16:00"_s } });
+        const QString a = join(group, addStudent(u"Ada"_s)), b = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(a, u"2026-11-10"_s, { task(u"Tonleiter"_s, { u"langsam"_s }) }, true));
+        const QVariantList loaded = m_data->openTasksBefore(a, u"2026-11-17"_s);
+        QVariantMap done = task(u"Tonleiter"_s, { u"Metronom 80"_s }, 0, loaded.value(0).toMap().value(u"id"_s).toString());
+        done.insert(u"closed"_s, true);
+        done.insert(u"stays"_s, true);
+        QVERIFY(m_data->saveTasks(a, u"2026-11-17"_s, { done }, true, loaded));
+        for (const QString &m : { a, b }) {
+            const QVariantMap t = m_store->select(u"task"_s, u"membership_id = ?"_s, { m }).value(0);
+            QCOMPARE(t.value(u"hints"_s).toString(), u"Metronom 80"_s);
+            QCOMPARE(t.value(u"date"_s).toString(), u"2026-11-10"_s);
+            QCOMPARE(t.value(u"closed"_s).toString().isEmpty(), m == b);
+        }
+    }
+
     void aRestoredGroupEventIsInTheRemainingPlayersBooklet()
     {
         // The item names Ada's copy. She was deleted while the event was; the event is there again: Ben plays,

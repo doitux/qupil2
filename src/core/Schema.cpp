@@ -457,7 +457,7 @@ const QStringList &archived(const QString &entity)
         { QStringLiteral("library_item"), fieldList({ "lent_to" }) },
         // Of an event (DocumentService::programmeHtml)
         { QStringLiteral("event"), fieldList({ "title", "date", "time", "location", "organizer", "accompanist" }) },
-        { QStringLiteral("event_item"), fieldList({ "piece_id", "external_id" }) },
+        { QStringLiteral("event_item"), fieldList({ "piece_id", "external_id", "position" }) },
         { QStringLiteral("external_piece"), fieldList({ "composer", "title", "genre", "duration", "performer" }) },
     };
     static const QStringList none;

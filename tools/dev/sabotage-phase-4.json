@@ -6734,5 +6734,170 @@
    "test": "whoLeftBeforeItWasFinishedDidNotPlay",
    "expect": "Lena"
   }
+ },
+ {
+  "name": "P4 N edited and done: it stays in its lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (!stays && c.value(u\"date\"_s)",
+    "replace": "if (c.value(u\"date\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "anEarlierTaskEditedAndDoneKeepsBoth",
+   "expect": "date"
+  }
+ },
+ {
+  "name": "P4 N edited and done: emptied it is closed",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "ok = ok && (!stays || closeTask(in.value(u\"id\"_s).toString(), true));\n            continue;",
+    "replace": "continue;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "anEarlierTaskEditedAndDoneKeepsBoth",
+   "expect": "closed"
+  }
+ },
+ {
+  "name": "P4 N edited and done: the others are still at it",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (stays && copy != id)",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "anEarlierGroupTaskDoneByOneStaysOpenForTheOthers",
+   "expect": "closed"
+  }
+ },
+ {
+  "name": "P4 N booklet: the copy the item names is gone",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "JOIN piece p ON p.id = i.piece_id \"\n",
+    "replace": "JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 \"\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aRestoredGroupEventIsInTheRemainingPlayersBooklet",
+   "expect": "events().size()"
+  }
+ },
+ {
+  "name": "P4 N event back: another order",
+  "edits": [
+   {
+    "file": "src/core/Schema.cpp",
+    "find": "fieldList({ \"piece_id\", \"external_id\", \"position\" })",
+    "replace": "fieldList({ \"piece_id\", \"external_id\" })"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "told"
+  }
+ },
+ {
+  "name": "P4 N event back: other numbers, the same order",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "out << u\"order=\"_s + order.join(u' ');",
+    "replace": "out << u\"order=\"_s + value;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLateProgrammeItemBringsTheEventBack",
+   "expect": "told"
+  }
+ },
+ {
+  "name": "P4 N deleted there afterwards: a record",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": ".toInt() == 0 || !deletedHere(entity, id) || (!withStudent",
+    "replace": ".toInt() == 0 || (!withStudent"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasDeletedThereAfterwardsStaysDeleted",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N deleted there afterwards: a lesson",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (!isHidden(m) || (m.value(u\"deleted\"_s).toInt() != 0 && !deletedHere(u\"membership\"_s, id)))",
+    "replace": "if (!isHidden(m))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasDeletedThereAfterwardsStaysDeleted",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N deleted there afterwards: the student",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (entity == u\"text\"_s ? deletedHere(u\"student\"_s, id) : hasOwnWriting(id))",
+    "replace": "if (entity == u\"text\"_s || hasOwnWriting(id))"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whatWasDeletedThereAfterwardsStaysDeleted",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N who plays: a copy taken out counts for no recital",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "JOIN piece c ON c.deleted = 0 AND c.group_key",
+    "replace": "JOIN piece c ON c.group_key"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aRemovedPlayerIsAskedForAnotherRecital",
+   "expect": "asked"
+  }
+ },
+ {
+  "name": "P4 N who plays: a copy taken out is not in the archive",
+  "edits": [
+   {
+    "file": "src/app/DocumentService.cpp",
+    "find": "WHERE deleted <> 1 AND group_key",
+    "replace": "WHERE group_key"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aRemovedPlayerIsAskedForAnotherRecital",
+   "expect": "studentArchiveHtml"
+  }
  }
 ]

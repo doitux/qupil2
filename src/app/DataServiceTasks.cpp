@@ -394,7 +394,7 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
     bool newOne = false;
     for (const QVariant &v : list) {
         const QVariantMap in = v.toMap();
-        if (in.value(u"title"_s).toString().simplified().isEmpty() && hintList(in.value(u"hints"_s)).isEmpty())
+        if (in.value(u"stays"_s).toBool() || (in.value(u"title"_s).toString().simplified().isEmpty() && hintList(in.value(u"hints"_s)).isEmpty()))
             continue;
         const QString id = in.value(u"id"_s).toString();
         if (!shown.contains(id))
@@ -418,10 +418,14 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         const QVariantMap in = v.toMap();
         const QString title = in.value(u"title"_s).toString().simplified();
         const QStringList hints = hintList(in.value(u"hints"_s));
-        if (title.isEmpty() && hints.isEmpty())
+        // Of an earlier lesson and done: closed where it was, with what was changed in it, it does not come along
+        const bool stays = in.value(u"stays"_s).toBool();
+        if (title.isEmpty() && hints.isEmpty()) {
+            ok = ok && (!stays || closeTask(in.value(u"id"_s).toString(), true));
             continue;
+        }
         QVariantMap fields = written(title, hints, in.value(u"kind"_s).toInt());
-        if (ordered || !shown.contains(in.value(u"id"_s).toString()))
+        if (!stays && (ordered || !shown.contains(in.value(u"id"_s).toString())))
             fields.insert(u"position"_s, position++);
         if (in.contains(u"closed"_s))
             fields.insert(u"closed"_s, in.value(u"closed"_s).toBool() ? today : QString());
@@ -446,7 +450,9 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                 QVariantMap f = changed;
                 const QVariantMap c = m_store->get(u"task"_s, copy);
                 // An open task of an earlier lesson moves on to this one
-                if (c.value(u"date"_s).toString() < date) {
+                if (stays && copy != id)
+                    f.remove(u"closed"_s);   // the others are still at it
+                if (!stays && c.value(u"date"_s).toString() < date) {
                     f.insert(u"date"_s, date);
                     if (c.value(u"since"_s).toString().isEmpty())
                         f.insert(u"since"_s, c.value(u"date"_s));
@@ -864,10 +870,10 @@ QJsonObject DataService::bookletFrame(const QVariantMap &c, const QStringList &m
     QJsonArray events;
     if (!memberships.isEmpty()) {
         // The item names one copy of a group's piece. Each reads what their own says: another's may have
-        // been written for them alone (S4)
+        // been written for them alone (S4). The copy the item names may be gone: who has one still plays (programmeRow)
         QString last;
         for (const QVariant &v : rows(u"SELECT i.id AS item, e.date, e.time, e.title, e.location, own.title AS piece FROM event e "
-                                      u"JOIN event_item i ON i.event_id = e.id AND i.deleted = 0 JOIN piece p ON p.id = i.piece_id AND p.deleted = 0 "
+                                      u"JOIN event_item i ON i.event_id = e.id AND i.deleted = 0 JOIN piece p ON p.id = i.piece_id "
                                       u"JOIN piece own ON own.deleted = 0 AND own.membership_id IN (%1) "
                                       u"AND (own.id = p.id OR (own.group_key <> '' AND own.group_key = p.group_key)) "
                                       u"WHERE e.deleted = 0 AND e.state = 0 AND e.date >= ? "

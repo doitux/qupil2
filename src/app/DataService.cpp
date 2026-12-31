@@ -2171,9 +2171,9 @@ QVariantList DataService::recitalCandidates() const
         if (scalar(u"SELECT COUNT(*) FROM membership WHERE deleted = 0 AND student_id = ? AND (end_date = '' OR end_date > ?)"_s,
                    { id, todayIso() }).toInt() == 0)
             continue;
-        // Already in a programme
+        // Already in a programme, with a piece they have
         if (scalar(u"SELECT COUNT(*) FROM event_item i JOIN piece p ON p.id = i.piece_id "
-                   u"JOIN piece c ON c.group_key = p.group_key JOIN membership m ON m.id = c.membership_id "
+                   u"JOIN piece c ON c.deleted = 0 AND c.group_key = p.group_key JOIN membership m ON m.id = c.membership_id "
                    u"JOIN event e ON e.id = i.event_id "
                    u"WHERE i.deleted = 0 AND e.deleted = 0 AND e.state = 0 AND m.student_id = ?"_s, { id }).toInt() > 0)
             continue;

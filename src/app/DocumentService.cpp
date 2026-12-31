@@ -914,7 +914,7 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
              u"JOIN event e ON e.id = i.event_id AND e.deleted = 0 "
              u"JOIN piece p ON p.id = i.piece_id "
              u"WHERE i.deleted = 0 AND (p.membership_id IN (SELECT id FROM membership WHERE student_id = ?) "
-             u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE group_key <> '' AND membership_id IN "
+             u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE deleted <> 1 AND group_key <> '' AND membership_id IN "
              u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date, e.id, i.position, i.id"_s, { studentId, studentId })) {
         // As the programme shows it: a piece written in is not what the repertoire says today
         const QVariantMap e = m_data->get(u"event"_s, v.toMap().value(u"event_id"_s).toString());
