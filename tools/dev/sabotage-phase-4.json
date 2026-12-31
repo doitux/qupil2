@@ -6346,8 +6346,8 @@
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "aLateProgrammeItemBringsTheEventBack",
-   "expect": "told"
+   "test": "onlyWhoDeletedTheEventDecides",
+   "expect": "bringBackHidden"
   }
  },
  {

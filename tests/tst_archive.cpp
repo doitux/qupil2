@@ -1158,6 +1158,29 @@ private slots:
         QCOMPARE(m_store->get(u"piece"_s, other).value(u"deleted"_s).toInt(), 1);
     }
 
+    void onlyWhoDeletedTheEventDecides()
+    {
+        // The laptop knew the tablet's piece when it deleted the event. The phone hears of the deletion first and
+        // of the piece in the next sync: news there, but not where it was deleted
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QFile::remove(m_dir.filePath(u"decides-tablet.db"_s));
+        QFile::remove(m_dir.filePath(u"decides-phone.db"_s));
+        Database a, b;
+        QVERIFY(a.open(m_dir.filePath(u"decides-tablet.db"_s)) && b.open(m_dir.filePath(u"decides-phone.db"_s)));
+        Store tablet(&a), phone(&b);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0 && phone.applyRemote(m_store->changesSince({})) > 0);
+        QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } }) } }).isEmpty());
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        QVERIFY(m_data->deleteEvent(event));
+        phone.beginSync();
+        QVERIFY(phone.applyRemote(m_store->changesOf(m_db->deviceId(), 0)) > 0);
+        QCOMPARE(phone.bringBackHidden(), QStringList());
+        phone.beginSync();
+        QVERIFY(phone.applyRemote(tablet.changesSince({})) > 0);
+        QCOMPARE(phone.bringBackHidden(), QStringList());
+        QCOMPARE(phone.get(u"event"_s, event).value(u"deleted"_s).toInt(), Store::Whole);
+    }
+
     void composersOfADeletedEventAreNotOffered()
     {
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s } });
