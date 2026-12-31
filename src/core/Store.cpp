@@ -898,7 +898,7 @@ bool Store::goneWith(const QString &student, const QString &entity, const QStrin
 
 bool Store::deletedHere(const QString &entity, const QString &id) const
 {
-    return isFromHere(clocks(entity, id).value(u"deleted"_s).origin);
+    return isFromHere(clocks(entity, id).value(u"deleted"_s));
 }
 
 //! At the student, not at a lesson: an activity, a reminder, lent music, a coupling whose link still
@@ -985,22 +985,24 @@ int Store::applyRemote(const QList<Change> &changes)
 }
 
 //! Of this device, also from before a backup was loaded (Database::resetDeviceId)
-bool Store::isFromHere(int origin) const
+bool Store::isFromHere(const Clock &c) const
 {
-    if (origin == 0 || origin == m_db->originNumber(m_db->deviceId()))
-        return origin != 0;
+    if (c.isNull() || c.origin == m_db->originNumber(m_db->deviceId()))
+        return !c.isNull();
     const QStringList before = m_db->meta(u"device_ids_before"_s).split(u',', Qt::SkipEmptyParts);
-    return std::any_of(before.cbegin(), before.cend(), [&](const QString &id) { return m_db->originNumber(id) == origin; });
+    return std::any_of(before.cbegin(), before.cend(), [&](const QString &one) {
+        return c.time <= one.section(u':', 1).toLongLong() && m_db->originNumber(one.section(u':', 0, 0)) == c.origin;
+    });
 }
 
 //! Has anything been written or deleted here? (Settings and instruments are there from the start)
 bool Store::hasWritten() const
 {
     QSqlQuery q(m_db->connection());
-    if (!q.exec(u"SELECT DISTINCT origin FROM field_clock WHERE entity NOT IN ('setting', 'instrument')"_s))
+    if (!q.exec(u"SELECT MIN(time), origin FROM field_clock WHERE entity NOT IN ('setting', 'instrument') GROUP BY origin"_s))
         return true;   // in doubt it is looked at
     while (q.next())
-        if (isFromHere(q.value(0).toInt()))
+        if (isFromHere(Clock { q.value(0).toLongLong(), q.value(1).toInt() }))
             return true;
     return false;
 }
@@ -1008,7 +1010,7 @@ bool Store::hasWritten() const
 bool Store::writtenHere(const QString &entity, const QString &id) const
 {
     const QHash<QString, Clock> all = clocks(entity, id);
-    return std::any_of(all.cbegin(), all.cend(), [this](const Clock &c) { return isFromHere(c.origin); });
+    return std::any_of(all.cbegin(), all.cend(), [this](const Clock &c) { return isFromHere(c); });
 }
 
 //! A reason of mayBeHidden: about a student or lesson of whom something was written or deleted here? (The

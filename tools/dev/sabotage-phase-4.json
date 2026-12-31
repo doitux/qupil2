@@ -7375,13 +7375,28 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "m_deviceId.isEmpty() || setMeta(u\"device_ids_before\"_s,",
-    "replace": "m_deviceId.isEmpty() || setMeta(u\"device_ids\"_s,"
+    "find": "&& setMeta(u\"device_ids_before\"_s,",
+    "replace": "&& setMeta(u\"device_ids\"_s,"
    }
   ],
   "unit": {
    "binary": "tst_core",
    "test": "aLoadedBackupKnowsWhatWasDeletedHere",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N a loaded backup: what the other device deleted afterwards is not from here",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return c.time <= one.section(u':', 1).toLongLong() && m_db",
+    "replace": "return m_db"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aBackupIsNotAskedForWhatCameAfterIt",
    "expect": "bringBackHidden"
   }
  }
