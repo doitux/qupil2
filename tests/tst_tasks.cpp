@@ -380,6 +380,76 @@ private slots:
         }
     }
 
+    void aPieceDeletedForAllLeavesTheProgrammesToCome()
+    {
+        // Cleo left and keeps her copy: she played it in June, and will not play it alone next month
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        const QString anna = join(group, addStudent(u"Anna"_s)), cleo = join(group, addStudent(u"Cleo"_s));
+        const QString piece = m_data->addPiece(anna, { { u"title"_s, u"Duo"_s } }, true);
+        QStringList events;
+        for (const int days : { -20, 20 }) {
+            events << m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(days).toString(Qt::ISODate) } });
+            QVERIFY(m_data->addToProgramme(events.last(), { piece }));
+        }
+        QVERIFY(m_store->update(u"membership"_s, cleo, { { u"end_date"_s, Clock::today().addDays(-5).toString(Qt::ISODate) } }));
+        QVERIFY(m_data->deletePiece(piece, true));
+        const QVariantList past = m_data->event(events.first()).value(u"programme"_s).toList();
+        QCOMPARE(past.size(), 1);
+        QVERIFY(past.first().toMap().value(u"performers"_s).toString().contains(u"Cleo"_s));
+        QCOMPARE(m_data->event(events.last()).value(u"programme"_s).toList().size(), 0);
+    }
+
+    void forAllMeansWhoIsInTheGroupNow_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::addColumn<bool>("remove");
+        QTest::addColumn<bool>("fromFormer");
+        for (const QString &entity : { u"note"_s, u"piece"_s, u"task"_s })
+            for (const bool remove : { false, true })
+                for (const bool former : { false, true })
+                    QTest::addRow("%s, %s, %s", qPrintable(entity), remove ? "deleted" : "changed", former ? "at the former student" : "at one of the group") << entity << remove << former;
+    }
+    void forAllMeansWhoIsInTheGroupNow()
+    {
+        // "For all 2 students" says the window: Cleo left the group, what is written at her stays as it was
+        // (user's decision of 31.12.2026). Opened at her, her own is meant as well
+        QFETCH(QString, entity);
+        QFETCH(bool, remove);
+        QFETCH(bool, fromFormer);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-10"_s;
+        QStringList members;
+        for (const QString &name : { u"Anna"_s, u"Ben"_s, u"Cleo"_s })
+            members << join(group, addStudent(name));
+        const QString field = entity == u"note"_s ? u"content"_s : u"title"_s;
+        QString id;
+        if (entity == u"note"_s)
+            id = m_data->addNote(members.first(), day, u"Vibrato"_s, true);
+        else if (entity == u"piece"_s)
+            id = m_data->addPiece(members.first(), { { u"title"_s, u"Vibrato"_s } }, true);
+        else
+            QVERIFY(m_data->saveTasks(members.first(), day, { task(u"Vibrato"_s) }, true));
+        QVERIFY(m_store->update(u"membership"_s, members.last(), { { u"end_date"_s, u"2026-11-30"_s } }));
+        QStringList ids;
+        for (const QString &m : std::as_const(members))
+            ids << m_store->select(entity, u"membership_id = ?"_s, { m }).value(0).value(u"id"_s).toString();
+        const auto at = [&](int i) { return m_store->get(entity, ids.at(i)); };
+        id = at(fromFormer ? 2 : 0).value(u"id"_s).toString();
+        const QString opened = members.at(fromFormer ? 2 : 0);
+        const QVariantList shown = entity == u"note"_s ? m_data->notes(opened) : entity == u"piece"_s ? m_data->pieces(opened) : m_data->tasksOn(opened, day);
+        QCOMPARE(shown.value(0).toMap().value(u"shared"_s).toInt(), fromFormer ? 3 : 2);
+        if (entity == u"note"_s)
+            QVERIFY(remove ? m_data->deleteNote(id, true) : m_data->updateNote(id, {}, u"Triller"_s, true, u"Vibrato"_s, false));
+        else if (entity == u"piece"_s)
+            QVERIFY(remove ? m_data->deletePiece(id, true) : m_data->updatePiece(id, { { u"title"_s, u"Triller"_s } }, true));
+        else
+            QVERIFY(remove ? m_data->deleteTask(id, true) : m_data->saveTasks(opened, day, { task(u"Triller"_s, {}, 0, id) }, true, shown));
+        for (int i = 0; i < 3; ++i) {
+            const bool meant = i < 2 || fromFormer;
+            QCOMPARE(at(i).value(u"deleted"_s).toInt() != 0, meant && remove);
+            QCOMPARE(at(i).value(field).toString(), meant && !remove ? u"Triller"_s : u"Vibrato"_s);
+        }
+    }
+
     void aPieceFinishedBeforeKeepsItsEnd()
     {
         // "Finish the pieces" of an event: one that was finished in July was not finished today
