@@ -803,7 +803,7 @@ private slots:
         QVERIFY(m_store->update(u"coupling"_s, coupling, { { u"share_id"_s, QString() } }));
         QVERIFY(!m_data->linkMayRemain(m_student));
         QVERIFY(m_data->deleteStudent(m_student));
-        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
+        QVERIFY(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt() != 0);
     }
 
     void allOpenLinksAreEndedTogether()

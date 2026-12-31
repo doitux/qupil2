@@ -4849,7 +4849,7 @@ void UiTest::addCases()
                        m_text = m_data->create(u"event"_s, { { u"title"_s, u"UI-Hauskonzert"_s }, { u"date"_s, u"2026-06-13"_s } });
                        m_data->addExternal(m_text, { { u"title"_s, u"UI-Polonaise"_s }, { u"performer"_s, u"Gast"_s } });
                    })
-                << tab(u"Veranstaltungen"_s) << tap(u"^UI-Hauskonzert$"_s) << see(u"UI-Polonaise"_s) << tap(u"button:^Durchgeführt$"_s) << see(u"button:^OK$"_s)
+                << tab(u"Veranstaltungen"_s) << tap(u"^UI-Hauskonzert$"_s) << see(u"UI-Polonaise"_s) << tap(u"^erledigt$"_s) << see(u"button:^OK$"_s)
                 << act(u"the tablet deletes it"_s, [this] { m_data->deleteEvent(m_text); })
                 << gone(u"button:^OK$"_s) << snap(u"event-finish-elsewhere"_s)
                 << check(u"it is not finished"_s, [this] { return m_app->store()->get(u"event"_s, m_text).value(u"state"_s).toInt() == 0; })

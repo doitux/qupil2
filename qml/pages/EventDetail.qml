@@ -20,6 +20,12 @@ Item {
 
     signal back()
 
+    // Deleted on another device while it is asked for here
+    onEventChanged: {
+        if (!event.id)
+            finish.close()
+    }
+
     function move(index, delta) {
         moveTo(index, index + delta)
     }
@@ -214,6 +220,7 @@ Item {
 
             Segmented {
                 Layout.maximumWidth: 360
+                enabled: !!detail.event.id
                 options: [0, 1]
                 value: detail.event.state || 0
                 labelFor: (v) => v === 0 ? qsTrId("event.state.planned") : qsTrId("event.state.done")

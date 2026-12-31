@@ -1941,7 +1941,7 @@ private slots:
         QVERIFY(!pdf.contains(u"Mutter"_s));
         // … and then delete: the student goes, the archive with everything stays (review round 3)
         QVERIFY(m_data->deleteStudent(lena));
-        QCOMPARE(m_store->get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+        QVERIFY(m_store->get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0);
         const QString kept = docs.archiveHtml(u"student_archive"_s, entry);
         QVERIFY(kept.contains(u"Gespräch mit der Mutter"_s) && kept.contains(u"Mutter krank."_s));
         NoteFormat::setPrivateRanges(false);
@@ -2254,7 +2254,7 @@ private slots:
         // Without them the student goes as before
         screenLesson(u"Ida"_s, &ida);
         QVERIFY(m_data->deleteStudent(ida));
-        QCOMPARE(m_store->get(u"student"_s, ida).value(u"deleted"_s).toInt(), 1);
+        QVERIFY(m_store->get(u"student"_s, ida).value(u"deleted"_s).toInt() != 0);
     }
 
     void dayOverviewLeavesOutWhatIsOnlyForMe()

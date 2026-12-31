@@ -396,6 +396,11 @@ bool Store::remove(const QString &entity, const QString &id)
     return update(entity, id, { { u"deleted"_s, 1 } });
 }
 
+bool Store::removeWhole(const QString &entity, const QString &id)
+{
+    return update(entity, id, { { u"deleted"_s, Whole } });
+}
+
 bool Store::rewrite(const QString &entity, const QString &id, const QString &field, const QString &from,
                     const QString &to)
 {
@@ -802,11 +807,11 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
     }
     if (kOfEvent.contains(c.entity)) {
         // The programme stays under its deleted event, so what is new there is looked for where the event
-        // was deleted. An older Qupil does not look: then on the first device that sees it
+        // was deleted. (By an older Qupil, that takes the programme out with it: deleted is deleted, OP-119)
         const QString event = eventOf(c.entity, c.rowId);
         QStringList all;
-        if (get(u"event"_s, event).value(u"deleted"_s).toInt() != 0)
-            all << (news && deletedHere(u"event"_s, event) ? u"late/"_s + c.entity + u':' + c.rowId : u"event/"_s + event);
+        if (news && get(u"event"_s, event).value(u"deleted"_s).toInt() == Whole && deletedHere(u"event"_s, event))
+            all << u"late/"_s + c.entity + u':' + c.rowId;
         // A piece put in a programme whose student was deleted here: their archive does not say that they
         // play. (Not when an item only names another player's copy now, or has an external_id: that is
         // keepProgrammes, on a device where somebody was deleted)
@@ -841,10 +846,10 @@ QStringList Store::mayBeHidden(const Change &c, bool applied, const QStringList 
     return lost && (hidden || goneWith(student, c.entity, c.rowId) || (point && wasTakenOver(c.entity, c.rowId))) ? QStringList { c.entity + u'/' + c.rowId } : QStringList();
 }
 
-QDateTime Store::deletedAt(const QString &entity, const QString &id) const
+QDateTime Store::changedAt(const QString &entity, const QString &id, const QString &field) const
 {
-    const Clock clock = clocks(entity, id).value(u"deleted"_s);
-    return clock.isNull() ? QDateTime() : QDateTime::fromMSecsSinceEpoch(HybridClock::msOf(clock.time));
+    const qint64 time = writtenAt(entity, id, field);
+    return time == 0 ? QDateTime() : QDateTime::fromMSecsSinceEpoch(HybridClock::msOf(time));
 }
 
 qint64 Store::lastTime() const
@@ -874,36 +879,6 @@ bool Store::playedByADeletedStudent(const QVariantMap &item) const
     const QVariantMap p = get(u"piece"_s, piece);
     const QString student = get(u"membership"_s, p.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString();
     return p.value(u"deleted"_s).toInt() != 0 && deletedHere(u"piece"_s, piece) && goneWith(student, u"piece"_s, piece);
-}
-
-//! An older Qupil removes the programme item by item, and right after it the event, nothing in between:
-//! what it removed so, items and what guests play. Somebody who takes out a piece and then deletes the
-//! event has to confirm that first, that takes longer; and this Qupil, which leaves the programme under
-//! its event, writes something in between (DataService::deleteEvent)
-QStringList Store::removedWithEvent(const QString &event) const
-{
-    QStringList out;
-    const Clock its = clocks(u"event"_s, event).value(u"deleted"_s);
-    QSqlQuery q(m_db->connection());
-    q.prepare(u"SELECT seq FROM change_log WHERE origin = ? AND entity = 'event' AND row_id = ? AND time = ?"_s);
-    for (const QVariant &v : QVariantList { its.origin, event, its.time })
-        q.addBindValue(v);
-    if (!q.exec() || !q.next())
-        return out;
-    const qint64 seq = q.value(0).toLongLong();
-    q.prepare(u"SELECT entity, row_id, time, data FROM change_log WHERE origin = ? AND seq < ? ORDER BY seq DESC"_s);
-    q.addBindValue(its.origin);
-    q.addBindValue(seq);
-    if (!q.exec())
-        return out;
-    for (qint64 last = its.time; q.next(); last = q.value(2).toLongLong()) {
-        const QString entity = q.value(0).toString(), id = q.value(1).toString();
-        const bool removal = (entity == u"event_item"_s || entity == u"external_piece"_s) && decodeFields(q.value(3).toString()).keys() == QStringList { u"deleted"_s };
-        if (!removal || HybridClock::msOf(last) - HybridClock::msOf(q.value(2).toLongLong()) >= 500)
-            break;
-        out << id;
-    }
-    return out;
 }
 
 bool Store::goneWith(const QString &student, const QString &entity, const QString &id) const
@@ -1050,21 +1025,8 @@ QStringList Store::bringBackHidden()
     QStringList events;
     bool changed = false;
     const auto eventBack = [&](const QString &id) {
-        const QVariantMap e = get(u"event"_s, id);
-        // What an older Qupil removed with it; since then the programme stays as it is
-        QSqlQuery q(m_db->connection());
-        q.prepare(u"SELECT id, external_id FROM event_item WHERE event_id = ? AND deleted <> 0"_s);
-        q.addBindValue(id);
-        QList<std::pair<QString, QString>> gone;
-        for (ok = q.exec() && ok; ok && q.next();)
-            gone << std::pair(q.value(0).toString(), q.value(1).toString());
-        q.finish();
-        const QStringList with = removedWithEvent(id);
-        gone.removeIf([&](const auto &item) { return !with.contains(item.first); });
-        ok = ok && update(u"event"_s, id, { { u"deleted"_s, 0 } });
-        for (const auto &[item, external] : gone)
-            ok = ok && update(u"event_item"_s, item, { { u"deleted"_s, 0 } }) && (external.isEmpty() || update(u"external_piece"_s, external, { { u"deleted"_s, 0 } }));
-        events << e.value(u"title"_s).toString();
+        ok = ok && update(u"event"_s, id, { { u"deleted"_s, 0 } });   // its programme stayed under it (removeWhole)
+        events << get(u"event"_s, id).value(u"title"_s).toString();
     };
     const auto isThere = [&](const QString &entity, const QString &id) { const QVariantMap r = get(entity, id); return !r.isEmpty() && r.value(u"deleted"_s).toInt() == 0; };
     // Who was deleted when this began: brought back for one reason, the others count as before
@@ -1117,18 +1079,9 @@ QStringList Store::bringBackHidden()
         if (entity == u"late"_s) {   // unless it was taken out over there afterwards, or the event deleted there
             const QString what = id.section(u':', 0, 0), row = id.section(u':', 1), event = eventOf(what, row);
             const QString external = get(what, row).value(u"external_id"_s).toString();
-            const bool shown = what == u"event"_s || removedWithEvent(event).contains(row)
-                || (isThere(what, row) && (external.isEmpty() || isThere(u"external_piece"_s, external)));
-            if (shown && get(u"event"_s, event).value(u"deleted"_s).toInt() != 0 && deletedHere(u"event"_s, event))
+            const bool shown = what == u"event"_s || (isThere(what, row) && (external.isEmpty() || isThere(u"external_piece"_s, external)));
+            if (shown && get(u"event"_s, event).value(u"deleted"_s).toInt() == Whole && deletedHere(u"event"_s, event))
                 eventBack(event);
-            continue;
-        }
-        if (entity == u"event"_s) {   // deleted elsewhere: by an older Qupil, and something of it is left?
-            if (get(entity, id).value(u"deleted"_s).toInt() == 0 || deletedHere(entity, id))
-                continue;
-            const bool left = !select(u"event_item"_s, u"event_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty();
-            if (left && !removedWithEvent(id).isEmpty())
-                eventBack(id);
             continue;
         }
         if (entity == u"lesson"_s) {   // its days, name or end
@@ -1170,6 +1123,7 @@ QStringList Store::bringBackHidden()
         if (!written)
             continue;
         asFormer(m);
+        changed = true;
         bringBack(student);
     }
     if (!names.isEmpty()) {   // until they were told: the sync may still fail, or Qupil be closed

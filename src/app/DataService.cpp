@@ -1010,9 +1010,10 @@ bool DataService::deleteStudent(const QString &id)
     bool ok = keepProgrammes(id);
     for (const QVariant &v : rows(u"SELECT id FROM membership WHERE deleted = 0 AND student_id = ?"_s, { id })) {
         const QString membership = v.toMap().value(u"id"_s).toString();
-        for (const char *table : { "note", "piece", "plan", "task" })
-            for (const QVariant &c : rows(u"SELECT id FROM %1 WHERE deleted = 0 AND membership_id = ?"_s.arg(QLatin1StringView(table)), { membership }))
-                ok = ok && m_store->remove(QLatin1StringView(table), c.toMap().value(u"id"_s).toString());
+        for (const QString &table : { u"note"_s, u"piece"_s, u"plan"_s, u"task"_s })
+            for (const QVariant &c : rows(u"SELECT id FROM %1 WHERE deleted = 0 AND membership_id = ?"_s.arg(table), { membership }))
+                ok = ok && (table == "piece"_L1 ? m_store->removeWhole(u"piece"_s, c.toMap().value(u"id"_s).toString())
+                                                : m_store->remove(table, c.toMap().value(u"id"_s).toString()));
         ok = ok && m_store->remove(u"membership"_s, membership);
     }
     for (const QVariant &v : rows(u"SELECT id FROM activity WHERE deleted = 0 AND student_id = ?"_s, { id }))
@@ -1021,7 +1022,7 @@ bool DataService::deleteStudent(const QString &id)
         ok = ok && m_store->remove(u"reminder"_s, v.toMap().value(u"id"_s).toString());
     for (const QVariant &v : rows(u"SELECT id FROM library_item WHERE deleted = 0 AND lent_to = ?"_s, { id }))
         ok = ok && m_store->update(u"library_item"_s, v.toMap().value(u"id"_s).toString(), { { u"lent_to"_s, QString() } });
-    ok = ok && m_store->remove(u"student"_s, id);
+    ok = ok && m_store->removeWhole(u"student"_s, id);   // and their pieces: gone with them, not taken out
     return write.end(ok && m_store->rememberGoneWith(id, before));
 }
 
@@ -1650,17 +1651,18 @@ QVariantList DataService::loans(const QString &studentId) const
 QString DataService::performers(const QString &groupKey, const QString &onDate, const QDateTime &playedAt) const
 {
     // Everyone who has a copy of this piece, also students who left the lesson. And of a programme that
-    // is past those who had it then and were deleted later. (A copy deleted by itself: named by mistake)
+    // is past those who had it then and were deleted later, with their pieces (Store::Whole). A copy
+    // deleted by itself: named by mistake. Of a student an older Qupil deleted nothing tells which it was
     QVariantList people;
     QSet<QString> seen;
     for (const QVariant &v : rows(
              u"SELECT s.id, s.forename, s.surname, s.birthday, s.instrument, p.id AS copy, (p.deleted <> 0 OR s.deleted <> 0) AS gone, "
-             u"(m.deleted <> 0 OR s.deleted <> 0) AS with_them FROM piece p "
+             u"(p.deleted = 2 OR s.deleted = 1) AS with_them FROM piece p "
              u"JOIN membership m ON m.id = p.membership_id JOIN student s ON s.id = m.student_id "
              u"WHERE p.group_key = ? AND p.group_key <> '' ORDER BY s.surname COLLATE NOCASE, s.forename, s.id"_s, { groupKey })) {
         const QVariantMap p = v.toMap();
         const QString copy = p.value(u"copy"_s).toString(), student = p.value(u"id"_s).toString();
-        const QDateTime until = p.value(u"gone"_s).toInt() != 0 ? m_store->deletedAt(u"piece"_s, copy) : QDateTime();
+        const QDateTime until = p.value(u"gone"_s).toInt() != 0 ? m_store->changedAt(u"piece"_s, copy, u"deleted"_s) : QDateTime();
         if (seen.contains(student) || (p.value(u"gone"_s).toInt() != 0 && (p.value(u"with_them"_s).toInt() == 0 || !playedAt.isValid() || !until.isValid() || until < playedAt)))
             continue;
         seen.insert(student);
@@ -1684,7 +1686,7 @@ QString DataService::performerLine(const QVariantList &people, const QString &on
 }
 
 //! When it begins; without a time with its day, without a day never
-QDateTime DataService::beginOf(const QVariantMap &event)
+static QDateTime beginOf(const QVariantMap &event)
 {
     const QDate date = QDate::fromString(event.value(u"date"_s).toString(), Qt::ISODate);
     const QTime time = QTime::fromString(event.value(u"time"_s).toString(), u"H:mm"_s);
@@ -1698,6 +1700,17 @@ bool DataService::isPast(const QVariantMap &event)
     // Begun counts as well: who is deleted in the evening has played in the afternoon
     const QDateTime begin = beginOf(event);
     return begin.isValid() && begin <= Qupil::Clock::now();
+}
+
+//! Who was there then has played. Of an event that is finished, without a day or with one to come: when
+//! it was finished
+QDateTime DataService::playedAt(const QVariantMap &event) const
+{
+    if (!isPast(event))
+        return {};
+    const QDateTime begin = beginOf(event);
+    const QDateTime finished = event.value(u"state"_s).toInt() == 1 ? m_store->changedAt(u"event"_s, event.value(u"id"_s).toString(), u"state"_s) : QDateTime();
+    return !finished.isValid() ? begin : !begin.isValid() ? finished : std::min(begin, finished);
 }
 
 /*!
@@ -1777,6 +1790,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
 {
     const QString date = e.value(u"date"_s).toString();
     const QString playedOn = isPast(e) ? date : QString();
+    const QDateTime then = playedAt(e);
     QVariantMap row { { u"itemId"_s, item.value(u"id"_s) } };
     const QString external = item.value(u"external_id"_s).toString();
     if (!external.isEmpty()) {
@@ -1800,9 +1814,12 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
             const QVariantList others = rows(u"SELECT * FROM piece WHERE deleted = 0 AND group_key = ? AND group_key <> '' ORDER BY id LIMIT 1"_s,
                                              { p.value(u"group_key"_s) });
             const QVariantMap s = m_store->get(u"student"_s, m_store->get(u"membership"_s, p.value(u"membership_id"_s).toString()).value(u"student_id"_s).toString());
+            const QString all = others.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn, then) : QString();
             if (!others.isEmpty())
                 p = others.first().toMap();
-            else if (isPast(e) && !s.isEmpty() && (date.isEmpty() || m_store->deletedAt(u"piece"_s, p.value(u"id"_s).toString()) >= beginOf(e)))
+            else if (!all.isEmpty())
+                names = all;   // nobody of the group is left
+            else if (then.isValid() && !s.isEmpty() && m_store->changedAt(u"piece"_s, p.value(u"id"_s).toString(), u"deleted"_s) >= then)
                 names = performerLine({ s }, playedOn);
             else
                 return {};
@@ -1815,7 +1832,7 @@ QVariantMap DataService::programmeRow(const QVariantMap &e, const QVariantMap &i
         row.insert(u"title"_s, p.value(u"title"_s));
         row.insert(u"genre"_s, p.value(u"genre"_s));
         row.insert(u"duration"_s, p.value(u"duration"_s));
-        row.insert(u"performers"_s, names.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn, isPast(e) ? beginOf(e) : QDateTime()) : names);
+        row.insert(u"performers"_s, names.isEmpty() ? performers(p.value(u"group_key"_s).toString(), playedOn, then) : names);
     }
     return row;
 }
@@ -1892,10 +1909,9 @@ bool DataService::deleteEvent(const QString &id)
 {
     // Its programme stays under it, seen nowhere: when the event has to come back (another device had
     // added something, Store::bringBackHidden), it is whole on every device, and what was taken out of it
-    // before is still taken out. The setting only stands in between in the log: the sign for the others
-    // that a piece taken out just before did not go with the event (Store::removedWithEvent)
-    Qupil::Store::Transaction write(m_store);
-    return write.end(setSetting(u"event_left"_s, newId()) && m_store->remove(u"event"_s, id));
+    // before is still taken out. Deleted elsewhere already: that stays as it is
+    const QVariantMap e = m_store->get(u"event"_s, id);
+    return !e.isEmpty() && (e.value(u"deleted"_s).toInt() != 0 || m_store->removeWhole(u"event"_s, id));
 }
 
 bool DataService::addToProgramme(const QString &eventId, const QStringList &pieceIds)
@@ -1943,8 +1959,8 @@ bool DataService::setEventState(const QString &id, int state, bool addActivities
 {
     Qupil::Store::Transaction write(m_store);
     const QVariantMap e = m_store->get(u"event"_s, id);
-    if (e.isEmpty())
-        return false;
+    if (e.isEmpty() || e.value(u"deleted"_s).toInt() != 0)
+        return false;   // deleted on another device, its page is still open
     bool ok = m_store->update(u"event"_s, id, { { u"state"_s, state } });
     if (state == 1 && (addActivities || finishPieces)) {
         for (const QVariant &v : rows(u"SELECT i.*, p.group_key FROM event_item i JOIN piece p ON p.id = i.piece_id "

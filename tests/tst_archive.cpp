@@ -424,7 +424,7 @@ private slots:
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0);
         QCOMPARE(m_store->bringBackHidden().size(), entity.isEmpty() ? 0 : 1);
-        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), entity.isEmpty() ? 1 : 0);
+        QCOMPARE(m_store->get(u"student"_s, m_student).value(u"deleted"_s).toInt() != 0, entity.isEmpty());
         for (auto it = change.cbegin(); it != change.cend(); ++it)
             QCOMPARE(m_store->get(entity, ids.value(entity)).value(it.key()).toString(), it.value().toString());
         if (!entity.isEmpty())
@@ -484,7 +484,7 @@ private slots:
             QCOMPARE(r.value(u"deleted"_s).toInt(), 0);
             QCOMPARE(r.value(u"text"_s).toString(), newText ? u"Notenständer mitbringen"_s : u"Saiten"_s);
             QCOMPARE(r.value(u"mode"_s).toInt(), f.value(u"mode"_s).toInt());
-            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), ofLesson ? 0 : 1);
+            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt() != 0, !ofLesson);
         }
         // Somebody else's once more and then taken out over there, both unknown here: stays out
         const QString third = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
@@ -727,7 +727,7 @@ private slots:
         told.removeDuplicates();
         QCOMPARE(told, back ? QStringList { title } : QStringList());
         for (const Store *s : { m_store, &tablet })
-            QCOMPARE(s->get(u"event"_s, event).value(u"deleted"_s).toInt(), back ? 0 : 1);
+            QCOMPARE(s->get(u"event"_s, event).value(u"deleted"_s).toInt() != 0, !back);
         QCOMPARE(m_store->select(u"event_archive"_s, {}, {}).size(), 1);   // the first entry stays
         if (!back)
             return;
@@ -744,7 +744,7 @@ private slots:
         for (int i = 0; i < 4; ++i)
             QCOMPARE((i % 2 == 0) == tabletFirst ? sync(tablet, *m_store) : sync(*m_store, tablet), QStringList());
         for (const Store *s : { m_store, &tablet })
-            QCOMPARE(s->get(u"event"_s, event).value(u"deleted"_s).toInt(), 1);
+            QVERIFY(s->get(u"event"_s, event).value(u"deleted"_s).toInt() != 0);
         QCOMPARE(m_store->select(u"event_archive"_s, {}, {}).size(), 2);
         QFile::remove(m_dir.filePath(file));
     }
@@ -894,7 +894,7 @@ private slots:
         QVERIFY(tablet.applyRemote(laptop.changesSince({})) > 0);
         const QString guest = tablet.create(u"external_piece"_s, { { u"title"_s, u"Gavotte"_s } });
         QVERIFY(!tablet.create(u"event_item"_s, { { u"event_id"_s, event }, { u"external_id"_s, guest } }).isEmpty());
-        QVERIFY(laptop.remove(u"event"_s, event));
+        QVERIFY(laptop.removeWhole(u"event"_s, event));
         // A new device has its settings at most: what it gets was sorted out on the others
         QVERIFY(!fresh.create(u"setting"_s, { { u"id"_s, u"booklet_teacher_name"_s }, { u"value"_s, u"Muster"_s } }).isEmpty());
         fresh.beginSync();
@@ -985,7 +985,7 @@ private slots:
             told += (i % 2 == 0) == tabletFirst ? sync(tablet, *m_store) : sync(*m_store, tablet);
         QCOMPARE(told, then.isEmpty() ? QStringList { u"Lena Beispiel"_s } : QStringList());
         for (const Store *s : { m_store, &tablet })
-            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), then.isEmpty() ? 0 : 1);
+            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt() != 0, !then.isEmpty());
         if (!then.isEmpty())
             return;
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().value(0).toMap().value(u"title"_s).toString(), u"Bourrée"_s);
@@ -1275,7 +1275,7 @@ private slots:
         // New to the phone, but it was not the one that deleted: archived long ago
         QVERIFY(sync(phone, *m_store).isEmpty());
         for (Store *s : { m_store, &tablet, &phone })
-            QCOMPARE(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 1);
+            QVERIFY(s->get(u"student"_s, m_student).value(u"deleted"_s).toInt() != 0);
         QFile::remove(m_dir.filePath(file));
         QFile::remove(m_dir.filePath(phoneFile));
     }

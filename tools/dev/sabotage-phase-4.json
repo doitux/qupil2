@@ -4435,8 +4435,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    // Tasks of this lesson that the editor showed and no longer has\n",
-    "replace": "    for (const QVariant &v : tasksOn(membershipId, date))\n        shown.insert(v.toMap().value(u\"id\"_s).toString(), v.toMap());\n"
+    "find": "    // Tasks of this lesson that the editor showed as its own and no longer has.",
+    "replace": "    for (const QVariant &v : tasksOn(membershipId, date))\n        shown.insert(v.toMap().value(u\"id\"_s).toString(), v.toMap());\n    // Tasks of this lesson that the editor showed as its own and no longer has."
    }
   ],
   "unit": {
@@ -4795,7 +4795,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "else if (isPast(e) && !s.isEmpty() &&",
+    "find": "else if (then.isValid() && !s.isEmpty() &&",
     "replace": "else if (false && !s.isEmpty() &&"
    }
   ],
@@ -4810,7 +4810,7 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "(date.isEmpty() || m_store->deletedAt(u\"piece\"_s, p.value(u\"id\"_s).toString()) >= beginOf(e))",
+    "find": "m_store->changedAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s) >= then",
     "replace": "true"
    }
   ],
@@ -5005,8 +5005,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "m_store->deletedAt(u\"piece\"_s, p.value(u\"id\"_s).toString()) >= beginOf(e)",
-    "replace": "m_store->deletedAt(u\"piece\"_s, p.value(u\"id\"_s).toString()).date() >= beginOf(e).date()"
+    "find": "m_store->changedAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s) >= then",
+    "replace": "m_store->changedAt(u\"piece\"_s, p.value(u\"id\"_s).toString(), u\"deleted\"_s).date() >= then.date()"
    }
   ],
   "unit": {
@@ -5080,8 +5080,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    ok = ok && m_store->remove(u\"student\"_s, id);\n    return write.end(ok && m_store->rememberGoneWith(id, before));",
-    "replace": "    ok = ok && m_store->remove(u\"student\"_s, id);\n    return write.end(ok);"
+    "find": "   // and their pieces: gone with them, not taken out\n    return write.end(ok && m_store->rememberGoneWith(id, before));",
+    "replace": "\n    return write.end(ok);"
    }
   ],
   "unit": {
@@ -5885,8 +5885,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "(news && deletedHere(u\"event\"_s, event) ? u\"late/\"_s",
-    "replace": "(false ? u\"late/\"_s"
+    "find": "if (news && get(u\"event\"_s, event)",
+    "replace": "if (false && get(u\"event\"_s, event)"
    }
   ],
   "unit": {
@@ -5900,8 +5900,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "(news && deletedHere(u\"event\"_s, event) ? u\"late/\"_s",
-    "replace": "(deletedHere(u\"event\"_s, event) ? u\"late/\"_s"
+    "find": "if (news && get(u\"event\"_s, event)",
+    "replace": "if (get(u\"event\"_s, event)"
    }
   ],
   "unit": {
@@ -5915,29 +5915,14 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    return write.end(setSetting(u\"event_left\"_s, newId()) && m_store->remove(u\"event\"_s, id));",
-    "replace": "    bool ok = true;\n    for (const QVariantMap &item : m_store->select(u\"event_item\"_s, u\"event_id = ?\"_s, { id }))\n        ok = ok && m_store->remove(u\"event_item\"_s, item.value(u\"id\"_s).toString());\n    return write.end(ok && setSetting(u\"event_left\"_s, newId()) && m_store->remove(u\"event\"_s, id));"
+    "find": "    return !e.isEmpty() && (e.value(u\"deleted\"_s).toInt() != 0 || m_store->removeWhole(u\"event\"_s, id));",
+    "replace": "    bool ok = true;\n    for (const QVariantMap &item : m_store->select(u\"event_item\"_s, u\"event_id = ?\"_s, { id }))\n        ok = ok && m_store->remove(u\"event_item\"_s, item.value(u\"id\"_s).toString());\n    return ok && !e.isEmpty() && (e.value(u\"deleted\"_s).toInt() != 0 || m_store->removeWhole(u\"event\"_s, id));"
    }
   ],
   "unit": {
    "binary": "tst_archive",
    "test": "anEventIsBackWholeInEveryOrder",
    "expect": "titles"
-  }
- },
- {
-  "name": "P4 N event back: what an older Qupil removed with it",
-  "edits": [
-   {
-    "file": "src/core/Store.cpp",
-    "find": "            ok = ok && update(u\"event_item\"_s, item, { { u\"deleted\"_s, 0 } }) && (external",
-    "replace": "            ok = ok && (external"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "anEventAnOlderQupilDeletedIsWhole",
-   "expect": "size()"
   }
  },
  {
@@ -6346,48 +6331,18 @@
   }
  },
  {
-  "name": "P4 N event back: by an older Qupil only when something is left",
-  "edits": [
-   {
-    "file": "src/core/Store.cpp",
-    "find": "if (left && !removedWithEvent(id).isEmpty())",
-    "replace": "if (!removedWithEvent(id).isEmpty())"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "anEventAnOlderQupilDeletedIsWhole",
-   "expect": "bringBackHidden"
-  }
- },
- {
   "name": "P4 N event back: deleted elsewhere is deleted",
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "if (left && !removedWithEvent(id).isEmpty())",
-    "replace": "if (left)"
+    "find": ".toInt() == Whole && deletedHere(u\"event\"_s, event))\n            all <<",
+    "replace": ".toInt() == Whole)\n            all <<"
    }
   ],
   "unit": {
    "binary": "tst_archive",
    "test": "aLateProgrammeItemBringsTheEventBack",
    "expect": "told"
-  }
- },
- {
-  "name": "P4 N event back: a removal long before is on purpose",
-  "edits": [
-   {
-    "file": "src/core/Store.cpp",
-    "find": "if (!removal || HybridClock::msOf(last) - HybridClock::msOf(q.value(2).toLongLong()) >= 500)",
-    "replace": "if (!removal)"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "anOlderQupilWhereAPieceWasTakenOutBefore",
-   "expect": "size()"
   }
  },
  {
@@ -6496,21 +6451,6 @@
   }
  },
  {
-  "name": "P4 N event back: only what was removed right before it",
-  "edits": [
-   {
-    "file": "src/core/Store.cpp",
-    "find": "if (!removal || HybridClock",
-    "replace": "if ((!removal && out.isEmpty() && last == 0) || HybridClock"
-   }
-  ],
-  "unit": {
-   "binary": "tst_archive",
-   "test": "anOlderQupilWhereAPieceWasTakenOutBefore",
-   "expect": "size()"
-  }
- },
- {
   "name": "P4 N back: a piece in a programme that is deleted there",
   "edits": [
    {
@@ -6586,18 +6526,168 @@
   }
  },
  {
-  "name": "P4 N event back: this Qupil says that it left the programme",
+  "name": "P4 N event back: not one an older Qupil deleted",
   "edits": [
    {
-    "file": "src/app/DataService.cpp",
-    "find": "write.end(setSetting(u\"event_left\"_s, newId()) && m_store",
-    "replace": "write.end(m_store"
+    "file": "src/core/Store.cpp",
+    "find": ".toInt() == Whole && deletedHere(u\"event\"_s, event))\n            all <<",
+    "replace": ".toInt() != 0 && deletedHere(u\"event\"_s, event))\n            all <<"
    }
   ],
   "unit": {
    "binary": "tst_archive",
-   "test": "twoDeletionsInARowAreNoOlderQupil",
+   "test": "anEventAnOlderQupilDeletedStaysDeleted",
    "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N programme: a piece says that it went with its student",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "m_store->removeWhole(u\"piece\"_s, c.toMap()",
+    "replace": "m_store->remove(u\"piece\"_s, c.toMap()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aFinishedProgrammeNamesWhoPlayed",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: a piece taken out before the student was deleted",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(p.deleted = 2 OR s.deleted = 1) AS with_them",
+    "replace": "(p.deleted = 2 OR s.deleted <> 0) AS with_them"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aRemovedPlayerDoesNotReturn",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: a lesson taken away says nothing of who played",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(p.deleted = 2 OR s.deleted = 1) AS with_them",
+    "replace": "(p.deleted = 2 OR m.deleted <> 0) AS with_them"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aRemovedPlayerDoesNotReturn",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: finished without a day",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "!begin.isValid() ? finished :",
+    "replace": "!begin.isValid() ? begin :"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aFinishedProgrammeNamesWhoPlayed",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: finished before its day",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "!begin.isValid() ? finished : std::min(begin, finished)",
+    "replace": "!begin.isValid() ? finished : begin"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aFinishedProgrammeNamesWhoPlayed",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: nobody of the group is left",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "else if (!all.isEmpty())",
+    "replace": "else if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aFinishedProgrammeNamesWhoPlayed",
+   "expect": "names()"
+  }
+ },
+ {
+  "name": "P4 N programme: gone before it was finished",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "|| !until.isValid() || until < playedAt)",
+    "replace": "|| !until.isValid())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "whoLeftBeforeItWasFinishedDidNotPlay",
+   "expect": "Lena"
+  }
+ },
+ {
+  "name": "P4 N a deleted event is not finished",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (e.isEmpty() || e.value(u\"deleted\"_s).toInt() != 0)\n        return false;   // deleted on another device",
+    "replace": "if (e.isEmpty())\n        return false;   // deleted on another device"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anEventDeletedElsewhereIsNotFinished",
+   "expect": "setEventState"
+  }
+ },
+ {
+  "name": "P4 N the task editor: one of an earlier lesson is never deleted",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        if (it->value(u\"date\"_s).toString() != date)\n            continue;\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "anEarlierTaskTakenAlongElsewhereIsNotDeleted",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N a lesson that is there again is shown",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "        asFormer(m);\n        changed = true;\n",
+    "replace": "        asFormer(m);\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLessonThatIsThereAgainIsShown",
+   "expect": "views_outdated"
   }
  }
 ]

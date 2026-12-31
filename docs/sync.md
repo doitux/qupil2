@@ -255,9 +255,12 @@ without them; so is one of a deleted lesson with a new text.
 The same holds for an event that was archived and deleted. Its programme is not removed with it but
 stays under it, seen nowhere; so when the device that deleted it learns of a piece another had added,
 or of another title, it only has to bring back the event, and every device has it whole. What was
-taken out of the programme before stays out. An older Qupil removes the programme item by item, right
-before the event (`Store::removedWithEvent` finds them in the log; this one writes the
-setting `event_left` before the event, so nobody takes it for an older one): then the first device that still has something of it brings all of that back.
+taken out of the programme before stays out. `deleted` says why: 1 is taken out by itself, 2
+(`Store::Whole`) is an event whose programme is still under it, or a student and the pieces that went
+with them. So a piece taken out before its student was deleted
+does not name them in a past programme, and nothing has to be guessed. An older Qupil writes 1 for all and
+takes every value but 0 for deleted. It removes the programme with the event and does not tell what it
+knew: an event it deleted stays deleted (decision of 31.12.2026, OP-119).
 A piece put in a programme elsewhere, whose student was deleted here, brings the student back: their
 archive does not say that they play. (A group's piece named by the copy of another player does not.)
 A plan that became a note or tasks, or was joined with the next one, is there again when another device

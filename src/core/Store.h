@@ -66,6 +66,13 @@ public:
     //! Marks the record as deleted (tombstone, synchronised like any other field)
     bool remove(const QString &entity, const QString &id);
     /*!
+        The value of "deleted" that says why: not taken out by itself, but the whole was deleted. An
+        event with its programme, which stays under it; a student with their pieces, which carry it
+        too. An older Qupil writes 1 for everything, and reads every value but 0 as deleted.
+    */
+    static constexpr int Whole = 2;
+    bool removeWhole(const QString &entity, const QString &id);
+    /*!
         Replaces a value by another form of the same content (packed, a newer
         layout) in the table and in the change log, without a new change: every
         device makes that form itself, so nothing needs to travel and the old
@@ -149,8 +156,8 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
-    //! When a deleted record was deleted
-    QDateTime deletedAt(const QString &entity, const QString &id) const;
+    //! writtenAt() as a time of day; invalid if the record is not there
+    QDateTime changedAt(const QString &entity, const QString &id, const QString &field) const;
     //! The time of the last change known here
     qint64 lastTime() const;
     //! What was deleted after that time went with this student (or lesson): not taken out on purpose
@@ -194,7 +201,6 @@ private:
     bool isHidden(const QVariantMap &membership) const;
     bool wasTakenOver(const QString &entity, const QString &id) const;
     bool playedByADeletedStudent(const QVariantMap &item) const;
-    QStringList removedWithEvent(const QString &event) const;
     bool ofSomebodyDeleted(const Change &c) const;
     QString eventOf(const QString &entity, const QString &id) const;
     QStringList shownInArchive(const Change &c) const;

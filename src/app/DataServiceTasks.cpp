@@ -475,8 +475,11 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
             kept.insert(created);
         }
     }
-    // Tasks of this lesson that the editor showed and no longer has
+    // Tasks of this lesson that the editor showed as its own and no longer has. (One of an earlier lesson that
+    // is missing was done, or not taken along: that never means "delete", also when it is here by now)
     for (auto it = shown.cbegin(); it != shown.cend(); ++it) {
+        if (it->value(u"date"_s).toString() != date)
+            continue;
         for (const QString &copy : forAll ? groupCopies(u"task"_s, it.key()) : QStringList { it.key() }) {
             const QVariantMap t = m_store->get(u"task"_s, copy);
             if (!kept.contains(copy) && !t.isEmpty() && t.value(u"deleted"_s).toInt() == 0 && t.value(u"date"_s).toString() == date)
