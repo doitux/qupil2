@@ -4921,7 +4921,11 @@ void UiTest::addCases()
                               && tasks.first().value(u"closed"_s).toString() == m_data->today()
                               && tasks.first().value(u"date"_s).toString() == Qupil::Clock::today().addDays(-7).toString(Qt::ISODate);
                    })
-                << act(u"not coupled any more"_s, [this] { m_data->remove(u"coupling"_s, m_other); });
+                << act(u"not coupled any more, the task is gone"_s, [this] {
+                       m_data->remove(u"coupling"_s, m_other);
+                       for (const QVariantMap &t : m_app->store()->select(u"task"_s, u"title = ?"_s, { u"UI-Tonleiter"_s }))
+                           m_data->deleteTask(t.value(u"id"_s).toString(), false);
+                   });
     }
     {
         Case &c = add(u"tasks-enter"_s, u"tasks of a coupled student with the keyboard: title, hints, next task"_s);
