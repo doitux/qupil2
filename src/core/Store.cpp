@@ -393,12 +393,18 @@ QVariantMap Store::changes(const QString &entity, const QVariantMap &current, co
 
 bool Store::remove(const QString &entity, const QString &id)
 {
-    return update(entity, id, { { u"deleted"_s, 1 } });
+    return markDeleted(entity, id, 1);
 }
 
 bool Store::removeWhole(const QString &entity, const QString &id)
 {
-    return update(entity, id, { { u"deleted"_s, Whole } });
+    return markDeleted(entity, id, Whole);
+}
+
+//! Deleted already, it stays as it is: why it was deleted is said once
+bool Store::markDeleted(const QString &entity, const QString &id, int how)
+{
+    return get(entity, id).value(u"deleted"_s).toInt() != 0 || update(entity, id, { { u"deleted"_s, how } });
 }
 
 bool Store::rewrite(const QString &entity, const QString &id, const QString &field, const QString &from,

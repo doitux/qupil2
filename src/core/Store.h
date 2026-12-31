@@ -198,6 +198,7 @@ signals:
     void dataChanged(const QStringList &entities);
 
 private:
+    bool markDeleted(const QString &entity, const QString &id, int how);
     bool isHidden(const QVariantMap &membership) const;
     bool wasTakenOver(const QString &entity, const QString &id) const;
     bool playedByADeletedStudent(const QVariantMap &item) const;

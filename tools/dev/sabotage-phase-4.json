@@ -5915,8 +5915,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    return !e.isEmpty() && (e.value(u\"deleted\"_s).toInt() != 0 || m_store->removeWhole(u\"event\"_s, id));",
-    "replace": "    bool ok = true;\n    for (const QVariantMap &item : m_store->select(u\"event_item\"_s, u\"event_id = ?\"_s, { id }))\n        ok = ok && m_store->remove(u\"event_item\"_s, item.value(u\"id\"_s).toString());\n    return ok && !e.isEmpty() && (e.value(u\"deleted\"_s).toInt() != 0 || m_store->removeWhole(u\"event\"_s, id));"
+    "find": "    return m_store->removeWhole(u\"event\"_s, id);",
+    "replace": "    bool ok = true;\n    for (const QVariantMap &item : m_store->select(u\"event_item\"_s, u\"event_id = ?\"_s, { id }))\n        ok = ok && m_store->remove(u\"event_item\"_s, item.value(u\"id\"_s).toString());\n    return ok && m_store->removeWhole(u\"event\"_s, id);"
    }
   ],
   "unit": {
@@ -6688,6 +6688,66 @@
    "binary": "tst_archive",
    "test": "aLessonThatIsThereAgainIsShown",
    "expect": "views_outdated"
+  }
+ },
+ {
+  "name": "P4 N finished on two devices: one entry",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            { u\"id\"_s, entry }, { u\"student_id\"_s",
+    "replace": "            { u\"student_id\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "twoDevicesFinishTheSameEvent",
+   "expect": "entered().size()"
+  }
+ },
+ {
+  "name": "P4 N finished once more: a corrected entry stays",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "there.isEmpty() || there.value(u\"deleted\"_s).toInt() != 0)\n                        ok = ok && !m_store->create(u\"activity\"_s",
+    "replace": "true)\n                        ok = ok && !m_store->create(u\"activity\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "twoDevicesFinishTheSameEvent",
+   "expect": "Zugabe"
+  }
+ },
+ {
+  "name": "P4 N finished once more: one taken out is entered anew",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "there.isEmpty() || there.value(u\"deleted\"_s).toInt() != 0)\n                        ok = ok && !m_store->create(u\"activity\"_s",
+    "replace": "there.isEmpty())\n                        ok = ok && !m_store->create(u\"activity\"_s"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "twoDevicesFinishTheSameEvent",
+   "expect": "entered().size()"
+  }
+ },
+ {
+  "name": "P4 N why it was deleted is said once",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return get(entity, id).value(u\"deleted\"_s).toInt() != 0 || update(",
+    "replace": "return update("
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "deletedAgainItStaysAsItWas",
+   "expect": "Whole"
   }
  }
 ]

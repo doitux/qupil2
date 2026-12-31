@@ -1909,9 +1909,8 @@ bool DataService::deleteEvent(const QString &id)
 {
     // Its programme stays under it, seen nowhere: when the event has to come back (another device had
     // added something, Store::bringBackHidden), it is whole on every device, and what was taken out of it
-    // before is still taken out. Deleted elsewhere already: that stays as it is
-    const QVariantMap e = m_store->get(u"event"_s, id);
-    return !e.isEmpty() && (e.value(u"deleted"_s).toInt() != 0 || m_store->removeWhole(u"event"_s, id));
+    // before is still taken out
+    return m_store->removeWhole(u"event"_s, id);
 }
 
 bool DataService::addToProgramme(const QString &eventId, const QStringList &pieceIds)
@@ -1979,10 +1978,14 @@ bool DataService::setEventState(const QString &id, int state, bool addActivities
                 if (addActivities) {
                     const QString description = u"%1, %2: %3 - %4"_s.arg(e.value(u"title"_s).toString(), e.value(u"location"_s).toString(),
                                                                          piece.value(u"composer"_s).toString(), piece.value(u"title"_s).toString());
-                    ok = ok && !m_store->create(u"activity"_s, {
-                        { u"student_id"_s, copy.value(u"student_id"_s) }, { u"continuous"_s, 0 },
-                        { u"description"_s, description }, { u"date"_s, e.value(u"date"_s) },
-                        { u"single_kind"_s, copy.value(u"kind"_s).toInt() == 3 ? 1 : 0 } }).isEmpty();
+                    // One id for one piece of one player: two devices that finish the event enter it once, and
+                    // so does somebody who opens it again and finishes it. Taken out since then it is entered anew
+                    const QString entry = QUuid::createUuidV5(QUuid(u"b1f7c0de-6d0e-5a51-9c55-51d0c5a7e003"_s), id + copy.value(u"id"_s).toString()).toString(QUuid::WithoutBraces);
+                    if (const QVariantMap there = m_store->get(u"activity"_s, entry); there.isEmpty() || there.value(u"deleted"_s).toInt() != 0)
+                        ok = ok && !m_store->create(u"activity"_s, {
+                            { u"id"_s, entry }, { u"student_id"_s, copy.value(u"student_id"_s) }, { u"continuous"_s, 0 },
+                            { u"description"_s, description }, { u"date"_s, e.value(u"date"_s) },
+                            { u"single_kind"_s, copy.value(u"kind"_s).toInt() == 3 ? 1 : 0 } }).isEmpty();
                 }
                 if (finishPieces)
                     ok = ok && m_store->update(u"piece"_s, copy.value(u"id"_s).toString(),
