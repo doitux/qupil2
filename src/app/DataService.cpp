@@ -1431,29 +1431,19 @@ QString DataService::savePlan(const QString &membershipId, const QString &id, co
             return {};
         return write.end(writeChanged(u"plan"_s, forAll ? groupCopies(u"plan"_s, id) : QStringList { id }, date, content, loaded)) ? id : QString();
     }
-    // One plan per lesson: a new one for a date that has one already goes into it
-    const QStringList all = together(membershipId);
-    const QVariantList existing = rows(u"SELECT id, content FROM plan WHERE deleted = 0 AND membership_id IN (%1) AND date = ? LIMIT 1"_s
-                                           .arg(placeholders(all.size())),
-                                       QVariantList(all.cbegin(), all.cend()) << date);
-    if (!existing.isEmpty()) {
-        const QVariantMap e = existing.first().toMap();
-        const QString existingId = e.value(u"id"_s).toString();
-        const QString joined = savePlan(membershipId, existingId, date, NoteFormat::joined(e.value(u"content"_s).toString(), text), forAll,
-                                        e.value(u"content"_s).toString());
-        return write.end(!joined.isEmpty()) ? joined : QString();
-    }
+    // One plan per lesson: a new one for a date that has one already goes into it, for each of them
     const QString key = newId();
     const QString own = forAll ? membershipId : membershipOn(membershipId, date);
     const QStringList targets = forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { own };
     QString first;
+    bool ok = true;
     for (const QString &m : targets) {
-        const QString created = m_store->create(u"plan"_s, { { u"membership_id"_s, m }, { u"group_key"_s, key },
-                                                             { u"date"_s, date }, { u"content"_s, text } });
+        const QString plan = planInto(m, date, {}, text, key);
+        ok = ok && !plan.isEmpty();
         if (m == own)
-            first = created;
+            first = plan;
     }
-    return write.end(!first.isEmpty()) ? first : QString();
+    return write.end(ok && !first.isEmpty()) ? first : QString();
 }
 
 bool DataService::deletePlan(const QString &id, bool forAll)
@@ -1470,19 +1460,21 @@ QVariantMap DataService::planOn(const QString &membershipId, const QString &date
 {
     const QStringList all = together(membershipId);
     return rows(u"SELECT id, content FROM plan WHERE deleted = 0 AND membership_id IN (%1) AND date = ? AND id <> ? LIMIT 1"_s.arg(placeholders(all.size())),
-                QVariantList(all.cbegin(), all.cend()) << date << except).value(0).toMap();
+                QVariantList(all.cbegin(), all.cend()) << date << (except.isEmpty() ? u"-"_s : except)).value(0).toMap();   // (an empty one would bind as NULL)
 }
 
-//! Plans \a text for the lesson of that day: in the plan that is there, or a new one of \a groupKey
-bool DataService::planNext(const QString &planId, const QString &target, const QString &text, const QString &groupKey)
+//! \a text for the lesson of that day: in the plan that is there (but not \a except), or a new one of
+//! \a groupKey. The plan it is in now
+QString DataService::planInto(const QString &membershipId, const QString &date, const QString &except, const QString &text, const QString &groupKey)
 {
     Qupil::Store::Transaction write(m_store);
-    const QString membership = m_store->get(u"plan"_s, planId).value(u"membership_id"_s).toString();
-    if (const QVariantMap there = planOn(membership, target, planId); !there.isEmpty())
-        return write.end(m_store->update(u"plan"_s, there.value(u"id"_s).toString(),
-                                         { { u"content"_s, NoteFormat::joined(there.value(u"content"_s).toString(), text) } }));
-    return write.end(!m_store->create(u"plan"_s, { { u"membership_id"_s, membershipOn(membership, target) }, { u"group_key"_s, groupKey },
-                                                   { u"date"_s, target }, { u"content"_s, text } }).isEmpty());
+    if (const QVariantMap there = planOn(membershipId, date, except); !there.isEmpty()) {
+        const QString id = there.value(u"id"_s).toString();
+        return write.end(m_store->update(u"plan"_s, id, { { u"content"_s, NoteFormat::joined(there.value(u"content"_s).toString(), text) } })) ? id : QString();
+    }
+    const QString created = m_store->create(u"plan"_s, { { u"membership_id"_s, membershipOn(membershipId, date) }, { u"group_key"_s, groupKey },
+                                                         { u"date"_s, date }, { u"content"_s, text } });
+    return write.end(!created.isEmpty()) ? created : QString();
 }
 
 QString DataService::postponePlan(const QString &id, bool forAll)
@@ -1505,7 +1497,7 @@ QString DataService::postponePlan(const QString &id, bool forAll)
                 fields.insert(u"membership_id"_s, own);
             ok = ok && m_store->update(u"plan"_s, copy, fields);
         } else {
-            ok = ok && planNext(copy, target, p.value(u"content"_s).toString(), {}) && m_store->remove(u"plan"_s, copy) && m_store->rememberTakenOver(copy);
+            ok = ok && !planInto(membership, target, copy, p.value(u"content"_s).toString(), {}).isEmpty() && m_store->remove(u"plan"_s, copy) && m_store->rememberTakenOver(copy);
         }
     }
     return write.end(ok) ? target : QString();
@@ -1610,10 +1602,18 @@ bool DataService::deletePiece(const QString &id, bool forAll)
 {
     Qupil::Store::Transaction write(m_store);
     bool ok = true;
-    for (const QString &copy : forAll ? groupCopies(u"piece"_s, id) : QStringList { id }) {
+    const QStringList copies = forAll ? groupCopies(u"piece"_s, id) : QStringList { id };
+    for (const QString &copy : copies)
         ok = ok && m_store->remove(u"piece"_s, copy);
-        for (const QVariant &v : rows(u"SELECT id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?"_s, { copy }))
-            ok = ok && m_store->remove(u"event_item"_s, v.toMap().value(u"id"_s).toString());
+    for (const QString &copy : copies) {
+        // The programme names one copy of a group's piece: it is the piece of all who have one. Another's
+        // copy takes its place; the item goes with the last one
+        const QString other = rows(u"SELECT id FROM piece WHERE deleted = 0 AND group_key <> '' AND group_key = ? ORDER BY id LIMIT 1"_s,
+                                   { m_store->get(u"piece"_s, copy).value(u"group_key"_s) }).value(0).toMap().value(u"id"_s).toString();
+        for (const QVariant &v : rows(u"SELECT id FROM event_item WHERE deleted = 0 AND external_id = '' AND piece_id = ?"_s, { copy })) {
+            const QString item = v.toMap().value(u"id"_s).toString();
+            ok = ok && (other.isEmpty() ? m_store->remove(u"event_item"_s, item) : m_store->update(u"event_item"_s, item, { { u"piece_id"_s, other } }));
+        }
     }
     return write.end(ok);
 }
@@ -1973,7 +1973,7 @@ bool DataService::setEventState(const QString &id, int state, bool addActivities
             piece.insert(u"group_key"_s, v.toMap().value(u"group_key"_s));
             const QString key = piece.value(u"group_key"_s).toString();
             const QVariantList copies = rows(
-                u"SELECT p.id, m.student_id, l.kind FROM piece p JOIN membership m ON m.id = p.membership_id "
+                u"SELECT p.id, p.state, m.student_id, l.kind FROM piece p JOIN membership m ON m.id = p.membership_id "
                 u"LEFT JOIN lesson l ON l.id = m.lesson_id WHERE p.deleted = 0 AND p.group_key = ?"_s, { key });
             for (const QVariant &c : copies) {
                 const QVariantMap copy = c.toMap();
@@ -1985,7 +1985,7 @@ bool DataService::setEventState(const QString &id, int state, bool addActivities
                         { u"description"_s, description }, { u"date"_s, e.value(u"date"_s) },
                         { u"single_kind"_s, copy.value(u"kind"_s).toInt() == 3 ? 1 : 0 } }).isEmpty();
                 }
-                if (finishPieces)
+                if (finishPieces && copy.value(u"state"_s).toInt() != 4)   // finished before it keeps its day
                     ok = ok && m_store->update(u"piece"_s, copy.value(u"id"_s).toString(),
                                                { { u"state"_s, 4 }, { u"end_date"_s, todayIso() } });
             }

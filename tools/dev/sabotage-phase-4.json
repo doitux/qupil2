@@ -4110,8 +4110,13 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written\n    for (const QVariant &v : notes(membershipId)) {\n",
-    "replace": "    const QVariantList before = notes(membershipId);\n    Qupil::Store::Transaction write(m_store);\n    for (const QVariant &v : before) {\n"
+    "find": "    Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written\n",
+    "replace": "    const QVariantList before = notes(membershipId);\n    Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written\n"
+   },
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        const QVariantMap n = m_store->get(u\"note\"_s, id);\n        if (n.isEmpty())",
+    "replace": "        QVariantMap n = m_store->get(u\"note\"_s, id);\n        for (const QVariant &v : before)\n            if (v.toMap().value(u\"id\"_s).toString() == id)\n                n = v.toMap();\n        if (n.isEmpty())"
    }
   ],
   "unit": {
@@ -6275,7 +6280,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "(left.trimmed().isEmpty() || planNext(copy, next, left, key)) && m_store->remove(u\"plan\"_s, copy) &&",
+    "find": "(left.trimmed().isEmpty() || !planInto(m_store->get(u\"plan\"_s, copy).value(u\"membership_id\"_s).toString(), next, copy, left, key).isEmpty()) && m_store->remove(u\"plan\"_s, copy) &&",
     "replace": "(left.trimmed().isEmpty() ? m_store->remove(u\"plan\"_s, copy) : m_store->update(u\"plan\"_s, copy, { { u\"content\"_s, left } }) && !postponePlan(copy, false).isEmpty()) &&"
    }
   ],
@@ -6430,8 +6435,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "planNext(copy, target, p.value",
-    "replace": "planNext(copy, nextLessonDate(membership, p.value(u\"date\"_s).toString()), p.value"
+    "find": "planInto(membership, target, copy, p.value",
+    "replace": "planInto(membership, nextLessonDate(membership, p.value(u\"date\"_s).toString()), copy, p.value"
    }
   ],
   "unit": {
@@ -6898,6 +6903,81 @@
    "binary": "tst_archive",
    "test": "aRemovedPlayerIsAskedForAnotherRecital",
    "expect": "studentArchiveHtml"
+  }
+ },
+ {
+  "name": "P4 N programme: another copy takes the place",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(other.isEmpty() ? m_store->remove(u\"event_item\"_s, item)",
+    "replace": "(true ? m_store->remove(u\"event_item\"_s, item)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aGroupsPieceStaysInTheProgramme",
+   "expect": "programme().size()"
+  }
+ },
+ {
+  "name": "P4 N programme: the item goes with the last copy",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "(other.isEmpty() ? m_store->remove(u\"event_item\"_s, item)",
+    "replace": "(false ? m_store->remove(u\"event_item\"_s, item)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aGroupsPieceStaysInTheProgramme",
+   "expect": "size()"
+  }
+ },
+ {
+  "name": "P4 N a plan for all: each has their own",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "        const QString plan = planInto(m, date, {}, text, key);",
+    "replace": "        const QString plan = planOn(own, date, {}).isEmpty() || m == own ? planInto(m, date, {}, text, key) : own;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPlanForAllReachesEverybody",
+   "expect": "there.size()"
+  }
+ },
+ {
+  "name": "P4 N a note for all: each has their own",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "for (const QString &m : forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { membershipId }) {\n        const QStringList all = together(m);",
+    "replace": "for (const QString &m : QStringList { membershipId }) {\n        const QStringList all = together(m);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPlanForAllReachesEverybody",
+   "expect": "there.size()"
+  }
+ },
+ {
+  "name": "P4 N a piece finished before keeps its end",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "if (finishPieces && copy.value(u\"state\"_s).toInt() != 4)",
+    "replace": "if (finishPieces)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aPieceFinishedBeforeKeepsItsEnd",
+   "expect": "end_date"
   }
  }
 ]

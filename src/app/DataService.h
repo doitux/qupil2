@@ -604,7 +604,7 @@ private:
     bool writeChanged(const QString &entity, const QStringList &copies, const QString &date, const QString &content, const QString &loaded);
     QVariantMap programmeRow(const QVariantMap &event, const QVariantMap &item) const;
     QVariantMap planOn(const QString &membershipId, const QString &date, const QString &except) const;
-    bool planNext(const QString &planId, const QString &target, const QString &text, const QString &groupKey);
+    QString planInto(const QString &membershipId, const QString &date, const QString &except, const QString &text, const QString &groupKey);
     bool keepProgrammes(const QString &studentId);
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first

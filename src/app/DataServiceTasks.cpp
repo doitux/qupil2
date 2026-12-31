@@ -1007,7 +1007,7 @@ bool DataService::finishPlan(const QString &planId, const QString &rest, bool fo
             continue;
         // What is left is a plan of its own: written over the old one it would take away what another
         // device has added there and is not known here yet
-        ok = ok && (left.trimmed().isEmpty() || planNext(copy, next, left, key)) && m_store->remove(u"plan"_s, copy) && m_store->rememberTakenOver(copy);
+        ok = ok && (left.trimmed().isEmpty() || !planInto(m_store->get(u"plan"_s, copy).value(u"membership_id"_s).toString(), next, copy, left, key).isEmpty()) && m_store->remove(u"plan"_s, copy) && m_store->rememberTakenOver(copy);
     }
     return write.end(ok);
 }
@@ -1017,14 +1017,23 @@ bool DataService::appendToNote(const QString &membershipId, const QString &date,
     if (text.trimmed().isEmpty())
         return true;
     Qupil::Store::Transaction write(m_store);   // added to the note as it is when it is written
-    for (const QVariant &v : notes(membershipId)) {
-        const QVariantMap n = v.toMap();
-        if (n.value(u"date"_s).toString() == date)
-            return write.end(updateNote(n.value(u"id"_s).toString(), date,
-                              n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), forAll,
-                              n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1));
+    // For each of them: in their own note of that day, or a new one. Asked by the day, not in notes():
+    // that list may be limited to the newest
+    const QString key = Qupil::newId();
+    bool ok = true;
+    for (const QString &m : forAll ? activeMembershipsOfSameLesson(membershipId) : QStringList { membershipId }) {
+        const QStringList all = together(m);
+        const QString id = rows(u"SELECT id FROM note WHERE deleted = 0 AND membership_id IN (%1) AND date = ? ORDER BY id DESC LIMIT 1"_s.arg(placeholders(all.size())),
+                                QVariantList(all.cbegin(), all.cend()) << date).value(0).toMap().value(u"id"_s).toString();
+        const QVariantMap n = m_store->get(u"note"_s, id);
+        if (n.isEmpty())
+            ok = ok && !m_store->create(u"note"_s, { { u"membership_id"_s, membershipOn(m, date) }, { u"group_key"_s, key }, { u"date"_s, date },
+                                                     { u"content"_s, NoteFormat::normalized(text.trimmed()) } }).isEmpty();
+        else
+            ok = ok && updateNote(id, date, n.value(u"content"_s).toString().trimmed() + u"\n\n"_s + text.trimmed(), false,
+                                  n.value(u"content"_s).toString(), n.value(u"visibility"_s).toInt() == 1);
     }
-    return write.end(!addNote(membershipId, date, text.trimmed(), forAll).isEmpty());
+    return write.end(ok);
 }
 
 bool DataService::planToTasks(const QString &planId, const QString &covered, const QString &rest, bool forAll,
