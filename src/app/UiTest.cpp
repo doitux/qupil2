@@ -4940,6 +4940,12 @@ void UiTest::addCases()
                 << tap(u"^Abbrechen$"_s) << gone(u"^Bei allen 2 Schülern mit diesem Eintrag ändern$"_s)
                 << act(u"a new one"_s, [open] { open(QString()); })
                 << see(u"^Für alle 3 Schüler speichern$"_s) << tap(u"^Abbrechen$"_s) << gone(u"^Für alle 3 Schüler speichern$"_s)
+                << act(u"a new plan written as tasks"_s, [this] {
+                       QVariant sheet;
+                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"tasks"_s));
+                       QMetaObject::invokeMethod(sheet.value<QObject *>(), "editPlan", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, QString()));
+                   })
+                << see(u"^Planung speichern$"_s) << see(u"^Für alle 3 Schüler speichern$"_s) << tap(u"^Abbrechen$"_s) << gone(u"^Planung speichern$"_s)
                 << act(u"all of it away again"_s, [this, ids] {
                        m_data->deleteNote(m_text, true);
                        for (const QString &one : std::as_const(*ids))

@@ -429,12 +429,12 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
         if (in.contains(u"closed"_s))
             fields.insert(u"closed"_s, in.value(u"closed"_s).toBool() ? today : QString());
         const QString id = in.value(u"id"_s).toString();
-        bool typed = true;   // new, or its text was changed in the editor
+        bool typed = true;   // new, or its text or kind was changed in the editor
         QVariantMap changed = fields;
         if (shown.contains(id)) {
             const QVariantMap was = shown.value(id);
             QVariantMap before = written(was.value(u"title"_s).toString().simplified(), hintList(was.value(u"hints"_s)), was.value(u"kind"_s).toInt());
-            typed = !changedFields(before, { { u"title"_s, fields.value(u"title"_s) }, { u"hints"_s, fields.value(u"hints"_s) } }).isEmpty();
+            typed = !changedFields(before, { { u"title"_s, fields.value(u"title"_s) }, { u"hints"_s, fields.value(u"hints"_s) }, { u"kind"_s, fields.value(u"kind"_s) } }).isEmpty();
             changed = changedFields(before, fields);
             if (in.contains(u"closed"_s) && in.value(u"closed"_s).toBool() == !was.value(u"closed"_s).toString().isEmpty())
                 changed.remove(u"closed"_s);

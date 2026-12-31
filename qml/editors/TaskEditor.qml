@@ -370,7 +370,8 @@ Sheet {
 
     SwitchRow {
         visible: editor.reached > 1
-        text: editor.planMode && editor.planId !== "" ? qsTrId("note.change_for_all", editor.reached) : qsTrId("task.for_all", editor.reached)
+        text: !editor.planMode ? qsTrId("task.for_all", editor.reached)
+            : editor.planId !== "" ? qsTrId("note.change_for_all", editor.reached) : qsTrId("note.save_for_all", editor.reached)
         hint: editor.planMode ? qsTrId("note.save_for_all_hint") : qsTrId("task.for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked

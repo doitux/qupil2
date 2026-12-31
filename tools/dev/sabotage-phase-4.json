@@ -7294,5 +7294,50 @@
    "test": "aPieceDeletedElsewhereStaysInAPastProgramme",
    "expect": "shown.size()"
   }
+ },
+ {
+  "name": "P4 N a broken-off first sync: what was deleted here meanwhile comes back",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "history = first && !hasDeleted();",
+    "replace": "history = first;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aDeletionAfterABrokenOffFirstSync",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N a broken-off first sync: whom the others deleted stays deleted",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (!first || isOfDeletedHere(one))",
+    "replace": "if (true)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "oneWritesUnderWhomTheOthersDeletedInTheFirstSync",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N only the kind of a task changed reaches the others",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": ", { u\"kind\"_s, fields.value(u\"kind\"_s) } }).isEmpty();",
+    "replace": " }).isEmpty();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aKindChangedReachesWhoStillHasTheTask",
+   "expect": "kind"
+  }
  }
 ]

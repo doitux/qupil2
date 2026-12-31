@@ -922,7 +922,9 @@ int Store::applyRemote(const QList<Change> &changes)
     int applied = 0;
     int held = 0;   // changes from a newer version this one cannot show
     QSet<QString> hidden;
-    const bool history = !m_db->meta(kFirstSync).isEmpty();   // nothing of it comes back
+    // What a new device gets first is history: of it only comes back what was deleted here meanwhile, after
+    // a first sync that broke off
+    const bool first = !m_db->meta(kFirstSync).isEmpty(), history = first && !hasDeleted();
     recountHeldBack();   // the count belongs to this version (before the new ones are logged)
     beginBatch();
     if (!m_batchOk) {
@@ -967,7 +969,8 @@ int Store::applyRemote(const QList<Change> &changes)
         applied += result;
         if (!history)
             for (const QString &one : mayBeHidden(c, result > 0, before, owner))
-                hidden.insert(one);
+                if (!first || isOfDeletedHere(one))
+                    hidden.insert(one);
     }
     if (ok && !hidden.isEmpty()) {
         // Kept until the sync is done, also over one that breaks off
@@ -979,6 +982,24 @@ int Store::applyRemote(const QList<Change> &changes)
         ok = m_db->setMeta(kHeldBack, u"%1:%2"_s.arg(Schema::Version).arg(heldBack() + held));
     const bool committed = endBatch(ok);
     return ok && committed ? applied : -1;
+}
+
+//! Has this device deleted anything itself?
+bool Store::hasDeleted() const
+{
+    QSqlQuery q(m_db->connection());
+    q.prepare(u"SELECT 1 FROM field_clock WHERE field = 'deleted' AND origin = ? AND entity NOT IN ('setting', 'instrument') LIMIT 1"_s);
+    q.addBindValue(m_db->originNumber(m_db->deviceId()));
+    return !q.exec() || q.next();   // in doubt it is looked at
+}
+
+//! A reason of mayBeHidden: about a student or lesson deleted here? (The other reasons ask themselves)
+bool Store::isOfDeletedHere(const QString &reason) const
+{
+    const QString entity = reason.section(u'/', 0, 0), id = reason.section(u'/', 1);
+    if (entity == u"student"_s)
+        return deletedHere(entity, id);
+    return entity != u"membership"_s || deletedHere(entity, id) || deletedHere(u"student"_s, get(entity, id).value(u"student_id"_s).toString());
 }
 
 void Store::beginSync()
@@ -1044,7 +1065,7 @@ QStringList Store::bringBackHidden()
     };
     // A reason says what was new when it came. The sync may have brought the deletion of just that after it:
     // each one asks once more whether it is still this device that deleted (deletedHere)
-    QStringList reasons = history ? QStringList() : found;
+    QStringList reasons = found;
     for (QString &one : reasons)   // still in the programme when the sync is done: then it is about the piece
         if (one.startsWith(u"plays/"_s)) {
             const QVariantMap item = get(u"event_item"_s, one.section(u'/', 1));
