@@ -1,6 +1,6 @@
 # Prüfbericht Phase 4, Nacharbeiten: nichts Verstecktes nach dem Löschen, Formulare, vergangene Programme
 
-Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 7 (zwei Prüfer mit je zwei Blockern), siehe „Prüfrunde 7“.
+Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 8 (zwei Prüfer, vier Blocker, drei davon bei vergangenen Programmen), siehe „Prüfrunde 8“.
 
 **Dieser PR ändert Wege auf echten Daten (Schema 8).** Das Schema und das Format des Abgleichs bleiben gleich.
 
@@ -36,7 +36,7 @@ Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `mai
 
 ## 3. Tests zuerst
 
-Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
+Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`, nach Prüfrunde 8 `51246f57`, `1f15d79e`, `e0ee3e30`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`, nach Prüfrunde 8 `ba7c71f4`, `08b9f671`, `3f2e7c04`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
 
 ## Prüfrunde 1 (29.12.2026, Stand `8f6cd5d5`)
 
@@ -170,6 +170,31 @@ Zwei Prüfer, je zwei Blocker. Alle vier stimmten, nachgewiesen im roten Test (`
 | Schülerin hier gelöscht, das Gruppenstück auf einem nicht abgeglichenen Gerät für alle gelöscht: Das vergangene Programm war leer, nach einem Abgleich dazwischen nicht | Blocker (Entscheidung vom 28.12.2026), durch die Reparatur davor entstanden | der Punkt eines vergangenen Programms wird nicht mehr gelöscht, nur nicht gezeigt | `aPieceDeletedElsewhereStaysInAPastProgramme`, `aGroupsPieceStaysInTheProgramme` |
 | Kleineres, ohne Verlust gespeicherter Inhalte | Später | aufgeschrieben | OP-116, OP-119 |
 
+## Prüfrunde 8 (31.12.2026, Stand `bc29b17e`)
+
+Zwei Prüfer, sechs Befunde, vier davon als Blocker. Alle sechs stimmten beim Lesen; zwei sind im roten Test nachgewiesen (`51246f57`).
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Neues Gerät, der erste Abgleich bricht ab, dort wird ein Schüler gelöscht: Was der Rest noch zu ihm brachte, blieb verborgen | Blocker (S1, OP-103) | zurück kommt auch nach dem ersten Abgleich, wer hier gelöscht oder beschrieben wurde; der übrige Verlauf bleibt Verlauf | `aDeletionAfterABrokenOffFirstSync`, `oneWritesUnderWhomTheOthersDeletedInTheFirstSync` |
+| Eigene Aufgabe anderswo gelöscht, hier nur die Art geändert: Die Änderung erreichte die anderen nicht | Später, sofort behoben | die Art zählt als Änderung wie der Text | `aKindChangedReachesWhoStillHasTheTask` |
+| Neue Planung einer Gruppe: Der Schalter sprach von Aufgaben | Später, sofort behoben | „Für alle 3 Schüler speichern“ | UI `group-who-has-it` |
+| Festgeschriebener Auftritt fehlt im Archiv eines Mitspielers, der das Stück danach abgegeben hat | Blocker im Zweifel (OP-113) | nicht einzeln repariert, siehe unten | OP-125 (1) |
+| Festgeschriebener Punkt einer danach verschobenen Veranstaltung bleibt im kommenden Programm, wenn das Stück gelöscht wird | Blocker (OP-113) | ebenso | OP-125 (2) |
+| Veranstaltung ohne Datum wieder geöffnet und noch einmal abgeschlossen: Der gelöschte Mitspieler steht noch da | Blocker im Zweifel (OP-113) | ebenso | OP-125 (3) |
+
+**Vergangene Programme:** In OP-125 war festgelegt, dass bei einem weiteren Blocker hier zuerst der Umbau vorgeschlagen wird. Das ist geschehen. Entscheidung des Nutzers vom 31.12.2026 (Variante A): Dieser PR wird ohne den Umbau fertig, die drei Fälle sind bekannte Grenzen (OP-125), und der Umbau kommt in Phase 6, vor der Freigabe. Bis dahin ist bei vergangenen Programmen nur Blocker, was Gespeichertes verliert.
+
+**Gegenprüfung vor Runde 9 (frischer Agent, 31.12.2026)**, rote Tests in `1f15d79e` und `e0ee3e30`. Gemeinsame Ursache der drei Funde: Es gab keine Stelle, die sagt, was von diesem Gerät ist. Jetzt sagt es `Store::isFromHere`.
+
+| Fund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Nach abgebrochenem erstem Abgleich hier etwas geschrieben, der Rest bringt die alte Löschung des Schülers: Beides war unsichtbar | Blocker im Zweifel (S1), schon vorher so | wie oben, auch für Geschriebenes | `whatWasWrittenAfterABrokenOffFirstSync` |
+| Nach dem Laden einer Sicherung galten die eigenen Löschungen nicht mehr als eigene; eine anderswo geänderte Notiz kam nicht zurück | Blocker im Zweifel (S1), schon vorher so | das Gerät merkt sich seine frühere Kennung | `aLoadedBackupKnowsWhatWasDeletedHere` |
+| Danach zählte auch, was das andere Gerät erst nach der Sicherung gelöscht hatte: Richtig Gelöschtes kam zurück | Blocker (Regel Y), durch die Reparatur davor entstanden | die frühere Kennung zählt nur bis zur Sicherung | `aBackupIsNotAskedForWhatCameAfterIt` |
+
+Bekannte Grenze: Eine anderswo **geänderte** Notiz kann nur das Gerät zurückholen, das gelöscht hat. Gibt es dieses Gerät nicht mehr, bleibt sie gelöscht (OP-119 (12)). Neue Notizen rettet jedes aktuelle Gerät.
+
 ## Vorprüfung durch einen frischen Agenten
 
 Ein frischer Agent hat den Stand mehrmals geprüft, nach jeder Reparatur neu: vor Runde 1 6 Blocker (einer sicher, fünf im Zweifel) und 11 kleinere Punkte, nach den Reparaturen zu Runde 1 noch 6 Blocker (einer sicher, fünf im Zweifel), davon vier auch auf `main`; alle behoben. Bekannte Grenzen stehen in OP-115 und OP-116, ein Fund auf `main` in OP-117.
@@ -247,7 +272,7 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 **Prüfung am Stand `471b0202`:** kein Blocker (gelesen).
 
-**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Letzte Prüfung (31.12., am Stand `bc29b17e`, nur diese Reparaturen):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
+**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Nach Prüfrunde 8:** drei Funde, siehe „Gegenprüfung vor Runde 9“; am Stand `3f2e7c04` (nur diese Reparaturen) kein Blocker. **Prüfung am Stand `bc29b17e` (nur die Reparaturen davor):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
 
 **Bewusst auf der sicheren Seite:** Endet der Unterricht auf dem einen Gerät und löscht das andere den Schüler vor dem Abgleich, kommt er mit Hinweis zurück, weil das Ende im Archiv fehlt. Dem Nutzer gesagt am 30.12.2026.
 
@@ -255,11 +280,11 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 ## 4. Läufe
 
-Code-Commit `bc29b17e`, danach nur geschärfte Tests und ein Kommentar (`a67156d6`), Unterlagen.
+Code-Commit `3f2e7c04`, danach nur Unterlagen.
 
 - **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 41 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün.
-- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 7 (`ccaf9eb6`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 46 von 46 erkannt, von 475 in der Liste. Phase 3: 12 von 12 erkannt, von 306. Beim ersten Lauf blieben in Phase 4 drei Fälle unerkannt und einer fiel mit anderer Meldung auf: In drei Fällen schützt inzwischen eine zweite Stelle dasselbe, sodass der Test das Fehlen der ersten nicht mehr sah. Drei Tests sind geschärft, einer davon neu (`theLastCopyOfWhoLeftTakesTheItemAlong`), danach wurden alle vier erkannt (`a67156d6`). In Phase 3 wurde der letzte Fall wiederholt, weil währenddessen schon ein anderer Lauf begonnen hatte. Ausgaben: `.qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-8.txt`.
-- **CI auf `bc29b17e`:** alles grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Von den zwei gleichen Android-Läufen brach einer ab, weil der Maven-Server Downloads ablehnte (429), der andere ist grün. Der letzte Commit ändert nur Tests, einen Kommentar und Unterlagen; sein Lauf steht im PR.
+- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 8 (`417100e7`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 44 von 44 erkannt, von 482 in der Liste. Phase 3: kein Fall betroffen (306 in der Liste). Ausgaben: `.qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-9.txt`.
+- **CI auf `3f2e7c04`:** alles grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Der letzte Commit ändert nur Unterlagen; sein Lauf steht im PR.
 
 **Nicht geprüft:** echte Geräte, eine echte Nextcloud, VoiceOver und TalkBack.
 

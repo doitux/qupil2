@@ -304,13 +304,13 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 **Ergebnis:** Lehrer- und Schüler-App spielen im Testmodus zusammen. Danach folgt **Prüfstelle 2**. Betroffene Grenze: S4.
 
 ### Aufräumschritt vor Phase 5 (Dauer wird vor Beginn geschätzt und vorgelegt)
-Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phase 4, kleiner PR (OP-103, OP-108, OP-110, OP-112, OP-113, OP-114), PR zur Gerätekennung (OP-117), dieser Schritt, dann Phase 5.
+Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phase 4, kleiner PR (OP-103, OP-108, OP-110, OP-112, OP-113, OP-114), PR zur Gerätekennung (OP-117), dieser Schritt, dann Phase 5. Der Umbau der vergangenen Programme (OP-125) gehört zu Phase 6 (Entscheidung des Nutzers vom 31.12.2026).
 - Die Datenklasse `DataService` (über 4.700 Zeilen in vier Dateien) nach Aufgaben aufteilen, zum Beispiel Schüler und Unterricht, Notizen und Planung, Veranstaltungen, Kopplung und Schüler-App.
 - `StudentDetail.qml` (2.231 Zeilen) und `ScheduleOverview.qml` (1.519) in Bausteine zerlegen, die Fenster einzeln.
 - Schreiben so aufbauen, dass der gemeinsame Schritt aus Lesen und Schreiben nicht vergessen werden kann, statt ihn nur per Regelprüfung zu fordern.
 - Kommentare, die nur auf Prüfrunden verweisen, auf den Grund kürzen.
 - Vorher eine Bestandsaufnahme mit Vorschlag; danach verhindert eine Regelprüfung, dass Dateien wieder unbemerkt zu groß werden.
-- Zuerst in der Bestandsaufnahme, je als eigener PR und nur nach Vorschlag mit Zeitschätzung an den Nutzer: vergangene Programme einmal festhalten statt immer neu ausrechnen (OP-125) und die Kopien der Gruppeneinträge (OP-126).
+- Zuerst in der Bestandsaufnahme, als eigener PR und nur nach Vorschlag mit Zeitschätzung an den Nutzer: die Kopien der Gruppeneinträge (OP-126).
 - Weitere Änderung am Verhalten, als eigener PR: Planungen und Notizen, an die Qupil etwas anhängt, beim Abgleich Punkt für Punkt zusammenführen (OP-120, Entscheidung vom 30.12.2026).
 - Sonst keine neuen Funktionen, keine Änderung an gespeicherten Daten; die Tests bleiben inhaltlich gleich.
 - Danach die Gegenproben (584, fast drei Stunden je Runde) durchsehen: Eine fällt nur weg, wenn ihr Fehler nicht mehr möglich ist oder eine andere ihn nachweislich findet, nie nur wegen der Zeit. Dem Nutzer mit der Bestandsaufnahme vorlegen, ob zwischen den Runden nur die betroffenen laufen und alle vor dem Merge (Nachfrage des Nutzers am 28.12.2026; bis dahin laufen in jeder Runde alle).

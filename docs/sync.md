@@ -273,7 +273,10 @@ of the same `event_item`, so what another device changes at the item arrives. It
 deleted student's own piece. Both together mean "a student's piece, written in"; an
 `external_id` alone is a contribution from outside. Past is what had begun when the student was
 deleted; an event that was put off after that does not show it.
-What a new device gets with its first sync is history and stays as it is. Archive entries are
+What a new device gets with its first sync is history and stays as it is; when that sync breaks off, who was
+written about or deleted on the device meanwhile comes back as after any other (`Store::hasWritten`). What
+a device wrote before a backup of it was loaded is still its own (`device_ids_before` in `meta`, with the
+time of its last change: the device the backup is of may go on). Archive entries are
 never written over: each archiving with other content is an entry of its own. The id of an entry is
 made of the student (or event) and the content, so the same archiving on two devices is one entry
 and two students of one name have two. Archived and deleted at once, each device makes an entry with
