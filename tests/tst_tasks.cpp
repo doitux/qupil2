@@ -507,6 +507,49 @@ private slots:
         QCOMPARE(m_store->get(u"piece"_s, other).value(u"state"_s).toInt(), 4);
     }
 
+    void aTaskDeletedForOneStaysForTheOthers_data()
+    {
+        QTest::addColumn<bool>("taken");
+        QTest::newRow("the window still has it") << false;
+        QTest::newRow("taken out of the window") << true;
+    }
+    void aTaskDeletedForOneStaysForTheOthers()
+    {
+        // The window is open at Anna; her copy is deleted on another device, for her alone. Saved here for all,
+        // Ben keeps his: nobody took the task out of the window (review round 7 of PR #33)
+        QFETCH(bool, taken);
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-17"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Tonleiter"_s) }, true));
+        const QVariantList loaded = m_data->tasksOn(anna, day);
+        const QString hers = loaded.value(0).toMap().value(u"id"_s).toString(), his = m_data->tasksOn(ben, day).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->remove(u"task"_s, hers));
+        QVariantList list { task(u"Etüde"_s) };
+        if (!taken)
+            list.prepend(task(u"Tonleiter"_s, {}, 0, hers));
+        QVERIFY(m_data->saveTasks(anna, day, list, true, loaded));
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"deleted"_s).toInt() != 0, taken);
+        QVERIFY(m_store->get(u"task"_s, hers).value(u"deleted"_s).toInt() != 0);
+        QCOMPARE(m_data->tasksOn(ben, day).size(), taken ? 1 : 2);
+    }
+
+    void aClosedCopyStaysInItsLesson()
+    {
+        // Ben is done with it, Anna takes hers along to the next lesson, for all: his stays where it was closed
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), given = u"2026-11-10"_s, day = u"2026-11-17"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(anna, given, { task(u"Tonleiter"_s) }, true));
+        const QString his = m_data->tasksOn(ben, given).value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"task"_s, his, { { u"closed"_s, given } }));
+        const QVariantList loaded = m_data->openTasksBefore(anna, day);
+        const QString hers = loaded.value(0).toMap().value(u"id"_s).toString();
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Tonleiter in Terzen"_s, {}, 0, hers) }, true, loaded));
+        QCOMPARE(m_store->get(u"task"_s, hers).value(u"date"_s).toString(), day);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"date"_s).toString(), given);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"closed"_s).toString(), given);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"title"_s).toString(), u"Tonleiter in Terzen"_s);
+    }
+
     void aFormSendsOnlyWhatItsUserChanged()
     {
         // OP-108: the student form is open, the tablet brings a note about the student, the form

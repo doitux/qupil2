@@ -1258,6 +1258,135 @@ private slots:
         QCOMPARE(phone.get(u"event"_s, event).value(u"deleted"_s).toInt(), Store::Whole);
     }
 
+    void aPieceTakenOutOnTwoDevicesIsOut_data()
+    {
+        QTest::addColumn<bool>("students");
+        QTest::newRow("both copies taken out") << false;
+        QTest::newRow("both students deleted") << true;
+    }
+    void aPieceTakenOutOnTwoDevicesIsOut()
+    {
+        // Each device takes out one player of a duo and still knows the other: the item is there, but nobody
+        // plays it (review round 7 of PR #33). Deleted with their students they played it all the same
+        QFETCH(bool, students);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
+        const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
+        QStringList copies;
+        for (const QString &m : { m_membership, bens })
+            copies << m_store->create(u"piece"_s, { { u"membership_id"_s, m }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        QVERIFY(m_data->addToProgramme(event, { copies.first() }));
+        QFile::remove(m_dir.filePath(u"both.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"both.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        {
+            delete std::exchange(m_docs, nullptr);
+            delete std::exchange(m_data, nullptr);
+            DataService there(&tablet, nullptr);
+            QVERIFY(students ? there.deleteStudent(ben) : there.deletePiece(copies.last(), false));
+        }
+        m_data = new DataService(m_store, nullptr);
+        m_docs = new DocumentService(m_data, nullptr);
+        QVERIFY(students ? m_data->deleteStudent(m_student) : m_data->deletePiece(copies.first(), false));
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        const QVariantList programme = m_data->event(event).value(u"programme"_s).toList();
+        QCOMPARE(programme.size(), students ? 1 : 0);
+        if (students)
+            for (const QString &name : { u"Lena"_s, u"Ben"_s })
+                QVERIFY(programme.first().toMap().value(u"performers"_s).toString().contains(name));
+    }
+
+    void whatIsChangedInAPastProgrammeArrives_data()
+    {
+        QTest::addColumn<bool>("removed");
+        QTest::addColumn<bool>("before");
+        for (const bool removed : { false, true })
+            for (const bool before : { false, true })
+                QTest::addRow("%s, %s the student is deleted here", removed ? "taken out" : "another order", before ? "before" : "after") << removed << before;
+    }
+    void whatIsChangedInAPastProgrammeArrives()
+    {
+        // The student is deleted here, so what was played is written in. On the tablet the programme is put right:
+        // it is the same item, what is changed at it counts (review round 7 of PR #33)
+        QFETCH(bool, removed);
+        QFETCH(bool, before);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        for (const QString &title : { u"Menuett"_s, u"Gavotte"_s })
+            QVERIFY(m_data->addExternal(event, { { u"title"_s, title } }));
+        QVERIFY(m_data->addToProgramme(event, { m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"group_key"_s, u"solo"_s }, { u"title"_s, u"Walzer"_s } }) }));
+        QFile::remove(m_dir.filePath(u"right.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"right.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QStringList items;
+        for (const QVariantMap &i : tablet.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position"_s))
+            items << i.value(u"id"_s).toString();
+        const auto change = [&] {
+            if (removed)
+                return tablet.remove(u"event_item"_s, items.at(2));
+            return tablet.update(u"event_item"_s, items.at(2), { { u"position"_s, 0 } }) && tablet.update(u"event_item"_s, items.at(0), { { u"position"_s, 1 } })
+                   && tablet.update(u"event_item"_s, items.at(1), { { u"position"_s, 2 } });
+        };
+        QTest::qWait(5);
+        QVERIFY(!before || change());
+        QTest::qWait(5);
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QTest::qWait(5);
+        QVERIFY(before || change());
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) >= 0 && tablet.applyRemote(m_store->changesSince({})) >= 0);
+        QStringList shown;
+        for (const QVariant &v : m_data->event(event).value(u"programme"_s).toList())
+            shown << v.toMap().value(u"title"_s).toString();
+        QCOMPARE(shown, removed ? QStringList({ u"Menuett"_s, u"Gavotte"_s }) : QStringList({ u"Walzer"_s, u"Menuett"_s, u"Gavotte"_s }));
+        const auto order = [&](const Store &s) {
+            QStringList out;
+            for (const QVariantMap &i : s.select(u"event_item"_s, u"event_id = ?"_s, { event }, u"position, id"_s))
+                out << i.value(u"id"_s).toString();
+            return out;
+        };
+        QCOMPARE(order(tablet), order(*m_store));
+    }
+
+    void aPostponedEventIsStillToCome_data()
+    {
+        QTest::addColumn<bool>("group");
+        QTest::newRow("a piece of her own") << false;
+        QTest::newRow("a group's piece") << true;
+    }
+    void aPostponedEventIsStillToCome()
+    {
+        // It was to be yesterday and did not take place. The student was deleted before the date was put right:
+        // what was written in for her is no word on an event to come (review round 7 of PR #33)
+        QFETCH(bool, group);
+        const auto now = qScopeGuard([] { Clock::pretend({}); });
+        const QDate today = Clock::today();
+        const auto day = [&](int days) { return today.addDays(days).toString(Qt::ISODate); };
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, day(-1) } });
+        const QString hers = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
+        if (group) {
+            const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } }) }, { u"start_date"_s, u"2025-09-01"_s } });
+            QVERIFY(!m_store->create(u"piece"_s, { { u"membership_id"_s, bens }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } }).isEmpty());
+        }
+        QVERIFY(m_data->addToProgramme(event, { hers }));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        const auto names = [&] {
+            const QVariantList programme = m_data->event(event).value(u"programme"_s).toList();
+            return programme.isEmpty() ? u"-"_s : programme.first().toMap().value(u"performers"_s).toString();
+        };
+        QVERIFY(names().contains(u"Lena"_s));
+        const auto withoutHer = [&] { return !names().contains(u"Lena"_s) && names().contains(group ? u"Ben"_s : u"-"_s); };
+        QVERIFY(m_store->update(u"event"_s, event, { { u"date"_s, day(20) } }));
+        QVERIFY2(withoutHer(), qPrintable(names()));
+        Clock::pretend(today.addDays(30), QTime(12, 0));   // it took place, without her
+        QVERIFY2(withoutHer(), qPrintable(names()));
+        Clock::pretend({});
+        QVERIFY(m_store->update(u"event"_s, event, { { u"date"_s, day(-2) } }));   // a wrong date, nothing more: she played
+        QVERIFY(names().contains(u"Lena"_s));
+    }
+
     void composersOfADeletedEventAreNotOffered()
     {
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s } });
