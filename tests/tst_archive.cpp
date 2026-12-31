@@ -1109,7 +1109,9 @@ private slots:
 
     void whoLeftBeforeItWasFinishedDidNotPlay()
     {
-        // Without a day: who was deleted before the event was finished is not among them
+        // Without a day: who was deleted before the event was finished is not among them. The clock of another
+        // device is ahead: until then everything written here has the same millisecond (CI of 31.12.2026)
+        m_db->clock().observe(HybridClock::make(QDateTime::currentMSecsSinceEpoch() + 120'000, 0));
         const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s } });
         const QString ben = m_store->create(u"student"_s, { { u"forename"_s, u"Ben"_s } });
         const QString bens = m_store->create(u"membership"_s, { { u"student_id"_s, ben }, { u"start_date"_s, u"2025-09-01"_s } });
@@ -1118,7 +1120,6 @@ private slots:
             copies << m_store->create(u"piece"_s, { { u"membership_id"_s, m }, { u"group_key"_s, u"duo"_s }, { u"title"_s, u"Duo"_s } });
         QVERIFY(m_data->addToProgramme(event, { copies.first() }));
         QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
-        QTest::qWait(5);
         QVERIFY(m_data->setEventState(event, 1, false, false));
         const QString names = m_data->event(event).value(u"programme"_s).toList().value(0).toMap().value(u"performers"_s).toString();
         QVERIFY2(names.contains(u"Ben"_s) && !names.contains(u"Lena"_s), qPrintable(names));
@@ -1745,6 +1746,19 @@ private slots:
         QCOMPARE(programme.size(), 1);
         QVERIFY(programme.first().toMap().value(u"performers"_s).toString().contains(u"Lena"_s));
         QVERIFY(m_data->event(later).value(u"programme"_s).toList().isEmpty());
+    }
+
+    void aPieceOutsideAnyGroupKeepsItsName()
+    {
+        // From Qupil 1 or an import: no group key, nothing to look for copies by
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        const QString piece = m_store->create(u"piece"_s, { { u"membership_id"_s, m_membership }, { u"title"_s, u"Menuett"_s } });
+        QVERIFY(m_data->addToProgramme(event, { piece }) && m_data->deleteEvent(event));
+        QVERIFY(m_docs->archiveAndDeleteStudent(m_student).isEmpty());
+        QVERIFY(m_store->update(u"event"_s, event, { { u"deleted"_s, 0 } }));   // as after a sync
+        const QVariantMap row = m_data->event(event).value(u"programme"_s).toList().value(0).toMap();
+        QCOMPARE(row.value(u"title"_s).toString(), u"Menuett"_s);
+        QVERIFY(row.value(u"performers"_s).toString().contains(u"Lena"_s));
     }
 
     void aPastProgrammeNamesWhoPlayed()
