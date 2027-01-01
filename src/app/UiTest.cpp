@@ -41,6 +41,7 @@
 #include "Database.h"
 #include "Store.h"
 #include "SyncController.h"
+#include "ThisDevice.h"
 #include "WifiController.h"
 #include "Clock.h"
 #ifdef Q_OS_IOS
@@ -1537,6 +1538,11 @@ void UiTest::addResetPhase()
             << check(u"the backup is no longer offered"_s, [this] { return m_app->resetBackup().isEmpty(); })
             << check(u"the old device id is on the list of device files to delete"_s, [before] {
                    return QSettings().value(u"device/remove"_s).toStringList().contains(before->deviceId);
+               })
+            << check(u"the data belong to this device, and no system backup takes its mark along"_s, [this] {
+                   const QString mark = QFileInfo(m_app->info().value(u"databasePath"_s).toString()).dir().filePath(u"device-mark"_s);
+                   return QFileInfo::exists(mark) && ThisDevice::isKeptOutOfBackups(mark) && !ThisDevice::id().isEmpty()
+                       && m_app->database()->meta(u"device_mark"_s).size() > 10;
                })
             << act(u"appearance setting of the test removed"_s, [] { QSettings().remove(u"appearance/kept"_s); });
 

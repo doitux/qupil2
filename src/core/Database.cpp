@@ -30,6 +30,10 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
+//! The mark the data belong to (belongTo); kNewId: the device id is new and nobody else's
+const QString kDeviceMark = u"device_mark"_s;
+const QString kNewId = u"new"_s;
+
 bool columnExists(const QSqlDatabase &db, const QString &table, const QString &column, QString *error = nullptr)
 {
     QSqlQuery q(db);
@@ -1311,10 +1315,30 @@ bool Database::resetDeviceId()
             && setMeta(u"device_ids_before"_s, (before.isEmpty() ? QString() : before + u',') + m_deviceId + u':' + QString::number(q.value(0).toLongLong()));
     }
     m_deviceId = newId();
-    const bool ok = setMeta(u"device_id"_s, m_deviceId) && kept;
+    const bool ok = setMeta(u"device_id"_s, m_deviceId) && setMeta(kDeviceMark, kNewId) && kept;
     if (connection().tables().contains(u"origin"_s))
         m_localOrigin = originNumber(m_deviceId);
     return ok;
+}
+
+Database::Belongs Database::belongTo(const QString &mark)
+{
+    const QString before = meta(kDeviceMark);
+    if (before == mark)
+        return Belongs::Already;
+    const QString id = m_deviceId;
+    const int origin = m_localOrigin;
+    const qint64 seq = m_localSeq;
+    if (!transaction())
+        return Belongs::Failed;
+    if ((before != kNewId && !resetDeviceId()) || !setMeta(kDeviceMark, mark) || !commit()) {
+        rollback();
+        m_deviceId = id;
+        m_localOrigin = origin;
+        m_localSeq = seq;
+        return Belongs::Failed;
+    }
+    return before.isEmpty() ? Belongs::First : before == kNewId ? Belongs::Already : Belongs::FromElsewhere;
 }
 
 int Database::originNumber(const QString &deviceId, bool create)

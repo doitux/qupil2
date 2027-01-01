@@ -35,6 +35,7 @@
 
 #include "Clock.h"
 #include "Database.h"
+#include "DeviceMark.h"
 #include "DemoData.h"
 #include "SystemBars.h"
 #include "FileExport.h"
@@ -1153,6 +1154,14 @@ void AppController::noteDeviceId()
     // The sample data of the test mode has an id of its own: not this device's
     if (m_testMode || !m_db->isOpen() || m_db->deviceId().isEmpty())
         return;
+    // Data from a system backup come with the id of the device they are of (OP-117)
+    using Belongs = Qupil::Database::Belongs;
+    const QString mark = Qupil::DeviceMark::of(m_dataDir);
+    const Belongs belongs = mark.isEmpty() ? Belongs::Failed : m_db->belongTo(mark);
+    if (belongs == Belongs::Failed)
+        qWarning("It could not be noted which device the data belong to");   // again at the next start
+    else if (belongs != Belongs::Already)
+        qInfo("The data get a device id of their own");
     const QString id = m_db->deviceId();
     QSettings s;
     const QString known = s.value(u"device/id"_s).toString();
@@ -1160,7 +1169,8 @@ void AppController::noteDeviceId()
         return;
     // A new database (restored, replaced, reset) is a new device for the sync: the file
     // of the old id in the Nextcloud folder goes at the next sync (SyncController)
-    if (!known.isEmpty()) {
+    // (Not when they came from elsewhere: the device they are of may go on with it)
+    if (!known.isEmpty() && belongs != Belongs::FromElsewhere) {
         QStringList remove = s.value(u"device/remove"_s).toStringList();
         if (!remove.contains(known))
             remove << known;

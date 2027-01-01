@@ -32,6 +32,7 @@
 #include "Clock.h"
 #include "Database.h"
 #include "DataService.h"
+#include "DeviceMark.h"
 #include "BookletService.h"
 #include "DocumentService.h"
 #include "InstanceLock.h"
@@ -41,6 +42,7 @@
 #include "ReminderAlert.h"
 #include "ScreenshotTour.h"
 #include "SyncController.h"
+#include "ThisDevice.h"
 #include "UiTest.h"
 #include "WifiController.h"
 
@@ -269,6 +271,7 @@ int main(int argc, char *argv[])
         return notice.rootObjects().isEmpty() ? 1 : app.exec();
     }
     QUPIL_BOOT("main: opening data");
+    Qupil::DeviceMark::setPlatform({ ThisDevice::id, ThisDevice::keepOutOfBackups });
     AppController controller(dataDir, nullptr);
     QUPIL_BOOT("main: data open, phase %d", int(controller.phase()));
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
