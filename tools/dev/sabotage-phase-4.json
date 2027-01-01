@@ -5502,6 +5502,11 @@
     "file": "src/core/Store.cpp",
     "find": "news && hidden && deletedHere(u\"student\"_s, student))",
     "replace": "news && hidden)"
+   },
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (entity == u\"text\"_s ? deletedHere(u\"student\"_s, id) : hasOwnWriting(id) ||",
+    "replace": "if (entity == u\"text\"_s || hasOwnWriting(id) ||"
    }
   ],
   "unit": {
