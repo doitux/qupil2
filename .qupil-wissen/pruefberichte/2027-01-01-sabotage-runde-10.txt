@@ -1,0 +1,68 @@
+Sabotage Runde 10 von PR #33, 01.01.2027: nur die Fälle, deren Stelle oder Test sich seit 9411555a geändert hat. Code a5ec4003; der eine Fall, der sich nicht bauen ließ, berichtigt noch einmal auf 6716d227 (danach nur die Liste geändert).
+
+== Phase 4
+Sabotage check 2027-01-01 03:41, commit a5ec4003, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 R14 put together with what is there in the transaction  (aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame) – caught: Compared values are not the same Actual   (store.get(u"coupling"_s, id).value(u"questions"_s).toString()): "[{\"at\":1,\"id\":\"q0001\",\"read\":true,\"text\":\
+caught       P4 R14 a field left as it was is no change  (aFormWithAnUnchangedFieldKeepsWhatCame) – caught: Compared values are not the same Actual   (store.get(u"student"_s, id).value(u"surname"_s).toString()): "Muster" Expected (u"Beispiel"_s)                       
+caught       P4 R15 an early return is neutral  (anEarlyReturnLeavesTheBatchAroundItAsItWas) – caught: 'outer.end(true)' returned FALSE. ()
+caught       P4 R15 giving up after a write takes all with it  (anEarlyReturnLeavesTheBatchAroundItAsItWas) – caught: '!outer.end(true)' returned FALSE. ()
+caught       P4 R15 a failed commit has a text  (failedBatchCommitRollsBack) – caught: '!store.lastError().isEmpty()' returned FALSE. ()
+caught       P4 N the lesson form leaves the other fields  (theLessonFormTouchesOnlyWhatItsUserChanged) – caught: Compared values are not the same Actual   (now.value(u"location"_s).toString()): "Raum 1" Expected (u"Raum 2"_s)                        : "Raum 2"
+caught       P4 N the lesson form leaves who came meanwhile  (theLessonFormTouchesOnlyWhatItsUserChanged) – caught: Compared values are not the same Actual   (now.value(u"name"_s).toString())                                                     : "lesson.prefix.group60-Rau-N" 
+caught       P4 N back: a plan of a deleted student  (whatCameAfterTheDeletionIsSeen) – caught: the deletion is synced first) '!told.isEmpty()' returned FALSE. ()
+caught       P4 N back: without a lesson time  (whatCameAfterTheDeletionIsSeen) – caught: the deletion is synced first) Compared values are not the same Actual   (m.value(u"end_date"_s).toString())   : "" Expected (Clock::today().toString(Qt::ISODate
+caught       P4 N back: also after a sync that broke off  (onlyWhatIsHiddenNowComesBack) – caught: Compared lists have different sizes. Actual   (again.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+caught       P4 N back: told also later  (whatBelongsToTheStudentBringsThemBack) – caught: of the student) Compared lists have different sizes. Actual   (later.takeBroughtBack()) size: 0 Expected (QStringList { u"Lena Muster"_s }) size: 1
+caught       P4 N back: a plan though back for another reason  (whoComesBackComesWithEverything) – caught: changed text and a plan) Compared values are not the same Actual   (laptop.get(u"membership"_s, two).value(u"deleted"_s).toInt()): 1 Expected (0)               
+caught       P4 N back: no lesson is left running  (whoComesBackComesWithEverything) – caught: changed text and a plan) Compared values are not the same Actual   (m.value(u"end_date"_s).toString())   : "" Expected (Clock::today().toString(Qt::ISODate)): "
+caught       P4 N the proposed time counts where there is none  (timesTheLessonFormProposesAreNoChange) – caught: Compared values are not the same Actual   (now.value(u"start_time"_s).toString()): "" Expected (u"14:00"_s)                           : "14:00"
+caught       P4 N an empty own name becomes the made-up one  (timesTheLessonFormProposesAreNoChange) – caught: '!m_store->get(u"lesson"_s, own).value(u"name"_s).toString().isEmpty()' returned FALSE. ()
+caught       P4 N UI a draft knows what was loaded  (UI tasks-note-elsewhere) – caught at step 31: the tablet's plan is there
+caught       P4 N day and time are one appointment  (aTimeChangedHereAndElsewhereIsNotMixed) – caught: Compared values are not the same Actual   (!result.isEmpty()): 0 Expected (c.refused)        : 1
+caught       P4 N the same appointment on both is none to ask for  (aTimeChangedHereAndElsewhereIsNotMixed) – caught: Compared values are not the same Actual   (!result.isEmpty()): 1 Expected (c.refused)        : 0
+caught       P4 N UI a draft of an earlier Qupil is one of its own  (UI tasks-note-elsewhere) – caught at step 47: the newer note stays, the draft is a note of its own
+caught       P4 N together: day and time are one change  (whatBelongsTogetherIsChangedTogether) – caught: the laptop syncs first) Compared values are not the same Actual   (s->get(entity, id).value(it.key()).toString()): "16:00" Expected (it.value().toString())     
+caught       P4 N back: with the reminder its new student  (aReminderGivenElsewhereStaysWithoutTheStudent) – caught: to deleted student) Compared lists have different sizes. Actual   (back) size: 0 Expected (to == u"deleted student"_s ? QStringList { u"Max Beispiel"_s } : QStr
+caught       P4 N back: a reminder deleted elsewhere stays deleted  (aReminderGivenElsewhereStaysWithoutTheStudent) – caught: to all) Compared values are not the same Actual   (m_store->get(u"reminder"_s, id).value(u"deleted"_s).toInt()): 0 Expected (1)                                 
+caught       P4 N back: a reminder that is theirs again  (aReminderWithANewTextStaysWithoutItsLesson) – caught: Compared lists have different sizes. Actual   (m_store->bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N plan back: also with the student there  (aPointAddedToAPlanThatWasTakenOver) – caught: with a point more) Compared values are not the same Actual   (p.value(u"deleted"_s).toInt())         : 1 Expected (changed && way != u"deleted"_s ? 0 : 1): 0
+caught       P4 N together: a new description says rented  (whatBelongsTogetherIsChangedTogether) – caught: the laptop syncs first) Compared values are not the same Actual   (s->get(entity, id).value(it.key()).toString()): "0" Expected (it.value().toString())         
+caught       P4 N event back: not what was taken out over there afterwards  (aPieceAddedAndTakenOutAgain) – caught: Compared lists have different sizes. Actual   (m_store->bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N event back: deleted elsewhere is deleted  (onlyWhoDeletedTheEventDecides) – caught: Compared lists have different sizes. Actual   (phone.bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N back: a piece taken out of the programme again  (aProgrammeWithAPieceOfADeletedStudent) – caught: laptop syncs first taken out again) Compared lists have different sizes. Actual   (told) size: 1 Expected (then.isEmpty() ? QStringList { u"Lena Beispiel"_s } :
+caught       P4 N back: the views load anew  (aPlanTakenOverLongAgo) – caught: Compared values are not the same Actual   (m_db->meta(u"views_outdated"_s)): "" Expected (u"1"_s)                         : "1"
+caught       P4 N back: a piece in a programme that is deleted there  (aProgrammeWithAPieceOfADeletedStudent) – caught: laptop syncs first event deleted) Compared lists have different sizes. Actual   (told) size: 1 Expected (then.isEmpty() ? QStringList { u"Lena Beispiel"_s } : Q
+caught       P4 N event back: not one an older Qupil deleted  (anEventAnOlderQupilDeletedStaysDeleted) – caught: new piece, the older one has the update by now) Compared lists have different sizes. Actual   (here.bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N a lesson that is there again is shown  (aLessonThatIsThereAgainIsShown) – caught: Compared values are not the same Actual   (m_db->meta(u"views_outdated"_s)): "" Expected (u"1"_s)                         : "1"
+caught       P4 N deleted there afterwards: a record  (whatWasDeletedThereAfterwardsStaysDeleted) – caught: in one package) Compared lists have different sizes. Actual   (m_store->bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N deleted there afterwards: a lesson  (whatWasDeletedThereAfterwardsStaysDeleted) – caught: in one package) Compared lists have different sizes. Actual   (m_store->bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N deleted there afterwards: the student  (whatWasDeletedThereAfterwardsStaysDeleted) – caught: in one package) Compared lists have different sizes. Actual   (m_store->bringBackHidden()) size: 1 Expected (QStringList()) size: 0
+caught       P4 N a broken-off first sync: what was deleted here meanwhile comes back  (aDeletionAfterABrokenOffFirstSync) – caught: Compared lists have different sizes. Actual   (fresh.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+caught       P4 N a broken-off first sync: whom the others deleted stays deleted  (oneWritesUnderWhomTheOthersDeletedInTheFirstSync) – caught: 'fresh.bringBackHidden().isEmpty()' returned FALSE. ()
+caught       P4 N a broken-off first sync: a note written here brings its student back  (whatWasWrittenAfterABrokenOffFirstSync) – caught: note) Compared lists have different sizes. Actual   (fresh.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+caught       P4 N a broken-off first sync: an activity written here as well  (whatWasWrittenAfterABrokenOffFirstSync) – caught: activity) Compared lists have different sizes. Actual   (fresh.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+caught       P4 N saved for somebody gone: a new record  (whatIsSavedForADeletedStudentIsSeen) – caught: '!m_data->student(m_student).isEmpty()' returned FALSE. ()
+caught       P4 N saved for somebody gone: given to them  (whatIsSavedForADeletedStudentIsSeen) – caught: '!m_data->student(m_student).isEmpty()' returned FALSE. ()
+caught       P4 N saved for somebody gone: a plan of a lesson that is gone  (whatIsSavedForADeletedStudentIsSeen) – caught: only the lesson) Compared values are not the same Actual   (m.value(u"deleted"_s).toInt()): 1 Expected (0)                            : 0
+caught       P4 N saved for somebody gone: a contribution brings its event back  (aContributionToADeletedEventIsSeen) – caught: Compared values are not the same Actual   (m_data->event(event).value(u"programme"_s).toList().size()): 0 Expected (1)                                          
+caught       P4 N told by the id: two of one name  (twoOfOneNameAreBothTold) – caught: Compared values are not the same Actual   (m_store->bringBackHidden().size()): 3 Expected (4)                                : 4
+caught       P4 N a lesson begun here brings its student back  (whatWasWrittenAfterABrokenOffFirstSync) – caught: lesson more) Compared lists have different sizes. Actual   (fresh.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+caught       P4 N changed here after they were deleted elsewhere  (whatWasWrittenAfterABrokenOffFirstSync) – caught: telephone number) Compared lists have different sizes. Actual   (fresh.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+BUILD FAILED P4 N a broken-off first sync asks in the transaction  (aSaveTheFirstSyncWaitsForIsNotHistory) – BUILD FAILED
+caught       P4 UI saved for somebody gone: Qupil says so  (UI student-gone-while-writing) – caught at step 15: see "button:^OK$"
+caught       P4 N a piece deleted elsewhere is not saved unseen  (aPieceDeletedElsewhereIsNotSavedUnseen) – caught: '!m_data->updatePiece(piece, { { u"title"_s, u"Gavotte"_s } }, false)' returned FALSE. ()
+caught       P4 UI the draft of a student deleted elsewhere opens again  (UI student-gone-while-writing) – caught at step 11: see "^Notiz speichern$"
+caught       P4 N a lesson deleted elsewhere is not saved unseen  (aLessonDeletedElsewhereIsNotSavedUnseen) – caught: '!m_data->saveLesson(id, fields, { m_student }, loaded, { m_student }).isEmpty()' returned FALSE. ()
+50 of 51 caught; build restored: ok
+
+== Phase 4, der eine Fall noch einmal
+Sabotage check 2027-01-01 04:12, commit 6716d227, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 N a broken-off first sync asks in the transaction  (aSaveTheFirstSyncWaitsForIsNotHistory) – caught: Compared lists have different sizes. Actual   (back) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+1 of 1 caught; build restored: ok
+
+== Phase 3
+Sabotage check 2027-01-01 03:55, commit a5ec4003, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R13 UI the closings of the data are counted  (UI practice-testmode-more) – caught at step 19: the late file opens nothing
+caught       R13 the windows hear of a closing with the count up  (persistenceAcrossLeaveAndRestart) – caught: Compared values are not the same Actual   (generationSeen)      : 1 Expected (generationBefore + 1): 2
+caught       N5 the device id is not known at the start  (nextcloudReplaces) – caught: '!listed(oldId)' returned FALSE. ()
+3 of 3 caught; build restored: ok

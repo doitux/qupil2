@@ -1,6 +1,6 @@
 # Prüfbericht Phase 4, Nacharbeiten: nichts Verstecktes nach dem Löschen, Formulare, vergangene Programme
 
-Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 8 (zwei Prüfer, vier Blocker, drei davon bei vergangenen Programmen), siehe „Prüfrunde 8“.
+Datum: 29.12.2026 bis 01.01.2027. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 9 (zwei Prüfer, drei Blocker mit einer gemeinsamen Ursache), siehe „Prüfrunde 9“.
 
 **Dieser PR ändert Wege auf echten Daten (Schema 8).** Das Schema und das Format des Abgleichs bleiben gleich.
 
@@ -36,7 +36,7 @@ Datum: 29.12. bis 31.12.2026. Branch `fix/archive-and-forms`, PR #33, Basis `mai
 
 ## 3. Tests zuerst
 
-Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`, nach Prüfrunde 8 `51246f57`, `1f15d79e`, `e0ee3e30`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`, nach Prüfrunde 8 `ba7c71f4`, `08b9f671`, `3f2e7c04`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
+Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`, nach Prüfrunde 8 `51246f57`, `1f15d79e`, `e0ee3e30`, nach Prüfrunde 9 `5e124051`, `35858d8e`, `6d058c83`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`, nach Prüfrunde 8 `ba7c71f4`, `08b9f671`, `3f2e7c04`, nach Prüfrunde 9 `c8b235e7`, `94acf82e`, `a5ec4003`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
 
 ## Prüfrunde 1 (29.12.2026, Stand `8f6cd5d5`)
 
@@ -195,6 +195,26 @@ Zwei Prüfer, sechs Befunde, vier davon als Blocker. Alle sechs stimmten beim Le
 
 Bekannte Grenze: Eine anderswo **geänderte** Notiz kann nur das Gerät zurückholen, das gelöscht hat. Gibt es dieses Gerät nicht mehr, bleibt sie gelöscht (OP-119 (12)). Neue Notizen rettet jedes aktuelle Gerät.
 
+## Prüfrunde 9 (01.01.2027, Stand `3f2e7c04`)
+
+Zwei Prüfer, vier Befunde, drei davon als Blocker. Alle vier stimmten und sind im roten Test nachgewiesen (`5e124051`). Gemeinsame Ursache: Ob das, was hier gespeichert wird, danach jemand sieht, war nirgends geprüft; das Zurückholen sah nur auf das, was der Abgleich bringt.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Eine neue Notiz wird gespeichert, nachdem der Abgleich die Löschung des Schülers gebracht hat: gespeichert, aber unsichtbar (auch auf `main`) | Blocker (S1, OP-103) | `Store::showWritten`, in der Transaktion jedes Speicherns: Gehört Neues zu einem gelöschten Schüler, Unterricht oder einer gelöschten Veranstaltung, ist er wieder da, und Qupil sagt es (Entscheidung vom 29.12.2026, Variante A). Eine Stelle für Notiz, Stück, Planung, Aufgabe, Aktivität, Erinnerung, Ausleihe, Unterricht und Programm | `whatIsSavedForADeletedStudentIsSeen`, `aContributionToADeletedEventIsSeen`, UI `student-gone-while-writing` |
+| Der erste Abgleich fragte vor der Schreibsperre, ob hier etwas geschrieben wurde; eine Notiz, auf deren Speichern er wartete, zählte nicht | Blocker im Zweifel (S1) | die Frage steht in der Transaktion | `aSaveTheFirstSyncWaitsForIsNotHistory` (zwei Verbindungen) |
+| Nach abgebrochenem erstem Abgleich hier in einen Unterricht eingetragen oder die Telefonnummer geändert: Der Rest brachte die alte Löschung, beides war unsichtbar | Blocker im Zweifel (S1) | ein hier angelegter Unterricht zählt, und was hier nach der Löschung geändert wurde | `whatWasWrittenAfterABrokenOffFirstSync` |
+| Zwei Zurückgekehrte mit gleichem Namen: nur eine Meldung | Später, sofort behoben | gemerkt wird mit der Kennung | `twoOfOneNameAreBothTold` |
+
+**Gegenprüfung vor Runde 10 (frischer Agent, 01.01.2027)**, rote Tests in `35858d8e` und `6d058c83`. Er hat alle Wege durchgesehen, die Vorhandenes ändern:
+
+| Fund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Ein vorhandenes Stück geändert, das inzwischen anderswo gelöscht ist: „gespeichert“, aber weg (auch auf `main`) | Blocker im Zweifel (S1) | wird abgelehnt, der Text bleibt im Fenster | `aPieceDeletedElsewhereIsNotSavedUnseen` |
+| Dasselbe bei einem Unterricht mit Vorgeschichte | Später, sofort behoben | ebenso | `aLessonDeletedElsewhereIsNotSavedUnseen` |
+| Der Entwurf einer Notiz wurde verworfen, wenn der Schüler inzwischen anderswo gelöscht war | Später, sofort behoben (kein Test davor) | er öffnet sich wieder; gespeichert ist der Schüler mit ihm da. War es eine Gruppennotiz, gilt er nur noch für diesen Schüler (nur gelesen) | UI `student-gone-while-writing` |
+| Kleineres ohne Verlust von Getipptem | Später | aufgeschrieben | OP-116 |
+
 ## Vorprüfung durch einen frischen Agenten
 
 Ein frischer Agent hat den Stand mehrmals geprüft, nach jeder Reparatur neu: vor Runde 1 6 Blocker (einer sicher, fünf im Zweifel) und 11 kleinere Punkte, nach den Reparaturen zu Runde 1 noch 6 Blocker (einer sicher, fünf im Zweifel), davon vier auch auf `main`; alle behoben. Bekannte Grenzen stehen in OP-115 und OP-116, ein Fund auf `main` in OP-117.
@@ -272,7 +292,7 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 **Prüfung am Stand `471b0202`:** kein Blocker (gelesen).
 
-**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Nach Prüfrunde 8:** drei Funde, siehe „Gegenprüfung vor Runde 9“; am Stand `3f2e7c04` (nur diese Reparaturen) kein Blocker. **Prüfung am Stand `bc29b17e` (nur die Reparaturen davor):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
+**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Nach Prüfrunde 9:** siehe „Gegenprüfung vor Runde 10“; am Stand `94acf82e` kein Blocker, die zwei Reparaturen danach (`a5ec4003`) hat kein Agent mehr geprüft. **Nach Prüfrunde 8:** drei Funde, siehe „Gegenprüfung vor Runde 9“; am Stand `3f2e7c04` (nur diese Reparaturen) kein Blocker. **Prüfung am Stand `bc29b17e` (nur die Reparaturen davor):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
 
 **Bewusst auf der sicheren Seite:** Endet der Unterricht auf dem einen Gerät und löscht das andere den Schüler vor dem Abgleich, kommt er mit Hinweis zurück, weil das Ende im Archiv fehlt. Dem Nutzer gesagt am 30.12.2026.
 
@@ -280,11 +300,11 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 ## 4. Läufe
 
-Code-Commit `3f2e7c04`, danach nur Unterlagen.
+Code-Commit `a5ec4003`, danach nur ein Fall der Sabotageliste (`6716d227`) und Unterlagen.
 
-- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 41 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün.
-- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 8 (`417100e7`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 44 von 44 erkannt, von 482 in der Liste. Phase 3: kein Fall betroffen (306 in der Liste). Ausgaben: `.qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-9.txt`.
-- **CI auf `3f2e7c04`:** alles grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Der letzte Commit ändert nur Unterlagen; sein Lauf steht im PR.
+- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 42 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün. (Ein erster Lauf zählt nicht: Nach einem Neustart der Umgebung liefen zwei gleichzeitig und störten sich; er wurde allein wiederholt.)
+- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 9 (`9411555a`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 51 von 51 erkannt, von 494 in der Liste. Phase 3: 3 von 3 erkannt, von 306. Ein Fall in Phase 4 ließ sich beim ersten Mal nicht bauen, weil er eine falsche Stelle traf; berichtigt (`6716d227`, nur die Liste) und erkannt. Ausgaben: `.qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-10.txt`.
+- **CI auf `a5ec4003`:** jede Prüfung mindestens einmal grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Einer von zwei gleichen macOS-Läufen startete nicht (kein Mac frei). Danach ändern sich nur die Sabotageliste und Unterlagen; der Lauf des letzten Commits steht im PR.
 
 **Nicht geprüft:** echte Geräte, eine echte Nextcloud, VoiceOver und TalkBack.
 
@@ -338,4 +358,4 @@ Neu auf der Liste: OP-115 (Phase 6) und OP-116 (Phase 5), bekannte Grenzen ohne 
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | Abschnitt „Vorprüfung durch einen frischen Agenten“ | `onlyWhatIsHiddenNowComesBack`, `whatCameAfterTheDeletionIsSeen` |
 | `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Prüfrunden 1 bis 4 und der Vorprüfungen mit Test vor der Reparatur und Sabotagefällen „P4 N“; beide Reihenfolgen der Geräte | `whatCameAfterTheDeletionIsSeen`, `aPastProgrammeWhenTheStudentComesBack` |
 | `A-4.7-Runden` | Review-Runden mit festem Ende | Dies ist der Stand für Runde 5; Leitplanke B und Regel Y gelten; Merge nur nach einer Runde ohne Blocker | `.qupil-wissen/pruefauftraege/phase-4-nacharbeiten-runde-5.md` |
-| `A-4.8` | Grundriss geprüft | Formulare und Archiv haben je eine zentrale Stelle bekommen, statt jede Stelle einzeln zu flicken; beim zweiten Fehler derselben Art (Runde 1, Befund 2) ist die gemeinsame Ursache behoben, dazu eine Regelprüfung für alle Formulare; in Runde 2 sind drei Einzellisten beim Zurückholen durch eine Tabelle im Schema ersetzt, die ein Test mit dem Archiv vergleicht; in Runde 3 speichern fünf Formulare auf einem gemeinsamen Weg, das Programm hat eine Quelle für alle Leser, und die Suche ging über ganze Listen statt über Fundstellen; in Runde 4 bleibt das Programm unter seiner gelöschten Veranstaltung, statt sich zu merken, was mit ihr ging; nach Runde 7 nutzen Zahl, Speichern und Löschen „für alle“ bei Vorhandenem dieselbe Stelle. Noch nicht an der Wurzel: vergangene Programme werden immer neu ausgerechnet (OP-125) und Gruppeneinträge sind einzelne Kopien (OP-126); der größere Umbau bleibt der Aufräumschritt vor Phase 5 | `src/app/DocumentService.cpp`, `src/core/Schema.cpp`, `tools/dev/check-rules.py` |
+| `A-4.8` | Grundriss geprüft | Formulare und Archiv haben je eine zentrale Stelle bekommen, statt jede Stelle einzeln zu flicken; beim zweiten Fehler derselben Art (Runde 1, Befund 2) ist die gemeinsame Ursache behoben, dazu eine Regelprüfung für alle Formulare; in Runde 2 sind drei Einzellisten beim Zurückholen durch eine Tabelle im Schema ersetzt, die ein Test mit dem Archiv vergleicht; in Runde 3 speichern fünf Formulare auf einem gemeinsamen Weg, das Programm hat eine Quelle für alle Leser, und die Suche ging über ganze Listen statt über Fundstellen; in Runde 4 bleibt das Programm unter seiner gelöschten Veranstaltung, statt sich zu merken, was mit ihr ging; nach Runde 7 nutzen Zahl, Speichern und Löschen „für alle“ bei Vorhandenem dieselbe Stelle. Nach Runde 8 sagt eine Stelle, was von diesem Gerät ist (`Store::isFromHere`), nach Runde 9 eine, dass Gespeichertes zu sehen bleibt (`Store::showWritten`). Noch nicht an der Wurzel: vergangene Programme werden immer neu ausgerechnet (OP-125) und Gruppeneinträge sind einzelne Kopien (OP-126); der größere Umbau bleibt der Aufräumschritt vor Phase 5 | `src/app/DocumentService.cpp`, `src/core/Schema.cpp`, `tools/dev/check-rules.py` |

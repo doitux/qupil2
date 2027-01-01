@@ -273,6 +273,9 @@ of the same `event_item`, so what another device changes at the item arrives. It
 deleted student's own piece. Both together mean "a student's piece, written in"; an
 `external_id` alone is a contribution from outside. Past is what had begun when the student was
 deleted; an event that was put off after that does not show it.
+The same for what is saved on this device: a note, a piece, a lesson … for a student, a lesson or an event
+that was deleted elsewhere while its window was open brings them back at once (`Store::showWritten`, in the
+transaction of the save). A piece or a lesson that is deleted itself is not saved, the window says so.
 What a new device gets with its first sync is history and stays as it is; when that sync breaks off, who was
 written about or deleted on the device meanwhile comes back as after any other (`Store::hasWritten`). What
 a device wrote before a backup of it was loaded is still its own (`device_ids_before` in `meta`, with the
