@@ -1,41 +1,9 @@
 {
   "mode": "schedule",
-  "started_at": "2027-01-01T02:51:06+01:00",
-  "slot": "2026-12-31 22:05",
-  "tests": {
-    "android-test.yml": {
-      "name": "Android",
-      "since": "5ef8309",
-      "last": "success",
-      "result": "no_change"
-    },
-    "ui-test.yml": {
-      "name": "Desktop",
-      "since": "5ef8309",
-      "last": "success",
-      "result": "no_change"
-    },
-    "ios-test.yml": {
-      "name": "iOS",
-      "since": "5ef8309",
-      "last": "success",
-      "result": "no_change"
-    }
-  },
-  "since": "5ef830905993a54dec31ce2c233d8361ad772e2b",
-  "since_build": 69,
-  "main": "5ef830905993a54dec31ce2c233d8361ad772e2b",
-  "commits": [],
-  "relevant_files": [],
-  "result": "no_change",
-  "note": "Seit dem letzten Upload nichts Neues.",
-  "written": "2027-01-01T02:51:14+01:00",
-  "headline": "Kein Build nötig",
-  "student": {
-    "since": "5ef830905993a54dec31ce2c233d8361ad772e2b",
-    "since_build": 86,
-    "relevant_files": [],
-    "result": "no_change",
-    "headline": "Kein Build nötig"
-  }
+  "started_at": "2027-01-01T20:31:47+01:00",
+  "slot": "2027-01-01 13:05",
+  "result": "late",
+  "note": "GitHub hat den Lauf erst um 20:31 gestartet (geplant 13:05); die Änderungen kommen in den nächsten Sammel-Lauf.",
+  "written": "2027-01-01T20:31:47+01:00",
+  "headline": "Verspätet gestartet, kein Build"
 }
