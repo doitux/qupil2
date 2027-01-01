@@ -762,6 +762,8 @@ private slots:
         QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0 && m_store->bringBackHidden().isEmpty());
         QCOMPARE(m_store->get(u"membership"_s, m_membership).value(u"deleted"_s).toInt(), 1);
         QVERIFY(!m_data->savePlan(m_membership, old ? plan : QString(), day, text, false, {}).isEmpty());
+        if (!seen)   // (the store itself as well: savePlan does not even ask it)
+            QVERIFY(m_store->update(u"plan"_s, plan, { { u"content"_s, m_store->get(u"plan"_s, plan).value(u"content"_s) } }));
         const QVariantMap m = m_store->get(u"membership"_s, m_membership);
         QCOMPARE(m.value(u"deleted"_s).toInt() == 0, seen);
         if (seen)
