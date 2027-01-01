@@ -461,7 +461,10 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                     f.remove(u"closed"_s);   // the others are still at it
                 // (also closed by another of the group: it stays in the lesson it was closed in)
                 const bool closedThere = !c.value(u"closed"_s).toString().isEmpty() && copy != id;
-                if (!stays && !closedThere && c.value(u"date"_s).toString() < date) {
+                const bool earlier = c.value(u"date"_s).toString() < date;
+                if (earlier && (stays || closedThere))
+                    f.remove(u"position"_s);   // its place is that of its own lesson
+                if (!stays && !closedThere && earlier) {
                     f.insert(u"date"_s, date);
                     if (c.value(u"since"_s).toString().isEmpty())
                         f.insert(u"since"_s, c.value(u"date"_s));

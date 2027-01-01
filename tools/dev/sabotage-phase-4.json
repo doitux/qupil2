@@ -6730,8 +6730,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (!stays && !closedThere && c.value",
-    "replace": "if (!closedThere && c.value"
+    "find": "if (!stays && !closedThere && earlier) {",
+    "replace": "if (!closedThere && earlier) {"
    }
   ],
   "unit": {
@@ -7578,6 +7578,111 @@
    "binary": "tst_archive",
    "test": "aLessonDeletedElsewhereIsNotSavedUnseen",
    "expect": "saveLesson"
+  }
+ },
+ {
+  "name": "P4 N changed here after the deletion: only what the archive shows",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "return !shownInArchive(later).isEmpty();",
+    "replace": "return !later.fields.isEmpty();"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatNoArchiveShowsBringsNobodyBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "P4 N an old plan of a deleted lesson is seen when changed",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "(now.contains(u\"membership_id\"_s) || std::any_of(belongs",
+    "replace": "(std::any_of(belongs"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anOldPlanChangedForADeletedLessonIsSeen",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N an old plan saved unchanged brings nobody back",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (ok && !changed.isEmpty() && (now.contains",
+    "replace": "if (ok && (now.contains"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "anOldPlanChangedForADeletedLessonIsSeen",
+   "expect": "deleted"
+  }
+ },
+ {
+  "name": "P4 N a deleted piece is not put in a programme",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "bool ok = std::none_of(pieceIds.cbegin(), pieceIds.cend(), [this](const QString &piece) { return get(u\"piece\"_s, piece).isEmpty(); });",
+    "replace": "bool ok = true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen",
+   "expect": "addToProgramme"
+  }
+ },
+ {
+  "name": "P4 N a piece is put in a programme once",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "get(u\"piece\"_s, piece).value(u\"group_key\"_s) }).toInt() > 0)",
+    "replace": "get(u\"piece\"_s, piece).value(u\"group_key\"_s) }).toInt() < 0)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen",
+   "expect": "size()"
+  }
+ },
+ {
+  "name": "P4 N a closed copy keeps its place in its lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (earlier && (stays || closedThere))",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aClosedCopyKeepsItsPlaceInItsLesson",
+   "expect": "position"
+  }
+ },
+ {
+  "name": "P4 UI a piece gone from the list is not chosen any more",
+  "edits": [
+   {
+    "file": "qml/editors/ReadyPiecesPicker.qml",
+    "find": "chosen.filter(id => (pieces || []).some(p => p.id === id))",
+    "replace": "chosen"
+   }
+  ],
+  "ui": {
+   "case": "event-piece-gone",
+   "size": "390x844",
+   "step": "Hinzufügen"
   }
  }
 ]

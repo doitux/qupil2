@@ -374,9 +374,9 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
             if (!changed.contains(f))
                 changed.insert(f, now.value(f));
     bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
-    // Given to somebody else, or there again (undone)
-    static const QStringList belongs { u"membership_id"_s, u"student_id"_s, u"lent_to"_s, u"event_id"_s, u"deleted"_s };
-    if (ok && std::any_of(belongs.cbegin(), belongs.cend(), [&changed](const QString &f) { return changed.contains(f); })) {
+    // Given to somebody else, there again (undone), or what was written at a lesson: a plan may be left there
+    static const QStringList belongs { u"student_id"_s, u"lent_to"_s, u"event_id"_s, u"deleted"_s };
+    if (ok && !changed.isEmpty() && (now.contains(u"membership_id"_s) || std::any_of(belongs.cbegin(), belongs.cend(), [&changed](const QString &f) { return changed.contains(f); }))) {
         QVariantMap row = now;
         row.insert(changed);
         ok = row.value(u"deleted"_s).toInt() != 0 || showWritten(entity, id, row);
@@ -1024,14 +1024,19 @@ bool Store::writtenHere(const QString &entity, const QString &id) const
     return std::any_of(all.cbegin(), all.cend(), [this](const Clock &c) { return isFromHere(c); });
 }
 
-//! Changed here after it was deleted elsewhere: who deleted it cannot have known
+//! Changed here after it was deleted elsewhere: who deleted it cannot have known. (Only what the archive
+//! would show, as on the device that deleted it)
 bool Store::wroteAfterDeletion(const QString &entity, const QString &id) const
 {
     const QHash<QString, Clock> all = clocks(entity, id);
     const Clock gone = all.value(u"deleted"_s);
-    return std::any_of(all.keyValueBegin(), all.keyValueEnd(), [&](const auto &one) {
-        return one.first != u"deleted"_s && !isFromHere(gone) && one.second.time > gone.time && isFromHere(one.second);
-    });
+    if (isFromHere(gone))
+        return false;
+    Change later { {}, 0, gone.time, entity, id, {} };
+    for (auto it = all.cbegin(); it != all.cend(); ++it)
+        if (it.value().time > gone.time && isFromHere(it.value()))
+            later.fields.insert(it.key(), {});
+    return !shownInArchive(later).isEmpty();
 }
 
 //! A reason of mayBeHidden: about a student or lesson of whom something was written or deleted here? (The

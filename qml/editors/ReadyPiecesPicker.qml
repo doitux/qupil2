@@ -13,6 +13,8 @@ Sheet {
 
     property string eventId
     property var chosen: []
+    //! Without what is gone from the list while the window is open (sync)
+    readonly property var picked: chosen.filter(id => (pieces || []).some(p => p.id === id))
     property string location
     readonly property var pieces: { if (Data.revision < 0) return undefined; return eventId ? Data.readyPieces(eventId) : [] }
     readonly property var locations: {
@@ -32,8 +34,8 @@ Sheet {
 
     title: qsTrId("event.select_pieces.title")
     acceptText: qsTrId("common.add")
-    canAccept: chosen.length > 0
-    onAccepted: Data.addToProgramme(eventId, chosen)
+    canAccept: picked.length > 0
+    onAccepted: if (!Data.addToProgramme(eventId, picked)) notSaved()
 
     Text {
         Layout.fillWidth: true
@@ -67,9 +69,10 @@ Sheet {
                     id: row
                     required property var modelData
                     Layout.fillWidth: true
-                    checked: picker.chosen.indexOf(modelData.id) >= 0
+                    text: modelData.title + ", " + modelData.performers   // read out; what is seen is below
+                    checked: picker.picked.indexOf(modelData.id) >= 0
                     onClicked: {
-                        const list = picker.chosen.slice()
+                        const list = picker.picked.slice()
                         const i = list.indexOf(modelData.id)
                         if (i >= 0) list.splice(i, 1); else list.push(modelData.id)
                         picker.chosen = list

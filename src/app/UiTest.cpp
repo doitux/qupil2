@@ -2457,6 +2457,25 @@ void UiTest::addCases()
                        m_data->deleteStudent(m_other);
                        m_data->remove(u"lesson"_s, lesson);
                    });
+    Case &picked = add(u"event-piece-gone"_s, u"a piece chosen for a programme is deleted elsewhere: it is not chosen any more"_s);
+    picked.steps << act(u"two pieces ready to be played, and an event"_s, [this] {
+                        m_other = m_data->create(u"student"_s, { { u"forename"_s, u"Ida"_s }, { u"surname"_s, u"Nebenan"_s } });
+                        const QString lesson = m_data->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"name"_s, u"UI-Nebenan"_s }, { u"active"_s, 1 }, { u"irregular"_s, 1 } });
+                        m_membership = m_data->create(u"membership"_s, { { u"student_id"_s, m_other }, { u"lesson_id"_s, lesson }, { u"start_date"_s, u"2024-09-01"_s } });
+                        m_data->addPiece(m_membership, { { u"title"_s, u"UI-Menuett"_s }, { u"state"_s, 3 } }, false);
+                        m_text = m_data->addPiece(m_membership, { { u"title"_s, u"UI-Gavotte"_s }, { u"state"_s, 3 } }, false);
+                        m_text += u'/' + m_data->create(u"event"_s, { { u"title"_s, u"UI-Vorspiel"_s }, { u"date"_s, u"2027-06-20"_s } });
+                    })
+                 << tab(u"Veranstaltungen"_s) << tap(u"^UI-Vorspiel$"_s) << tap(u"^Vorspielreifes Werk$"_s) << tap(u"UI-Gavotte"_s) << tap(u"UI-Menuett"_s)
+                 << act(u"one is deleted elsewhere"_s, [this] { m_app->store()->remove(u"piece"_s, m_text.section(u'/', 0, 0)); })
+                 << gone(u"UI-Gavotte"_s) << snap(u"event-piece-gone"_s) << tap(u"button:^Hinzufügen$"_s) << gone(u"button:^Hinzufügen$"_s)
+                 << see(u"UI-Menuett"_s) << check(u"one contribution"_s, [this] { return m_data->event(m_text.section(u'/', 1)).value(u"programme"_s).toList().size() == 1; })
+                 << act(u"tidy up"_s, [this] {
+                        const QString lesson = m_data->get(u"membership"_s, m_membership).value(u"lesson_id"_s).toString();
+                        m_data->remove(u"event"_s, m_text.section(u'/', 1));
+                        m_data->deleteStudent(m_other);
+                        m_data->remove(u"lesson"_s, lesson);
+                    });
     // An event likewise, with its whole programme (user's decision of 30.12.2026)
     Case &eventBack = add(u"event-back"_s, u"a deleted event another device had added a piece to is there again"_s);
     eventBack.steps << act(u"an event is deleted, then the tablet's piece comes with a sync"_s, [this] {
