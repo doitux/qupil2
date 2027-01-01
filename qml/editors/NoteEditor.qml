@@ -352,7 +352,8 @@ Sheet {
         fromPlanLoaded = !fromPlanId ? "" : d.loaded ? d.loaded.fromPlan : ""   // not known: the plan stays
         rest = fromPlanId ? (d.rest || "") : ""
         date = d.date || Data.today()
-        forAll = !!d.forAll
+        // Of one that is deleted meanwhile it becomes a new one, for this student: the others still have theirs
+        forAll = !!d.forAll && !(plan ? d.planId && planId === "" : d.noteId && noteId === "")
         if (d.loaded && (noteId || planId)) {
             loadedNote = d.loaded.note
             loadedStored = d.loaded.stored

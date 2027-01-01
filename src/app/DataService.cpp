@@ -697,7 +697,8 @@ QString DataService::saveLesson(const QString &id, const QVariantMap &input, con
         // From a form: what its user left as it was is taken from the lesson as it is now, also
         // who is in it (OP-108); the made-up name is then that of the whole
         const QVariantMap now = m_store->get(u"lesson"_s, id);
-        if (now.isEmpty() || now.value(u"deleted"_s).toInt() != 0)
+        // (one that has been held is not deleted but no longer active, see deleteLesson)
+        if (now.isEmpty() || now.value(u"deleted"_s).toInt() != 0 || now.value(u"active"_s).toInt() == 0)
             return qtTrId("booklet.error.save");
         const QVariantMap changed = changedFields(loaded, fields);
         // The day and the time are one appointment: changed here and elsewhere, a mix of both is one

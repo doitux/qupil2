@@ -7564,5 +7564,20 @@
    "size": "390x844",
    "step": "Notiz speichern"
   }
+ },
+ {
+  "name": "P4 N a lesson deleted elsewhere is not saved unseen",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": " || now.value(u\"active\"_s).toInt() == 0)",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aLessonDeletedElsewhereIsNotSavedUnseen",
+   "expect": "saveLesson"
+  }
  }
 ]
