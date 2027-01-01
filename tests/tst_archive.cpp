@@ -2014,19 +2014,23 @@ private slots:
         // A piece of two and one of her own, in a past programme and in one to come. Whoever is deleted
         // before the day does not play, also when the day is over; whoever played stays
         const auto now = qScopeGuard([] { Clock::pretend({}); });
-        Clock::pretend(QDate(2026, 12, 29), QTime(12, 0));
+        // (Counted from today: the clock of the data never goes back behind what was written before)
+        const QDate today = QDate::currentDate(), summer = today.addDays(-200), newYear = today.addDays(4);
+        const auto iso = [](const QDate &d) { return d.toString(Qt::ISODate); };
+        const QString born = iso(summer.addYears(-11).addDays(30));   // 10 years old in the summer, 11 now
+        Clock::pretend(today, QTime(23, 59));
         m_db->clock().setWallClock([] { return Clock::now().toMSecsSinceEpoch(); });   // what is written has that time too
         const QString lesson = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
         const auto join = [&](const QString &name) {
-            const QString s = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s }, { u"birthday"_s, u"2015-08-01"_s } });
+            const QString s = m_store->create(u"student"_s, { { u"forename"_s, name }, { u"surname"_s, u"Beispiel"_s }, { u"birthday"_s, born } });
             return std::pair { s, m_store->create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, s }, { u"start_date"_s, u"2025-09-01"_s } }) };
         };
         const auto [ada, adas] = join(u"Ada"_s);
         const auto [ben, bens] = join(u"Ben"_s);
         const QString duo = m_data->addPiece(adas, { { u"title"_s, u"Duo"_s }, { u"composer"_s, u"Muster"_s }, { u"duration"_s, 4 } }, true);
         const QString solo = m_data->addPiece(adas, { { u"title"_s, u"Solo"_s } }, false);
-        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
-        const QString next = m_store->create(u"event"_s, { { u"title"_s, u"Neujahrsvorspiel"_s }, { u"date"_s, u"2027-01-02"_s } });
+        const QString past = m_store->create(u"event"_s, { { u"title"_s, u"Sommervorspiel"_s }, { u"date"_s, iso(summer) } });
+        const QString next = m_store->create(u"event"_s, { { u"title"_s, u"Neujahrsvorspiel"_s }, { u"date"_s, iso(newYear) } });
         for (const QString &e : { past, next })
             QVERIFY(m_data->addToProgramme(e, { duo, solo }));
         const auto programme = [&](const QString &event) {
@@ -2048,7 +2052,7 @@ private slots:
         QCOMPARE(programme(next), u"Duo Ben 11"_s);
         QCOMPARE(m_data->event(past).value(u"externalCount"_s).toInt(), 0);
         QCOMPARE(m_data->event(past).value(u"playingMinutes"_s).toInt(), 4);
-        Clock::pretend(QDate(2027, 1, 3), QTime(12, 0));
+        Clock::pretend(newYear.addDays(1), QTime(12, 0));
         QCOMPARE(programme(past), played);
         QCOMPARE(programme(next), u"Duo Ben 11"_s);
         QVERIFY(m_data->deleteStudent(ben));   // and the last of the two
