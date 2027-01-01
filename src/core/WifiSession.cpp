@@ -227,14 +227,17 @@ bool sendChanges(Secure &secure, Store *store, const VersionVector &theirs, Stat
 //! Applies changes until the end marker
 bool receiveChanges(Secure &secure, Store *store, Stats *stats, QString *error)
 {
+    store->beginSync();
     while (true) {
         const auto plain = secure.receive();
         if (!plain) {
             *error = u"connection lost"_s;
             return false;
         }
-        if (plain->at(0) == kEnd)
+        if (plain->at(0) == kEnd) {
+            stats->broughtBack = store->bringBackHidden();
             return true;
+        }
         if (plain->at(0) != kChanges) {
             *error = u"unexpected message"_s;
             return false;

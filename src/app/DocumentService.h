@@ -60,9 +60,13 @@ public:
 
     // ------------------------------------------------------------ archive
     //! Read-only record of everything known about the student; returns the archive id
-    Q_INVOKABLE QString archiveStudent(const QString &studentId);
+    Q_INVOKABLE QString archiveStudent(const QString &studentId) { return archiveStudent(studentId, false); }
     //! The programme as it is now; returns the archive id
-    Q_INVOKABLE QString archiveEvent(const QString &eventId);
+    Q_INVOKABLE QString archiveEvent(const QString &eventId) { return archiveEvent(eventId, false); }
+    //! Archived as it is at that moment and deleted, both or neither: "" when done, else what
+    //! did not work: "archive" or "delete"
+    Q_INVOKABLE QString archiveAndDeleteStudent(const QString &studentId);
+    Q_INVOKABLE QString archiveAndDeleteEvent(const QString &eventId);
     /*!
         Archive entries of Qupil 1.x get the compact layout, one after the other
         in a worker thread (about a second each). In place, in the table and in
@@ -125,6 +129,11 @@ signals:
 private:
     QUrl writeAndOpen(const QString &html, const QString &baseName, bool landscape);
     void convertNext();
+    //! of: the archived student or event; last: it is deleted next. The id of the new entry or of the
+    //! one with this content
+    QString storeArchive(const QString &entity, const QString &of, const QVariantMap &fields, const QString &html, bool last);
+    QString archiveStudent(const QString &studentId, bool last);
+    QString archiveEvent(const QString &eventId, bool last);
 
     DataService *m_data;
     QList<QPair<QString, QString>> m_legacyArchives;   // entity, id still to convert

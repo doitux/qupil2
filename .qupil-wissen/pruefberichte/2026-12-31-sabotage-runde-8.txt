@@ -1,0 +1,80 @@
+Sabotage Runde 8 von PR #33, 31.12.2026: nur die Fälle, deren Stelle oder Test sich seit ccaf9eb6 geändert hat. Code bc29b17e; die vier Fälle, die beim ersten Mal nicht oder anders auffielen, noch einmal auf a67156d6 (danach nur Tests).
+
+== Phase 4
+Sabotage check 2026-12-31 19:24, commit bc29b17e, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 N the task editor deletes only what it showed  (theTaskEditorTouchesOnlyWhatItsUserChanged) – caught: Compared lists have different sizes. Actual   (titles) size: 2 Expected ((QStringList { u"Bourrée"_s, u"Etüde Nr. 3"_s, u"Tonleiter"_s })) size: 3
+caught       P4 N the task editor writes only what was changed  (theTaskEditorTouchesOnlyWhatItsUserChanged) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, id(0)).value(u"hints"_s).toString()): "langsam" Expected (u"Metronom 60"_s)                  
+caught       P4 N typed into a deleted task is not lost  (aTaskDeletedElsewhereWhileItWasChangedStays) – caught: Compared values are not the same Actual   (now.size()): 0 Expected (1)         : 1
+caught       P4 N a past programme is written in  (whatWasShownIsWrittenIn) – caught: Compared values are not the same Actual   (m_store->select(u"external_piece"_s).size()): 0 Expected (1)                                          : 1
+caught       P4 N others play it on  (programmesPastAndToCome) – caught: Compared values are not the same Actual   (programme(next)): "" Expected (u"Duo Ben 11"_s): "Duo Ben 11"
+caught       P4 N written in is not from outside  (programmesPastAndToCome) – caught: Compared values are not the same Actual   (programme(past)): "Duo Ada Ben 10 extern, Solo Ada 10 extern" Expected (played)         : "Duo Ada Ben 10, Solo Ada 1
+caught       P4 N an older Qupil's programme: what was over  (aPieceOutsideAnyGroupKeepsItsName) – caught: Compared values are not the same Actual   (row.value(u"title"_s).toString()): "" Expected (u"Menuett"_s)                    : "Menuett"
+caught       P4 N an older Qupil's programme: what was to come  (aProgrammeAnOlderQupilLeftBehind) – caught: 'm_data->event(later).value(u"programme"_s).toList().isEmpty()' returned FALSE. ()
+caught       P4 N as old as on that day  (programmesPastAndToCome) – caught: Compared values are not the same Actual   (programme(past)): "Duo Ada Ben 11, Solo Ada 11" Expected (played)         : "Duo Ada Ben 10, Solo Ada 10"
+caught       P4 N leaving a programme to come is not final  (aProgrammeToComeHasThePieceAgainWhenTheStudentIsBack) – caught: Compared values are not the same Actual   (m_data->event(event).value(u"programme"_s).toList().size()): 0 Expected (1)                                          
+NOT CAUGHT   P4 N without a day the piece goes  (deletedOnTheDayOfTheEvent) – NOT CAUGHT
+caught       P4 N written in is what was shown  (whatWasShownIsWrittenIn) – caught: Compared values are not the same Actual   (after.first().toMap().value(key)) : QVariant(QString,Duo) Expected (before.first().toMap().value(key)): QVariant(QStr
+caught       P4 N written in once  (whatWasShownIsWrittenIn) – caught: Compared values are not the same Actual   (m_store->select(u"external_piece"_s).size()): 2 Expected (1)                                          : 1
+NOT CAUGHT   P4 N another copy taken out leaves the entry  (whatWasShownIsWrittenIn) – NOT CAUGHT
+caught       P4 N an event not here yet loses nothing  (anEventNotYetHereLosesNothing) – caught: Compared values are not the same Actual   (m_store->get(u"event_item"_s, item).value(u"deleted"_s).toInt()): 1 Expected (0)                                     
+WRONG FAILURE P4 N a written-in item names the deleted student's piece  (whatWasShownIsWrittenIn) – WRONG FAILURE: FAIL!  : TestArchive::whatWasShownIsWrittenIn() Compared values are not the same Actual   (m_data->event(event).value(u"programme"_s).toList().size()): 0 Expect
+caught       P4 N an unchanged order is not written  (theOrderOfTasksIsAChangeOnlyWhenItWasChanged) – caught: Compared values are not the same Actual   (titles())  : "A C D" Expected (u"C A D"_s): "C A D"
+caught       P4 N a changed order is written  (theOrderOfTasksIsAChangeOnlyWhenItWasChanged) – caught: Compared values are not the same Actual   (titles())  : "C A D" Expected (u"D C A"_s): "D C A"
+caught       P4 N UI the task window leaves an unchanged note  (UI tasks-note-elsewhere) – caught at step 9: the task is there, and the tablet's note
+caught       P4 N an earlier task that stays behind is no order  (theOrderOfTasksIsAChangeOnlyWhenItWasChanged) – caught: Compared values are not the same Actual   (titles())  : "C A D" Expected (u"A C D"_s): "A C D"
+caught       P4 N programme: the student's archive shows what was played  (whatWasShownIsWrittenIn) – caught: '!m_docs->studentArchiveHtml(ben).contains(QRegularExpression(u">\\s*Duo\\s*<"_s))' returned FALSE. (<html><head><meta charset="utf-8"><title>Archiveintrag: Ben
+caught       P4 N programme: the performance noted is what was played  (whatWasShownIsWrittenIn) – caught: 'played.first().value(u"description"_s).toString().endsWith(u"Duo, 2. Satz"_s)' returned FALSE. (Sommervorspiel, :  - Duo)
+caught       P4 N programme: nobody of the group is left  (aFinishedProgrammeNamesWhoPlayed) – caught: day, nobody of the group is left) Compared values are not the same Actual   (names()): "Beispiel, Lena" Expected (before) : "Ben \u00B7 Beispiel, Lena"
+caught       P4 N programme: gone before it was finished  (whoLeftBeforeItWasFinishedDidNotPlay) – caught: 'names.contains(u"Ben"_s) && !names.contains(u"Lena"_s)' returned FALSE. (Ben · Beispiel, Lena)
+caught       P4 N the task editor: one of an earlier lesson is never deleted  (anEarlierTaskTakenAlongElsewhereIsNotDeleted) – caught: Compared values are not the same Actual   (t.value(u"deleted"_s).toInt()): 1 Expected (0)                            : 0
+caught       P4 N edited and done: it stays in its lesson  (anEarlierTaskEditedAndDoneKeepsBoth) – caught: hint) Compared values are not the same Actual   (t.value(u"date"_s).toString()): "2026-11-17" Expected (movedElsewhere ? day : given) : "2026-11-10"
+caught       P4 N edited and done: emptied it is closed  (anEarlierTaskEditedAndDoneKeepsBoth) – caught: Compared values are not the same Actual   (t.value(u"closed"_s).toString())     : "" Expected (Clock::today().toString(Qt::ISODate)): "2026-12-31"
+caught       P4 N edited and done: the others are still at it  (anEarlierGroupTaskDoneByOneStaysOpenForTheOthers) – caught: Compared values are not the same Actual   (t.value(u"closed"_s).toString().isEmpty()): 0 Expected (m == b)                                   : 1
+caught       P4 N programme: another copy takes the place  (aGroupsPieceStaysInTheProgramme) – caught: the copy the item names) Compared values are not the same Actual   (programme().size()): 0 Expected (1)                 : 1
+NOT CAUGHT   P4 N programme: the item goes with the last copy  (aGroupsPieceStaysInTheProgramme) – NOT CAUGHT
+caught       P4 N deleted for all: it leaves a programme to come  (aPieceDeletedForAllLeavesTheProgrammesToCome) – caught: Compared values are not the same Actual   (m_data->event(events.last()).value(u"programme"_s).toList().size()): 1 Expected (0)                                  
+caught       P4 N deleted for all: what was played stays  (aPieceDeletedForAllLeavesTheProgrammesToCome) – caught: Compared values are not the same Actual   (past.size()): 0 Expected (1)          : 1
+caught       P4 N deleted: whichever copy the item names  (aPieceOfWhoLeftDoesNotKeepAProgrammeToCome) – caught: last one alone, the item names who left) Compared values are not the same Actual   (m_data->event(events.last()).value(u"programme"_s).toList().size()): 1 Expec
+caught       P4 N for all: who came back  (whoCameBackIsInTheGroup) – caught: Compared values are not the same Actual   (m_store->get(u"piece"_s, hers).value(u"state"_s).toInt()): 1 Expected (3)                                            
+caught       P4 N deleted for one: the others keep theirs  (aTaskDeletedForOneStaysForTheOthers) – caught: window still has it) Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"deleted"_s).toInt() != 0): 1 Expected (taken)              
+caught       P4 N a closed copy stays in its lesson  (aClosedCopyStaysInItsLesson) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"date"_s).toString()): "2026-11-17" Expected (given)                             
+caught       P4 N taken out on two devices: nobody plays it  (aPieceTakenOutOnTwoDevicesIsOut) – caught: copies taken out) Compared values are not the same Actual   (programme.size()): 1 Expected (students ? 1 : 0): 0
+caught       P4 N put off: still to come  (aPostponedEventIsStillToCome) – caught: piece of her own) 'withoutHer()' returned FALSE. (Beispiel, Lena)
+caught       P4 N put off: it took place later  (aPostponedEventIsStillToCome) – caught: piece of her own) 'withoutHer()' returned FALSE. (Beispiel, Lena)
+caught       P4 N for all: who is new is not counted at what is there  (whoIsNewGetsNothingOld) – caught: Compared values are not the same Actual   (m_data->reached(u"note"_s, note)): 3 Expected (2)                               : 2
+caught       P4 N the written-in item is the same one  (whatIsChangedInAPastProgrammeArrives) – caught: order, after the student is deleted here) Compared lists differ at index 0. Actual   (shown): "Menuett" Expected (removed ? QStringList({ u"Menuett"_s, u"Gavott
+caught       P4 N typed: who has the task keeps it  (whatWasTypedReachesWhoStillHasTheTask) – caught: this lesson) Compared values are not the same Actual   (kept.value(u"deleted"_s).toInt()): 1 Expected (0)                               : 0
+caught       P4 N typed: only who lost it gets it anew  (whatWasTypedReachesWhoStillHasTheTask) – caught: this lesson) Compared values are not the same Actual   (m_store->select(u"task"_s, u"membership_id = ?"_s, { ben }).size()): 2 Expected (1)                     
+caught       P4 N typed: the new copy belongs to the others  (whatWasTypedReachesWhoStillHasTheTask) – caught: this lesson) Compared values are not the same Actual   (m_store->get(u"task"_s, anew.first().toMap().value(u"id"_s).toString()).value(u"group_key"_s)): QVariant
+caught       P4 N a note from one's plan is for all when said  (aNoteFromOnesPlanIsForAllWhenSaid) – caught: Compared values are not the same Actual   (m_data->notes(ben).size()): 0 Expected (1)                        : 1
+caught       P4 N a piece deleted elsewhere: the item of a past event stays  (aPieceDeletedElsewhereStaysInAPastProgramme) – caught: tablet was offline) Compared values are not the same Actual   (shown.size()): 0 Expected (1)           : 1
+42 of 46 caught; build restored: ok
+
+== Phase 4, die vier Fälle noch einmal mit geschärften Tests
+Sabotage check 2026-12-31 20:01, commit a67156d6, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 N without a day the piece goes  (deletedOnTheDayOfTheEvent) – caught: began before) 'm_store->select(u"event_item"_s, u"event_id = ?"_s, { open }).isEmpty()' returned FALSE. ()
+caught       P4 N another copy taken out leaves the entry  (whatWasShownIsWrittenIn) – caught: Compared values are not the same Actual   (m_data->event(event).value(u"programme"_s).toList().size()): 0 Expected (1)                                          
+caught       P4 N a written-in item names the deleted student's piece  (whatWasShownIsWrittenIn) – caught: Compared values are not the same Actual   (m_data->event(event).value(u"programme"_s).toList().size()): 0 Expected (1)                                          
+caught       P4 N programme: the item goes with the last copy  (theLastCopyOfWhoLeftTakesTheItemAlong) – caught: Compared values are not the same Actual   (m_store->select(u"event_item"_s, u"deleted = 0"_s).size()): 1 Expected (0)                                           
+4 of 4 caught; build restored: ok
+
+== Phase 3
+Sabotage check 2026-12-31 19:38, commit bc29b17e, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R2 UI no 'Nur für mich' in a group  (UI practice-private-note) – caught at step 49: no more "^Nur für mich$"
+caught       R2 UI note from a plan keeps 'Nur für mich'  (UI practice-private-note) – caught at step 38: the note from the plan is only for me
+caught       R3 UI 'Nur für mich' needs one student  (UI practice-private-note) – caught at step 71: no more "^Nur für mich$"
+caught       R4 UI copy of a private note stays private  (UI practice-private-note) – caught at step 57: the copy is not public
+caught       R5 UI an old note window keeps 'Nur für mich'  (UI practice-private-note) – caught at step 125: the note stays only for me
+caught       R7 planToNote passes the gate (its own and finishPlan's)  (planToNoteRefusesAPlanMadePrivateMeanwhile) – caught: 'note.isEmpty()' returned FALSE. ()
+caught       R6 UI the note window refuses an old text over a new range  (UI practice-private-note) – caught at step 133: the range marked elsewhere stays private
+caught       R7 UI the plan window passes what it loaded  (UI practice-private-note) – caught at step 163: the plan marked elsewhere stays private
+caught       R7 UI a copy asks its source  (UI practice-private-note) – caught at step 177: the copy of a note made private meanwhile is not public
+caught       R7 UI the old task editor asks the gate before writing  (UI practice-private-note) – caught at step 92: no task from a plan marked private meanwhile
+caught       R8 UI the note window passes the loaded switch  (UI practice-private-note) – caught at step 141: the switched note keeps its text
+caught       R8 UI the old task editor passes what it loaded  (UI practice-private-note) – caught at step 92: no task from a plan marked private meanwhile
+12 of 12 caught; build restored: ok
+
+== Phase 3, der letzte Fall noch einmal
+Sabotage check 2026-12-31 20:14, commit a67156d6, cases tools/dev/sabotage-phase-3.json, local Qt 6.4.2
+caught       R8 UI the old task editor passes what it loaded  (UI practice-private-note) – caught at step 92: no task from a plan marked private meanwhile
+1 of 1 caught; build restored: ok

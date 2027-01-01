@@ -1171,6 +1171,13 @@ void Database::persistClock()
 
 qint64 Database::nextLocalSeq()
 {
+    // Asked every time, inside the transaction: the app and the sync each have their connection, and
+    // both write changes of this device. A number given out twice would lose one of the two (S1)
+    QSqlQuery q(connection());
+    q.prepare(u"SELECT MAX(seq) FROM change_log WHERE origin = ?"_s);
+    q.addBindValue(localOrigin());
+    if (q.exec() && q.next())
+        m_localSeq = std::max(m_localSeq, q.value(0).toLongLong());
     return ++m_localSeq;
 }
 
@@ -1292,8 +1299,19 @@ bool Database::verifiedBackupTo(const QString &file, QString *error, QByteArray 
 bool Database::resetDeviceId()
 {
     m_localSeq = 0;
+    // What was written here before is still from here (Store::isFromHere). Until now: the device the backup is
+    // of may go on, and what it writes from then on comes from another one
+    bool kept = true;
+    if (!m_deviceId.isEmpty() && connection().tables().contains(u"field_clock"_s)) {
+        QSqlQuery q(connection());
+        q.prepare(u"SELECT MAX(time) FROM field_clock WHERE origin = ?"_s);
+        q.addBindValue(originNumber(m_deviceId));
+        const QString before = meta(u"device_ids_before"_s);
+        kept = q.exec() && q.next()
+            && setMeta(u"device_ids_before"_s, (before.isEmpty() ? QString() : before + u',') + m_deviceId + u':' + QString::number(q.value(0).toLongLong()));
+    }
     m_deviceId = newId();
-    const bool ok = setMeta(u"device_id"_s, m_deviceId);
+    const bool ok = setMeta(u"device_id"_s, m_deviceId) && kept;
     if (connection().tables().contains(u"origin"_s))
         m_localOrigin = originNumber(m_deviceId);
     return ok;

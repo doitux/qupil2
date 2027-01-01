@@ -479,7 +479,7 @@
   "edits": [
    {
     "file": "src/app/DataServicePractice.cpp",
-    "find": "    if (onlyForMe && groupCopies(u\"note\"_s, id).size() > 1)\n        return false;\n",
+    "find": "    if (onlyForMe && everyCopy(u\"note\"_s, id).size() > 1)\n        return false;\n",
     "replace": ""
    }
   ],
@@ -839,8 +839,8 @@
   "edits": [
    {
     "file": "qml/editors/LessonEditor.qml",
-    "find": "            Nav.toast(result)\n            return   // the lesson was not saved: neither is its card's setting (review round 2)",
-    "replace": "            Nav.toast(result)"
+    "find": "            notSaved(result)\n            return   // the lesson was not saved: neither is its card's setting (review round 2)",
+    "replace": "            notSaved(result)"
    }
   ],
   "ui": {
@@ -1254,8 +1254,8 @@
    },
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
-    "replace": "    const QStringList copies"
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    const QString left"
    }
   ],
   "unit": {
@@ -1389,8 +1389,8 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    bool ok = true;",
-    "replace": "    bool ok = true;"
+    "find": "    if (!gateAllows(u\"note\"_s, id, forAll, loaded, loadedPrivate))\n        return false;\n    const QStringList copies =",
+    "replace": "    const QStringList copies ="
    }
   ],
   "unit": {
@@ -1415,12 +1415,17 @@
   }
  },
  {
-  "name": "R7 planToNote passes the gate",
+  "name": "R7 planToNote passes the gate (its own and finishPlan's)",
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return {};\n    const QStringList copies",
-    "replace": "    const QStringList copies"
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return {};\n    const QString note = addNote(plan",
+    "replace": "    const QString note = addNote(plan"
+   },
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    const QString left"
    }
   ],
   "unit": {
@@ -1464,8 +1469,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {",
-    "replace": "if (!Data.updateNote(noteId, date, content, shared, (Data.get(\"note\", noteId) || {}).content || \"\", loadedPrivate)) {"
+    "find": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {",
+    "replace": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, (Data.get(\"note\", noteId) || {}).content || \"\", loadedPrivate)) {"
    }
   ],
   "ui": {
@@ -1584,8 +1589,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QStringList copies",
-    "replace": "    const QStringList copies"
+    "find": "    if (!gateAllows(u\"plan\"_s, planId, forAll, loaded, false))\n        return false;\n    const QString left",
+    "replace": "    const QString left"
    }
   ],
   "unit": {
@@ -1689,8 +1694,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)",
-    "replace": "Data.savePlan(membershipId, planId, date, content, shared, (Data.get(\"plan\", planId) || {}).content || \"\")"
+    "find": "planId ? textToSave(loadedPlan) : content, shared, loadedPlan)",
+    "replace": "planId ? textToSave(loadedPlan) : content, shared, (Data.get(\"plan\", planId) || {}).content || \"\")"
    }
   ],
   "ui": {
@@ -1824,8 +1829,8 @@
   "edits": [
    {
     "file": "qml/editors/NoteEditor.qml",
-    "find": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {",
-    "replace": "if (!Data.updateNote(noteId, date, content, shared, loadedStored, true)) {"
+    "find": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {",
+    "replace": "if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, true)) {"
    }
   ],
   "ui": {

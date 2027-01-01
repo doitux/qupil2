@@ -14,6 +14,8 @@ Sheet {
     property string studentId
     property string activityId
     property var draft: ({})
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
 
     function edit(student, activity, continuous) {
         studentId = student
@@ -21,6 +23,7 @@ Sheet {
         draft = activity ? Data.get("activity", activity)
                          : { continuous: continuous ? 1 : 0, description: "", weekday: 0, time: "17:00",
                              date: Data.today(), end_date: "", single_kind: 0, continuous_kind: 0 }
+        loaded = activity ? fields() : ({})
         open()
     }
     function set(key, value) {
@@ -32,16 +35,18 @@ Sheet {
     readonly property bool continuous: draft.continuous === 1
     title: continuous ? qsTrId("activity.regular") : qsTrId("activity.irregular")
     canAccept: (draft.description || "").trim() !== ""
-    onAccepted: {
-        const fields = {
+    function fields() {
+        return {
             student_id: studentId, continuous: draft.continuous, description: draft.description.trim(),
             weekday: draft.weekday, time: draft.time, date: draft.date, end_date: draft.end_date,
             single_kind: draft.single_kind, continuous_kind: draft.continuous_kind
         }
+    }
+    onAccepted: {
         if (activityId)
-            Data.update("activity", activityId, fields)
-        else
-            Data.create("activity", fields)
+            saveForm(editor, "activity", activityId)
+        else if (Data.create("activity", fields()) === "")
+            notSaved()
     }
 
     InputField {

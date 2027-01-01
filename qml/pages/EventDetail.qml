@@ -20,6 +20,12 @@ Item {
 
     signal back()
 
+    // Deleted on another device while it is asked for here
+    onEventChanged: {
+        if (!event.id)
+            finish.close()
+    }
+
     function move(index, delta) {
         moveTo(index, index + delta)
     }
@@ -214,6 +220,7 @@ Item {
 
             Segmented {
                 Layout.maximumWidth: 360
+                enabled: !!detail.event.id
                 options: [0, 1]
                 value: detail.event.state || 0
                 labelFor: (v) => v === 0 ? qsTrId("event.state.planned") : qsTrId("event.state.done")
@@ -604,11 +611,12 @@ Item {
         onAccepted: {
             const title = detail.event.title || ""
             // Only what is in the archive is deleted (S1, as for a student)
-            if (Docs.archiveEvent(detail.eventId) === "") {
+            const problem = Docs.archiveAndDeleteEvent(detail.eventId)
+            if (problem === "archive") {
                 removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
                 return
             }
-            if (!Data.deleteEvent(detail.eventId)) {
+            if (problem !== "") {
                 removalProblem.tell(qsTrId("event.archive_delete"), qsTrId("booklet.error.save"))
                 return
             }
@@ -630,7 +638,10 @@ Item {
         rejectText: qsTrId("common.cancel")
         acceptText: qsTrId("common.delete")
         onAccepted: {
-            Data.deleteEvent(detail.eventId)
+            if (!Data.deleteEvent(detail.eventId)) {
+                removalProblem.tell(qsTrId("event.delete.title"), qsTrId("booklet.error.save"))
+                return
+            }
             detail.back()
         }
     }

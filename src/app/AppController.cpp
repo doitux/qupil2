@@ -113,6 +113,7 @@ AppController::AppController(const QString &dataDir, QObject *parent)
         refreshLegacyFolders();
 
     connect(m_store.get(), &Store::dataChanged, this, &AppController::infoChanged);
+    connect(m_store.get(), &Store::cameBack, this, &AppController::tellStudentsBack, Qt::QueuedConnection);   // the window closes first
     // Phones and tablets: test mode ends when Qupil goes to the background (the real data is
     // there again for the lesson, and for the reminders scheduled meanwhile)
     if (qGuiApp) {
@@ -1347,6 +1348,19 @@ void AppController::joinDecided()
 {
     if (m_db->isOpen() && !m_db->meta(u"ask_before_joining"_s).isEmpty())
         m_db->setMeta(u"ask_before_joining"_s, QString());
+}
+
+void AppController::tellStudentsBack()
+{
+    if (m_phase != Ready || !m_store)
+        return;
+    const QStringList names = m_store->takeBroughtBack(), events = m_store->takeBroughtBack(true);
+    if (m_store->takeViewsOutdated())
+        m_store->notifyReset();   // brought back by the sync's own connection, perhaps by one that brought nothing else
+    if (!names.isEmpty())
+        emit studentsCameBack(names);
+    if (!events.isEmpty())
+        emit eventsCameBack(events);
 }
 
 void AppController::syncArrived()

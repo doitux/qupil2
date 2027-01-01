@@ -14,6 +14,8 @@ Sheet {
 
     property string itemId
     property var draft: ({})
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     property string borrowerName
     readonly property var current: { if (Data.revision < 0 || editor.itemId === "") return ({}); return Data.get("library_item", editor.itemId) }
     readonly property bool lent: (current.lent_to || "") !== "" && borrowerName !== ""
@@ -22,6 +24,7 @@ Sheet {
     function edit(id) {
         itemId = id
         draft = id ? Data.get("library_item", id) : { author: "", title: "", publisher: "", number: Data.nextLibraryNumber() }
+        loaded = id ? fields() : ({})
         lendTo = ""
         open()
     }
@@ -39,13 +42,15 @@ Sheet {
 
     title: itemId ? qsTrId("library.edit") : qsTrId("library.new")
     canAccept: (draft.title || "").trim() !== ""
-    onAccepted: {
-        const fields = { author: (draft.author || "").trim(), title: draft.title.trim(),
+    function fields() {
+        return { author: (draft.author || "").trim(), title: draft.title.trim(),
                          publisher: (draft.publisher || "").trim(), number: Math.max(0, parseInt(draft.number) || 0) }
+    }
+    onAccepted: {
         if (itemId)
-            Data.update("library_item", itemId, fields)
-        else
-            Data.create("library_item", fields)
+            saveForm(editor, "library_item", itemId)
+        else if (Data.create("library_item", fields()) === "")
+            notSaved()
     }
 
     InputField {

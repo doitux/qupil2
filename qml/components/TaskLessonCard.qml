@@ -148,6 +148,7 @@ Control {
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText   // "<b> ab Takt 9" is text
                         text: row.modelData.title
                         color: row.closed ? Theme.textMuted : Theme.text
                         font.strikeout: row.closed
@@ -169,6 +170,7 @@ Control {
                         Layout.fillWidth: true
                         Layout.leftMargin: 14
                         wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
                         text: "–  " + modelData
                         color: Theme.text
                         font.family: Theme.fontFamily

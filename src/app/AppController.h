@@ -273,6 +273,8 @@ public:
     bool awaitingSync() const;
     //! The first sync is done: from now on this is normal data
     void syncArrived();
+    //! After every sync, also a failed one, and at the start: who is back and was not told yet
+    Q_INVOKABLE void tellStudentsBack();
     //! A sync brought changes: App.info again (e.g. heldBack), also when none could be shown
     void refreshInfo() { emit infoChanged(); }
     /*!
@@ -314,6 +316,9 @@ public:
     }
 
 signals:
+    //! Deleted here or elsewhere, but another device still had something of theirs (Store::bringBackHidden)
+    void studentsCameBack(const QStringList &names);
+    void eventsCameBack(const QStringList &titles);
     void keyboardHeightChanged();
     void testModeChanged();
     void testModeErrorChanged();

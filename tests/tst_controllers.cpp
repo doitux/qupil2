@@ -507,6 +507,39 @@ private:
     QTemporaryDir m_settings;
 
 private slots:
+    void whoWasBroughtBackIsInTheListAtOnce()
+    {
+        // The sync brought them back on its own connection and had nothing else, or failed after it:
+        // the views load anew with the window (review round 1 of PR #33)
+        Device d;
+        QVERIFY(d.start());
+        QStringList told;
+        int loaded = 0;
+        connect(d.app.get(), &AppController::studentsCameBack, this, [&](const QStringList &names) { told = names; });
+        connect(d.app->store(), &Store::dataChanged, this, [&] { ++loaded; });
+        d.app->tellStudentsBack();
+        QCOMPARE(loaded, 0);
+        QVERIFY(d.app->database()->setMeta(u"brought_back"_s, u"Lena Muster"_s) && d.app->database()->setMeta(u"views_outdated"_s, u"1"_s));
+        d.app->tellStudentsBack();
+        QCOMPARE(told, QStringList { u"Lena Muster"_s });
+        QCOMPARE(loaded, 1);
+        // An event is told as one, not as a student (round 3)
+        QStringList events;
+        connect(d.app.get(), &AppController::eventsCameBack, this, [&](const QStringList &titles) { events = titles; });
+        told.clear();
+        QVERIFY(d.app->database()->setMeta(u"events_back"_s, u"Vorspiel"_s) && d.app->database()->setMeta(u"views_outdated"_s, u"1"_s));
+        d.app->tellStudentsBack();
+        d.app->tellStudentsBack();   // once
+        QCOMPARE(events, QStringList { u"Vorspiel"_s });
+        QCOMPARE(told, QStringList());
+        QCOMPARE(loaded, 2);
+        // Something of theirs alone, a plan: nobody is told, and it is there at once (round 4)
+        QVERIFY(d.app->database()->setMeta(u"views_outdated"_s, u"1"_s));
+        d.app->tellStudentsBack();
+        d.app->tellStudentsBack();
+        QCOMPARE(loaded, 3);
+    }
+
     void initTestCase()
     {
         QVERIFY(m_settings.isValid());
@@ -1796,6 +1829,33 @@ private slots:
         QVERIFY(waitUntil([&] { return ended.count() == 3; }));
         QCOMPARE(ended.at(2).at(1).toString(), QString());
         QVERIFY(!data.isCoupled(student) && !data.linkMayRemain(student));
+    }
+
+    void aCouplingThatIsNotSavedLeavesNoLink()
+    {
+        // The link is made first, then the entry here. When the entry is refused (here: the student
+        // was deleted meanwhile), the app knows nothing of the link: it goes again (OP-112)
+        FakeCloud cloud;
+        signIn(cloud);
+        Device device;
+        QVERIFY(device.start());
+        Database db;
+        QVERIFY(db.open(QDir(device.temp.path()).filePath(u"unsaved.db"_s)));
+        Store store(&db);
+        DataService data(&store, nullptr);
+        const QString student = store.create(u"student"_s, { { u"forename"_s, u"Lena"_s } });
+        BookletService service(device.app.get(), &data, device.sync.get(), nullptr);
+        QSignalSpy coupled(&service, &BookletService::coupled);
+        cloud.holdNext("/shares");
+        service.couple(student);
+        QVERIFY(waitUntil([&] { return cloud.holding(); }));
+        QVERIFY(store.remove(u"student"_s, student));
+        cloud.release();
+        QVERIFY(waitUntil([&] { return coupled.count() == 1; }));
+        QCOMPARE(coupled.at(0).at(1).toString(), u"save"_s);
+        QVERIFY(waitUntil([&] { return cloud.links.isEmpty(); }, 5000));
+        QCOMPARE(cloud.made, 1);
+        QVERIFY(waitUntil([&] { return !service.busy(); }));
     }
 
     void coupledAnewNotesWhatHadEnded()

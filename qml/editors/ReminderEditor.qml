@@ -14,6 +14,8 @@ Sheet {
 
     property string reminderId
     property var draft: ({})
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     readonly property var students: { if (Data.revision < 0) return undefined; return Data.students("") }
     readonly property var lessons: { if (Data.revision < 0) return undefined; return Data.reminderLessons() }
 
@@ -23,6 +25,7 @@ Sheet {
                          : { text: "", mode: lesson ? 3 : student ? 2 : 0, student_id: student || "",
                              lesson_id: lesson || "", sound: 0 }
         // From a student's page: "only at a lesson" offers their individual lesson first
+        loaded = reminder ? fields() : ({})
         preferredLesson = ""
         if (student) {
             const s = Data.student(student)
@@ -46,13 +49,15 @@ Sheet {
     title: qsTrId("reminder.edit.title")
     canAccept: (draft.text || "").trim() !== "" && (draft.mode !== 2 || (draft.student_id || "") !== "")
                && (draft.mode !== 3 || (draft.lesson_id || "") !== "")
-    onAccepted: {
-        const fields = { text: draft.text.trim(), mode: draft.mode, student_id: draft.mode === 2 ? draft.student_id : "",
+    function fields() {
+        return { text: draft.text.trim(), mode: draft.mode, student_id: draft.mode === 2 ? draft.student_id : "",
                          lesson_id: draft.mode === 3 ? draft.lesson_id : "", sound: draft.sound ? 1 : 0 }
+    }
+    onAccepted: {
         if (reminderId)
-            Data.update("reminder", reminderId, fields)
-        else
-            Data.create("reminder", fields)
+            saveForm(editor, "reminder", reminderId)
+        else if (Data.create("reminder", fields()) === "")
+            notSaved()
     }
 
     InputField {

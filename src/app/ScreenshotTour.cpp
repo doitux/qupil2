@@ -419,7 +419,7 @@ void ScreenshotTour::addSampleBirthdays()
         const QDate d = days.value(s.value(u"forename"_s).toString());
         if (!d.isValid())
             continue;
-        data->updateStudent(s.value(u"id"_s).toString(), { { u"birthday"_s, d.toString(Qt::ISODate) } });
+        data->update(u"student"_s, s.value(u"id"_s).toString(), { { u"birthday"_s, d.toString(Qt::ISODate) } });
         if (d.month() == today.month() && d.day() == today.day())
             m_birthdayStudent = s.value(u"id"_s).toString();
     }

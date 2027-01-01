@@ -230,6 +230,21 @@ QString withoutAuthor(const QString &html)
     return out;
 }
 
+QString contentOnly(QString html)
+{
+    static const QRegularExpression foot(uR"(<p class="muted"><i>Qupil [^<]*qupil\.de</i></p>)"_s);
+    static const QRegularExpression day(uR"((</h1>)<p>[^<]*</p>)"_s);   // right below the name
+    html.remove(foot);
+    if (const auto m = day.match(html); m.hasMatch())
+        html.replace(m.capturedStart(), m.capturedLength(), m.captured(1));
+    return html;
+}
+
+bool sameContent(const QString &a, const QString &b)
+{
+    return a == b || contentOnly(a) == contentOnly(b);
+}
+
 namespace {
 const QString kInternalStart = QStringLiteral("<!--qupil-internal-->");
 const QString kInternalEnd = QStringLiteral("<!--/qupil-internal-->");

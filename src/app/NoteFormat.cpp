@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QList>
 #include <QStringList>
+#include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextDocument>
@@ -88,7 +89,7 @@ int stylesOf(const QTextCharFormat &format)
     readers understand it too; a literal mark-up character gets a backslash
     where it would otherwise be read as one.
 */
-QString writeLine(const Line &line, bool first)
+QString writeLine(const Line &line)
 {
     // Atoms: mark-up or one literal character
     struct Atom
@@ -135,8 +136,8 @@ QString writeLine(const Line &line, bool first)
         // "+", "=" and "%" only next to another one ("x+y" stays as it is, "C++" becomes "C\+\+")
         if ((a.c == u'+' || a.c == u'=' || (a.c == u'%' && g_privateRanges)) && (next == a.c || previous == a.c))
             escape = true;
-        if (first && out.isEmpty() && a.c == u'<')
-            escape = true;   // a note never starts with "<": that is HTML
+        if (out.trimmed().isEmpty() && a.c == u'<')
+            escape = true;   // no line starts with "<", each can become a point of its own: that is HTML
         if (escape)
             out += u'\\';
         out += a.c;
@@ -213,7 +214,7 @@ QString write(QList<Line> lines)
                 break;
             line.removeLast();
         }
-        out << writeLine(line, out.isEmpty());
+        out << writeLine(line);
     }
     return out.join(u'\n');
 }
@@ -222,11 +223,18 @@ QString write(QList<Line> lines)
 
 bool isHtml(const QString &note)
 {
-    for (const QChar c : note) {
-        if (!c.isSpace())
-            return c == u'<';
-    }
-    return false;
+    // What Qupil 1.x and Qt wrote: a document, or a known tag that is closed again. Not "< 60 bpm",
+    // "<3", "<f in Takt 8" (louder up to forte) or "<b> ab Takt 9": read as HTML such a point lost
+    // its beginning or was empty, and gone when it was saved (S1)
+    static const QString attributes = u"(?:\\s+[a-z:-]+\\s*=[^>]*)?\\s*"_s;
+    static const auto options = QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption;
+    static const QRegularExpression whole(u"^\\s*<(?:!DOCTYPE|!--|\\?xml|(?:html|head|body)%1>|(?:br|hr|img|meta|link)%1/?>)"_s.arg(attributes), options);
+    static const QRegularExpression opened(u"^\\s*<(style|title|p|b|i|u|s|em|strong|span|div|font|center|big|small|strike|del|ins|sub|sup|h[1-6]|"
+                                           u"ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|a|pre|code|tt|blockquote)%1>"_s.arg(attributes), options);
+    if (whole.match(note).hasMatch())
+        return true;
+    const QRegularExpressionMatch tag = opened.match(note);
+    return tag.hasMatch() && note.indexOf(u"</"_s + tag.captured(1), tag.capturedEnd(), Qt::CaseInsensitive) >= 0;
 }
 
 QString fromDocument(const QTextDocument &document)
@@ -344,7 +352,11 @@ QString Block::text() const
 
 QList<Block> blocks(const QString &note)
 {
-    const QStringList lines = normalized(note).split(u'\n');
+    QStringList lines = normalized(note).split(u'\n');
+    // Each becomes a text of its own: marked, so that none is taken for HTML (as in writeLine)
+    for (QString &line : lines)
+        if (const auto first = std::find_if_not(line.cbegin(), line.cend(), [](QChar c) { return c.isSpace(); }); first != line.cend() && *first == u'<')
+            line.insert(first - line.cbegin(), u'\\');
     const auto blank = [](const QString &line) { return line.trimmed().isEmpty(); };
     // Blocks only when an empty line stands between two lines with text
     bool grouped = false;

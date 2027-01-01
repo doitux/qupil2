@@ -829,7 +829,14 @@ Item {
         finishRemoval(id, name, withArchive)
     }
     function finishRemoval(id, name, archived) {
-        if (!Data.deleteStudent(id)) {
+        // Archived once more in the same step: ending the coupling took a while, and what came
+        // meanwhile belongs into the archive as well (S1, OP-103)
+        const problem = archived ? Docs.archiveAndDeleteStudent(id) : Data.deleteStudent(id) ? "" : "delete"
+        if (problem === "archive") {
+            removalProblem.tell(qsTrId("archive.failed"), qsTrId("archive.failed_detail"))
+            return
+        }
+        if (problem !== "") {
             removalProblem.tell(qsTrId("student.delete_kept"), qsTrId("student.delete_failed"))
             return
         }
@@ -2189,6 +2196,7 @@ Item {
                         }
                         Text {
                             id: blockHeading
+                            textFormat: Text.PlainText   // "<b> ab Takt 9" is text
                             x: 18
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - moreBadge.width - 14

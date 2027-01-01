@@ -34,6 +34,13 @@ is one row with all its fields.
 * Merging is per field: the newer write wins (larger `time`, the larger device id
   on a tie). Different fields of the same student changed on two devices both
   survive.
+* Fields that only make sense together are written together: when one of them changes, the store
+  writes all of them with the same time (`Schema::together`: the day and the times of a lesson, the
+  date and the time of an event, the weekday and the time of an activity but not its end, whose a
+  reminder is, to whom and since when music is lent). The last change then counts as a
+  whole on every device. A new
+  description of a rented instrument says that one is rented (`Schema::saysToo`). A form that stayed open over a sync asks: when both sides changed such
+  fields, nothing is saved, and the form shows the new ones first (`DataService::saveForm`). An older Qupil still sends the one field.
 * Two fields are put together instead, whoever wrote last: `coupling.questions` (every question once,
   read is read) and `coupling.practice_days` (per day the word that counts, `Booklet::dayCounts`). They
   hold what several devices of the teacher heard from a student, and nothing is ever taken out of them
@@ -49,8 +56,8 @@ is one row with all its fields.
   and then writes begins a `Store::Transaction` before the first of both (`check_one_step` and, for the
   gate of notes and plans, `check_gate` in `tools/dev/check-rules.py` demand it). Archiving is such a
   step: the archive holds what is there when it is written. Written is only what differs from the stored
-  record at the moment of saving; a field a form sends back unchanged although it was changed elsewhere
-  while the form was open is OP-108. A write here takes over the time of the value it replaces first, so it is the newest on
+  record at the moment of saving, and a form sends only what its user changed since it was opened
+  (`DataService::changedFields`; `check_forms` demands it). A write here takes over the time of the value it replaces first, so it is the newest on
   every device, also when another device's clock is ahead.
 * `field_clock` remembers which write each value came from: once per record
   (field `''`, normally its creation) and once more only for fields changed
@@ -227,6 +234,57 @@ then it refuses sync with that device.
 
 Automatic sync: when a paired device appears, 15 seconds after a change, every
 5 minutes and when the app comes back to the front.
+
+## Deleted here, written there
+
+A student deleted on one device while another had something of theirs that was not synced yet:
+the note would be stored at a deleted lesson and seen nowhere, and it is in no archive. When a
+sync is done – not in the middle, the deletion may still come – `Store::bringBackHidden` looks at
+what arrived (kept in `meta`, so a sync that broke off is made up for). Such a student is there
+again as a former one, without a lesson time, and Qupil says so in a window. On the device that
+deleted, everything counts that the archive would show and that was not known there at the deletion
+(`Schema::archived`: texts, but also a phone number, the end of a piece, lent music); `applyRemote`
+compares what the archive would show before and after a change, so what is sent again or emptied is
+nothing new. A test changes each field and looks whether the archive shows it, so a field added
+later cannot be forgotten. It counts also when the student is back already for another reason: that
+device remembers what went with the student (`gone_with/…` in `meta`), so that something deleted on
+purpose before or after stays deleted. A question or an answer to a task that another device had
+read from the booklet counts too, a question also in a coupling that has ended. A reminder that went
+with its student or lesson here, but had become somebody else's on another device, is there again
+without them; so is one of a deleted lesson with a new text.
+The same holds for an event that was archived and deleted. Its programme is not removed with it but
+stays under it, seen nowhere; so when the device that deleted it learns of a piece another had added,
+or of another title, it only has to bring back the event, and every device has it whole. What was
+taken out of the programme before stays out. `deleted` says why: 1 is taken out by itself, 2
+(`Store::Whole`) is an event whose programme is still under it, or a student and the pieces that went
+with them. So a piece taken out before its student was deleted
+does not name them in a past programme, and nothing has to be guessed. An older Qupil writes 1 for all and
+takes every value but 0 for deleted. It removes the programme with the event and does not tell what it
+knew: an event it deleted stays deleted (decision of 31.12.2026, OP-119).
+A piece put in a programme elsewhere, whose student was deleted here, brings the student back: their
+archive does not say that they play. (A group's piece named by the copy of another player does not.)
+A plan that became a note or tasks, or was joined with the next one, is there again when another device
+had added something to it: nobody deleted that
+(`taken_over/…` in `meta`). A plan deleted on purpose stays deleted. What is left
+of a plan is a new one for the next lesson, not the old one written over.
+A past programme does not depend on the student's records: when a student is deleted, what the
+programme showed is written into it once (`DataService::keepProgrammes`), as an `external_piece`
+of the same `event_item`, so what another device changes at the item arrives. Its `piece_id` names the
+deleted student's own piece. Both together mean "a student's piece, written in"; an
+`external_id` alone is a contribution from outside. Past is what had begun when the student was
+deleted; an event that was put off after that does not show it.
+The same for what is saved on this device: a note, a piece, a lesson … for a student, a lesson or an event
+that was deleted elsewhere while its window was open brings them back at once (`Store::showWritten`, in the
+transaction of the save); also when something that was there is really changed, not when it is saved as it
+was. A piece or a lesson that is deleted itself is not saved, the window says so.
+What a new device gets with its first sync is history and stays as it is; when that sync breaks off, who was
+written about or deleted on the device meanwhile comes back as after any other (`Store::hasWritten`). What
+a device wrote before a backup of it was loaded is still its own (`device_ids_before` in `meta`, with the
+time of its last change: the device the backup is of may go on). Archive entries are
+never written over: each archiving with other content is an entry of its own. The id of an entry is
+made of the student (or event) and the content, so the same archiving on two devices is one entry
+and two students of one name have two. Archived and deleted at once, each device makes an entry with
+an id of its own: deleted on two devices, there are two of the same (none could be missing).
 
 ## Code
 

@@ -6,6 +6,7 @@
 using Qupil::inWorker;
 using Qupil::inWorkerForData;
 
+#include <QScopeGuard>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -707,6 +708,7 @@ void SyncController::syncNow()
     const quint64 generation = m_accountGeneration;
     const auto done = [this, generation](const Result &r) {
         setBusy(false);
+        const auto told = qScopeGuard([this] { m_app->tellStudentsBack(); });   // whatever became of the sync
         const bool sameAccount = generation == m_accountGeneration;
         if (!sameAccount && r.status != FolderSync::Status::Ok) {
             // Disconnected meanwhile: an error of the account before is no news any more

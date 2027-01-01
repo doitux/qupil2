@@ -446,6 +446,7 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     };
 
     // 1. Download what is new for us (before uploading, so relayed changes are complete)
+    m_store->beginSync();
     const VersionVector known = m_store->versionVector();
     bool oldFormat = false;
     for (auto it = remote.cbegin(); it != remote.cend(); ++it) {
@@ -480,6 +481,8 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     // Files of older versions bring one change per field: compact them like an updated database
     if (oldFormat && !db->compactChangeLog(&m_error))
         return Status::Failed;
+
+    s.broughtBack = m_store->bringBackHidden();   // all of the folder is known here now
 
     if (m_readOnly)
         return Status::Ok;   // loadInto: only what is in the folder, nothing of its own into it

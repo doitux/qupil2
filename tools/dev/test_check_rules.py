@@ -911,6 +911,61 @@ def _(root):
     return options
 
 
+# ---------------------------------------------------------------- forms (OP-108, OP-110)
+
+FORM = ("Sheet {\n    property var draft: ({})\n    property var loaded: ({})\n    function edit(id) {\n        loaded = fields()\n    }\n"
+        "    onAccepted: {\n"
+        "        if (!Data.updatePiece(id, Data.changedFields(loaded, fields)))\n            notSaved()\n    }\n}\n")
+
+
+def form_repo(root, qml):
+    make_repo(root)
+    (root / "qml").mkdir(exist_ok=True)
+    (root / "qml/Form.qml").write_text(qml, encoding="utf-8")
+    return {"extra": ["check_forms"]}
+
+
+@case("a form that saves what was changed and looks at the answer passes", "")
+def _(root):
+    return form_repo(root, FORM)
+
+
+@case("a form that saves with the sheet passes", "")
+def _(root):
+    return form_repo(root, FORM.replace("if (!Data.updatePiece(id, Data.changedFields(loaded, fields)))\n            notSaved()", "saveForm(editor, \"event\", id)"))
+
+
+@case("a form that writes past the sheet fails", "saveForm(editor, …) of Sheet.qml")
+def _(root):
+    return form_repo(root, FORM.replace("Data.updatePiece(id, ", "Data.update(\"event\", id, "))
+
+
+@case("a form saved with the sheet needs what it would have sent", "loaded is not what the form would have sent")
+def _(root):
+    return form_repo(root, FORM.replace("if (!Data.updatePiece(id, Data.changedFields(loaded, fields)))\n            notSaved()", "saveForm(editor, \"event\", id)")
+                               .replace("loaded = fields()", "loaded = draft"))
+
+
+@case("a form that sends its whole draft fails", "sends the whole draft")
+def _(root):
+    return form_repo(root, FORM.replace("Data.changedFields(loaded, fields)", "fields"))
+
+
+@case("a form that compares with the record instead of what it would send fails", "loaded is not what the form")
+def _(root):
+    return form_repo(root, FORM.replace("loaded = fields()", "loaded = draft"))
+
+
+@case("a form that does not look at the answer fails", "is not looked at")
+def _(root):
+    return form_repo(root, FORM.replace("if (!Data.update", "Data.update").replace("fields)))\n            notSaved()", "fields))"))
+
+
+@case("one field set outside a form is no form", "")
+def _(root):
+    return form_repo(root, "Menu {\n    onTriggered: Data.updatePiece(id, { state: 1 }, true)\n}\n")
+
+
 def main():
     failed = 0
     for name, expect, build in CASES:

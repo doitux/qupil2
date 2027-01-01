@@ -15,11 +15,15 @@ Sheet {
     property string membershipId
     property string pieceId
     property var draft: ({})
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     property bool forAll: true
     property var info: ({})
     property bool showError: false
 
     readonly property int groupSize: info.groupSize || 1
+    //! Whom "for all" reaches: a new piece the group, one that is there those who have it
+    readonly property int reached: pieceId === "" || Data.revision < 0 ? groupSize : Data.reached("piece", pieceId)
     readonly property var genres: { if (Data.revision < 0) return undefined; return Data.listSetting("genres") }
     readonly property var composers: { if (Data.revision < 0) return undefined; return Data.composers() }
 
@@ -37,6 +41,7 @@ Sheet {
             draft = { composer: "", title: "", genre: "", duration: 0, state: 1, start_date: Data.today(), end_date: "" }
             forAll = defaultForAll
         }
+        loaded = piece ? fields() : ({})
         open()
     }
     function set(key, value) {
@@ -47,16 +52,17 @@ Sheet {
 
     title: pieceId ? qsTrId("piece.edit") : qsTrId("piece.add")
     canAccept: (draft.title || "").trim() !== ""
-    onAccepted: {
-        const fields = {
+    function fields() {
+        return {
             composer: (draft.composer || "").trim(), title: draft.title.trim(), genre: draft.genre || "",
             duration: draft.duration || 0, state: draft.state || 0, start_date: draft.start_date || "",
             end_date: draft.end_date || ""
         }
-        if (pieceId)
-            Data.updatePiece(pieceId, fields, forAll && groupSize > 1)
-        else
-            Data.addPiece(membershipId, fields, forAll && groupSize > 1)
+    }
+    onAccepted: {
+        const all = forAll && reached > 1
+        if (pieceId ? !Data.updatePiece(pieceId, Data.changedFields(loaded, fields()), all) : Data.addPiece(membershipId, fields(), all) === "")
+            notSaved()
     }
 
     InputField {
@@ -131,8 +137,8 @@ Sheet {
         }
     }
     SwitchRow {
-        visible: editor.groupSize > 1
-        text: qsTrId("note.save_for_all", editor.groupSize)
+        visible: editor.reached > 1
+        text: editor.pieceId === "" ? qsTrId("note.save_for_all", editor.reached) : qsTrId("note.change_for_all", editor.reached)
         hint: qsTrId("note.save_for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
@@ -144,7 +150,7 @@ Sheet {
         iconName: "trash"
         text: qsTrId("piece.delete")
         onClicked: {
-            Data.deletePiece(editor.pieceId, editor.forAll && editor.groupSize > 1)
+            Data.deletePiece(editor.pieceId, editor.forAll && editor.reached > 1)
             editor.dismiss()
         }
     }

@@ -593,6 +593,45 @@ def check_one_step():
             fail("Ein Schritt", "tools/dev/check-rules.py", f"{full} in ONE_STEP_NOT_NEEDED does not exist any more")
 
 
+# ---------------------------------------------------------------- forms (OP-108, OP-110)
+#
+# A form with a draft of a record saves only what its user changed: another device may have changed
+# the rest while it was open. And a save that did not work is never taken for one that did.
+
+FORM_DRAFT = re.compile(r"\bproperty var draft\b")
+FORM_SAVE = re.compile(r"\bData\.(update|updatePiece|saveForm|saveLesson)\s*\(")
+# Sheet.saveForm: asks for what belongs together (day and time, whose a reminder is) as well
+FORM_BY_SHEET = re.compile(r"(?<![.\w])saveForm\s*\(")
+
+
+def check_forms():
+    for path in sorted((ROOT / "qml").rglob("*.qml")):
+        text = without_comments(path.read_text(encoding="utf-8"))
+        name = path.relative_to(ROOT).as_posix()
+        if not FORM_DRAFT.search(text):
+            continue
+        saves = FORM_SAVE.search(text) or FORM_BY_SHEET.search(text)
+        if saves and not re.search(r"\bloaded = [^\n]*\bfields\(\)", text):
+            fail("Formular", name, "loaded is not what the form would have sent when it was opened (loaded = fields()): what it "
+                                   "proposed or trimmed would count as a change by its user")
+        for m in FORM_SAVE.finditer(text):
+            if m.group(1) == "update":
+                fail("Formular", name, "Data.update(…) in a form – saveForm(editor, …) of Sheet.qml, which shows what was changed "
+                                       "elsewhere of fields that belong together (Schema::together)")
+                continue
+            depth, end = 1, m.end()
+            while end < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[end], 0)
+                end += 1
+            call = text[m.start():end]
+            if "loaded" not in call or (m.group(1) not in ("saveLesson", "saveForm") and "Data.changedFields(" not in call):
+                fail("Formular", name, f"Data.{m.group(1)}(…) sends the whole draft – Data.changedFields(loaded, fields), so that "
+                                       "what another device changed meanwhile stays")
+            before = text[max(0, m.start() - 60):m.start()]
+            if not re.search(r"(?:if\s*\([^\n]*|=\s*|\?\s*!?|!)$", before):
+                fail("Formular", name, f"the answer of Data.{m.group(1)}(…) is not looked at – notSaved() keeps the window with what was typed")
+
+
 # ---------------------------------------------------------------- the gate (decision 19.12.2026)
 
 GATE = "gateAllows("
@@ -601,6 +640,7 @@ GATE = "gateAllows("
 GATE_NOT_NEEDED = {
     "addNote": "a new note: nothing was loaded (a copy's source is asked with sourceNowPrivate)",
     "postponePlan": "moves a plan to the next lesson; joins texts read now, nothing from a window",
+    "planInto": "the plan of a lesson's day for savePlan (a new text), postponePlan (a text read now) and finishPlan (asked the gate for its plan); joined with the text there as it is now",
     "setNoteVisibility": "writes only the switch the window changed, never a text",
     "keepNotePrivate": "only makes private (the safe direction)",
     "appendToNote": "adds a block to the note of the day as it is now (planToTasks asked the gate for its plan); updateNote asks the gate again",
@@ -941,6 +981,7 @@ def main():
     check_write_paths()
     check_gate()
     check_one_step()
+    check_forms()
     check_file_dialogs()
     check_worker_threads()
     check_replace_decisions()

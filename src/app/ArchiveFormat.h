@@ -32,6 +32,14 @@ QString compactBody(const QString &legacyHtml, QString *title = nullptr);
 QString withoutAuthor(const QString &html);
 
 /*!
+    The same content, made at another time: the foot of the page (year, version of Qupil) and the
+    day a student was archived do not count.
+*/
+bool sameContent(const QString &a, const QString &b);
+//! That content
+QString contentOnly(QString html);
+
+/*!
     Marks a part of an entry as internal: it belongs to the teacher's archive and is
     shown in Qupil, but stays out of the PDF that may be passed on (D-34). The marks are
     HTML comments, so older versions simply show the part.

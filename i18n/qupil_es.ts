@@ -662,6 +662,21 @@
         <source>Do you really want to delete the selected lesson?</source>
         <translation>¿Seguro que desea eliminar la clase seleccionada?</translation>
     </message>
+    <message id="lesson.time_changed">
+        <source>The day or time of this lesson was changed on another device meanwhile. The new one is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the lesson window; nothing was saved yet</extracomment>
+        <translation>El día o la hora de esta clase se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.</translation>
+    </message>
+    <message id="event.time_changed">
+        <source>The day or time was changed on another device meanwhile. The new one is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the window of an event or an activity; nothing was saved yet</extracomment>
+        <translation>El día o la hora se han cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora el nuevo horario. Compruébelo y guarde de nuevo.</translation>
+    </message>
+    <message id="reminder.changed_elsewhere">
+        <source>When this reminder comes was changed on another device meanwhile. The new choice is shown here now. Please check it and save again.</source>
+        <extracomment>Message in the reminder window; nothing was saved yet</extracomment>
+        <translation>El momento de este recordatorio se ha cambiado mientras tanto en otro dispositivo. Aquí se muestra ahora la nueva elección. Compruébela y guarde de nuevo.</translation>
+    </message>
     <message id="lesson.individual_one_student">
         <source>An individual lesson can only have one student. Please change the number of students to save.</source>
         <translation>Una clase individual solo puede tener un alumno. Cambie el número de alumnos para guardar.</translation>
@@ -1377,8 +1392,8 @@
         </translation>
     </message>
     <message id="task.for_all_hint">
-        <source>Each student gets their own and answers for themselves</source>
-        <translation>Cada uno recibe las suyas y responde por sí mismo</translation>
+        <source>Each student gets their own and answers for themselves. What is changed is changed for those who already have it.</source>
+        <translation>Cada uno recibe las suyas y responde por sí mismo. Un cambio vale para quienes ya lo tienen.</translation>
     </message>
     <message id="task.plan_hint">
         <source>Planned as tasks: after the lesson, what was covered becomes the student&apos;s tasks.</source>
@@ -1443,6 +1458,14 @@
         <translation>
             <numerusform>Guardar para %n alumno</numerusform>
             <numerusform>Guardar para los %n alumnos</numerusform>
+        </translation>
+    </message>
+    <message id="note.change_for_all" numerus="yes">
+        <source>Change for all %n students who have it</source>
+        <extracomment>Switch in the editor of a group&apos;s note, plan or piece that is there already: who joined the group later has none.</extracomment>
+        <translation>
+            <numerusform>Cambiar para %n alumno que lo tiene</numerusform>
+            <numerusform>Cambiar para los %n alumnos que lo tienen</numerusform>
         </translation>
     </message>
     <message id="note.save_for_all_hint">
@@ -3982,6 +4005,21 @@ Antes, Qupil hace una copia de seguridad que podrá restaurar justo después. En
     <message id="archive.failed_detail">
         <source>The archive entry could not be saved and checked. Nothing was deleted.</source>
         <translation>No se pudo guardar y comprobar la entrada de archivo. No se ha eliminado nada.</translation>
+    </message>
+    <message id="sync.student_back.title">
+        <source>%1 is back</source>
+        <extracomment>Dialog title; %1: a student&apos;s name or the title of an event</extracomment>
+        <translation>%1 está de vuelta</translation>
+    </message>
+    <message id="sync.student_back">
+        <source>There was still an entry that was not known when deleting, here or on another device. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
+        <extracomment>%1: a student&apos;s name</extracomment>
+        <translation>Había todavía una entrada que no se conocía al eliminar, aquí o en otro dispositivo. Para que no se pierda nada, %1 vuelve a estar en la lista de alumnos, sin horario de clase. Después de leerla, archive y elimine una vez más. Las preguntas y respuestas del cuaderno de práctica estarán entonces en el archivo.</translation>
+    </message>
+    <message id="sync.event_back">
+        <source>Something in this event had been changed, here or on another device, that was not known when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</source>
+        <extracomment>Dialog; the title says which event is back</extracomment>
+        <translation>Aquí o en otro dispositivo se había cambiado algo de este evento que no se conocía al eliminar. Para que no se pierda nada, vuelve a estar en la lista con su programa. Después de leerlo, archive y elimine una vez más.</translation>
     </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>

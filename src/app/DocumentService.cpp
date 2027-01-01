@@ -29,6 +29,7 @@
 #include <QTextFrame>
 #include <QTimer>
 #include <QThread>
+#include <QUuid>
 
 #include "ArchiveFormat.h"
 #include "Clock.h"
@@ -721,7 +722,7 @@ QString DocumentService::programmeHtml(const QString &eventId) const
     return page(qtTrId("event.program.doc_title"), body);
 }
 
-QString DocumentService::archiveEvent(const QString &eventId)
+QString DocumentService::archiveEvent(const QString &eventId, bool last)
 {
     Qupil::Store::Transaction write(m_data->m_store);
     const QVariantMap e = m_data->get(u"event"_s, eventId);
@@ -733,22 +734,12 @@ QString DocumentService::archiveEvent(const QString &eventId)
     // As for a student: a read that failed must not look like "nothing there" (S1)
     const int failedBefore = m_data->failedReads();
     const QString html = programmeHtml(eventId);
-    const QVariantList entries = m_data->eventArchive();
     if (m_data->failedReads() != failedBefore) {
         qWarning("Archive: a read failed, the event is not archived");
         return {};
     }
-    // An entry with other content stays: it can be another event of the same day and title, or this
-    // one's programme before it was changed (S1, as for a student)
-    for (const QVariant &v : entries) {
-        const QVariantMap a = v.toMap();
-        if (a.value(u"title"_s).toString() == title
-            && TextPack::unpack(m_data->get(u"event_archive"_s, a.value(u"id"_s).toString()).value(u"content"_s).toString()) == html)
-            return write.end(true) ? a.value(u"id"_s).toString() : QString();
-    }
-    // Stored packed: archive entries are large and rarely opened
-    const QString made = m_data->create(u"event_archive"_s, { { u"title"_s, title }, { u"content"_s, TextPack::pack(html) } });
-    return write.end(!made.isEmpty()) ? made : QString();
+    const QString id = storeArchive(u"event_archive"_s, eventId, { { u"title"_s, title } }, html, last);
+    return write.end(!id.isEmpty()) ? id : QString();
 }
 
 // ---------------------------------------------------------------------------- student archive
@@ -919,16 +910,22 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
     // Recitals and events the student took part in (through their pieces, group copies too)
     QList<QStringList> events;
     for (const QVariant &v : m_data->rows(
-             u"SELECT DISTINCT e.date, e.title, p.composer, p.title AS piece FROM event_item i "
+             u"SELECT DISTINCT i.id, i.event_id FROM event_item i "
              u"JOIN event e ON e.id = i.event_id AND e.deleted = 0 "
              u"JOIN piece p ON p.id = i.piece_id "
              u"WHERE i.deleted = 0 AND (p.membership_id IN (SELECT id FROM membership WHERE student_id = ?) "
-             u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE group_key <> '' AND membership_id IN "
-             u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date"_s, { studentId, studentId })) {
-        const QVariantMap e = v.toMap();
-        const QString composer = e.value(u"composer"_s).toString();
-        events << QStringList { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"title"_s).toString(),
-                                (composer.isEmpty() ? QString() : composer + u": "_s) + e.value(u"piece"_s).toString() };
+             u"OR (p.group_key <> '' AND p.group_key IN (SELECT group_key FROM piece WHERE deleted <> 1 AND group_key <> '' AND membership_id IN "
+             u"(SELECT id FROM membership WHERE student_id = ?)))) ORDER BY e.date, e.id, i.position, i.id"_s, { studentId, studentId })) {
+        // As the programme shows it: a piece written in is not what the repertoire says today
+        const QVariantMap e = m_data->get(u"event"_s, v.toMap().value(u"event_id"_s).toString());
+        const QVariantMap row = m_data->programmeRow(e, m_data->get(u"event_item"_s, v.toMap().value(u"id"_s).toString()));
+        if (row.isEmpty())
+            continue;
+        const QString composer = row.value(u"composer"_s).toString();
+        const QStringList line { m_data->formatDate(e.value(u"date"_s).toString()), e.value(u"title"_s).toString(),
+                                 (composer.isEmpty() ? QString() : composer + u": "_s) + row.value(u"title"_s).toString() };
+        if (!events.contains(line))
+            events << line;
     }
     if (!events.isEmpty())
         body += u"<h2>"_s + esc(qtTrId("archive.doc.events")) + u"</h2>"_s
@@ -990,7 +987,78 @@ QString DocumentService::studentArchiveHtml(const QString &studentId) const
     return page(qtTrId("archive.entry") + u": "_s + name, body);
 }
 
-QString DocumentService::archiveStudent(const QString &studentId)
+QString DocumentService::archiveAndDeleteStudent(const QString &studentId)
+{
+    // One step: what the sync brings between "archived" and "deleted" would be deleted and in no
+    // archive (S1, OP-103)
+    Qupil::Store::Transaction write(m_data->m_store);
+    if (archiveStudent(studentId, true).isEmpty())
+        return u"archive"_s;
+    return write.end(m_data->deleteStudent(studentId)) ? QString() : u"delete"_s;
+}
+
+QString DocumentService::archiveAndDeleteEvent(const QString &eventId)
+{
+    Qupil::Store::Transaction write(m_data->m_store);
+    if (archiveEvent(eventId, true).isEmpty())
+        return u"archive"_s;
+    return write.end(m_data->deleteEvent(eventId)) ? QString() : u"delete"_s;
+}
+
+QString DocumentService::storeArchive(const QString &entity, const QString &of, const QVariantMap &fields,
+                                      const QString &html, bool last)
+{
+    // An entry is never written over: other content is another entry – an earlier state, another
+    // event of that name, another device's archive of the same student (S1). The same content of the
+    // same student again is the entry that is there: its id is made of both, on every device. Two
+    // students of one name have one each, whatever is written about them (review round 1 of PR #33); an
+    // entry whose id does not tell whose it is stays alone, the name says nothing: it can have been
+    // corrected since (round 2). Better one entry too many.
+    // Before it is deleted it gets an entry of its own, in place of one that is there: another
+    // device may have taken that one out of the archive already, and then there would be none
+    Qupil::Store *store = m_data->m_store;
+    Qupil::Store::Transaction write(store);
+    const auto stored = [&](const QString &id) { return TextPack::unpack(store->get(entity, id).value(u"content"_s).toString()); };
+    const int failedBefore = m_data->failedReads();
+    const auto idOf = [&](int n) {
+        return QUuid::createUuidV5(QUuid(u"5d0f3c52-3b0e-5f0b-9a55-7f1f0c2a4e02"_s),
+                                   u"%1\n%2\n"_s.arg(of).arg(n) + ArchiveFormat::contentOnly(html)).toString(QUuid::WithoutBraces);
+    };
+    int n = 0;
+    QString own = idOf(n++);
+    while (store->get(entity, own).value(u"deleted"_s).toInt() != 0)
+        own = idOf(n++);   // one taken out of the archive stays out: the next number
+    const bool known = store->exists(entity, own);
+    QStringList same;
+    if (known && ArchiveFormat::sameContent(stored(own), html))
+        same << own;
+    if (store->exists(entity, of) && store->get(entity, of).value(u"deleted"_s).toInt() == 0 && ArchiveFormat::sameContent(stored(of), html))
+        same << of;   // an older Qupil 2's
+    QString id = last ? QString() : same.value(0);
+    if (m_data->failedReads() != failedBefore) {
+        qWarning("Archive: an entry cannot be read, nothing is archived");
+        return {};
+    }
+    if (id.isEmpty()) {
+        QVariantMap entry = fields;
+        entry.insert(u"content"_s, TextPack::pack(html));   // packed: large and rarely opened
+        // The last one has an id no other device makes too: taken out there, it would be gone here
+        entry.insert(u"id"_s, last || known ? Qupil::newId() : own);
+        id = store->create(entity, entry);
+        // Read back: only an entry that can be unpacked to exactly what was written counts as
+        // archived (D-29, I-20: no deletion on an unconfirmed archive)
+        if (id.isEmpty() || stored(id) != html)
+            return {};
+        // One with the student's own id is an older Qupil 2's: on another device it may still write a
+        // longer archive into it, that must not be deleted
+        for (const QString &before : std::as_const(same))
+            if (before != of && !store->remove(entity, before))
+                return {};
+    }
+    return write.end(true) ? id : QString();
+}
+
+QString DocumentService::archiveStudent(const QString &studentId, bool last)
 {
     Qupil::Store::Transaction write(m_data->m_store);
     const QVariantMap s = m_data->get(u"student"_s, studentId);
@@ -1005,38 +1073,7 @@ QString DocumentService::archiveStudent(const QString &studentId)
         return {};
     }
     const QVariantMap fields { { u"forename"_s, s.value(u"forename"_s) }, { u"surname"_s, s.value(u"surname"_s) },
-                               { u"content"_s, TextPack::pack(html) },
                                { u"archived_on"_s, m_data->today() } };
-    Qupil::Store *store = m_data->m_store;
-    // The archive entry has the student's id: archiving again updates it (as in Qupil 1.x),
-    // also an entry that was deleted before. The earlier content of an entry that is still
-    // there is kept first as an entry of its own, with its own date (S1); an entry the teacher
-    // deleted is replaced without a copy.
-    bool ok = true;
-    const QVariantMap earlier = store->get(u"student_archive"_s, studentId);
-    if (!earlier.isEmpty()) {
-        // (unless it is exactly what is written now: then nothing would be lost)
-        if (earlier.value(u"deleted"_s).toInt() == 0 && !earlier.value(u"content"_s).toString().isEmpty()
-            && TextPack::unpack(earlier.value(u"content"_s).toString()) != html) {
-            const QString copy = store->create(u"student_archive"_s, {
-                { u"forename"_s, earlier.value(u"forename"_s) }, { u"surname"_s, earlier.value(u"surname"_s) },
-                { u"content"_s, earlier.value(u"content"_s) }, { u"archived_on"_s, earlier.value(u"archived_on"_s) } });
-            ok = !copy.isEmpty();
-        }
-        QVariantMap again = fields;
-        again.insert(u"deleted"_s, 0);
-        ok = ok && store->update(u"student_archive"_s, studentId, again);
-    } else {
-        QVariantMap withId = fields;
-        withId.insert(u"id"_s, studentId);
-        ok = !store->create(u"student_archive"_s, withId).isEmpty();
-    }
-    if (!write.end(ok))
-        return {};
-    // Read back what was stored: only an entry that can be unpacked to exactly what was
-    // written counts as archived (D-29, I-20: no deletion on an unconfirmed archive)
-    const QVariantMap stored = store->get(u"student_archive"_s, studentId);
-    if (stored.value(u"deleted"_s).toInt() != 0 || TextPack::unpack(stored.value(u"content"_s).toString()) != html)
-        return {};
-    return studentId;
+    const QString id = storeArchive(u"student_archive"_s, studentId, fields, html, last);
+    return write.end(!id.isEmpty()) ? id : QString();
 }

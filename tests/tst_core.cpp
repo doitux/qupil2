@@ -25,6 +25,7 @@
 #include <QTemporaryDir>
 #include <QCryptographicHash>
 #include <QTest>
+#include <QTimeZone>
 #include <QUuid>
 
 #include <algorithm>
@@ -1720,6 +1721,586 @@ private slots:
         QCOMPARE(FolderSync(nullptr, &cloud).unlock(u"Bratsche 4/4"_s, &status, FolderSync::Want::Existing), first);
     }
 
+    void whatCameAfterTheDeletionIsSeen_data()
+    {
+        QTest::addColumn<bool>("deleterFirst");
+        QTest::addColumn<QString>("what");
+        for (const bool first : { true, false })
+            for (const char *what : { "note", "plan", "membership", "edited" })
+                QTest::addRow("%s, %s", what, first ? "the deletion is synced first" : "the note is synced first") << first << QString::fromLatin1(what);
+    }
+
+    void whatCameAfterTheDeletionIsSeen()
+    {
+        // The laptop archives and deletes Lena, the iPad was offline and has something of hers that
+        // the laptop does not know. It is not in the archive, so it must be seen (S1, OP-103;
+        // decision of 29.12.2026: she is there again, without a lesson)
+        QFETCH(bool, deleterFirst);
+        QFETCH(QString, what);
+        MemoryFolder cloud;
+        Database a, b;
+        QFile::remove(file(u"back-a.db"_s));
+        QFile::remove(file(u"back-b.db"_s));
+        QVERIFY(a.open(file(u"back-a.db"_s)) && b.open(file(u"back-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s } });
+        const QString lesson = laptop.create(u"lesson"_s, { { u"name"_s, u"EU Lena"_s }, { u"active"_s, 1 } });
+        const QString membership = laptop.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, lena }, { u"start_date"_s, u"2024-09-01"_s } });
+        const QString old = laptop.create(u"note"_s, { { u"membership_id"_s, membership }, { u"content"_s, u"Tonleiter"_s } });
+        FolderSync fa(&laptop, &cloud), fb(&ipad, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fa.unlock(u"Bratsche 4/4"_s, &status);
+        FolderSync::Stats onLaptop, onIpad;
+        QCOMPARE(fa.run(key, u"Laptop"_s, &onLaptop), FolderSync::Status::Ok);
+        QCOMPARE(fb.run(key, u"iPad"_s, &onIpad), FolderSync::Status::Ok);
+        QVERIFY(onLaptop.broughtBack.isEmpty() && onIpad.broughtBack.isEmpty());
+
+        QString came = old;
+        QString where = membership;
+        if (what == u"edited"_s) {
+            QVERIFY(ipad.update(u"note"_s, old, { { u"content"_s, u"Tonleiter in Terzen"_s } }));
+        } else {
+            if (what == u"membership"_s)   // a second lesson the laptop does not know, with a note
+                where = ipad.create(u"membership"_s, { { u"lesson_id"_s, lesson }, { u"student_id"_s, lena }, { u"start_date"_s, u"2026-12-01"_s } });
+            came = ipad.create(what == u"plan"_s ? u"plan"_s : u"note"_s, { { u"membership_id"_s, where }, { u"content"_s, u"Bourrée"_s } });
+        }
+        QVERIFY(laptop.remove(u"note"_s, old) && laptop.remove(u"membership"_s, membership) && laptop.remove(u"student"_s, lena));
+
+        onLaptop = {};
+        onIpad = {};
+        QStringList told;
+        for (int i = 0; i < 4; ++i) {
+            const bool turn = (i % 2 == 0) == deleterFirst;
+            QCOMPARE(turn ? fa.run(key, u"Laptop"_s, &onLaptop) : fb.run(key, u"iPad"_s, &onIpad), FolderSync::Status::Ok);
+            told += turn ? std::exchange(onLaptop.broughtBack, {}) : std::exchange(onIpad.broughtBack, {});
+        }
+        QVERIFY(!told.isEmpty());
+        QCOMPARE(told.first(), u"Lena Muster"_s);
+        for (Store *s : { &laptop, &ipad }) {
+            QCOMPARE(s->get(u"student"_s, lena).value(u"deleted"_s).toInt(), 0);
+            const QVariantMap m = s->get(u"membership"_s, where);
+            QCOMPARE(m.value(u"deleted"_s).toInt(), 0);
+            QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));   // no lesson in the timetable
+            QCOMPARE(m.value(u"previous_name"_s).toString(), u"EU Lena"_s);
+            const QVariantMap n = s->get(what == u"plan"_s ? u"plan"_s : u"note"_s, came);
+            QCOMPARE(n.value(u"deleted"_s).toInt(), 0);
+            QCOMPARE(n.value(u"content"_s).toString(), what == u"edited"_s ? u"Tonleiter in Terzen"_s : u"Bourrée"_s);
+            if (what != u"edited"_s)
+                QCOMPARE(s->get(u"note"_s, old).value(u"deleted"_s).toInt(), 1);   // archived and deleted, stays so
+        }
+        QCOMPARE(laptop.versionVector(), ipad.versionVector());
+        // Archived and deleted once more: that is it, nobody brings her back
+        for (const QVariantMap &n : laptop.select(u"note"_s, u"deleted = 0"_s) + laptop.select(u"plan"_s, u"deleted = 0"_s))
+            QVERIFY(laptop.remove(laptop.exists(u"note"_s, n.value(u"id"_s).toString()) ? u"note"_s : u"plan"_s, n.value(u"id"_s).toString()));
+        for (const QVariantMap &m : laptop.select(u"membership"_s, u"deleted = 0"_s))
+            QVERIFY(laptop.remove(u"membership"_s, m.value(u"id"_s).toString()));
+        QVERIFY(laptop.remove(u"student"_s, lena));
+        QCOMPARE(fa.run(key, u"Laptop"_s, &onLaptop), FolderSync::Status::Ok);
+        QCOMPARE(fb.run(key, u"iPad"_s, &onIpad), FolderSync::Status::Ok);
+        QVERIFY(onLaptop.broughtBack.isEmpty() && onIpad.broughtBack.isEmpty());
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void aTimeKnowsItsMilliseconds()
+    {
+        const qint64 ms = QDateTime(QDate(2026, 12, 29), QTime(12, 0), QTimeZone::utc()).toMSecsSinceEpoch();
+        QCOMPARE(HybridClock::msOf(HybridClock::make(ms, 65535)), ms);   // the counter is no part of it (Ids.h)
+    }
+
+    void ownChangesFromTwoConnectionsAllCount()
+    {
+        // The app and the sync each have their connection to the same data, and both write changes of
+        // this device. Every one has its own number, else it would be missing on all other devices,
+        // and nobody would be told (S1, fresh check of 29.12.2026)
+        const QString path = file(u"two-writers.db"_s);
+        Database app, worker;
+        QVERIFY(app.open(path) && worker.open(path));
+        Store inApp(&app), inSync(&worker);
+        QStringList ids;
+        const auto write = [&ids](Store &s) { ids << s.create(u"note"_s, { { u"content"_s, u"Bourrée %1"_s.arg(ids.size()) } }); };
+        write(inApp);
+        write(inSync);
+        write(inSync);
+        write(inApp);
+        write(inApp);
+        write(inSync);
+        write(inApp);
+        Database tablet;
+        QVERIFY(tablet.open(file(u"two-writers-tablet.db"_s)));
+        Store there(&tablet);
+        QVERIFY(there.applyRemote(inApp.changesSince({})) > 0);
+        for (const QString &id : std::as_const(ids))
+            QVERIFY2(there.exists(u"note"_s, id), qPrintable(id));
+    }
+
+    void whatBelongsTogetherIsChangedTogether_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::addColumn<QVariantMap>("record");
+        QTest::addColumn<QVariantMap>("moved");
+        QTest::addColumn<QVariantMap>("changed");
+        QTest::addColumn<bool>("tabletFirst");
+        for (const bool first : { false, true }) {
+            const QByteArray order = first ? ", the tablet syncs first" : ", the laptop syncs first";
+            QTest::newRow("lesson" + order) << u"lesson"_s
+                << QVariantMap { { u"weekday"_s, 1 }, { u"start_time"_s, u"14:00"_s }, { u"end_time"_s, u"14:45"_s } }
+                << QVariantMap { { u"weekday"_s, 3 }, { u"start_time"_s, u"16:00"_s }, { u"end_time"_s, u"16:45"_s } } << QVariantMap { { u"end_time"_s, u"15:00"_s } } << first;
+            QTest::newRow("event" + order) << u"event"_s << QVariantMap { { u"date"_s, u"2026-06-13"_s }, { u"time"_s, u"18:00"_s } }
+                << QVariantMap { { u"date"_s, u"2026-06-20"_s }, { u"time"_s, u"11:00"_s } } << QVariantMap { { u"time"_s, u"17:00"_s } } << first;
+            QTest::newRow("activity" + order) << u"activity"_s << QVariantMap { { u"continuous"_s, 1 }, { u"weekday"_s, 1 }, { u"time"_s, u"18:00"_s } }
+                << QVariantMap { { u"weekday"_s, 4 }, { u"time"_s, u"10:00"_s } } << QVariantMap { { u"time"_s, u"19:00"_s } } << first;
+            // Whose it is: at a lesson on the tablet, Ben's on the laptop (review round 3 of PR #33)
+            QTest::newRow("reminder" + order) << u"reminder"_s << QVariantMap { { u"mode"_s, 2 }, { u"student_id"_s, u"anna"_s }, { u"lesson_id"_s, QString() } }
+                << QVariantMap { { u"mode"_s, 3 }, { u"student_id"_s, QString() }, { u"lesson_id"_s, u"ensemble"_s } } << QVariantMap { { u"student_id"_s, u"ben"_s } } << first;
+            // Given back on the tablet, another one rented later on the laptop: it is rented
+            QTest::newRow("rental" + order) << u"student"_s << QVariantMap { { u"rental"_s, 1 }, { u"rental_desc"_s, u"Geige 3/4"_s }, { u"rental_since"_s, u"2025-09-01"_s } }
+                << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental_desc"_s, u"Geige 4/4"_s } } << first;
+            QTest::newRow("loan" + order) << u"library_item"_s << QVariantMap { { u"lent_to"_s, u"anna"_s }, { u"lent_since"_s, u"2026-10-01"_s } }
+                << QVariantMap { { u"lent_to"_s, u"clara"_s }, { u"lent_since"_s, u"2026-11-01"_s } } << QVariantMap { { u"lent_to"_s, u"ben"_s } } << first;
+        }
+    }
+    void whatBelongsTogetherIsChangedTogether()
+    {
+        // Moved on the tablet, then made longer on the laptop that does not know it yet: the last change
+        // counts as a whole, not Thursday 16:00 to 15:00 (fresh check of 30.12.2026)
+        QFETCH(QString, entity);
+        QFETCH(QVariantMap, record);
+        QFETCH(QVariantMap, moved);
+        QFETCH(QVariantMap, changed);
+        QFETCH(bool, tabletFirst);
+        Database a, b;
+        QFile::remove(file(u"group-a.db"_s));
+        QFile::remove(file(u"group-b.db"_s));
+        QVERIFY(a.open(file(u"group-a.db"_s)) && b.open(file(u"group-b.db"_s)));
+        Store laptop(&a), tablet(&b);
+        const QString id = laptop.create(entity, record);
+        QVERIFY(tablet.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(tablet.update(entity, id, moved));
+        QTest::qSleep(2);
+        QVERIFY(laptop.update(entity, id, changed));
+        for (const bool toTablet : { tabletFirst, !tabletFirst })
+            QVERIFY((toTablet ? tablet.applyRemote(laptop.changesSince({})) : laptop.applyRemote(tablet.changesSince({}))) >= 0);
+        QVariantMap expected = record;
+        for (auto it = changed.cbegin(); it != changed.cend(); ++it)
+            expected.insert(it.key(), it.value());
+        for (const Store *s : { &laptop, &tablet })
+            for (auto it = expected.cbegin(); it != expected.cend(); ++it)
+                QCOMPARE(s->get(entity, id).value(it.key()).toString(), it.value().toString());
+    }
+    void theEndOfAnActivityIsAChangeOfItsOwn()
+    {
+        // Ended on the tablet, then another time on the laptop that does not know: it has ended
+        Database a, b;
+        QFile::remove(file(u"end-a.db"_s));
+        QFile::remove(file(u"end-b.db"_s));
+        QVERIFY(a.open(file(u"end-a.db"_s)) && b.open(file(u"end-b.db"_s)));
+        Store laptop(&a), tablet(&b);
+        const QString id = laptop.create(u"activity"_s, { { u"continuous"_s, 1 }, { u"weekday"_s, 1 }, { u"time"_s, u"17:00"_s } });
+        QVERIFY(tablet.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(tablet.update(u"activity"_s, id, { { u"end_date"_s, u"2026-12-20"_s } }));
+        QTest::qSleep(2);
+        QVERIFY(laptop.update(u"activity"_s, id, { { u"time"_s, u"17:15"_s } }));
+        QVERIFY(laptop.applyRemote(tablet.changesSince({})) >= 0);
+        QCOMPARE(laptop.get(u"activity"_s, id).value(u"end_date"_s).toString(), u"2026-12-20"_s);
+        QCOMPARE(laptop.get(u"activity"_s, id).value(u"time"_s).toString(), u"17:15"_s);
+    }
+    void whatBelongsToTheStudentBringsThemBack_data()
+    {
+        QTest::addColumn<QString>("what");
+        for (const char *what : { "notes of the student", "activity", "reminder", "coupling" })
+            QTest::newRow(what) << QString::fromLatin1(what);
+    }
+
+    void whatBelongsToTheStudentBringsThemBack()
+    {
+        // Not at a lesson but at the student: a text in the student form, an activity, a reminder; and
+        // a coupling whose link would stay open with nobody to end it (D-33)
+        QFETCH(QString, what);
+        Database a, b;
+        QFile::remove(file(u"own-a.db"_s));
+        QFile::remove(file(u"own-b.db"_s));
+        QVERIFY(a.open(file(u"own-a.db"_s)) && b.open(file(u"own-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"forename"_s, u"Lena"_s } });
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(ipad.bringBackHidden().isEmpty());
+        if (what == u"notes of the student"_s)
+            QVERIFY(ipad.update(u"student"_s, lena, { { u"notes"_s, u"neue Bratsche ab Mai"_s } }));
+        else if (what == u"activity"_s)
+            QVERIFY(!ipad.create(u"activity"_s, { { u"student_id"_s, lena }, { u"description"_s, u"Orchester"_s } }).isEmpty());
+        else if (what == u"reminder"_s)
+            QVERIFY(!ipad.create(u"reminder"_s, { { u"student_id"_s, lena }, { u"mode"_s, 2 }, { u"text"_s, u"Saiten mitbringen"_s } }).isEmpty());
+        else
+            QVERIFY(!ipad.create(u"coupling"_s, { { u"student_id"_s, lena }, { u"share_id"_s, u"7"_s } }).isEmpty());
+        QVERIFY(laptop.remove(u"student"_s, lena));
+
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Lena Muster"_s });
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 0);
+        // Told once, also when the sync failed after it and Qupil was closed
+        {
+            Store later(&a);
+            QCOMPARE(later.takeBroughtBack(), QStringList { u"Lena Muster"_s });
+            QVERIFY(later.takeBroughtBack().isEmpty());
+        }
+        // Only what no archive shows: the student stays deleted
+        QVERIFY(laptop.remove(u"student"_s, lena));
+        ipad.beginSync();
+        QVERIFY(ipad.update(u"student"_s, lena, { { u"recital_interval"_s, 3 } }));
+        for (const char *table : { "activity", "reminder", "coupling" })
+            for (const QVariantMap &r : laptop.select(QLatin1StringView(table)))
+                QVERIFY(laptop.remove(QLatin1StringView(table), r.value(u"id"_s).toString()));
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(ipad.changesSince({})) >= 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+    }
+
+    void aLessonTheDeleterDidNotKnowIsSeenHere()
+    {
+        // Only the student's deletion comes: this device's own lesson and note are hidden by it
+        Database a, b;
+        QVERIFY(a.open(file(u"lesson-a.db"_s)) && b.open(file(u"lesson-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        const QString m = ipad.create(u"membership"_s, { { u"student_id"_s, lena } });
+        QVERIFY(!ipad.create(u"note"_s, { { u"membership_id"_s, m }, { u"content"_s, u"Bourrée"_s } }).isEmpty());
+        QVERIFY(laptop.remove(u"student"_s, lena));
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QCOMPARE(ipad.bringBackHidden(), QStringList { u"Muster"_s });
+    }
+
+    void whoComesBackComesWithEverything_data()
+    {
+        QTest::addColumn<bool>("withText");
+        QTest::newRow("a changed text and a plan") << true;
+        QTest::newRow("two lessons, a note and a plan") << false;
+    }
+
+    void whoComesBackComesWithEverything()
+    {
+        // More than one reason at once: the plan is seen, too, though she is back for another; and a
+        // lesson only the iPad knew, with nothing in it, is over like the others (29.12.2026)
+        QFETCH(bool, withText);
+        Database a, b;
+        QFile::remove(file(u"all-a.db"_s));
+        QFile::remove(file(u"all-b.db"_s));
+        QVERIFY(a.open(file(u"all-a.db"_s)) && b.open(file(u"all-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString one = laptop.create(u"membership"_s, { { u"student_id"_s, lena } }), two = laptop.create(u"membership"_s, { { u"student_id"_s, lena } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        if (withText)
+            QVERIFY(ipad.update(u"student"_s, lena, { { u"notes"_s, u"neue Bratsche"_s } }));
+        else
+            QVERIFY(!ipad.create(u"note"_s, { { u"membership_id"_s, one }, { u"content"_s, u"Bourrée"_s } }).isEmpty());
+        QVERIFY(!ipad.create(u"plan"_s, { { u"membership_id"_s, two }, { u"content"_s, u"Vibrato"_s } }).isEmpty());
+        const QString fresh = ipad.create(u"membership"_s, { { u"student_id"_s, lena } });
+        QVERIFY(laptop.remove(u"membership"_s, one) && laptop.remove(u"membership"_s, two) && laptop.remove(u"student"_s, lena));
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(laptop.get(u"membership"_s, two).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(laptop.get(u"membership"_s, one).value(u"deleted"_s).toInt(), withText ? 1 : 0);
+        for (const QVariantMap &m : laptop.select(u"membership"_s, u"student_id = ?"_s, { lena }))
+            QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QVERIFY(laptop.exists(u"membership"_s, fresh));
+    }
+
+    void aDeviceReplacedByTheFolderLooksFromThenOn()
+    {
+        MemoryFolder cloud;
+        Database a;
+        QVERIFY(a.open(file(u"replaced-a.db"_s)));
+        Store sa(&a);
+        QVERIFY(!sa.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }).isEmpty());
+        FolderSync fa(&sa, &cloud);
+        FolderSync::Status status;
+        const QByteArray key = fa.unlock(u"Bratsche 4/4"_s, &status);
+        QCOMPARE(fa.run(key, u"Laptop"_s, nullptr), FolderSync::Status::Ok);
+        const QString path = file(u"replaced-b.db"_s);
+        QVERIFY(FolderSync::loadInto(path, &cloud, key, u"iPad"_s, u"2.0"_s).complete());
+        Database b;
+        QVERIFY(b.open(path));
+        QCOMPARE(b.meta(u"first_sync"_s), QString());
+    }
+
+    void aDeletionAfterABrokenOffFirstSync()
+    {
+        // A new device, its first sync breaks off, the teacher works with what is there and deletes Lena. What
+        // the rest of the sync brings of her was not in her archive: she is back. Whom the others deleted long
+        // ago stays deleted, and that Mika has a note as well changes nothing (review round 8 of PR #33)
+        Database a, b, c;
+        QVERIFY(a.open(file(u"first-a.db"_s)) && b.open(file(u"first-b.db"_s)) && c.open(file(u"first-c.db"_s)));
+        Store laptop(&a), ipad(&b);
+        QStringList students, memberships, notes;
+        for (const QString &name : { u"Muster"_s, u"Beispiel"_s, u"Probe"_s }) {
+            students << laptop.create(u"student"_s, { { u"surname"_s, name } });
+            memberships << laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, students.last() } });
+            notes << laptop.create(u"note"_s, { { u"membership_id"_s, memberships.last() }, { u"content"_s, u"Tonleiter"_s } });
+        }
+        const QList<Change> first = laptop.changesSince({});
+        QVERIFY(ipad.applyRemote(first) > 0);
+        for (const QString &n : notes)
+            QVERIFY(ipad.update(u"note"_s, n, { { u"content"_s, u"Tonleiter in Terzen"_s } }));
+        QVERIFY(laptop.remove(u"note"_s, notes.at(1)) && laptop.remove(u"membership"_s, memberships.at(1)) && laptop.remove(u"student"_s, students.at(1)));
+        {
+            Store fresh(&c);
+            fresh.beginSync();
+            QVERIFY(fresh.applyRemote(first) > 0);   // here it breaks off
+        }
+        Store fresh(&c);   // Qupil was started again
+        QVERIFY(fresh.remove(u"note"_s, notes.at(0)) && fresh.remove(u"membership"_s, memberships.at(0)) && fresh.remove(u"student"_s, students.at(0)));
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) >= 0 && fresh.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(fresh.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(fresh.get(u"note"_s, notes.at(0)).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(fresh.get(u"note"_s, notes.at(0)).value(u"content"_s).toString(), u"Tonleiter in Terzen"_s);
+        QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
+        QCOMPARE(fresh.get(u"student"_s, students.at(2)).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(fresh.bringBackHidden().isEmpty());
+    }
+
+    void oneWritesUnderWhomTheOthersDeletedInTheFirstSync()
+    {
+        // The new device has written something of its own meanwhile, and deleted somebody. A note left under a
+        // student the others deleted is still history
+        Database a, c;
+        QVERIFY(a.open(file(u"past-a.db"_s)) && c.open(file(u"past-c.db"_s)));
+        Store laptop(&a), fresh(&c);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } }), mika = laptop.create(u"student"_s, { { u"surname"_s, u"Beispiel"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0 && fresh.remove(u"student"_s, mika));
+        QVERIFY(!laptop.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Gavotte"_s } }).isEmpty());
+        QVERIFY(!laptop.create(u"activity"_s, { { u"student_id"_s, lena }, { u"description"_s, u"Vorspiel"_s } }).isEmpty());
+        QVERIFY(laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena));
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(fresh.bringBackHidden().isEmpty());
+        QVERIFY(fresh.get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0 && fresh.get(u"student"_s, mika).value(u"deleted"_s).toInt() != 0);
+    }
+
+    void whatWasWrittenAfterABrokenOffFirstSync_data()
+    {
+        QTest::addColumn<QString>("entity");
+        QTest::newRow("a note") << u"note"_s;
+        QTest::newRow("an activity") << u"activity"_s;
+        QTest::newRow("a lesson more") << u"membership"_s;   // review round 9 of PR #33
+        QTest::newRow("her telephone number") << u"student"_s;
+    }
+    void whatWasWrittenAfterABrokenOffFirstSync()
+    {
+        // A new device, its first sync breaks off, the teacher writes something for Lena. The rest brings that the
+        // others deleted her long ago: she is back with it, as after every other sync (check after review round 8)
+        QFETCH(QString, entity);
+        Database a, c;
+        QVERIFY(a.open(file(u"wrote-a-%1.db"_s.arg(entity))) && c.open(file(u"wrote-c-%1.db"_s.arg(entity))));
+        Store laptop(&a), fresh(&c);
+        QStringList students, memberships;
+        for (const QString &name : { u"Muster"_s, u"Beispiel"_s }) {
+            students << laptop.create(u"student"_s, { { u"surname"_s, name } });
+            memberships << laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, students.last() } });
+        }
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);   // here it breaks off
+        QString own = students.at(0);
+        if (entity == u"note"_s)
+            own = fresh.create(entity, { { u"membership_id"_s, memberships.at(0) }, { u"content"_s, u"Gavotte"_s } });
+        else if (entity == u"activity"_s)
+            own = fresh.create(entity, { { u"student_id"_s, own }, { u"description"_s, u"Vorspiel"_s } });
+        else if (entity == u"membership"_s)
+            own = fresh.create(entity, { { u"student_id"_s, own }, { u"lesson_id"_s, u"more"_s } });
+        // Of Mika something was left over there as well: that is history
+        QVERIFY(!laptop.create(u"activity"_s, { { u"student_id"_s, students.at(1) }, { u"description"_s, u"Konzert"_s } }).isEmpty());
+        for (int i : { 0, 1 })
+            QVERIFY(laptop.remove(u"membership"_s, memberships.at(i)) && laptop.remove(u"student"_s, students.at(i)));
+        QTest::qWait(5);
+        if (entity == u"student"_s)   // after the others deleted her: they cannot have known
+            QVERIFY(fresh.update(entity, own, { { u"phone"_s, u"0123"_s } }));
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);
+        QCOMPARE(fresh.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(fresh.get(entity, own).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(fresh.get(u"student"_s, students.at(0)).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
+    }
+
+    void whatNoArchiveShowsBringsNobodyBack_data()
+    {
+        QTest::addColumn<QVariantMap>("fields");
+        QTest::addColumn<bool>("back");
+        QTest::newRow("the telephone number") << QVariantMap { { u"phone"_s, u"0999"_s } } << true;
+        QTest::newRow("the telephone number taken out") << QVariantMap { { u"phone"_s, QString() } } << false;
+        QTest::newRow("how often they perform") << QVariantMap { { u"recital_interval"_s, 6 } } << false;
+        QTest::newRow("an instrument that is not rented") << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << false;
+    }
+    void whatNoArchiveShowsBringsNobodyBack()
+    {
+        // The laptop deleted Lena, the iPad changes something of her afterwards, offline. On the iPad she is back
+        // only for what her archive would show, as on the laptop (review round 10 of PR #33)
+        QFETCH(QVariantMap, fields);
+        QFETCH(bool, back);
+        const QString name = u"shows-%1-%2.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).simplified().replace(u' ', u'-'));
+        Database a, b;
+        QVERIFY(a.open(file(name.arg(u"a"_s))) && b.open(file(name.arg(u"b"_s))));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(laptop.remove(u"student"_s, lena));
+        QTest::qWait(5);
+        QVERIFY(ipad.update(u"student"_s, lena, fields));
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QCOMPARE(ipad.bringBackHidden(), back ? QStringList { u"Muster"_s } : QStringList());
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"deleted"_s).toInt() == 0, back);
+    }
+
+    void aSaveTheFirstSyncWaitsForIsNotHistory()
+    {
+        // The first sync broke off and goes on, on its own connection, just while a note is being saved: it waits
+        // for the save and must see what was written by then (review round 9 of PR #33)
+        Database a, c;
+        QVERIFY(a.open(file(u"waits-a.db"_s)) && c.open(file(u"waits-c.db"_s)));
+        Store laptop(&a), fresh(&c);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);   // here it breaks off
+        QVERIFY(laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena));
+        const QList<Change> rest = laptop.changesSince({});
+        QSemaphore opened, saving;
+        QStringList back;
+        bool applied = false;
+        const std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database own;
+            const bool ok = own.open(file(u"waits-c.db"_s));
+            Store store(&own);
+            opened.release();
+            saving.acquire();
+            store.beginSync();
+            applied = ok && store.applyRemote(rest) > 0;
+            back = store.bringBackHidden();
+        }));
+        sync->start();
+        opened.acquire();
+        fresh.beginBatch();
+        const QString note = fresh.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Gavotte"_s } });
+        saving.release();
+        QTest::qWait(300);   // the sync has asked and waits for the lock
+        QVERIFY(fresh.endBatch(true) && !note.isEmpty());
+        QVERIFY(sync->wait(20000));
+        QVERIFY(applied);
+        QCOMPARE(back, QStringList { u"Muster"_s });
+        QCOMPARE(fresh.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 0);
+    }
+
+    void aLoadedBackupKnowsWhatWasDeletedHere()
+    {
+        // The laptop deleted Lena, then its backup is loaded: it is a new device for the others. The note
+        // that was changed on the iPad before is not in her archive: she is back all the same
+        Database a, b;
+        QVERIFY(a.open(file(u"loaded-a.db"_s)) && b.open(file(u"loaded-b.db"_s)));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        const QString note = laptop.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Tonleiter"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(ipad.update(u"note"_s, note, { { u"content"_s, u"Tonleiter in Terzen"_s } }));
+        QVERIFY(laptop.remove(u"note"_s, note) && laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena));
+        QVERIFY(a.resetDeviceId() && a.resetDeviceId());   // loaded twice
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(ipad.changesSince({})) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(laptop.get(u"note"_s, note).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(laptop.get(u"note"_s, note).value(u"content"_s).toString(), u"Tonleiter in Terzen"_s);
+    }
+
+    void aBackupIsNotAskedForWhatCameAfterIt_data()
+    {
+        QTest::addColumn<bool>("laptopFirst");
+        QTest::newRow("the deletion comes first") << true;
+        QTest::newRow("the change comes first") << false;
+    }
+    void aBackupIsNotAskedForWhatCameAfterIt()
+    {
+        // A backup of the laptop. Then the iPad changes a note, the laptop knows of it and deletes Lena and the
+        // recital: nothing is unknown. The backup is loaded on another device: both stay deleted, in whichever
+        // order the changes come (check before review round 9)
+        QFETCH(bool, laptopFirst);
+        const QString name = laptopFirst ? u"after-1-%1.db"_s : u"after-2-%1.db"_s;
+        Database a, b, c;
+        QVERIFY(a.open(file(name.arg(u"a"_s))) && b.open(file(name.arg(u"b"_s))));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        const QString note = laptop.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Tonleiter"_s } });
+        const QString recital = laptop.create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(a.verifiedBackupTo(file(name.arg(u"c"_s))));
+        QTest::qWait(5);
+        QVERIFY(ipad.update(u"note"_s, note, { { u"content"_s, u"Tonleiter in Terzen"_s } }) && ipad.update(u"event"_s, recital, { { u"location"_s, u"Saal"_s } }));
+        const QList<Change> changes = ipad.changesSince(laptop.versionVector());
+        QVERIFY(laptop.applyRemote(changes) > 0);
+        QVERIFY(laptop.remove(u"note"_s, note) && laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena) && laptop.removeWhole(u"event"_s, recital));
+        QVERIFY(c.open(file(name.arg(u"c"_s))) && c.resetDeviceId());
+        Store loaded(&c);
+        loaded.beginSync();
+        QList<Change> own;
+        for (const Change &one : laptop.changesSince(loaded.versionVector()))
+            if (one.origin == a.deviceId())
+                own << one;
+        QVERIFY(loaded.applyRemote(laptopFirst ? own : changes) > 0 && loaded.applyRemote(laptopFirst ? changes : own) >= 0);
+        QVERIFY(loaded.bringBackHidden().isEmpty());
+        QVERIFY(loaded.get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0 && loaded.get(u"event"_s, recital).value(u"deleted"_s).toInt() != 0);
+    }
+
+    void onlyWhatIsHiddenNowComesBack()
+    {
+        // An interrupted sync looks again at its next end; a new device takes the past as it is; a
+        // lesson that was only taken out (the student stays) comes back without a message
+        MemoryFolder cloud;
+        Database a, b, c;
+        QVERIFY(a.open(file(u"now-a.db"_s)) && b.open(file(u"now-b.db"_s)) && c.open(file(u"now-c.db"_s)));
+        Store laptop(&a), ipad(&b), fresh(&c);
+        const auto student = [&laptop](const QString &name) { return laptop.create(u"student"_s, { { u"surname"_s, name } }); };
+        const QString lena = student(u"Muster"_s), mika = student(u"Beispiel"_s);
+        const auto join = [&laptop](const QString &s) { return laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, s } }); };
+        const QString lenas = join(lena), mikas = join(mika);
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(ipad.bringBackHidden().isEmpty());
+        const QString one = ipad.create(u"note"_s, { { u"membership_id"_s, lenas }, { u"content"_s, u"Bourrée"_s } });
+        const QString two = ipad.create(u"note"_s, { { u"membership_id"_s, mikas }, { u"content"_s, u"Gavotte"_s } });
+        QVERIFY(laptop.remove(u"membership"_s, lenas) && laptop.remove(u"student"_s, lena) && laptop.remove(u"membership"_s, mikas));
+        const QList<Change> deletions = laptop.changesSince({});
+
+        // A new device that gets both at once, and in two parts: nothing comes back
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(deletions) > 0);
+        fresh.beginSync();   // interrupted, once more
+        QVERIFY(fresh.applyRemote(ipad.changesSince({})) >= 0);
+        QVERIFY(fresh.bringBackHidden().isEmpty());
+        QCOMPARE(fresh.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+
+        // On the iPad the connection breaks after the changes; the next sync brings nothing new
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(deletions) > 0);
+        {
+            Store again(&b);
+            again.beginSync();
+            QCOMPARE(again.applyRemote(deletions), 0);
+            QCOMPARE(again.bringBackHidden(), QStringList { u"Muster"_s });   // Mika was never gone
+            QVERIFY(again.bringBackHidden().isEmpty());
+        }
+        for (const QString &m : { lenas, mikas })
+            QCOMPARE(ipad.get(u"membership"_s, m).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(ipad.get(u"note"_s, one).value(u"deleted"_s).toInt() + ipad.get(u"note"_s, two).value(u"deleted"_s).toInt(), 0);
+    }
+
     void cloudFaultsDeleteNothing()
     {
         // S5: missing, broken, foreign or newer files in the Nextcloud folder never delete or
@@ -2194,6 +2775,24 @@ private slots:
             QCOMPARE(s.get(u"student"_s, laptopLena).value(u"forename"_s).toString(), u"Lena"_s);
             QCOMPARE(s.versionVector(), laptopStore.versionVector());
         }
+
+        // Deleted on the laptop while the iPad had a note of hers: she is there again on both (OP-103)
+        {
+            Database db;
+            QVERIFY(db.open(file(u"w-ipad.db"_s)));
+            Store s(&db);
+            const QString m = s.create(u"membership"_s, { { u"student_id"_s, laptopLena } });
+            QVERIFY(!s.create(u"note"_s, { { u"membership_id"_s, m }, { u"content"_s, u"Bourrée"_s } }).isEmpty());
+        }
+        QVERIFY(laptopStore.remove(u"student"_s, laptopLena));
+        served = run(u"w-ipad.db"_s, ipad, paired, [&](FrameChannel *ch) {
+            stats = {};
+            clientStatus = sync(ch, &laptopStore, laptop, seenByLaptop, &stats);
+        });
+        QCOMPARE(clientStatus, Status::Ok);
+        QCOMPARE(served.stats.broughtBack, QStringList { u"Lena Muster"_s });
+        QCOMPARE(laptopStore.get(u"student"_s, laptopLena).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(stats.broughtBack.isEmpty());   // it was told where it happened, once
 
         // Nothing new: only the version vectors travel
         served = run(u"w-ipad.db"_s, ipad, paired, [&](FrameChannel *ch) {

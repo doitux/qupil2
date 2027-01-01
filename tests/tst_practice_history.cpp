@@ -1932,8 +1932,8 @@ private slots:
         QVERIFY(m_data->setNoteVisibility(m, whole, true));
         m_data->addNote(m, u"2026-12-15"_s, u"Ton ruhiger. %%Mutter krank.%% Weiter so."_s, false);
         DocumentService docs(m_data, nullptr);
-        QCOMPARE(docs.archiveStudent(lena), lena);
-        const QString html = docs.archiveHtml(u"student_archive"_s, lena);
+        const QString entry = docs.archiveStudent(lena);
+        const QString html = docs.archiveHtml(u"student_archive"_s, entry);
         QVERIFY(html.contains(u"Gespräch mit der Mutter"_s));
         QVERIFY(html.contains(u"Mutter krank."_s));
         const QString pdf = ArchiveFormat::standardVersion(html);
@@ -1941,8 +1941,8 @@ private slots:
         QVERIFY(!pdf.contains(u"Mutter"_s));
         // … and then delete: the student goes, the archive with everything stays (review round 3)
         QVERIFY(m_data->deleteStudent(lena));
-        QCOMPARE(m_store->get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
-        const QString kept = docs.archiveHtml(u"student_archive"_s, lena);
+        QVERIFY(m_store->get(u"student"_s, lena).value(u"deleted"_s).toInt() != 0);
+        const QString kept = docs.archiveHtml(u"student_archive"_s, entry);
         QVERIFY(kept.contains(u"Gespräch mit der Mutter"_s) && kept.contains(u"Mutter krank."_s));
         NoteFormat::setPrivateRanges(false);
     }
@@ -2254,7 +2254,7 @@ private slots:
         // Without them the student goes as before
         screenLesson(u"Ida"_s, &ida);
         QVERIFY(m_data->deleteStudent(ida));
-        QCOMPARE(m_store->get(u"student"_s, ida).value(u"deleted"_s).toInt(), 1);
+        QVERIFY(m_store->get(u"student"_s, ida).value(u"deleted"_s).toInt() != 0);
     }
 
     void dayOverviewLeavesOutWhatIsOnlyForMe()
@@ -2726,6 +2726,52 @@ private slots:
         QCOMPARE(m_data->notes(mLena).first().toMap().value(u"visibility"_s).toInt(), 0);
         QCOMPARE(m_data->notes(mMia).first().toMap().value(u"visibility"_s).toInt(), 0);
         QVERIFY(m_data->setNoteVisibility(mLena, note, false));   // public is always fine
+    }
+
+    void whatIsMadePrivateIsPrivateAtWhoLeftToo_data()
+    {
+        QTest::addColumn<QString>("hers");       // what the one who left has by then
+        QTest::addColumn<QString>("open");       // what the window writes openly
+        QTest::addColumn<QString>("priv");       // and as "Nur für mich"
+        QTest::addColumn<bool>("hidden");
+        QTest::addColumn<bool>("alone");         // nobody else is left: the window does not ask "for all"
+        const QString loaded = u"Bogen\n\nMutter krank"_s;
+        for (const bool alone : { false, true }) {
+            const char *who = alone ? ", one is left" : "";
+            QTest::addRow("the same text%s", who) << loaded << u"Bogen"_s << u"Mutter krank"_s << true << alone;
+            QTest::addRow("another text with the same words%s", who) << u"Mutter krank\n\nTonleiter G"_s << u"Bogen"_s << u"Mutter krank"_s << true << alone;
+            QTest::addRow("said in more words%s", who) << loaded << u"Bogen"_s << u"Mutter ist krank, bitte anrufen"_s << true << alone;
+            QTest::addRow("nothing new is private%s", who) << loaded << u"Bogen neu"_s << QString() << false << alone;
+        }
+    }
+    void whatIsMadePrivateIsPrivateAtWhoLeftToo()
+    {
+        // "For all" is who is in the group now, and the text of who left is never written over. But when
+        // something of the note is made "Nur für mich", it may stand there in other words: their own text is
+        // private as a whole then, no word of it is lost (S4, fresh check of 31.12.2026)
+        QFETCH(QString, hers);
+        QFETCH(QString, open);
+        QFETCH(QString, priv);
+        QFETCH(bool, hidden);
+        QFETCH(bool, alone);
+        NoteFormat::setPrivateRanges(true);
+        const auto off = qScopeGuard([] { NoteFormat::setPrivateRanges(false); });
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } });
+        QStringList members;
+        for (const QString &name : { u"Anna"_s, u"Cleo"_s, u"Ben"_s })
+            members << m_store->create(u"membership"_s, { { u"lesson_id"_s, group }, { u"student_id"_s, m_store->create(u"student"_s, { { u"forename"_s, name } }) },
+                                                          { u"start_date"_s, u"2026-09-01"_s } });
+        const QString loaded = u"Bogen\n\nMutter krank"_s;
+        const QString note = m_data->addNote(members.first(), u"2026-11-10"_s, loaded, true);
+        const auto at = [&](int i) { return m_data->notes(members.at(i)).value(0).toMap(); };
+        QVERIFY(m_store->update(u"membership"_s, members.at(1), { { u"end_date"_s, u"2026-11-30"_s } }));
+        QVERIFY(!alone || m_store->update(u"membership"_s, members.at(2), { { u"end_date"_s, u"2026-11-30"_s } }));
+        QVERIFY(m_store->update(u"note"_s, at(1).value(u"id"_s).toString(), { { u"content"_s, hers } }));
+        QVERIFY(m_data->updateNote(note, {}, open + (priv.isEmpty() ? QString() : u"\n\n"_s + m_data->markedPrivate(priv)), !alone, loaded, false));
+        QVERIFY(NoteFormat::publicText(at(0).value(u"content"_s).toString()).contains(open));
+        const QString there = at(1).value(u"content"_s).toString();
+        QCOMPARE(there, NoteFormat::normalized(hidden ? NoteFormat::markedPrivate(NoteFormat::normalized(hers)) : hers));
+        QCOMPARE(NoteFormat::publicText(there).contains(u"Mutter"_s), !hidden && hers.contains(u"Mutter"_s));
     }
 
     void privateBlockWithItsOwnMarksStaysPrivate()

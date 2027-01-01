@@ -64,8 +64,11 @@ public:
         Creates (empty id) or saves a lesson incl. its students. Students who leave
         keep their notes and pieces under the old lesson name. Returns an error text
         or an empty string; the new id is in lastId.
+        From a form: loaded and studentsLoaded are what it showed when it was opened; what its
+        user left as it was is not written back (OP-108).
     */
-    Q_INVOKABLE QString saveLesson(const QString &id, const QVariantMap &fields, const QStringList &studentIds);
+    Q_INVOKABLE QString saveLesson(const QString &id, const QVariantMap &fields, const QStringList &studentIds,
+                                   const QVariantMap &loaded = {}, const QStringList &studentsLoaded = {});
     Q_INVOKABLE bool deleteLesson(const QString &id);
     Q_PROPERTY(QString lastId READ lastId FINAL)
     QString lastId() const { return m_lastId; }
@@ -75,9 +78,14 @@ public:
     Q_INVOKABLE QVariantList students(const QString &filter = {}) const;
     Q_INVOKABLE QVariantMap student(const QString &id) const;
     Q_INVOKABLE QString createStudent(const QVariantMap &fields);
-    Q_INVOKABLE bool updateStudent(const QString &id, const QVariantMap &fields);
     //! Removes the student with lessons history, notes, pieces and activities
     Q_INVOKABLE bool deleteStudent(const QString &id);
+    //! What of the fields a form sends its user changed, against the record as the form loaded it
+    /*! Saves what the user of a form changed (OP-108): \a loaded is what it would have sent when it was
+        opened. Returns "error" (empty: saved) and, when fields that belong together (Schema::together)
+        were changed here and elsewhere, "now": those of the record, for the form to show */
+    Q_INVOKABLE QVariantMap saveForm(const QString &entity, const QString &id, const QVariantMap &loaded, const QVariantMap &fields);
+    Q_INVOKABLE static QVariantMap changedFields(const QVariantMap &loaded, const QVariantMap &fields);
     //! The student has tasks, lessons or answers of schema 9: not deleted until the archive holds
     //! them (phase 5, S1)
     Q_INVOKABLE bool hasPracticeData(const QString &studentId) const;
@@ -183,6 +191,8 @@ public:
     Q_INVOKABLE bool deletePiece(const QString &id, bool forAll);
     //! How many students currently share notes/pieces of this membership's lesson
     Q_INVOKABLE int groupSize(const QString &membershipId) const;
+    //! Whom "for all" reaches when this note, plan or piece is changed or deleted: who has it, not who is new since
+    Q_INVOKABLE int reached(const QString &entity, const QString &id) const;
     Q_INVOKABLE QStringList composers() const;
 
     Q_INVOKABLE QVariantList activities(const QString &studentId) const;
@@ -196,7 +206,6 @@ public:
     //! The students who play a piece (its copies in their lessons, current lessons
     //! first): piece_id, membership_id, student_id, name
     Q_INVOKABLE QVariantList pieceCopies(const QString &groupKey) const;
-    Q_INVOKABLE QString saveEvent(const QString &id, const QVariantMap &fields);
     Q_INVOKABLE bool deleteEvent(const QString &id);
     Q_INVOKABLE bool addToProgramme(const QString &eventId, const QStringList &pieceIds);
     Q_INVOKABLE bool addExternal(const QString &eventId, const QVariantMap &fields);
@@ -274,11 +283,13 @@ public:
     /*!
         The tasks of the lesson on \a date as the editor has them, in this order: maps with
         id (empty: new), title, hints (list or text, one per line), kind, closed (bool).
-        Tasks of that date missing from the list are deleted; open ones of earlier lessons
-        in the list move to this date. forAll: new tasks for every student of the group
+        loaded: the tasks as the editor showed them; those of that date missing from the list are
+        deleted, and of the others only what was changed is written (OP-110). Open ones of
+        earlier lessons in the list move to this date. forAll: new tasks for every student of the group
         (each their own, with its own feedback), changes to all copies.
     */
-    Q_INVOKABLE bool saveTasks(const QString &membershipId, const QString &date, const QVariantList &tasks, bool forAll);
+    Q_INVOKABLE bool saveTasks(const QString &membershipId, const QString &date, const QVariantList &tasks, bool forAll,
+                               const QVariantList &loaded = {});
     //! Done (today) or open again
     Q_INVOKABLE bool closeTask(const QString &id, bool closed);
     Q_INVOKABLE bool deleteTask(const QString &id, bool forAll);
@@ -583,10 +594,21 @@ private:
     QVariantList rows(const QString &sql, const QVariantList &binds = {}) const;
     QVariant scalar(const QString &sql, const QVariantList &binds = {}) const;
     QVariantList activeMembers(const QString &lessonId) const;
+    bool isActiveMember(const QString &lessonId, const QString &studentId) const;
     QVariantMap lessonSummary(const QVariantMap &row, bool withDetails) const;
     QStringList groupCopies(const QString &entity, const QString &id) const;
+    QStringList everyCopy(const QString &entity, const QString &id) const;
     QStringList activeMembershipsOfSameLesson(const QString &membershipId) const;
-    QString performers(const QString &groupKey) const;
+    //! onDate: the day the ages are of (empty: today)
+    QString performers(const QString &groupKey, const QString &onDate, qint64 playedAt = 0) const;
+    QString performerLine(const QVariantList &people, const QString &onDate) const;
+    static bool isPast(const QVariantMap &event);
+    qint64 playedAt(const QVariantMap &event) const;
+    bool writeChanged(const QString &entity, const QStringList &copies, const QString &date, const QString &content, const QString &loaded);
+    QVariantMap programmeRow(const QVariantMap &event, const QVariantMap &item) const;
+    QVariantMap planOn(const QString &membershipId, const QString &date, const QString &except) const;
+    QString planInto(const QString &membershipId, const QString &date, const QString &except, const QString &text, const QString &groupKey);
+    bool keepProgrammes(const QString &studentId);
     bool endMembership(const QString &membershipId, const QString &lessonName);
     //! The lesson of \a card on \a date for a window without a lesson id: the open one first
     QString lessonOfDay(const QString &card, const QString &date) const;

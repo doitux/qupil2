@@ -528,8 +528,9 @@ ApplicationWindow {
             const d = Nav.noteDraft()
             if (!d || App.testMode)
                 return
-            if (!Data.get("membership", d.membershipId).id) {
-                Nav.clearNoteDraft()   // the student or lesson is gone (sync, deleted)
+            // Also of a student deleted on another device since: saved, they are there again with it
+            if (!Data.membershipInfo(d.membershipId).id) {
+                Nav.clearNoteDraft()   // of other data
                 return
             }
             console.info("Draft: note editor opened again")
@@ -959,7 +960,9 @@ ApplicationWindow {
         Accessible.name: toast.show ? toast.text : ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        // Over the big button of a sheet on a phone it swallowed the next tap on Save, and behind the
+        // keyboard nobody saw it
+        anchors.bottomMargin: 24 + (Nav.openSheets > 0 && window.width < 720 ? 76 : 0) + Nav.keyboardInset
         width: Math.min(toastText.implicitWidth + 40 + (undoButton.visible ? undoButton.implicitWidth + 12 : 0), parent.width - 40)
         height: Math.max(toastText.implicitHeight + 24, undoButton.visible ? 48 : 0)
         radius: 14
@@ -1017,6 +1020,36 @@ ApplicationWindow {
             interval: Math.max(toast.undo ? 5000 : 2800, toast.text.length * 60)
             onTriggered: { toast.show = false; toast.undo = null }
         }
+    }
+
+    // A deleted student or event is there again because another device still had something of it: one
+    // after the other, to be read and not only passing by (S1, OP-103)
+    AppDialog {
+        id: studentBack
+        objectName: "studentBack"
+        property var waiting: []   // { name, event }
+        function tell(names, event) {
+            waiting = waiting.concat(names.map(name => ({ name: name, event: event })))
+            showNext()
+        }
+        function showNext() {
+            if (visible || waiting.length === 0)
+                return
+            const next = waiting[0]
+            waiting = waiting.slice(1)
+            title = qsTrId("sync.student_back.title").arg(next.name)
+            text = next.event ? qsTrId("sync.event_back") : qsTrId("sync.student_back").arg(next.name)
+            open()
+        }
+        iconName: "archive"
+        onClosed: Qt.callLater(showNext)
+    }
+    Connections {
+        target: App
+        function onPhaseChanged() { App.tellStudentsBack() }   // (does nothing before the data are open)
+        Component.onCompleted: Qt.callLater(App.tellStudentsBack)   // open already
+        function onStudentsCameBack(names) { studentBack.tell(names, false) }
+        function onEventsCameBack(titles) { studentBack.tell(titles, true) }
     }
 
     Connections {

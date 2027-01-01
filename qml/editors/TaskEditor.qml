@@ -32,8 +32,12 @@ Sheet {
     property string noteId
     property bool privateOpen: false
     readonly property int groupSize: info.groupSize || 1
+    //! Whom "for all" reaches: new tasks and a new plan the group, a plan that is there those who have it
+    readonly property int reached: planMode && planId !== "" && Data.revision >= 0 ? Data.reached("plan", planId) : groupSize
     //! Task and hint that last had the focus (the bar adds there)
     property int currentTask: -1
+    //! The tasks as loaded: saving writes what was changed and deletes only what was shown (OP-110)
+    property var loadedTasks: []
     //! A plan instead of the lesson's tasks (planId: the plan changed, "" for a new one)
     property bool planMode: false
     property string planId
@@ -49,6 +53,10 @@ Sheet {
     //! The note's switch "Nur für mich" when the editor loaded it (the gate, decision 19.12.2026)
     property bool noteLoadedPrivate: false
     property string planLoaded
+    //! The note and the plan as the window would save them unchanged: then they are not written (S1)
+    property string noteShown
+    property string planShown
+    property string planDate
     //! The plan's blocks with a range "Nur für mich": not shown as tasks, kept when the plan is
     //! saved (round 6: they were lost)
     property var planPrivateBlocks: []
@@ -72,10 +80,12 @@ Sheet {
     function load() {
         tasks.clear()
         // Open tasks of earlier lessons first, then those of this lesson
-        for (const t of Data.openTasksBefore(membershipId, date))
+        const earlier = Data.openTasksBefore(membershipId, date), now = Data.tasksOn(membershipId, date)
+        for (const t of earlier)
             tasks.append(entry(t, true))
-        for (const t of Data.tasksOn(membershipId, date))
+        for (const t of now)
             tasks.append(entry(t, false))
+        loadedTasks = earlier.concat(now)
         if (tasks.count === carriedCount())
             tasks.append(blank())
         const note = Data.notes(membershipId).find(n => n.date === date)
@@ -83,8 +93,28 @@ Sheet {
         noteLoaded = note ? (note.content || "") : ""
         noteLoadedPrivate = note ? note.visibility === 1 : false
         privateText.text = note ? Data.noteHtml(note.content || "", Theme.noteMark) : ""
+        noteShown = formatter.markup()
         privateOpen = noteId !== ""
         currentTask = -1
+    }
+    //! The tasks of the window, without empty ones. "stays": of an earlier lesson and done, it is closed there
+    //! with what was changed in it (DataService::saveTasks)
+    function taskList() {
+        const list = []
+        for (let i = 0; i < tasks.count; ++i) {
+            const t = tasks.get(i)
+            const hints = []
+            for (let h = 0; h < t.hints.count; ++h)
+                hints.push(t.hints.get(h).text)
+            const stays = t.carried && t.done
+            if (!stays && t.title.trim() === "" && hints.every(h => h.trim() === ""))
+                continue
+            list.push({ id: t.tid, title: t.title, hints: hints, kind: t.kind, closed: t.done, stays: stays })
+        }
+        return list
+    }
+    function planContent() {
+        return [Data.tasksAsBlocks(taskList())].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
     }
     //! The plan of a coupled student, as tasks
     function editPlan(membership, id) {
@@ -112,6 +142,8 @@ Sheet {
             for (const t of Data.blocksAsTasks(p.content || ""))
                 tasks.append(Object.assign(blank(), { title: t.title, hints: t.hints.map(h => ({ text: h })) }))
         }
+        planShown = planContent()
+        planDate = p ? p.date : ""
         // "+ Plan" with a plan for that lesson already: a new task at its end to write in
         if (tasks.count === 0 || !id)
             tasks.append(blank())
@@ -234,7 +266,7 @@ Sheet {
     onAccepted: {
         // Before anything is written, at the gate the saves pass as well (decision 19.12.2026): a
         // plan or note deleted or marked "Nur für mich" elsewhere meanwhile – nothing is saved
-        const shared = editor.forAll && editor.groupSize > 1
+        const shared = editor.forAll && editor.reached > 1
         const planRefused = fromPlanId !== "" ? Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded, false)
                           : planMode && planId !== "" ? Data.gateRefusal("plan", planId, shared, planLoaded, false) : ""
         if (planRefused !== "") {
@@ -246,42 +278,47 @@ Sheet {
             Nav.toast(noteRefused === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
             return
         }
-        const list = []
-        for (let i = 0; i < tasks.count; ++i) {
-            const t = tasks.get(i)
-            const hints = []
-            for (let h = 0; h < t.hints.count; ++h)
-                hints.push(t.hints.get(h).text)
-            // Done in an earlier lesson: closed where it was, it does not come along
-            if (t.carried && t.done) {
-                Data.closeTask(t.tid, true)
-                continue
-            }
-            if (t.title.trim() === "" && hints.every(h => h.trim() === ""))
-                continue
-            list.push({ id: t.tid, title: t.title, hints: hints, kind: t.kind, closed: t.done })
-        }
-        const all = editor.forAll && editor.groupSize > 1
+        const list = taskList()
+        const all = editor.forAll && editor.reached > 1
         if (editor.planMode) {
-            const content = [Data.tasksAsBlocks(list)].concat(planPrivateBlocks).filter(x => x.trim() !== "").join("\n\n")
-            if (content.trim() !== "")
-                Data.savePlan(editor.membershipId, editor.planId, editor.date, content, all, editor.planLoaded)
-            else if (editor.planId !== "")
-                Data.deletePlan(editor.planId, all)
+            const written = planContent(), there = editor.planId !== ""
+            const content = there && written === editor.planShown ? editor.planLoaded : written
+            const day = there && editor.date === editor.planDate ? "" : editor.date
+            const kept = content.trim() !== "" ? Data.savePlan(editor.membershipId, editor.planId, day, content, all, editor.planLoaded) !== ""
+                                               : editor.planId === "" || Data.deletePlan(editor.planId, all)
+            if (!kept)
+                editor.notSaved()
             return
         }
-        Data.saveTasks(editor.membershipId, editor.date, list, all)
-        if (editor.fromPlanId !== "")
-            Data.finishPlan(editor.fromPlanId, editor.planRest, all, editor.fromPlanLoaded)
+        // The note first: when the tasks are refused after it, the window stays, and saved again it
+        // changes this note instead of making a second one
         const content = formatter.markup()
         if (editor.noteId !== "") {
-            if (content.trim() === "")
-                Data.deleteNote(editor.noteId, all)
-            else
-                Data.updateNote(editor.noteId, editor.date, content, all, editor.noteLoaded, editor.noteLoadedPrivate)
+            // Unchanged it is not written at all: another device may have changed it meanwhile
+            if (content !== editor.noteShown
+                && (content.trim() === "" ? !Data.deleteNote(editor.noteId, all)
+                                          : !Data.updateNote(editor.noteId, "", content, all, editor.noteLoaded, editor.noteLoadedPrivate))) {
+                editor.notSaved()
+                return
+            }
         } else if (content.trim() !== "") {
-            Data.addNote(editor.membershipId, editor.date, content, all)
+            editor.noteId = Data.addNote(editor.membershipId, editor.date, content, all)
+            if (editor.noteId === "") {
+                editor.notSaved()
+                return
+            }
         }
+        if (!Data.saveTasks(editor.membershipId, editor.date, list, all, editor.loadedTasks)) {
+            // By its id: the list of notes may be limited to the newest
+            const note = editor.noteId !== "" ? Data.get("note", editor.noteId) : ({})
+            editor.noteId = note.id || ""
+            editor.noteLoaded = note.content || ""
+            editor.noteShown = content
+            editor.notSaved()
+            return
+        }
+        if (editor.fromPlanId !== "" && !Data.finishPlan(editor.fromPlanId, editor.planRest, all, editor.fromPlanLoaded))
+            Nav.toast(qsTrId("plan.changed_elsewhere"))
     }
 
     // ---- compact head: students, lesson, date in one line
@@ -332,9 +369,10 @@ Sheet {
     }
 
     SwitchRow {
-        visible: editor.groupSize > 1
-        text: qsTrId("task.for_all", editor.groupSize)
-        hint: qsTrId("task.for_all_hint")
+        visible: editor.reached > 1
+        text: !editor.planMode ? qsTrId("task.for_all", editor.reached)
+            : editor.planId !== "" ? qsTrId("note.change_for_all", editor.reached) : qsTrId("note.save_for_all", editor.reached)
+        hint: editor.planMode ? qsTrId("note.save_for_all_hint") : qsTrId("task.for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
     }
@@ -652,7 +690,7 @@ Sheet {
         text: qsTrId("plan.discard")
         focusPolicy: Qt.TabFocus
         onClicked: {
-            Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
+            Data.deletePlan(editor.planId, editor.forAll && editor.reached > 1)
             editor.dismiss()
         }
     }

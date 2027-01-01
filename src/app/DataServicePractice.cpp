@@ -324,7 +324,7 @@ bool DataService::setNoteVisibility(const QString &membershipId, const QString &
         return false;
     // Two copies (a single lesson that ended up with two students): one private, one not would
     // leak; refused until phase 7 sets all copies together (S4, review round 3)
-    if (onlyForMe && groupCopies(u"note"_s, id).size() > 1)
+    if (onlyForMe && everyCopy(u"note"_s, id).size() > 1)
         return false;
     if (note.value(u"visibility"_s).toInt() == (onlyForMe ? 1 : 0))
         return true;
@@ -346,7 +346,7 @@ bool DataService::keepNotePrivate(const QString &membershipId, const QString &id
         return false;
     // One copy: the switch (or it has it already). Two or more: every copy as a range, also when
     // one has the switch already – the others would stay public (S4, review round 6)
-    const QStringList copies = groupCopies(u"note"_s, id);
+    const QStringList copies = everyCopy(u"note"_s, id);
     if (copies.size() == 1 && (note.value(u"visibility"_s).toInt() == 1 || setNoteVisibility(membershipId, id, true)))
         return write.end(true);
     if (!NoteFormat::privateRanges())

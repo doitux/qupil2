@@ -13,6 +13,8 @@ ColumnLayout {
 
     property string studentId
     property var draft: ({})
+    //! What the form would have sent when it was opened: only what was changed since is saved (OP-108)
+    property var loaded: ({})
     property bool dirty: false
 
     readonly property var instruments: { if (Data.revision < 0) return undefined; return Data.instrumentNames() }
@@ -21,6 +23,7 @@ ColumnLayout {
     function load() {
         const s = Data.student(studentId)
         draft = s
+        loaded = fields()
         dirty = false
     }
     function set(key, value) {
@@ -31,19 +34,25 @@ ColumnLayout {
         draft = d
         dirty = true
     }
-    function save() {
+    function fields() {
         const keys = ["forename", "surname", "birthday", "address", "email", "phone", "mobile", "notes",
                       "mother_name", "mother_phone", "mother_note", "father_name", "father_phone", "father_note",
                       "first_lesson", "instrument", "instrument_size", "next_size", "rental", "rental_desc",
                       "rental_since", "recital_interval", "ensemble_expected"]
-        const fields = {}
+        const out = {}
         for (const k of keys)
             if (draft[k] !== undefined)
-                fields[k] = draft[k]
-        if (Data.updateStudent(studentId, fields)) {
-            dirty = false
-            Nav.toast(qsTrId("common.saved"))
+                out[k] = draft[k]
+        return out
+    }
+    function save() {
+        const answer = Data.saveForm("student", studentId, loaded, fields())
+        if (answer.error !== "") {
+            Nav.toast(answer.error)
+            return
         }
+        load()   // with what came from other devices meanwhile
+        Nav.toast(qsTrId("common.saved"))
     }
 
     onStudentIdChanged: load()

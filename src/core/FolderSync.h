@@ -82,6 +82,7 @@ public:
         qint64 maxTime = 0;   //!< latest received time (for our clock)
         QList<Device> devices;   //!< the other devices
         QStringList removedDevices;   //!< of setDevicesToRemove: deleted (or not there)
+        QStringList broughtBack;   //!< students (Store::bringBackHidden)
     };
 
     FolderSync(Store *store, RemoteFolder *remote, const QString &root = QStringLiteral("Qupil"));

@@ -64,6 +64,13 @@ Sheet {
     property string rest
 
     readonly property int groupSize: info.groupSize || 1
+    //! Whom "for all" reaches: a new note or plan the group, one that is there those who have it
+    readonly property bool changes: plan ? planId !== "" : noteId !== ""
+    readonly property int reached: {
+        if (!changes || Data.revision < 0)
+            return groupSize
+        return plan ? Data.reached("plan", planId) : Data.reached("note", noteId)
+    }
     //! A single lesson (a group with one student now is still a group: its notes are for all, phase 7)
     readonly property bool singleLesson: info.kind === 1
     //! Qupil is quitting: the editor closing then keeps its draft
@@ -83,9 +90,21 @@ Sheet {
     property bool lessonEnded: false
     //! What the window showed when it was loaded: a new day is chosen only before anything changed
     property string loadedNote
+    property string loadedDate
     property string loadedTasks
     //! The note as it stands in the window, as it would be saved
     function currentText() { return formatter.markup() }
+    //! For a note or plan that is there: the stored text and no day where the window changed nothing –
+    //! then nothing of it is written, another device may have changed it meanwhile (S1)
+    function textToSave(stored) { return formatter.markup() === loadedNote ? stored : formatter.markup() }
+    function dayToSave() { return date === loadedDate ? "" : date }
+    //! Refused at the gate (OP-54) the window closes with the reason; not written, it stays with the text
+    function refuse(reason, text) {
+        if (reason === "")
+            notSaved()
+        else
+            Nav.toast(text)
+    }
     function changed() {
         return formatter.markup() !== loadedNote || (withTasks && lessonTasks.snapshot() !== loadedTasks)
     }
@@ -134,6 +153,7 @@ Sheet {
         loadedStored = noteId ? (Data.get("note", noteId).content || "") : ""
         loadedPlan = plan && planId ? (Data.get("plan", planId).content || "") : ""
         loadedNote = formatter.markup()
+        loadedDate = plan ? (planId ? Data.get("plan", planId).date || "" : "") : noteId ? Data.get("note", noteId).date || "" : ""
         loadedTasks = withTasks ? lessonTasks.snapshot() : ""
     }
     //! The lesson window of an earlier day (a lesson saved but not closed): that lesson
@@ -329,12 +349,35 @@ Sheet {
         plan = !!d.plan
         planId = plan && d.planId && Data.plans(d.membershipId).some(x => x.id === d.planId) ? d.planId : ""
         fromPlanId = !plan && d.fromPlanId && Data.plans(d.membershipId).some(x => x.id === d.fromPlanId) ? d.fromPlanId : ""
-        fromPlanLoaded = fromPlanId ? (Data.plans(d.membershipId).find(x => x.id === d.fromPlanId) || {}).content || "" : ""
+        fromPlanLoaded = !fromPlanId ? "" : d.loaded ? d.loaded.fromPlan : ""   // not known: the plan stays
         rest = fromPlanId ? (d.rest || "") : ""
         date = d.date || Data.today()
-        forAll = !!d.forAll
+        // Of one that is deleted meanwhile it becomes a new one, for this student: the others still have theirs
+        forAll = !!d.forAll && !(plan ? d.planId && planId === "" : d.noteId && noteId === "")
+        if (d.loaded && (noteId || planId)) {
+            loadedNote = d.loaded.note
+            loadedStored = d.loaded.stored
+            loadedPlan = d.loaded.plan
+            loadedDate = d.loaded.date
+        }
+        if (!d.loaded && (noteId || planId)) {
+            // Kept by a Qupil that did not note what it had loaded: whether its text was typed or is
+            // only older than the stored one, nobody can tell. The same: nothing changed. Another: both
+            // stay, the draft becomes one of its own (S1, review round 2 of PR #33)
+            const there = Data.get(planId ? "plan" : "note", planId || noteId)
+            if ((there.content || "") === d.content) {
+                loadedNote = d.content
+                loadedStored = noteId ? there.content : ""
+                loadedPlan = planId ? there.content : ""
+                date = loadedDate = there.date || date
+            } else {
+                noteId = planId = ""
+            }
+        }
         noteText.text = Data.noteHtml(d.content || "", Theme.noteMark)
         noteText.cursorPosition = noteText.length
+        if ((noteId || planId) && d.content === loadedNote)
+            loadedNote = formatter.markup()   // untouched, also if it is written a little differently now
         // The line above the text (as for a note started from an older one), with "Clear"
         copiedText = qsTrId("note.draft_restored").arg(d.savedOn ? Data.formatDate(d.savedOn) : "").arg(d.savedAt || "")
         copiedFrom = date
@@ -351,6 +394,8 @@ Sheet {
             membershipId: membershipId, noteId: noteId, date: date, forAll: forAll,
             plan: plan, planId: planId, fromPlanId: fromPlanId, rest: rest,
             content: formatter.markup(),
+            // What the window had loaded: opened again, only what was typed counts as changed (S1)
+            loaded: { note: loadedNote, stored: loadedStored, plan: loadedPlan, date: loadedDate, fromPlan: fromPlanLoaded },
             savedOn: Qt.formatDate(now, "yyyy-MM-dd"), savedAt: Qt.formatTime(now, "hh:mm")
         })
     }
@@ -379,7 +424,7 @@ Sheet {
     onAccepted: {
         // Stored compactly: **bold**, *italic*, ++underlined++, ==marked==
         const content = formatter.markup()
-        const shared = forAll && groupSize > 1
+        const shared = forAll && reached > 1
         let savedNote = noteId
         let savedPlan = planId
         // A copy of a note made private or deleted meanwhile is kept private (S4, review round 6)
@@ -389,11 +434,11 @@ Sheet {
             if (plan) {
                 // Refused at the gate (deleted or marked "Nur für mich" elsewhere meanwhile): nothing
                 // else of the window is saved either (review round 6)
-                savedPlan = Data.savePlan(membershipId, planId, date, content, shared, loadedPlan)
+                savedPlan = Data.savePlan(membershipId, planId, planId ? dayToSave() : date, planId ? textToSave(loadedPlan) : content, shared, loadedPlan)
                 if (savedPlan === "") {
                     // A new plan goes into the one of that day: only its copies can refuse
-                    Nav.toast(planId === "" || Data.gateRefusal("plan", planId, shared, loadedPlan, false) === "copy"
-                              ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
+                    const why = planId !== "" ? Data.gateRefusal("plan", planId, shared, loadedPlan, false) : App.testMode && shared ? "copy" : ""
+                    refuse(why, why === "copy" ? qsTrId("plan.copy_private") : qsTrId("plan.changed_elsewhere"))
                     return
                 }
             } else if (fromPlanId) {
@@ -401,20 +446,26 @@ Sheet {
                 savedNote = noteId === "" ? Data.planToNote(fromPlanId, content, rest, shared, fromPlanLoaded)
                           : Data.planIntoNote(fromPlanId, noteId, content, rest, fromPlanLoaded, loadedStored, loadedPrivate) ? noteId : ""
                 if (savedNote === "") {
-                    Nav.toast(qsTrId("note.from_plan.failed"))
+                    refuse(Data.gateRefusal("plan", fromPlanId, shared, fromPlanLoaded, false)
+                           || (noteId !== "" ? Data.gateRefusal("note", noteId, false, loadedStored, loadedPrivate) : ""), qsTrId("note.from_plan.failed"))
                     return
                 }
             }
             else if (noteId)
             {
-                if (!Data.updateNote(noteId, date, content, shared, loadedStored, loadedPrivate)) {
-                    Nav.toast(Data.gateRefusal("note", noteId, shared, loadedStored, loadedPrivate) === "copy"
-                              ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
+                if (!Data.updateNote(noteId, dayToSave(), textToSave(loadedStored), shared, loadedStored, loadedPrivate)) {
+                    const why = Data.gateRefusal("note", noteId, shared, loadedStored, loadedPrivate)
+                    refuse(why, why === "copy" ? qsTrId("note.copy_private") : qsTrId("note.changed_elsewhere"))
                     return   // nothing of the window is saved; opened again, it shows the new state
                 }
             }
-            else
+            else {
                 savedNote = Data.addNote(membershipId, date, content, shared)
+                if (savedNote === "") {
+                    notSaved()
+                    return
+                }
+            }
         }
         // "Nur für mich" also for a note made from a plan or a copy; where the switch cannot keep
         // it (a group lesson, two copies) all of it as a range – never public (S4, review round 4)
@@ -745,8 +796,8 @@ Sheet {
     }
 
     SwitchRow {
-        visible: editor.groupSize > 1
-        text: qsTrId("note.save_for_all", editor.groupSize)
+        visible: editor.reached > 1
+        text: editor.changes ? qsTrId("note.change_for_all", editor.reached) : qsTrId("note.save_for_all", editor.reached)
         hint: qsTrId("note.save_for_all_hint")
         checked: editor.forAll
         onToggled: editor.forAll = checked
@@ -765,9 +816,9 @@ Sheet {
                 if (!Data.discardPreparation(editor.membershipId, editor.date, editor.planId))
                     Nav.toast(qsTrId("practice.prepare.failed"))
             } else if (editor.plan)
-                Data.deletePlan(editor.planId, editor.forAll && editor.groupSize > 1)
+                Data.deletePlan(editor.planId, editor.forAll && editor.reached > 1)
             else
-                Data.deleteNote(editor.noteId, editor.forAll && editor.groupSize > 1)
+                Data.deleteNote(editor.noteId, editor.forAll && editor.reached > 1)
             editor.dismiss()
         }
     }

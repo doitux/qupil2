@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 #pragma once
 
+#include <QDateTime>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -9,6 +10,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <optional>
 #include <utility>
 
 namespace Qupil {
@@ -64,6 +66,13 @@ public:
     bool update(const QString &entity, const QString &id, const QVariantMap &fields);
     //! Marks the record as deleted (tombstone, synchronised like any other field)
     bool remove(const QString &entity, const QString &id);
+    /*!
+        The value of "deleted" that says why: not taken out by itself, but the whole was deleted. An
+        event with its programme, which stays under it; a student with their pieces, which carry it
+        too. An older Qupil writes 1 for everything, and reads every value but 0 as deleted.
+    */
+    static constexpr int Whole = 2;
+    bool removeWhole(const QString &entity, const QString &id);
     /*!
         Replaces a value by another form of the same content (packed, a newer
         layout) in the table and in the change log, without a new change: every
@@ -148,6 +157,26 @@ public:
     QList<Change> changesOf(const QString &origin, qint64 afterSeq, int limit = 5000) const;
     //! Merges changes from another device; returns how many changed local data
     int applyRemote(const QList<Change> &changes);
+    //! The time of the last change known here
+    qint64 lastTime() const;
+    //! What was deleted after that time went with this student (or lesson): not taken out on purpose
+    bool rememberGoneWith(const QString &student, qint64 after);
+    //! The same for plans that became a note or tasks, or were joined with the next one: nobody deleted
+    //! what another device had added to them. After removing it
+    bool rememberTakenOver(const QString &plan);
+    /*!
+        A student deleted on one device while another had something of theirs that was not synced
+        yet: a note at a deleted lesson would be stored, and seen nowhere (S1, OP-103). After a
+        sync (not in the middle of one: the deletion may still come) such students are there
+        again, as former ones without a lesson (decision of 29.12.2026, variant A). Returns their
+        names. beginSync() before: what a new device gets with its first sync is history.
+    */
+    void beginSync();
+    QStringList bringBackHidden();
+    //! The names of all students (or events) brought back that were not told yet; told from now on
+    QStringList takeBroughtBack(bool events = false);
+    //! Something is there again since the views were loaded, also when nobody has to be told
+    bool takeViewsOutdated();
 
     //! Field values as stored in the change log ({"field": value, …})
     static QString encodeFields(const QVariantMap &fields);
@@ -166,8 +195,28 @@ public:
 signals:
     //! Data of these entities changed (local or remote); views reload
     void dataChanged(const QStringList &entities);
+    //! Something was saved for somebody deleted elsewhere: they are there again (takeBroughtBack)
+    void cameBack();
 
 private:
+    bool markDeleted(const QString &entity, const QString &id, int how);
+    bool isHidden(const QVariantMap &membership) const;
+    bool wasTakenOver(const QString &entity, const QString &id) const;
+    bool playedByADeletedStudent(const QVariantMap &item) const;
+    bool ofSomebodyDeleted(const Change &c) const;
+    QString eventOf(const QString &entity, const QString &id) const;
+    QStringList shownInArchive(const Change &c) const;
+    QString reminderOf(const Change &c) const;
+    QStringList mayBeHidden(const Change &c, bool applied, const QStringList &before, const QString &ownerBefore) const;
+    bool deletedHere(const QString &entity, const QString &id) const;
+    bool hasWritten() const;
+    bool writtenHere(const QString &entity, const QString &id) const;
+    bool isAboutWrittenHere(const QString &reason) const;
+    bool wroteAfterDeletion(const QString &entity, const QString &id) const;
+    bool showWritten(const QString &entity, const QString &id, const QVariantMap &fields);
+    std::optional<QStringList> bringBack(const QStringList &found, bool own);
+    bool goneWith(const QString &student, const QString &entity, const QString &id) const;
+    bool hasOwnWriting(const QString &student) const;
     //! When a value was written and by which device (local number)
     struct Clock
     {
@@ -175,6 +224,7 @@ private:
         int origin = 0;
         bool isNull() const { return origin == 0; }
     };
+    bool isFromHere(const Clock &c) const;
     bool isNewer(const Clock &a, const Clock &b) const;
     //! Clocks of a record: field '' is the record's own
     QHash<QString, Clock> clocks(const QString &entity, const QString &id) const;
@@ -186,7 +236,7 @@ private:
     bool writeFields(const EntityDef *def, const QString &id, const QVariantMap &fields);
     static QVariantMap changes(const QString &entity, const QVariantMap &current, const QVariantMap &fields);
     bool writeLocal(const EntityDef *def, const QString &id, const QVariantMap &fields);
-    bool logChange(int origin, const Change &c);
+    bool logChange(int origin, const Change &c, bool own = false);
     void touched(const QString &entity);
     void flushNotifications();
     bool fail(const QString &message);
@@ -197,6 +247,8 @@ private:
     quint64 m_writes = 0;   // writes begun, also failed ones (Transaction)
     bool m_batchOk = true;
     QSet<QString> m_pending;
+    bool m_bringingBack = false;
+    bool m_cameBack = false;   // told with the commit
     QString m_lastError;
 };
 
