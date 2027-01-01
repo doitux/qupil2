@@ -783,6 +783,9 @@ private slots:
         // Put in on another device meanwhile: it is there, once
         QVERIFY(m_data->addToProgramme(event, { other }));
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        // And then the event was deleted there: not "added" with nothing to be seen
+        QVERIFY(m_store->removeWhole(u"event"_s, event));
+        QVERIFY(!m_data->addToProgramme(event, { other }));
     }
 
     void aContributionToADeletedEventIsSeen()
