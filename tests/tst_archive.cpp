@@ -638,6 +638,113 @@ private slots:
         QCOMPARE(m_store->get(u"plan"_s, plan).value(u"deleted"_s).toInt(), 1);
     }
 
+    void whatIsSavedForADeletedStudentIsSeen_data()
+    {
+        QTest::addColumn<bool>("gone");
+        for (const char *what : { "note", "piece", "plan", "task", "activity", "reminder", "loan", "membership" })
+            QTest::newRow(what) << true;
+        QTest::newRow("plan, only the lesson") << false;
+    }
+    void whatIsSavedForADeletedStudentIsSeen()
+    {
+        // A window is open for something new while the sync brings that the student was deleted on another device.
+        // Saved, it must not disappear under somebody nobody sees: they are there again, as when it had
+        // come from another device (review round 9 of PR #33)
+        QFETCH(bool, gone);
+        const QString what = QString::fromLatin1(QTest::currentDataTag()).section(u',', 0, 0), day = u"2026-11-17"_s;
+        const QString item = m_store->create(u"library_item"_s, { { u"title"_s, u"Schule"_s } });
+        const QString tuesday = m_store->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"name"_s, u"Di 15:00"_s }, { u"active"_s, 1 } });
+        QFile::remove(m_dir.filePath(u"gone.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"gone.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        for (const QVariantMap &n : tablet.select(u"note"_s, u"membership_id = ?"_s, { m_membership }))
+            QVERIFY(tablet.remove(u"note"_s, n.value(u"id"_s).toString()));
+        QVERIFY(tablet.remove(u"membership"_s, m_membership) && (!gone || tablet.remove(u"student"_s, m_student)));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        QVERIFY(m_store->bringBackHidden().isEmpty());
+        QCOMPARE(m_data->student(m_student).isEmpty(), gone);
+
+        QString id, entity = what;
+        if (what == u"note"_s)
+            id = m_data->addNote(m_membership, day, u"Bogenhaltung"_s, false);
+        else if (what == u"piece"_s)
+            id = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        else if (what == u"plan"_s)
+            id = m_data->savePlan(m_membership, {}, day, u"Etüde"_s, false, {});
+        else if (what == u"task"_s) {
+            QVERIFY(m_data->saveTasks(m_membership, day, { QVariantMap { { u"title"_s, u"Tonleiter"_s } } }, false));
+            id = m_data->tasksOn(m_membership, day).value(0).toMap().value(u"id"_s).toString();
+        } else if (what == u"activity"_s)
+            id = m_data->create(entity, { { u"student_id"_s, m_student }, { u"description"_s, u"Vorspiel"_s } });
+        else if (what == u"reminder"_s)
+            id = m_data->create(entity, { { u"student_id"_s, m_student }, { u"mode"_s, 2 }, { u"text"_s, u"Saiten"_s } });
+        else if (what == u"membership"_s)
+            id = m_data->create(entity, { { u"student_id"_s, m_student }, { u"lesson_id"_s, tuesday }, { u"start_date"_s, day } });
+        else {
+            entity = u"library_item"_s;
+            id = m_data->lendLibraryItem(item, m_student) ? item : QString();
+        }
+        QVERIFY(!id.isEmpty());
+        QCOMPARE(m_store->get(entity, id).value(u"deleted"_s).toInt(), 0);
+        QVERIFY(!m_data->student(m_student).isEmpty());
+        if (what != u"activity"_s && what != u"reminder"_s && what != u"loan"_s) {
+            const QVariantMap m = m_store->get(u"membership"_s, what == u"membership"_s ? id : m_membership);
+            QCOMPARE(m.value(u"deleted"_s).toInt(), 0);
+            QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));   // without a lesson time
+        }
+        QCOMPARE(m_store->takeBroughtBack(), gone ? QStringList { u"Lena Beispiel"_s } : QStringList());
+        // Something more is nothing new to tell, and the other device gets it all
+        QVERIFY(!m_data->create(u"activity"_s, { { u"student_id"_s, m_student }, { u"description"_s, u"Konzert"_s } }).isEmpty());
+        QVERIFY(m_store->takeBroughtBack().isEmpty());
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        QCOMPARE(tablet.get(u"student"_s, m_student).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(tablet.get(entity, id).value(u"deleted"_s).toInt(), 0);
+    }
+
+    void aContributionToADeletedEventIsSeen()
+    {
+        // The same with a contribution from outside, typed while the event was deleted on another device
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-20"_s } });
+        QFile::remove(m_dir.filePath(u"gone-event.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"gone-event.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0 && tablet.removeWhole(u"event"_s, event));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0 && m_store->bringBackHidden().isEmpty());
+        QVERIFY(m_data->event(event).isEmpty());
+        QVERIFY(m_data->addExternal(event, { { u"title"_s, u"Lied"_s }, { u"performer"_s, u"Chor"_s } }));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        QCOMPARE(m_store->takeBroughtBack(true), QStringList { u"Vorspiel"_s });
+    }
+
+    void twoOfOneNameAreBothTold()
+    {
+        // Two students of one name and two events of one title come back in one sync (review round 9 of PR #33)
+        QFile::remove(m_dir.filePath(u"names.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"names.db"_s)));
+        Store tablet(&d);
+        QStringList students, events;
+        for (int i : { 1, 2 }) {
+            students << m_store->create(u"student"_s, { { u"forename"_s, u"Mia"_s }, { u"surname"_s, u"Muster"_s } });
+            events << m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, u"2026-06-%1"_s.arg(20 + i) } });
+        }
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        for (const QString &s : students)
+            QVERIFY(m_data->deleteStudent(s) && !tablet.create(u"activity"_s, { { u"student_id"_s, s }, { u"description"_s, u"Konzert"_s } }).isEmpty());
+        for (const QString &e : events)
+            QVERIFY(m_store->removeWhole(u"event"_s, e) && tablet.update(u"event"_s, e, { { u"location"_s, u"Saal"_s } }));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0);
+        QCOMPARE(m_store->bringBackHidden().size(), 4);
+        QCOMPARE(m_store->takeBroughtBack(), QStringList({ u"Mia Muster"_s, u"Mia Muster"_s }));
+        QCOMPARE(m_store->takeBroughtBack(true), QStringList({ u"Vorspiel"_s, u"Vorspiel"_s }));
+    }
+
     void aNewLessonAloneBringsTheStudentBack()
     {
         // Added to a lesson on the tablet, nothing written there yet: the archive does not know it

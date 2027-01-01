@@ -2089,6 +2089,8 @@ private slots:
         QTest::addColumn<QString>("entity");
         QTest::newRow("a note") << u"note"_s;
         QTest::newRow("an activity") << u"activity"_s;
+        QTest::newRow("a lesson more") << u"membership"_s;   // review round 9 of PR #33
+        QTest::newRow("her telephone number") << u"student"_s;
     }
     void whatWasWrittenAfterABrokenOffFirstSync()
     {
@@ -2105,18 +2107,65 @@ private slots:
         }
         fresh.beginSync();
         QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);   // here it breaks off
-        const QString own = entity == u"note"_s ? fresh.create(entity, { { u"membership_id"_s, memberships.at(0) }, { u"content"_s, u"Gavotte"_s } })
-                                                : fresh.create(entity, { { u"student_id"_s, students.at(0) }, { u"description"_s, u"Vorspiel"_s } });
+        QString own = students.at(0);
+        if (entity == u"note"_s)
+            own = fresh.create(entity, { { u"membership_id"_s, memberships.at(0) }, { u"content"_s, u"Gavotte"_s } });
+        else if (entity == u"activity"_s)
+            own = fresh.create(entity, { { u"student_id"_s, own }, { u"description"_s, u"Vorspiel"_s } });
+        else if (entity == u"membership"_s)
+            own = fresh.create(entity, { { u"student_id"_s, own }, { u"lesson_id"_s, u"more"_s } });
         // Of Mika something was left over there as well: that is history
         QVERIFY(!laptop.create(u"activity"_s, { { u"student_id"_s, students.at(1) }, { u"description"_s, u"Konzert"_s } }).isEmpty());
         for (int i : { 0, 1 })
             QVERIFY(laptop.remove(u"membership"_s, memberships.at(i)) && laptop.remove(u"student"_s, students.at(i)));
+        QTest::qWait(5);
+        if (entity == u"student"_s)   // after the others deleted her: they cannot have known
+            QVERIFY(fresh.update(entity, own, { { u"phone"_s, u"0123"_s } }));
         fresh.beginSync();
         QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);
         QCOMPARE(fresh.bringBackHidden(), QStringList { u"Muster"_s });
         QCOMPARE(fresh.get(entity, own).value(u"deleted"_s).toInt(), 0);
         QCOMPARE(fresh.get(u"student"_s, students.at(0)).value(u"deleted"_s).toInt(), 0);
         QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
+    }
+
+    void aSaveTheFirstSyncWaitsForIsNotHistory()
+    {
+        // The first sync broke off and goes on, on its own connection, just while a note is being saved: it waits
+        // for the save and must see what was written by then (review round 9 of PR #33)
+        Database a, c;
+        QVERIFY(a.open(file(u"waits-a.db"_s)) && c.open(file(u"waits-c.db"_s)));
+        Store laptop(&a), fresh(&c);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s } });
+        const QString hers = laptop.create(u"membership"_s, { { u"lesson_id"_s, u"l"_s }, { u"student_id"_s, lena } });
+        fresh.beginSync();
+        QVERIFY(fresh.applyRemote(laptop.changesSince({})) > 0);   // here it breaks off
+        QVERIFY(laptop.remove(u"membership"_s, hers) && laptop.remove(u"student"_s, lena));
+        const QList<Change> rest = laptop.changesSince({});
+        QSemaphore opened, saving;
+        QStringList back;
+        bool applied = false;
+        const std::unique_ptr<QThread> sync(QThread::create([&] {
+            Database own;
+            const bool ok = own.open(file(u"waits-c.db"_s));
+            Store store(&own);
+            opened.release();
+            saving.acquire();
+            store.beginSync();
+            applied = ok && store.applyRemote(rest) > 0;
+            back = store.bringBackHidden();
+        }));
+        sync->start();
+        opened.acquire();
+        fresh.beginBatch();
+        const QString note = fresh.create(u"note"_s, { { u"membership_id"_s, hers }, { u"content"_s, u"Gavotte"_s } });
+        saving.release();
+        QTest::qWait(300);   // the sync has asked and waits for the lock
+        QVERIFY(fresh.endBatch(true) && !note.isEmpty());
+        QVERIFY(sync->wait(20000));
+        QVERIFY(applied);
+        QCOMPARE(back, QStringList { u"Muster"_s });
+        QCOMPARE(fresh.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 0);
     }
 
     void aLoadedBackupKnowsWhatWasDeletedHere()
