@@ -1,6 +1,15 @@
-# TestFlight-Sammellauf 2026-12-31 13:05
+# TestFlight-Sammellauf 2026-12-31 22:05
 
-**Mittags Mo–Do kein Build**
+**Kein Build nötig**
 
-Montag bis Donnerstag kein Mittags-Build; die Änderungen kommen um 22:05.
+Seit dem letzten Upload nichts Neues.
 
+- Seit Build 69 (Commit 5ef8309)
+
+Schüler-App (Qupil Üben): **Kein Build nötig**
+- Seit Build 86 (Commit 5ef8309)
+
+Nächtliche Tests:
+- Android: nichts Neues, nicht gestartet (seit 5ef8309, letzter Lauf: success)
+- Desktop: nichts Neues, nicht gestartet (seit 5ef8309, letzter Lauf: success)
+- iOS: nichts Neues, nicht gestartet (seit 5ef8309, letzter Lauf: success)
