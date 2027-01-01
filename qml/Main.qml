@@ -528,8 +528,9 @@ ApplicationWindow {
             const d = Nav.noteDraft()
             if (!d || App.testMode)
                 return
-            if (!Data.get("membership", d.membershipId).id) {
-                Nav.clearNoteDraft()   // the student or lesson is gone (sync, deleted)
+            // Also of a student deleted on another device since: saved, they are there again with it
+            if (!Data.membershipInfo(d.membershipId).id) {
+                Nav.clearNoteDraft()   // of other data
                 return
             }
             console.info("Draft: note editor opened again")

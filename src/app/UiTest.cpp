@@ -2425,6 +2425,13 @@ void UiTest::addCases()
                        QMetaObject::invokeMethod(sheet.value<QObject *>(), "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, QString()));
                    })
                 << see(u"^Notiz speichern$"_s) << type(u"UI-Bogenhaltung"_s)
+                << act(u"Qupil goes to the background: the draft"_s, [this] {
+                       QVariant sheet;
+                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
+                       QMetaObject::invokeMethod(sheet.value<QObject *>(), "keepDraft");
+                       m_text = m_app->keptDraft(u"note"_s);
+                   })
+                << check(u"there is a draft"_s, [this] { return m_text.contains(u"UI-Bogenhaltung"_s); })
                 << act(u"the sync brings that the tablet deleted the student"_s, [this] {
                        Qupil::Store *s = m_app->store();
                        const QString tablet = u"0190a0b0-0000-7000-8000-0000000000fd"_s;
@@ -2436,6 +2443,12 @@ void UiTest::addCases()
                        m_app->tellStudentsBack();
                    })
                 << check(u"the student is gone"_s, [this] { return m_data->student(m_other).isEmpty(); })
+                << tap(u"^Abbrechen$"_s) << gone(u"^Notiz speichern$"_s)
+                << act(u"started again, with the draft"_s, [this] {
+                       m_app->keepDraft(u"note"_s, m_text);
+                       m_window->setProperty("draftChecked", false);
+                   })
+                << see(u"^Notiz speichern$"_s) << snap(u"student-gone-draft"_s)
                 << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
                 << see(u"button:^OK$"_s) << snap(u"student-gone-while-writing"_s) << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
                 << openStudent(u"Ida Nebenan"_s) << see(u"UI-Bogenhaltung"_s) << snap(u"student-gone-page"_s)

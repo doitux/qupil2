@@ -7534,5 +7534,35 @@
    "size": "390x844",
    "step": "OK"
   }
+ },
+ {
+  "name": "P4 N a piece deleted elsewhere is not saved unseen",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "    if (get(u\"piece\"_s, id).isEmpty())\n        return false;   // deleted on another",
+    "replace": "    if (false)\n        return false;   // deleted on another"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPieceDeletedElsewhereIsNotSavedUnseen",
+   "expect": "Gavotte"
+  }
+ },
+ {
+  "name": "P4 UI the draft of a student deleted elsewhere opens again",
+  "edits": [
+   {
+    "file": "qml/Main.qml",
+    "find": "if (!Data.membershipInfo(d.membershipId).id) {",
+    "replace": "if (!Data.get(\"membership\", d.membershipId).id) {"
+   }
+  ],
+  "ui": {
+   "case": "student-gone-while-writing",
+   "size": "390x844",
+   "step": "Notiz speichern"
+  }
  }
 ]

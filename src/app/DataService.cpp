@@ -1607,6 +1607,8 @@ QString DataService::addPiece(const QString &membershipId, const QVariantMap &fi
 bool DataService::updatePiece(const QString &id, const QVariantMap &fields, bool forAll)
 {
     Qupil::Store::Transaction write(m_store);
+    if (get(u"piece"_s, id).isEmpty())
+        return false;   // deleted on another device meanwhile: what was typed stays in the window
     QVariantMap f = fields;
     f.remove(u"membership_id"_s);
     f.remove(u"group_key"_s);
