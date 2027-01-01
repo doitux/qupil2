@@ -447,6 +447,20 @@ private:
         s.setValue(u"folderExists"_s, true);
     }
 
+    //! One sync of a closed database with the folder
+    static bool syncFolder(const FakeCloud &cloud, const QString &path)
+    {
+        Database db;
+        if (!db.open(path))
+            return false;
+        Store store(&db);
+        WebDavFolder folder(cloud.url(), u"lehrkraft"_s, u"lehrkraft"_s, u"geheim"_s);
+        FolderSync sync(&store, &folder);
+        FolderSync::Status status;
+        const QByteArray key = sync.unlock(kPassword, &status);
+        return status == FolderSync::Status::Ok && sync.run(key, u"Testgerät"_s, nullptr) == FolderSync::Status::Ok;
+    }
+
     //! Another device's data in the folder
     static bool fillFolder(const FakeCloud &cloud, const QString &dir)
     {
@@ -561,6 +575,45 @@ private slots:
         QVERIFY(waitUntil([] { return runningWorkers() == 0; }));   // also after a failed case (OP-69)
         QCoreApplication::processEvents();
         QSettings().clear();
+    }
+
+    //! Set up from the system's backup of another device (a new iPhone, a new Mac) or of its own: the data
+    //! come along with the id of the device they are of. What is written there has to reach the others, and
+    //! what was written on the old one after the backup has to come (OP-117)
+    void aDeviceSetUpFromABackupIsAnotherOne_data()
+    {
+        QTest::addColumn<bool>("goesOn");
+        QTest::newRow("the old one goes on") << true;
+        QTest::newRow("the same one, an older state") << false;
+    }
+
+    void aDeviceSetUpFromABackupIsAnotherOne()
+    {
+        QFETCH(bool, goesOn);
+        FakeCloud cloud;
+        QTemporaryDir old, fresh, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        const auto start = [](const QTemporaryDir &d) { return AppController(d.path(), nullptr).phase() == AppController::Ready; };
+        QVERIFY(addStudent(data(old), u"Vorher"_s));
+        QVERIFY(start(old));
+        QVERIFY(syncFolder(cloud, data(old)));
+        QVERIFY(QFile::copy(data(old), data(fresh)));   // the backup
+        QVERIFY(addStudent(data(old), u"Alt"_s));       // after it, and in the folder
+        QVERIFY(syncFolder(cloud, data(old)));
+
+        QVERIFY(start(fresh));
+        QVERIFY(addStudent(data(fresh), u"Neu"_s));     // before the first sync
+        if (goesOn)
+            QVERIFY(start(old) && addStudent(data(old), u"Danach"_s));
+        QVERIFY(syncFolder(cloud, data(fresh)));
+        QVERIFY(syncFolder(cloud, data(old)));
+        QVERIFY(syncFolder(cloud, data(fresh)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s));
+        QVERIFY(syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &old, &fresh, &laptop }) {
+            for (const QString &name : QStringList { u"Vorher"_s, u"Alt"_s, u"Neu"_s } + (goesOn ? QStringList { u"Danach"_s } : QStringList()))
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &old ? u" on the old one"_s : d == &fresh ? u" on the new one"_s : u" on the laptop"_s)));
+        }
     }
 
     void nextcloudReplaces()
