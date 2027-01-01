@@ -2129,6 +2129,36 @@ private slots:
         QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
     }
 
+    void whatNoArchiveShowsBringsNobodyBack_data()
+    {
+        QTest::addColumn<QVariantMap>("fields");
+        QTest::addColumn<bool>("back");
+        QTest::newRow("the telephone number") << QVariantMap { { u"phone"_s, u"0999"_s } } << true;
+        QTest::newRow("the telephone number taken out") << QVariantMap { { u"phone"_s, QString() } } << false;
+        QTest::newRow("how often they perform") << QVariantMap { { u"recital_interval"_s, 6 } } << false;
+        QTest::newRow("an instrument that is not rented") << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << false;
+    }
+    void whatNoArchiveShowsBringsNobodyBack()
+    {
+        // The laptop deleted Lena, the iPad changes something of her afterwards, offline. On the iPad she is back
+        // only for what her archive would show, as on the laptop (review round 10 of PR #33)
+        QFETCH(QVariantMap, fields);
+        QFETCH(bool, back);
+        const QString name = u"shows-%1-%2.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).simplified().replace(u' ', u'-'));
+        Database a, b;
+        QVERIFY(a.open(file(name.arg(u"a"_s))) && b.open(file(name.arg(u"b"_s))));
+        Store laptop(&a), ipad(&b);
+        const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QVERIFY(laptop.remove(u"student"_s, lena));
+        QTest::qWait(5);
+        QVERIFY(ipad.update(u"student"_s, lena, fields));
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
+        QCOMPARE(ipad.bringBackHidden(), back ? QStringList { u"Muster"_s } : QStringList());
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"deleted"_s).toInt() == 0, back);
+    }
+
     void aSaveTheFirstSyncWaitsForIsNotHistory()
     {
         // The first sync broke off and goes on, on its own connection, just while a note is being saved: it waits

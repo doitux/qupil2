@@ -733,6 +733,41 @@ private slots:
         QCOMPARE(m_store->get(u"lesson"_s, id).value(u"location"_s).toString(), u"Saal"_s);
     }
 
+    void anOldPlanChangedForADeletedLessonIsSeen()
+    {
+        // The plan was not known on the tablet, where the lesson was taken out. It goes with its lesson; but
+        // changed in a window that is open, it must be seen like a new one (review round 10 of PR #33)
+        QFile::remove(m_dir.filePath(u"plan.db"_s));
+        Database d;
+        QVERIFY(d.open(m_dir.filePath(u"plan.db"_s)));
+        Store tablet(&d);
+        QVERIFY(tablet.applyRemote(m_store->changesSince({})) > 0);
+        const QString day = u"2026-11-17"_s, plan = m_data->savePlan(m_membership, {}, day, u"Etüde"_s, false, {});
+        for (const QVariantMap &n : tablet.select(u"note"_s, u"membership_id = ?"_s, { m_membership }))
+            QVERIFY(tablet.remove(u"note"_s, n.value(u"id"_s).toString()));
+        QVERIFY(tablet.remove(u"membership"_s, m_membership));
+        m_store->beginSync();
+        QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0 && m_store->bringBackHidden().isEmpty());
+        QCOMPARE(m_store->get(u"membership"_s, m_membership).value(u"deleted"_s).toInt(), 1);
+        QCOMPARE(m_data->savePlan(m_membership, plan, day, u"Etüde in Terzen"_s, false, {}), plan);
+        const QVariantMap m = m_store->get(u"membership"_s, m_membership);
+        QCOMPARE(m.value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"content"_s).toString(), u"Etüde in Terzen"_s);
+    }
+
+    void aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen()
+    {
+        // Chosen in the window while it was deleted on another device: refused, not an item nobody sees
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false), other = m_data->addPiece(m_membership, { { u"title"_s, u"Gavotte"_s } }, false);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
+        QVERIFY(m_store->remove(u"piece"_s, piece));
+        QVERIFY(!m_data->addToProgramme(event, { other, piece }));
+        QCOMPARE(m_store->select(u"event_item"_s).size(), 0);
+        QVERIFY(m_data->addToProgramme(event, { other }));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+    }
+
     void aContributionToADeletedEventIsSeen()
     {
         // The same with a contribution from outside, typed while the event was deleted on another device
