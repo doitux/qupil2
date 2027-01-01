@@ -790,6 +790,24 @@ private slots:
         QVERIFY(!m_data->addToProgramme(event, { other }));
     }
 
+    void aNewPieceAndAnOldOneInADeletedEvent_data()
+    {
+        QTest::addColumn<bool>("newFirst");
+        QTest::newRow("the new one first") << true;
+        QTest::newRow("the old one first") << false;
+    }
+    void aNewPieceAndAnOldOneInADeletedEvent()
+    {
+        // One of the two chosen is in the programme already, and the event was deleted on another device: with
+        // the new one it is there again, whichever was chosen first (OP-127)
+        QFETCH(bool, newFirst);
+        const QString old = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false), fresh = m_data->addPiece(m_membership, { { u"title"_s, u"Gavotte"_s } }, false);
+        const QString event = m_store->create(u"event"_s, { { u"title"_s, u"Vorspiel"_s }, { u"date"_s, Clock::today().addDays(20).toString(Qt::ISODate) } });
+        QVERIFY(m_data->addToProgramme(event, { old }) && m_store->removeWhole(u"event"_s, event));
+        QVERIFY(m_data->addToProgramme(event, newFirst ? QStringList { fresh, old } : QStringList { old, fresh }));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 2);
+    }
+
     void aContributionToADeletedEventIsSeen()
     {
         // The same with a contribution from outside, typed while the event was deleted on another device

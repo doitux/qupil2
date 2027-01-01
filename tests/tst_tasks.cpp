@@ -566,6 +566,48 @@ private slots:
         QCOMPARE(m_store->get(u"task"_s, his).value(u"position"_s).toInt(), 2);
     }
 
+    void aTaskClosedElsewhereStaysInItsLesson_data()
+    {
+        QTest::addColumn<bool>("typed");
+        QTest::newRow("nothing typed") << false;
+        QTest::newRow("a word more") << true;
+    }
+    void aTaskClosedElsewhereStaysInItsLesson()
+    {
+        // The window of the next lesson is open with a task of the one before; it is ticked off on another
+        // device meanwhile. It stays closed where it was, with what was typed (OP-127)
+        QFETCH(bool, typed);
+        const QString day = u"2026-11-10"_s, next = u"2026-11-17"_s;
+        QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Tonleiter"_s), task(u"Etüde"_s) }, false));
+        const QVariantList loaded = m_data->openTasksBefore(m_membership, next);
+        QCOMPARE(loaded.size(), 2);
+        const QString id = loaded.value(1).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"task"_s, id, { { u"closed"_s, day } }));
+        QVERIFY(m_data->saveTasks(m_membership, next, { task(typed ? u"Etüde langsam"_s : u"Etüde"_s, {}, 0, id) }, false, { loaded.value(1) }));
+        const QVariantMap t = m_store->get(u"task"_s, id);
+        QCOMPARE(t.value(u"date"_s).toString(), day);
+        QCOMPARE(t.value(u"closed"_s).toString(), day);
+        QCOMPARE(t.value(u"position"_s).toInt(), 1);
+        QCOMPARE(t.value(u"title"_s).toString(), typed ? u"Etüde langsam"_s : u"Etüde"_s);
+    }
+
+    void aCopyInALaterLessonKeepsItsPlace()
+    {
+        // Ben's copy is in the lesson after already, as the second there. Ordered anew for all in Anna's
+        // earlier lesson, it keeps its place (OP-127)
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-10"_s, next = u"2026-11-17"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Tonleiter"_s), task(u"Etüde"_s) }, true));
+        const QVariantList loaded = m_data->tasksOn(anna, day);
+        const QString his = m_data->tasksOn(ben, day).value(1).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"task"_s, his, { { u"date"_s, next }, { u"since"_s, day }, { u"position"_s, 1 } }));
+        const QString first = loaded.value(0).toMap().value(u"id"_s).toString(), second = loaded.value(1).toMap().value(u"id"_s).toString();
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Etüde"_s, {}, 0, second), task(u"Tonleiter"_s, {}, 0, first) }, true, loaded));
+        QCOMPARE(m_store->get(u"task"_s, second).value(u"position"_s).toInt(), 0);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"date"_s).toString(), next);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"position"_s).toInt(), 1);
+    }
+
     void aTaskDeletedForOneStaysForTheOthers()
     {
         // The window is open at Anna; her copy is deleted on another device, for her alone. Saved here for all,

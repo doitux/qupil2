@@ -2131,28 +2131,44 @@ private slots:
 
     void whatNoArchiveShowsBringsNobodyBack_data()
     {
+        QTest::addColumn<bool>("rented");
         QTest::addColumn<QVariantMap>("fields");
+        QTest::addColumn<QVariantMap>("then");
         QTest::addColumn<bool>("back");
-        QTest::newRow("the telephone number") << QVariantMap { { u"phone"_s, u"0999"_s } } << true;
-        QTest::newRow("the telephone number taken out") << QVariantMap { { u"phone"_s, QString() } } << false;
-        QTest::newRow("how often they perform") << QVariantMap { { u"recital_interval"_s, 6 } } << false;
-        QTest::newRow("an instrument that is not rented") << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << false;
+        const QVariantMap none;
+        QTest::newRow("the telephone number") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << none << true;
+        QTest::newRow("the telephone number taken out") << false << QVariantMap { { u"phone"_s, QString() } } << none << false;
+        QTest::newRow("how often they perform") << false << QVariantMap { { u"recital_interval"_s, 6 } } << none << false;
+        QTest::newRow("an instrument that is not rented") << false << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << none << false;
+        // A rented one: only what was changed of it and is shown (OP-127)
+        QTest::newRow("what is rented taken out") << true << QVariantMap { { u"rental_desc"_s, QString() } } << none << false;
+        QTest::newRow("since when it is rented taken out") << true << QVariantMap { { u"rental_since"_s, QString() } } << none << false;
+        QTest::newRow("another rented instrument") << true << QVariantMap { { u"rental_desc"_s, u"Halbe Geige"_s } } << none << true;
+        QTest::newRow("given back") << true << QVariantMap { { u"rental"_s, 0 } } << none << false;
+        QTest::newRow("given back and rented once more") << true << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental"_s, 1 } } << false;
+        // Changed and changed back: there is nothing that the other one did not know
+        QTest::newRow("the telephone number there and back") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0123"_s } } << false;
+        QTest::newRow("the telephone number twice") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0888"_s } } << true;
+        QTest::newRow("the telephone number taken out and another") << false << QVariantMap { { u"phone"_s, QString() } } << QVariantMap { { u"phone"_s, u"0888"_s } } << true;
     }
     void whatNoArchiveShowsBringsNobodyBack()
     {
         // The laptop deleted Lena, the iPad changes something of her afterwards, offline. On the iPad she is back
         // only for what her archive would show, as on the laptop (review round 10 of PR #33)
+        QFETCH(bool, rented);
         QFETCH(QVariantMap, fields);
+        QFETCH(QVariantMap, then);
         QFETCH(bool, back);
         const QString name = u"shows-%1-%2.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).simplified().replace(u' ', u'-'));
         Database a, b;
         QVERIFY(a.open(file(name.arg(u"a"_s))) && b.open(file(name.arg(u"b"_s))));
         Store laptop(&a), ipad(&b);
         const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+        QVERIFY(!rented || laptop.update(u"student"_s, lena, { { u"rental"_s, 1 }, { u"rental_desc"_s, u"Viertelgeige"_s }, { u"rental_since"_s, u"2026-09-01"_s } }));
         QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
         QVERIFY(laptop.remove(u"student"_s, lena));
         QTest::qWait(5);
-        QVERIFY(ipad.update(u"student"_s, lena, fields));
+        QVERIFY(ipad.update(u"student"_s, lena, fields) && (then.isEmpty() || ipad.update(u"student"_s, lena, then)));
         ipad.beginSync();
         QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
         QCOMPARE(ipad.bringBackHidden(), back ? QStringList { u"Muster"_s } : QStringList());
