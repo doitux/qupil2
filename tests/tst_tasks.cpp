@@ -547,6 +547,25 @@ private slots:
         QTest::newRow("the window still has it") << false;
         QTest::newRow("taken out of the window") << true;
     }
+    void aClosedCopyKeepsItsPlaceInItsLesson()
+    {
+        // Ben closed the last of three; Anna takes hers along, where it is the first. In the lesson of before
+        // Ben's stays the third (review round 10 of PR #33)
+        const QString group = m_store->create(u"lesson"_s, { { u"kind"_s, 2 }, { u"active"_s, 1 } }), day = u"2026-11-10"_s, next = u"2026-11-17"_s;
+        const QString anna = join(group, addStudent(u"Anna"_s)), ben = join(group, addStudent(u"Ben"_s));
+        QVERIFY(m_data->saveTasks(anna, day, { task(u"Tonleiter"_s), task(u"Etüde"_s), task(u"Menuett"_s) }, true));
+        const QString hers = m_data->tasksOn(anna, day).value(2).toMap().value(u"id"_s).toString(), his = m_data->tasksOn(ben, day).value(2).toMap().value(u"id"_s).toString();
+        QVERIFY(m_store->update(u"task"_s, his, { { u"closed"_s, day } }));
+        for (int i : { 0, 1 })
+            QVERIFY(m_store->update(u"task"_s, m_data->tasksOn(anna, day).value(i).toMap().value(u"id"_s).toString(), { { u"closed"_s, day } }));
+        const QVariantList loaded = m_data->openTasksBefore(anna, next);
+        QCOMPARE(loaded.size(), 1);
+        QVERIFY(m_data->saveTasks(anna, next, { task(u"Menuett"_s, {}, 0, hers) }, true, loaded));
+        QCOMPARE(m_store->get(u"task"_s, hers).value(u"date"_s).toString(), next);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"date"_s).toString(), day);
+        QCOMPARE(m_store->get(u"task"_s, his).value(u"position"_s).toInt(), 2);
+    }
+
     void aTaskDeletedForOneStaysForTheOthers()
     {
         // The window is open at Anna; her copy is deleted on another device, for her alone. Saved here for all,

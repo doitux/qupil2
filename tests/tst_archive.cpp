@@ -733,8 +733,20 @@ private slots:
         QCOMPARE(m_store->get(u"lesson"_s, id).value(u"location"_s).toString(), u"Saal"_s);
     }
 
+    void anOldPlanChangedForADeletedLessonIsSeen_data()
+    {
+        QTest::addColumn<bool>("old");
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<bool>("seen");
+        QTest::newRow("changed") << true << u"Etüde in Terzen"_s << true;
+        QTest::newRow("added to as a new one") << false << u"Tonleiter"_s << true;
+        QTest::newRow("saved unchanged") << true << u"Etüde"_s << false;
+    }
     void anOldPlanChangedForADeletedLessonIsSeen()
     {
+        QFETCH(bool, old);
+        QFETCH(QString, text);
+        QFETCH(bool, seen);
         // The plan was not known on the tablet, where the lesson was taken out. It goes with its lesson; but
         // changed in a window that is open, it must be seen like a new one (review round 10 of PR #33)
         QFile::remove(m_dir.filePath(u"plan.db"_s));
@@ -749,11 +761,13 @@ private slots:
         m_store->beginSync();
         QVERIFY(m_store->applyRemote(tablet.changesSince({})) > 0 && m_store->bringBackHidden().isEmpty());
         QCOMPARE(m_store->get(u"membership"_s, m_membership).value(u"deleted"_s).toInt(), 1);
-        QCOMPARE(m_data->savePlan(m_membership, plan, day, u"Etüde in Terzen"_s, false, {}), plan);
+        QVERIFY(!m_data->savePlan(m_membership, old ? plan : QString(), day, text, false, {}).isEmpty());
         const QVariantMap m = m_store->get(u"membership"_s, m_membership);
-        QCOMPARE(m.value(u"deleted"_s).toInt(), 0);
-        QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
-        QCOMPARE(m_store->get(u"plan"_s, plan).value(u"content"_s).toString(), u"Etüde in Terzen"_s);
+        QCOMPARE(m.value(u"deleted"_s).toInt() == 0, seen);
+        if (seen)
+            QCOMPARE(m.value(u"end_date"_s).toString(), Clock::today().toString(Qt::ISODate));
+        QCOMPARE(m_store->select(u"plan"_s).size(), 1);
+        QVERIFY(m_store->get(u"plan"_s, plan).value(u"content"_s).toString().contains(text));
     }
 
     void aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen()
@@ -764,6 +778,9 @@ private slots:
         QVERIFY(m_store->remove(u"piece"_s, piece));
         QVERIFY(!m_data->addToProgramme(event, { other, piece }));
         QCOMPARE(m_store->select(u"event_item"_s).size(), 0);
+        QVERIFY(m_data->addToProgramme(event, { other }));
+        QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
+        // Put in on another device meanwhile: it is there, once
         QVERIFY(m_data->addToProgramme(event, { other }));
         QCOMPARE(m_data->event(event).value(u"programme"_s).toList().size(), 1);
     }
