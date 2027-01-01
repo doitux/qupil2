@@ -6735,8 +6735,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (!stays && !closedThere && earlier) {",
-    "replace": "if (!closedThere && earlier) {"
+    "find": "const bool moves = !stays && !closedThere &&",
+    "replace": "const bool moves = !closedThere &&"
    }
   ],
   "unit": {
@@ -7140,8 +7140,8 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (!stays && !closedThere && ",
-    "replace": "if (!stays && "
+    "find": "const bool moves = !stays && !closedThere &&",
+    "replace": "const bool moves = !stays &&"
    }
   ],
   "unit": {
@@ -7590,8 +7590,8 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "return !shownInArchive(later).isEmpty();",
-    "replace": "return !later.fields.isEmpty();"
+    "find": "    return !shown.isEmpty();",
+    "replace": "    return !later.fields.isEmpty();"
    }
   ],
   "unit": {
@@ -7670,7 +7670,7 @@
   "edits": [
    {
     "file": "src/app/DataServiceTasks.cpp",
-    "find": "if (earlier && (stays || closedThere))",
+    "find": "if (!moves && c.value(u\"date\"_s).toString() != date)",
     "replace": "if (false)"
    }
   ],
@@ -7700,14 +7700,209 @@
   "edits": [
    {
     "file": "src/app/DataService.cpp",
-    "find": "            ok = ok && !get(u\"event\"_s, eventId).isEmpty();   // in an event",
-    "replace": "            // in an event"
+    "find": "write.end(ok && !get(u\"event\"_s, eventId).isEmpty())",
+    "replace": "write.end(ok)"
    }
   ],
   "unit": {
    "binary": "tst_archive",
    "test": "aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen",
    "expect": "addToProgramme"
+  }
+ },
+ {
+  "name": "OP-117 data from a system backup keep the id of their device",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (before == mark)\n",
+    "replace": "    if (!before.isEmpty())\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aDeviceSetUpFromABackupIsAnotherOne",
+   "expect": "studentsIn"
+  }
+ },
+ {
+  "name": "OP-117 moved with everything, the mark too",
+  "edits": [
+   {
+    "file": "src/core/DeviceMark.cpp",
+    "find": "!there.isEmpty() && here != there",
+    "replace": "!there.isEmpty() && false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theMarkOfThisDevice",
+   "expect": "second != first"
+  }
+ },
+ {
+  "name": "OP-117 the device is noted once it is known",
+  "edits": [
+   {
+    "file": "src/core/DeviceMark.cpp",
+    "find": " || (there.isEmpty() && !here.isEmpty())",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theMarkOfThisDevice",
+   "expect": "second != first"
+  }
+ },
+ {
+  "name": "OP-117 kept out of backups at every start",
+  "edits": [
+   {
+    "file": "src/core/DeviceMark.cpp",
+    "find": "    if (s_platform.keepOutOfBackups)\n",
+    "replace": "    if (false)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theMarkOfThisDevice",
+   "expect": "kept"
+  }
+ },
+ {
+  "name": "OP-117 data without a mark get an id of their own",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "(before != kNewId && !resetDeviceId())",
+    "replace": "(before != kNewId && !before.isEmpty() && !resetDeviceId())"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "dataWithoutAMarkGetAnIdOfTheirOwnOnce",
+   "expect": "own != id"
+  }
+ },
+ {
+  "name": "OP-117 a new database has its own id already",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "setMeta(kDeviceMark, kNewId) && kept",
+    "replace": "kept"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "dataWithoutAMarkGetAnIdOfTheirOwnOnce",
+   "expect": "fresh"
+  }
+ },
+ {
+  "name": "OP-117 the other device stays in the list",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "!known.isEmpty() && belongs != Belongs::FromElsewhere",
+    "replace": "!known.isEmpty()"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "dataWithoutAMarkGetAnIdOfTheirOwnOnce",
+   "expect": "removed().isEmpty()"
+  }
+ },
+ {
+  "name": "OP-117 not noted: the id stays",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "        rollback();\n        m_deviceId = id;\n",
+    "replace": "        rollback();\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aMarkThatIsNotNotedChangesNothing",
+   "expect": "db.deviceId()"
+  }
+ },
+ {
+  "name": "OP-127 changed back is nothing new",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": " && !isAsBefore(entity, id, it.key(), gone.time))",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatNoArchiveShowsBringsNobodyBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "OP-127 of a rented instrument only what was written",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "    if (!later.fields.contains(u\"rental\"_s))\n",
+    "replace": "    if (false)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatNoArchiveShowsBringsNobodyBack",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "OP-127 a task closed elsewhere stays in its lesson",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "(copy != id || (shown.contains(id) && shown.value(id).value(u\"closed\"_s).toString().isEmpty()))",
+    "replace": "copy != id"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aTaskClosedElsewhereStaysInItsLesson",
+   "expect": "date"
+  }
+ },
+ {
+  "name": "OP-127 a copy in a later lesson keeps its place",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "if (!moves && c.value(u\"date\"_s).toString() != date)",
+    "replace": "if (!moves && c.value(u\"date\"_s).toString() < date)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aCopyInALaterLessonKeepsItsPlace",
+   "expect": "position"
+  }
+ },
+ {
+  "name": "OP-127 tasks that come along keep their order",
+  "edits": [
+   {
+    "file": "src/app/DataServiceTasks.cpp",
+    "find": "        return a.toMap().value(u\"date\"_s).toString() < b.toMap().value(u\"date\"_s).toString();\n    });\n",
+    "replace": "        return a.toMap().value(u\"date\"_s).toString() < b.toMap().value(u\"date\"_s).toString();\n    });\n    std::reverse(out.begin(), out.end());\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_tasks",
+   "test": "aTaskClosedElsewhereStaysInItsLesson",
+   "expect": "title"
   }
  }
 ]

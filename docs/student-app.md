@@ -20,7 +20,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build-student
 
 Options: `--data-dir`, `--today yyyy-MM-dd`, `--lang de|en|fr|es`, `--demo`,
 `--size WxH`, `--screenshot file.png` (save the window and quit), `--smoke-test`.
-Qt 6.8 in CI; Qt 6.4 is enough on a Linux desktop.
+Qt 6.8, in CI and locally (`tools/dev/student-test.sh`).
 
 ## How it works
 

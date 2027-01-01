@@ -49,7 +49,7 @@ Aufgefallen im Fenster „Aufgabe ändern“ (24.11.), gilt für ganz Qupil: sie
 - Vorbereitung ohne Aufgaben: `prepared.note` im Modell; im Fenster `noteOnly` (Notizfeld statt Punkte) und `fromPrepared` (die Stunde beginnt mit der Notiz).
 - Texte in vier Sprachen (`idea.*` im Katalog); die erfundenen Daten sind deutsch. Der i18n-Lauf schneidet Doppelpunkte am Ende ab – sie stehen deshalb im QML.
 - UI-Test `idea-demo` (src/app/UiTestIdea.cpp): eine ganze Stunde, Verlauf, Eintrag ändern, Aufgabe ändern, Vorbereiten (mit Wiederaufnehmen einer pausierten Aufgabe), Pausieren/Wiederaufnehmen, Schüler-App, nur Notizen samt Vorbereiten als Notiz; prüft am Ende, dass die echten Daten unverändert sind (`Data.revision`). Im Android-Test in Teil 3.
-- Lokal prüfen: `tools/dev/local-test.sh idea-demo` (Qt-6.4-Pakete laut `tools/dev/README.md`; in einer frischen Umgebung erst `apt-get update`).
+- Lokal prüfen: `tools/dev/local-test.sh idea-demo` (in einer frischen Umgebung erst Qt 6.8 einrichten, siehe `tools/dev/README.md`).
 
 ## Was die Tests auf den Geräten gelehrt haben
 - Knöpfe in einem Fenster mit Eingabefeldern brauchen `focusPolicy: Qt.TabFocus` (wie in den anderen Editoren): Sonst nimmt ein Tipp den Cursor aus dem Feld, die iOS-Tastatur geht zu, das Fenster verschiebt sich und der Tipp geht verloren.

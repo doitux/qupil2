@@ -102,6 +102,5 @@ at a paragraph start used to do that) is read correctly.
 - `text-menu-paste-unasked` checks that no field reads the clipboard before "Einsetzen";
   `text-field-wipe` and `tasks-long-texts` the sideways wipe.
 
-Locally with Qt 6.4 (software scene graph) a run can crash in
-`QQuickShapeSoftwareRenderer::updateNode` – a Qt 6.4 bug (a new node at the address of
-the old one keeps the old path list) fixed in later versions; the apps use Qt 6.8.
+(With Qt 6.4, which was used locally until January 2027, a run without a screen could crash in
+`QQuickShapeSoftwareRenderer::updateNode`, a bug of that version.)

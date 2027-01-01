@@ -661,8 +661,15 @@ private slots:
         };
         const auto removed = [] { return QSettings().value(u"device/remove"_s).toStringList(); };
         QVERIFY(addStudent(data(phone), u"Hier"_s));
+        QString fresh;
+        {
+            Database db;
+            QVERIFY(db.open(data(phone)));
+            fresh = db.deviceId();
+        }
         const QString id = start(phone);
         QVERIFY(!id.isEmpty());
+        QCOMPARE(id, fresh);   // a new database has one of its own already
         QCOMPARE(start(phone), id);
         QVERIFY(removed().isEmpty());
         QVERIFY(syncFolder(cloud, data(phone)) && addStudent(data(phone), u"Offen"_s));

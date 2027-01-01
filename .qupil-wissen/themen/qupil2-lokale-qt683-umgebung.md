@@ -1,7 +1,7 @@
 # Qupil 2 – Lokale Build- und Testumgebung mit Qt 6.8.3
 
 **Stand:** 03.12.2026  
-**Status:** Anleitung für den lokalen Linux-Rechner des Nutzers mit Qt 6.8.3 (dieselbe Qt-Version wie CI und Geräte). Die Cloud-Umgebung der Agenten baut stattdessen mit Qt 6.4 über `tools/dev/qt64build.sh` bzw. `tools/dev/check-all.sh`.
+**Status:** Anleitung für den lokalen Linux-Rechner des Nutzers mit Qt 6.8.3 (dieselbe Qt-Version wie CI und Geräte). Die Cloud-Umgebung der Agenten baut seit dem 02.01.2027 ebenfalls mit Qt 6.8.3 (`tools/dev/qt68.sh --setup`, dann `tools/dev/check-all.sh`); auf diesem Rechner nehmen dieselben Skripte das vorhandene Qt, wenn `qmake6` im Pfad liegt.
 
 ## Voraussetzungen (tatsächlich geprüft)
 
@@ -22,9 +22,8 @@ Benötigte Systempakete waren installiert, darunter `libgl1-mesa-dev`,
 `libxcb-icccm4`, `libxcb-keysyms1`, `libxcb-shape0`, `libfontconfig1`,
 `libdbus-1-3` und `ninja-build`.
 
-Hinweis: `tools/dev/local-test.sh` ist auf die frühere Wegwerf-Umgebung mit
-Qt 6.4 und einen Scratch-Ordner ausgelegt. Hier wurde deshalb – wie in der
-Desktop-CI – direkt mit CMake gebaut.
+Hinweis: Hier wurde – wie in der Desktop-CI – direkt mit CMake gebaut. `tools/dev/local-test.sh`
+baut in einen Scratch-Ordner (`QUPIL_WORK`).
 
 ## Build-Ordner
 

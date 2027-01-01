@@ -16,7 +16,7 @@ CASES.json is a list of cases:
     { "name": "…", "edits": [ { "file": "student/…", … } ],
       "unit": { "app": "student", "binary": "tst_studentapp", "test": "…", "expect": "…" } }   (the student app's tests)
 
-The repository must be clean: the tool copies HEAD into $QUPIL_WORK/qt64test (tools/dev/qt64build.sh)
+The repository must be clean: the tool copies HEAD into $QUPIL_WORK/qt68 (tools/dev/local-build.sh)
 and names that commit in its result. Each case changes the copy (never the repository), builds,
 runs the named test and restores the file.
 
@@ -39,21 +39,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 WORK = Path(os.environ.get("QUPIL_WORK", "/home/claude/work"))
-TREE = WORK / "qt64test" / "src-tree"
-BUILD = WORK / "qt64test" / "build"
-STUDENT_BUILD = WORK / "qt64test" / "student-build"
+TREE = WORK / "qt68" / "src-tree"
+BUILD = WORK / "qt68" / "build"
+STUDENT_BUILD = WORK / "qt68" / "student-build"
+QT68 = str(HERE / "qt68.sh")   # where Qt 6.8 is
 RECORD = False
 
 
 def build(target=None, folder=None):
-    cmd = ["cmake", "--build", ".", "-j2"] + (["--target", target] if target else [])
+    cmd = [QT68, "cmake", "--build", ".", "-j2"] + (["--target", target] if target else [])
     return subprocess.run(cmd, cwd=folder or BUILD, capture_output=True, text=True)
 
 
 def student_folder():
     """The student app's build of the copy, set up on first use (it has a build of its own)."""
     if not (STUDENT_BUILD / "build.ninja").exists():
-        subprocess.run(["cmake", "-S", str(TREE / "student"), "-B", str(STUDENT_BUILD), "-G", "Ninja"],
+        subprocess.run([QT68, "cmake", "-S", str(TREE / "student"), "-B", str(STUDENT_BUILD), "-G", "Ninja"],
                        capture_output=True, text=True, check=True)
     return STUDENT_BUILD
 
@@ -114,7 +115,7 @@ def run_case(case):
             if build(case["unit"]["binary"], folder).returncode:
                 return "BUILD FAILED"
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-            r = subprocess.run([f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=folder, env=env,
+            r = subprocess.run([QT68, f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=folder, env=env,
                                capture_output=True, text=True)
             if RECORD:
                 return "RECORD: " + " || ".join(failures(r.stdout))
@@ -153,11 +154,11 @@ def main():
     global RECORD
     RECORD = args.record
     commit = git("rev-parse", "--short=8", "HEAD")
-    if subprocess.run([str(HERE / "qt64build.sh")], capture_output=True, text=True).returncode:
+    if subprocess.run([str(HERE / "local-build.sh")], capture_output=True, text=True).returncode:
         print(f"the build of {commit} fails: no sabotage check on a broken build")
         return 2
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
-    qt = subprocess.run(["qmake6", "-query", "QT_VERSION"], capture_output=True, text=True).stdout.strip() or "?"
+    qt = subprocess.run([QT68, "qmake6", "-query", "QT_VERSION"], capture_output=True, text=True).stdout.strip() or "?"
     lines = [f"Sabotage check {datetime.now():%Y-%m-%d %H:%M}, commit {commit}, cases {args.cases}, local Qt {qt}"]
     bad = 0
     count = 0

@@ -46,7 +46,7 @@ Android: Die Höhe gleitet mit (Animation 250 ms). iOS: Platz gleitet mit (`iosR
 - `dialogs-all`: CMake listet beim Konfigurieren alle Dateien in `qml/editors` mit Wurzel `Sheet {` (`QUPIL_EDITOR_SHEETS`); fehlt eines in der Testliste, schlägt der Fall fehl.
 - Größen: ctest (jeder Push) nur Fenstergröße 390×844 und 1280×800 (`QUPIL_UITEST_OWN_SIZE=1`); nächtlicher Desktop-UI-Test zusätzlich 375×667 (iPhone SE) und 844×390 (Handy quer); Android-Emulator Teil 6, iOS-Simulator iPhone und iPad in ihrer Größe.
 - Gefunden und behoben: Handy quer mit Tastatur ließ vom Notizfeld 29 px, der Cursor lag darüber; nach dem ersten Fix sprang der Text um ~14 px hin und her. Betraf Notiz, Planung, Aufgaben. Kontrolle: mit Sheet.qml von main schlagen Notiz und Aufgaben bei 844×390 fehl, mit Fix grün.
-- Lokal (Qt 6.4): viele Fenstergrößenwechsel in einem Lauf lassen Qt 6.4 in QQuickShape abstürzen; lokal deshalb ein Lauf pro Größe (`QUPIL_UITEST_OWN_SIZE=1`). Fenster werden nach dem Test nicht gelöscht, nur ausgeblendet.
+- Lokal ein Lauf pro Größe (mit Qt 6.4, bis Januar 2027, stürzten viele Fenstergrößenwechsel in einem Lauf ab) (`QUPIL_UITEST_OWN_SIZE=1`). Fenster werden nach dem Test nicht gelöscht, nur ausgeblendet.
 
 ## Prüfen vor dem Push
 - Desktop: Screenshot-Tour, Tests (inkl. `dialogs-*`).

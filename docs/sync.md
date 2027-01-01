@@ -145,10 +145,18 @@ Every device says which Qupil it runs, so a device that holds changes back is vi
   a device that holds changes back shows a banner and a toast once per new count.
 * Devices without a sync for 30 days fold under "Nicht mehr aktiv" and can be removed
   (`Sync.removeDevice`): the next sync deletes only their small device file; their
-  changes stay. When the own device id changes (restored backup, replaced data, reset:
+  changes stay. When the own device id changes (restored Qupil backup, replaced data, reset:
   `Database::resetDeviceId`), the old id goes to the settings key `device/remove` and the
   next Nextcloud sync deletes its device file (`FolderSync::setDevicesToRemove`, never the
   own id).
+* A device set up from a **backup of the system** (a new iPhone, a new Mac) gets the data with the
+  device id they came with. Two devices of one id would number their changes alike, and each would
+  take the other's for known. So a random mark lies beside the data, in the file `device-mark`, which
+  is kept out of backups and also holds a hash of what only this device has (`DeviceMark`,
+  `ThisDevice`); the database notes the mark it belongs to (meta `device_mark`). When the two do not
+  fit at the start, the database gets a device id of its own (`Database::belongTo`). Its old changes
+  keep their origin and are relayed like anyone's; the other device goes on with the old id, so that
+  stays in the list. Data from a Qupil that noted no mark get a new id once.
 
 **Data that is there but not open** (unreadable, or as after a crash an empty main file
 with the data in the WAL, or a failed reopen) is never replaced or deleted: before a
