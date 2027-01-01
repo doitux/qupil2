@@ -4012,14 +4012,14 @@ Qupil crée d’abord une sauvegarde que vous pourrez restaurer juste après. Ri
         <translation>%1 est de retour</translation>
     </message>
     <message id="sync.student_back">
-        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
+        <source>There was still an entry that was not known when deleting, here or on another device. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
         <extracomment>%1: a student&apos;s name</extracomment>
-        <translation>Un autre appareil avait encore une entrée, inconnue au moment de la suppression. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois. Les questions et réponses du cahier d’exercices se trouvent ensuite dans l’archive.</translation>
+        <translation>Il y avait encore une entrée, inconnue au moment de la suppression, ici ou sur un autre appareil. Pour que rien ne se perde, %1 figure de nouveau dans la liste des élèves, sans horaire de cours. Après lecture, veuillez archiver et supprimer encore une fois. Les questions et réponses du cahier d’exercices se trouvent ensuite dans l’archive.</translation>
     </message>
     <message id="sync.event_back">
-        <source>Another device had changed something in this event that was not known here when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</source>
+        <source>Something in this event had been changed, here or on another device, that was not known when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</source>
         <extracomment>Dialog; the title says which event is back</extracomment>
-        <translation>Sur un autre appareil, quelque chose avait été modifié dans cet événement, inconnu au moment de la suppression. Pour que rien ne se perde, il figure de nouveau dans la liste avec son programme. Après lecture, veuillez archiver et supprimer encore une fois.</translation>
+        <translation>Quelque chose avait été modifié dans cet événement, ici ou sur un autre appareil, inconnu au moment de la suppression. Pour que rien ne se perde, il figure de nouveau dans la liste avec son programme. Après lecture, veuillez archiver et supprimer encore une fois.</translation>
     </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>

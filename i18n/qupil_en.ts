@@ -4012,14 +4012,14 @@ Qupil first makes a backup that you can restore right afterwards. Nothing change
         <translation>%1 is back</translation>
     </message>
     <message id="sync.student_back">
-        <source>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
+        <source>There was still an entry that was not known when deleting, here or on another device. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</source>
         <extracomment>%1: a student&apos;s name</extracomment>
-        <translation>Another device still had an entry that was not known here when deleting. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</translation>
+        <translation>There was still an entry that was not known when deleting, here or on another device. So that nothing gets lost, %1 is in the list of students again, without a lesson time. After reading it, please archive and delete once more. Questions and answers from the practice book are then in the archive.</translation>
     </message>
     <message id="sync.event_back">
-        <source>Another device had changed something in this event that was not known here when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</source>
+        <source>Something in this event had been changed, here or on another device, that was not known when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</source>
         <extracomment>Dialog; the title says which event is back</extracomment>
-        <translation>Another device had changed something in this event that was not known here when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</translation>
+        <translation>Something in this event had been changed, here or on another device, that was not known when deleting. So that nothing gets lost, the event is in the list again with its programme. After reading it, please archive and delete once more.</translation>
     </message>
     <message id="archive.pdf_marks">
         <source>The PDF was not made: the internal part of this archive entry is not clearly marked, so it could end up in the PDF. The entry itself is unchanged.</source>

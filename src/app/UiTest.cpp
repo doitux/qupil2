@@ -2414,6 +2414,36 @@ void UiTest::addCases()
                << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
                << openStudent(u"Uta Nachzügler"_s) << snap(u"student-back-page"_s)
                << act(u"tidy up"_s, [this] { m_data->deleteStudent(m_other); });
+    // And what is being written here just then (review round 9 of PR #33)
+    Case &wrote = add(u"student-gone-while-writing"_s, u"a student is deleted elsewhere while a new note is written: saved, both are there"_s);
+    wrote.steps << act(u"a new note for a student"_s, [this] {
+                       m_other = m_data->create(u"student"_s, { { u"forename"_s, u"Ida"_s }, { u"surname"_s, u"Nebenan"_s } });
+                       const QString lesson = m_data->create(u"lesson"_s, { { u"kind"_s, 1 }, { u"name"_s, u"UI-Nebenan"_s }, { u"active"_s, 1 }, { u"irregular"_s, 1 } });
+                       m_membership = m_data->create(u"membership"_s, { { u"student_id"_s, m_other }, { u"lesson_id"_s, lesson }, { u"start_date"_s, u"2024-09-01"_s } });
+                       QVariant sheet;
+                       QMetaObject::invokeMethod(m_window, "sheet", Q_RETURN_ARG(QVariant, sheet), Q_ARG(QVariant, u"note"_s));
+                       QMetaObject::invokeMethod(sheet.value<QObject *>(), "edit", Q_ARG(QVariant, m_membership), Q_ARG(QVariant, QString()));
+                   })
+                << see(u"^Notiz speichern$"_s) << type(u"UI-Bogenhaltung"_s)
+                << act(u"the sync brings that the tablet deleted the student"_s, [this] {
+                       Qupil::Store *s = m_app->store();
+                       const QString tablet = u"0190a0b0-0000-7000-8000-0000000000fd"_s;
+                       const qint64 now = m_app->database()->clock().now();
+                       s->beginSync();
+                       s->applyRemote({ Qupil::Change { tablet, 11, now, u"membership"_s, m_membership, { { u"deleted"_s, 1 } } },
+                                        Qupil::Change { tablet, 12, now + 1, u"student"_s, m_other, { { u"deleted"_s, 1 } } } });
+                       s->bringBackHidden();
+                       m_app->tellStudentsBack();
+                   })
+                << check(u"the student is gone"_s, [this] { return m_data->student(m_other).isEmpty(); })
+                << tap(u"^Notiz speichern$"_s) << gone(u"^Notiz speichern$"_s)
+                << see(u"button:^OK$"_s) << snap(u"student-gone-while-writing"_s) << tap(u"button:^OK$"_s) << gone(u"button:^OK$"_s)
+                << openStudent(u"Ida Nebenan"_s) << see(u"UI-Bogenhaltung"_s) << snap(u"student-gone-page"_s)
+                << act(u"tidy up"_s, [this] {
+                       const QString lesson = m_data->get(u"membership"_s, m_membership).value(u"lesson_id"_s).toString();
+                       m_data->deleteStudent(m_other);
+                       m_data->remove(u"lesson"_s, lesson);
+                   });
     // An event likewise, with its whole programme (user's decision of 30.12.2026)
     Case &eventBack = add(u"event-back"_s, u"a deleted event another device had added a piece to is there again"_s);
     eventBack.steps << act(u"an event is deleted, then the tablet's piece comes with a sync"_s, [this] {

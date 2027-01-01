@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
+#include <QScopeGuard>
 #include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -80,6 +81,7 @@ bool Store::endBatch(bool commit)
     if (!ok) {
         m_db->rollback();
         m_pending.clear();
+        m_cameBack = false;
     } else {
         m_db->persistClock();
         flushNotifications();
@@ -101,6 +103,8 @@ void Store::flushNotifications()
     std::sort(list.begin(), list.end());
     m_pending.clear();
     emit dataChanged(list);
+    if (std::exchange(m_cameBack, false))
+        emit cameBack();
 }
 
 void Store::notifyReset()
@@ -320,7 +324,7 @@ QString Store::create(const QString &entity, const QVariantMap &fields)
     values.insert(u"deleted"_s, 0);
 
     beginBatch();
-    const bool ok = writeLocal(def, id, values);
+    const bool ok = writeLocal(def, id, values) && showWritten(entity, id, values);
     touched(entity);
     if (!ok) {
         endBatch(false);
@@ -369,7 +373,14 @@ bool Store::update(const QString &entity, const QString &id, const QVariantMap &
         for (const QString &f : Schema::saysToo(entity, field))
             if (!changed.contains(f))
                 changed.insert(f, now.value(f));
-    const bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
+    bool ok = m_batchOk ? changed.isEmpty() || writeLocal(def, id, changed) : fail(u"transaction was not started"_s);
+    // Given to somebody else, or there again (undone)
+    static const QStringList belongs { u"membership_id"_s, u"student_id"_s, u"lent_to"_s, u"event_id"_s, u"deleted"_s };
+    if (ok && std::any_of(belongs.cbegin(), belongs.cend(), [&changed](const QString &f) { return changed.contains(f); })) {
+        QVariantMap row = now;
+        row.insert(changed);
+        ok = row.value(u"deleted"_s).toInt() != 0 || showWritten(entity, id, row);
+    }
     touched(entity);
     return endBatch(ok) && ok;
 }
@@ -922,15 +933,15 @@ int Store::applyRemote(const QList<Change> &changes)
     int applied = 0;
     int held = 0;   // changes from a newer version this one cannot show
     QSet<QString> hidden;
-    // What a new device gets first is history: of it only comes back who was written about or deleted here
-    // meanwhile, after a first sync that broke off
-    const bool first = !m_db->meta(kFirstSync).isEmpty(), history = first && !hasWritten();
     recountHeldBack();   // the count belongs to this version (before the new ones are logged)
     beginBatch();
     if (!m_batchOk) {
         endBatch(false);
         return -1;
     }
+    // What a new device gets first is history: of it only comes back who was written about or deleted here
+    // meanwhile, after a first sync that broke off. (Asked in the transaction: a save it waited for counts)
+    const bool first = !m_db->meta(kFirstSync).isEmpty(), history = first && !hasWritten();
     bool ok = true;
     QSqlQuery seen(m_db->connection());
     seen.prepare(u"SELECT 1 FROM change_log WHERE origin = ? AND seq = ?"_s);
@@ -1013,6 +1024,16 @@ bool Store::writtenHere(const QString &entity, const QString &id) const
     return std::any_of(all.cbegin(), all.cend(), [this](const Clock &c) { return isFromHere(c); });
 }
 
+//! Changed here after it was deleted elsewhere: who deleted it cannot have known
+bool Store::wroteAfterDeletion(const QString &entity, const QString &id) const
+{
+    const QHash<QString, Clock> all = clocks(entity, id);
+    const Clock gone = all.value(u"deleted"_s);
+    return std::any_of(all.keyValueBegin(), all.keyValueEnd(), [&](const auto &one) {
+        return one.first != u"deleted"_s && !isFromHere(gone) && one.second.time > gone.time && isFromHere(one.second);
+    });
+}
+
 //! A reason of mayBeHidden: about a student or lesson of whom something was written or deleted here? (The
 //! other reasons ask themselves)
 bool Store::isAboutWrittenHere(const QString &reason) const
@@ -1055,8 +1076,54 @@ QStringList Store::bringBackHidden()
     const bool history = !m_db->meta(kFirstSync).isEmpty();
     if (found.isEmpty() && !history)
         return {};
-    bool ok = m_db->setMeta(kMayBeHidden, QString()) && m_db->setMeta(kFirstSync, QString());
-    QStringList names, memberships;
+    const bool ok = m_db->setMeta(kMayBeHidden, QString()) && m_db->setMeta(kFirstSync, QString());
+    const std::optional<QStringList> back = ok ? bringBack(found, false) : std::nullopt;
+    return write.end(back.has_value()) ? *back : QStringList();
+}
+
+/*!
+    Nothing that is written here disappears under somebody nobody sees: when the student, their lesson or the
+    event was deleted on another device while a window was open, they are there again with it. One place for
+    all that is saved, in the transaction of the save (S1, review round 9 of PR #33)
+*/
+bool Store::showWritten(const QString &entity, const QString &id, const QVariantMap &fields)
+{
+    static const QStringList ofStudent { u"activity"_s, u"reminder"_s, u"library_item"_s, u"coupling"_s };
+    const auto isGone = [this](const QString &what, const QString &of) { return !of.isEmpty() && get(what, of).value(u"deleted"_s).toInt() != 0; };
+    if (m_bringingBack)
+        return true;
+    QString reason;
+    if (kOfLesson.contains(entity)) {
+        const QString m = fields.value(u"membership_id"_s).toString();
+        if (!m.isEmpty() && isHidden(get(u"membership"_s, m)))
+            reason = u"membership/"_s + m;
+    } else if (entity == u"membership"_s) {
+        if (isGone(u"student"_s, fields.value(u"student_id"_s).toString()))
+            reason = u"lesson/"_s + id;
+    } else if (entity == u"event_item"_s) {
+        if (isGone(u"event"_s, fields.value(u"event_id"_s).toString()))
+            reason = u"event/"_s + fields.value(u"event_id"_s).toString();
+    } else if (ofStudent.contains(entity)) {
+        const QString student = fields.value(entity == u"library_item"_s ? u"lent_to"_s : u"student_id"_s).toString();
+        if (isGone(u"student"_s, student))
+            reason = u"student/"_s + student;
+    }
+    if (reason.isEmpty())
+        return true;
+    const std::optional<QStringList> back = bringBack({ reason }, true);
+    m_cameBack = m_cameBack || (back && !back->isEmpty());
+    return back.has_value();
+}
+
+//! Brings back what the \a reasons of mayBeHidden are about, who it is is told once (takeBroughtBack).
+//! \a own: written here just now. Names of students and titles of events; nothing: it failed
+std::optional<QStringList> Store::bringBack(const QStringList &found, bool own)
+{
+    Transaction write(this);
+    const auto inside = qScopeGuard([this] { m_bringingBack = false; });
+    m_bringingBack = true;
+    bool ok = true;
+    QStringList names, told, memberships;   // told: with the id, two may have one name
     const QString today = Qupil::Clock::today().toString(Qt::ISODate);
     const auto asFormer = [&](const QVariantMap &m) {   // the time of the lesson may be somebody else's by now
         const QString end = m.value(u"end_date"_s).toString();
@@ -1068,10 +1135,13 @@ QStringList Store::bringBackHidden()
         ok = ok && update(u"membership"_s, m.value(u"id"_s).toString(), fields);
     };
     const auto tell = [&](const QVariantMap &s) {
-        if (const QString name = (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed(); !names.contains(name))
+        const QString name = (s.value(u"forename"_s).toString() + u' ' + s.value(u"surname"_s).toString()).trimmed();
+        if (const QString line = s.value(u"id"_s).toString() + u'\t' + name; !told.contains(line)) {
+            told << line;
             names << name;
+        }
     };
-    const auto bringBack = [&](const QString &student) {
+    const auto studentBack = [&](const QString &student) {
         const QVariantMap s = get(u"student"_s, student);
         if (s.isEmpty() || s.value(u"deleted"_s).toInt() == 0)
             return;
@@ -1081,11 +1151,12 @@ QStringList Store::bringBackHidden()
             asFormer(m);
         tell(s);
     };
-    QStringList events;
+    QStringList events, toldEvents;
     bool changed = false;
     const auto eventBack = [&](const QString &id) {
         ok = ok && update(u"event"_s, id, { { u"deleted"_s, 0 } });   // its programme stayed under it (removeWhole)
         events << get(u"event"_s, id).value(u"title"_s).toString();
+        toldEvents << id + u'\t' + events.last();
     };
     const auto isThere = [&](const QString &entity, const QString &id) { const QVariantMap r = get(entity, id); return !r.isEmpty() && r.value(u"deleted"_s).toInt() == 0; };
     // Who was deleted when this began: brought back for one reason, the others count as before
@@ -1128,13 +1199,18 @@ QStringList Store::bringBackHidden()
                 ok = ok && update(u"reminder"_s, id, { { u"deleted"_s, 0 } });
                 changed = true;
                 if (ofStudent)
-                    bringBack(r.value(u"student_id"_s).toString());
+                    studentBack(r.value(u"student_id"_s).toString());
             }
             continue;
         }
         if (entity == u"text"_s || entity == u"student"_s) {
-            if (entity == u"text"_s ? deletedHere(u"student"_s, id) : hasOwnWriting(id))
-                bringBack(id);
+            if (entity == u"text"_s ? deletedHere(u"student"_s, id) : hasOwnWriting(id) || wroteAfterDeletion(u"student"_s, id))
+                studentBack(id);
+            continue;
+        }
+        if (entity == u"event"_s) {   // showWritten
+            if (!isThere(entity, id))
+                eventBack(id);
             continue;
         }
         if (entity == u"late"_s) {   // unless it was taken out over there afterwards, or the event deleted there
@@ -1150,7 +1226,7 @@ QStringList Store::bringBackHidden()
             if (!isHidden(m) || (m.value(u"deleted"_s).toInt() != 0 && !deletedHere(u"membership"_s, id)))
                 continue;
             asFormer(m);
-            bringBack(m.value(u"student_id"_s).toString());
+            studentBack(m.value(u"student_id"_s).toString());
             tell(get(u"student"_s, m.value(u"student_id"_s).toString()));
             continue;
         }
@@ -1164,7 +1240,7 @@ QStringList Store::bringBackHidden()
         changed = true;
         if (withStudent) {
             deleted.insert(student);
-            bringBack(student);
+            studentBack(student);
             tell(get(u"student"_s, student));
         }
         if (kOfLesson.contains(entity))
@@ -1177,27 +1253,28 @@ QStringList Store::bringBackHidden()
         const bool gone = wasDeleted(student);
         if (!isHidden(m))
             continue;
-        bool written = false;
+        // A lesson begun here, of somebody deleted elsewhere: who deleted them did not know it, it would be gone as well
+        bool written = gone && m.value(u"deleted"_s).toInt() == 0 && writtenHere(u"membership"_s, id);
         for (const QString &one : kOfLesson)   // plans go with a lesson that ends, as always
-            written = written || ((gone || one != u"plan"_s)
+            written = written || ((gone || own || one != u"plan"_s)
                                   && !select(one, u"deleted = 0 AND membership_id = ?"_s, { id }, u"id LIMIT 1"_s).isEmpty());
         if (!written)
             continue;
         asFormer(m);
         changed = true;
-        bringBack(student);
+        studentBack(student);
     }
     if (!names.isEmpty()) {   // until they were told: the sync may still fail, or Qupil be closed
         const QString before = m_db->meta(kBroughtBack);
-        ok = ok && m_db->setMeta(kBroughtBack, (before.isEmpty() ? QString() : before + u'\n') + names.join(u'\n'));
+        ok = ok && m_db->setMeta(kBroughtBack, (before.isEmpty() ? QString() : before + u'\n') + told.join(u'\n'));
     }
     if (!events.isEmpty()) {
         const QString before = m_db->meta(kEventsBack);
-        ok = ok && m_db->setMeta(kEventsBack, (before.isEmpty() ? QString() : before + u'\n') + events.join(u'\n'));
+        ok = ok && m_db->setMeta(kEventsBack, (before.isEmpty() ? QString() : before + u'\n') + toldEvents.join(u'\n'));
     }
     if (changed || !names.isEmpty() || !events.isEmpty())
         ok = ok && m_db->setMeta(kViewsOutdated, u"1"_s);
-    return write.end(ok) ? names + events : QStringList();
+    return write.end(ok) ? std::optional(names + events) : std::nullopt;
 }
 
 bool Store::takeViewsOutdated()
@@ -1210,7 +1287,9 @@ QStringList Store::takeBroughtBack(bool events)
     const QString key = events ? kEventsBack : kBroughtBack;
     Transaction write(this);
     QStringList names = m_db->meta(key).split(u'\n', Qt::SkipEmptyParts);
-    names.removeDuplicates();
+    names.removeDuplicates();   // (with their id)
+    for (QString &one : names)
+        one = one.section(u'\t', -1);
     return names.isEmpty() || !write.end(m_db->setMeta(key, QString())) ? QStringList() : names;
 }
 

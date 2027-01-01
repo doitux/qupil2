@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <optional>
 #include <utility>
 
 namespace Qupil {
@@ -194,6 +195,8 @@ public:
 signals:
     //! Data of these entities changed (local or remote); views reload
     void dataChanged(const QStringList &entities);
+    //! Something was saved for somebody deleted elsewhere: they are there again (takeBroughtBack)
+    void cameBack();
 
 private:
     bool markDeleted(const QString &entity, const QString &id, int how);
@@ -209,6 +212,9 @@ private:
     bool hasWritten() const;
     bool writtenHere(const QString &entity, const QString &id) const;
     bool isAboutWrittenHere(const QString &reason) const;
+    bool wroteAfterDeletion(const QString &entity, const QString &id) const;
+    bool showWritten(const QString &entity, const QString &id, const QVariantMap &fields);
+    std::optional<QStringList> bringBack(const QStringList &found, bool own);
     bool goneWith(const QString &student, const QString &entity, const QString &id) const;
     bool hasOwnWriting(const QString &student) const;
     //! When a value was written and by which device (local number)
@@ -241,6 +247,8 @@ private:
     quint64 m_writes = 0;   // writes begun, also failed ones (Transaction)
     bool m_batchOk = true;
     QSet<QString> m_pending;
+    bool m_bringingBack = false;
+    bool m_cameBack = false;   // told with the commit
     QString m_lastError;
 };
 

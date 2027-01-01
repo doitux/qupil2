@@ -113,6 +113,7 @@ AppController::AppController(const QString &dataDir, QObject *parent)
         refreshLegacyFolders();
 
     connect(m_store.get(), &Store::dataChanged, this, &AppController::infoChanged);
+    connect(m_store.get(), &Store::cameBack, this, &AppController::tellStudentsBack, Qt::QueuedConnection);   // the window closes first
     // Phones and tablets: test mode ends when Qupil goes to the background (the real data is
     // there again for the lesson, and for the reminders scheduled meanwhile)
     if (qGuiApp) {
