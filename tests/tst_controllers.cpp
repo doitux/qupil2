@@ -690,6 +690,79 @@ private slots:
         QVERIFY(removed().isEmpty());
     }
 
+    //! The data file alone is put back from an older day (File History, Time Machine), the mark stays. What
+    //! the others had from here since has to come, and what is written now has to reach them
+    void anOlderDataFileOfThisDevice()
+    {
+        FakeCloud cloud;
+        QTemporaryDir phone, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        QVERIFY(addStudent(data(phone), u"Vorher"_s));
+        QVERIFY(AppController(phone.path(), nullptr).phase() == AppController::Ready);
+        QVERIFY(syncFolder(cloud, data(phone)));
+        const QString older = QDir(phone.path()).filePath(u"older.db"_s);
+        QVERIFY(QFile::copy(data(phone), older));
+        QString id;
+        {
+            AppController app(phone.path(), nullptr);
+            id = app.database()->deviceId();
+            QVERIFY(addStudent(data(phone), u"Danach"_s));
+            app.beginSync();   // noted before anything goes out, the app may be closed meanwhile
+        }
+        QVERIFY(syncFolder(cloud, data(phone)));
+        QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
+        {
+            AppController app(phone.path(), nullptr);
+            QVERIFY(app.phase() == AppController::Ready && app.database()->deviceId() != id);
+            QCOMPARE(QSettings().value(u"device/remove"_s).toStringList(), QStringList { id });   // it is this device
+            id = app.database()->deviceId();
+        }
+        QVERIFY(AppController(phone.path(), nullptr).database()->deviceId() == id);   // once
+        QVERIFY(addStudent(data(phone), u"Neu"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s) && syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &phone, &laptop })
+            for (const QString &name : { u"Vorher"_s, u"Danach"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
+    }
+
+    //! The new device has no room for the mark: its own id is not put off for that (and is given once)
+    void noRoomForTheMark()
+    {
+        QTemporaryDir dir;
+        const QString path = QDir(dir.path()).filePath(u"qupil.db"_s), mark = QDir(dir.path()).filePath(u"device-mark"_s);
+        QVERIFY(addStudent(path, u"Hier"_s));
+        const auto start = [&dir] { return AppController(dir.path(), nullptr).database()->deviceId(); };
+        const QString old = start();
+        QVERIFY(QFile::remove(mark) && QDir().mkpath(mark + u"/in the way"_s));
+        const QString own = start();
+        QVERIFY(own != old);
+        QCOMPARE(start(), own);
+        QVERIFY(QDir(mark).removeRecursively());
+        QCOMPARE(start(), own);
+        QVERIFY(QFileInfo(mark).isFile());
+        QVERIFY(QFile::remove(mark));
+        QVERIFY(start() != own);   // noted by then
+    }
+
+    //! A backup of Qupil is loaded, its question is still open: the data are this device's by then
+    void aLoadedBackupBelongsToThisDeviceAtOnce()
+    {
+        QTemporaryDir dir, other;
+        const QString backup = QDir(other.path()).filePath(u"Sicherung.db"_s);
+        QVERIFY(addStudent(backup, u"Gesichert"_s));
+        AppController app(dir.path(), nullptr);
+        QCOMPARE(app.phase(), AppController::Setup);
+        QSignalSpy replaced(&app, &AppController::dataReplaced);
+        app.takeOver(QUrl::fromLocalFile(backup));
+        QVERIFY(waitUntil([&] { return replaced.count() == 1; }));
+        QCOMPARE(app.phase(), AppController::Setup);
+        QVERIFY(app.database()->meta(u"device_mark"_s).size() > 10);
+        const QString id = app.database()->deviceId();
+        app.finishSetup();
+        QCOMPARE(app.database()->deviceId(), id);
+        QVERIFY(QSettings().value(u"device/remove"_s).toStringList().isEmpty());
+    }
+
     //! When it cannot be noted whose the data are, nothing is changed
     void aMarkThatIsNotNotedChangesNothing()
     {
