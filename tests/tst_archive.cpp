@@ -704,6 +704,17 @@ private slots:
         QCOMPARE(tablet.get(entity, id).value(u"deleted"_s).toInt(), 0);
     }
 
+    void aPieceDeletedElsewhereIsNotSavedUnseen()
+    {
+        // Its window is open, the piece was deleted on another device: not saved is said, what was typed stays
+        // in the window, as with the forms (check before review round 10 of PR #33)
+        const QString piece = m_data->addPiece(m_membership, { { u"title"_s, u"Menuett"_s } }, false);
+        QVERIFY(m_data->updatePiece(piece, { { u"title"_s, u"Menuett in G"_s } }, false));
+        QVERIFY(m_store->remove(u"piece"_s, piece));
+        QVERIFY(!m_data->updatePiece(piece, { { u"title"_s, u"Gavotte"_s } }, false));
+        QCOMPARE(m_store->get(u"piece"_s, piece).value(u"title"_s).toString(), u"Menuett in G"_s);
+    }
+
     void aContributionToADeletedEventIsSeen()
     {
         // The same with a contribution from outside, typed while the event was deleted on another device
