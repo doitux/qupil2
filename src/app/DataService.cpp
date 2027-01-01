@@ -1961,8 +1961,10 @@ bool DataService::addToProgramme(const QString &eventId, const QStringList &piec
     for (const QString &piece : pieceIds) {
         // (Put in on another device meanwhile, also as another player's copy: once is enough)
         if (scalar(u"SELECT COUNT(*) FROM event_item i JOIN piece p ON p.id = i.piece_id WHERE i.deleted = 0 AND i.event_id = ? "
-                   u"AND (p.id = ? OR (p.group_key <> '' AND p.group_key = ?))"_s, { eventId, piece, get(u"piece"_s, piece).value(u"group_key"_s) }).toInt() > 0)
+                   u"AND (p.id = ? OR (p.group_key <> '' AND p.group_key = ?))"_s, { eventId, piece, get(u"piece"_s, piece).value(u"group_key"_s) }).toInt() > 0) {
+            ok = ok && !get(u"event"_s, eventId).isEmpty();   // in an event deleted meanwhile nobody sees it
             continue;
+        }
         ok = ok && !m_store->create(u"event_item"_s, { { u"event_id"_s, eventId }, { u"piece_id"_s, piece },
                                                        { u"position"_s, ++position } }).isEmpty();
     }

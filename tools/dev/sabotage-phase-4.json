@@ -7684,5 +7684,20 @@
    "size": "390x844",
    "step": "Hinzufügen"
   }
+ },
+ {
+  "name": "P4 N a piece that is there, in an event deleted meanwhile",
+  "edits": [
+   {
+    "file": "src/app/DataService.cpp",
+    "find": "            ok = ok && !get(u\"event\"_s, eventId).isEmpty();   // in an event",
+    "replace": "            // in an event"
+   }
+  ],
+  "unit": {
+   "binary": "tst_archive",
+   "test": "aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen",
+   "expect": "addToProgramme"
+  }
  }
 ]
