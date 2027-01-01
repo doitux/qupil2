@@ -7617,6 +7617,11 @@
     "file": "src/core/Store.cpp",
     "find": "if (ok && !changed.isEmpty() && (now.contains",
     "replace": "if (ok && (now.contains"
+   },
+   {
+    "file": "src/core/Store.cpp",
+    "find": "    if (wanted.isEmpty())\n        return true;",
+    "replace": "    if (false)\n        return true;"
    }
   ],
   "unit": {
