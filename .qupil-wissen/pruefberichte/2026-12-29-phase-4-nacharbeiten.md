@@ -1,6 +1,6 @@
 # Prüfbericht Phase 4, Nacharbeiten: nichts Verstecktes nach dem Löschen, Formulare, vergangene Programme
 
-Datum: 29.12.2026 bis 01.01.2027. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 10 (zwei Prüfer, drei Blocker im Zweifel, davon einer in beiden Berichten), siehe „Prüfrunde 10“.
+Datum: 29.12.2026 bis 01.01.2027. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 11 (ein Prüfer bestanden; der andere nannte einen Blocker im Zweifel, vom Nutzer als bekannte Grenze eingestuft), siehe „Prüfrunde 11“.
 
 **Dieser PR ändert Wege auf echten Daten (Schema 8).** Das Schema und das Format des Abgleichs bleiben gleich.
 
@@ -230,6 +230,17 @@ Dabei aufgefallen: Die Zeilen der Stückauswahl hatten keinen Namen für die Bed
 
 **Gegenprüfung vor Runde 11 (frischer Agent, 01.01.2027)**, roter Test in `340788f9`. Er ist jede Art von Eintrag durchgegangen: neu, geändert, unverändert gespeichert, selbst gelöscht, mit Schüler, Unterricht oder Veranstaltung gelöscht, und was Qupil selbst schreibt (das meiste nachgestellt, der Rest gelesen). Kein Blocker. Im gewöhnlichen Betrieb holt nichts, was Qupil selbst schreibt, einen absichtlich Gelöschten zurück. Zwei Funde: Ein Stück, das schon im Programm einer inzwischen gelöschten Veranstaltung steht, meldete Erfolg (durch die Reparatur davor entstanden, behoben, `aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen`); und ein Fall mit Resten auf einem neuen Gerät (OP-119 (14)).
 
+## Prüfrunde 11 (01.01.2027, Stand `642c7b55`)
+
+Ein Prüfer: bestanden, kein Blocker, eine Kleinigkeit. Der andere: ein Blocker im Zweifel, zwei Kleinigkeiten. Der Blocker im Zweifel und die zweite Zeile sind nachgestellt, die beiden anderen gelesen; alle stimmen. In keinem Fall geht Gespeichertes verloren. Am Code wurde danach nichts mehr geändert.
+
+| Befund | Einstufung | Wohin |
+|---|---|---|
+| Nach der Löschung eines Schülers auf einem anderen Gerät hier, noch vor dem Abgleich, die Beschreibung oder das Datum seines Leihinstruments geleert, „geliehen“ bleibt an: Er kommt zu Unrecht zurück, mit Meldung | Blocker im Zweifel (Regel Y); Entscheidung des Nutzers vom 01.01.2027 (Variante A): bekannte Grenze | OP-127 (1) |
+| Ebenso, wenn ein Feld geändert und wieder zurückgeändert wurde | Später | OP-127 (2) |
+| Zwei Stücke auf einmal in eine anderswo gelöschte Veranstaltung, eines stand dort schon: Je nach Reihenfolge wird beides abgelehnt oder die Veranstaltung ist zurück | Später | OP-127 (3) |
+| Eine mitgeführte Aufgabe wird anderswo abgeschlossen, während das Aufgabenfenster offen ist: Beim Speichern wandert sie trotzdem in die nächste Stunde | Später | OP-127 (4) |
+
 ## Vorprüfung durch einen frischen Agenten
 
 Ein frischer Agent hat den Stand mehrmals geprüft, nach jeder Reparatur neu: vor Runde 1 6 Blocker (einer sicher, fünf im Zweifel) und 11 kleinere Punkte, nach den Reparaturen zu Runde 1 noch 6 Blocker (einer sicher, fünf im Zweifel), davon vier auch auf `main`; alle behoben. Bekannte Grenzen stehen in OP-115 und OP-116, ein Fund auf `main` in OP-117.
@@ -321,6 +332,8 @@ Code-Commit `642c7b55`, danach nur ein geschärfter Test (`3eb9457c`), ein Fall 
 - **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 10 (`3d7f67d6`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 29 von 29 erkannt, von 502 in der Liste. Phase 3: kein Fall betroffen (306 in der Liste). Ein Fall blieb beim ersten Mal unerkannt, weil zwei Stellen dasselbe verhindern; er schaltet jetzt beide aus und wurde erkannt (`08c1870e`). Ausgaben: `.qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-11.txt`.
 - **CI auf `642c7b55`:** jede Prüfung mindestens einmal grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Danach ändern sich nur ein Test, die Sabotageliste und Unterlagen; der Lauf des letzten Commits steht im PR.
 
+**Vollständiger Sabotagelauf vor dem Merge** (beide Listen, 502 und 306 Fälle, auf `9e143ee9`, dem Code aus Runde 11): 807 von 808 Fällen erkannt: Liste 3 alle 306, Liste 4 501 von 502. Nicht erkannt war „P4 N back: only where the student was deleted“. Geprüft: Die App fragt an zwei Stellen, ob dieses Gerät den Schüler gelöscht hat (`mayBeHidden` und `bringBack`), der Fall nahm nur eine davon heraus, die andere fing es auf. Der App-Code ist richtig und blieb unverändert. Der Fall nimmt jetzt beide Stellen heraus (`cafb4ad9`) und wird erkannt. Ausgabe: `2027-01-01-sabotage-vollstaendig.txt`.
+
 **Nicht geprüft:** echte Geräte, eine echte Nextcloud, VoiceOver und TalkBack.
 
 ## 5. Fragen an die Prüfer
@@ -368,8 +381,8 @@ Neu auf der Liste: OP-115 (Phase 6) und OP-116 (Phase 5), bekannte Grenzen ohne 
 | `A-S4` | Nichts Privates nach außen | Ein Link ohne Kopplung wird wieder entfernt; ein gelöschter Schüler mit offenem Link kommt zurück, damit man ihn beenden kann; im Übeheft steht der Titel der eigenen Kopie eines Gruppenstücks | `aGroupsPieceIsInEveryBooklet`, `aCouplingThatIsNotSavedLeavesNoLink`, `whatBelongsToTheStudentBringsThemBack` |
 | `A-S5` | Fremde Dateien löschen nichts | Zurückgeholt wird nur ergänzend, gelöscht nichts; ein neues Gerät deutet Vergangenes nicht um | `onlyWhatIsHiddenNowComesBack`, `cloudFaultsDeleteNothing` |
 | `A-4.7-Code` | Prüfauftrag über den ganzen Code | §5 Punkt 1 und der Prüfauftrag nach Vorlage | `.qupil-wissen/themen/qupil2-vorlage-pruefauftrag.md` |
-| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124, OP-125, OP-126 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
-| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124, OP-125, OP-126 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-OP` | Offene Punkte genannt | Abschnitt „Offene Punkte“; neu OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124, OP-125, OP-126, OP-127 | `.qupil-wissen/themen/qupil2-offene-punkte.md` |
+| `A-4.7-Zusagen` | Zusagen mit Absicherung | Jede Zusage hat Test oder Listeneintrag | OP-115, OP-116, OP-117, OP-118, OP-119, OP-120, OP-121, OP-122, OP-123, OP-124, OP-125, OP-126, OP-127 in `.qupil-wissen/themen/qupil2-offene-punkte.md` |
 | `A-4.7-Fälle` | Fünf Fälle vor dem Review | Abschnitt „Vorprüfung durch einen frischen Agenten“ | `onlyWhatIsHiddenNowComesBack`, `whatCameAfterTheDeletionIsSeen` |
 | `A-4.7-Reparatur` | Zeitpunkt- und Gegner-Gegenprobe | Befunde der Prüfrunden 1 bis 4 und der Vorprüfungen mit Test vor der Reparatur und Sabotagefällen „P4 N“; beide Reihenfolgen der Geräte | `whatCameAfterTheDeletionIsSeen`, `aPastProgrammeWhenTheStudentComesBack` |
 | `A-4.7-Runden` | Review-Runden mit festem Ende | Dies ist der Stand für Runde 5; Leitplanke B und Regel Y gelten; Merge nur nach einer Runde ohne Blocker | `.qupil-wissen/pruefauftraege/phase-4-nacharbeiten-runde-5.md` |
