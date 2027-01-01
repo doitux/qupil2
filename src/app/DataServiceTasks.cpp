@@ -363,8 +363,10 @@ QVariantList DataService::openTasksBefore(const QString &membershipId, const QSt
         if (t.value(u"date"_s).toString() < date && t.value(u"closed"_s).toString().isEmpty())
             out << v;
     }
-    // Oldest first, as they were given
-    std::reverse(out.begin(), out.end());
+    // Oldest first, those of one lesson in their order
+    std::stable_sort(out.begin(), out.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(u"date"_s).toString() < b.toMap().value(u"date"_s).toString();
+    });
     return out;
 }
 
@@ -459,12 +461,14 @@ bool DataService::saveTasks(const QString &membershipId, const QString &date, co
                 // An open task of an earlier lesson moves on to this one
                 if (stays && copy != id)
                     f.remove(u"closed"_s);   // the others are still at it
-                // (also closed by another of the group: it stays in the lesson it was closed in)
-                const bool closedThere = !c.value(u"closed"_s).toString().isEmpty() && copy != id;
-                const bool earlier = c.value(u"date"_s).toString() < date;
-                if (earlier && (stays || closedThere))
+                // (also closed by another of the group, or this one on another device while the window was open: it
+                // stays in the lesson it was closed in)
+                const bool closedThere = !c.value(u"closed"_s).toString().isEmpty()
+                                         && (copy != id || (shown.contains(id) && shown.value(id).value(u"closed"_s).toString().isEmpty()));
+                const bool moves = !stays && !closedThere && c.value(u"date"_s).toString() < date;
+                if (!moves && c.value(u"date"_s).toString() != date)
                     f.remove(u"position"_s);   // its place is that of its own lesson
-                if (!stays && !closedThere && earlier) {
+                if (moves) {
                     f.insert(u"date"_s, date);
                     if (c.value(u"since"_s).toString().isEmpty())
                         f.insert(u"since"_s, c.value(u"date"_s));

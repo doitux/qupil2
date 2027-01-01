@@ -581,6 +581,7 @@ private slots:
         QVERIFY(m_data->saveTasks(m_membership, day, { task(u"Tonleiter"_s), task(u"Etüde"_s) }, false));
         const QVariantList loaded = m_data->openTasksBefore(m_membership, next);
         QCOMPARE(loaded.size(), 2);
+        QCOMPARE(loaded.value(1).toMap().value(u"title"_s).toString(), u"Etüde"_s);   // in the order they were given in
         const QString id = loaded.value(1).toMap().value(u"id"_s).toString();
         QVERIFY(m_store->update(u"task"_s, id, { { u"closed"_s, day } }));
         QVERIFY(m_data->saveTasks(m_membership, next, { task(typed ? u"Etüde langsam"_s : u"Etüde"_s, {}, 0, id) }, false, { loaded.value(1) }));

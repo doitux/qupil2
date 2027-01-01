@@ -213,6 +213,7 @@ private:
     bool writtenHere(const QString &entity, const QString &id) const;
     bool isAboutWrittenHere(const QString &reason) const;
     bool wroteAfterDeletion(const QString &entity, const QString &id) const;
+    bool isAsBefore(const QString &entity, const QString &id, const QString &field, qint64 time) const;
     bool showWritten(const QString &entity, const QString &id, const QVariantMap &fields);
     std::optional<QStringList> bringBack(const QStringList &found, bool own);
     bool goneWith(const QString &student, const QString &entity, const QString &id) const;
