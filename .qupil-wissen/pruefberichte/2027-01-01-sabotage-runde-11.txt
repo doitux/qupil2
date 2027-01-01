@@ -1,0 +1,39 @@
+Sabotage Runde 11 von PR #33, 01.01.2027: nur die Fälle, deren Stelle oder Test sich seit 3d7f67d6 geändert hat. Code 642c7b55; der eine Fall, der beim ersten Mal nicht auffiel, berichtigt noch einmal auf 08c1870e. In Phase 3 war kein Fall betroffen.
+
+== Phase 4
+Sabotage check 2027-01-01 11:33, commit 642c7b55, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 R14 put together with what is there in the transaction  (aSaveWhileTheSyncWritesWaitsAndKeepsWhatCame) – caught: Compared values are not the same Actual   (store.get(u"coupling"_s, id).value(u"questions"_s).toString()): "[{\"at\":1,\"id\":\"q0001\",\"read\":true,\"text\":\
+caught       P4 R14 a field left as it was is no change  (aFormWithAnUnchangedFieldKeepsWhatCame) – caught: Compared values are not the same Actual   (store.get(u"student"_s, id).value(u"surname"_s).toString()): "Muster" Expected (u"Beispiel"_s)                       
+caught       P4 N the task editor deletes only what it showed  (theTaskEditorTouchesOnlyWhatItsUserChanged) – caught: Compared lists have different sizes. Actual   (titles) size: 2 Expected ((QStringList { u"Bourrée"_s, u"Etüde Nr. 3"_s, u"Tonleiter"_s })) size: 3
+caught       P4 N the task editor writes only what was changed  (theTaskEditorTouchesOnlyWhatItsUserChanged) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, id(0)).value(u"hints"_s).toString()): "langsam" Expected (u"Metronom 60"_s)                  
+caught       P4 N typed into a deleted task is not lost  (aTaskDeletedElsewhereWhileItWasChangedStays) – caught: Compared values are not the same Actual   (now.size()): 0 Expected (1)         : 1
+caught       P4 N an unchanged order is not written  (theOrderOfTasksIsAChangeOnlyWhenItWasChanged) – caught: Compared values are not the same Actual   (titles())  : "A C D" Expected (u"C A D"_s): "C A D"
+caught       P4 N a changed order is written  (theOrderOfTasksIsAChangeOnlyWhenItWasChanged) – caught: Compared values are not the same Actual   (titles())  : "C A D" Expected (u"D C A"_s): "D C A"
+caught       P4 N an earlier task that stays behind is no order  (theOrderOfTasksIsAChangeOnlyWhenItWasChanged) – caught: Compared values are not the same Actual   (titles())  : "C A D" Expected (u"A C D"_s): "A C D"
+caught       P4 N together: day and time are one change  (whatBelongsTogetherIsChangedTogether) – caught: the laptop syncs first) Compared values are not the same Actual   (s->get(entity, id).value(it.key()).toString()): "16:00" Expected (it.value().toString())     
+caught       P4 N together: a new description says rented  (whatBelongsTogetherIsChangedTogether) – caught: the laptop syncs first) Compared values are not the same Actual   (s->get(entity, id).value(it.key()).toString()): "0" Expected (it.value().toString())         
+caught       P4 N the task editor: one of an earlier lesson is never deleted  (anEarlierTaskTakenAlongElsewhereIsNotDeleted) – caught: Compared values are not the same Actual   (t.value(u"deleted"_s).toInt()): 1 Expected (0)                            : 0
+caught       P4 N edited and done: it stays in its lesson  (anEarlierTaskEditedAndDoneKeepsBoth) – caught: hint) Compared values are not the same Actual   (t.value(u"date"_s).toString()): "2026-11-17" Expected (movedElsewhere ? day : given) : "2026-11-10"
+caught       P4 N edited and done: emptied it is closed  (anEarlierTaskEditedAndDoneKeepsBoth) – caught: Compared values are not the same Actual   (t.value(u"closed"_s).toString())     : "" Expected (Clock::today().toString(Qt::ISODate)): "2027-01-01"
+caught       P4 N edited and done: the others are still at it  (anEarlierGroupTaskDoneByOneStaysOpenForTheOthers) – caught: Compared values are not the same Actual   (t.value(u"closed"_s).toString().isEmpty()): 0 Expected (m == b)                                   : 1
+caught       P4 N deleted for one: the others keep theirs  (aTaskDeletedForOneStaysForTheOthers) – caught: window still has it) Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"deleted"_s).toInt() != 0): 1 Expected (taken)              
+caught       P4 N a closed copy stays in its lesson  (aClosedCopyStaysInItsLesson) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"date"_s).toString()): "2026-11-17" Expected (given)                             
+caught       P4 N typed: who has the task keeps it  (whatWasTypedReachesWhoStillHasTheTask) – caught: this lesson) Compared values are not the same Actual   (kept.value(u"deleted"_s).toInt()): 1 Expected (0)                               : 0
+caught       P4 N typed: only who lost it gets it anew  (whatWasTypedReachesWhoStillHasTheTask) – caught: this lesson) Compared values are not the same Actual   (m_store->select(u"task"_s, u"membership_id = ?"_s, { ben }).size()): 2 Expected (1)                     
+caught       P4 N typed: the new copy belongs to the others  (whatWasTypedReachesWhoStillHasTheTask) – caught: this lesson) Compared values are not the same Actual   (m_store->get(u"task"_s, anew.first().toMap().value(u"id"_s).toString()).value(u"group_key"_s)): QVariant
+caught       P4 N only the kind of a task changed reaches the others  (aKindChangedReachesWhoStillHasTheTask) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"kind"_s).toInt()): 0 Expected (1)                                               
+caught       P4 N saved for somebody gone: given to them  (whatIsSavedForADeletedStudentIsSeen) – caught: '!m_data->student(m_student).isEmpty()' returned FALSE. ()
+caught       P4 N changed here after the deletion: only what the archive shows  (whatNoArchiveShowsBringsNobodyBack) – caught: telephone number taken out) Compared lists have different sizes. Actual   (ipad.bringBackHidden()) size: 1 Expected (back ? QStringList { u"Muster"_s } : QStrin
+caught       P4 N an old plan of a deleted lesson is seen when changed  (anOldPlanChangedForADeletedLessonIsSeen) – caught: Compared values are not the same Actual   (m.value(u"deleted"_s).toInt() == 0): 0 Expected (seen)                              : 1
+NOT CAUGHT   P4 N an old plan saved unchanged brings nobody back  (anOldPlanChangedForADeletedLessonIsSeen) – NOT CAUGHT
+caught       P4 N a deleted piece is not put in a programme  (aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen) – caught: '!m_data->addToProgramme(event, { other, piece })' returned FALSE. ()
+caught       P4 N a piece is put in a programme once  (aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen) – caught: Compared values are not the same Actual   (m_data->event(event).value(u"programme"_s).toList().size()): 2 Expected (1)                                          
+caught       P4 N a closed copy keeps its place in its lesson  (aClosedCopyKeepsItsPlaceInItsLesson) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"position"_s).toInt()): 0 Expected (2)                                           
+caught       P4 UI a piece gone from the list is not chosen any more  (UI event-piece-gone) – caught at step 11: no more "button:^Hinzufügen$"
+caught       P4 N a piece that is there, in an event deleted meanwhile  (aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen) – caught: '!m_data->addToProgramme(event, { other })' returned FALSE. ()
+28 of 29 caught; build restored: ok
+
+== Phase 4, der eine Fall noch einmal
+Sabotage check 2027-01-01 11:50, commit 08c1870e, cases tools/dev/sabotage-phase-4.json, local Qt 6.4.2
+caught       P4 N an old plan saved unchanged brings nobody back  (anOldPlanChangedForADeletedLessonIsSeen) – caught: unchanged) Compared values are not the same Actual   (m.value(u"deleted"_s).toInt() == 0): 1 Expected (seen)                              : 0
+1 of 1 caught; build restored: ok

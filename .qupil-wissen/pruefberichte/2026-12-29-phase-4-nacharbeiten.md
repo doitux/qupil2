@@ -1,6 +1,6 @@
 # Prüfbericht Phase 4, Nacharbeiten: nichts Verstecktes nach dem Löschen, Formulare, vergangene Programme
 
-Datum: 29.12.2026 bis 01.01.2027. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 9 (zwei Prüfer, drei Blocker mit einer gemeinsamen Ursache), siehe „Prüfrunde 9“.
+Datum: 29.12.2026 bis 01.01.2027. Branch `fix/archive-and-forms`, PR #33, Basis `main` (dort ist PR #32 gemergt). Auftrag: Entscheidungen des Nutzers vom 28.12. und 29.12.2026 (OP-103, OP-108, OP-110, OP-113), dazu OP-112 und OP-114. Stand: nach Prüfrunde 10 (zwei Prüfer, drei Blocker im Zweifel, davon einer in beiden Berichten), siehe „Prüfrunde 10“.
 
 **Dieser PR ändert Wege auf echten Daten (Schema 8).** Das Schema und das Format des Abgleichs bleiben gleich.
 
@@ -36,7 +36,7 @@ Datum: 29.12.2026 bis 01.01.2027. Branch `fix/archive-and-forms`, PR #33, Basis 
 
 ## 3. Tests zuerst
 
-Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`, nach Prüfrunde 8 `51246f57`, `1f15d79e`, `e0ee3e30`, nach Prüfrunde 9 `5e124051`, `35858d8e`, `6d058c83`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`, nach Prüfrunde 8 `ba7c71f4`, `08b9f671`, `3f2e7c04`, nach Prüfrunde 9 `c8b235e7`, `94acf82e`, `a5ec4003`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
+Rot `5bfb5436`, `e14e3ff7`, `f66618eb`, `0de7acd6`, `a2ba7c94`, `16ac6083`, `3215692a`, nach Prüfrunde 1 `9d88afbd`, `81f588e1`, `a9a0f8ff`, `f4bbf2bc`, nach Prüfrunde 2 `b5915517`, `809ef885`, `f08c2179`, `b9c6fa69`, nach Prüfrunde 3 `98acf8e0`, `e24e7c04`, `5352d698`, nach Prüfrunde 4 `80fa0258`, `72a82990`, `ac10741b`, nach Prüfrunde 5 `be687d53`, `1d11ff5d`, `bbdcd7b4`, nach Prüfrunde 6 `f5ddcf40`, `44c4faa8`, `ef2e99b5`, `e140bdfb`, `2e0d6336`, nach Prüfrunde 7 `60d28511`, `8a9c3c80`, nach Prüfrunde 8 `51246f57`, `1f15d79e`, `e0ee3e30`, nach Prüfrunde 9 `5e124051`, `35858d8e`, `6d058c83`, nach Prüfrunde 10 `ac27502f`, `b507ee81`, `340788f9`; grün `a2c19ed0`, `eefbf52b`, `874e9ed4`, `5c7901a1`, `c0a14463`, `78c49839`, `8f6cd5d5`, `c00be592`, `7d7ea174`, `bdafcd91`, `de27b8ea`, `5e72035e`, `5c46ee6b`, `9f17cf6b`, `4bad3019`, `60d77b28`, `83a11632`, `ecc432c3`, `b374edbb`, `acd5f26b`, `595da7cb`, `036ada93`, `7d5a7fdc`, `437f9dd5`, `3fde73ca`, `4f23cb2a`, `104a5d83`, `fcf4a3e1`, `b3a91739`, `54b086b8`, `fa802b42`, `471b0202`, `481a14a2`, `9e79dd26`, `b483b8e9`, `bc29b17e`, nach Prüfrunde 8 `ba7c71f4`, `08b9f671`, `3f2e7c04`, nach Prüfrunde 9 `c8b235e7`, `94acf82e`, `a5ec4003`, nach Prüfrunde 10 `16df879a`, `642c7b55`. Gegenproben „P4 N …“ in `tools/dev/sabotage-phase-4.json`.
 
 ## Prüfrunde 1 (29.12.2026, Stand `8f6cd5d5`)
 
@@ -215,6 +215,21 @@ Zwei Prüfer, vier Befunde, drei davon als Blocker. Alle vier stimmten und sind 
 | Der Entwurf einer Notiz wurde verworfen, wenn der Schüler inzwischen anderswo gelöscht war | Später, sofort behoben (kein Test davor) | er öffnet sich wieder; gespeichert ist der Schüler mit ihm da. War es eine Gruppennotiz, gilt er nur noch für diesen Schüler (nur gelesen) | UI `student-gone-while-writing` |
 | Kleineres ohne Verlust von Getipptem | Später | aufgeschrieben | OP-116 |
 
+## Prüfrunde 10 (01.01.2027, Stand `a5ec4003`)
+
+Zwei Prüfer, zusammen vier verschiedene Befunde. Alle stimmten und sind im roten Test nachgewiesen (`ac27502f`, `b507ee81`). Gemeinsame Ursache der ersten und dritten Zeile: `showWritten` fragte nach der Art des Schreibens (neu, anders zugeordnet), nicht danach, ob das Gespeicherte zu sehen ist.
+
+| Befund | Einstufung | Reparatur | Nachweis |
+|---|---|---|---|
+| Eine vorhandene Planung, deren Unterricht anderswo gelöscht wurde, im offenen Fenster oder aus einem Entwurf geändert: gespeichert, aber unsichtbar (beide Prüfer) | Blocker im Zweifel (S1) | jede wirkliche Änderung an etwas, das zu einem Unterricht gehört, fragt `showWritten`; unverändert Gespeichertes holt niemanden zurück | `anOldPlanChangedForADeletedLessonIsSeen` (geändert, ergänzt, unverändert) |
+| Nach der Löschung anderswo hier nur etwas geändert, was kein Archiv zeigt (Vorspielabstand, geleertes Feld): Der Schüler kam zu Unrecht zurück | Blocker im Zweifel (Regel Y), durch die Reparatur aus Runde 9 entstanden | es zählt nur, was das Archiv zeigen würde, mit derselben Funktion wie auf dem löschenden Gerät | `whatNoArchiveShowsBringsNobodyBack` |
+| Ein Stück fürs Programm ausgewählt, das währenddessen anderswo gelöscht oder schon aufgenommen wurde: „hinzugefügt“, aber nicht zu sehen oder doppelt | Blocker im Zweifel (ein Prüfer), Später (der andere) | die Auswahl lässt Verschwundenes weg, beim Speichern wird noch einmal geprüft | `aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen`, UI `event-piece-gone` |
+| Eine beim Mitschüler erledigte Aufgabe bekam in ihrer alten Stunde den Platz der mitgenommenen | Später, sofort behoben | was in einer früheren Stunde bleibt, behält dort seinen Platz | `aClosedCopyKeepsItsPlaceInItsLesson` |
+
+Dabei aufgefallen: Die Zeilen der Stückauswahl hatten keinen Namen für die Bedienungshilfen; jetzt werden Titel und Mitspieler vorgelesen.
+
+**Gegenprüfung vor Runde 11 (frischer Agent, 01.01.2027)**, roter Test in `340788f9`. Er ist jede Art von Eintrag durchgegangen: neu, geändert, unverändert gespeichert, selbst gelöscht, mit Schüler, Unterricht oder Veranstaltung gelöscht, und was Qupil selbst schreibt (das meiste nachgestellt, der Rest gelesen). Kein Blocker. Im gewöhnlichen Betrieb holt nichts, was Qupil selbst schreibt, einen absichtlich Gelöschten zurück. Zwei Funde: Ein Stück, das schon im Programm einer inzwischen gelöschten Veranstaltung steht, meldete Erfolg (durch die Reparatur davor entstanden, behoben, `aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen`); und ein Fall mit Resten auf einem neuen Gerät (OP-119 (14)).
+
 ## Vorprüfung durch einen frischen Agenten
 
 Ein frischer Agent hat den Stand mehrmals geprüft, nach jeder Reparatur neu: vor Runde 1 6 Blocker (einer sicher, fünf im Zweifel) und 11 kleinere Punkte, nach den Reparaturen zu Runde 1 noch 6 Blocker (einer sicher, fünf im Zweifel), davon vier auch auf `main`; alle behoben. Bekannte Grenzen stehen in OP-115 und OP-116, ein Fund auf `main` in OP-117.
@@ -292,7 +307,7 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 **Prüfung am Stand `471b0202`:** kein Blocker (gelesen).
 
-**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Nach Prüfrunde 9:** siehe „Gegenprüfung vor Runde 10“; am Stand `94acf82e` kein Blocker, die zwei Reparaturen danach (`a5ec4003`) hat kein Agent mehr geprüft. **Nach Prüfrunde 8:** drei Funde, siehe „Gegenprüfung vor Runde 9“; am Stand `3f2e7c04` (nur diese Reparaturen) kein Blocker. **Prüfung am Stand `bc29b17e` (nur die Reparaturen davor):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
+**Nach den Reparaturen zu Prüfrunde 7** fand derselbe Agent die vier Blocker, die oben unter „Gegenprüfung vor Runde 8“ stehen. **Nach Prüfrunde 10:** siehe „Gegenprüfung vor Runde 11“; am Stand `16df879a` kein Blocker, die Zeile danach (`642c7b55`) hat kein Agent mehr geprüft. **Nach Prüfrunde 9:** siehe „Gegenprüfung vor Runde 10“; am Stand `94acf82e` kein Blocker, die zwei Reparaturen danach (`a5ec4003`) hat kein Agent mehr geprüft. **Nach Prüfrunde 8:** drei Funde, siehe „Gegenprüfung vor Runde 9“; am Stand `3f2e7c04` (nur diese Reparaturen) kein Blocker. **Prüfung am Stand `bc29b17e` (nur die Reparaturen davor):** kein Blocker (teils nachgestellt, teils gelesen, Oberfläche nur gelesen).
 
 **Bewusst auf der sicheren Seite:** Endet der Unterricht auf dem einen Gerät und löscht das andere den Schüler vor dem Abgleich, kommt er mit Hinweis zurück, weil das Ende im Archiv fehlt. Dem Nutzer gesagt am 30.12.2026.
 
@@ -300,11 +315,11 @@ Nach den Reparaturen zu Prüfrunde 5:
 
 ## 4. Läufe
 
-Code-Commit `a5ec4003`, danach nur ein Fall der Sabotageliste (`6716d227`) und Unterlagen.
+Code-Commit `642c7b55`, danach nur ein geschärfter Test (`3eb9457c`), ein Fall der Sabotageliste (`08c1870e`) und Unterlagen.
 
-- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 42 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün. (Ein erster Lauf zählt nicht: Nach einem Neustart der Umgebung liefen zwei gleichzeitig und störten sich; er wurde allein wiederholt.)
-- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 9 (`9411555a`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 51 von 51 erkannt, von 494 in der Liste. Phase 3: 3 von 3 erkannt, von 306. Ein Fall in Phase 4 ließ sich beim ersten Mal nicht bauen, weil er eine falsche Stelle traf; berichtigt (`6716d227`, nur die Liste) und erkannt. Ausgaben: `.qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-10.txt`.
-- **CI auf `a5ec4003`:** jede Prüfung mindestens einmal grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Einer von zwei gleichen macOS-Läufen startete nicht (kein Mac frei). Danach ändern sich nur die Sabotageliste und Unterlagen; der Lauf des letzten Commits steht im PR.
+- **`tools/dev/check-all.sh`** grün: Regeln mit Gegentests, Build, alle Testprogramme. Die 43 UI-Fälle je Handy und breit liefen danach in vier kürzeren Reihen (lange Reihen stürzen in Qt 6.4 ab, OP-100), alle grün.
+- **Sabotage, nur die betroffenen Fälle** (Entscheidung des Nutzers vom 30.12.2026 für Runde 3, hier ebenso angewendet): die Fälle, deren Stelle oder Test sich seit Runde 10 (`3d7f67d6`) geändert hat; beide Listen laufen einmal vollständig vor dem Merge. Phase 4: 29 von 29 erkannt, von 502 in der Liste. Phase 3: kein Fall betroffen (306 in der Liste). Ein Fall blieb beim ersten Mal unerkannt, weil zwei Stellen dasselbe verhindern; er schaltet jetzt beide aus und wurde erkannt (`08c1870e`). Ausgaben: `.qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-11.txt`.
+- **CI auf `642c7b55`:** jede Prüfung mindestens einmal grün: Regeln, Sanitizer, Linux, Windows, macOS, iOS (build check), Textlänge und Android. Danach ändern sich nur ein Test, die Sabotageliste und Unterlagen; der Lauf des letzten Commits steht im PR.
 
 **Nicht geprüft:** echte Geräte, eine echte Nextcloud, VoiceOver und TalkBack.
 
