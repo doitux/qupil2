@@ -715,6 +715,24 @@ private slots:
         QCOMPARE(m_store->get(u"piece"_s, piece).value(u"title"_s).toString(), u"Menuett in G"_s);
     }
 
+    void aLessonDeletedElsewhereIsNotSavedUnseen()
+    {
+        // The same with a lesson that has been held: deleted, it only counts as one of before, and its window
+        // said saved (check before review round 10 of PR #33)
+        const QString id = m_store->get(u"membership"_s, m_membership).value(u"lesson_id"_s).toString();
+        QVariantMap loaded;
+        for (const QString &field : { u"kind"_s, u"weekday"_s, u"start_time"_s, u"end_time"_s, u"location"_s, u"irregular"_s, u"name"_s, u"auto_name"_s })
+            loaded.insert(field, m_store->get(u"lesson"_s, id).value(field));
+        QVariantMap fields = loaded;
+        fields.insert(u"location"_s, u"Saal"_s);
+        QVERIFY(m_data->saveLesson(id, fields, { m_student }, loaded, { m_student }).isEmpty());
+        QVERIFY(m_data->deleteLesson(id));
+        QCOMPARE(m_store->get(u"lesson"_s, id).value(u"active"_s).toInt(), 0);
+        fields.insert(u"location"_s, u"Raum 3"_s);
+        QVERIFY(!m_data->saveLesson(id, fields, { m_student }, loaded, { m_student }).isEmpty());
+        QCOMPARE(m_store->get(u"lesson"_s, id).value(u"location"_s).toString(), u"Saal"_s);
+    }
+
     void aContributionToADeletedEventIsSeen()
     {
         // The same with a contribution from outside, typed while the event was deleted on another device
