@@ -1025,7 +1025,7 @@ private slots:
         QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Danach"_s } }).isEmpty());   // tried again by itself
         QCOMPARE(settled.count(), 1);
         QVERIFY(db.isSettled() && db.deviceId() != id);
-        QCOMPARE(store.changesOf(db.deviceId(), 0).size(), 1);
+        QCOMPARE(store.changesOf(db.deviceId(), 0).size(), 2);   // with what was never sent before
         QCOMPARE(db.belongTo(u"two"_s), Database::Belongs::Already);
     }
 

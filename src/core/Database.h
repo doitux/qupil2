@@ -74,7 +74,8 @@ public:
     */
     bool verifiedBackupTo(const QString &file, QString *error = nullptr, QByteArray *sha256 = nullptr) const;
 
-    //! Gives this database a fresh device id (after a restore, so two devices never share one)
+    //! Gives this database a fresh device id (after a restore, so two devices never share one). Own changes
+    //! that never went out go with it
     bool resetDeviceId();
 
     //! Anew: still this device, with a new id. FromElsewhere: the old id is another device's, or may be
@@ -98,6 +99,8 @@ public:
     bool settle();
     //! Tests: what was written until now counts as from an earlier start of Qupil
     static void startAgainForTests();
+    //! Kept before changes of this device go out, up to that one (DeviceMark::noteSent). False: they may not
+    bool noteSent(qint64 seq, qint64 time);
     //! Number of the last change of this device, as the log has it
     qint64 lastLocalSeq() const;
 
@@ -162,7 +165,10 @@ private:
     HybridClock m_clock;
     int m_txDepth = 0;
     qint64 m_localSeq = 0;
+    bool giveNewDeviceId();
+    bool knowsSent() const;
     void setUnsettled(const std::optional<QString> &mark);
+    bool m_settling = false;
     std::optional<QString> m_unsettled;   // the mark that belongTo() still has to note
     // Device numbers already read or written (cleared on rollback)
     mutable QHash<QString, int> m_originNumbers;

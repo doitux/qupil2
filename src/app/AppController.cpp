@@ -400,7 +400,8 @@ int AppController::upgradeNotes()
 
     if (!safetyBackup(u"before-notes"_s))
         return 0;   // no checked backup: the notes stay as they are (tried again at the next start)
-    m_db->transaction();
+    if (!m_db->transaction())
+        return 0;   // tried again at the next start
     bool ok = true;
     QSqlQuery note(db);
     note.prepare(u"UPDATE note SET content = ? WHERE id = ?"_s);
@@ -465,7 +466,8 @@ int AppController::upgradeArchives()
 
     if (!safetyBackup(u"before-archives"_s))
         return 0;   // no checked backup: the entries stay as they are (tried again at the next start)
-    m_db->transaction();
+    if (!m_db->transaction())
+        return 0;   // tried again at the next start
     bool ok = true;
     // One at a time: the entries can be large
     QSqlQuery read(db);

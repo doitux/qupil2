@@ -7730,14 +7730,14 @@
   "edits": [
    {
     "file": "src/core/DeviceMark.cpp",
-    "find": "!there.isEmpty() && here != there",
-    "replace": "!there.isEmpty() && false"
+    "find": "const bool elsewhere = !there.isEmpty() && here != there;",
+    "replace": "const bool elsewhere = !there.isEmpty() && here.isEmpty();"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "theMarkOfThisDevice",
-   "expect": "second != first"
+   "expect": "second != unknown"
   }
  },
  {
@@ -7752,7 +7752,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "theMarkOfThisDevice",
-   "expect": "second != first"
+   "expect": "second != unknown"
   }
  },
  {
@@ -7790,8 +7790,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "setMeta(kDeviceMark, kNewId + s_run) && kept",
-    "replace": "kept"
+    "find": "!setMeta(kDeviceMark, kNewId + s_run) || ",
+    "replace": ""
    }
   ],
   "unit": {
@@ -7880,14 +7880,14 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "    noteDeviceId();   // (also while",
-    "replace": "    if (m_phase == Ready) noteDeviceId();   // (also while"
+    "find": "        belong();   // before anything is written\n",
+    "replace": ""
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "aLoadedBackupBelongsToThisDeviceAtOnce",
-   "expect": "device_mark"
+   "expect": "startsWith"
   }
  },
  {
@@ -7895,7 +7895,7 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "const bool older = lastLocalSeq() < DeviceMark::sent(m_deviceId);",
+    "find": "const bool older = !knowsSent();",
     "replace": "const bool older = false;"
    }
   ],
@@ -7910,7 +7910,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "!DeviceMark::noteSent(origin, out.constLast().seq)",
+    "find": "!m_db->noteSent(out.constLast().seq, out.constLast().time)",
     "replace": "false"
    }
   ],
@@ -7925,29 +7925,14 @@
   "edits": [
    {
     "file": "src/core/DeviceMark.cpp",
-    "find": "    s.setValue(kSent + deviceId, seq);",
-    "replace": "    s.remove(kSent.chopped(1));\n    s.setValue(kSent + deviceId, seq);"
+    "find": "    s.setValue(kSent + deviceId, value);",
+    "replace": "    s.remove(kSent.chopped(1));\n    s.setValue(kSent + deviceId, value);"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "anOlderDataFileOfThisDevice",
    "expect": "deviceId() != id"
-  }
- },
- {
-  "name": "OP-117 the last change is the one in the log",
-  "edits": [
-   {
-    "file": "src/core/Database.cpp",
-    "find": "    return q.exec() && q.next() ? q.value(0).toLongLong() : 0;",
-    "replace": "    return q.exec() && q.next() ? q.value(0).toLongLong() - 1 : 0;"
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "theLastChangeIsTheOneInTheLog",
-   "expect": "deviceId()"
   }
  },
  {
@@ -7970,8 +7955,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "    if (!settle()) {\n        qWarning(\"Database: no transaction: the device id",
-    "replace": "    if (false) {\n        qWarning(\"Database: no transaction: the device id"
+    "find": "    if (!m_settling && !m_deviceId.isEmpty() && !settle()) {",
+    "replace": "    if (false) {"
    }
   ],
   "unit": {
@@ -8090,8 +8075,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "    if (!anew && (before == mark || mark.isEmpty()))\n",
-    "replace": "    if (mark.isEmpty() || (!anew && before == mark))\n"
+    "find": "    if (!anew && (before == mark || mark.isEmpty())) {",
+    "replace": "    if (mark.isEmpty() || (!anew && before == mark)) {"
    }
   ],
   "unit": {
@@ -8128,6 +8113,101 @@
    "binary": "tst_core",
    "test": "aValueNeverKnownToTheDeleterBringsTheStudentBack",
    "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "OP-117 the very change that was sent, not only its number",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "WHERE origin = ? AND seq = ? AND time = ?\"_s);\n    q.addBindValue(localOrigin());\n    q.addBindValue(sent.seq);\n    q.addBindValue(sent.time);",
+    "replace": "WHERE origin = ? AND seq = ?\"_s);\n    q.addBindValue(localOrigin());\n    q.addBindValue(sent.seq);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "twoFilesOfOneIdThatWentApart",
+   "expect": "studentsIn"
+  }
+ },
+ {
+  "name": "OP-117 what was never sent goes with the new id",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (old.isEmpty() || sent.isEmpty())\n",
+    "replace": "    if (true)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatWasNeverSentGoesWithTheNewId",
+   "expect": "changesOf(old, 0)"
+  }
+ },
+ {
+  "name": "OP-117 not known what was sent: all stays",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (old.isEmpty() || sent.isEmpty())\n",
+    "replace": "    if (old.isEmpty())\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatWasNeverSentGoesWithTheNewId",
+   "expect": "isEmpty()"
+  }
+ },
+ {
+  "name": "OP-117 what was sent is noted in the data, too",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "        setMeta(kSent, QString::number(seq));\n",
+    "replace": "        return true;\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "whatWasNeverSentGoesWithTheNewId",
+   "expect": "changesOf(old, 0)"
+  }
+ },
+ {
+  "name": "OP-117 a sync that opened the data under the old id sends nothing",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!m_db->isSettled() || ",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "lateStore.changesOf"
+  }
+ },
+ {
+  "name": "OP-117 a sync that opened the data under the old id writes nothing",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    return meta(u\"device_id\"_s) == m_deviceId;   // opened",
+    "replace": "    return true;   // opened"
+   },
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (!m_settling && !m_deviceId.isEmpty() && meta(u\"device_id\"_s) != m_deviceId) {",
+    "replace": "    if (false) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "late.isSettled()"
   }
  }
 ]

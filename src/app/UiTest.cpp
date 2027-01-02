@@ -41,6 +41,7 @@
 #include "Database.h"
 #include "Store.h"
 #include "SyncController.h"
+#include "DeviceMark.h"
 #include "ThisDevice.h"
 #include "WifiController.h"
 #include "Clock.h"
@@ -1542,7 +1543,8 @@ void UiTest::addResetPhase()
             << check(u"the data belong to this device, and no system backup takes its mark along"_s, [this] {
                    const QString mark = QFileInfo(m_app->info().value(u"databasePath"_s).toString()).dir().filePath(u"device-mark"_s);
                    return QFileInfo::exists(mark) && ThisDevice::isKeptOutOfBackups(mark) && !ThisDevice::id().isEmpty()
-                       && m_app->database()->meta(u"device_mark"_s).size() > 10;
+                       && !m_app->database()->meta(u"device_mark"_s).isEmpty() && !m_app->database()->meta(u"device_mark"_s).startsWith(u"new"_s)
+                       && m_app->database()->isSettled() && Qupil::DeviceMark::noteSent(u"ui-test"_s, Qupil::DeviceMark::sent(u"ui-test"_s).seq + 1, 1);   // the settings say "kept"
                })
             << act(u"appearance setting of the test removed"_s, [] { QSettings().remove(u"appearance/kept"_s); });
 

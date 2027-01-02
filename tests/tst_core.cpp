@@ -1529,8 +1529,12 @@ private slots:
             QVERIFY(QFile::copy(backup, restored));
             Database other;
             QVERIFY(other.open(restored));
-            QVERIFY(other.resetDeviceId());
             QCOMPARE(Inventory::of(other.connection()), inv);
+            QVERIFY(other.resetDeviceId());
+            // (What was never sent is the new device's in the log: the same changes, another origin)
+            Inventory mine = inv, theirs = Inventory::of(other.connection());
+            QVERIFY(mine.checksums.remove(u"change_log"_s) == 1 && theirs.checksums.remove(u"change_log"_s) == 1);
+            QCOMPARE(theirs, mine);
         }
         QVERIFY(inv.isValid());
         QCOMPARE(inv.rows.value(u"note"_s), 30);
