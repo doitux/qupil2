@@ -710,6 +710,13 @@ private slots:
             app.beginSync();   // noted before anything goes out, the app may be closed meanwhile
         }
         QVERIFY(syncFolder(cloud, data(phone)));
+        // The first one was of the wrong day: put back again, it is as old as before
+        for (int i = 0; i < 2; ++i) {
+            QSettings().remove(u"device/remove"_s);
+            QVERIFY(QFile::remove(data(phone)) && QFile::copy(older, data(phone)));
+            QVERIFY2(AppController(phone.path(), nullptr).database()->deviceId() != id, qPrintable(u"put back %1"_s.arg(i + 1)));
+        }
+        QSettings().remove(u"device/remove"_s);
         QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
         {
             AppController app(phone.path(), nullptr);
@@ -725,15 +732,64 @@ private slots:
                 QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
     }
 
+    //! A change that was taken back used up no number, and what could not be noted is asked for again
+    void theLastChangeIsTheOneInTheLog()
+    {
+        QTemporaryDir dir;
+        const QString path = QDir(dir.path()).filePath(u"qupil.db"_s);
+        QVERIFY(addStudent(path, u"Hier"_s));
+        QString id;
+        {
+            AppController app(dir.path(), nullptr);
+            id = app.database()->deviceId();
+            Store store(app.database());
+            store.beginBatch();
+            QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Doch nicht"_s } }).isEmpty());
+            store.endBatch(false);
+            app.beginSync();
+            app.endSync();
+        }
+        QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);
+        const QString older = QDir(dir.path()).filePath(u"older.db"_s);
+        QVERIFY(QFile::copy(path, older) && addStudent(path, u"Danach"_s));
+        QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);
+        QVERIFY(QFile::remove(path) && QFile::rename(older, path));
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TRIGGER no_mark BEFORE UPDATE ON meta WHEN NEW.key = 'device_id' BEGIN SELECT RAISE(ABORT, 'no'); END"_s));
+        }
+        QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);   // not possible this time
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"DROP TRIGGER no_mark"_s));
+        }
+        QVERIFY(AppController(dir.path(), nullptr).database()->deviceId() != id);
+    }
+
+    void noRoomForTheMark_data()
+    {
+        QTest::addColumn<bool>("noted");
+        QTest::newRow("data of another device") << true;
+        QTest::newRow("data of an older Qupil") << false;
+    }
     //! The new device has no room for the mark: its own id is not put off for that (and is given once)
     void noRoomForTheMark()
     {
+        QFETCH(bool, noted);
         QTemporaryDir dir;
         const QString path = QDir(dir.path()).filePath(u"qupil.db"_s), mark = QDir(dir.path()).filePath(u"device-mark"_s);
         QVERIFY(addStudent(path, u"Hier"_s));
         const auto start = [&dir] { return AppController(dir.path(), nullptr).database()->deviceId(); };
         const QString old = start();
         QVERIFY(QFile::remove(mark) && QDir().mkpath(mark + u"/in the way"_s));
+        if (!noted) {
+            Database db;
+            QVERIFY(db.open(path) && db.setMeta(u"device_mark"_s, QString()));
+        }
         const QString own = start();
         QVERIFY(own != old);
         QCOMPARE(start(), own);
