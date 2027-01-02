@@ -554,19 +554,22 @@
     "src/core/Database.cpp",
     "src/core/FolderSync.cpp"
   ],
-  "result": "started",
+  "result": "uploaded",
   "build": {
     "number": 70,
     "run_id": 53232434884,
     "sha": "e0d2d6f7d6e2f98efb5f431a493356ed2e46b2b3",
     "url": "https://github.com/doitux/qupil2/actions/runs/53232434884",
     "created": "2027-01-02T01:55:41Z",
-    "status": "in_progress",
-    "conclusion": null,
-    "attempt": 1
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "rerun": false,
+    "upload": "success",
+    "whats_new": "success"
   },
-  "written": "2027-01-02T02:55:52+01:00",
-  "headline": "Build 70 gestartet",
+  "written": "2027-01-02T03:06:58+01:00",
+  "headline": "Build 70 hochgeladen",
   "student": {
     "since": "5ef830905993a54dec31ce2c233d8361ad772e2b",
     "since_build": 86,

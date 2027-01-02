@@ -1,8 +1,8 @@
 # TestFlight-Sammellauf 2027-01-01 22:05
 
-**Build 70 gestartet**
+**Build 70 hochgeladen**
 
-- Build 70 (Commit e0d2d6f): in_progress, Upload: -, Testtext: -
+- Build 70 (Commit e0d2d6f): success, Upload: success, Testtext: success
 - https://github.com/doitux/qupil2/actions/runs/53232434884
 - Seit Build 69 (Commit 5ef8309)
 
