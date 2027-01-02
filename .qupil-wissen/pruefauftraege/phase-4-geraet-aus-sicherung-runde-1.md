@@ -1,6 +1,6 @@
 # Prüfauftrag: Gerät aus einer Systemsicherung, Runde 1
 
-**Stand: BEREIT – Code-Commit `8f08aba7` (danach nur Bericht, Sabotage-Ausgabe und diese Datei).** Bitte genau diesen Stand prüfen (oder den neuesten Stand des Branches, falls diese Datei dann einen neueren Commit nennt).
+**Stand: BEREIT – Code-Commit `8f08aba7` (danach nur ein Import in `tools/dev/sabotage.py`, Bericht, Sabotage-Ausgabe und diese Datei).** Bitte genau diesen Stand prüfen (oder den neuesten Stand des Branches, falls diese Datei dann einen neueren Commit nennt).
 
 **Prüfauftrag: Qupil 2, Gerät aus einer Systemsicherung (OP-117), Restpunkte aus PR #33 (OP-127), lokale Werkzeuge mit Qt 6.8, vollständiges Review**
 
