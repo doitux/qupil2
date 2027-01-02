@@ -1,0 +1,134 @@
+objc[14471]: Class LACUISecureTextField is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/LocalAuthenticationCoreUI.framework/LocalAuthenticationCoreUI (0x187973638) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/Frameworks/LocalAuthenticationEmbeddedUI.framework/LocalAuthenticationEmbeddedUI (0x183a28738). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class AKAlertImageURLProvider is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKit.framework/AuthKit (0x125e06c30) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKitUI.framework/AuthKitUI (0x18785f090). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class AKBiometricRatchetUtility is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKit.framework/AuthKit (0x125e08aa8) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/AuthKitUI.framework/AuthKitUI (0x18785f108). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+stale focus object 0x0 , doing manual update
+Device id changed: the old one leaves the device list at the next sync
+ui test: start
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+Only the C and system collation locales are supported with the POSIX collation implementation
+Case insensitive sorting unsupported in the posix collation implementation
+2027-01-02 02:39:59.284 Qupil[14471:275261] void * _Nullable NSMapGet(NSMapTable * _Nonnull, const void * _Nullable): map table argument is NULL
+objc[14471]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1c11f9328) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1bfcd0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+ui test: start passed
+ui test: select-prepare
+stale focus object 0x6000013ae020 , doing manual update
+stale focus object 0x600002a77f00 , doing manual update
+stale focus object 0x6000013ce020 , doing manual update
+select: dpr 3
+select: field 20.0 220.0 373.0 388.0
+select: word Tonleitern 38.0 234.0 110.1 254.0
+select: word G-Dur 113.0 234.0 158.2 254.0
+select: word D-Dur 192.3 234.0 236.3 254.0
+select: word Etüde 38.0 266.0 81.5 286.0
+select: word Metronom 227.2 266.0 303.0 286.0
+select: word Bogeneinteilung 146.4 298.0 264.0 318.0
+select: word Mittelteil 288.2 298.0 352.7 318.0
+select: button Fett 42.0 720.0
+select: button Kursiv 92.0 720.0
+select: button Unterstrichen 142.0 720.0
+select: button Textfarbe 192.0 720.0
+select: sel 121 121 
+select: cursor 121
+select: preedit ''
+select: menu 
+select: handle start -
+select: handle end -
+select: markup Tonleitern G-Dur und D-Dur langsam üben / Etüde Nr. 3 bis Takt 16 mit Metronom / Vortragsstück: Bogeneinteilung im Mittelteil
+select: button Fett 42.0 708.0
+select: button Kursiv 92.0 708.0
+select: button Unterstrichen 142.0 708.0
+select: button Textfarbe 192.0 708.0
+ui test: select-prepare passed
+ui test: 2 of 2 cases passed (/Users/runner/Library/Developer/CoreSimulator/Devices/06AAB959-2B6C-4DF0-98E2-359877513300/data/Containers/Data/Application/B98B33CD-1CD7-4C52-AB17-94C3852B13E9/Documents/select)
+objc[14471]: Class UIKBRenderer is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e91708) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b370). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBCachedImage is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e918c0) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b320). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKeyboardCache is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e918e8) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b348). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKeyboardSupplementaryControlKeyTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e97590) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b3e8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBFloatingKeyplaneTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e78690) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b438). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class _UIKBVoidSpace is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e97338) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b460). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBContinuousPathModalKeysTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e973b0) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b4d8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBKeyplaneTransformationContext is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e97540) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b528). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBPhoneToCarPlayTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e9ce00) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b578). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBRemoteEmojiKeyplaneTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e698c0) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b5c8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBWatch10KeyLayout is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153ebb878) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b5f0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBResizingOffsetKeyplaneTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e82280) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b668). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[14471]: Class UIKBResizableKeyplaneTransformation is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore (0x153e82f50) and /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/TextInputUI.framework/TextInputUI (0x1ce63b730). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+select: field 20.0 198.0 373.0 366.0
+select: word Tonleitern 38.0 212.0 110.1 232.0
+select: word G-Dur 113.0 212.0 158.2 232.0
+select: word D-Dur 192.3 212.0 236.3 232.0
+select: word Etüde 38.0 244.0 81.5 264.0
+select: word Metronom 227.2 244.0 303.0 264.0
+select: word Bogeneinteilung 146.4 276.0 264.0 296.0
+select: word Mittelteil 288.2 276.0 352.7 296.0
+select: button Fett 42.0 372.0
+select: button Kursiv 92.0 372.0
+select: button Unterstrichen 142.0 372.0
+select: button Textfarbe 192.0 372.0
+select: sel 99 99 
+select: cursor 99
+select: button Fett 42.0 454.0
+select: button Kursiv 92.0 454.0
+select: button Unterstrichen 142.0 454.0
+select: button Textfarbe 192.0 454.0
+select: sel 121 121 
+select: cursor 121
+select: ime commit '' preedit '' replace 0 0 cursor 121
+select: sel 5 5 
+select: cursor 5
+select: sel 121 121 
+select: cursor 121
+select: ime commit '' preedit '' replace 0 0 cursor 121
+select: sel 72 72 
+select: cursor 72
+select: sel 121 121 
+select: cursor 121
+select: ime commit '' preedit '' replace 0 0 cursor 121
+select: sel 13 13 
+select: cursor 13
+select: sel 121 121 
+select: cursor 121
+select: ime commit '' preedit '' replace 0 0 cursor 121
+select: sel 115 115 
+select: cursor 115
+select: sel 121 121 
+select: cursor 121
+select: ime commit '' preedit '' replace 0 0 cursor 121
+select: sel 43 43 
+select: cursor 43
+select: sel 121 121 
+select: cursor 121
+select: field 20.0 200.0 373.0 368.0
+select: word Tonleitern 38.0 214.0 110.1 234.0
+select: word G-Dur 113.0 214.0 158.2 234.0
+select: word D-Dur 192.3 214.0 236.3 234.0
+select: word Etüde 38.0 246.0 81.5 266.0
+select: word Metronom 227.2 246.0 303.0 266.0
+select: word Bogeneinteilung 146.4 278.0 264.0 298.0
+select: word Mittelteil 288.2 278.0 352.7 298.0
+select: field 20.0 205.0 373.0 373.0
+select: word Tonleitern 38.0 219.0 110.1 239.0
+select: word G-Dur 113.0 219.0 158.2 239.0
+select: word D-Dur 192.3 219.0 236.3 239.0
+select: word Etüde 38.0 251.0 81.5 271.0
+select: word Metronom 227.2 251.0 303.0 271.0
+select: word Bogeneinteilung 146.4 283.0 264.0 303.0
+select: word Mittelteil 288.2 283.0 352.7 303.0
+select: field 20.0 214.0 373.0 382.0
+select: word Tonleitern 38.0 228.0 110.1 248.0
+select: word G-Dur 113.0 228.0 158.2 248.0
+select: word D-Dur 192.3 228.0 236.3 248.0
+select: word Etüde 38.0 260.0 81.5 280.0
+select: word Metronom 227.2 260.0 303.0 280.0
+select: word Bogeneinteilung 146.4 292.0 264.0 312.0
+select: word Mittelteil 288.2 292.0 352.7 312.0
+select: field 20.0 217.0 373.0 385.0
+select: word Tonleitern 38.0 231.0 110.1 251.0
+select: word G-Dur 113.0 231.0 158.2 251.0
+select: word D-Dur 192.3 231.0 236.3 251.0
+select: word Etüde 38.0 263.0 81.5 283.0
+select: word Metronom 227.2 263.0 303.0 283.0
+select: word Bogeneinteilung 146.4 295.0 264.0 315.0
+select: word Mittelteil 288.2 295.0 352.7 315.0
+de.qupil.app: 14471
