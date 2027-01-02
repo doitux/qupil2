@@ -54,6 +54,8 @@ qt_add_library(qupilcore STATIC
     src/core/Schema.cpp
     src/core/Database.h
     src/core/Database.cpp
+    src/core/DeviceMark.h
+    src/core/DeviceMark.cpp
     src/core/Store.h
     src/core/Store.cpp
     src/core/LegacyImporter.h
@@ -132,6 +134,16 @@ elseif(ANDROID)
     target_sources(qupil PRIVATE src/app/SystemAlerts_android.cpp)
 else()
     target_sources(qupil PRIVATE src/app/SystemAlerts_none.cpp)
+endif()
+# What only this device has, and a file no system backup takes along (DeviceMark)
+target_sources(qupil PRIVATE src/app/ThisDevice.h)
+if(APPLE)
+    target_sources(qupil PRIVATE src/app/ThisDevice_apple.mm)
+    set_source_files_properties(src/app/ThisDevice_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+elseif(ANDROID)
+    target_sources(qupil PRIVATE src/app/ThisDevice_android.cpp)
+else()
+    target_sources(qupil PRIVATE src/app/ThisDevice_none.cpp)
 endif()
 # The screen stays on while the metronome or the tone plays (phones and tablets)
 target_sources(qupil PRIVATE src/app/ScreenAwake.h src/app/SystemBars.h)

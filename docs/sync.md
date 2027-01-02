@@ -145,10 +145,35 @@ Every device says which Qupil it runs, so a device that holds changes back is vi
   a device that holds changes back shows a banner and a toast once per new count.
 * Devices without a sync for 30 days fold under "Nicht mehr aktiv" and can be removed
   (`Sync.removeDevice`): the next sync deletes only their small device file; their
-  changes stay. When the own device id changes (restored backup, replaced data, reset:
+  changes stay. When the own device id changes (restored Qupil backup, replaced data, reset:
   `Database::resetDeviceId`), the old id goes to the settings key `device/remove` and the
   next Nextcloud sync deletes its device file (`FolderSync::setDevicesToRemove`, never the
   own id).
+* A device set up from a **backup of the system** (a new iPhone, a new Mac) gets the data with the
+  device id they came with. Two devices of one id would number their changes alike, and each would
+  take the other's for known. So a random mark lies beside the data, in the file `device-mark`, which
+  is kept out of backups and also holds a hash of what only this device has (`DeviceMark`,
+  `ThisDevice`); the database notes the mark it belongs to (meta `device_mark`). When the two do not
+  fit at the start, the database gets a device id of its own (`Database::belongTo`). Its old changes
+  keep their origin and are relayed like anyone's; the other device goes on with the old id, so that
+  stays in the list. Data from a Qupil that noted no mark get a new id once; the old entry goes then, and
+  comes back with the next sync of a device that still has that id.
+* **Nothing is numbered or sent under an id that is not known to be this device's.** When the new id
+  cannot be written, `Database::isSettled()` is false for every connection of the process: saves and
+  syncs are refused, and each save and each sync tries it again (`Database::settle`). When the mark
+  cannot be written, the database notes `new:` and the run of Qupil that made the id: it is this device's
+  while that goes on, later only if it was never used, as a backup may have taken it along.
+* **A number that has left the device is never given out again.** `Store::changesOf`, the one way out for
+  changes, first keeps the highest number outside of the data (settings key `device/sent/<id>`,
+  `DeviceMark::noteSent`), together with its time. Data that do not know that very change are older ones put
+  back (File History, Time Machine) and get a new id.
+* **What was never sent goes with the new id.** The database notes the highest number that left it (meta
+  `sent`); own log rows above it get the new id when that changes (`Database::giveNewDeviceId`), so the old
+  id's next numbers are free for whoever still has it. Data of an older Qupil did not note it: there all
+  rows stay with the old id. A change can so arrive twice, under both ids, with the
+  same time and the same value: the larger id counts on every device, as always. When that is a deletion of
+  this device, it notes that it was its own (meta `deleted_here/…`), as only who deleted somebody brings
+  them back (`Store::deletedHere`).
 
 **Data that is there but not open** (unreadable, or as after a crash an empty main file
 with the data in the WAL, or a failed reopen) is never replaced or deleted: before a

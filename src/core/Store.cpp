@@ -118,6 +118,7 @@ void Store::notifyReset()
 // ------------------------------------------------------------------ writes
 
 namespace {
+const QString kDeletedHere = u"deleted_here/"_s;   // + entity/id: the time of our deletion that came back under another id
 
 bool isInteger(const EntityDef *def, const QString &field)
 {
@@ -561,6 +562,13 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
         out.append({ origin, q.value(0).toLongLong(), q.value(1).toLongLong(), q.value(2).toString(),
                      q.value(3).toString(), decodeFields(q.value(4).toString()) });
     }
+    // The one way out for changes: a number that has left this device is never given out again, also when
+    // an older data file is put back (Database::belongTo). What cannot be noted stays here
+    // (isSettled: of data whose id was changed meanwhile nothing goes out either)
+    if (!out.isEmpty() && (!m_db->isSettled() || (origin == m_db->deviceId() && !m_db->noteSent(out.constLast().seq, out.constLast().time)))) {
+        qWarning("The numbers of the changes could not be noted: nothing is sent");
+        return {};
+    }
     return out;
 }
 
@@ -610,6 +618,11 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
     }
     if (values.isEmpty())
         return 0;
+    // Our own deletion once more, under the id of a device set up from our backup (Database::giveNewDeviceId):
+    // the greater id counts as everywhere, but it was still deleted here
+    if (const Clock gone = before.value(u"deleted"_s); newer.value(u"deleted"_s).toInt() != 0 && gone.time == c.time && isFromHere(gone)
+        && get(c.entity, c.rowId).value(u"deleted"_s).toInt() != 0 && !m_db->setMeta(kDeletedHere + c.entity + u'/' + c.rowId, QString::number(c.time)))
+        return -1;
     if (!writeFields(def, c.rowId, values)
         || (!newer.isEmpty()   // put together from an older change: ours stays the newest
             && !setClocks(def, c.rowId, newer.keys(),
@@ -909,7 +922,8 @@ bool Store::goneWith(const QString &student, const QString &entity, const QStrin
 
 bool Store::deletedHere(const QString &entity, const QString &id) const
 {
-    return isFromHere(clocks(entity, id).value(u"deleted"_s));
+    const Clock gone = clocks(entity, id).value(u"deleted"_s);
+    return isFromHere(gone) || (!gone.isNull() && m_db->meta(kDeletedHere + entity + u'/' + id) == QString::number(gone.time));
 }
 
 //! At the student, not at a lesson: an activity, a reminder, lent music, a coupling whose link still
@@ -1025,12 +1039,14 @@ bool Store::writtenHere(const QString &entity, const QString &id) const
 }
 
 //! Changed here after it was deleted elsewhere: who deleted it cannot have known. (Only what the archive
-//! would show, as on the device that deleted it)
+//! would show, as on the device that deleted it. Emptied, or changed and changed back, may count, too: what
+//! the other one knew when it deleted them cannot be told here, and rather once too often than something
+//! written that nobody sees)
 bool Store::wroteAfterDeletion(const QString &entity, const QString &id) const
 {
     const QHash<QString, Clock> all = clocks(entity, id);
     const Clock gone = all.value(u"deleted"_s);
-    if (isFromHere(gone))
+    if (deletedHere(entity, id))
         return false;
     Change later { {}, 0, gone.time, entity, id, {} };
     for (auto it = all.cbegin(); it != all.cend(); ++it)

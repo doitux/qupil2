@@ -214,7 +214,7 @@ bool sendChanges(Secure &secure, Store *store, const VersionVector &theirs, Stat
         while (after < it.value()) {
             const QList<Change> batch = store->changesOf(it.key(), after, kBatch);
             if (batch.isEmpty())
-                break;
+                return false;   // not all of it was sent: never told as done
             if (!secure.send(kChanges, SyncFormat::encode(batch)))
                 return false;
             stats->sent += int(batch.size());
@@ -374,6 +374,8 @@ Loaded loadInto(const QString &path, FrameChannel *channel, const Identity &me, 
 
 Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer &peer, Stats *stats, QString *error)
 {
+    if (!store->database()->isSettled())   // another device's id: nothing is sent or numbered under it
+        return setError(error, u"the device id could not be changed"_s), Status::Failed;
     Stats local;
     Stats &s = stats ? *stats : local;
     Crypto::KeyPair ephemeral = Crypto::x25519KeyPair();
@@ -423,6 +425,10 @@ Status sync(FrameChannel *channel, Store *store, const Identity &me, const Peer 
 ServeResult serve(FrameChannel *channel, Store *store, const Identity &me, const ServerState &state)
 {
     ServeResult r;
+    if (!store->database()->isSettled()) {
+        r.error = u"the device id could not be changed"_s;
+        return r;
+    }
     const auto helloFrame = channel->receive();
     const auto hello = parseClear(helloFrame);
     if (!hello) {

@@ -11,6 +11,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QScopedValueRollback>
 #include <QSqlError>
 #include <QSet>
 #include <QSqlQuery>
@@ -23,12 +25,26 @@
 #include <sys/stat.h>
 #endif
 
+#include "DeviceMark.h"
 #include "Inventory.h"
 #include "Schema.h"
 
 using namespace Qt::StringLiterals;
 
 namespace {
+
+//! The mark the data belong to (belongTo)
+const QString kDeviceMark = u"device_mark"_s;
+//! Noted instead of a mark: the device id is new and no device is noted yet. Followed by the run of Qupil
+//! that made it: while that goes on it is nobody else's, later only if it was never used
+const QString kNewId = u"new:"_s;
+//! The number up to which changes of the present device id have left these data (noteSent). Empty: not
+//! known, data of an older Qupil
+const QString kSent = u"sent"_s;
+QString s_run = Qupil::newId();
+//! Files whose device id is not this device's yet (isSettled), for all connections of this process
+QMutex s_unsettledMutex;
+QSet<QString> s_unsettled;
 
 bool columnExists(const QSqlDatabase &db, const QString &table, const QString &column, QString *error = nullptr)
 {
@@ -382,6 +398,7 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
     close();
     m_path = path;
     m_schemaVersion = 0;
+    m_deviceId.clear();   // of the data before
 
     if (targetVersion != 8 && targetVersion != 9) {
         if (error)
@@ -506,9 +523,18 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
     exec(u"PRAGMA journal_mode = WAL"_s);
     exec(u"PRAGMA synchronous = NORMAL"_s);
 
-    m_deviceId = meta(u"device_id"_s);
-    if (m_deviceId.isEmpty())
-        resetDeviceId();
+    // (Could not be read: not taken for data without one, they would get another)
+    QSqlQuery id(connection());
+    const bool read = id.exec(u"SELECT value FROM meta WHERE key = 'device_id'"_s);
+    m_deviceId = read && id.next() ? id.value(0).toString() : QString();
+    id.finish();
+    if (!read || (m_deviceId.isEmpty() && !resetDeviceId())) {
+        if (error)
+            *error = QStringLiteral("The device id could not be %1.").arg(read ? u"written"_s : u"read"_s);
+        m_schemaVersion = 0;
+        close();
+        return false;
+    }
     m_localOrigin = originNumber(m_deviceId);
     m_clock.restore(meta(u"hlc_ms"_s, u"0"_s).toLongLong(), meta(u"hlc_counter"_s, u"0"_s).toInt());
 
@@ -529,6 +555,7 @@ void Database::close()
 {
     if (isOpen())
         emit aboutToClose();
+    setUnsettled({});
     if (QSqlDatabase::contains(m_connectionName)) {
         {
             QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
@@ -1169,16 +1196,25 @@ void Database::persistClock()
     setMeta(u"hlc_counter"_s, QString::number(m_clock.counter()));
 }
 
+void Database::startAgainForTests()
+{
+    s_run = newId();
+}
+
 qint64 Database::nextLocalSeq()
 {
     // Asked every time, inside the transaction: the app and the sync each have their connection, and
     // both write changes of this device. A number given out twice would lose one of the two (S1)
+    m_localSeq = std::max(m_localSeq, lastLocalSeq());
+    return ++m_localSeq;
+}
+
+qint64 Database::lastLocalSeq() const
+{
     QSqlQuery q(connection());
     q.prepare(u"SELECT MAX(seq) FROM change_log WHERE origin = ?"_s);
     q.addBindValue(localOrigin());
-    if (q.exec() && q.next())
-        m_localSeq = std::max(m_localSeq, q.value(0).toLongLong());
-    return ++m_localSeq;
+    return q.exec() && q.next() ? q.value(0).toLongLong() : 0;
 }
 
 bool Database::transaction(QString *error)
@@ -1186,6 +1222,13 @@ bool Database::transaction(QString *error)
     if (m_txDepth > 0) {
         ++m_txDepth;
         return true;
+    }
+    // Under the id of another device nothing is written
+    if (!m_settling && !m_deviceId.isEmpty() && !settle()) {
+        qWarning("Database: no transaction: the device id could not be changed");
+        if (error)
+            *error = u"the device id could not be changed"_s;
+        return false;
     }
     // IMMEDIATE: the lock for writing comes first, not with the first write. While the sync writes from
     // its own connection a save waits for it (busy_timeout); with a plain BEGIN it would read, and then
@@ -1198,6 +1241,12 @@ bool Database::transaction(QString *error)
         return false;
     }
     m_txDepth = 1;
+    if (!m_settling && !m_deviceId.isEmpty() && meta(u"device_id"_s) != m_deviceId) {   // changed while it waited
+        rollback();
+        if (error)
+            *error = u"the device id was changed"_s;
+        return false;
+    }
     return true;
 }
 
@@ -1298,6 +1347,23 @@ bool Database::verifiedBackupTo(const QString &file, QString *error, QByteArray 
 
 bool Database::resetDeviceId()
 {
+    const QString id = m_deviceId;
+    const int origin = m_localOrigin;
+    const qint64 seq = m_localSeq;
+    const bool begun = transaction();
+    if (begun && giveNewDeviceId() && commit())
+        return true;
+    if (begun)
+        rollback();
+    m_deviceId = id;
+    m_localOrigin = origin;
+    m_localSeq = seq;
+    return false;
+}
+
+bool Database::giveNewDeviceId()
+{
+    const QString old = m_deviceId, sent = meta(kSent);
     m_localSeq = 0;
     // What was written here before is still from here (Store::isFromHere). Until now: the device the backup is
     // of may go on, and what it writes from then on comes from another one
@@ -1311,10 +1377,112 @@ bool Database::resetDeviceId()
             && setMeta(u"device_ids_before"_s, (before.isEmpty() ? QString() : before + u',') + m_deviceId + u':' + QString::number(q.value(0).toLongLong()));
     }
     m_deviceId = newId();
-    const bool ok = setMeta(u"device_id"_s, m_deviceId) && kept;
-    if (connection().tables().contains(u"origin"_s))
-        m_localOrigin = originNumber(m_deviceId);
-    return ok;
+    if (!kept || !setMeta(u"device_id"_s, m_deviceId) || !setMeta(kDeviceMark, kNewId + s_run) || !setMeta(kSent, u"0"_s))
+        return false;
+    if (!connection().tables().contains(u"origin"_s))
+        return true;
+    m_localOrigin = originNumber(m_deviceId);
+    if (old.isEmpty() || sent.isEmpty())
+        return m_localOrigin != 0;
+    // What has never left these data goes with the new id: another file of the old one may give out the
+    // same numbers, or has done so. (Sent from there all the same, it is the same change twice)
+    QSqlQuery q(connection());
+    q.prepare(u"UPDATE change_log SET origin = ?, seq = seq - ? WHERE origin = ? AND seq > ?"_s);
+    q.addBindValue(m_localOrigin);
+    q.addBindValue(sent.toLongLong());
+    q.addBindValue(originNumber(old));
+    q.addBindValue(sent.toLongLong());
+    return m_localOrigin != 0 && q.exec();
+}
+
+bool Database::noteSent(qint64 seq, qint64 time)
+{
+    if (!DeviceMark::noteSent(m_deviceId, seq, time))
+        return false;
+    // (Not noted here: it counts as never sent, and would only go out twice)
+    if (const QString noted = meta(kSent); !noted.isEmpty() && noted.toLongLong() < seq)
+        setMeta(kSent, QString::number(seq));
+    return true;
+}
+
+Database::Belongs Database::belongTo(const QString &mark)
+{
+    const QScopedValueRollback settling(m_settling, true);   // the one transaction that is allowed meanwhile
+    const QString before = meta(kDeviceMark);
+    const bool fresh = before == kNewId + s_run || (before.startsWith(kNewId) && lastLocalSeq() == 0);
+    const bool older = !knowsSent();
+    const bool elsewhere = !before.isEmpty() && before != mark && !fresh;
+    const bool anew = older || before.isEmpty() || elsewhere;
+    if (!anew && (before == mark || mark.isEmpty())) {
+        setUnsettled({});
+        return Belongs::Already;
+    }
+    const QString id = m_deviceId;
+    const int origin = m_localOrigin;
+    const qint64 seq = m_localSeq;
+    const bool begun = transaction();
+    if (begun && (!anew || resetDeviceId()) && (mark.isEmpty() || setMeta(kDeviceMark, mark)) && commit()) {
+        setUnsettled({});   // not before: until then no other connection may go on
+        return elsewhere ? Belongs::FromElsewhere : anew ? Belongs::Anew : Belongs::Already;
+    }
+    if (begun)
+        rollback();
+    m_deviceId = id;
+    m_localOrigin = origin;
+    m_localSeq = seq;
+    if (!anew) {
+        setUnsettled({});
+        return Belongs::Already;   // only the mark is missing: the id is a new one
+    }
+    setUnsettled(mark);
+    return Belongs::Failed;
+}
+
+//! Is the last change that has left this device under this id in these data? The very one: two files of one
+//! id can have gone apart (one put back, written and synced, then the other)
+bool Database::knowsSent() const
+{
+    const DeviceMark::Sent sent = DeviceMark::sent(m_deviceId);
+    if (sent.seq == 0)
+        return true;
+    QSqlQuery q(connection());
+    q.prepare(u"SELECT 1 FROM change_log WHERE origin = ? AND seq = ? AND time = ?"_s);
+    q.addBindValue(localOrigin());
+    q.addBindValue(sent.seq);
+    q.addBindValue(sent.time);
+    return q.exec() && q.next();
+}
+
+void Database::setUnsettled(const std::optional<QString> &mark)
+{
+    const QMutexLocker lock(&s_unsettledMutex);
+    if (mark)
+        s_unsettled.insert(QFileInfo(m_path).absoluteFilePath());
+    else if (m_unsettled)
+        s_unsettled.remove(QFileInfo(m_path).absoluteFilePath());
+    m_unsettled = mark;
+}
+
+bool Database::isSettled() const
+{
+    {
+        const QMutexLocker lock(&s_unsettledMutex);
+        if (s_unsettled.contains(QFileInfo(m_path).absoluteFilePath()))
+            return false;
+    }
+    return meta(u"device_id"_s) == m_deviceId;   // opened before the id was changed: no longer that of the data
+}
+
+bool Database::settle()
+{
+    if (!m_unsettled)
+        return isSettled();   // another connection of this process has to do it
+    const QString mark = *m_unsettled;
+    const Belongs belongs = belongTo(mark);
+    if (belongs == Belongs::Failed)
+        return false;
+    emit settled(belongs);
+    return true;
 }
 
 int Database::originNumber(const QString &deviceId, bool create)

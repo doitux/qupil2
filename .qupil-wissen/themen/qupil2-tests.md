@@ -12,7 +12,7 @@ Ziel (gewünscht 06.11.2026): Die wichtigen Abläufe werden auf allen Plattforme
 - **Auto-Fix:** siehe Leitlinien §4.8.
 - Der vollständige Oberflächentest auf Android ist ausdrücklich wichtig (06.11.2026).
 - Ergebnisse liegen auf Branches (nur der letzte Lauf), lesbar per `git fetch`. Artefakte lassen sich aus der Cloud-Umgebung nicht herunterladen (Proxy), Annotationen über die API schon.
-- Lokal: `tools/dev/check-all.sh` (Regeln, Qt-6.4-Bau, ctest ohne Oberfläche, optional einzelne Oberflächenfälle). Volle Oberflächenläufe stürzen unter Qt 6.4 offscreen ab (bekannter Qt-6.4-Fehler); maßgeblich ist die CI mit Qt 6.8.3.
+- Lokal: `tools/dev/check-all.sh` (Regeln, Bau mit Qt 6.8.3, ctest ohne Oberfläche, optional einzelne Oberflächenfälle). Seit dem 02.01.2027 dieselbe Qt-Version wie in der CI; was nur Geräte zeigen, prüft die CI.
 
 ## Was es gibt (kurz)
 

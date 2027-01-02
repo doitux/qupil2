@@ -357,6 +357,9 @@ private:
     bool startEmpty(bool awaitingSync);
 
     bool openDatabase(QString *error);
+    //! The open data are this device's, or get an id of their own (Database::belongTo)
+    void belong();
+    bool m_fromElsewhere = false;   // the old id is another device's, or may be (for noteDeviceId)
     //! Files of data that is there but not open moved to backups/unreadable-…; false if
     //! they cannot be moved (then nothing may replace or delete them)
     bool keepFilesOfClosedData();

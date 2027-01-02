@@ -38,6 +38,7 @@
 #include "Crypto.h"
 #include "DataService.h"
 #include "Database.h"
+#include "DeviceMark.h"
 #include "Discovery.h"
 #include "FolderSync.h"
 #include "Practice.h"
@@ -447,6 +448,20 @@ private:
         s.setValue(u"folderExists"_s, true);
     }
 
+    //! One sync of a closed database with the folder
+    static bool syncFolder(const FakeCloud &cloud, const QString &path)
+    {
+        Database db;
+        if (!db.open(path))
+            return false;
+        Store store(&db);
+        WebDavFolder folder(cloud.url(), u"lehrkraft"_s, u"lehrkraft"_s, u"geheim"_s);
+        FolderSync sync(&store, &folder);
+        FolderSync::Status status;
+        const QByteArray key = sync.unlock(kPassword, &status);
+        return status == FolderSync::Status::Ok && sync.run(key, u"Testgerät"_s, nullptr) == FolderSync::Status::Ok;
+    }
+
     //! Another device's data in the folder
     static bool fillFolder(const FakeCloud &cloud, const QString &dir)
     {
@@ -561,6 +576,478 @@ private slots:
         QVERIFY(waitUntil([] { return runningWorkers() == 0; }));   // also after a failed case (OP-69)
         QCoreApplication::processEvents();
         QSettings().clear();
+    }
+
+    //! Set up from the system's backup of another device (a new iPhone, a new Mac) or of its own: the data
+    //! come along with the id of the device they are of. What is written there has to reach the others, and
+    //! what was written on the old one after the backup has to come (OP-117)
+    void aDeviceSetUpFromABackupIsAnotherOne_data()
+    {
+        QTest::addColumn<bool>("goesOn");
+        QTest::newRow("the old one goes on") << true;
+        QTest::newRow("the same one, an older state") << false;
+    }
+
+    void aDeviceSetUpFromABackupIsAnotherOne()
+    {
+        QFETCH(bool, goesOn);
+        FakeCloud cloud;
+        QTemporaryDir old, fresh, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        const auto start = [](const QTemporaryDir &d) { return AppController(d.path(), nullptr).phase() == AppController::Ready; };
+        QVERIFY(addStudent(data(old), u"Vorher"_s));
+        QVERIFY(start(old));
+        QVERIFY(syncFolder(cloud, data(old)));
+        QVERIFY(QFile::copy(data(old), data(fresh)));   // the backup, with the settings as they were
+        QVariantMap settings;
+        for (const QString &key : QSettings().allKeys())
+            settings.insert(key, QSettings().value(key));
+        QVERIFY(addStudent(data(old), u"Alt"_s));       // after it, and in the folder
+        QVERIFY(syncFolder(cloud, data(old)));
+
+        QSettings().clear();
+        for (auto it = settings.cbegin(); it != settings.cend(); ++it)
+            QSettings().setValue(it.key(), it.value());
+        QVERIFY(start(fresh));
+        QVERIFY(addStudent(data(fresh), u"Neu"_s));     // before the first sync
+        if (goesOn)
+            QVERIFY(start(old) && addStudent(data(old), u"Danach"_s));
+        QVERIFY(syncFolder(cloud, data(fresh)));
+        QVERIFY(syncFolder(cloud, data(old)));
+        QVERIFY(syncFolder(cloud, data(fresh)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s));
+        QVERIFY(syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &old, &fresh, &laptop }) {
+            for (const QString &name : QStringList { u"Vorher"_s, u"Alt"_s, u"Neu"_s } + (goesOn ? QStringList { u"Danach"_s } : QStringList()))
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &old ? u" on the old one"_s : d == &fresh ? u" on the new one"_s : u" on the laptop"_s)));
+        }
+    }
+
+    void theMarkOfThisDevice()
+    {
+        QTemporaryDir dir;
+        const QString path = QDir(dir.path()).filePath(u"device-mark"_s);
+        QString device;
+        QStringList kept;
+        DeviceMark::setPlatform({ [&device] { return device; }, [&kept](const QString &p) { kept << p; } });
+        const auto reset = qScopeGuard([] { DeviceMark::setPlatform({}); });
+        const QString first = DeviceMark::of(dir.path());
+        QVERIFY(!first.isEmpty());
+        QCOMPARE(DeviceMark::of(dir.path()), first);
+        QCOMPARE(kept, QStringList(2, path));          // said again at every start
+        device = u"iphone-1"_s;                        // not known until now: no other device for that
+        QCOMPARE(DeviceMark::of(dir.path()), first);
+        device.clear();                                // this one cannot say what it is, the mark is of one that could
+        const QString unknown = DeviceMark::of(dir.path());
+        QVERIFY(!unknown.isEmpty() && unknown != first);
+        QCOMPARE(DeviceMark::of(dir.path()), unknown);
+        device = u"iphone-1"_s;
+        QCOMPARE(DeviceMark::of(dir.path()), unknown);
+        device = u"iphone-2"_s;                        // moved with everything, the mark too
+        const QString second = DeviceMark::of(dir.path());
+        QVERIFY(!second.isEmpty() && second != unknown);
+        QCOMPARE(DeviceMark::of(dir.path()), second);
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QVERIFY(!f.readAll().contains("iphone"));      // only a hash of it
+        f.close();
+        QVERIFY(QFile::remove(path));                  // what a backup leaves out
+        QVERIFY(DeviceMark::of(dir.path()) != second);
+        QVERIFY(QFile::remove(path) && QDir().mkpath(path));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"could not be written"_s));
+        QVERIFY(DeviceMark::of(dir.path()).isEmpty()); // no mark is no reason for another id
+    }
+
+    //! Every start keeps the id; data from a Qupil that noted no mark get one of their own once, and what
+    //! was written and not synced before still goes to the others
+    void dataWithoutAMarkGetAnIdOfTheirOwnOnce()
+    {
+        FakeCloud cloud;
+        QTemporaryDir phone, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        const auto start = [](const QTemporaryDir &d) {
+            AppController app(d.path(), nullptr);
+            return app.phase() == AppController::Ready ? app.database()->deviceId() : QString();
+        };
+        const auto removed = [] { return QSettings().value(u"device/remove"_s).toStringList(); };
+        QVERIFY(addStudent(data(phone), u"Hier"_s));
+        QString fresh;
+        {
+            Database db;
+            QVERIFY(db.open(data(phone)));
+            fresh = db.deviceId();
+        }
+        const QString id = start(phone);
+        QVERIFY(!id.isEmpty());
+        QCOMPARE(id, fresh);   // a new database has one of its own already
+        QCOMPARE(start(phone), id);
+        QVERIFY(removed().isEmpty());
+        QVERIFY(syncFolder(cloud, data(phone)) && addStudent(data(phone), u"Offen"_s));
+        {
+            Database db;
+            QVERIFY(db.open(data(phone)) && db.setMeta(u"device_mark"_s, QString()));   // as from an older Qupil
+        }
+        const QString own = start(phone);
+        QVERIFY(!own.isEmpty() && own != id);
+        QCOMPARE(start(phone), own);
+        QCOMPARE(removed(), QStringList { id });   // it is this device, its old entry goes
+        QVERIFY(syncFolder(cloud, data(phone)) && addStudent(data(laptop), u"Laptop"_s) && syncFolder(cloud, data(laptop)));
+        QCOMPARE(studentsIn(data(laptop), u"Offen"_s), 1);
+        // From elsewhere: the other device goes on with its id, it stays in the list
+        QSettings().remove(u"device/remove"_s);
+        QVERIFY(QFile::remove(QDir(phone.path()).filePath(u"device-mark"_s)));
+        QVERIFY(start(phone) != own);
+        QVERIFY(removed().isEmpty());
+    }
+
+    //! The data file alone is put back from an older day (File History, Time Machine), the mark stays. What
+    //! the others had from here since has to come, and what is written now has to reach them
+    void anOlderDataFileOfThisDevice()
+    {
+        FakeCloud cloud;
+        QTemporaryDir phone, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        QVERIFY(addStudent(data(phone), u"Vorher"_s));
+        QVERIFY(AppController(phone.path(), nullptr).phase() == AppController::Ready);
+        QVERIFY(syncFolder(cloud, data(phone)));
+        const QString older = QDir(phone.path()).filePath(u"older.db"_s);
+        QVERIFY(QFile::copy(data(phone), older));
+        QString id;
+        {
+            AppController app(phone.path(), nullptr);
+            id = app.database()->deviceId();
+            QVERIFY(addStudent(data(phone), u"Danach"_s));
+        }
+        QVERIFY(syncFolder(cloud, data(phone)));
+        // The first one was of the wrong day: put back again, it is as old as before
+        for (int i = 0; i < 2; ++i) {
+            QVERIFY(QFile::remove(data(phone)) && QFile::copy(older, data(phone)));
+            QVERIFY2(AppController(phone.path(), nullptr).database()->deviceId() != id, qPrintable(u"put back %1"_s.arg(i + 1)));
+            QVERIFY(addStudent(data(phone), u"Zwischendurch"_s));
+            QVERIFY(syncFolder(cloud, data(phone)));   // noted under the new id, beside the old one
+        }
+        QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
+        {
+            AppController app(phone.path(), nullptr);
+            QVERIFY(app.phase() == AppController::Ready && app.database()->deviceId() != id);
+            const QStringList removed = QSettings().value(u"device/remove"_s).toStringList();
+            QVERIFY(removed.contains(id));   // it is this device, its old entries go
+            id = app.database()->deviceId();
+            QVERIFY(!removed.contains(id));
+        }
+        QVERIFY(AppController(phone.path(), nullptr).database()->deviceId() == id);   // once
+        QVERIFY(addStudent(data(phone), u"Neu"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s) && syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &phone, &laptop })
+            for (const QString &name : { u"Vorher"_s, u"Danach"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
+    }
+
+    //! A change that was taken back used up no number, and what could not be noted is asked for again
+    void theLastChangeIsTheOneInTheLog()
+    {
+        QTemporaryDir dir;
+        const QString path = QDir(dir.path()).filePath(u"qupil.db"_s);
+        QVERIFY(addStudent(path, u"Hier"_s));
+        QString id;
+        {
+            AppController app(dir.path(), nullptr);
+            id = app.database()->deviceId();
+            Store store(app.database());
+            store.beginBatch();
+            QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Doch nicht"_s } }).isEmpty());
+            store.endBatch(false);
+            QVERIFY(!store.changesSince({}).isEmpty());
+        }
+        QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);
+        const QString older = QDir(dir.path()).filePath(u"older.db"_s);
+        QVERIFY(QFile::copy(path, older) && addStudent(path, u"Danach"_s));
+        {
+            AppController app(dir.path(), nullptr);
+            QCOMPARE(app.database()->deviceId(), id);
+            QVERIFY(!Store(app.database()).changesSince({}).isEmpty());   // it goes out
+        }
+        QVERIFY(QFile::remove(path) && QFile::rename(older, path));
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TRIGGER no_mark BEFORE UPDATE ON meta WHEN NEW.key = 'device_id' BEGIN SELECT RAISE(ABORT, 'no'); END"_s));
+        }
+        QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);   // not possible this time
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"DROP TRIGGER no_mark"_s));
+        }
+        QVERIFY(AppController(dir.path(), nullptr).database()->deviceId() != id);
+    }
+
+    void noRoomForTheMark_data()
+    {
+        QTest::addColumn<bool>("noted");
+        QTest::newRow("data of another device") << true;
+        QTest::newRow("data of an older Qupil") << false;
+    }
+    //! The new device has no room for the mark: its own id is not put off for that (and is given once)
+    void noRoomForTheMark()
+    {
+        QFETCH(bool, noted);
+        QTemporaryDir dir;
+        const QString path = QDir(dir.path()).filePath(u"qupil.db"_s), mark = QDir(dir.path()).filePath(u"device-mark"_s);
+        QVERIFY(addStudent(path, u"Hier"_s));
+        const auto start = [&dir] { return AppController(dir.path(), nullptr).database()->deviceId(); };
+        const QString old = start();
+        QVERIFY(QFile::remove(mark) && QDir().mkpath(mark + u"/in the way"_s));
+        if (!noted) {
+            Database db;
+            QVERIFY(db.open(path) && db.setMeta(u"device_mark"_s, QString()));
+        }
+        const QString own = start();
+        QVERIFY(own != old);
+        QCOMPARE(start(), own);
+        QVERIFY(QDir(mark).removeRecursively());
+        QCOMPARE(start(), own);
+        QVERIFY(QFileInfo(mark).isFile());
+        QVERIFY(QFile::remove(mark));
+        QVERIFY(start() != own);   // noted by then
+    }
+
+    //! A backup of Qupil is loaded, its question is still open: the data are this device's by then
+    void aLoadedBackupBelongsToThisDeviceAtOnce()
+    {
+        QTemporaryDir dir, other;
+        const QString backup = QDir(other.path()).filePath(u"Sicherung.db"_s);
+        QVERIFY(addStudent(backup, u"Gesichert"_s));
+        AppController app(dir.path(), nullptr);
+        QCOMPARE(app.phase(), AppController::Setup);
+        QSignalSpy replaced(&app, &AppController::dataReplaced);
+        app.takeOver(QUrl::fromLocalFile(backup));
+        QVERIFY(waitUntil([&] { return replaced.count() == 1; }));
+        QCOMPARE(app.phase(), AppController::Setup);
+        const QString mark = app.database()->meta(u"device_mark"_s);
+        QVERIFY(!mark.isEmpty() && !mark.startsWith(u"new"_s));
+        const QString id = app.database()->deviceId();
+        app.finishSetup();
+        QCOMPARE(app.database()->deviceId(), id);
+        QVERIFY(QSettings().value(u"device/remove"_s).toStringList().isEmpty());
+    }
+
+    //! The data are another device's, and the new id cannot be written just now: nothing is written and
+    //! nothing goes out under the old one. It is tried again before every save and every sync
+    void aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing_data()
+    {
+        QTest::addColumn<bool>("saveFirst");
+        QTest::newRow("then a save") << true;
+        QTest::newRow("then a sync") << false;
+    }
+    void aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing()
+    {
+        QFETCH(bool, saveFirst);
+        FakeCloud cloud;
+        QTemporaryDir old, fresh;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        QVERIFY(addStudent(data(old), u"Vorher"_s));
+        const QString id = AppController(old.path(), nullptr).database()->deviceId();
+        QVERIFY(syncFolder(cloud, data(old)) && QFile::copy(data(old), data(fresh)));
+        const auto inTheWay = [&](bool on) {
+            Database db;
+            if (!db.open(data(fresh)))
+                return false;
+            QSqlQuery q(db.connection());
+            return q.exec(on ? u"CREATE TRIGGER no_id BEFORE UPDATE ON meta WHEN NEW.key = 'device_id' BEGIN SELECT RAISE(ABORT, 'no'); END"_s
+                             : u"DROP TRIGGER no_id"_s);
+        };
+        QVERIFY(inTheWay(true));
+        {
+            AppController app(fresh.path(), nullptr);
+            QCOMPARE(app.phase(), AppController::Ready);   // everything can be read
+            Store store(app.database());
+            QCOMPARE(app.database()->deviceId(), id);
+            QVERIFY(store.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
+            app.beginSync();
+            QVERIFY(!syncFolder(cloud, data(fresh)));      // also over a connection of its own
+            {
+                Database other;
+                QVERIFY(other.open(data(fresh)) && !other.isSettled());
+                Store theirs(&other);
+                QVERIFY(theirs.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
+                // (refused before anything is said: no channel is needed)
+                QCOMPARE(WifiSync::sync(nullptr, &theirs, m_ipad, {}, nullptr, nullptr), WifiSync::Status::Failed);
+                QVERIFY(!WifiSync::serve(nullptr, &theirs, m_ipad, {}).error.isEmpty());
+            }
+            app.endSync();
+            // A sync that has opened the data already, still under the old id
+            Database late;
+            QVERIFY(late.open(data(fresh)) && late.deviceId() == id);
+            Store lateStore(&late);
+            QVERIFY(inTheWay(false));
+            if (saveFirst) {
+                QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Neu"_s } }).isEmpty());
+            } else {
+                app.beginSync();
+                QVERIFY(syncFolder(cloud, data(fresh)));
+                app.endSync();
+                QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Neu"_s } }).isEmpty());
+            }
+            QVERIFY(app.database()->deviceId() != id);
+            QVERIFY(!late.isSettled());                    // its id is no longer that of the data
+            QVERIFY(lateStore.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
+            QVERIFY(lateStore.changesOf(id, 0).isEmpty());
+            QVERIFY(!QSettings().value(u"device/remove"_s).toStringList().contains(id));   // the old one goes on
+            QCOMPARE(QSettings().value(u"device/id"_s).toString(), app.database()->deviceId());
+        }
+        QVERIFY(addStudent(data(old), u"Alt"_s));
+        QVERIFY(syncFolder(cloud, data(old)) && syncFolder(cloud, data(fresh)) && syncFolder(cloud, data(old)));
+        for (const QTemporaryDir *d : { &old, &fresh }) {
+            for (const QString &name : { u"Vorher"_s, u"Alt"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &old ? u" on the old one"_s : u" on the new one"_s)));
+            QCOMPARE(studentsIn(data(*d), u"Nicht jetzt"_s), 0);
+        }
+    }
+
+    //! The mark could never be written on the old device. It was used all the same, and a system backup of
+    //! that is set up on a new one: the id is not the new one's
+    void aBackupMadeWithoutADeviceMarkGetsAnotherId()
+    {
+        FakeCloud cloud;
+        QTemporaryDir old, fresh;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        const auto start = [](const QTemporaryDir &d) {
+            Database::startAgainForTests();
+            return AppController(d.path(), nullptr).database()->deviceId();
+        };
+        QVERIFY(QDir(old.path()).mkpath(u"device-mark/in the way"_s));
+        QVERIFY(addStudent(data(old), u"Vorher"_s));
+        const QString id = start(old);
+        QVERIFY(addStudent(data(old), u"Mehr"_s) && syncFolder(cloud, data(old)));
+        QVERIFY(QFile::copy(data(old), data(fresh)));
+        QVERIFY(addStudent(data(old), u"Alt"_s));   // it is still open, nothing starts anew there
+        QVERIFY(start(fresh) != id);
+        QVERIFY(addStudent(data(fresh), u"Neu"_s));
+        QVERIFY(syncFolder(cloud, data(old)) && syncFolder(cloud, data(fresh)) && syncFolder(cloud, data(old)));
+        for (const QTemporaryDir *d : { &old, &fresh })
+            for (const QString &name : { u"Vorher"_s, u"Mehr"_s, u"Alt"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &old ? u" on the old one"_s : u" on the new one"_s)));
+        // A new id that was never used is nobody else's: no other one for that
+        QTemporaryDir empty;
+        QVERIFY(QDir(empty.path()).mkpath(u"device-mark/in the way"_s));
+        QVERIFY(Database().open(data(empty)));
+        const QString unused = start(empty);
+        QCOMPARE(start(empty), unused);
+    }
+
+    //! Written while a sync is going on, and sent by it; the app is closed before that ends. Then an older
+    //! data file is put back: the number is taken, whatever was noted before the sync
+    void aChangeSentDuringAnInterruptedSyncIsNeverNumberedAgain()
+    {
+        FakeCloud cloud;
+        QTemporaryDir phone, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        QVERIFY(addStudent(data(phone), u"Vorher"_s));
+        QVERIFY(AppController(phone.path(), nullptr).phase() == AppController::Ready);
+        QVERIFY(syncFolder(cloud, data(phone)));
+        const QString older = QDir(phone.path()).filePath(u"older.db"_s);
+        QVERIFY(QFile::copy(data(phone), older));
+        {
+            AppController app(phone.path(), nullptr);
+            app.beginSync();
+            QVERIFY(addStudent(data(phone), u"Mittendrin"_s));
+            QVERIFY(syncFolder(cloud, data(phone)));
+        }   // no endSync()
+        QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
+        QVERIFY(AppController(phone.path(), nullptr).phase() == AppController::Ready);
+        QVERIFY(addStudent(data(phone), u"Neu"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s) && syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &phone, &laptop })
+            for (const QString &name : { u"Vorher"_s, u"Mittendrin"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
+    }
+
+    //! An older file is put back, written and synced; it was the wrong one, and the file from before that is
+    //! put back, with changes that never went out. Both have a change of the same number, and both count
+    void twoFilesOfOneIdThatWentApart()
+    {
+        FakeCloud cloud;
+        QTemporaryDir phone, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        const auto start = [&] { return AppController(phone.path(), nullptr).phase() == AppController::Ready; };
+        QVERIFY(addStudent(data(phone), u"Vorher"_s) && start() && syncFolder(cloud, data(phone)));
+        const QString older = QDir(phone.path()).filePath(u"older.db"_s), newer = QDir(phone.path()).filePath(u"newer.db"_s);
+        QVERIFY(QFile::copy(data(phone), older));
+        QVERIFY(addStudent(data(phone), u"Ohne Netz 1"_s) && addStudent(data(phone), u"Ohne Netz 2"_s));
+        QVERIFY(QFile::rename(data(phone), newer) && QFile::rename(older, data(phone)));
+        QVERIFY(start() && addStudent(data(phone), u"Falscher Tag"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(QFile::remove(data(phone)) && QFile::rename(newer, data(phone)));
+        QVERIFY(start() && addStudent(data(phone), u"Neu"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s) && syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &phone, &laptop })
+            for (const QString &name : { u"Vorher"_s, u"Ohne Netz 1"_s, u"Ohne Netz 2"_s, u"Falscher Tag"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
+    }
+
+    //! Nothing was ever synced: all changes go with the new id. The data are still those of the old device, and
+    //! the two are not asked whether one replaces the other
+    void dataFromABackupAreNoForeignData()
+    {
+        QTemporaryDir old, fresh;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        QVERIFY(addStudent(data(old), u"Nur hier"_s));
+        QStringList there;
+        QString id;
+        {
+            AppController app(old.path(), nullptr);
+            id = app.database()->deviceId();
+            there = app.syncHistory();
+        }
+        QVERIFY(QFile::copy(data(old), data(fresh)));
+        QSettings().clear();
+        AppController app(fresh.path(), nullptr);
+        QVERIFY(app.database()->deviceId() != id);
+        QVERIFY(there.contains(id) && app.syncHistory().contains(id));
+    }
+
+    //! The system's own settings keep what was sent, and say so (a wrong "no" would stop every sync)
+    void theSystemKeepsWhatWasSent()
+    {
+        QSettings::setDefaultFormat(QSettings::NativeFormat);
+        const auto reset = qScopeGuard([] {
+            QSettings().remove(u"device"_s);
+            QSettings::setDefaultFormat(QSettings::IniFormat);
+        });
+        const QString id = newId();
+        QVERIFY(DeviceMark::noteSent(id, 7, 70) && DeviceMark::noteSent(id, 9, 90) && DeviceMark::noteSent(id, 8, 80));
+        QCOMPARE(DeviceMark::sent(id).seq, 9);
+        QCOMPARE(DeviceMark::sent(id).time, 90);
+        QCOMPARE(DeviceMark::sent(newId()).seq, 0);
+    }
+
+    //! When it cannot be noted whose the data are, nothing is changed
+    void aMarkThatIsNotNotedChangesNothing()
+    {
+        QTemporaryDir dir;
+        const QString path = QDir(dir.path()).filePath(u"qupil.db"_s);
+        QVERIFY(addStudent(path, u"Hier"_s));
+        Database db;
+        QVERIFY(db.open(path) && db.belongTo(u"one"_s) == Database::Belongs::Already);
+        const QString id = db.deviceId();
+        QSqlQuery q(db.connection());
+        QVERIFY(q.exec(u"CREATE TRIGGER no_mark BEFORE UPDATE ON meta WHEN NEW.key = 'device_mark' AND NEW.value = 'two' BEGIN SELECT RAISE(ABORT, 'no'); END"_s));
+        QCOMPARE(db.belongTo(u"two"_s), Database::Belongs::Failed);
+        QCOMPARE(db.deviceId(), id);
+        QCOMPARE(db.meta(u"device_id"_s), id);
+        QVERIFY(db.meta(u"device_ids_before"_s).isEmpty());
+        Store store(&db);
+        QVERIFY(!db.isSettled());
+        QVERIFY(store.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
+        QVERIFY(q.exec(u"DROP TRIGGER no_mark"_s));
+        QSignalSpy settled(&db, &Database::settled);
+        QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Danach"_s } }).isEmpty());   // tried again by itself
+        QCOMPARE(settled.count(), 1);
+        QVERIFY(db.isSettled() && db.deviceId() != id);
+        QCOMPARE(store.changesOf(db.deviceId(), 0).size(), 2);   // with what was never sent before
+        QCOMPARE(db.belongTo(u"two"_s), Database::Belongs::Already);
     }
 
     void nextcloudReplaces()

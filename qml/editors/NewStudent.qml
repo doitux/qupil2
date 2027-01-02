@@ -35,6 +35,8 @@ Sheet {
         })
         if (id)
             Nav.showStudent(id, "")
+        else
+            notSaved()
     }
 
     GridLayout {

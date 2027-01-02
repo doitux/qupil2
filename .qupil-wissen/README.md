@@ -37,6 +37,7 @@ Jede Datei nennt oben **Stand** und **Status**:
 **Verbindlich**
 - [Entwicklungsleitlinien](themen/qupil2-entwicklungsleitlinien.md)
 - [Roadmap „Aufgaben, Stunde, Verlauf“](themen/qupil2-roadmap-aufgaben.md)
+- [Aufräumschritt vor Phase 5: Bestandsaufnahme und Plan](themen/qupil2-aufraeumschritt-plan.md)
 - [Gesamtkonzept „Aufgaben, Stunde, Verlauf“](themen/qupil-aufgaben-stunde-verlauf-gesamtkonzept.md)
 - [Datenbewahrung: Sicherung, Archiv, Löschschutz, Altdaten](themen/qupil2-datenbewahrung.md)
 - [TestFlight: Regeln für beide Apps und den Testtext](themen/qupil2-testflight-regeln.md)

@@ -1529,8 +1529,12 @@ private slots:
             QVERIFY(QFile::copy(backup, restored));
             Database other;
             QVERIFY(other.open(restored));
-            QVERIFY(other.resetDeviceId());
             QCOMPARE(Inventory::of(other.connection()), inv);
+            QVERIFY(other.resetDeviceId());
+            // (What was never sent is the new device's in the log: the same changes, another origin)
+            Inventory mine = inv, theirs = Inventory::of(other.connection());
+            QVERIFY(mine.checksums.remove(u"change_log"_s) == 1 && theirs.checksums.remove(u"change_log"_s) == 1);
+            QCOMPARE(theirs, mine);
         }
         QVERIFY(inv.isValid());
         QCOMPARE(inv.rows.value(u"note"_s), 30);
@@ -2129,30 +2133,226 @@ private slots:
         QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
     }
 
+    void whatWasNeverSentGoesWithTheNewId()
+    {
+        // A number of an id that is left behind may be given out once more by an older file of it (OP-117)
+        Database a;
+        QVERIFY(a.open(file(u"never-sent.db"_s)));
+        Store s(&a);
+        const QString old = a.deviceId();
+        QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Gesendet"_s } }).isEmpty());
+        QCOMPARE(s.changesOf(old, 0).size(), 1);
+        QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Eins"_s } }).isEmpty() && !s.create(u"student"_s, { { u"surname"_s, u"Zwei"_s } }).isEmpty());
+        QVERIFY(a.resetDeviceId() && a.deviceId() != old);
+        QCOMPARE(s.changesOf(old, 0).size(), 1);
+        const QList<Change> moved = s.changesOf(a.deviceId(), 0);
+        QCOMPARE(moved.size(), 2);
+        QCOMPARE(moved.at(0).fields.value(u"surname"_s).toString(), u"Eins"_s);
+        QCOMPARE(moved.at(1).fields.value(u"surname"_s).toString(), u"Zwei"_s);
+        QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Drei"_s } }).isEmpty());
+        QCOMPARE(s.changesOf(a.deviceId(), moved.at(1).seq).size(), 1);
+        // Data of an older Qupil did not note what was sent: all stays as it is
+        QVERIFY(a.setMeta(u"sent"_s, QString()) && a.resetDeviceId());
+        QVERIFY(s.changesOf(a.deviceId(), 0).isEmpty());
+    }
+
+    void theSameDeletionFromAnotherIdStaysOurs()
+    {
+        // The laptop deleted Lena, offline. A tablet is set up from the laptop's backup: what was never sent goes
+        // out from there, too, under the tablet's id. The phone wrote something before it heard of the deletion.
+        // The laptop still knows that it deleted her, and brings her back (fresh check of PR #34)
+        const QString path = file(u"same-deletion-x.db"_s), copy = file(u"same-deletion-z.db"_s);
+        QString lena;
+        Database y;
+        QVERIFY(y.open(file(u"same-deletion-y.db"_s)));
+        Store phone(&y);
+        {
+            Database x;
+            QVERIFY(x.open(path));
+            Store laptop(&x);
+            lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+            QVERIFY(phone.applyRemote(laptop.changesSince({})) > 0);
+            QVERIFY(phone.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+            QTest::qWait(5);
+            QVERIFY(laptop.remove(u"student"_s, lena));
+        }
+        QVERIFY(QFile::copy(path, copy));
+        Database x, z;
+        QVERIFY(x.open(path) && z.open(copy) && z.resetDeviceId());
+        QVERIFY(z.deviceId() > x.deviceId());   // at the same time the greater id would win
+        Store laptop(&x), tablet(&z);
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(tablet.changesOf(z.deviceId(), 0)) >= 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(phone.changesOf(y.deviceId(), 0)) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0999"_s);
+    }
+
+    void aLaterDeletionElsewhereIsNotOurs()
+    {
+        // Our deletion came back under the tablet's id; then the phone brought Lena back and deleted her again.
+        // That one is the phone's: what comes late now is brought back there, not here
+        const QString path = file(u"later-deletion-x.db"_s), copy = file(u"later-deletion-z.db"_s);
+        QString lena;
+        Database y, w;
+        QVERIFY(y.open(file(u"later-deletion-y.db"_s)) && w.open(file(u"later-deletion-w.db"_s)));
+        Store phone(&y), old(&w);
+        {
+            Database x;
+            QVERIFY(x.open(path));
+            Store laptop(&x);
+            lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+            const QList<Change> first = laptop.changesSince({});
+            QVERIFY(phone.applyRemote(first) > 0 && old.applyRemote(first) > 0);
+            QVERIFY(old.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+            QTest::qWait(5);
+            QVERIFY(laptop.remove(u"student"_s, lena));
+        }
+        QVERIFY(QFile::copy(path, copy));
+        Database x, z;
+        QVERIFY(x.open(path) && z.open(copy) && z.resetDeviceId());
+        Store laptop(&x), tablet(&z);
+        const QList<Change> again = tablet.changesOf(z.deviceId(), 0);
+        QVERIFY(laptop.applyRemote(again) >= 0 && phone.applyRemote(again) > 0);
+        QTest::qWait(5);
+        QVERIFY(phone.update(u"student"_s, lena, { { u"deleted"_s, 0 } }));
+        QTest::qWait(5);
+        QVERIFY(phone.remove(u"student"_s, lena));
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(phone.changesOf(y.deviceId(), 0)) > 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(old.changesOf(w.deviceId(), 0)) > 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+    }
+
+    void threeChangesOfOneTimeEndAlikeInAnyOrder()
+    {
+        // The same change under two ids and another one, all of one time: whatever comes first, every device
+        // ends with the same value, that of the greatest id (fresh check of PR #34)
+        const auto change = [](const QString &origin, const QString &phone) {
+            return Change { origin, 1, qint64(1) << 40, u"student"_s, u"s1"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, phone }, { u"deleted"_s, 0 } } };
+        };
+        const QList<Change> all { change(u"a-laptop"_s, u"0123"_s), change(u"b-phone"_s, u"0999"_s), change(u"c-tablet"_s, u"0123"_s) };
+        QList<int> order { 0, 1, 2 };
+        int n = 0;
+        do {
+            Database db;
+            QVERIFY(db.open(file(u"any-order-%1.db"_s.arg(n++))));
+            Store store(&db);
+            for (const int one : std::as_const(order))
+                QVERIFY(store.applyRemote({ all.at(one) }) >= 0);
+            QCOMPARE(store.get(u"student"_s, u"s1"_s).value(u"phone"_s).toString(), u"0123"_s);
+        } while (std::next_permutation(order.begin(), order.end()));
+        QCOMPARE(n, 6);
+    }
+
+    void aBackupIsNotTakenOverHalfway_data()
+    {
+        QTest::addColumn<QString>("key");
+        QTest::newRow("no id of its own") << u"device_id"_s;
+        QTest::newRow("not asked before joining") << u"ask_before_joining"_s;
+    }
+
+    void aBackupIsNotTakenOverHalfway()
+    {
+        // What keeps an older state apart from the devices that went on must be written, or there is no take-over
+        QFETCH(QString, key);
+        const QString backup = file(u"halfway-%1.db"_s.arg(key)), work = file(u"halfway-work-%1"_s.arg(key));
+        {
+            Database db;
+            QVERIFY(db.open(backup));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TRIGGER halfway BEFORE INSERT ON meta WHEN NEW.key = '%1' BEGIN SELECT RAISE(ABORT, 'no'); END"_s.arg(key)));
+        }
+        QVERIFY(QDir().mkpath(work));
+        const TakeOver::Outcome o = TakeOver::run(backup, work, QString());
+        QVERIFY(!o.ok);
+        QVERIFY(!o.error.isEmpty());
+    }
+
+    void dataWithoutAnIdAreNotOpened()
+    {
+        // An id that cannot be noted: no open data that refuse every save
+        const QString path = file(u"no-id.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path) && db.setMeta(u"device_id"_s, QString()));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TRIGGER no_id BEFORE UPDATE ON meta WHEN NEW.key = 'device_id' BEGIN SELECT RAISE(ABORT, 'no'); END"_s));
+        }
+        Database db;
+        QString error;
+        QVERIFY(!db.open(path, &error));
+        QVERIFY(!error.isEmpty() && !db.isOpen());
+    }
+
+    void aValueNeverKnownToTheDeleterBringsTheStudentBack()
+    {
+        // Written here before the deletion and not synced, so the one who deleted him never saw it. Corrected
+        // later and set back: that it was the same at the time of the deletion says nothing
+        QTemporaryDir dir;
+        Database a, b;
+        QVERIFY(a.open(dir.filePath(u"mac.db"_s)) && b.open(dir.filePath(u"ipad.db"_s)));
+        Store mac(&a), ipad(&b);
+        const QString lena = mac.create(u"student"_s, { { u"forename"_s, u"Lena"_s }, { u"phone"_s, u"0123"_s } });
+        QVERIFY(ipad.applyRemote(mac.changesSince({})) > 0);
+        QVERIFY(ipad.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+        QTest::qWait(5);
+        QVERIFY(mac.remove(u"student"_s, lena));
+        QTest::qWait(5);
+        QVERIFY(ipad.update(u"student"_s, lena, { { u"phone"_s, u"0888"_s } }) && ipad.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(mac.changesSince({})) > 0);
+        QVERIFY(!ipad.bringBackHidden().isEmpty());
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0999"_s);
+    }
+
     void whatNoArchiveShowsBringsNobodyBack_data()
     {
+        QTest::addColumn<bool>("rented");
         QTest::addColumn<QVariantMap>("fields");
+        QTest::addColumn<QVariantMap>("then");
         QTest::addColumn<bool>("back");
-        QTest::newRow("the telephone number") << QVariantMap { { u"phone"_s, u"0999"_s } } << true;
-        QTest::newRow("the telephone number taken out") << QVariantMap { { u"phone"_s, QString() } } << false;
-        QTest::newRow("how often they perform") << QVariantMap { { u"recital_interval"_s, 6 } } << false;
-        QTest::newRow("an instrument that is not rented") << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << false;
+        const QVariantMap none;
+        QTest::newRow("the telephone number") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << none << true;
+        QTest::newRow("the telephone number taken out") << false << QVariantMap { { u"phone"_s, QString() } } << none << false;
+        QTest::newRow("how often they perform") << false << QVariantMap { { u"recital_interval"_s, 6 } } << none << false;
+        QTest::newRow("an instrument that is not rented") << false << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << none << false;
+        // A rented one is written as a whole: in doubt the student comes back (known limit, OP-127)
+        QTest::newRow("what is rented taken out") << true << QVariantMap { { u"rental_desc"_s, QString() } } << none << true;
+        QTest::newRow("since when it is rented taken out") << true << QVariantMap { { u"rental_since"_s, QString() } } << none << true;
+        QTest::newRow("another rented instrument") << true << QVariantMap { { u"rental_desc"_s, u"Halbe Geige"_s } } << none << true;
+        QTest::newRow("given back") << true << QVariantMap { { u"rental"_s, 0 } } << none << false;
+        QTest::newRow("given back and rented once more") << true << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental"_s, 1 } } << true;
+        // Changed and changed back: what the other one knew when it deleted them cannot be told here
+        QTest::newRow("the telephone number there and back") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0123"_s } } << true;
+        QTest::newRow("the telephone number twice") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0888"_s } } << true;
+        QTest::newRow("the telephone number taken out and another") << false << QVariantMap { { u"phone"_s, QString() } } << QVariantMap { { u"phone"_s, u"0888"_s } } << true;
     }
     void whatNoArchiveShowsBringsNobodyBack()
     {
         // The laptop deleted Lena, the iPad changes something of her afterwards, offline. On the iPad she is back
         // only for what her archive would show, as on the laptop (review round 10 of PR #33)
+        QFETCH(bool, rented);
         QFETCH(QVariantMap, fields);
+        QFETCH(QVariantMap, then);
         QFETCH(bool, back);
         const QString name = u"shows-%1-%2.db"_s.arg(QString::fromLatin1(QTest::currentDataTag()).simplified().replace(u' ', u'-'));
         Database a, b;
         QVERIFY(a.open(file(name.arg(u"a"_s))) && b.open(file(name.arg(u"b"_s))));
         Store laptop(&a), ipad(&b);
         const QString lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+        QVERIFY(!rented || laptop.update(u"student"_s, lena, { { u"rental"_s, 1 }, { u"rental_desc"_s, u"Viertelgeige"_s }, { u"rental_since"_s, u"2026-09-01"_s } }));
         QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
         QVERIFY(laptop.remove(u"student"_s, lena));
         QTest::qWait(5);
-        QVERIFY(ipad.update(u"student"_s, lena, fields));
+        QVERIFY(ipad.update(u"student"_s, lena, fields) && (then.isEmpty() || ipad.update(u"student"_s, lena, then)));
         ipad.beginSync();
         QVERIFY(ipad.applyRemote(laptop.changesSince({})) > 0);
         QCOMPARE(ipad.bringBackHidden(), back ? QStringList { u"Muster"_s } : QStringList());
