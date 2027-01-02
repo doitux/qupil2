@@ -1,36 +1,47 @@
-Sabotage check 2027-01-02 01:43, commit cecb35da, cases tools/dev/sabotage-phase-4.json, local Qt 6.8.3
+Sabotage check 2027-01-02 10:10, commit b9e4b2e8, cases tools/dev/sabotage-phase-4.json, local Qt 6.8.3
 caught       P4 N no number given out twice  (ownChangesFromTwoConnectionsAllCount) – caught: 'there.exists(u"note"_s, id)' returned FALSE. ()
-caught       P4 N edited and done: it stays in its lesson  (anEarlierTaskEditedAndDoneKeepsBoth) – caught: hint) Compared values are not the same Actual   (t.value(u"date"_s).toString()): "2026-11-17" Expected (movedElsewhere ? day : given) : "2026-11-10"
-caught       P4 N a closed copy stays in its lesson  (aClosedCopyStaysInItsLesson) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"date"_s).toString()): "2026-11-17" Expected (given)                             
 caught       P4 N changed here after the deletion: only what the archive shows  (whatNoArchiveShowsBringsNobodyBack) – caught: telephone number taken out) Compared lists have different sizes. Actual   (ipad.bringBackHidden()) size: 1 Expected (back ? QStringList { u"Muster"_s } : QStrin
-caught       P4 N a closed copy keeps its place in its lesson  (aClosedCopyKeepsItsPlaceInItsLesson) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"position"_s).toInt()): 0 Expected (2)                                           
-caught       P4 N a piece that is there, in an event deleted meanwhile  (aPieceDeletedElsewhereIsNotPutInAProgrammeUnseen) – caught: '!m_data->addToProgramme(event, { other })' returned FALSE. ()
 caught       OP-117 data from a system backup keep the id of their device  (aDeviceSetUpFromABackupIsAnotherOne) – caught: old one goes on) 'studentsIn(data(*d), name) == 1' returned FALSE. (Neu on the old one)
-caught       OP-117 moved with everything, the mark too  (theMarkOfThisDevice) – caught: '!second.isEmpty() && second != first' returned FALSE. ()
-caught       OP-117 the device is noted once it is known  (theMarkOfThisDevice) – caught: '!second.isEmpty() && second != first' returned FALSE. ()
+caught       OP-117 moved with everything, the mark too  (theMarkOfThisDevice) – caught: '!second.isEmpty() && second != unknown' returned FALSE. ()
+caught       OP-117 the device is noted once it is known  (theMarkOfThisDevice) – caught: '!unknown.isEmpty() && unknown != first' returned FALSE. ()
 caught       OP-117 kept out of backups at every start  (theMarkOfThisDevice) – caught: Compared lists have different sizes. Actual   (kept) size: 0 Expected (QStringList(2, path)) size: 2
 caught       OP-117 data without a mark get an id of their own  (dataWithoutAMarkGetAnIdOfTheirOwnOnce) – caught: '!own.isEmpty() && own != id' returned FALSE. ()
-caught       OP-117 a new database has its own id already  (dataWithoutAMarkGetAnIdOfTheirOwnOnce) – caught: Compared values are not the same Actual   (id)   : "01a2d3db-221d-760a-8d08-87554cfa11b6" Expected (fresh): "01a2d3db-2215-7269-94b9-ddd8e7dbc150"
+caught       OP-117 a new database has its own id already  (dataWithoutAMarkGetAnIdOfTheirOwnOnce) – caught: Compared values are not the same Actual   (id)   : "01a2d5ab-ae22-787c-8d74-044826a1efbc" Expected (fresh): "01a2d5ab-ae1a-78a0-a848-1203e43cbb9e"
 caught       OP-117 the other device stays in the list  (dataWithoutAMarkGetAnIdOfTheirOwnOnce) – caught: 'removed().isEmpty()' returned FALSE. ()
-caught       OP-117 not noted: the id stays  (aMarkThatIsNotNotedChangesNothing) – caught: Compared values are not the same Actual   (db.deviceId()): "01a2d3db-8b80-797d-ad67-58f72668c88e" Expected (id)           : "01a2d3db-8b7b-7aa7-89fb-f3ab059a8cf
-caught       OP-127 changed back is nothing new  (whatNoArchiveShowsBringsNobodyBack) – caught: is rented taken out) Compared lists have different sizes. Actual   (ipad.bringBackHidden()) size: 1 Expected (back ? QStringList { u"Muster"_s } : QStringList()
-caught       OP-127 of a rented instrument only what was written  (whatNoArchiveShowsBringsNobodyBack) – caught: is rented taken out) Compared lists have different sizes. Actual   (ipad.bringBackHidden()) size: 1 Expected (back ? QStringList { u"Muster"_s } : QStringList()
 caught       OP-127 a task closed elsewhere stays in its lesson  (aTaskClosedElsewhereStaysInItsLesson) – caught: typed) Compared values are not the same Actual   (t.value(u"date"_s).toString()): "2026-11-17" Expected (day)                          : "2026-11-10"
 caught       OP-127 a copy in a later lesson keeps its place  (aCopyInALaterLessonKeepsItsPlace) – caught: Compared values are not the same Actual   (m_store->get(u"task"_s, his).value(u"position"_s).toInt()): 0 Expected (1)                                           
 caught       OP-127 tasks that come along keep their order  (aTaskClosedElsewhereStaysInItsLesson) – caught: typed) Compared values are not the same Actual   (loaded.value(1).toMap().value(u"title"_s).toString()): "Tonleiter" Expected (u"Etüde"_s)                      
-caught       OP-117 an older data file of this device  (anOlderDataFileOfThisDevice) – caught: 'AppController(phone.path(), nullptr).database()->deviceId() != id' returned FALSE. (put back 1)
-caught       OP-117 the last change is noted before a sync  (anOlderDataFileOfThisDevice) – caught: 'AppController(phone.path(), nullptr).database()->deviceId() != id' returned FALSE. (put back 1)
 caught       OP-117 an older file: the old entry goes  (anOlderDataFileOfThisDevice) – caught: 'removed.contains(id)' returned FALSE. ()
-caught       OP-117 no room for the mark: an own id all the same  (noRoomForTheMark) – caught: of another device) 'own != old' returned FALSE. ()
-caught       OP-117 a loaded backup belongs here at once  (aLoadedBackupBelongsToThisDeviceAtOnce) – caught: 'app.database()->meta(u"device_mark"_s).size() > 10' returned FALSE. ()
-caught       OP-117 what was noted never goes down  (theLastChangeIsTheOneInTheLog) – caught: 'AppController(dir.path(), nullptr).database()->deviceId() != id' returned FALSE. ()
-NOT CAUGHT   OP-117 every id keeps its number  (anOlderDataFileOfThisDevice) – NOT CAUGHT
-caught       OP-117 the last change is the one in the log  (theLastChangeIsTheOneInTheLog) – caught: Compared values are not the same Actual   (AppController(dir.path(), nullptr).database()->deviceId()): "01a2d3dd-37b6-73a9-84dc-c86b855013cd" Expected (id)     
-26 of 27 caught; build restored: ok
-
-Sabotage check 2027-01-02 02:22, commit 8f08aba7, cases tools/dev/sabotage-phase-4.json, local Qt 6.8.3
+caught       OP-117 a loaded backup belongs here at once  (aLoadedBackupBelongsToThisDeviceAtOnce) – caught: '!mark.isEmpty() && !mark.startsWith(u"new"_s)' returned FALSE. ()
 caught       OP-117 an older data file of this device  (anOlderDataFileOfThisDevice) – caught: 'AppController(phone.path(), nullptr).database()->deviceId() != id' returned FALSE. (put back 1)
-caught       OP-117 the last change is noted before a sync  (anOlderDataFileOfThisDevice) – caught: 'AppController(phone.path(), nullptr).database()->deviceId() != id' returned FALSE. (put back 1)
-caught       OP-117 an older file: the old entry goes  (anOlderDataFileOfThisDevice) – caught: 'removed.contains(id)' returned FALSE. ()
+caught       OP-117 what goes out is noted first  (aChangeSentDuringAnInterruptedSyncIsNeverNumberedAgain) – caught: 'studentsIn(data(*d), name) == 1' returned FALSE. (Mittendrin on the phone)
 caught       OP-117 every id keeps its number  (anOlderDataFileOfThisDevice) – caught: 'AppController(phone.path(), nullptr).database()->deviceId() != id' returned FALSE. (put back 2)
-4 of 4 caught; build restored: ok
+caught       OP-117 not changed: the id stays  (aMarkThatIsNotNotedChangesNothing) – caught: Compared values are not the same Actual   (db.deviceId()): "01a2d5ad-2b7c-79cb-a041-8ad1a9dc020e" Expected (id)           : "01a2d5ad-2b77-7c44-a7b5-f88584b8a86
+caught       OP-117 not changed: no save under the old id  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) 'store.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty()' returned FALSE. ()
+caught       OP-117 not changed: no sync under the old id  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) '!syncFolder(cloud, data(fresh))' returned FALSE. ()
+caught       OP-117 not changed: no Wi-Fi sync under the old id  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) Compared values are not the same Actual   (WifiSync::sync(nullptr, &theirs, m_ipad, {}, nullptr, nullptr)): 0 Expected (WifiSync::Status::Failed)       
+caught       OP-117 not changed: known over every connection  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) 'theirs.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty()' returned FALSE. ()
+caught       OP-117 not changed: tried again before a sync  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a sync) 'syncFolder(cloud, data(fresh))' returned FALSE. ()
+caught       OP-117 changed later: the other one stays in the list  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) '!QSettings().value(u"device/remove"_s).toStringList().contains(id)' returned FALSE. ()
+caught       OP-117 a used id without a mark is new only in this run  (aBackupMadeWithoutADeviceMarkGetsAnotherId) – caught: 'start(fresh) != id' returned FALSE. ()
+caught       OP-117 an unused new id stays  (aBackupMadeWithoutADeviceMarkGetsAnotherId) – caught: Compared values are not the same Actual   (start(empty)): "01a2d5ae-c6e9-7ab7-b8c4-a53d4cc3a499" Expected (unused)      : "01a2d5ae-c6e4-7416-af3a-9e728c751d53"
+caught       OP-117 no room for the mark: an own id all the same  (noRoomForTheMark) – caught: of another device) 'own != old' returned FALSE. ()
+caught       OP-117 a device that cannot say what it is trusts no mark  (theMarkOfThisDevice) – caught: '!unknown.isEmpty() && unknown != first' returned FALSE. ()
+caught       OP-127 a value the other one never knew  (aValueNeverKnownToTheDeleterBringsTheStudentBack) – caught: '!ipad.bringBackHidden().isEmpty()' returned FALSE. ()
+caught       OP-117 the very change that was sent, not only its number  (twoFilesOfOneIdThatWentApart) – caught: 'studentsIn(data(*d), name) == 1' returned FALSE. (Falscher Tag on the phone)
+caught       OP-117 what was never sent goes with the new id  (whatWasNeverSentGoesWithTheNewId) – caught: Compared values are not the same Actual   (s.changesOf(old, 0).size()): 3 Expected (1)                         : 1
+caught       OP-117 not known what was sent: all stays  (whatWasNeverSentGoesWithTheNewId) – caught: 's.changesOf(a.deviceId(), 0).isEmpty()' returned FALSE. ()
+caught       OP-117 what was sent is noted in the data, too  (whatWasNeverSentGoesWithTheNewId) – caught: Compared values are not the same Actual   (s.changesOf(old, 0).size()): 0 Expected (1)                         : 1
+caught       OP-117 a sync that opened the data under the old id sends nothing  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) 'lateStore.changesOf(id, 0).isEmpty()' returned FALSE. ()
+caught       OP-117 a sync that opened the data under the old id writes nothing  (aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing) – caught: a save) '!late.isSettled()' returned FALSE. ()
+caught       OP-117 our deletion under another id, too: still deleted here  (theSameDeletionFromAnotherIdStaysOurs) – caught: Compared lists have different sizes. Actual   (laptop.bringBackHidden()) size: 0 Expected (QStringList { u"Muster"_s }) size: 1
+caught       OP-117 data without an id are not opened  (dataWithoutAnIdAreNotOpened) – caught: '!db.open(path, &error)' returned FALSE. ()
+caught       OP-117 data from a backup are no foreign data  (dataFromABackupAreNoForeignData) – caught: 'there.contains(id) && app.syncHistory().contains(id)' returned FALSE. ()
+caught       OP-117 changes of one time: the greatest id counts everywhere  (threeChangesOfOneTimeEndAlikeInAnyOrder) – caught: Compared values are not the same Actual   (store.get(u"student"_s, u"s1"_s).value(u"phone"_s).toString()): "0999" Expected (u"0123"_s)                          
+caught       OP-117 a backup taken over is asked about, or not taken over  (aBackupIsNotTakenOverHalfway) – caught: asked before joining) '!o.ok' returned FALSE. ()
+caught       OP-117 a backup taken over has an id of its own, or is not taken over  (aBackupIsNotTakenOverHalfway) – caught: id of its own) '!o.ok' returned FALSE. ()
+41 of 41 caught; build restored: ok
+
+Sabotage check 2027-01-02 10:19, commit a38ceb93, cases tools/dev/sabotage-phase-4.json, local Qt 6.8.3
+caught       OP-117 a later deletion elsewhere is not ours  (aLaterDeletionElsewhereIsNotOurs) – caught: 'laptop.bringBackHidden().isEmpty()' returned FALSE. ()
+1 of 1 caught; build restored: ok

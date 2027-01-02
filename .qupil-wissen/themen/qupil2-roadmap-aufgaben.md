@@ -303,7 +303,7 @@ Bis Phase 6 bleiben echte Daten auf Schema 8. Was davor ausgeliefert wird, betri
 
 **Ergebnis:** Lehrer- und Schüler-App spielen im Testmodus zusammen. Danach folgt **Prüfstelle 2**. Betroffene Grenze: S4.
 
-### Aufräumschritt vor Phase 5 (Dauer wird vor Beginn geschätzt und vorgelegt)
+### Aufräumschritt vor Phase 5 (5½–8 Tage)
 Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phase 4, kleiner PR (OP-103, OP-108, OP-110, OP-112, OP-113, OP-114), PR zur Gerätekennung (OP-117, dazu OP-127), dieser Schritt, dann Phase 5. Der Umbau der vergangenen Programme (OP-125) gehört zu Phase 6 (Entscheidung des Nutzers vom 31.12.2026).
 - Die Datenklasse `DataService` (rund 5.100 Zeilen in vier Dateien, Stand 02.01.2027) nach Aufgaben aufteilen, zum Beispiel Schüler und Unterricht, Notizen und Planung, Veranstaltungen, Kopplung und Schüler-App.
 - `StudentDetail.qml` (2.239 Zeilen) und `ScheduleOverview.qml` (1.519) in Bausteine zerlegen, die Fenster einzeln.
@@ -315,7 +315,7 @@ Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phas
 - Im selben PR oder davor: Scheitert nur das Abhaken einer übernommenen Planung, sind die Aufgaben beim zweiten Versuch nicht doppelt (OP-122).
 - Sonst keine neuen Funktionen, keine Änderung an gespeicherten Daten; die Tests bleiben inhaltlich gleich.
 - Danach die Gegenproben (848 in zwei Listen, ein voller Lauf dauert rund sechs Stunden) durchsehen: Eine fällt nur weg, wenn ihr Fehler nicht mehr möglich ist oder eine andere ihn nachweislich findet, nie nur wegen der Zeit. Dem Nutzer mit der Bestandsaufnahme vorlegen, ob zwischen den Runden nur die betroffenen laufen und alle vor dem Merge (Nachfrage des Nutzers am 28.12.2026; seit dem 30.12.2026 laufen zwischen den Runden nur die betroffenen und alle einmal vor dem Merge).
-- Bestandsaufnahme und Plan: `qupil2-aufraeumschritt-plan.md` (Vorschlag vom 02.01.2027: Aufteilung in einzelne PRs mit Reihenfolge, Dauer und Risiko). Der Schritt beginnt erst, wenn der Nutzer darüber entschieden hat.
+- Bestandsaufnahme und Plan: `qupil2-aufraeumschritt-plan.md` (sechs PRs mit Reihenfolge, Dauer und Risiko; 5½–8 Tage). Entscheidung des Nutzers am 02.01.2027: Gruppen Variante B, alles vor Phase 5, dazu die Suche nach Ballast.
 
 **Ergebnis:** Die App verhält sich genau wie vorher, der Code ist kleiner aufgeteilt und leichter zu ändern.
 
@@ -367,7 +367,7 @@ Nutzerentscheidung vom 28.12.2026, Leitlinien §4.8. Reihenfolge: Merge von Phas
 | 2 Datenmodell, Kernlogik | 3–4 | – (Tests) |
 | 3 Lehrer-Oberfläche | 4–6 | Testmodus |
 | 4 Schüler-App | 3–4 | Testmodus |
-| Aufräumschritt | wird vorher geschätzt | – (Verhalten unverändert) |
+| Aufräumschritt | 5½–8 | – (Verhalten unverändert) |
 | 5 Archiv, PDF | 2–3 | Testmodus |
 | 6 Produktive Freigabe | 4–6 | eigene Geräte, dann Tester |
 | 7 Gruppen, Karten | 3–4 | alle |
