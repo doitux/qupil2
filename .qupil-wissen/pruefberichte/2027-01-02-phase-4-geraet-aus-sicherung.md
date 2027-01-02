@@ -59,7 +59,11 @@ Zweiter Durchgang über die Reparaturen, wieder nur gelesen: 1 Blocker im Zweife
 
 Code-Commit `9b1db87f`.
 
-Die Läufe auf diesem Commit stehen im PR und werden mit dem Prüfauftrag nachgetragen.
+- **`tools/dev/check-all.sh`** auf `cecb35da` grün: Regeln mit Gegentests, Bau und alle 16 Testprogramme, jetzt mit Qt 6.8.3. Danach änderte sich nur ein Test (`8f08aba7`); `tst_controllers` lief darauf noch einmal grün.
+- **UI-Fälle** auf `cecb35da`: 44 je Handy und breit, alle grün, in zwei langen Reihen je Größe und ohne Absturz. Mit Qt 6.4 ging das nicht.
+- **Sabotage, nur die neuen und berührten Fälle** (Entscheidung des Nutzers vom 30.12.2026; beide Listen laufen einmal vollständig vor dem Merge): 26 von 27 erkannt. Nicht erkannt war „OP-117 every id keeps its number“: Der Test schrieb unter der neuen Kennung nichts und konnte den Fehler nicht zeigen. Er ist geschärft (`8f08aba7`), der Fall wird jetzt erkannt, ebenso die drei anderen Fälle dieses Tests. Ausgabe: `2027-01-02-sabotage-geraet-aus-sicherung.txt`.
+- **Schüler-App:** ihre drei Testprogramme einmal mit Qt 6.8.3 grün, auf einem früheren Stand dieses Branches; an ihrem Code ändert dieser PR nichts.
+- **CI:** Der Lauf des letzten Commits steht im PR. iOS und Android bauten auf `cecb35da`, also mit den neuen Dateien für diese Systeme.
 
 **Nicht geprüft:** ein echtes iPhone, das aus einer iCloud-Sicherung oder direkt vom alten eingerichtet wird; ein echter Mac aus Time Machine; eine echte Nextcloud. Dass die Datei von Sicherungen ausgenommen ist, prüft der UI-Fall `reset` im iOS-Simulator und auf dem Mac (läuft abends, nicht im PR).
 
