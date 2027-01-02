@@ -2129,6 +2129,29 @@ private slots:
         QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
     }
 
+    void whatWasNeverSentGoesWithTheNewId()
+    {
+        // A number of an id that is left behind may be given out once more by an older file of it (OP-117)
+        Database a;
+        QVERIFY(a.open(file(u"never-sent.db"_s)));
+        Store s(&a);
+        const QString old = a.deviceId();
+        QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Gesendet"_s } }).isEmpty());
+        QCOMPARE(s.changesOf(old, 0).size(), 1);
+        QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Eins"_s } }).isEmpty() && !s.create(u"student"_s, { { u"surname"_s, u"Zwei"_s } }).isEmpty());
+        QVERIFY(a.resetDeviceId() && a.deviceId() != old);
+        QCOMPARE(s.changesOf(old, 0).size(), 1);
+        const QList<Change> moved = s.changesOf(a.deviceId(), 0);
+        QCOMPARE(moved.size(), 2);
+        QCOMPARE(moved.at(0).fields.value(u"surname"_s).toString(), u"Eins"_s);
+        QCOMPARE(moved.at(1).fields.value(u"surname"_s).toString(), u"Zwei"_s);
+        QVERIFY(!s.create(u"student"_s, { { u"surname"_s, u"Drei"_s } }).isEmpty());
+        QCOMPARE(s.changesOf(a.deviceId(), moved.at(1).seq).size(), 1);
+        // Data of an older Qupil did not note what was sent: all stays as it is
+        QVERIFY(a.setMeta(u"sent"_s, QString()) && a.resetDeviceId());
+        QVERIFY(s.changesOf(a.deviceId(), 0).isEmpty());
+    }
+
     void aValueNeverKnownToTheDeleterBringsTheStudentBack()
     {
         // Written here before the deletion and not synced, so the one who deleted him never saw it. Corrected

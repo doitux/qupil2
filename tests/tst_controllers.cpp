@@ -598,10 +598,16 @@ private slots:
         QVERIFY(addStudent(data(old), u"Vorher"_s));
         QVERIFY(start(old));
         QVERIFY(syncFolder(cloud, data(old)));
-        QVERIFY(QFile::copy(data(old), data(fresh)));   // the backup
+        QVERIFY(QFile::copy(data(old), data(fresh)));   // the backup, with the settings as they were
+        QVariantMap settings;
+        for (const QString &key : QSettings().allKeys())
+            settings.insert(key, QSettings().value(key));
         QVERIFY(addStudent(data(old), u"Alt"_s));       // after it, and in the folder
         QVERIFY(syncFolder(cloud, data(old)));
 
+        QSettings().clear();
+        for (auto it = settings.cbegin(); it != settings.cend(); ++it)
+            QSettings().setValue(it.key(), it.value());
         QVERIFY(start(fresh));
         QVERIFY(addStudent(data(fresh), u"Neu"_s));     // before the first sync
         if (goesOn)
@@ -820,7 +826,8 @@ private slots:
         app.takeOver(QUrl::fromLocalFile(backup));
         QVERIFY(waitUntil([&] { return replaced.count() == 1; }));
         QCOMPARE(app.phase(), AppController::Setup);
-        QVERIFY(app.database()->meta(u"device_mark"_s).size() > 10);
+        const QString mark = app.database()->meta(u"device_mark"_s);
+        QVERIFY(!mark.isEmpty() && !mark.startsWith(u"new"_s));
         const QString id = app.database()->deviceId();
         app.finishSetup();
         QCOMPARE(app.database()->deviceId(), id);
@@ -871,6 +878,10 @@ private slots:
                 QVERIFY(!WifiSync::serve(nullptr, &theirs, m_ipad, {}).error.isEmpty());
             }
             app.endSync();
+            // A sync that has opened the data already, still under the old id
+            Database late;
+            QVERIFY(late.open(data(fresh)) && late.deviceId() == id);
+            Store lateStore(&late);
             QVERIFY(inTheWay(false));
             if (saveFirst) {
                 QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Neu"_s } }).isEmpty());
@@ -881,6 +892,9 @@ private slots:
                 QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Neu"_s } }).isEmpty());
             }
             QVERIFY(app.database()->deviceId() != id);
+            QVERIFY(!late.isSettled());                    // its id is no longer that of the data
+            QVERIFY(lateStore.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
+            QVERIFY(lateStore.changesOf(id, 0).isEmpty());
             QVERIFY(!QSettings().value(u"device/remove"_s).toStringList().contains(id));   // the old one goes on
             QCOMPARE(QSettings().value(u"device/id"_s).toString(), app.database()->deviceId());
         }
@@ -949,6 +963,43 @@ private slots:
         for (const QTemporaryDir *d : { &phone, &laptop })
             for (const QString &name : { u"Vorher"_s, u"Mittendrin"_s, u"Neu"_s })
                 QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
+    }
+
+    //! An older file is put back, written and synced; it was the wrong one, and the file from before that is
+    //! put back, with changes that never went out. Both have a change of the same number, and both count
+    void twoFilesOfOneIdThatWentApart()
+    {
+        FakeCloud cloud;
+        QTemporaryDir phone, laptop;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        const auto start = [&] { return AppController(phone.path(), nullptr).phase() == AppController::Ready; };
+        QVERIFY(addStudent(data(phone), u"Vorher"_s) && start() && syncFolder(cloud, data(phone)));
+        const QString older = QDir(phone.path()).filePath(u"older.db"_s), newer = QDir(phone.path()).filePath(u"newer.db"_s);
+        QVERIFY(QFile::copy(data(phone), older));
+        QVERIFY(addStudent(data(phone), u"Ohne Netz 1"_s) && addStudent(data(phone), u"Ohne Netz 2"_s));
+        QVERIFY(QFile::rename(data(phone), newer) && QFile::rename(older, data(phone)));
+        QVERIFY(start() && addStudent(data(phone), u"Falscher Tag"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(QFile::remove(data(phone)) && QFile::rename(newer, data(phone)));
+        QVERIFY(start() && addStudent(data(phone), u"Neu"_s) && syncFolder(cloud, data(phone)));
+        QVERIFY(addStudent(data(laptop), u"Laptop"_s) && syncFolder(cloud, data(laptop)));
+        for (const QTemporaryDir *d : { &phone, &laptop })
+            for (const QString &name : { u"Vorher"_s, u"Ohne Netz 1"_s, u"Ohne Netz 2"_s, u"Falscher Tag"_s, u"Neu"_s })
+                QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
+    }
+
+    //! The system's own settings keep what was sent, and say so (a wrong "no" would stop every sync)
+    void theSystemKeepsWhatWasSent()
+    {
+        QSettings::setDefaultFormat(QSettings::NativeFormat);
+        const auto reset = qScopeGuard([] {
+            QSettings().remove(u"device"_s);
+            QSettings::setDefaultFormat(QSettings::IniFormat);
+        });
+        const QString id = newId();
+        QVERIFY(DeviceMark::noteSent(id, 7, 70) && DeviceMark::noteSent(id, 9, 90) && DeviceMark::noteSent(id, 8, 80));
+        QCOMPARE(DeviceMark::sent(id).seq, 9);
+        QCOMPARE(DeviceMark::sent(id).time, 90);
+        QCOMPARE(DeviceMark::sent(newId()).seq, 0);
     }
 
     //! When it cannot be noted whose the data are, nothing is changed

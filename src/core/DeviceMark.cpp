@@ -24,7 +24,7 @@ namespace {
 Platform s_platform;
 const QString kSent = u"device/sent/"_s;
 //! Without a place for settings (tests of the core alone, main() names it) kept until the process ends
-QHash<QString, qint64> s_sent;
+QHash<QString, QString> s_sent;
 
 bool hasSettings()
 {
@@ -65,25 +65,27 @@ QString of(const QString &dataDir)
     return mark;
 }
 
-bool noteSent(const QString &deviceId, qint64 seq)
+bool noteSent(const QString &deviceId, qint64 seq, qint64 time)
 {
     static QMutex mutex;   // the folder and Wi-Fi may send at the same time
     const QMutexLocker lock(&mutex);
-    if (seq <= sent(deviceId))
+    if (seq <= sent(deviceId).seq)
         return true;       // never less: older data are older ones also the next time
+    const QString value = QString::number(seq) + u':' + QString::number(time);
     if (!hasSettings()) {
-        s_sent.insert(deviceId, seq);
+        s_sent.insert(deviceId, value);
         return true;
     }
     QSettings s;
-    s.setValue(kSent + deviceId, seq);
+    s.setValue(kSent + deviceId, value);
     s.sync();              // now, not when the app finds the time for it
     return s.status() == QSettings::NoError;
 }
 
-qint64 sent(const QString &deviceId)
+Sent sent(const QString &deviceId)
 {
-    return hasSettings() ? QSettings().value(kSent + deviceId).toLongLong() : s_sent.value(deviceId);
+    const QString value = hasSettings() ? QSettings().value(kSent + deviceId).toString() : s_sent.value(deviceId);
+    return { value.section(u':', 0, 0).toLongLong(), value.section(u':', 1, 1).toLongLong() };
 }
 
 } // namespace Qupil::DeviceMark

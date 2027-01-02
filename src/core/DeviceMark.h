@@ -38,7 +38,12 @@ QString of(const QString &dataDir);
     would be taken for known everywhere. Noted before the changes go out (Store::changesOf), from any thread.
     False: it could not be kept, then nothing may go out.
 */
-bool noteSent(const QString &deviceId, qint64 seq);
-qint64 sent(const QString &deviceId);
+struct Sent
+{
+    qint64 seq = 0;    // 0: nothing yet
+    qint64 time = 0;   // of that change
+};
+bool noteSent(const QString &deviceId, qint64 seq, qint64 time);
+Sent sent(const QString &deviceId);
 
 } // namespace Qupil::DeviceMark

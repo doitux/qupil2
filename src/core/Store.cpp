@@ -564,7 +564,7 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
     }
     // The one way out for changes: a number that has left this device is never given out again, also when
     // an older data file is put back (Database::belongTo). What cannot be noted stays here
-    if (origin == m_db->deviceId() && !out.isEmpty() && !DeviceMark::noteSent(origin, out.constLast().seq)) {
+    if (origin == m_db->deviceId() && !out.isEmpty() && !DeviceMark::noteSent(origin, out.constLast().seq, out.constLast().time)) {
         qWarning("The numbers of the changes could not be noted: nothing is sent");
         return {};
     }

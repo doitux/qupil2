@@ -1351,7 +1351,7 @@ Database::Belongs Database::belongTo(const QString &mark)
     setUnsettled({});
     const QString before = meta(kDeviceMark);
     const bool fresh = before == kNewId + s_run || (before.startsWith(kNewId) && lastLocalSeq() == 0);
-    const bool older = lastLocalSeq() < DeviceMark::sent(m_deviceId);
+    const bool older = lastLocalSeq() < DeviceMark::sent(m_deviceId).seq;
     const bool elsewhere = !before.isEmpty() && before != mark && !fresh;
     const bool anew = older || before.isEmpty() || elsewhere;
     if (!anew && (before == mark || mark.isEmpty()))
