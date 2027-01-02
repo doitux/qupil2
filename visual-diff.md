@@ -1,0 +1,93 @@
+## Screens changed since the run before
+
+- unchanged: 1515, changed: 89, new: 144
+
+- `desktop/linux/phone/first/booklet-link-copied.png` – 4.3 % (`visual-diff/desktop_linux_phone_first_booklet-link-copied.png`)
+- `desktop/linux/phone/first/case-more-pages.png` – 1.1 % (`visual-diff/desktop_linux_phone_first_case-more-pages.png`)
+- `desktop/linux/phone/first/date-calendar.png` – 0.7 % (`visual-diff/desktop_linux_phone_first_date-calendar.png`)
+- `desktop/linux/phone/first/dialog-note-keyboard-844x390.png` – 1.8 % (`visual-diff/desktop_linux_phone_first_dialog-note-keyboard-844x390.png`)
+- `desktop/linux/phone/first/dialog-tasks-keyboard-844x390.png` – 1.0 % (`visual-diff/desktop_linux_phone_first_dialog-tasks-keyboard-844x390.png`)
+- `desktop/linux/phone/first/lesson-picker.png` – 24.6 % (`visual-diff/desktop_linux_phone_first_lesson-picker.png`)
+- `desktop/linux/phone/first/practice-lesson-window.png` – 0.5 % (`visual-diff/desktop_linux_phone_first_practice-lesson-window.png`)
+- `desktop/linux/phone/first/practice-second-history.png` – 12.0 % (`visual-diff/desktop_linux_phone_first_practice-second-history.png`)
+- `desktop/linux/phone/first/practice-second-question.png` – 2.0 % (`visual-diff/desktop_linux_phone_first_practice-second-question.png`)
+- `desktop/linux/phone/first/takeover-archive-only.png` – 0.4 % (`visual-diff/desktop_linux_phone_first_takeover-archive-only.png`)
+- `desktop/linux/phone/first/takeover-backup-failed.png` – 4.0 % (`visual-diff/desktop_linux_phone_first_takeover-backup-failed.png`)
+- `desktop/linux/phone/restart/practice-error.png` – 0.4 % (`visual-diff/desktop_linux_phone_restart_practice-error.png`)
+- `desktop/linux/tour/01-older-copy-phone.png` – 0.4 % (`visual-diff/desktop_linux_tour_01-older-copy-phone.png`)
+- `desktop/linux/tour/1-desktop-light-11-pairing.png` – 0.6 % (`visual-diff/desktop_linux_tour_1-desktop-light-11-pairing.png`)
+- `desktop/linux/tour/1-desktop-light-6b-plan-editor.png` – 0.3 % (`visual-diff/desktop_linux_tour_1-desktop-light-6b-plan-editor.png`)
+- `desktop/linux/tour/1-desktop-light-7-piece-editor.png` – 0.3 % (`visual-diff/desktop_linux_tour_1-desktop-light-7-piece-editor.png`)
+- `desktop/linux/tour/2-desktop-dark-11-pairing.png` – 0.6 % (`visual-diff/desktop_linux_tour_2-desktop-dark-11-pairing.png`)
+- `desktop/linux/tour/2-desktop-dark-6b-plan-editor.png` – 0.3 % (`visual-diff/desktop_linux_tour_2-desktop-dark-6b-plan-editor.png`)
+- `desktop/linux/tour/2-desktop-dark-7-piece-editor.png` – 0.3 % (`visual-diff/desktop_linux_tour_2-desktop-dark-7-piece-editor.png`)
+- `desktop/linux/tour/3-phone-light-11-pairing.png` – 1.5 % (`visual-diff/desktop_linux_tour_3-phone-light-11-pairing.png`)
+- `desktop/linux/tour/3-phone-light-17e-data.png` – 0.4 % (`visual-diff/desktop_linux_tour_3-phone-light-17e-data.png`)
+- `desktop/linux/tour/3-phone-light-18-about.png` – 0.4 % (`visual-diff/desktop_linux_tour_3-phone-light-18-about.png`)
+- `desktop/linux/tour/3-phone-light-19-license.png` – 0.5 % (`visual-diff/desktop_linux_tour_3-phone-light-19-license.png`)
+- `desktop/linux/tour/3-phone-light-6b-plan-editor.png` – 4.4 % (`visual-diff/desktop_linux_tour_3-phone-light-6b-plan-editor.png`)
+- `desktop/linux/tour/3-phone-light-7-piece-editor.png` – 1.3 % (`visual-diff/desktop_linux_tour_3-phone-light-7-piece-editor.png`)
+- `desktop/linux/tour/4-phone-dark-11-pairing.png` – 1.6 % (`visual-diff/desktop_linux_tour_4-phone-dark-11-pairing.png`)
+- `desktop/linux/tour/4-phone-dark-17e-data.png` – 0.4 % (`visual-diff/desktop_linux_tour_4-phone-dark-17e-data.png`)
+- `desktop/linux/tour/4-phone-dark-18-about.png` – 0.4 % (`visual-diff/desktop_linux_tour_4-phone-dark-18-about.png`)
+- `desktop/linux/tour/4-phone-dark-19-license.png` – 0.5 % (`visual-diff/desktop_linux_tour_4-phone-dark-19-license.png`)
+- `desktop/linux/tour/4-phone-dark-6b-plan-editor.png` – 4.4 % (`visual-diff/desktop_linux_tour_4-phone-dark-6b-plan-editor.png`)
+- `desktop/linux/tour/4-phone-dark-7-piece-editor.png` – 1.3 % (`visual-diff/desktop_linux_tour_4-phone-dark-7-piece-editor.png`)
+- `desktop/linux/wide/first/case-more-pages.png` – 0.7 % (`visual-diff/desktop_linux_wide_first_case-more-pages.png`)
+- `desktop/linux/wide/first/date-calendar.png` – 0.4 % (`visual-diff/desktop_linux_wide_first_date-calendar.png`)
+- `desktop/linux/wide/first/lesson-picker.png` – 13.4 % (`visual-diff/desktop_linux_wide_first_lesson-picker.png`)
+- `desktop/linux/wide/first/practice-second-history.png` – 9.1 % (`visual-diff/desktop_linux_wide_first_practice-second-history.png`)
+- `desktop/linux/wide/first/practice-second-question.png` – 1.5 % (`visual-diff/desktop_linux_wide_first_practice-second-question.png`)
+- `desktop/linux/wide/first/practice-second-window.png` – 0.4 % (`visual-diff/desktop_linux_wide_first_practice-second-window.png`)
+- `desktop/linux/wide/first/takeover-archive-only.png` – 0.3 % (`visual-diff/desktop_linux_wide_first_takeover-archive-only.png`)
+- `desktop/linux/wide/first/takeover-backup-failed.png` – 2.0 % (`visual-diff/desktop_linux_wide_first_takeover-backup-failed.png`)
+- `desktop/macos/phone/first/booklet-link-copied.png` – 5.6 % (`visual-diff/desktop_macos_phone_first_booklet-link-copied.png`)
+- `desktop/macos/phone/first/case-more-pages.png` – 1.6 %
+- `desktop/macos/phone/first/case-note-share.png` – 4.9 %
+- `desktop/macos/phone/first/case-plan-finish-lines.png` – 3.7 %
+- `desktop/macos/phone/first/case-plan-from-note-lines.png` – 4.2 %
+- `desktop/macos/phone/first/date-calendar.png` – 0.9 %
+- `desktop/macos/phone/first/dialog-plan-keyboard-844x390.png` – 1.8 %
+- `desktop/macos/phone/first/lesson-new.png` – 0.3 %
+- `desktop/macos/phone/first/lesson-picker.png` – 28.4 %
+- `desktop/macos/phone/first/practice-lesson-window.png` – 0.6 %
+- `desktop/macos/phone/first/practice-second-history.png` – 10.6 %
+- `desktop/macos/phone/first/practice-second-question.png` – 0.9 %
+- `desktop/macos/phone/first/takeover-archive-only.png` – 0.4 %
+- `desktop/macos/phone/restart/restart-draft.png` – 0.3 %
+- `desktop/macos/wide/first/case-card-long-texts.png` – 1.2 %
+- `desktop/macos/wide/first/case-date-calendar.png` – 0.8 %
+- `desktop/macos/wide/first/case-more-pages.png` – 0.7 %
+- `desktop/macos/wide/first/case-note-share.png` – 1.7 %
+- `desktop/macos/wide/first/case-plan-finish-lines.png` – 0.4 %
+- `desktop/macos/wide/first/case-plan-from-note-lines.png` – 1.9 %
+- `desktop/macos/wide/first/date-calendar.png` – 0.4 %
+- `desktop/macos/wide/first/lesson-picker.png` – 13.5 %
+- `desktop/macos/wide/first/practice-second-history.png` – 9.1 %
+- `desktop/macos/wide/first/practice-second-question.png` – 1.5 %
+- `desktop/macos/wide/first/practice-second-window.png` – 0.4 %
+- `desktop/macos/wide/first/takeover-archive-only.png` – 0.3 %
+- `desktop/windows/phone/first/booklet-link-copied.png` – 4.9 %
+- `desktop/windows/phone/first/case-more-pages.png` – 1.1 %
+- `desktop/windows/phone/first/case-note-share.png` – 4.3 %
+- `desktop/windows/phone/first/case-plan-from-note-lines.png` – 6.8 %
+- `desktop/windows/phone/first/case-test-mode.png` – 5.0 %
+- `desktop/windows/phone/first/date-calendar.png` – 0.8 %
+- `desktop/windows/phone/first/lesson-new.png` – 0.3 %
+- `desktop/windows/phone/first/lesson-picker.png` – 27.3 %
+- `desktop/windows/phone/first/practice-lesson-window.png` – 0.5 %
+- `desktop/windows/phone/first/practice-second-history.png` – 12.3 %
+- `desktop/windows/phone/first/practice-second-question.png` – 1.5 %
+- `desktop/windows/wide/first/case-card-long-texts.png` – 2.9 %
+- `desktop/windows/wide/first/case-more-pages.png` – 0.7 %
+- `desktop/windows/wide/first/case-plan-from-note-lines.png` – 5.2 %
+- `desktop/windows/wide/first/case-test-mode.png` – 2.3 %
+- `desktop/windows/wide/first/case-text-field-wipe.png` – 2.8 %
+- `desktop/windows/wide/first/case-text-field.png` – 3.2 %
+- `desktop/windows/wide/first/date-calendar.png` – 0.4 %
+- `desktop/windows/wide/first/lesson-picker.png` – 13.3 %
+- `desktop/windows/wide/first/practice-lesson-window.png` – 0.3 %
+- `desktop/windows/wide/first/practice-second-history.png` – 9.0 %
+- `desktop/windows/wide/first/practice-second-question.png` – 1.5 %
+- `desktop/windows/wide/first/practice-second-window.png` – 0.4 %
+- `desktop/windows/wide/first/takeover-archive-only.png` – 0.3 %
