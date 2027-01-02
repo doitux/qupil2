@@ -28,6 +28,7 @@ pattern not found exactly once is reported, not guessed. A failing restore build
 The result file is the tool's own output, nothing written by hand.
 """
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -153,6 +154,16 @@ def main():
         return 2
     global RECORD
     RECORD = args.record
+    # One at a time: another build would put the repair back into the copy, or take its sabotage for the code
+    if not os.environ.get("QUPIL_LOCKED"):
+        (WORK / "qt68").mkdir(parents=True, exist_ok=True)
+        lock = open(WORK / "qt68" / "lock", "w")   # held until the program ends
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("another build or test run is going on")
+            return 2
+        os.environ["QUPIL_LOCKED"] = "1"
     commit = git("rev-parse", "--short=8", "HEAD")
     if subprocess.run([str(HERE / "local-build.sh")], capture_output=True, text=True).returncode:
         print(f"the build of {commit} fails: no sabotage check on a broken build")

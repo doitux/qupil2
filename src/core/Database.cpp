@@ -1177,12 +1177,17 @@ qint64 Database::nextLocalSeq()
 {
     // Asked every time, inside the transaction: the app and the sync each have their connection, and
     // both write changes of this device. A number given out twice would lose one of the two (S1)
+    return m_localSeq = lastLocalSeq() + 1;
+}
+
+qint64 Database::lastLocalSeq()
+{
     QSqlQuery q(connection());
     q.prepare(u"SELECT MAX(seq) FROM change_log WHERE origin = ?"_s);
     q.addBindValue(localOrigin());
     if (q.exec() && q.next())
         m_localSeq = std::max(m_localSeq, q.value(0).toLongLong());
-    return ++m_localSeq;
+    return m_localSeq;
 }
 
 bool Database::transaction(QString *error)
@@ -1321,24 +1326,26 @@ bool Database::resetDeviceId()
     return ok;
 }
 
-Database::Belongs Database::belongTo(const QString &mark)
+Database::Belongs Database::belongTo(const QString &mark, qint64 written)
 {
     const QString before = meta(kDeviceMark);
-    if (before == mark)
+    const bool older = lastLocalSeq() < written;
+    const bool anew = older || (before != mark && before != kNewId);
+    if (!anew && (before == mark || mark.isEmpty()))
         return Belongs::Already;
     const QString id = m_deviceId;
     const int origin = m_localOrigin;
     const qint64 seq = m_localSeq;
     if (!transaction())
         return Belongs::Failed;
-    if ((before != kNewId && !resetDeviceId()) || !setMeta(kDeviceMark, mark) || !commit()) {
+    if ((anew && !resetDeviceId()) || (!mark.isEmpty() && !setMeta(kDeviceMark, mark)) || !commit()) {
         rollback();
         m_deviceId = id;
         m_localOrigin = origin;
         m_localSeq = seq;
         return Belongs::Failed;
     }
-    return before.isEmpty() ? Belongs::First : before == kNewId ? Belongs::Already : Belongs::FromElsewhere;
+    return !anew ? Belongs::Already : before.isEmpty() || before == mark ? Belongs::Anew : Belongs::FromElsewhere;
 }
 
 int Database::originNumber(const QString &deviceId, bool create)

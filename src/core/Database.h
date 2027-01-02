@@ -76,13 +76,18 @@ public:
     //! Gives this database a fresh device id (after a restore, so two devices never share one)
     bool resetDeviceId();
 
-    enum class Belongs { Already, First, FromElsewhere, Failed };
+    //! Anew: still this device, with a new id. FromElsewhere: the old id is another device's, or may be
+    enum class Belongs { Already, Anew, FromElsewhere, Failed };
     /*!
-        These data belong to the device with that mark (DeviceMark). Data that came from another device or
-        are an older state of this one get a device id of their own first. First: no mark was noted yet.
-        They get one, too: an older Qupil did not see whether they had been moved
+        These data belong to the device with that mark (DeviceMark). They get a device id of their own first
+        when they noted another mark (they came from another device or are an older state of this one), when
+        they noted none yet (an older Qupil did not see whether they had been moved), or when their last own
+        change is from before number \a written, which the others have from here already (an older file put
+        back). No mark (it could not be written): the same, and it is noted at a later start.
     */
-    Belongs belongTo(const QString &mark);
+    Belongs belongTo(const QString &mark, qint64 written = 0);
+    //! Number of the last change of this device
+    qint64 lastLocalSeq();
 
     //! Where open() keeps a copy of the file before it updates an older layout (empty: no copy)
     void setMigrationBackup(const QString &file) { m_migrationBackup = file; }

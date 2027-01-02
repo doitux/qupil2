@@ -1058,8 +1058,7 @@ void AppController::finishTakeOver(const Qupil::TakeOver::Outcome &o)
     m_startupError.clear();
     setBusy(false);
     emit lastTakeOverChanged();
-    if (m_phase == Ready)
-        noteDeviceId();
+    noteDeviceId();   // (also while the setup still shows what was taken over)
     emit dataReplaced();
     m_store->notifyReset();
     emit infoChanged();
@@ -1157,13 +1156,15 @@ void AppController::noteDeviceId()
     // Data from a system backup come with the id of the device they are of (OP-117)
     using Belongs = Qupil::Database::Belongs;
     const QString mark = Qupil::DeviceMark::of(m_dataDir);
-    const Belongs belongs = mark.isEmpty() ? Belongs::Failed : m_db->belongTo(mark);
+    QSettings s;
+    const QStringList written = s.value(u"device/written"_s).toString().split(u':');
+    const Belongs belongs = m_db->belongTo(mark, written.first() == m_db->deviceId() ? written.last().toLongLong() : 0);
     if (belongs == Belongs::Failed)
         qWarning("It could not be noted which device the data belong to");   // again at the next start
     else if (belongs != Belongs::Already)
         qInfo("The data get a device id of their own");
     const QString id = m_db->deviceId();
-    QSettings s;
+    noteWritten();
     const QString known = s.value(u"device/id"_s).toString();
     if (known == id)
         return;
@@ -1180,6 +1181,12 @@ void AppController::noteDeviceId()
         qInfo("Device id changed: the old one leaves the device list at the next sync");
     }
     s.setValue(u"device/id"_s, id);
+}
+
+void AppController::noteWritten()
+{
+    if (!m_testMode && m_db->isOpen() && !m_db->deviceId().isEmpty())
+        QSettings().setValue(u"device/written"_s, m_db->deviceId() + u':' + QString::number(m_db->lastLocalSeq()));
 }
 
 // ---------------------------------------------------------------------------- reset
@@ -1253,12 +1260,14 @@ QVariantMap AppController::resetBackup() const
 
 void AppController::beginSync()
 {
+    noteWritten();   // before: the app may be closed while it runs
     ++m_syncRunning;
 }
 
 void AppController::endSync()
 {
     m_syncRunning = std::max(0, m_syncRunning - 1);
+    noteWritten();
     if (m_syncRunning == 0 && m_afterSync) {
         const auto pending = std::move(m_afterSync);
         m_afterSync = nullptr;

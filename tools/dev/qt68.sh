@@ -3,6 +3,7 @@
 #
 #   tools/dev/qt68.sh <command> [arguments …]       in the current folder
 #   tools/dev/qt68.sh --setup                       makes the environment, once (about ten minutes, root)
+#   tools/dev/qt68.sh --remove                      deletes it. Never with rm: the work folder is mounted in it
 #
 # A computer with Qt 6.5 or later (qmake6 in the PATH) runs the command as it is. Else it runs in an Ubuntu
 # 25.04 of its own with Qt 6.8.3 under $QUPIL_WORK/qt68/root (debootstrap, chroot), made for the throw-away
@@ -24,6 +25,11 @@ mounts() {     # gone after every restart of the environment
     mountpoint -q "$R/dev" || mount --bind /dev "$R/dev" || return 1
     mountpoint -q "$R$S" || mount --bind "$S" "$R$S"
 }
+
+if [ "${1:-}" = "--remove" ]; then
+    for m in "$R$S" "$R/dev" "$R/proc"; do ! mountpoint -q "$m" || umount "$m" || { echo "$m is in use, nothing deleted" >&2; exit 1; }; done
+    exec rm -rf --one-file-system "$R"
+fi
 
 if [ "${1:-}" = "--setup" ]; then
     set -e

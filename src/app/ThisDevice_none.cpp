@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-Qupil-AppStore-exception
 //
 // Windows and Linux: backups of the system copy whole folders, no file can be kept out of them. A
-// computer set up from one has another id; the same computer with older data is not noticed (OP-128).
+// computer set up from one has another id; older data on the same one do not know its last change
+// (AppController::noteWritten).
 
 #include "ThisDevice.h"
 

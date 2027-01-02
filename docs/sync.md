@@ -156,7 +156,10 @@ Every device says which Qupil it runs, so a device that holds changes back is vi
   `ThisDevice`); the database notes the mark it belongs to (meta `device_mark`). When the two do not
   fit at the start, the database gets a device id of its own (`Database::belongTo`). Its old changes
   keep their origin and are relayed like anyone's; the other device goes on with the old id, so that
-  stays in the list. Data from a Qupil that noted no mark get a new id once.
+  stays in the list. Data from a Qupil that noted no mark get a new id once; the old entry goes then, and
+  comes back with the next sync of a device that still has that id. The same when only the data file is put
+  back from an older day: the number of this device's last change is kept beside it (settings key
+  `device/written`), and data that do not know it get a new id.
 
 **Data that is there but not open** (unreadable, or as after a crash an empty main file
 with the data in the WAL, or a failed reopen) is never replaced or deleted: before a

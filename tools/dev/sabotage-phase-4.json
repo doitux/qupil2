@@ -7715,8 +7715,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "    if (before == mark)\n",
-    "replace": "    if (!before.isEmpty())\n"
+    "find": "(before != mark && before != kNewId)",
+    "replace": "(before != mark && before.isEmpty())"
    }
   ],
   "unit": {
@@ -7775,8 +7775,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "(before != kNewId && !resetDeviceId())",
-    "replace": "(before != kNewId && !before.isEmpty() && !resetDeviceId())"
+    "find": "(before != mark && before != kNewId)",
+    "replace": "(before != mark && before != kNewId && !before.isEmpty())"
    }
   ],
   "unit": {
@@ -7903,6 +7903,81 @@
    "binary": "tst_tasks",
    "test": "aTaskClosedElsewhereStaysInItsLesson",
    "expect": "title"
+  }
+ },
+ {
+  "name": "OP-117 an older data file of this device",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "const bool older = lastLocalSeq() < written;",
+    "replace": "const bool older = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anOlderDataFileOfThisDevice",
+   "expect": "deviceId() != id"
+  }
+ },
+ {
+  "name": "OP-117 the last change is noted before a sync",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    noteWritten();   // before: the app may be closed while it runs\n",
+    "replace": ""
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anOlderDataFileOfThisDevice",
+   "expect": "deviceId() != id"
+  }
+ },
+ {
+  "name": "OP-117 an older file: the old entry goes",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "before.isEmpty() || before == mark ? Belongs::Anew",
+    "replace": "before.isEmpty() ? Belongs::Anew"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anOlderDataFileOfThisDevice",
+   "expect": "device/remove"
+  }
+ },
+ {
+  "name": "OP-117 no room for the mark: an own id all the same",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (!anew && (before == mark || mark.isEmpty()))\n",
+    "replace": "    if (mark.isEmpty() || (!anew && before == mark))\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "noRoomForTheMark",
+   "expect": "own != old"
+  }
+ },
+ {
+  "name": "OP-117 a loaded backup belongs here at once",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    noteDeviceId();   // (also while",
+    "replace": "    if (m_phase == Ready) noteDeviceId();   // (also while"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aLoadedBackupBelongsToThisDeviceAtOnce",
+   "expect": "device_mark"
   }
  }
 ]

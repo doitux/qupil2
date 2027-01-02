@@ -4,6 +4,8 @@
 S=${QUPIL_WORK:-/home/claude/work}
 T=$S/qt68
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# One at a time: builds, tests and sabotage runs share the copy and its build folder
+[ -n "${QUPIL_LOCKED:-}" ] || { mkdir -p "$S/qt68"; exec 9> "$S/qt68/lock"; flock -n 9 || { echo "another build or test run is going on in $S/qt68"; exit 1; }; export QUPIL_LOCKED=1; }
 set -e
 mkdir -p "$T/src-tree" "$T/new-tree"
 cd "$(git -C "$HERE" rev-parse --show-toplevel)"
