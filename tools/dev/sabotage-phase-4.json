@@ -8211,12 +8211,12 @@
   }
  },
  {
-  "name": "OP-117 the same change under another id: who wrote it here stays",
+  "name": "OP-117 our deletion under another id, too: still deleted here",
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": " && !isKnown(it.key(), it.value()))",
-    "replace": ")"
+    "find": "    return isFromHere(gone) || (!gone.isNull() &&",
+    "replace": "    return isFromHere(gone) || (false &&"
    }
   ],
   "unit": {
@@ -8253,6 +8253,51 @@
    "binary": "tst_controllers",
    "test": "dataFromABackupAreNoForeignData",
    "expect": "syncHistory"
+  }
+ },
+ {
+  "name": "OP-117 changes of one time: the greatest id counts everywhere",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "    return a.origin != b.origin && m_db->originId(a.origin) > m_db->originId(b.origin);",
+    "replace": "    return false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "threeChangesOfOneTimeEndAlikeInAnyOrder",
+   "expect": "phone"
+  }
+ },
+ {
+  "name": "OP-117 a backup taken over is asked about, or not taken over",
+  "edits": [
+   {
+    "file": "src/core/TakeOver.cpp",
+    "find": "        if (!db.resetDeviceId() || !db.setMeta(u\"ask_before_joining\"_s, u\"1\"_s)) {",
+    "replace": "        if (!db.resetDeviceId() || (db.setMeta(u\"ask_before_joining\"_s, u\"1\"_s), false)) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aBackupIsNotTakenOverHalfway",
+   "expect": "o.ok"
+  }
+ },
+ {
+  "name": "OP-117 a backup taken over has an id of its own, or is not taken over",
+  "edits": [
+   {
+    "file": "src/core/TakeOver.cpp",
+    "find": "        if (!db.resetDeviceId() || !db.setMeta(",
+    "replace": "        if ((db.resetDeviceId(), false) || !db.setMeta("
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aBackupIsNotTakenOverHalfway",
+   "expect": "o.ok"
   }
  }
 ]

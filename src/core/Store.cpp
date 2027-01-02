@@ -118,6 +118,7 @@ void Store::notifyReset()
 // ------------------------------------------------------------------ writes
 
 namespace {
+const QString kDeletedHere = u"deleted_here/"_s;   // + entity/id: the time of our deletion that came back under another id
 
 bool isInteger(const EntityDef *def, const QString &field)
 {
@@ -591,16 +592,6 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
     const QHash<QString, Clock> before = clocks(c.entity, c.rowId);
     const Clock record = before.value(QString());
     QVariantMap newer;
-    QVariantMap ours;
-    // The same change under another id (Database::giveNewDeviceId): who wrote it here stays, otherwise a
-    // device no longer knows that it deleted something itself
-    const auto isKnown = [&](const QString &field, const QVariant &value) {
-        if (before.value(field, record).time != c.time)
-            return false;
-        if (ours.isEmpty())
-            ours = get(c.entity, c.rowId);
-        return ours.value(field).toString() == value.toString();
-    };
     for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
         if (!onlyField.isEmpty()) {
             // A field this device did not know: the record's clock says nothing about it
@@ -608,12 +599,12 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
                 newer.insert(it.key(), it.value());
             continue;
         }
-        if (def->hasField(it.key(), m_db->schemaVersion())
-            && isNewer(clock, before.value(it.key(), record)) && !isKnown(it.key(), it.value()))
+        if (def->hasField(it.key(), m_db->schemaVersion()) && isNewer(clock, before.value(it.key(), record)))
             newer.insert(it.key(), it.value());
     }
     // What several devices heard is put together, whoever was the last
     QVariantMap values = newer;
+    QVariantMap ours;
     for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
         if (!Schema::isJoined(c.entity, it.key()) || (!onlyField.isEmpty() && it.key() != onlyField)
             || !def->hasField(it.key(), m_db->schemaVersion()))
@@ -627,6 +618,11 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
     }
     if (values.isEmpty())
         return 0;
+    // Our own deletion once more, under the id of a device set up from our backup (Database::giveNewDeviceId):
+    // the greater id counts as everywhere, but it was still deleted here
+    if (const Clock gone = before.value(u"deleted"_s); newer.value(u"deleted"_s).toInt() != 0 && gone.time == c.time && isFromHere(gone)
+        && get(c.entity, c.rowId).value(u"deleted"_s).toInt() != 0 && !m_db->setMeta(kDeletedHere + c.entity + u'/' + c.rowId, QString::number(c.time)))
+        return -1;
     if (!writeFields(def, c.rowId, values)
         || (!newer.isEmpty()   // put together from an older change: ours stays the newest
             && !setClocks(def, c.rowId, newer.keys(),
@@ -926,7 +922,8 @@ bool Store::goneWith(const QString &student, const QString &entity, const QStrin
 
 bool Store::deletedHere(const QString &entity, const QString &id) const
 {
-    return isFromHere(clocks(entity, id).value(u"deleted"_s));
+    const Clock gone = clocks(entity, id).value(u"deleted"_s);
+    return isFromHere(gone) || (!gone.isNull() && m_db->meta(kDeletedHere + entity + u'/' + id) == QString::number(gone.time));
 }
 
 //! At the student, not at a lesson: an activity, a reminder, lent music, a coupling whose link still
@@ -1049,7 +1046,7 @@ bool Store::wroteAfterDeletion(const QString &entity, const QString &id) const
 {
     const QHash<QString, Clock> all = clocks(entity, id);
     const Clock gone = all.value(u"deleted"_s);
-    if (isFromHere(gone))
+    if (deletedHere(entity, id))
         return false;
     Change later { {}, 0, gone.time, entity, id, {} };
     for (auto it = all.cbegin(); it != all.cend(); ++it)
