@@ -2191,6 +2191,51 @@ private slots:
         QCOMPARE(laptop.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0999"_s);
     }
 
+    void threeChangesOfOneTimeEndAlikeInAnyOrder()
+    {
+        // The same change under two ids and another one, all of one time: whatever comes first, every device
+        // ends with the same value, that of the greatest id (fresh check of PR #34)
+        const auto change = [](const QString &origin, const QString &phone) {
+            return Change { origin, 1, qint64(1) << 40, u"student"_s, u"s1"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, phone }, { u"deleted"_s, 0 } } };
+        };
+        const QList<Change> all { change(u"a-laptop"_s, u"0123"_s), change(u"b-phone"_s, u"0999"_s), change(u"c-tablet"_s, u"0123"_s) };
+        QList<int> order { 0, 1, 2 };
+        int n = 0;
+        do {
+            Database db;
+            QVERIFY(db.open(file(u"any-order-%1.db"_s.arg(n++))));
+            Store store(&db);
+            for (const int one : std::as_const(order))
+                QVERIFY(store.applyRemote({ all.at(one) }) >= 0);
+            QCOMPARE(store.get(u"student"_s, u"s1"_s).value(u"phone"_s).toString(), u"0123"_s);
+        } while (std::next_permutation(order.begin(), order.end()));
+        QCOMPARE(n, 6);
+    }
+
+    void aBackupIsNotTakenOverHalfway_data()
+    {
+        QTest::addColumn<QString>("key");
+        QTest::newRow("no id of its own") << u"device_id"_s;
+        QTest::newRow("not asked before joining") << u"ask_before_joining"_s;
+    }
+
+    void aBackupIsNotTakenOverHalfway()
+    {
+        // What keeps an older state apart from the devices that went on must be written, or there is no take-over
+        QFETCH(QString, key);
+        const QString backup = file(u"halfway-%1.db"_s.arg(key)), work = file(u"halfway-work-%1"_s.arg(key));
+        {
+            Database db;
+            QVERIFY(db.open(backup));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TRIGGER halfway BEFORE INSERT ON meta WHEN NEW.key = '%1' BEGIN SELECT RAISE(ABORT, 'no'); END"_s.arg(key)));
+        }
+        QVERIFY(QDir().mkpath(work));
+        const TakeOver::Outcome o = TakeOver::run(backup, work, QString());
+        QVERIFY(!o.ok);
+        QVERIFY(!o.error.isEmpty());
+    }
+
     void dataWithoutAnIdAreNotOpened()
     {
         // An id that cannot be noted: no open data that refuse every save
