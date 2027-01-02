@@ -2129,6 +2129,28 @@ private slots:
         QVERIFY(fresh.get(u"student"_s, students.at(1)).value(u"deleted"_s).toInt() != 0);
     }
 
+    void aValueNeverKnownToTheDeleterBringsTheStudentBack()
+    {
+        // Written here before the deletion and not synced, so the one who deleted him never saw it. Corrected
+        // later and set back: that it was the same at the time of the deletion says nothing
+        QTemporaryDir dir;
+        Database a, b;
+        QVERIFY(a.open(dir.filePath(u"mac.db"_s)) && b.open(dir.filePath(u"ipad.db"_s)));
+        Store mac(&a), ipad(&b);
+        const QString lena = mac.create(u"student"_s, { { u"forename"_s, u"Lena"_s }, { u"phone"_s, u"0123"_s } });
+        QVERIFY(ipad.applyRemote(mac.changesSince({})) > 0);
+        QVERIFY(ipad.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+        QTest::qWait(5);
+        QVERIFY(mac.remove(u"student"_s, lena));
+        QTest::qWait(5);
+        QVERIFY(ipad.update(u"student"_s, lena, { { u"phone"_s, u"0888"_s } }) && ipad.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+        ipad.beginSync();
+        QVERIFY(ipad.applyRemote(mac.changesSince({})) > 0);
+        QVERIFY(!ipad.bringBackHidden().isEmpty());
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 0);
+        QCOMPARE(ipad.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0999"_s);
+    }
+
     void whatNoArchiveShowsBringsNobodyBack_data()
     {
         QTest::addColumn<bool>("rented");
@@ -2145,9 +2167,9 @@ private slots:
         QTest::newRow("since when it is rented taken out") << true << QVariantMap { { u"rental_since"_s, QString() } } << none << false;
         QTest::newRow("another rented instrument") << true << QVariantMap { { u"rental_desc"_s, u"Halbe Geige"_s } } << none << true;
         QTest::newRow("given back") << true << QVariantMap { { u"rental"_s, 0 } } << none << false;
-        QTest::newRow("given back and rented once more") << true << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental"_s, 1 } } << false;
-        // Changed and changed back: there is nothing that the other one did not know
-        QTest::newRow("the telephone number there and back") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0123"_s } } << false;
+        QTest::newRow("given back and rented once more") << true << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental"_s, 1 } } << true;
+        // Changed and changed back: what the other one knew when it deleted them cannot be told here
+        QTest::newRow("the telephone number there and back") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0123"_s } } << true;
         QTest::newRow("the telephone number twice") << false << QVariantMap { { u"phone"_s, u"0999"_s } } << QVariantMap { { u"phone"_s, u"0888"_s } } << true;
         QTest::newRow("the telephone number taken out and another") << false << QVariantMap { { u"phone"_s, QString() } } << QVariantMap { { u"phone"_s, u"0888"_s } } << true;
     }

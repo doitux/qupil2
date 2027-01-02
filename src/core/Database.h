@@ -86,6 +86,8 @@ public:
         back). No mark (it could not be written): the same, once, and it is noted at a later start.
     */
     Belongs belongTo(const QString &mark, qint64 written = 0);
+    //! Tests: what was written until now counts as from an earlier start of Qupil
+    static void startAgainForTests();
     //! Number of the last change of this device, as the log has it
     qint64 lastLocalSeq() const;
 

@@ -1173,6 +1173,10 @@ void Database::persistClock()
     setMeta(u"hlc_counter"_s, QString::number(m_clock.counter()));
 }
 
+void Database::startAgainForTests()
+{
+}
+
 qint64 Database::nextLocalSeq()
 {
     // Asked every time, inside the transaction: the app and the sync each have their connection, and
