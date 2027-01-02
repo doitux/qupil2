@@ -523,9 +523,18 @@ bool Database::openInternal(const QString &path, int targetVersion, bool allowPr
     exec(u"PRAGMA journal_mode = WAL"_s);
     exec(u"PRAGMA synchronous = NORMAL"_s);
 
-    m_deviceId = meta(u"device_id"_s);
-    if (m_deviceId.isEmpty())
-        resetDeviceId();
+    // (Could not be read: not taken for data without one, they would get another)
+    QSqlQuery id(connection());
+    const bool read = id.exec(u"SELECT value FROM meta WHERE key = 'device_id'"_s);
+    m_deviceId = read && id.next() ? id.value(0).toString() : QString();
+    id.finish();
+    if (!read || (m_deviceId.isEmpty() && !resetDeviceId())) {
+        if (error)
+            *error = QStringLiteral("The device id could not be %1.").arg(read ? u"written"_s : u"read"_s);
+        m_schemaVersion = 0;
+        close();
+        return false;
+    }
     m_localOrigin = originNumber(m_deviceId);
     m_clock.restore(meta(u"hlc_ms"_s, u"0"_s).toLongLong(), meta(u"hlc_counter"_s, u"0"_s).toInt());
 
@@ -1338,11 +1347,17 @@ bool Database::verifiedBackupTo(const QString &file, QString *error, QByteArray 
 
 bool Database::resetDeviceId()
 {
+    const QString id = m_deviceId;
+    const int origin = m_localOrigin;
+    const qint64 seq = m_localSeq;
     const bool begun = transaction();
     if (begun && giveNewDeviceId() && commit())
         return true;
     if (begun)
         rollback();
+    m_deviceId = id;
+    m_localOrigin = origin;
+    m_localSeq = seq;
     return false;
 }
 

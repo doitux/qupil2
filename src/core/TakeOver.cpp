@@ -242,7 +242,10 @@ Outcome run(const QString &source, const QString &workDir, const QString &backup
             o.error = qtTrId("setup.error.failed").arg(error);
             return o;
         }
-        db.resetDeviceId();
+        if (!db.resetDeviceId()) {
+            o.error = qtTrId("setup.error.failed").arg(target);
+            return o;
+        }
         db.setMeta(u"restored_from"_s, o.source);
         // An older state of data that other devices may have changed since: ask before joining them
         db.setMeta(u"ask_before_joining"_s, u"1"_s);

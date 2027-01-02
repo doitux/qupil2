@@ -7940,8 +7940,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "        rollback();\n    m_deviceId = id;\n",
-    "replace": "        rollback();\n"
+    "find": "        rollback();\n    m_deviceId = id;\n    m_localOrigin = origin;\n    m_localSeq = seq;\n    if (!anew) {",
+    "replace": "        rollback();\n    m_localOrigin = origin;\n    m_localSeq = seq;\n    if (!anew) {"
    }
   ],
   "unit": {
@@ -8208,6 +8208,51 @@
    "binary": "tst_controllers",
    "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
    "expect": "late.isSettled()"
+  }
+ },
+ {
+  "name": "OP-117 the same change under another id: who wrote it here stays",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": " && !isKnown(it.key(), it.value()))",
+    "replace": ")"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "theSameDeletionFromAnotherIdStaysOurs",
+   "expect": "bringBackHidden"
+  }
+ },
+ {
+  "name": "OP-117 data without an id are not opened",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (!read || (m_deviceId.isEmpty() && !resetDeviceId())) {",
+    "replace": "    if (m_deviceId.isEmpty() && !resetDeviceId() && !read) {"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "dataWithoutAnIdAreNotOpened",
+   "expect": "db.open(path"
+  }
+ },
+ {
+  "name": "OP-117 data from a backup are no foreign data",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "!ids.contains(id))\n            ids << id;",
+    "replace": "false)\n            ids << id;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "dataFromABackupAreNoForeignData",
+   "expect": "syncHistory"
   }
  }
 ]

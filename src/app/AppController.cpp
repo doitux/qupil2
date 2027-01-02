@@ -1369,7 +1369,12 @@ QStringList AppController::syncHistory() const
 {
     if (!m_db->isOpen() || !m_db->meta(u"ask_before_joining"_s).isEmpty())
         return {};
-    return m_store->versionVector().keys();
+    // With the ids these data had before: data from a backup that was never synced know no other one in common
+    QStringList ids = m_store->versionVector().keys();
+    for (const QString &before : m_db->meta(u"device_ids_before"_s).split(u',', Qt::SkipEmptyParts))
+        if (const QString id = before.section(u':', 0, 0); !ids.contains(id))
+            ids << id;
+    return ids;
 }
 
 void AppController::joinDecided()

@@ -591,6 +591,16 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
     const QHash<QString, Clock> before = clocks(c.entity, c.rowId);
     const Clock record = before.value(QString());
     QVariantMap newer;
+    QVariantMap ours;
+    // The same change under another id (Database::giveNewDeviceId): who wrote it here stays, otherwise a
+    // device no longer knows that it deleted something itself
+    const auto isKnown = [&](const QString &field, const QVariant &value) {
+        if (before.value(field, record).time != c.time)
+            return false;
+        if (ours.isEmpty())
+            ours = get(c.entity, c.rowId);
+        return ours.value(field).toString() == value.toString();
+    };
     for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
         if (!onlyField.isEmpty()) {
             // A field this device did not know: the record's clock says nothing about it
@@ -598,12 +608,12 @@ int Store::merge(const EntityDef *def, const Change &c, int origin, const QStrin
                 newer.insert(it.key(), it.value());
             continue;
         }
-        if (def->hasField(it.key(), m_db->schemaVersion()) && isNewer(clock, before.value(it.key(), record)))
+        if (def->hasField(it.key(), m_db->schemaVersion())
+            && isNewer(clock, before.value(it.key(), record)) && !isKnown(it.key(), it.value()))
             newer.insert(it.key(), it.value());
     }
     // What several devices heard is put together, whoever was the last
     QVariantMap values = newer;
-    QVariantMap ours;
     for (auto it = c.fields.cbegin(); it != c.fields.cend(); ++it) {
         if (!Schema::isJoined(c.entity, it.key()) || (!onlyField.isEmpty() && it.key() != onlyField)
             || !def->hasField(it.key(), m_db->schemaVersion()))
