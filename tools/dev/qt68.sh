@@ -27,7 +27,11 @@ mounts() {     # gone after every restart of the environment
 }
 
 if [ "${1:-}" = "--remove" ]; then
-    for m in "$R$S" "$R/dev" "$R/proc"; do ! mountpoint -q "$m" || umount "$m" || { echo "$m is in use, nothing deleted" >&2; exit 1; }; done
+    exec 8> "$S/qt68/lock"; flock -n 8 || { echo "a build or test run is going on, nothing deleted" >&2; exit 1; }
+    for m in "$R$S" "$R/dev" "$R/proc"; do     # (a folder can be mounted more than once)
+        while mountpoint -q "$m"; do umount "$m" || { echo "$m is in use, nothing deleted" >&2; exit 1; }; done
+    done
+    ! grep -qF " $(readlink -f "$R")/" /proc/self/mounts || { echo "something is still mounted in $R, nothing deleted" >&2; exit 1; }
     exec rm -rf --one-file-system "$R"
 fi
 

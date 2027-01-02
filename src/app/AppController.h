@@ -186,8 +186,9 @@ public:
     //! This device's id changed (a new database): the old one is put on the list of device
     //! files to delete (QSettings device/remove, done by the Nextcloud sync)
     void noteDeviceId();
-    //! The number of this device's last change, kept beside the data: what goes out with a sync has one
-    //! of up to here. Data that do not know it are older ones put back (Database::belongTo)
+    //! The number of the last change under this device's id, kept beside the data for every id it ever had
+    //! here: what goes out with a sync has one of up to here. Data that do not know it are older ones put
+    //! back (Database::belongTo)
     void noteWritten();
 
     //! "Qupil-Backup-2026-10-15.db"

@@ -1157,8 +1157,7 @@ void AppController::noteDeviceId()
     using Belongs = Qupil::Database::Belongs;
     const QString mark = Qupil::DeviceMark::of(m_dataDir);
     QSettings s;
-    const QStringList written = s.value(u"device/written"_s).toString().split(u':');
-    const Belongs belongs = m_db->belongTo(mark, written.first() == m_db->deviceId() ? written.last().toLongLong() : 0);
+    const Belongs belongs = m_db->belongTo(mark, s.value(u"device/written"_s).toMap().value(m_db->deviceId()).toLongLong());
     if (belongs == Belongs::Failed)
         qWarning("It could not be noted which device the data belong to");   // again at the next start
     else if (belongs != Belongs::Already)
@@ -1185,8 +1184,15 @@ void AppController::noteDeviceId()
 
 void AppController::noteWritten()
 {
-    if (!m_testMode && m_db->isOpen() && !m_db->deviceId().isEmpty())
-        QSettings().setValue(u"device/written"_s, m_db->deviceId() + u':' + QString::number(m_db->lastLocalSeq()));
+    if (m_testMode || !m_db->isOpen() || m_db->deviceId().isEmpty())
+        return;
+    QSettings s;
+    QVariantMap written = s.value(u"device/written"_s).toMap();
+    const qint64 last = m_db->lastLocalSeq();
+    if (last <= written.value(m_db->deviceId()).toLongLong())
+        return;   // never less: older data are older ones also the next time
+    written.insert(m_db->deviceId(), last);
+    s.setValue(u"device/written"_s, written);
 }
 
 // ---------------------------------------------------------------------------- reset

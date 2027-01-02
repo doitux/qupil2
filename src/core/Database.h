@@ -83,11 +83,11 @@ public:
         when they noted another mark (they came from another device or are an older state of this one), when
         they noted none yet (an older Qupil did not see whether they had been moved), or when their last own
         change is from before number \a written, which the others have from here already (an older file put
-        back). No mark (it could not be written): the same, and it is noted at a later start.
+        back). No mark (it could not be written): the same, once, and it is noted at a later start.
     */
     Belongs belongTo(const QString &mark, qint64 written = 0);
-    //! Number of the last change of this device
-    qint64 lastLocalSeq();
+    //! Number of the last change of this device, as the log has it
+    qint64 lastLocalSeq() const;
 
     //! Where open() keeps a copy of the file before it updates an older layout (empty: no copy)
     void setMigrationBackup(const QString &file) { m_migrationBackup = file; }

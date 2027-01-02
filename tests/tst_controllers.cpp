@@ -712,17 +712,17 @@ private slots:
         QVERIFY(syncFolder(cloud, data(phone)));
         // The first one was of the wrong day: put back again, it is as old as before
         for (int i = 0; i < 2; ++i) {
-            QSettings().remove(u"device/remove"_s);
             QVERIFY(QFile::remove(data(phone)) && QFile::copy(older, data(phone)));
             QVERIFY2(AppController(phone.path(), nullptr).database()->deviceId() != id, qPrintable(u"put back %1"_s.arg(i + 1)));
         }
-        QSettings().remove(u"device/remove"_s);
         QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
         {
             AppController app(phone.path(), nullptr);
             QVERIFY(app.phase() == AppController::Ready && app.database()->deviceId() != id);
-            QCOMPARE(QSettings().value(u"device/remove"_s).toStringList(), QStringList { id });   // it is this device
+            const QStringList removed = QSettings().value(u"device/remove"_s).toStringList();
+            QVERIFY(removed.contains(id));   // it is this device, its old entries go
             id = app.database()->deviceId();
+            QVERIFY(!removed.contains(id));
         }
         QVERIFY(AppController(phone.path(), nullptr).database()->deviceId() == id);   // once
         QVERIFY(addStudent(data(phone), u"Neu"_s) && syncFolder(cloud, data(phone)));

@@ -4635,8 +4635,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "        m_localSeq = std::max(m_localSeq, q.value(0).toLongLong());",
-    "replace": "        Q_UNUSED(m_localSeq)"
+    "find": "    m_localSeq = std::max(m_localSeq, lastLocalSeq());",
+    "replace": "    Q_UNUSED(m_localSeq)"
    }
   ],
   "unit": {
@@ -7715,8 +7715,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "(before != mark && before != kNewId)",
-    "replace": "(before != mark && before.isEmpty())"
+    "find": "const bool anew = older || before.isEmpty() || elsewhere;",
+    "replace": "const bool anew = older || before.isEmpty();"
    }
   ],
   "unit": {
@@ -7775,8 +7775,8 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "(before != mark && before != kNewId)",
-    "replace": "(before != mark && before != kNewId && !before.isEmpty())"
+    "find": "const bool anew = older || before.isEmpty() || elsewhere;",
+    "replace": "const bool anew = older || elsewhere;"
    }
   ],
   "unit": {
@@ -7940,14 +7940,14 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "before.isEmpty() || before == mark ? Belongs::Anew",
-    "replace": "before.isEmpty() ? Belongs::Anew"
+    "find": "return elsewhere ? Belongs::FromElsewhere : anew",
+    "replace": "return elsewhere || older ? Belongs::FromElsewhere : anew"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "anOlderDataFileOfThisDevice",
-   "expect": "device/remove"
+   "expect": "removed.contains(id)"
   }
  },
  {
@@ -7978,6 +7978,51 @@
    "binary": "tst_controllers",
    "test": "aLoadedBackupBelongsToThisDeviceAtOnce",
    "expect": "device_mark"
+  }
+ },
+ {
+  "name": "OP-117 what was noted never goes down",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "if (last <= written.value(m_db->deviceId()).toLongLong())",
+    "replace": "if (false)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theLastChangeIsTheOneInTheLog",
+   "expect": "deviceId() != id"
+  }
+ },
+ {
+  "name": "OP-117 every id keeps its number",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "QVariantMap written = s.value(u\"device/written\"_s).toMap();",
+    "replace": "QVariantMap written;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "anOlderDataFileOfThisDevice",
+   "expect": "deviceId() != id"
+  }
+ },
+ {
+  "name": "OP-117 the last change is the one in the log",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    return q.exec() && q.next() ? q.value(0).toLongLong() : 0;",
+    "replace": "    return std::max(m_localSeq, q.exec() && q.next() ? q.value(0).toLongLong() : 0);"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theLastChangeIsTheOneInTheLog",
+   "expect": "deviceId()"
   }
  }
 ]
