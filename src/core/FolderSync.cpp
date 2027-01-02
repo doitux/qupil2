@@ -409,6 +409,8 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
     Stats &s = stats ? *stats : local;
     Database *db = m_store->database();
     const QString me = db->deviceId();
+    if (!db->isSettled())
+        return fail(u"the device id could not be changed"_s), Status::Failed;
 
     // Never write into a folder that belongs to another password
     if (const Status keyStatus = checkKey(key); keyStatus != Status::Ok)
@@ -497,10 +499,10 @@ FolderSync::Status FolderSync::run(const QByteArray &key, const QString &deviceN
             continue;
         if (!m_remote->makeFolder(path(u"changes/"_s + origin)))
             return fail(m_remote->lastError()), Status::Failed;
-        while (true) {
+        while (covered < it.value()) {
             const QList<Change> batch = m_store->changesOf(origin, covered, BatchSize);
-            if (batch.isEmpty())
-                break;
+            if (batch.isEmpty())   // not all of it is in the folder: never told as done
+                return fail(u"changes could not be read"_s), Status::Failed;
             const QString name = batchName(batch.first().seq, batch.last().seq);
             const QByteArray sealed = Crypto::seal(key, SyncFormat::encode(batch), (origin + u'/' + name).toUtf8());
             if (!m_remote->write(path(u"changes/"_s + origin + u'/' + name), sealed))

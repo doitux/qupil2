@@ -51,6 +51,27 @@ def build(target=None, folder=None):
     return subprocess.run(cmd, cwd=folder or BUILD, capture_output=True, text=True)
 
 
+def chosen(cases, only, kind):
+    """The cases to run, and the names in \a only that are none (a typing error is no clean run)."""
+    names = {c["name"] for c in cases}
+    unknown = [n for n in only or [] if n not in names]
+    return [c for c in cases if (not only or c["name"] in only)
+            and (not kind or (kind == "unit") == ("unit" in c))], unknown
+
+
+def red_before(output):
+    """Why a test proves nothing when it is run on the code as it is: '' when it passes."""
+    if failures(output):
+        return "RED BEFORE: " + failures(output)[0][:160]
+    return "" if re.search(r"^Totals: [1-9]\d* passed, 0 failed", output, re.M) else "DID NOT RUN"
+
+
+def run_unit(unit, folder):
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    return subprocess.run([QT68, f"./{unit['binary']}", unit["test"]], cwd=folder, env=env,
+                          capture_output=True, text=True).stdout
+
+
 def student_folder():
     """The student app's build of the copy, set up on first use (it has a build of its own)."""
     if not (STUDENT_BUILD / "build.ninja").exists():
@@ -114,12 +135,10 @@ def run_case(case):
             folder = student_folder() if case["unit"].get("app") == "student" else BUILD
             if build(case["unit"]["binary"], folder).returncode:
                 return "BUILD FAILED"
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-            r = subprocess.run([QT68, f"./{case['unit']['binary']}", case["unit"]["test"]], cwd=folder, env=env,
-                               capture_output=True, text=True)
+            output = run_unit(case["unit"], folder)
             if RECORD:
-                return "RECORD: " + " || ".join(failures(r.stdout))
-            return unit_result(r.stdout, case["unit"].get("expect", ""))
+                return "RECORD: " + " || ".join(failures(output))
+            return unit_result(output, case["unit"].get("expect", ""))
         if build("qupil").returncode:   # the app only: the UI test runs in it
             return "BUILD FAILED"
         ui = case["ui"]
@@ -168,16 +187,26 @@ def main():
     if subprocess.run([str(HERE / "local-build.sh")], capture_output=True, text=True).returncode:
         print(f"the build of {commit} fails: no sabotage check on a broken build")
         return 2
-    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    cases, unknown = chosen(json.loads(Path(args.cases).read_text(encoding="utf-8")), args.only, args.kind)
+    if unknown or not cases:
+        print("no such case: " + ", ".join(unknown) if unknown else "no cases to run")
+        return 2
     qt = subprocess.run([QT68, "qmake6", "-query", "QT_VERSION"], capture_output=True, text=True).stdout.strip() or "?"
     lines = [f"Sabotage check {datetime.now():%Y-%m-%d %H:%M}, commit {commit}, cases {args.cases}, local Qt {qt}"]
     bad = 0
     count = 0
+    # A test that is red already would count every mutation as caught: each one once on the code as it is
+    for app in ("", "student"):
+        units = {(c["unit"]["binary"], c["unit"]["test"]) for c in cases if c.get("unit", {"app": None}).get("app", "") == app}
+        folder = student_folder() if app and units else BUILD
+        if app and units and build(folder=folder).returncode:
+            print("the build of the student app fails: no sabotage check on a broken build")
+            return 2
+        for binary, test in sorted(units):
+            if why := red_before(run_unit({"binary": binary, "test": test}, folder)):
+                print(f"{binary} {test}: {why}; no sabotage check with it")
+                return 2
     for case in cases:
-        if args.only and case["name"] not in args.only:
-            continue
-        if args.kind and (args.kind == "unit") != ("unit" in case):
-            continue
         count += 1
         result = run_case(case)
         where = case["unit"]["test"] if "unit" in case else "UI " + case["ui"]["case"]

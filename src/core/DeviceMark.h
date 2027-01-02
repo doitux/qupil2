@@ -15,7 +15,7 @@
 
     The mark is a random text in the file "device-mark" in the data folder. It is a new one when the file
     is missing (kept out of backups) or when it names another device (moved without a backup, e.g. from
-    phone to phone or by copying the folder).
+    phone to phone or by copying the folder), also when this one cannot say what it is.
 */
 namespace Qupil::DeviceMark {
 
@@ -31,5 +31,14 @@ void setPlatform(const Platform &platform);
 
 //! The mark of this device for the data in that folder; written when there is none. Empty: it could not be written
 QString of(const QString &dataDir);
+
+/*!
+    The highest number of a change that has left this device under that id, kept in the settings, outside
+    of the data. Data of that id that do not know it are older ones put back: a number given out once more
+    would be taken for known everywhere. Noted before the changes go out (Store::changesOf), from any thread.
+    False: it could not be kept, then nothing may go out.
+*/
+bool noteSent(const QString &deviceId, qint64 seq);
+qint64 sent(const QString &deviceId);
 
 } // namespace Qupil::DeviceMark

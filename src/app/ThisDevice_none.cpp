@@ -3,7 +3,7 @@
 //
 // Windows and Linux: backups of the system copy whole folders, no file can be kept out of them. A
 // computer set up from one has another id; older data on the same one do not know its last change
-// (AppController::noteWritten).
+// (DeviceMark::sent). A copy of the whole system brings the id of the computer along (OP-128).
 
 #include "ThisDevice.h"
 

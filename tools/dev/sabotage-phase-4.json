@@ -7590,7 +7590,7 @@
   "edits": [
    {
     "file": "src/core/Store.cpp",
-    "find": "    return !shown.isEmpty();",
+    "find": "    return !shownInArchive(later).isEmpty();",
     "replace": "    return !later.fields.isEmpty();"
    }
   ],
@@ -7790,7 +7790,7 @@
   "edits": [
    {
     "file": "src/core/Database.cpp",
-    "find": "setMeta(kDeviceMark, kNewId) && kept",
+    "find": "setMeta(kDeviceMark, kNewId + s_run) && kept",
     "replace": "kept"
    }
   ],
@@ -7805,7 +7805,7 @@
   "edits": [
    {
     "file": "src/app/AppController.cpp",
-    "find": "!known.isEmpty() && belongs != Belongs::FromElsewhere",
+    "find": "!known.isEmpty() && !fromElsewhere",
     "replace": "!known.isEmpty()"
    }
   ],
@@ -7813,51 +7813,6 @@
    "binary": "tst_controllers",
    "test": "dataWithoutAMarkGetAnIdOfTheirOwnOnce",
    "expect": "removed().isEmpty()"
-  }
- },
- {
-  "name": "OP-117 not noted: the id stays",
-  "edits": [
-   {
-    "file": "src/core/Database.cpp",
-    "find": "        rollback();\n        m_deviceId = id;\n",
-    "replace": "        rollback();\n"
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "aMarkThatIsNotNotedChangesNothing",
-   "expect": "db.deviceId()"
-  }
- },
- {
-  "name": "OP-127 changed back is nothing new",
-  "edits": [
-   {
-    "file": "src/core/Store.cpp",
-    "find": " && !isAsBefore(entity, id, it.key(), gone.time))",
-    "replace": ")"
-   }
-  ],
-  "unit": {
-   "binary": "tst_core",
-   "test": "whatNoArchiveShowsBringsNobodyBack",
-   "expect": "bringBackHidden"
-  }
- },
- {
-  "name": "OP-127 of a rented instrument only what was written",
-  "edits": [
-   {
-    "file": "src/core/Store.cpp",
-    "find": "    if (!later.fields.contains(u\"rental\"_s))\n",
-    "replace": "    if (false)\n"
-   }
-  ],
-  "unit": {
-   "binary": "tst_core",
-   "test": "whatNoArchiveShowsBringsNobodyBack",
-   "expect": "bringBackHidden"
   }
  },
  {
@@ -7906,36 +7861,6 @@
   }
  },
  {
-  "name": "OP-117 an older data file of this device",
-  "edits": [
-   {
-    "file": "src/core/Database.cpp",
-    "find": "const bool older = lastLocalSeq() < written;",
-    "replace": "const bool older = false;"
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "anOlderDataFileOfThisDevice",
-   "expect": "deviceId() != id"
-  }
- },
- {
-  "name": "OP-117 the last change is noted before a sync",
-  "edits": [
-   {
-    "file": "src/app/AppController.cpp",
-    "find": "    noteWritten();   // before: the app may be closed while it runs\n",
-    "replace": ""
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "anOlderDataFileOfThisDevice",
-   "expect": "deviceId() != id"
-  }
- },
- {
   "name": "OP-117 an older file: the old entry goes",
   "edits": [
    {
@@ -7948,21 +7873,6 @@
    "binary": "tst_controllers",
    "test": "anOlderDataFileOfThisDevice",
    "expect": "removed.contains(id)"
-  }
- },
- {
-  "name": "OP-117 no room for the mark: an own id all the same",
-  "edits": [
-   {
-    "file": "src/core/Database.cpp",
-    "find": "    if (!anew && (before == mark || mark.isEmpty()))\n",
-    "replace": "    if (mark.isEmpty() || (!anew && before == mark))\n"
-   }
-  ],
-  "unit": {
-   "binary": "tst_controllers",
-   "test": "noRoomForTheMark",
-   "expect": "own != old"
   }
  },
  {
@@ -7981,27 +7891,42 @@
   }
  },
  {
-  "name": "OP-117 what was noted never goes down",
+  "name": "OP-117 an older data file of this device",
   "edits": [
    {
-    "file": "src/app/AppController.cpp",
-    "find": "if (last <= written.value(m_db->deviceId()).toLongLong())",
-    "replace": "if (false)"
+    "file": "src/core/Database.cpp",
+    "find": "const bool older = lastLocalSeq() < DeviceMark::sent(m_deviceId);",
+    "replace": "const bool older = false;"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
-   "test": "theLastChangeIsTheOneInTheLog",
+   "test": "anOlderDataFileOfThisDevice",
    "expect": "deviceId() != id"
+  }
+ },
+ {
+  "name": "OP-117 what goes out is noted first",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "!DeviceMark::noteSent(origin, out.constLast().seq)",
+    "replace": "false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aChangeSentDuringAnInterruptedSyncIsNeverNumberedAgain",
+   "expect": "studentsIn"
   }
  },
  {
   "name": "OP-117 every id keeps its number",
   "edits": [
    {
-    "file": "src/app/AppController.cpp",
-    "find": "QVariantMap written = s.value(u\"device/written\"_s).toMap();",
-    "replace": "QVariantMap written;"
+    "file": "src/core/DeviceMark.cpp",
+    "find": "    s.setValue(kSent + deviceId, seq);",
+    "replace": "    s.remove(kSent.chopped(1));\n    s.setValue(kSent + deviceId, seq);"
    }
   ],
   "unit": {
@@ -8016,13 +7941,193 @@
    {
     "file": "src/core/Database.cpp",
     "find": "    return q.exec() && q.next() ? q.value(0).toLongLong() : 0;",
-    "replace": "    return std::max(m_localSeq, q.exec() && q.next() ? q.value(0).toLongLong() : 0);"
+    "replace": "    return q.exec() && q.next() ? q.value(0).toLongLong() - 1 : 0;"
    }
   ],
   "unit": {
    "binary": "tst_controllers",
    "test": "theLastChangeIsTheOneInTheLog",
    "expect": "deviceId()"
+  }
+ },
+ {
+  "name": "OP-117 not changed: the id stays",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "        rollback();\n    m_deviceId = id;\n",
+    "replace": "        rollback();\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aMarkThatIsNotNotedChangesNothing",
+   "expect": "db.deviceId()"
+  }
+ },
+ {
+  "name": "OP-117 not changed: no save under the old id",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (!settle()) {\n        qWarning(\"Database: no transaction: the device id",
+    "replace": "    if (false) {\n        qWarning(\"Database: no transaction: the device id"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "create("
+  }
+ },
+ {
+  "name": "OP-117 not changed: no sync under the old id",
+  "edits": [
+   {
+    "file": "src/core/FolderSync.cpp",
+    "find": "    if (!db->isSettled())\n",
+    "replace": "    if (false)\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "!syncFolder"
+  }
+ },
+ {
+  "name": "OP-117 not changed: no Wi-Fi sync under the old id",
+  "edits": [
+   {
+    "file": "src/core/WifiSession.cpp",
+    "find": "    if (!store->database()->isSettled())   // another",
+    "replace": "    if (!channel) return Status::Ok;   // another"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "WifiSync::Status::Failed"
+  }
+ },
+ {
+  "name": "OP-117 not changed: known over every connection",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "        return isSettled();   // another connection of this process has to do it",
+    "replace": "        return true;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "theirs.create"
+  }
+ },
+ {
+  "name": "OP-117 not changed: tried again before a sync",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "    m_db->settle();   // a sync",
+    "replace": "    // a sync"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "syncFolder(cloud, data(fresh))"
+  }
+ },
+ {
+  "name": "OP-117 changed later: the other one stays in the list",
+  "edits": [
+   {
+    "file": "src/app/AppController.cpp",
+    "find": "m_fromElsewhere = belongs == Database::Belongs::FromElsewhere;",
+    "replace": "m_fromElsewhere = false;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aFailedDeviceIdChangeDoesNotAllowWritingOrSyncing",
+   "expect": "device/remove"
+  }
+ },
+ {
+  "name": "OP-117 a used id without a mark is new only in this run",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "(before.startsWith(kNewId) && lastLocalSeq() == 0)",
+    "replace": "before.startsWith(kNewId)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aBackupMadeWithoutADeviceMarkGetsAnotherId",
+   "expect": "start(fresh) != id"
+  }
+ },
+ {
+  "name": "OP-117 an unused new id stays",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "(before.startsWith(kNewId) && lastLocalSeq() == 0)",
+    "replace": "false"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "aBackupMadeWithoutADeviceMarkGetsAnotherId",
+   "expect": "unused"
+  }
+ },
+ {
+  "name": "OP-117 no room for the mark: an own id all the same",
+  "edits": [
+   {
+    "file": "src/core/Database.cpp",
+    "find": "    if (!anew && (before == mark || mark.isEmpty()))\n",
+    "replace": "    if (mark.isEmpty() || (!anew && before == mark))\n"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "noRoomForTheMark",
+   "expect": "own != old"
+  }
+ },
+ {
+  "name": "OP-117 a device that cannot say what it is trusts no mark",
+  "edits": [
+   {
+    "file": "src/core/DeviceMark.cpp",
+    "find": "const bool elsewhere = !there.isEmpty() && here != there;",
+    "replace": "const bool elsewhere = !here.isEmpty() && !there.isEmpty() && here != there;"
+   }
+  ],
+  "unit": {
+   "binary": "tst_controllers",
+   "test": "theMarkOfThisDevice",
+   "expect": "unknown != first"
+  }
+ },
+ {
+  "name": "OP-127 a value the other one never knew",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "if (it.value().time > gone.time && isFromHere(it.value()))",
+    "replace": "if (it.value().time > gone.time && isFromHere(it.value()) && it.key() != u\"phone\"_s)"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aValueNeverKnownToTheDeleterBringsTheStudentBack",
+   "expect": "bringBackHidden"
   }
  }
 ]

@@ -186,10 +186,6 @@ public:
     //! This device's id changed (a new database): the old one is put on the list of device
     //! files to delete (QSettings device/remove, done by the Nextcloud sync)
     void noteDeviceId();
-    //! The number of the last change under this device's id, kept beside the data for every id it ever had
-    //! here: what goes out with a sync has one of up to here. Data that do not know it are older ones put
-    //! back (Database::belongTo)
-    void noteWritten();
 
     //! "Qupil-Backup-2026-10-15.db"
     Q_INVOKABLE QString suggestedBackupName() const;
@@ -361,6 +357,9 @@ private:
     bool startEmpty(bool awaitingSync);
 
     bool openDatabase(QString *error);
+    //! The open data are this device's, or get an id of their own (Database::belongTo)
+    void belong();
+    bool m_fromElsewhere = false;   // the old id is another device's, or may be (for noteDeviceId)
     //! Files of data that is there but not open moved to backups/unreadable-…; false if
     //! they cannot be moved (then nothing may replace or delete them)
     bool keepFilesOfClosedData();

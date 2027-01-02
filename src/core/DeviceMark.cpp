@@ -4,12 +4,16 @@
 
 #include "Ids.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
 #include <QSaveFile>
+#include <QSettings>
 
 using namespace Qt::StringLiterals;
 
@@ -18,6 +22,14 @@ namespace Qupil::DeviceMark {
 namespace {
 
 Platform s_platform;
+const QString kSent = u"device/sent/"_s;
+//! Without a place for settings (tests of the core alone, main() names it) kept until the process ends
+QHash<QString, qint64> s_sent;
+
+bool hasSettings()
+{
+    return !QCoreApplication::organizationName().isEmpty();
+}
 
 } // namespace
 
@@ -37,8 +49,8 @@ QString of(const QString &dataDir)
         o = QJsonDocument::fromJson(f.readAll()).object();
     QString mark = o.value(u"mark"_s).toString();
     const QString there = o.value(u"device"_s).toString();
-    // (not known on one of the two sides: the file itself says it, no backup brings it along)
-    const bool elsewhere = !here.isEmpty() && !there.isEmpty() && here != there;
+    // (not known when it was written: the file itself says it, a backup does not bring it along)
+    const bool elsewhere = !there.isEmpty() && here != there;
     if (mark.isEmpty() || elsewhere || (there.isEmpty() && !here.isEmpty())) {
         if (mark.isEmpty() || elsewhere)
             mark = newId();
@@ -51,6 +63,27 @@ QString of(const QString &dataDir)
     if (s_platform.keepOutOfBackups)
         s_platform.keepOutOfBackups(path);   // at every start: writing the file anew takes it off
     return mark;
+}
+
+bool noteSent(const QString &deviceId, qint64 seq)
+{
+    static QMutex mutex;   // the folder and Wi-Fi may send at the same time
+    const QMutexLocker lock(&mutex);
+    if (seq <= sent(deviceId))
+        return true;       // never less: older data are older ones also the next time
+    if (!hasSettings()) {
+        s_sent.insert(deviceId, seq);
+        return true;
+    }
+    QSettings s;
+    s.setValue(kSent + deviceId, seq);
+    s.sync();              // now, not when the app finds the time for it
+    return s.status() == QSettings::NoError;
+}
+
+qint64 sent(const QString &deviceId)
+{
+    return hasSettings() ? QSettings().value(kSent + deviceId).toLongLong() : s_sent.value(deviceId);
 }
 
 } // namespace Qupil::DeviceMark

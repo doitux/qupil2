@@ -46,6 +46,16 @@ CASES = [
      lambda: sabotage.unit_result("FAIL!  : T::b() 'y' returned FALSE.\n", "'x'")),
     ("a unit test that passes is not caught", "NOT CAUGHT",
      lambda: sabotage.unit_result("PASS   : T::b()\nTotals: 1 passed\n")),
+    ("a name that is no case is told", "['tpyo']",
+     lambda: str(sabotage.chosen([{"name": "a", "unit": {}}], ["a", "tpyo"], None)[1])),
+    ("only the named cases are run", "1",
+     lambda: str(len(sabotage.chosen([{"name": "a", "unit": {}}, {"name": "b", "ui": {}}], ["b"], None)[0]))),
+    ("a test that is red already proves nothing", "RED BEFORE",
+     lambda: sabotage.red_before("FAIL!  : T::b() 'x' returned FALSE.\nTotals: 2 passed, 1 failed, 0 skipped\n")),
+    ("a test that did not run proves nothing", "DID NOT RUN",
+     lambda: sabotage.red_before("")),
+    ("a test that passes may be used", "usable",
+     lambda: sabotage.red_before("PASS   : T::b()\nTotals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 2ms\n") or "usable"),
 ]
 
 

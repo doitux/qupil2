@@ -18,8 +18,9 @@ rm -rf "$T/new-tree"
 set +e
 cd "$T"
 [ "${1:-}" = --copy ] && exit 0
-if [ ! -f build/build.ninja ]; then
-    "$HERE/qt68.sh" cmake -S "$T/src-tree" -B "$T/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug > cfg.log 2>&1 || { tail -30 cfg.log; exit 1; }
+# (with the tests, also in a build folder that was set up without them)
+if [ ! -f build/build.ninja ] || ! grep -q '^QUPIL_BUILD_TESTS:BOOL=ON$' build/CMakeCache.txt; then
+    "$HERE/qt68.sh" cmake -S "$T/src-tree" -B "$T/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DQUPIL_BUILD_TESTS=ON > cfg.log 2>&1 || { tail -30 cfg.log; exit 1; }
 fi
 "$HERE/qt68.sh" cmake --build "$T/build" > build.log 2>&1
 rc=$?

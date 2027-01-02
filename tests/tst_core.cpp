@@ -2162,9 +2162,9 @@ private slots:
         QTest::newRow("the telephone number taken out") << false << QVariantMap { { u"phone"_s, QString() } } << none << false;
         QTest::newRow("how often they perform") << false << QVariantMap { { u"recital_interval"_s, 6 } } << none << false;
         QTest::newRow("an instrument that is not rented") << false << QVariantMap { { u"rental_desc"_s, u"Viertelgeige"_s } } << none << false;
-        // A rented one: only what was changed of it and is shown (OP-127)
-        QTest::newRow("what is rented taken out") << true << QVariantMap { { u"rental_desc"_s, QString() } } << none << false;
-        QTest::newRow("since when it is rented taken out") << true << QVariantMap { { u"rental_since"_s, QString() } } << none << false;
+        // A rented one is written as a whole: in doubt the student comes back (known limit, OP-127)
+        QTest::newRow("what is rented taken out") << true << QVariantMap { { u"rental_desc"_s, QString() } } << none << true;
+        QTest::newRow("since when it is rented taken out") << true << QVariantMap { { u"rental_since"_s, QString() } } << none << true;
         QTest::newRow("another rented instrument") << true << QVariantMap { { u"rental_desc"_s, u"Halbe Geige"_s } } << none << true;
         QTest::newRow("given back") << true << QVariantMap { { u"rental"_s, 0 } } << none << false;
         QTest::newRow("given back and rented once more") << true << QVariantMap { { u"rental"_s, 0 } } << QVariantMap { { u"rental"_s, 1 } } << true;

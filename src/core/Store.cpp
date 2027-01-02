@@ -16,6 +16,7 @@
 
 #include "Clock.h"
 #include "Database.h"
+#include "DeviceMark.h"
 #include "Ids.h"
 #include "Schema.h"
 
@@ -561,6 +562,12 @@ QList<Change> Store::changesOf(const QString &origin, qint64 afterSeq, int limit
         out.append({ origin, q.value(0).toLongLong(), q.value(1).toLongLong(), q.value(2).toString(),
                      q.value(3).toString(), decodeFields(q.value(4).toString()) });
     }
+    // The one way out for changes: a number that has left this device is never given out again, also when
+    // an older data file is put back (Database::belongTo). What cannot be noted stays here
+    if (origin == m_db->deviceId() && !out.isEmpty() && !DeviceMark::noteSent(origin, out.constLast().seq)) {
+        qWarning("The numbers of the changes could not be noted: nothing is sent");
+        return {};
+    }
     return out;
 }
 
@@ -1024,26 +1031,10 @@ bool Store::writtenHere(const QString &entity, const QString &id) const
     return std::any_of(all.cbegin(), all.cend(), [this](const Clock &c) { return isFromHere(c); });
 }
 
-//! Is the field again what it was at that time? (Not known: no)
-bool Store::isAsBefore(const QString &entity, const QString &id, const QString &field, qint64 time) const
-{
-    QSqlQuery q(m_db->connection());
-    q.prepare(u"SELECT data FROM change_log WHERE entity = ? AND row_id = ? AND time < ? ORDER BY time DESC"_s);
-    q.addBindValue(entity);
-    q.addBindValue(id);
-    q.addBindValue(time);
-    if (!q.exec())
-        return false;
-    while (q.next()) {
-        const QVariantMap fields = decodeFields(q.value(0).toString());
-        if (const auto was = fields.constFind(field); was != fields.cend())
-            return was->toString() == get(entity, id).value(field).toString();
-    }
-    return false;
-}
-
 //! Changed here after it was deleted elsewhere: who deleted it cannot have known. (Only what the archive
-//! would show, as on the device that deleted it, and only what is another one than at the deletion)
+//! would show, as on the device that deleted it. Emptied, or changed and changed back, may count, too: what
+//! the other one knew when it deleted them cannot be told here, and rather once too often than something
+//! written that nobody sees)
 bool Store::wroteAfterDeletion(const QString &entity, const QString &id) const
 {
     const QHash<QString, Clock> all = clocks(entity, id);
@@ -1052,13 +1043,9 @@ bool Store::wroteAfterDeletion(const QString &entity, const QString &id) const
         return false;
     Change later { {}, 0, gone.time, entity, id, {} };
     for (auto it = all.cbegin(); it != all.cend(); ++it)
-        if (it.value().time > gone.time && isFromHere(it.value()) && !isAsBefore(entity, id, it.key(), gone.time))
+        if (it.value().time > gone.time && isFromHere(it.value()))
             later.fields.insert(it.key(), {});
-    // Of a rented instrument the archive shows all when one thing of it is asked for: only what was written counts
-    QStringList shown = shownInArchive(later);
-    if (!later.fields.contains(u"rental"_s))
-        shown.removeIf([&later](const QString &one) { return one.startsWith(u"rental"_s) && !later.fields.contains(one.section(u'=', 0, 0)); });
-    return !shown.isEmpty();
+    return !shownInArchive(later).isEmpty();
 }
 
 //! A reason of mayBeHidden: about a student or lesson of whom something was written or deleted here? (The

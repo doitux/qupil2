@@ -25,7 +25,7 @@ echo "== build"
 "$HERE/local-build.sh" > "$S/check-all-build.log" 2>&1 || { tail -20 "$S/check-all-build.log"; echo "BUILD FAILED"; exit 1; }
 
 echo "== tests (without UI)"
-QT_QPA_PLATFORM=offscreen "$HERE/qt68.sh" ctest --test-dir "$S/qt68/build" -E '^ui_test' --output-on-failure || exit 1
+QT_QPA_PLATFORM=offscreen "$HERE/qt68.sh" ctest --test-dir "$S/qt68/build" -E '^ui_test' --no-tests=error --output-on-failure || exit 1
 
 if [ -n "$cases" ]; then
     for size in 390x844 1280x800; do

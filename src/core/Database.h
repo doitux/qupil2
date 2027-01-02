@@ -3,6 +3,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 
 #include <QHash>
 #include <QObject>
@@ -79,13 +80,22 @@ public:
     //! Anew: still this device, with a new id. FromElsewhere: the old id is another device's, or may be
     enum class Belongs { Already, Anew, FromElsewhere, Failed };
     /*!
-        These data belong to the device with that mark (DeviceMark). They get a device id of their own first
-        when they noted another mark (they came from another device or are an older state of this one), when
-        they noted none yet (an older Qupil did not see whether they had been moved), or when their last own
-        change is from before number \a written, which the others have from here already (an older file put
-        back). No mark (it could not be written): the same, once, and it is noted at a later start.
+        These data belong to the device with that mark (DeviceMark::of). They get a device id of their own
+        first when they noted another mark (they came from another device or are an older state of this one),
+        when they noted none yet (an older Qupil did not see whether they had been moved), or when changes
+        have left this device that they do not know (an older file put back, DeviceMark::sent).
+
+        No mark (it could not be written): the same, and the id counts as this device's until Qupil ends.
+        After that it is a new one if it was used: a backup may have taken it along to another device.
+
+        Failed: the new id could not be written. Until it is, nothing is written to these data and nothing
+        goes out, over no connection of this process (isSettled); transaction() tries it again each time.
     */
-    Belongs belongTo(const QString &mark, qint64 written = 0);
+    Belongs belongTo(const QString &mark);
+    //! The device id of these data is known to be this device's: own changes may be numbered and sent
+    bool isSettled() const;
+    //! Tries again what belongTo() could not write; true when there is nothing (any more) to do
+    bool settle();
     //! Tests: what was written until now counts as from an earlier start of Qupil
     static void startAgainForTests();
     //! Number of the last change of this device, as the log has it
@@ -123,6 +133,8 @@ signals:
     //! The open data is about to close (any reason): the one place where every window that
     //! writes to it is closed first (review round 11)
     void aboutToClose();
+    //! What belongTo() could not write at first is written now
+    void settled(Qupil::Database::Belongs belongs);
 
 private:
     //! Test-only access to the protected V9 migration; defined in tests/tst_core.cpp.
@@ -150,6 +162,8 @@ private:
     HybridClock m_clock;
     int m_txDepth = 0;
     qint64 m_localSeq = 0;
+    void setUnsettled(const std::optional<QString> &mark);
+    std::optional<QString> m_unsettled;   // the mark that belongTo() still has to note
     // Device numbers already read or written (cleared on rollback)
     mutable QHash<QString, int> m_originNumbers;
     mutable QHash<int, QString> m_originIds;

@@ -96,6 +96,10 @@ AppController::AppController(const QString &dataDir, QObject *parent)
         ++m_dataGeneration;
         emit dataClosing();
     });
+    connect(m_db.get(), &Database::settled, this, [this](Database::Belongs belongs) {
+        m_fromElsewhere = belongs == Database::Belongs::FromElsewhere;
+        noteDeviceId();
+    });
     QDir().mkpath(m_dataDir);
     QDir().mkpath(QDir(m_dataDir).filePath(u"backups"_s));
     // Test mode is off after every start; its isolated sample database stays on disk
@@ -192,6 +196,7 @@ bool AppController::setTestMode(bool on)
                 QString realError;
                 if (!openDatabase(&realError))
                     qWarning("Test mode: cannot open the data again: %s", qPrintable(realError));
+                noteDeviceId();
                 m_testModeError = error;
                 emit testModeErrorChanged();
                 emit testModeChanged();
@@ -224,6 +229,7 @@ bool AppController::setTestMode(bool on)
     QString error;
     if (!openDatabase(&error))
         qWarning("Test mode: cannot open the data again: %s", qPrintable(error));
+    noteDeviceId();
     // The sample database stays in testmode/ for the next time test mode is switched on.
     m_store->notifyReset();
     emit testModeChanged();
@@ -275,6 +281,7 @@ void AppController::abandonTestMode()
         QString error;
         if (!openDatabase(&error))
             qWarning("Test mode: cannot open the data again: %s", qPrintable(error));
+        noteDeviceId();
     }
     // Keep testmode/ so a later activation reopens the sample database.
     m_store->notifyReset();
@@ -296,6 +303,7 @@ bool AppController::openDatabase(QString *error)
     if (!backup.isEmpty() && QFileInfo::exists(backup))
         rotate(u"before-update-"_s, kKeepSafetyBackups);
     if (opened) {
+        belong();   // before anything is written
         // "Nur für mich" in notes: only the test-mode database until the release (decision A)
         NoteFormat::setPrivateRanges(m_testMode);
         // Changes for data this device did not know before the update (e.g. lesson plans)
@@ -1118,6 +1126,7 @@ bool AppController::startEmpty(bool awaitingSync)
         emit takeOverFailed(qtTrId("setup.error.failed").arg(error));
         return false;
     }
+    belong();
     if (awaitingSync && m_db->isEmpty())
         m_db->setMeta(u"awaiting_sync"_s, u"1"_s);
     m_startupError.clear();
@@ -1148,29 +1157,35 @@ void AppController::dismissTakeOver()
 
 // ---------------------------------------------------------------------------- device id
 
-void AppController::noteDeviceId()
+void AppController::belong()
 {
-    // The sample data of the test mode has an id of its own: not this device's
+    // Data from a system backup come with the id of the device they are of (OP-117). The sample data of the
+    // test mode have an id of their own: not this device's
     if (m_testMode || !m_db->isOpen() || m_db->deviceId().isEmpty())
         return;
-    // Data from a system backup come with the id of the device they are of (OP-117)
     using Belongs = Qupil::Database::Belongs;
-    const QString mark = Qupil::DeviceMark::of(m_dataDir);
-    QSettings s;
-    const Belongs belongs = m_db->belongTo(mark, s.value(u"device/written"_s).toMap().value(m_db->deviceId()).toLongLong());
+    const Belongs belongs = m_db->belongTo(Qupil::DeviceMark::of(m_dataDir));
+    m_fromElsewhere = belongs == Belongs::FromElsewhere;
     if (belongs == Belongs::Failed)
-        qWarning("It could not be noted which device the data belong to");   // again at the next start
+        qWarning("The data cannot get a device id of their own: nothing is written or synced until they do");
     else if (belongs != Belongs::Already)
         qInfo("The data get a device id of their own");
+}
+
+void AppController::noteDeviceId()
+{
+    if (m_testMode || !m_db->isOpen() || m_db->deviceId().isEmpty() || !m_db->isSettled())
+        return;
+    const bool fromElsewhere = std::exchange(m_fromElsewhere, false);
+    QSettings s;
     const QString id = m_db->deviceId();
-    noteWritten();
     const QString known = s.value(u"device/id"_s).toString();
     if (known == id)
         return;
     // A new database (restored, replaced, reset) is a new device for the sync: the file
     // of the old id in the Nextcloud folder goes at the next sync (SyncController)
     // (Not when they came from elsewhere: the device they are of may go on with it)
-    if (!known.isEmpty() && belongs != Belongs::FromElsewhere) {
+    if (!known.isEmpty() && !fromElsewhere) {
         QStringList remove = s.value(u"device/remove"_s).toStringList();
         if (!remove.contains(known))
             remove << known;
@@ -1180,19 +1195,6 @@ void AppController::noteDeviceId()
         qInfo("Device id changed: the old one leaves the device list at the next sync");
     }
     s.setValue(u"device/id"_s, id);
-}
-
-void AppController::noteWritten()
-{
-    if (m_testMode || !m_db->isOpen() || m_db->deviceId().isEmpty())
-        return;
-    QSettings s;
-    QVariantMap written = s.value(u"device/written"_s).toMap();
-    const qint64 last = m_db->lastLocalSeq();
-    if (last <= written.value(m_db->deviceId()).toLongLong())
-        return;   // never less: older data are older ones also the next time
-    written.insert(m_db->deviceId(), last);
-    s.setValue(u"device/written"_s, written);
 }
 
 // ---------------------------------------------------------------------------- reset
@@ -1266,14 +1268,13 @@ QVariantMap AppController::resetBackup() const
 
 void AppController::beginSync()
 {
-    noteWritten();   // before: the app may be closed while it runs
+    m_db->settle();   // a sync with the id of another device is refused (FolderSync, WifiSync)
     ++m_syncRunning;
 }
 
 void AppController::endSync()
 {
     m_syncRunning = std::max(0, m_syncRunning - 1);
-    noteWritten();
     if (m_syncRunning == 0 && m_afterSync) {
         const auto pending = std::move(m_afterSync);
         m_afterSync = nullptr;

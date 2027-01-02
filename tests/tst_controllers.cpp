@@ -711,15 +711,14 @@ private slots:
             AppController app(phone.path(), nullptr);
             id = app.database()->deviceId();
             QVERIFY(addStudent(data(phone), u"Danach"_s));
-            app.beginSync();   // noted before anything goes out, the app may be closed meanwhile
         }
         QVERIFY(syncFolder(cloud, data(phone)));
         // The first one was of the wrong day: put back again, it is as old as before
         for (int i = 0; i < 2; ++i) {
             QVERIFY(QFile::remove(data(phone)) && QFile::copy(older, data(phone)));
             QVERIFY2(AppController(phone.path(), nullptr).database()->deviceId() != id, qPrintable(u"put back %1"_s.arg(i + 1)));
-            QVERIFY(addStudent(data(phone), u"Zwischendurch"_s));   // noted under the new id, beside the old one
-            QVERIFY(AppController(phone.path(), nullptr).phase() == AppController::Ready);
+            QVERIFY(addStudent(data(phone), u"Zwischendurch"_s));
+            QVERIFY(syncFolder(cloud, data(phone)));   // noted under the new id, beside the old one
         }
         QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
         {
@@ -752,13 +751,16 @@ private slots:
             store.beginBatch();
             QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Doch nicht"_s } }).isEmpty());
             store.endBatch(false);
-            app.beginSync();
-            app.endSync();
+            QVERIFY(!store.changesSince({}).isEmpty());
         }
         QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);
         const QString older = QDir(dir.path()).filePath(u"older.db"_s);
         QVERIFY(QFile::copy(path, older) && addStudent(path, u"Danach"_s));
-        QCOMPARE(AppController(dir.path(), nullptr).database()->deviceId(), id);
+        {
+            AppController app(dir.path(), nullptr);
+            QCOMPARE(app.database()->deviceId(), id);
+            QVERIFY(!Store(app.database()).changesSince({}).isEmpty());   // it goes out
+        }
         QVERIFY(QFile::remove(path) && QFile::rename(older, path));
         {
             Database db;
@@ -859,6 +861,15 @@ private slots:
             QVERIFY(store.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
             app.beginSync();
             QVERIFY(!syncFolder(cloud, data(fresh)));      // also over a connection of its own
+            {
+                Database other;
+                QVERIFY(other.open(data(fresh)) && !other.isSettled());
+                Store theirs(&other);
+                QVERIFY(theirs.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
+                // (refused before anything is said: no channel is needed)
+                QCOMPARE(WifiSync::sync(nullptr, &theirs, m_ipad, {}, nullptr, nullptr), WifiSync::Status::Failed);
+                QVERIFY(!WifiSync::serve(nullptr, &theirs, m_ipad, {}).error.isEmpty());
+            }
             app.endSync();
             QVERIFY(inTheWay(false));
             if (saveFirst) {
@@ -956,11 +967,15 @@ private slots:
         QCOMPARE(db.meta(u"device_id"_s), id);
         QVERIFY(db.meta(u"device_ids_before"_s).isEmpty());
         Store store(&db);
-        QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Danach"_s } }).isEmpty());
-        QCOMPARE(store.changesOf(id, 0).last().fields.value(u"forename"_s).toString(), u"Danach"_s);
+        QVERIFY(!db.isSettled());
+        QVERIFY(store.create(u"student"_s, { { u"forename"_s, u"Nicht jetzt"_s } }).isEmpty());
         QVERIFY(q.exec(u"DROP TRIGGER no_mark"_s));
-        QCOMPARE(db.belongTo(u"two"_s), Database::Belongs::FromElsewhere);
-        QVERIFY(db.deviceId() != id);
+        QSignalSpy settled(&db, &Database::settled);
+        QVERIFY(!store.create(u"student"_s, { { u"forename"_s, u"Danach"_s } }).isEmpty());   // tried again by itself
+        QCOMPARE(settled.count(), 1);
+        QVERIFY(db.isSettled() && db.deviceId() != id);
+        QCOMPARE(store.changesOf(db.deviceId(), 0).size(), 1);
+        QCOMPARE(db.belongTo(u"two"_s), Database::Belongs::Already);
     }
 
     void nextcloudReplaces()

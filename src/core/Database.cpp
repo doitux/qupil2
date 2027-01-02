@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
 #include <QSqlError>
 #include <QSet>
 #include <QSqlQuery>
@@ -23,6 +24,7 @@
 #include <sys/stat.h>
 #endif
 
+#include "DeviceMark.h"
 #include "Inventory.h"
 #include "Schema.h"
 
@@ -30,9 +32,15 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-//! The mark the data belong to (belongTo); kNewId: the device id is new and nobody else's
+//! The mark the data belong to (belongTo)
 const QString kDeviceMark = u"device_mark"_s;
-const QString kNewId = u"new"_s;
+//! Noted instead of a mark: the device id is new and no device is noted yet. Followed by the run of Qupil
+//! that made it: while that goes on it is nobody else's, later only if it was never used
+const QString kNewId = u"new:"_s;
+QString s_run = Qupil::newId();
+//! Files whose device id is not this device's yet (isSettled), for all connections of this process
+QMutex s_unsettledMutex;
+QSet<QString> s_unsettled;
 
 bool columnExists(const QSqlDatabase &db, const QString &table, const QString &column, QString *error = nullptr)
 {
@@ -533,6 +541,7 @@ void Database::close()
 {
     if (isOpen())
         emit aboutToClose();
+    setUnsettled({});
     if (QSqlDatabase::contains(m_connectionName)) {
         {
             QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
@@ -1175,6 +1184,7 @@ void Database::persistClock()
 
 void Database::startAgainForTests()
 {
+    s_run = newId();
 }
 
 qint64 Database::nextLocalSeq()
@@ -1198,6 +1208,13 @@ bool Database::transaction(QString *error)
     if (m_txDepth > 0) {
         ++m_txDepth;
         return true;
+    }
+    // Under the id of another device nothing is written
+    if (!settle()) {
+        qWarning("Database: no transaction: the device id could not be changed");
+        if (error)
+            *error = u"the device id could not be changed"_s;
+        return false;
     }
     // IMMEDIATE: the lock for writing comes first, not with the first write. While the sync writes from
     // its own connection a save waits for it (busy_timeout); with a plain BEGIN it would read, and then
@@ -1323,33 +1340,65 @@ bool Database::resetDeviceId()
             && setMeta(u"device_ids_before"_s, (before.isEmpty() ? QString() : before + u',') + m_deviceId + u':' + QString::number(q.value(0).toLongLong()));
     }
     m_deviceId = newId();
-    const bool ok = setMeta(u"device_id"_s, m_deviceId) && setMeta(kDeviceMark, kNewId) && kept;
+    const bool ok = setMeta(u"device_id"_s, m_deviceId) && setMeta(kDeviceMark, kNewId + s_run) && kept;
     if (connection().tables().contains(u"origin"_s))
         m_localOrigin = originNumber(m_deviceId);
     return ok;
 }
 
-Database::Belongs Database::belongTo(const QString &mark, qint64 written)
+Database::Belongs Database::belongTo(const QString &mark)
 {
+    setUnsettled({});
     const QString before = meta(kDeviceMark);
-    const bool older = lastLocalSeq() < written;
-    const bool elsewhere = !before.isEmpty() && before != mark && before != kNewId;
+    const bool fresh = before == kNewId + s_run || (before.startsWith(kNewId) && lastLocalSeq() == 0);
+    const bool older = lastLocalSeq() < DeviceMark::sent(m_deviceId);
+    const bool elsewhere = !before.isEmpty() && before != mark && !fresh;
     const bool anew = older || before.isEmpty() || elsewhere;
     if (!anew && (before == mark || mark.isEmpty()))
         return Belongs::Already;
     const QString id = m_deviceId;
     const int origin = m_localOrigin;
     const qint64 seq = m_localSeq;
-    if (!transaction())
-        return Belongs::Failed;
-    if ((anew && !resetDeviceId()) || (!mark.isEmpty() && !setMeta(kDeviceMark, mark)) || !commit()) {
+    const bool begun = transaction();
+    if (begun && (!anew || resetDeviceId()) && (mark.isEmpty() || setMeta(kDeviceMark, mark)) && commit())
+        return elsewhere ? Belongs::FromElsewhere : anew ? Belongs::Anew : Belongs::Already;
+    if (begun)
         rollback();
-        m_deviceId = id;
-        m_localOrigin = origin;
-        m_localSeq = seq;
-        return Belongs::Failed;
-    }
-    return elsewhere ? Belongs::FromElsewhere : anew ? Belongs::Anew : Belongs::Already;
+    m_deviceId = id;
+    m_localOrigin = origin;
+    m_localSeq = seq;
+    if (!anew)
+        return Belongs::Already;   // only the mark is missing: the id is a new one
+    setUnsettled(mark);
+    return Belongs::Failed;
+}
+
+void Database::setUnsettled(const std::optional<QString> &mark)
+{
+    const QMutexLocker lock(&s_unsettledMutex);
+    if (mark)
+        s_unsettled.insert(QFileInfo(m_path).absoluteFilePath());
+    else if (m_unsettled)
+        s_unsettled.remove(QFileInfo(m_path).absoluteFilePath());
+    m_unsettled = mark;
+}
+
+bool Database::isSettled() const
+{
+    const QMutexLocker lock(&s_unsettledMutex);
+    return !s_unsettled.contains(QFileInfo(m_path).absoluteFilePath());
+}
+
+bool Database::settle()
+{
+    if (!m_unsettled)
+        return isSettled();   // another connection of this process has to do it
+    const QString mark = *m_unsettled;
+    const Belongs belongs = belongTo(mark);
+    if (belongs == Belongs::Failed)
+        return false;
+    emit settled(belongs);
+    return true;
 }
 
 int Database::originNumber(const QString &deviceId, bool create)
