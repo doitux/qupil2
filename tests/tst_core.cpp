@@ -2191,6 +2191,45 @@ private slots:
         QCOMPARE(laptop.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0999"_s);
     }
 
+    void aLaterDeletionElsewhereIsNotOurs()
+    {
+        // Our deletion came back under the tablet's id; then the phone brought Lena back and deleted her again.
+        // That one is the phone's: what comes late now is brought back there, not here
+        const QString path = file(u"later-deletion-x.db"_s), copy = file(u"later-deletion-z.db"_s);
+        QString lena;
+        Database y, w;
+        QVERIFY(y.open(file(u"later-deletion-y.db"_s)) && w.open(file(u"later-deletion-w.db"_s)));
+        Store phone(&y), old(&w);
+        {
+            Database x;
+            QVERIFY(x.open(path));
+            Store laptop(&x);
+            lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+            const QList<Change> first = laptop.changesSince({});
+            QVERIFY(phone.applyRemote(first) > 0 && old.applyRemote(first) > 0);
+            QVERIFY(old.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+            QTest::qWait(5);
+            QVERIFY(laptop.remove(u"student"_s, lena));
+        }
+        QVERIFY(QFile::copy(path, copy));
+        Database x, z;
+        QVERIFY(x.open(path) && z.open(copy) && z.resetDeviceId());
+        Store laptop(&x), tablet(&z);
+        const QList<Change> again = tablet.changesOf(z.deviceId(), 0);
+        QVERIFY(laptop.applyRemote(again) >= 0 && phone.applyRemote(again) > 0);
+        QTest::qWait(5);
+        QVERIFY(phone.update(u"student"_s, lena, { { u"deleted"_s, 0 } }));
+        QTest::qWait(5);
+        QVERIFY(phone.remove(u"student"_s, lena));
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(phone.changesOf(y.deviceId(), 0)) > 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(old.changesOf(w.deviceId(), 0)) > 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+    }
+
     void threeChangesOfOneTimeEndAlikeInAnyOrder()
     {
         // The same change under two ids and another one, all of one time: whatever comes first, every device

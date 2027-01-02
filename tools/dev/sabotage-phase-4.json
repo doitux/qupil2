@@ -8299,5 +8299,20 @@
    "test": "aBackupIsNotTakenOverHalfway",
    "expect": "o.ok"
   }
+ },
+ {
+  "name": "OP-117 a later deletion elsewhere is not ours",
+  "edits": [
+   {
+    "file": "src/core/Store.cpp",
+    "find": "m_db->meta(kDeletedHere + entity + u'/' + id) == QString::number(gone.time));",
+    "replace": "!m_db->meta(kDeletedHere + entity + u'/' + id).isEmpty());"
+   }
+  ],
+  "unit": {
+   "binary": "tst_core",
+   "test": "aLaterDeletionElsewhereIsNotOurs",
+   "expect": "bringBackHidden"
+  }
  }
 ]
