@@ -1,9 +1,577 @@
 {
   "mode": "schedule",
-  "started_at": "2027-01-01T20:31:47+01:00",
-  "slot": "2027-01-01 13:05",
-  "result": "late",
-  "note": "GitHub hat den Lauf erst um 20:31 gestartet (geplant 13:05); die Änderungen kommen in den nächsten Sammel-Lauf.",
-  "written": "2027-01-01T20:31:47+01:00",
-  "headline": "Verspätet gestartet, kein Build"
+  "started_at": "2027-01-02T02:55:28+01:00",
+  "slot": "2027-01-01 22:05",
+  "tests": {
+    "android-test.yml": {
+      "name": "Android",
+      "since": "5ef8309",
+      "last": "success",
+      "files": 69,
+      "result": "started"
+    },
+    "ui-test.yml": {
+      "name": "Desktop",
+      "since": "5ef8309",
+      "last": "success",
+      "files": 69,
+      "result": "started"
+    },
+    "ios-test.yml": {
+      "name": "iOS",
+      "since": "5ef8309",
+      "last": "success",
+      "files": 69,
+      "result": "started"
+    }
+  },
+  "since": "5ef830905993a54dec31ce2c233d8361ad772e2b",
+  "since_build": 69,
+  "main": "e0d2d6f7d6e2f98efb5f431a493356ed2e46b2b3",
+  "commits": [
+    {
+      "sha": "5bfb543",
+      "subject": "Tests (red): archive and delete as one step, forms, past programmes (OP-103, 108, 110, 112 to 114)"
+    },
+    {
+      "sha": "a2c19ed",
+      "subject": "Archive and delete in one step; forms save only what was changed"
+    },
+    {
+      "sha": "e14e3ff",
+      "subject": "Tests (red): what came after a student was deleted is seen (OP-103)"
+    },
+    {
+      "sha": "eefbf52",
+      "subject": "What came after a student was deleted is seen: the student is there again (OP-103)"
+    },
+    {
+      "sha": "f66618e",
+      "subject": "Tests (red): two writers of one device, what belongs to a student, past programmes"
+    },
+    {
+      "sha": "874e9ed",
+      "subject": "Every change of this device has its own number, whoever writes it"
+    },
+    {
+      "sha": "0de7acd",
+      "subject": "Tests (red): a past programme when a deleted student comes back"
+    },
+    {
+      "sha": "5c7901a",
+      "subject": "A student who comes back brings the pieces of the programmes along"
+    },
+    {
+      "sha": "a2ba7c9",
+      "subject": "Tests (red): programmes past and to come, several reasons to come back"
+    },
+    {
+      "sha": "c0a1446",
+      "subject": "A past programme is written in when a student is deleted"
+    },
+    {
+      "sha": "a619475",
+      "subject": "Test: the piece is gone from the programme still to come, not only left out"
+    },
+    {
+      "sha": "16ac608",
+      "subject": "Tests (red): deleted on the day of the event; what was shown is written in"
+    },
+    {
+      "sha": "78c4983",
+      "subject": "A programme keeps what it showed, also when a student is deleted that evening"
+    },
+    {
+      "sha": "3215692",
+      "subject": "Tests (red): the list counts what the programme shows; an event not yet here loses nothing"
+    },
+    {
+      "sha": "8f6cd5d",
+      "subject": "The list of events counts what the programme shows"
+    },
+    {
+      "sha": "c2da6fb",
+      "subject": "Sabotage: writing in a past programme is proved with a group's piece"
+    },
+    {
+      "sha": "25bc1a0",
+      "subject": "Report and review request for the follow-up of phase 4"
+    },
+    {
+      "sha": "7816b6d",
+      "subject": "Outputs of the two sabotage cases repeated singly"
+    },
+    {
+      "sha": "9d88afb",
+      "subject": "Tests (red): the findings of review round 1"
+    },
+    {
+      "sha": "c00be59",
+      "subject": "What a window did not change is not written; what was edited comes back"
+    },
+    {
+      "sha": "43abb7a",
+      "subject": "Sabotage: cases for the repairs of review round 1"
+    },
+    {
+      "sha": "abd5c9c",
+      "subject": "The note of the UI case is one the window would write differently"
+    },
+    {
+      "sha": "81f588e",
+      "subject": "Tests (red): a longer plan is not taken off, a deleted student has an own archive entry"
+    },
+    {
+      "sha": "7d7ea17",
+      "subject": "A draft knows what was loaded; a longer plan stays; an own archive entry"
+    },
+    {
+      "sha": "a9a0f8f",
+      "subject": "Tests (red): the entry before a deletion is nobody else's; a text beginning with a space and <"
+    },
+    {
+      "sha": "bdafcd9",
+      "subject": "The entry before a deletion is nobody else's; no tag is no HTML"
+    },
+    {
+      "sha": "f4bbf2b",
+      "subject": "Tests (red): a point or line that begins with < is text"
+    },
+    {
+      "sha": "de27b8e",
+      "subject": "Only a known tag is HTML, and no line of a note begins with <"
+    },
+    {
+      "sha": "283486d",
+      "subject": "The older Qupil's entry of the test has the student's name"
+    },
+    {
+      "sha": "7e8b2e7",
+      "subject": "A few more tags of old notes; a heading on the card is plain text"
+    },
+    {
+      "sha": "5425000",
+      "subject": "Tests that prove it at any time of day, and a piece taken out after a return"
+    },
+    {
+      "sha": "8c64e29",
+      "subject": "A programme to come has the piece again when the student is back"
+    },
+    {
+      "sha": "e3c76bf",
+      "subject": "Report after review round 1 and the request for round 2"
+    },
+    {
+      "sha": "b591551",
+      "subject": "Tests (red): the findings of review round 2"
+    },
+    {
+      "sha": "5e72035",
+      "subject": "Whose it is and what is new is known, not guessed from a name or a text"
+    },
+    {
+      "sha": "6885979",
+      "subject": "Sabotage: cases for the repairs of review round 2"
+    },
+    {
+      "sha": "809ef88",
+      "subject": "Tests (red): what the archive shows brings back; what belongs together changes together"
+    },
+    {
+      "sha": "5c46ee6",
+      "subject": "What the archive shows brings a student back; what belongs together is changed together"
+    },
+    {
+      "sha": "f08c217",
+      "subject": "Tests (red): a reminder given to somebody else, lent music, nothing new"
+    },
+    {
+      "sha": "9f17cf6",
+      "subject": "A reminder that is somebody else's by now stays; only news brings a student back"
+    },
+    {
+      "sha": "b9c6fa6",
+      "subject": "Tests (red): a reminder with a new text whose lesson was deleted"
+    },
+    {
+      "sha": "4bad301",
+      "subject": "A reminder with a new text stays, also when its lesson was deleted here"
+    },
+    {
+      "sha": "04fa0bd",
+      "subject": "Tests: a closed tag as the first thing of a plan; a third device that did not delete"
+    },
+    {
+      "sha": "c3fa98a",
+      "subject": "Report and review request for round 3"
+    },
+    {
+      "sha": "98acf8e",
+      "subject": "Tests (red): round 3 of PR #33 – a late programme item, forms open over a sync, a new lesson, one source for what was played"
+    },
+    {
+      "sha": "60d77b2",
+      "subject": "A late programme item brings the event back; forms ask for what belongs together; one source for what was played"
+    },
+    {
+      "sha": "e24e7c0",
+      "subject": "Tests (red): a point added to a plan that was taken over, a rental, a group's piece in the booklet"
+    },
+    {
+      "sha": "83a1163",
+      "subject": "A plan that was taken over is back with a point added elsewhere; a rented instrument stays rented"
+    },
+    {
+      "sha": "5352d69",
+      "subject": "Tests (red): a point added to a plan with a rest; a group's piece says what its player's copy says"
+    },
+    {
+      "sha": "ecc432c",
+      "subject": "What is left of a plan is a plan of its own; the booklet says what the student's own copy says"
+    },
+    {
+      "sha": "0685570",
+      "subject": "Tests: an event brought back elsewhere is whole; decision on joined plans (OP-120)"
+    },
+    {
+      "sha": "53f56ed",
+      "subject": "Report and review request for round 4"
+    },
+    {
+      "sha": "80fa025",
+      "subject": "Tests (red): round 4 of PR #33 – an event is back whole in every order, no students yet, a deleted student's piece in a programme, a plan taken over long ago"
+    },
+    {
+      "sha": "b374edb",
+      "subject": "A deleted event keeps its programme: brought back it is whole on every device"
+    },
+    {
+      "sha": "72a8299",
+      "subject": "Tests (red): the fresh check of a deleted event that keeps its programme"
+    },
+    {
+      "sha": "acd5f26",
+      "subject": "What an older Qupil removed with an event is found in the log, and a past programme names all who played"
+    },
+    {
+      "sha": "ac10741",
+      "subject": "Tests (red): a player taken out by mistake, two deletions in a row while a clock is ahead"
+    },
+    {
+      "sha": "595da7c",
+      "subject": "The deletion of an event says that its programme was left; a copy deleted by itself is not named"
+    },
+    {
+      "sha": "036ada9",
+      "subject": "Deleting an event touches nothing of it: finished elsewhere it stays finished"
+    },
+    {
+      "sha": "78ae04d",
+      "subject": "Tests: three sharper ones, and no digits that an id can have by chance"
+    },
+    {
+      "sha": "af6603f",
+      "subject": "Report and review request for round 5"
+    },
+    {
+      "sha": "be687d5",
+      "subject": "Tests for review round 5 (red): why something was deleted, a deleted event is not finished"
+    },
+    {
+      "sha": "7d5a7fd",
+      "subject": "Deleted says why it was deleted; nothing is guessed about an older Qupil (review round 5)"
+    },
+    {
+      "sha": "1d11ff5",
+      "subject": "Tests from the fresh check (red): an event finished on two devices, deleted again"
+    },
+    {
+      "sha": "437f9dd",
+      "subject": "An event finished on two devices is entered once; why something was deleted is said once"
+    },
+    {
+      "sha": "3fde73c",
+      "subject": "Activities of a finished event have ids of their own again: one id lost a correction"
+    },
+    {
+      "sha": "bbdcd7b",
+      "subject": "Test (red): deleted and finished in one millisecond, as with a clock that is ahead"
+    },
+    {
+      "sha": "4f23cb2",
+      "subject": "Who played is decided by the exact time of the changes, not by the millisecond"
+    },
+    {
+      "sha": "6b1c585",
+      "subject": "Test: only the device that deleted an event decides whether it is back"
+    },
+    {
+      "sha": "10a1c72",
+      "subject": "Report and review request for round 6"
+    },
+    {
+      "sha": "f5ddcf4",
+      "subject": "Tests for review round 6 (red): edited and done, the order, deleted afterwards, who still plays"
+    },
+    {
+      "sha": "104a5d8",
+      "subject": "Edited and done keeps both; the order is part of a programme; the last deletion counts; who still plays reads it"
+    },
+    {
+      "sha": "44c4faa",
+      "subject": "Tests from the fresh check (red): one copy taken for the group's piece, a plan for all that reaches one"
+    },
+    {
+      "sha": "fcf4a3e",
+      "subject": "A group's piece stays in the programme; a plan or note for all reaches each of them"
+    },
+    {
+      "sha": "ef2e99b",
+      "subject": "Tests (red): for all means who is in the group now (decision of 31.12.2026)"
+    },
+    {
+      "sha": "b3a9173",
+      "subject": "For all means who is in the group now; what is written at who left stays (decision of 31.12.2026)"
+    },
+    {
+      "sha": "e140bdf",
+      "subject": "Tests from the fresh check (red): who left keeps no programme to come, who is back, made private"
+    },
+    {
+      "sha": "54b086b",
+      "subject": "Who left keeps no programme to come, who came back is in the group, made private is private everywhere"
+    },
+    {
+      "sha": "2e0d633",
+      "subject": "Tests from the fresh check (red): made private, at who left it is private and not written over"
+    },
+    {
+      "sha": "fa802b4",
+      "subject": "Made private in a group: at who left it is private too, and nothing is written over"
+    },
+    {
+      "sha": "471b020",
+      "subject": "Made private in a group: the copy of who left is private as a whole, whatever its words"
+    },
+    {
+      "sha": "bc93556",
+      "subject": "UI test: the new case takes its task away again"
+    },
+    {
+      "sha": "d2031bc",
+      "subject": "Test: what is done afterwards is later, also on a fast computer"
+    },
+    {
+      "sha": "ccaf9eb",
+      "subject": "Report and review request for round 7"
+    },
+    {
+      "sha": "60d2851",
+      "subject": "Tests for review round 7 (red): one copy deleted elsewhere, both taken out, a past programme put right"
+    },
+    {
+      "sha": "481a14a",
+      "subject": "A copy deleted for one leaves the others theirs; who was taken out does not play; an event put off is still to come"
+    },
+    {
+      "sha": "9e79dd2",
+      "subject": "The window of a group's note, plan or piece counts who has it; who joined later gets nothing old"
+    },
+    {
+      "sha": "b483b8e",
+      "subject": "What was played stays the same programme item, so changes from other devices arrive"
+    },
+    {
+      "sha": "8a9c3c8",
+      "subject": "Tests from the check before round 8 (red): what was typed reaches who has the task, a note for all, a past programme"
+    },
+    {
+      "sha": "bc29b17",
+      "subject": "What was typed reaches who still has the task; the window counts anew; a past programme's item stays"
+    },
+    {
+      "sha": "a67156d",
+      "subject": "Sharper tests where a second guard hid that the first was gone"
+    },
+    {
+      "sha": "417100e",
+      "subject": "Report, decisions and request for review round 8"
+    },
+    {
+      "sha": "51246f5",
+      "subject": "Tests from review round 8 (red): a deletion after a broken-off first sync, only the kind of a task changed"
+    },
+    {
+      "sha": "ba7c71f",
+      "subject": "What was deleted after a broken-off first sync comes back with what is new; the kind of a task counts as a change"
+    },
+    {
+      "sha": "1f15d79",
+      "subject": "Tests from the check after round 8 (red): written after a broken-off first sync, a loaded backup"
+    },
+    {
+      "sha": "08b9f67",
+      "subject": "One place says what is from this device: written after a broken-off first sync, and before a backup was loaded"
+    },
+    {
+      "sha": "e0ee3e3",
+      "subject": "Test from the check before round 9 (red): what came after a backup was not deleted here"
+    },
+    {
+      "sha": "3f2e7c0",
+      "subject": "A former device id counts until its backup was made"
+    },
+    {
+      "sha": "9411555",
+      "subject": "Report, decision and request for review round 9"
+    },
+    {
+      "sha": "5e12405",
+      "subject": "Tests from review round 9 (red): what is saved for a deleted student or event is seen, a save the first sync waits for"
+    },
+    {
+      "sha": "c8b235e",
+      "subject": "What is saved here is never under somebody nobody sees: one place in the store, and Qupil says who is back"
+    },
+    {
+      "sha": "35858d8",
+      "subject": "Test from the check before round 10 (red): a piece deleted elsewhere is not saved unseen"
+    },
+    {
+      "sha": "94acf82",
+      "subject": "A piece deleted elsewhere says that it is not saved; the draft of a student deleted elsewhere opens again"
+    },
+    {
+      "sha": "6d058c8",
+      "subject": "Test from the check before round 10 (red): a lesson deleted elsewhere is not saved unseen"
+    },
+    {
+      "sha": "a5ec400",
+      "subject": "A lesson deleted elsewhere says that it is not saved; the draft of a deleted group note is for one"
+    },
+    {
+      "sha": "6716d22",
+      "subject": "The sabotage of the first sync's question at its own place"
+    },
+    {
+      "sha": "3d7f67d",
+      "subject": "Report and request for review round 10"
+    },
+    {
+      "sha": "ac27502",
+      "subject": "Tests from review round 10 (red): what no archive shows, an old plan of a deleted lesson, a deleted piece for a programme"
+    },
+    {
+      "sha": "b507ee8",
+      "subject": "More tests from review round 10 (red): a closed task keeps its place, a plan added to, a piece put in twice"
+    },
+    {
+      "sha": "16df879",
+      "subject": "What is changed at a lesson is seen as well; only what the archive shows brings back; a chosen piece is looked at again"
+    },
+    {
+      "sha": "340788f",
+      "subject": "Test from the check before round 11 (red): a piece that is there, in an event deleted meanwhile"
+    },
+    {
+      "sha": "642c7b5",
+      "subject": "A piece that is in the programme already is no success when the event is gone"
+    },
+    {
+      "sha": "3eb9457",
+      "subject": "Sharper test: the store itself brings nobody back for what is saved unchanged"
+    },
+    {
+      "sha": "08c1870",
+      "subject": "The sabotage of saving unchanged takes out both places that stop it"
+    },
+    {
+      "sha": "9e143ee",
+      "subject": "Report and request for review round 11"
+    },
+    {
+      "sha": "cafb4ad",
+      "subject": "Sabotage: take out both guards of \"only where the student was deleted\""
+    },
+    {
+      "sha": "e398659",
+      "subject": "Close PR #33: review round 11, the decision and the full sabotage run"
+    },
+    {
+      "sha": "e0d2d6f",
+      "subject": "Merge pull request #33 from doitux/fix/archive-and-forms"
+    }
+  ],
+  "relevant_files": [
+    ".qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt",
+    ".qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt",
+    ".qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-3.txt",
+    ".qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-4.txt",
+    ".qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-5.txt",
+    ".qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-6.txt",
+    ".qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-7.txt",
+    ".qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-8.txt",
+    ".qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-9.txt",
+    ".qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-10.txt",
+    ".qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-11.txt",
+    ".qupil-wissen/pruefberichte/2027-01-01-sabotage-vollstaendig.txt",
+    "i18n/qupil_de.ts",
+    "i18n/qupil_en.ts",
+    "i18n/qupil_es.ts",
+    "i18n/qupil_fr.ts",
+    "qml/Main.qml",
+    "qml/components/Sheet.qml",
+    "qml/components/TaskLessonCard.qml",
+    "qml/editors/ActivityEditor.qml",
+    "qml/editors/EventEditor.qml",
+    "qml/editors/ExternalEditor.qml",
+    "qml/editors/LessonEditor.qml",
+    "qml/editors/LibraryItemEditor.qml",
+    "qml/editors/NoteEditor.qml",
+    "qml/editors/PieceEditor.qml",
+    "qml/editors/ReadyPiecesPicker.qml",
+    "qml/editors/ReminderEditor.qml",
+    "qml/editors/TaskEditor.qml",
+    "qml/pages/EventDetail.qml",
+    "qml/pages/StudentDetail.qml",
+    "qml/pages/StudentForm.qml",
+    "src/app/AppController.cpp",
+    "src/app/AppController.h",
+    "src/app/ArchiveFormat.cpp",
+    "src/app/ArchiveFormat.h",
+    "src/app/BookletService.cpp",
+    "src/app/DataService.cpp",
+    "src/app/DataService.h",
+    "src/app/DataServicePractice.cpp",
+    "src/app/DataServiceTasks.cpp",
+    "src/app/DocumentService.cpp",
+    "src/app/DocumentService.h",
+    "src/app/NoteFormat.cpp",
+    "src/app/ScreenshotTour.cpp",
+    "src/app/SyncController.cpp",
+    "src/app/UiTest.cpp",
+    "src/app/WifiController.cpp",
+    "src/core/Database.cpp",
+    "src/core/FolderSync.cpp"
+  ],
+  "result": "started",
+  "build": {
+    "number": 70,
+    "run_id": 53232434884,
+    "sha": "e0d2d6f7d6e2f98efb5f431a493356ed2e46b2b3",
+    "url": "https://github.com/doitux/qupil2/actions/runs/53232434884",
+    "created": "2027-01-02T01:55:41Z",
+    "status": "in_progress",
+    "conclusion": null,
+    "attempt": 1
+  },
+  "written": "2027-01-02T02:55:52+01:00",
+  "headline": "Build 70 gestartet",
+  "student": {
+    "since": "5ef830905993a54dec31ce2c233d8361ad772e2b",
+    "since_build": 86,
+    "relevant_files": [],
+    "result": "no_change",
+    "headline": "Kein Build nötig"
+  }
 }

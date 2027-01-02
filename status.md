@@ -1,6 +1,187 @@
-# TestFlight-Sammellauf 2027-01-01 13:05
+# TestFlight-Sammellauf 2027-01-01 22:05
 
-**Verspätet gestartet, kein Build**
+**Build 70 gestartet**
 
-GitHub hat den Lauf erst um 20:31 gestartet (geplant 13:05); die Änderungen kommen in den nächsten Sammel-Lauf.
+- Build 70 (Commit e0d2d6f): in_progress, Upload: -, Testtext: -
+- https://github.com/doitux/qupil2/actions/runs/53232434884
+- Seit Build 69 (Commit 5ef8309)
 
+Commits:
+- 5bfb543 Tests (red): archive and delete as one step, forms, past programmes (OP-103, 108, 110, 112 to 114)
+- a2c19ed Archive and delete in one step; forms save only what was changed
+- e14e3ff Tests (red): what came after a student was deleted is seen (OP-103)
+- eefbf52 What came after a student was deleted is seen: the student is there again (OP-103)
+- f66618e Tests (red): two writers of one device, what belongs to a student, past programmes
+- 874e9ed Every change of this device has its own number, whoever writes it
+- 0de7acd Tests (red): a past programme when a deleted student comes back
+- 5c7901a A student who comes back brings the pieces of the programmes along
+- a2ba7c9 Tests (red): programmes past and to come, several reasons to come back
+- c0a1446 A past programme is written in when a student is deleted
+- a619475 Test: the piece is gone from the programme still to come, not only left out
+- 16ac608 Tests (red): deleted on the day of the event; what was shown is written in
+- 78c4983 A programme keeps what it showed, also when a student is deleted that evening
+- 3215692 Tests (red): the list counts what the programme shows; an event not yet here loses nothing
+- 8f6cd5d The list of events counts what the programme shows
+- c2da6fb Sabotage: writing in a past programme is proved with a group's piece
+- 25bc1a0 Report and review request for the follow-up of phase 4
+- 7816b6d Outputs of the two sabotage cases repeated singly
+- 9d88afb Tests (red): the findings of review round 1
+- c00be59 What a window did not change is not written; what was edited comes back
+- 43abb7a Sabotage: cases for the repairs of review round 1
+- abd5c9c The note of the UI case is one the window would write differently
+- 81f588e Tests (red): a longer plan is not taken off, a deleted student has an own archive entry
+- 7d7ea17 A draft knows what was loaded; a longer plan stays; an own archive entry
+- a9a0f8f Tests (red): the entry before a deletion is nobody else's; a text beginning with a space and <
+- bdafcd9 The entry before a deletion is nobody else's; no tag is no HTML
+- f4bbf2b Tests (red): a point or line that begins with < is text
+- de27b8e Only a known tag is HTML, and no line of a note begins with <
+- 283486d The older Qupil's entry of the test has the student's name
+- 7e8b2e7 A few more tags of old notes; a heading on the card is plain text
+- 5425000 Tests that prove it at any time of day, and a piece taken out after a return
+- 8c64e29 A programme to come has the piece again when the student is back
+- e3c76bf Report after review round 1 and the request for round 2
+- b591551 Tests (red): the findings of review round 2
+- 5e72035 Whose it is and what is new is known, not guessed from a name or a text
+- 6885979 Sabotage: cases for the repairs of review round 2
+- 809ef88 Tests (red): what the archive shows brings back; what belongs together changes together
+- 5c46ee6 What the archive shows brings a student back; what belongs together is changed together
+- f08c217 Tests (red): a reminder given to somebody else, lent music, nothing new
+- 9f17cf6 A reminder that is somebody else's by now stays; only news brings a student back
+- b9c6fa6 Tests (red): a reminder with a new text whose lesson was deleted
+- 4bad301 A reminder with a new text stays, also when its lesson was deleted here
+- 04fa0bd Tests: a closed tag as the first thing of a plan; a third device that did not delete
+- c3fa98a Report and review request for round 3
+- 98acf8e Tests (red): round 3 of PR #33 – a late programme item, forms open over a sync, a new lesson, one source for what was played
+- 60d77b2 A late programme item brings the event back; forms ask for what belongs together; one source for what was played
+- e24e7c0 Tests (red): a point added to a plan that was taken over, a rental, a group's piece in the booklet
+- 83a1163 A plan that was taken over is back with a point added elsewhere; a rented instrument stays rented
+- 5352d69 Tests (red): a point added to a plan with a rest; a group's piece says what its player's copy says
+- ecc432c What is left of a plan is a plan of its own; the booklet says what the student's own copy says
+- 0685570 Tests: an event brought back elsewhere is whole; decision on joined plans (OP-120)
+- 53f56ed Report and review request for round 4
+- 80fa025 Tests (red): round 4 of PR #33 – an event is back whole in every order, no students yet, a deleted student's piece in a programme, a plan taken over long ago
+- b374edb A deleted event keeps its programme: brought back it is whole on every device
+- 72a8299 Tests (red): the fresh check of a deleted event that keeps its programme
+- acd5f26 What an older Qupil removed with an event is found in the log, and a past programme names all who played
+- ac10741 Tests (red): a player taken out by mistake, two deletions in a row while a clock is ahead
+- 595da7c The deletion of an event says that its programme was left; a copy deleted by itself is not named
+- 036ada9 Deleting an event touches nothing of it: finished elsewhere it stays finished
+- 78ae04d Tests: three sharper ones, and no digits that an id can have by chance
+- af6603f Report and review request for round 5
+- be687d5 Tests for review round 5 (red): why something was deleted, a deleted event is not finished
+- 7d5a7fd Deleted says why it was deleted; nothing is guessed about an older Qupil (review round 5)
+- 1d11ff5 Tests from the fresh check (red): an event finished on two devices, deleted again
+- 437f9dd An event finished on two devices is entered once; why something was deleted is said once
+- 3fde73c Activities of a finished event have ids of their own again: one id lost a correction
+- bbdcd7b Test (red): deleted and finished in one millisecond, as with a clock that is ahead
+- 4f23cb2 Who played is decided by the exact time of the changes, not by the millisecond
+- 6b1c585 Test: only the device that deleted an event decides whether it is back
+- 10a1c72 Report and review request for round 6
+- f5ddcf4 Tests for review round 6 (red): edited and done, the order, deleted afterwards, who still plays
+- 104a5d8 Edited and done keeps both; the order is part of a programme; the last deletion counts; who still plays reads it
+- 44c4faa Tests from the fresh check (red): one copy taken for the group's piece, a plan for all that reaches one
+- fcf4a3e A group's piece stays in the programme; a plan or note for all reaches each of them
+- ef2e99b Tests (red): for all means who is in the group now (decision of 31.12.2026)
+- b3a9173 For all means who is in the group now; what is written at who left stays (decision of 31.12.2026)
+- e140bdf Tests from the fresh check (red): who left keeps no programme to come, who is back, made private
+- 54b086b Who left keeps no programme to come, who came back is in the group, made private is private everywhere
+- 2e0d633 Tests from the fresh check (red): made private, at who left it is private and not written over
+- fa802b4 Made private in a group: at who left it is private too, and nothing is written over
+- 471b020 Made private in a group: the copy of who left is private as a whole, whatever its words
+- bc93556 UI test: the new case takes its task away again
+- d2031bc Test: what is done afterwards is later, also on a fast computer
+- ccaf9eb Report and review request for round 7
+- 60d2851 Tests for review round 7 (red): one copy deleted elsewhere, both taken out, a past programme put right
+- 481a14a A copy deleted for one leaves the others theirs; who was taken out does not play; an event put off is still to come
+- 9e79dd2 The window of a group's note, plan or piece counts who has it; who joined later gets nothing old
+- b483b8e What was played stays the same programme item, so changes from other devices arrive
+- 8a9c3c8 Tests from the check before round 8 (red): what was typed reaches who has the task, a note for all, a past programme
+- bc29b17 What was typed reaches who still has the task; the window counts anew; a past programme's item stays
+- a67156d Sharper tests where a second guard hid that the first was gone
+- 417100e Report, decisions and request for review round 8
+- 51246f5 Tests from review round 8 (red): a deletion after a broken-off first sync, only the kind of a task changed
+- ba7c71f What was deleted after a broken-off first sync comes back with what is new; the kind of a task counts as a change
+- 1f15d79 Tests from the check after round 8 (red): written after a broken-off first sync, a loaded backup
+- 08b9f67 One place says what is from this device: written after a broken-off first sync, and before a backup was loaded
+- e0ee3e3 Test from the check before round 9 (red): what came after a backup was not deleted here
+- 3f2e7c0 A former device id counts until its backup was made
+- 9411555 Report, decision and request for review round 9
+- 5e12405 Tests from review round 9 (red): what is saved for a deleted student or event is seen, a save the first sync waits for
+- c8b235e What is saved here is never under somebody nobody sees: one place in the store, and Qupil says who is back
+- 35858d8 Test from the check before round 10 (red): a piece deleted elsewhere is not saved unseen
+- 94acf82 A piece deleted elsewhere says that it is not saved; the draft of a student deleted elsewhere opens again
+- 6d058c8 Test from the check before round 10 (red): a lesson deleted elsewhere is not saved unseen
+- a5ec400 A lesson deleted elsewhere says that it is not saved; the draft of a deleted group note is for one
+- 6716d22 The sabotage of the first sync's question at its own place
+- 3d7f67d Report and request for review round 10
+- ac27502 Tests from review round 10 (red): what no archive shows, an old plan of a deleted lesson, a deleted piece for a programme
+- b507ee8 More tests from review round 10 (red): a closed task keeps its place, a plan added to, a piece put in twice
+- 16df879 What is changed at a lesson is seen as well; only what the archive shows brings back; a chosen piece is looked at again
+- 340788f Test from the check before round 11 (red): a piece that is there, in an event deleted meanwhile
+- 642c7b5 A piece that is in the programme already is no success when the event is gone
+- 3eb9457 Sharper test: the store itself brings nobody back for what is saved unchanged
+- 08c1870 The sabotage of saving unchanged takes out both places that stop it
+- 9e143ee Report and request for review round 11
+- cafb4ad Sabotage: take out both guards of "only where the student was deleted"
+- e398659 Close PR #33: review round 11, the decision and the full sabotage run
+- e0d2d6f Merge pull request #33 from doitux/fix/archive-and-forms
+
+Für iOS relevante Dateien:
+- .qupil-wissen/pruefberichte/2026-12-24-phase-3-sabotage-phase-4.txt
+- .qupil-wissen/pruefberichte/2026-12-24-phase-4-sabotage.txt
+- .qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-3.txt
+- .qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-4.txt
+- .qupil-wissen/pruefberichte/2026-12-30-sabotage-runde-5.txt
+- .qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-6.txt
+- .qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-7.txt
+- .qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-8.txt
+- .qupil-wissen/pruefberichte/2026-12-31-sabotage-runde-9.txt
+- .qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-10.txt
+- .qupil-wissen/pruefberichte/2027-01-01-sabotage-runde-11.txt
+- .qupil-wissen/pruefberichte/2027-01-01-sabotage-vollstaendig.txt
+- i18n/qupil_de.ts
+- i18n/qupil_en.ts
+- i18n/qupil_es.ts
+- i18n/qupil_fr.ts
+- qml/Main.qml
+- qml/components/Sheet.qml
+- qml/components/TaskLessonCard.qml
+- qml/editors/ActivityEditor.qml
+- qml/editors/EventEditor.qml
+- qml/editors/ExternalEditor.qml
+- qml/editors/LessonEditor.qml
+- qml/editors/LibraryItemEditor.qml
+- qml/editors/NoteEditor.qml
+- qml/editors/PieceEditor.qml
+- qml/editors/ReadyPiecesPicker.qml
+- qml/editors/ReminderEditor.qml
+- qml/editors/TaskEditor.qml
+- qml/pages/EventDetail.qml
+- qml/pages/StudentDetail.qml
+- qml/pages/StudentForm.qml
+- src/app/AppController.cpp
+- src/app/AppController.h
+- src/app/ArchiveFormat.cpp
+- src/app/ArchiveFormat.h
+- src/app/BookletService.cpp
+- src/app/DataService.cpp
+- src/app/DataService.h
+- src/app/DataServicePractice.cpp
+- src/app/DataServiceTasks.cpp
+- src/app/DocumentService.cpp
+- src/app/DocumentService.h
+- src/app/NoteFormat.cpp
+- src/app/ScreenshotTour.cpp
+- src/app/SyncController.cpp
+- src/app/UiTest.cpp
+- src/app/WifiController.cpp
+- src/core/Database.cpp
+- src/core/FolderSync.cpp
+
+Schüler-App (Qupil Üben): **Kein Build nötig**
+- Seit Build 86 (Commit 5ef8309)
+
+Nächtliche Tests:
+- Android: gestartet (seit 5ef8309, letzter Lauf: success)
+- Desktop: gestartet (seit 5ef8309, letzter Lauf: success)
+- iOS: gestartet (seit 5ef8309, letzter Lauf: success)
