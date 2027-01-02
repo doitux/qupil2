@@ -7752,7 +7752,7 @@
   "unit": {
    "binary": "tst_controllers",
    "test": "theMarkOfThisDevice",
-   "expect": "second != unknown"
+   "expect": "unknown != first"
   }
  },
  {

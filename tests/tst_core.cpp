@@ -2156,6 +2156,57 @@ private slots:
         QVERIFY(s.changesOf(a.deviceId(), 0).isEmpty());
     }
 
+    void theSameDeletionFromAnotherIdStaysOurs()
+    {
+        // The laptop deleted Lena, offline. A tablet is set up from the laptop's backup: what was never sent goes
+        // out from there, too, under the tablet's id. The phone wrote something before it heard of the deletion.
+        // The laptop still knows that it deleted her, and brings her back (fresh check of PR #34)
+        const QString path = file(u"same-deletion-x.db"_s), copy = file(u"same-deletion-z.db"_s);
+        QString lena;
+        Database y;
+        QVERIFY(y.open(file(u"same-deletion-y.db"_s)));
+        Store phone(&y);
+        {
+            Database x;
+            QVERIFY(x.open(path));
+            Store laptop(&x);
+            lena = laptop.create(u"student"_s, { { u"surname"_s, u"Muster"_s }, { u"phone"_s, u"0123"_s } });
+            QVERIFY(phone.applyRemote(laptop.changesSince({})) > 0);
+            QVERIFY(phone.update(u"student"_s, lena, { { u"phone"_s, u"0999"_s } }));
+            QTest::qWait(5);
+            QVERIFY(laptop.remove(u"student"_s, lena));
+        }
+        QVERIFY(QFile::copy(path, copy));
+        Database x, z;
+        QVERIFY(x.open(path) && z.open(copy) && z.resetDeviceId());
+        QVERIFY(z.deviceId() > x.deviceId());   // at the same time the greater id would win
+        Store laptop(&x), tablet(&z);
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(tablet.changesOf(z.deviceId(), 0)) >= 0);
+        QVERIFY(laptop.bringBackHidden().isEmpty());
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"deleted"_s).toInt(), 1);
+        laptop.beginSync();
+        QVERIFY(laptop.applyRemote(phone.changesOf(y.deviceId(), 0)) > 0);
+        QCOMPARE(laptop.bringBackHidden(), QStringList { u"Muster"_s });
+        QCOMPARE(laptop.get(u"student"_s, lena).value(u"phone"_s).toString(), u"0999"_s);
+    }
+
+    void dataWithoutAnIdAreNotOpened()
+    {
+        // An id that cannot be noted: no open data that refuse every save
+        const QString path = file(u"no-id.db"_s);
+        {
+            Database db;
+            QVERIFY(db.open(path) && db.setMeta(u"device_id"_s, QString()));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(u"CREATE TRIGGER no_id BEFORE UPDATE ON meta WHEN NEW.key = 'device_id' BEGIN SELECT RAISE(ABORT, 'no'); END"_s));
+        }
+        Database db;
+        QString error;
+        QVERIFY(!db.open(path, &error));
+        QVERIFY(!error.isEmpty() && !db.isOpen());
+    }
+
     void aValueNeverKnownToTheDeleterBringsTheStudentBack()
     {
         // Written here before the deletion and not synced, so the one who deleted him never saw it. Corrected

@@ -987,6 +987,27 @@ private slots:
                 QVERIFY2(studentsIn(data(*d), name) == 1, qPrintable(name + (d == &phone ? u" on the phone"_s : u" on the laptop"_s)));
     }
 
+    //! Nothing was ever synced: all changes go with the new id. The data are still those of the old device, and
+    //! the two are not asked whether one replaces the other
+    void dataFromABackupAreNoForeignData()
+    {
+        QTemporaryDir old, fresh;
+        const auto data = [](const QTemporaryDir &d) { return QDir(d.path()).filePath(u"qupil.db"_s); };
+        QVERIFY(addStudent(data(old), u"Nur hier"_s));
+        QStringList there;
+        QString id;
+        {
+            AppController app(old.path(), nullptr);
+            id = app.database()->deviceId();
+            there = app.syncHistory();
+        }
+        QVERIFY(QFile::copy(data(old), data(fresh)));
+        QSettings().clear();
+        AppController app(fresh.path(), nullptr);
+        QVERIFY(app.database()->deviceId() != id);
+        QVERIFY(there.contains(id) && app.syncHistory().contains(id));
+    }
+
     //! The system's own settings keep what was sent, and say so (a wrong "no" would stop every sync)
     void theSystemKeepsWhatWasSent()
     {
