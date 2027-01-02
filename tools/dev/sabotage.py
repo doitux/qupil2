@@ -28,7 +28,6 @@ pattern not found exactly once is reported, not guessed. A failing restore build
 The result file is the tool's own output, nothing written by hand.
 """
 import argparse
-import fcntl
 import json
 import os
 import re
@@ -156,6 +155,7 @@ def main():
     RECORD = args.record
     # One at a time: another build would put the repair back into the copy, or take its sabotage for the code
     if not os.environ.get("QUPIL_LOCKED"):
+        import fcntl   # here: Windows has none, and its CI runs only the counter-tests
         (WORK / "qt68").mkdir(parents=True, exist_ok=True)
         lock = open(WORK / "qt68" / "lock", "w")   # held until the program ends
         try:
