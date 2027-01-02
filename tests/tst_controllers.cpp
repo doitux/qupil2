@@ -714,6 +714,8 @@ private slots:
         for (int i = 0; i < 2; ++i) {
             QVERIFY(QFile::remove(data(phone)) && QFile::copy(older, data(phone)));
             QVERIFY2(AppController(phone.path(), nullptr).database()->deviceId() != id, qPrintable(u"put back %1"_s.arg(i + 1)));
+            QVERIFY(addStudent(data(phone), u"Zwischendurch"_s));   // noted under the new id, beside the old one
+            QVERIFY(AppController(phone.path(), nullptr).phase() == AppController::Ready);
         }
         QVERIFY(QFile::remove(data(phone)) && QFile::rename(older, data(phone)));
         {
